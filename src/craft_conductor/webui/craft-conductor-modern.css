@@ -307,7 +307,10 @@
 :root[data-style="modern"] .preferences-button[aria-pressed="true"],
 :root[data-style="modern"] .preferences-button[aria-pressed="true"]:hover { background:var(--selected-bg); border-color:transparent; color:var(--selected-fg); font-weight:600; box-shadow:none; }
 :root[data-style="modern"] .preferences-button[aria-pressed="true"]::before { content:""; position:absolute; inset-inline-start:0; top:10px; bottom:10px; width:3px; border-radius:2px; background:var(--accent-bar); }
-:root[data-style="modern"] a.server-card.new { border:1px dashed var(--field-border); background:var(--panel); }
+:root[data-style="modern"] a.server-card.new { border:1px dashed var(--field-border); background:var(--panel); min-height:132px; }
+:root[data-style="modern"] .server-card .row.mt-s { gap:8px; }
+:root[data-style="modern"] .server-card .btn { padding:0 14px; }
+:root[data-style="modern"] .server-card .btn.ghost { padding:0 10px; }
 
 /* Transitions & hover (background-only, zero lift, zero shadow) */
 :root[data-style="modern"] :is(.btn:not(:disabled), .sidebar nav a, a.server-card.new, .choice:not(:disabled), .bell, .cc-menu-trigger, .preferences-button) {
