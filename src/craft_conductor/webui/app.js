@@ -3786,15 +3786,6 @@ const BACKUP_PARTS = [
   ["secrets", "Passwords, keys and IP bans (encrypted locally)"],
   ["logs", "Logs and crash reports (encrypted locally)"],
 ];
-const holdsLine = (b) => {
-  if (!b.holds) return null;  // (made before backups said: everything)
-  const names = [["world", "world"], ["mods", "mods"], ["configs", "settings"], ["players", "player lists"], ["maps", "web map"]];
-  const parts = names.filter(([p]) => b.holds.includes(p)).map(([, name]) => name);
-  const locked = b.locked.map((p) => ({ secrets: "passwords and keys", logs: "logs" }[p] || p));
-  if (parts.length === names.length && !locked.length) return null;  // full standard backup: omit boilerplate
-  return h("div", { class: "small muted" }, parts.length ? `Includes: ${parts.join(", ")}` : "Includes: base server files only",
-    locked.length ? ` · encrypted locally: ${locked.join(", ")}` : "");
-};
 
 views.backups = () => {
   const list = h("div");
@@ -3841,14 +3832,54 @@ views.backups = () => {
       document.body.append(modal);
       modal.querySelector(".choice").focus();
     };
-    const changed = (b) => b.changes === null || b.changes === undefined ? null
-      : b.changes.length ? h("details", { class: "small" }, h("summary", {}, `${b.changes.length} change${b.changes.length === 1 ? "" : "s"}`),
-        h("ul", { class: "list snapshot-changes" }, b.changes.map((line) => h("li", { class: line.startsWith("+") ? "change-add" : line.startsWith("−") ? "change-rm" : "" }, line))))
-        : h("span", { class: "muted small" }, "World changes only");
+    const openBackupDetails = (b) => {
+      if ($("#backup-details")) return;
+      const close = () => { document.removeEventListener("keydown", onKey, true); const el = $("#backup-details"); if (el) el.remove(); };
+      const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
+      document.addEventListener("keydown", onKey, true);
+      const lockedSet = new Set(b.locked || []);
+      const includedList = !b.holds
+        ? h("p", { class: "small muted" }, "Full server backup (created before per-item tracking).")
+        : h("ul", { class: "list small" }, BACKUP_PARTS.map(([key, text]) => {
+            const isLocked = key === "secrets" || key === "logs";
+            const has = isLocked ? lockedSet.has(key) : b.holds.includes(key);
+            return h("li", {}, h("span", { class: has ? "ok-text" : "muted" }, has ? "✓" : "—"), " ",
+              h("span", { class: has ? "" : "muted" }, text));
+          }));
+      const changesBlock = b.changes === null || b.changes === undefined ? null : [
+        h("h4", { class: "mt" }, "Changes since the previous backup"),
+        b.changes.length
+          ? h("ul", { class: "list snapshot-changes small" }, b.changes.map((line) => h("li", { class: line.startsWith("+") ? "change-add" : line.startsWith("−") ? "change-rm" : "" }, line)))
+          : h("p", { class: "small muted" }, "Only the world changed since the previous backup."),
+      ];
+      const modal = h("div", { class: "modal-backdrop", id: "backup-details", role: "dialog", "aria-modal": "true",
+        "aria-labelledby": "backup-details-title", onclick: (e) => { if (e.target === modal) close(); } },
+        h("div", { class: "modal" },
+          h("div", { class: "row modal-head" },
+            h("h2", { id: "backup-details-title", class: "grow" }, "What was backed up?"),
+            h("button", { type: "button", class: "btn ghost small", onclick: close }, "Close")),
+          h("p", { class: "muted small" }, h("code", {}, b.name), ` · ${fmtTime(b.time)} · ${fmtBytes(b.size)}`,
+            b.snapshot ? ` · Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)` : ""),
+          h("h4", { class: "mt" }, "Included"),
+          includedList,
+          changesBlock,
+          h("h4", { class: "mt" }, "Integrity check"),
+          h("p", { class: "small" }, checked(b.check), b.check && b.check.detail ? h("span", { class: "muted" }, ` · ${b.check.detail}`) : null)));
+      document.body.append(modal);
+      modal.querySelector("button").focus();
+    };
+    const rowMeta = (b) => {
+      const parts = [];
+      if (b.snapshot) parts.push(`Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)`);
+      if (b.changes && b.changes.length) parts.push(`${b.changes.length} change${b.changes.length === 1 ? "" : "s"}`);
+      return h("div", { class: "small muted" },
+        parts.length ? parts.join(" · ") + " · " : "",
+        h("button", { type: "button", class: "link-btn small", onclick: () => openBackupDetails(b) }, "What was backed up?"));
+    };
     fill(list, r.backups.length ? h("table", {},
       h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"), h("th", {}))),
       h("tbody", {}, r.backups.map((b) => h("tr", {},
-        h("td", {}, h("code", {}, b.name), b.snapshot ? h("div", { class: "small muted" }, `Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)`) : null, holdsLine(b), changed(b)),
+        h("td", {}, h("code", {}, b.name), rowMeta(b)),
         h("td", {}, fmtTime(b.time)), h("td", {}, fmtBytes(b.size)),
         h("td", {}, checked(b.check), " ", h("button", { class: "link-btn small", title: "Read the whole backup to make sure it can be restored",
           onclick: () => act(() => api("/api/backups/check", { method: "POST", body: { name: b.name } }), "Checking the backup…") }, b.check ? "Check again" : "Check")),
