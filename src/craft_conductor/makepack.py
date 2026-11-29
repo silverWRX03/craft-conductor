@@ -35,6 +35,7 @@ BY_HAND = "added by hand: not on a mod site"
 DATAPACK = "a datapack for the world, not a mod"
 GONE = "Modrinth no longer has this file"
 CURSEFORGE_PAGE = "its author only lets people download it from CurseForge's page"
+PING_HELPER = "Craft Conductor's own helper for players' ping: it only runs on the server"
 
 _cache: dict[tuple, tuple[float, dict]] = {}
 _cache_lock = threading.Lock()
@@ -93,6 +94,8 @@ def _mods(m) -> dict:
             left_out.append({"name": x.get("name", ""), "why": CURSEFORGE_PAGE})
     left_out += [{"name": x.name, "why": DATAPACK} for x in lk.mods if x.datapack]
     left_out += [{"name": name, "why": BY_HAND} for name in m.unmanaged_jars()]
+    if _ping_helper(m):
+        left_out.append({"name": "Craft Conductor Ping", "why": PING_HELPER})
     return {"mods": mods, "left_out": left_out}
 
 
@@ -151,10 +154,17 @@ def _plan(m, fmt: str) -> dict:
     return {"entries": entries, "left_out": left_out}
 
 
+def _ping_helper(m) -> bool:
+    """Craft Conductor's ping helper (pinghelper.py) is on the server: never in a pack, but named."""
+    from . import pinghelper
+    mods = m.mods_dir
+    return mods.is_dir() and any(pinghelper.is_helper(p.name) for p in mods.glob("*.jar"))
+
+
 def _planned(m, fmt: str) -> dict:
     lk = m.lock
     key = (str(m.config.root), fmt, lk.minecraft, lk.loader_version, tuple((x.key, x.version_id) for x in lk.mods),
-           tuple(m.config.client.mods), tuple(m.unmanaged_jars()))
+           tuple(m.config.client.mods), tuple(m.unmanaged_jars()), _ping_helper(m))
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)

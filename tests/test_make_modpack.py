@@ -91,6 +91,17 @@ def test_an_mrpack_links_modrinth_files_only(server):
     assert all(name in index["summary"] for name in left)
 
 
+
+def test_the_ping_helper_is_named_not_packed(server):
+    """Craft Conductor's own ping helper (#338) runs only on the server: it's named under Not included."""
+    m = server
+    (m.mods_dir / "craft_conductor_ping-fabric-1.0.0.jar").write_bytes(b"PK")
+    left = {x["name"]: x["why"] for x in makepack.contents(m, "mrpack")["left_out"]}
+    assert left["Craft Conductor Ping"] == makepack.PING_HELPER
+    assert "craft_conductor_ping-fabric-1.0.0.jar" not in left
+    index = json.loads(unzip(makepack.build(m, "mrpack")[1]).read("modrinth.index.json"))
+    assert not any("craft_conductor_ping" in f["path"] for f in index["files"])
+
 def test_a_curseforge_pack_lists_project_and_file_ids(server):
     m = server
     filename, data = makepack.build(m, "curseforge")
