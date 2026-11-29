@@ -2387,7 +2387,7 @@ function playersCard(con) {
   const pingNote = h("details", { class: "muted small hidden" }, h("summary", {}, "Why no ping?"), pingWhy);
   // Players' ping: with nobody online the card still says it can be turned on (or off): the helper is
   // Craft Conductor's own small mod or plugin, put on the server at its next start (pinghelper.py).
-  const pingOn = h("button", { type: "button", class: "btn small hidden", onclick: () => setPing(true) }, "Show players' ping…");
+  const pingOn = h("button", { type: "button", class: "link-btn small hidden", onclick: () => setPing(true) }, "Show players' ping…");
   const pingOff = h("button", { type: "button", class: "link-btn small hidden", onclick: () => setPing(false) }, "Stop showing ping");
   const pingSwitch = can("mods.manage") ? h("div", { class: "ping-switch" }, pingOn, pingOff) : null;   // (those who may turn it on or off)
   const setPing = async (on) => {
@@ -2402,6 +2402,8 @@ function playersCard(con) {
     const mine = !!info && !!pingSwitch;
     pingOn.classList.toggle("hidden", !(mine && info.ping.can_turn_on));
     pingOff.classList.toggle("hidden", !(mine && info.ping.on));
+    // (it's the answer to "Why no ping?" ("Ping is off for this server"): one or the other, not both)
+    if (!pingOn.classList.contains("hidden")) pingNote.classList.add("hidden");
   };
   const mapLink = h("div");  // the web map, when there is one and it answers (Settings → Web map)
   (can("mods.view") ? api("/api/webmap") : Promise.reject(null)).then((r) => {
