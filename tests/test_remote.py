@@ -373,7 +373,7 @@ def test_the_manual_covers_every_page():
 
 
 def test_the_changelog_has_the_version_being_built():
-    """Every version gets its changelog entry (see CLAUDE.md)."""
+    """Every version gets its changelog entry (see AGENTS.md)."""
     from pathlib import Path
     from craft_conductor import __version__
     changelog = (Path(__file__).resolve().parents[1] / "CHANGELOG.md").read_text(encoding="utf-8")

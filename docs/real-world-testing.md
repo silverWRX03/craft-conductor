@@ -36,6 +36,8 @@ control panel, the router, a phone, turning a VM off). The prompts to start each
    cd C:\cc\craft-conductor
    python -m pip install -e ".[dev]"
    ```
+   `C:\cc` is only an example: any folder works, as long as the checkout, `release`, `results`
+   and `servers` sit side by side in it.
 4. Download the release to test from the
    [latest release](https://github.com/silverWRX03/craft-conductor/releases/latest):
    `craft-conductor-windows-x64.exe` and `SHA256SUMS.txt`, into `C:\cc\release`. Download them in

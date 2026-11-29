@@ -151,11 +151,38 @@ def cmd_report(a):
                 print(f"#{t} {item['status'] if item else 'not-tested'} | {index()[t]['step'][:150]}")
     return 0 if ready or not a.fail_if_not_ready else 2
 
+def app_version():
+    """Craft Conductor's version in this checkout (`__version__`), or '' when it can't be read."""
+    try: text=(ROOT/'src'/'craft_conductor'/'__init__.py').read_text(encoding='utf-8')
+    except OSError: return ''
+    m=re.search(r'''__version__\s*=\s*["']([^"']+)''',text)
+    return m.group(1) if m else ''
+
+def gate_lines(version, runs):
+    """What the release gate (the Gate tests) still needs for `version`: a line per run of that version,
+    or a reminder to start one. A reminder only: it never blocks a release."""
+    gate={x['id'] for x in catalog() if x.get('type')=='Gate'}-on_hold()
+    mine=[r for r in runs if version_key(r.get('cc_version',''))==version_key(version)]
+    if not mine:
+        return [f'Release gate for {version}: no test run yet. Start one with new-run (the gate tests run on every release).']
+    out=[]
+    for r in mine:
+        need=sorted(gate&set(r.get('required_ids',[])))
+        left=[t for t in need if r.get('results',{}).get(str(t),{}).get('status') not in ('pass','na')]
+        out.append(f"Release gate for {version} ({r.get('id','?')}): "
+                   +(f'all {len(need)} done' if not left else f"{len(need)-len(left)} of {len(need)} done; left: {', '.join(map(str,left))}"))
+    return out
+
 def cmd_summary(a):
     rows=catalog(); print(f'Catalog: {len(rows)} cases, {len({x["section"] for x in rows})} sections, {len(on_hold())} on hold')
+    runs=[]
     for p in sorted(RUNS.glob('*.json')):
-        r=read(p); s=Counter(v.get('status') for v in r.get('results',{}).values())
+        r=read(p); runs.append(r); s=Counter(v.get('status') for v in r.get('results',{}).values())
         print(f"{r.get('id',p.stem):<28} {r.get('cc_version','?'):<12} " + ' '.join(f'{k}={s[k]}' for k in STATUSES))
+    version=app_version()
+    if version:
+        print()
+        for line in gate_lines(version,runs): print(line)
 
 def cmd_list(a):
     cases=catalog()
