@@ -3036,6 +3036,8 @@ views.updates = () => {
 
 views.players = () => {
   const body = h("div");
+  const searchIn = h("input", { type: "search", placeholder: "Search players…", autocomplete: "off", "aria-label": t("Search players"), class: "grow" });
+  const searchStatus = h("span", { class: "muted small" });
   const name = h("input", { placeholder: "Player name", autocomplete: "off", maxlength: 16, "aria-label": "Player name" });
   const reason = h("input", { placeholder: "Reason (optional, shown when kicked/banned)", maxlength: 200, "aria-label": "Reason (optional, shown when kicked/banned)" });
   let data = null;
@@ -3057,10 +3059,11 @@ views.players = () => {
   delegate(body, { player: (b) => run(b.dataset.action, b.dataset.target),
     whitelist: () => data && run(data.whitelist_enabled ? "whitelist-off" : "whitelist-on", "") });
 
-  const load = async () => {
-    const r = await api("/api/players").catch(() => null);
+  const renderLists = () => {
+    const r = data;
     if (!r) return;
-    data = r;
+    const term = searchIn.value.trim().toLowerCase();
+    const matches = (s) => !term || String(s || "").toLowerCase().includes(term);
     const lc = (list) => new Set(list.map((x) => (x.name || "").toLowerCase()));
     const ops = lc(r.ops), wl = lc(r.whitelist), banned = lc(r.bans);
     const actionsFor = (n, where) => {
@@ -3072,43 +3075,68 @@ views.players = () => {
         banned.has(k) ? btn("Pardon", "pardon", n, "", where) : btn("Ban", "ban", n, "danger", where),
         r.running && r.online.includes(n) ? btn("Ban IP", "ban-ip", n, "danger", where) : null);
     };
-    const tags = (n) => {
+    const tags = (n, { showOp = true } = {}) => {
       const k = n.toLowerCase();
-      return [ops.has(k) ? h("span", { class: "tag ok" }, "op") : null, wl.has(k) ? h("span", { class: "tag" }, "whitelisted") : null,
+      return [showOp && ops.has(k) ? h("span", { class: "tag ok" }, "op") : null, wl.has(k) ? h("span", { class: "tag" }, "whitelisted") : null,
               banned.has(k) ? h("span", { class: "tag bad" }, "banned") : null];
     };
     const playerList = (names, empty, where) => names.length
-      ? h("ul", { class: "list" }, names.map((n) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, n), tags(n)), actionsFor(n, where))))
-      : h("p", { class: "empty" }, empty);
+      ? h("ul", { class: "list" }, names.map((n) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, n), tags(n, { showOp: where !== "online" })), actionsFor(n, where))))
+      : h("p", { class: "empty" }, term ? "No matching players" : empty);
 
     const onlineSet = new Set(r.online.map((n) => n.toLowerCase()));
-    const known = r.known.map((k) => k.name).filter((n) => n && !onlineSet.has(n.toLowerCase()));
+    const allKnown = r.known.map((k) => k.name).filter((n) => n && !onlineSet.has(n.toLowerCase()));
+    const online = r.online.filter(matches);
+    const opList = r.ops.filter((o) => matches(o.name));
+    const wlList = r.whitelist.filter((w) => matches(w.name));
+    const banList = r.bans.filter((b) => matches(b.name));
+    const ipBanList = r.ip_bans.filter((b) => matches(b.ip));
+    const known = allKnown.filter(matches);
+    const countLabel = (shown, total) => term ? `${shown} / ${total}` : String(total);
+    const totalMatches = new Set([
+      ...online.map((n) => n.toLowerCase()),
+      ...opList.map((o) => (o.name || "").toLowerCase()),
+      ...wlList.map((w) => (w.name || "").toLowerCase()),
+      ...banList.map((b) => (b.name || "").toLowerCase()),
+      ...ipBanList.map((b) => (b.ip || "").toLowerCase()),
+      ...known.map((n) => n.toLowerCase()),
+    ]).size;
+    searchStatus.textContent = term ? `${totalMatches} matching` : "";
 
-    refill(body, JSON.stringify(r),   // (rebuilt when the lists changed, not every few seconds: see refill)
+    refill(body, JSON.stringify([r, term]),   // (rebuilt when the lists or filter changed: see refill)
       r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
       !r.online_mode ? dismissible("offline-mode", h("div", { class: "notice warn" }, "online-mode is off: anyone can join with any name, so bans and the whitelist only match names, not accounts.")) : null,
       h("div", { class: "grid mt" },
-        card(`Online now (${r.online.length})`, playerList(r.online, r.running ? "Nobody online" : "Server is stopped", "online")),
-        card(`Operators (${r.ops.length})`, r.ops.length ? h("ul", { class: "list" }, r.ops.map((o) => h("li", {},
-          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, `level ${o.level}`)), btn("De-op", "deop", o.name, "", "ops")))) : h("p", { class: "empty" }, "No operators"))),
+        card(`Online now (${countLabel(online.length, r.online.length)})`, playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
+        card(`Operators (${countLabel(opList.length, r.ops.length)})`, opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
+          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, `level ${o.level}`)), btn("De-op", "deop", o.name, "", "ops"))))
+          : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },
         card("Whitelist",
           h("div", { class: "row mb" },
             h("span", { class: "grow" }, "Whitelist is ", h("strong", {}, r.whitelist_enabled ? "on" : "off"),
               h("span", { class: "muted small" }, r.whitelist_enabled ? ": only listed players can join" : ": anyone can join")),
             h("button", { class: "btn small", "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
-          r.whitelist.length ? h("ul", { class: "list" }, r.whitelist.map((w) => h("li", {}, h("div", { class: "grow" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
-            : h("p", { class: "empty" }, "Nobody whitelisted"),
+          wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
+            : h("p", { class: "empty" }, term ? "No matching players" : "Nobody whitelisted"),
           r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, `Bedrock players: type ${r.bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.`) : null),
         card("Banned",
-          r.bans.length || r.ip_bans.length ? h("ul", { class: "list" },
-            r.bans.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, b.name),
+          banList.length || ipBanList.length ? h("ul", { class: "list" },
+            banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, b.name),
               h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
-            r.ip_bans.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
+            ipBanList.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
               h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
-            : h("p", { class: "empty" }, "Nobody banned"))),
+            : h("p", { class: "empty" }, term ? "No matching players" : "Nobody banned"))),
       h("div", { class: "mt" }, card("Players who have joined before", playerList(known, "Nobody else has joined yet", "known"))),
     );
+  };
+  searchIn.addEventListener("input", renderLists);
+
+  const load = async () => {
+    const r = await api("/api/players").catch(() => null);
+    if (!r) return;
+    data = r;
+    renderLists();
   };
 
   // Built once, outside the refreshed area, so typing isn't interrupted. An empty name says so (#238).
@@ -3118,6 +3146,7 @@ views.players = () => {
     toast(action === "ban-ip" ? "Type an IP address or a player name first." : "Type a player name first.", true);
     name.focus();
   };
+  const searchBar = h("div", { class: "row mb" }, searchIn, searchStatus);
   const manage = card("Add or manage a player",
         h("div", { class: "row" }, name, reason),
         h("div", { class: "row mt-s" },
@@ -3128,7 +3157,7 @@ views.players = () => {
                         onclick: () => byName("ban-ip") }, "Ban IP")));
   const requests = joinRequestsCard(() => load());
   const activity = activityCard();
-  fill($("#main"), h("h1", { class: "view-title" }, "Players"), requests.el, manage, h("div", { class: "mt" }, body), h("div", { class: "mt" }, activity.el));
+  fill($("#main"), h("h1", { class: "view-title" }, "Players"), requests.el, searchBar, manage, h("div", { class: "mt" }, body), h("div", { class: "mt" }, activity.el));
   load();
   every(5000, load);
   every(10000, requests.load);
@@ -3218,49 +3247,9 @@ function joinRequestsCard(after = () => {}) {
 views.mods = () => {
   const me = hubInfo && hubInfo.servers ? hubInfo.servers.find((x) => x.id === server) : null;
   const plugins = !!me && runsPlugins(me.loader);
-  const results = h("div");
   const configured = h("div");
   const installed = h("div");
-  const q = h("input", { placeholder: plugins ? "Search Modrinth for plugins…" : "Search Modrinth for server mods…", type: "search",
-    "aria-label": t(plugins ? "Search Modrinth for plugins" : "Search Modrinth for server mods") });
   const sets = modSetsCard(() => load());
-  let searchTimer;
-
-  let early = false;
-  const earlyBox = h("input", { type: "checkbox", onchange: (e) => { early = e.target.checked; search(); } });
-  const earlyRow = h("label", { class: "row small early-opt", title: EARLY_WARNING }, earlyBox,
-    h("span", {}, `Also show ${plugins ? "plugins" : "mods"} with only alpha/beta builds (less stable)`));
-  const search = async () => {
-    const term = q.value.trim();
-    if (!term) { fill(results, ); return; }
-    fill(results, h("p", { class: "empty" }, "Searching…"));
-    const r = await api(`/api/mods/search?q=${encodeURIComponent(term)}` + (early ? "&early=1" : "")).catch((e) => { toast(e.message, true); return null; });
-    if (!r) return;
-    const note = r.hidden || r.early_hidden ? h("p", { class: "muted small" },
-      r.hidden ? `${r.hidden} result(s) hidden: no build for this server's Minecraft ${info.minecraft || ""}. ` : "",
-      r.early_hidden ? [`${r.early_hidden} only ${r.early_hidden === 1 ? "has" : "have"} alpha/beta builds. `,
-        h("button", { class: "link-btn", onclick: () => { earlyBox.checked = early = true; search(); } }, "Show them")] : null) : null;
-    fill(results, note, ...(r.results.length ? r.results.map((m) => h("div", { class: "mod" },
-      m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
-      h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, h("span", { class: "tag" }, `${(m.downloads / 1e6).toFixed(1)}M downloads`),
-          m.server_side === "optional" ? h("span", { class: "tag" }, "server optional") : null, channelTag(m.channel)),
-        h("div", { class: "desc" }, m.description)),
-      m.listed ? h("span", { class: "tag ok" }, "added") : h("div", { class: "row" },
-        h("button", { class: "btn primary small", onclick: async () => (await confirmEarly([m])) && add(m.slug, true, "modrinth", m.channel) }, "Add"),
-        h("button", { class: "btn small", title: "Won't hold back Minecraft upgrades", onclick: async () => (await confirmEarly([m])) && add(m.slug, false, "modrinth", m.channel) }, "Add optional")),
-    )) : [h("p", { class: "empty" }, "No server mods found" + (info.minecraft ? ` that work on Minecraft ${info.minecraft}.` : "."))]));
-  };
-  const add = async (id, required, source = "modrinth", channel = null) => {
-    const r = await act(() => addServerMod({ source, id, required, channel: channel !== "release" ? channel : null }));
-    if (r) {
-      toast(`Added ${r.name}` + (r.deps && r.deps.length ? `, with the mods it needs: ${r.deps.join(", ")}` : "") + ". Run an update check to install it.");
-      load(); search();
-    }
-  };
-  q.addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(search, 350); });
-
-  const cfId = h("input", { placeholder: "CurseForge project id or slug", "aria-label": t("CurseForge project id or slug") });
   let info = {};
   let cfgInfo = null;
   const configsCard = h("div");
@@ -3582,10 +3571,8 @@ views.mods = () => {
 
   fill($("#main"), 
     h("h1", { class: "view-title" }, plugins ? "Plugins" : "Mods"),
-    card(plugins ? "Add plugins" : "Add mods", sources, h("h3", { class: "mt" }, "Quick add"), q, earlyRow, results,
-      plugins ? h("p", { class: "muted small mt-s" }, "Paper and Purpur run Paper, Spigot and Bukkit plugins from their plugins folder. Players don't need them.")
-        : h("div", { class: "row mt-s" }, cfId,
-          h("button", { class: "btn", onclick: () => cfId.value.trim() && add(cfId.value.trim(), true, "curseforge") }, "Add from CurseForge"))),
+    card(plugins ? "Add plugins" : "Add mods", sources,
+      plugins ? h("p", { class: "muted small mt-s" }, "Paper and Purpur run Paper, Spigot and Bukkit plugins from their plugins folder. Players don't need them.") : null),
     h("div", { class: "mt" }, configsCard),
     h("div", { class: "mt" }, card(plugins ? "Plugins on this server" : "Mods on this server", overview)),
     h("div", { class: "mt" }, sets.el),
