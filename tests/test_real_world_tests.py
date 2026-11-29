@@ -53,6 +53,26 @@ def test_tests_on_hold_stay_out_of_public_data_and_new_runs(tmp_path):
     assert held_fix.returncode!=0 and 'on hold' in held_fix.stderr+held_fix.stdout
     assert not (ROOT/'testing/runs/x-on-hold.json').exists()
 
+def test_summary_reminds_about_the_release_gate():
+    sys.path.insert(0,str(SCRIPT.parent))
+    import real_world_tests as cli
+    gate=sorted({t['id'] for t in cli.catalog() if t['type']=='Gate'}-cli.on_hold())
+    # No run for the version yet: a reminder to start one.
+    assert 'no test run yet' in cli.gate_lines('9.9.9',[])[0]
+    run={'id':'v9.9.9-test','cc_version':'9.9.9','required_ids':gate+[5],
+         'results':{str(t):{'status':'pass'} for t in gate[1:]}}
+    run['results'][str(gate[-1])]={'status':'na'}
+    line,=cli.gate_lines('9.9.9',[run])
+    assert f'{len(gate)-1} of {len(gate)} done; left: {gate[0]}' in line
+    run['results'][str(gate[0])]={'status':'fail'}  # a fail is still left to do
+    assert f'left: {gate[0]}' in cli.gate_lines('9.9.9',[run])[0]
+    run['results'][str(gate[0])]={'status':'pass'}
+    assert f'all {len(gate)} done' in cli.gate_lines('9.9.9',[run])[0]
+    # Runs of other versions don't count.
+    assert 'no test run yet' in cli.gate_lines('9.9.10',[run])[0]
+    p=call('summary')
+    assert p.returncode==0 and f'Release gate for {cli.app_version()}' in p.stdout,p.stderr+p.stdout
+
 def test_smoke_and_run_immutability(tmp_path):
     # Test the scope algorithm without altering the repository.
     sys.path.insert(0,str(SCRIPT.parent))

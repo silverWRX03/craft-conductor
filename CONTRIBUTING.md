@@ -76,7 +76,7 @@ from a repository secret at build time ([packaging/write_build_keys.py](packagin
 ## Releases
 
 Maintainers release from `main` with the **release** workflow; the steps are in
-[CLAUDE.md](CLAUDE.md) and on the wiki's
+[AGENTS.md](AGENTS.md) and on the wiki's
 [For maintainers](https://github.com/silverWRX03/craft-conductor/wiki/For-Maintainers) page.
 
 ## License
