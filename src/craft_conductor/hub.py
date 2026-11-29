@@ -124,6 +124,47 @@ def _folder_id(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "server"
 
 
+def read_hub_file(state_dir: Path) -> dict:
+    """hub.json, with any part of the wrong kind left out (as if it weren't there): one damaged or
+    edited by hand stopped Craft Conductor (``"extra": 5``) or every page (``"share": null``).
+    Read without a Hub too (uninstall.py)."""
+    try:
+        data = json.loads((state_dir / HUB_FILE).read_text())
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    for key, kind in HUB_FILE_KINDS.items():
+        if key in data and not isinstance(data[key], kind):
+            del data[key]
+    return data
+
+
+def extra_roots(data: dict) -> list[Path]:
+    """The server folders added from elsewhere (hub.json ``extra``)."""
+    return [Path(p) for p in data.get("extra", []) if isinstance(p, str)]
+
+
+def discover_servers(home: Path, data: dict, servers: Path) -> dict[str, Path]:
+    """The servers Craft Conductor manages, by id: the one kept in the home folder itself, each in the
+    servers folder, and each added from elsewhere (hub.json ``extra``), but not the hidden ones."""
+    found: dict[str, Path] = {}
+    hidden = {Path(p) for p in data.get("hidden", []) if isinstance(p, str)}
+    if (home / configmod.CONFIG_NAME).exists() and home not in hidden:
+        found[HOME_ID] = home
+    if servers.is_dir():
+        for d in sorted(servers.iterdir()):
+            if (d / configmod.CONFIG_NAME).exists() and d.name not in found and d.resolve() not in hidden:
+                found[d.name] = d
+    for root in extra_roots(data):
+        if (root / configmod.CONFIG_NAME).exists() and root not in found.values() and root not in hidden:
+            sid, n = _folder_id(root.name), 2
+            while sid in found:
+                sid, n = f"{_folder_id(root.name)}-{n}", n + 1
+            found[sid] = root
+    return found
+
+
 def rehearsing(d: Daemon) -> bool:
     """An update being tried on a copy of the server (rehearsal.py): not one of its jobs, but its copy
     runs from inside the server's folder."""
@@ -204,6 +245,7 @@ class Hub:
         self._notice_lock = threading.Lock()  # (its own: _lock is held through a whole server create)
         self.stop_requested = threading.Event()
         self.restart_requested = False
+        self.uninstalling = False  # (Uninstall Craft Conductor… under way: the loop does nothing more, web.py)
         self.updater = selfupdate.Updater()  # where this copy stands with its own update (one source for everything)
         self.open_browser = False
         self.ui = None
@@ -231,18 +273,8 @@ class Hub:
         return self._single.m.config.web if self._single else self._web
 
     def _hub_file(self) -> dict:
-        """hub.json, with any part of the wrong kind left out (as if it weren't there): one damaged or
-        edited by hand stopped Craft Conductor (``"extra": 5``) or every page (``"share": null``)."""
-        try:
-            data = json.loads((self.state_dir / HUB_FILE).read_text())
-        except (OSError, ValueError):
-            return {}
-        if not isinstance(data, dict):
-            return {}
-        for key, kind in HUB_FILE_KINDS.items():
-            if key in data and not isinstance(data[key], kind):
-                del data[key]
-        return data
+        """hub.json, with any part of the wrong kind left out (read_hub_file)."""
+        return read_hub_file(self.state_dir)
 
     def _update_hub_file(self, change: Callable[[dict], object]) -> object:
         """Change hub.json: read it, let ``change`` edit what's in it, write it back, all as one step,
@@ -591,7 +623,7 @@ class Hub:
 
     # ---------------------------------------------------------- servers
     def _extra_roots(self) -> list[Path]:
-        return [Path(p) for p in self._hub_file().get("extra", []) if isinstance(p, str)]
+        return extra_roots(self._hub_file())
 
     def add_folder(self, root: Path) -> None:
         """Also list a server folder that lives somewhere else (e.g. where craft-conductor was started)."""
@@ -618,22 +650,7 @@ class Hub:
         self._update_hub_file(change)
 
     def discover(self) -> dict[str, Path]:
-        found: dict[str, Path] = {}
-        hidden = {Path(p) for p in self._hub_file().get("hidden", []) if isinstance(p, str)}
-        if (self.home / configmod.CONFIG_NAME).exists() and self.home not in hidden:
-            found[HOME_ID] = self.home
-        servers = self.servers_dir
-        if servers.is_dir():
-            for d in sorted(servers.iterdir()):
-                if (d / configmod.CONFIG_NAME).exists() and d.name not in found and d.resolve() not in hidden:
-                    found[d.name] = d
-        for root in self._extra_roots():
-            if (root / configmod.CONFIG_NAME).exists() and root not in found.values() and root not in hidden:
-                sid, n = _folder_id(root.name), 2
-                while sid in found:
-                    sid, n = f"{_folder_id(root.name)}-{n}", n + 1
-                found[sid] = root
-        return found
+        return discover_servers(self.home, self._hub_file(), self.servers_dir)
 
     def scan(self) -> None:
         """Pick up new server folders, and restart the manager of any server whose manager stopped."""
@@ -2092,6 +2109,9 @@ class Hub:
                     hub_stop_path(self.home).unlink(missing_ok=True)
                     log.info("stop requested")
                     break
+                if self.uninstalling:  # (Craft Conductor is being removed: nothing is started or written again)
+                    self.stop_requested.wait(self.tick)
+                    continue
                 try:  # (one step going wrong is logged, and the next go round tries again: never Craft Conductor stopping)
                     now = time.monotonic()
                     if now >= next_scan:
@@ -2130,21 +2150,7 @@ class Hub:
                 self.discord_status(off=True)  # say craft-conductor is closed, rather than leave "online" up
             if self.discord_bot is not None:
                 self.discord_bot.close()
-            if self.map_session is not None:  # (a map's private server)
-                self.map_session.close()
-            if self.gallery is not None:
-                self.gallery.cancel.set()
-            # A mod test's or a map's throwaway server still being made: a process of its own, stopped
-            # too (it would keep running, holding its port and memory, after Craft Conductor).
-            for job in [*self.trials.values(), *self.previews.values()]:
-                if job.state == "running":
-                    try:
-                        job.stop()
-                    except Exception:
-                        log.exception("couldn't stop a mod test's or map's server")
-            for d in list(self.daemons.values()):  # (an update rehearsal's copy of a server)
-                if d.rehearsal is not None:
-                    d.rehearsal.close()
+            self.stop_throwaway_servers()
             if self.upnp_settings()["mapped"]:  # the servers stop: close the ports on the router too
                 try:
                     self._upnp_close()
@@ -2153,6 +2159,24 @@ class Hub:
             self._stop_all()
             hub_panel_path(self.home).unlink(missing_ok=True)
             hub_pid_path(self.home).unlink(missing_ok=True)
+
+    def stop_throwaway_servers(self) -> None:
+        """Stop the servers Craft Conductor makes for a while: a map's private server, a mod test's or
+        a map's server still being made, an update rehearsal's copy of a server (each a process of its
+        own: it would keep running, holding its port, memory and files, after Craft Conductor)."""
+        if self.map_session is not None:  # (a map's private server)
+            self.map_session.close()
+        if self.gallery is not None:
+            self.gallery.cancel.set()
+        for job in [*self.trials.values(), *self.previews.values()]:
+            if job.state == "running":
+                try:
+                    job.stop()
+                except Exception:
+                    log.exception("couldn't stop a mod test's or map's server")
+        for d in list(self.daemons.values()):  # (an update rehearsal's copy of a server)
+            if d.rehearsal is not None:
+                d.rehearsal.close()
 
     def _stop_all(self) -> None:
         for d in self.daemons.values():
