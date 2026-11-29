@@ -9426,6 +9426,16 @@
     "source": "added-in-git"
   },
   {
+    "id": 1079,
+    "section": "Fix: a Forge 1.20.3 server can be made (#340)",
+    "step": "On New server, pick Forge and Minecraft 1.20.3, then Create my server. Confirm it installs, starts (the console reaches \"Done\") and a player can join; then confirm a Forge 1.20.4 and a Forge 1.20.1 server still install and start.",
+    "type": "Extra",
+    "tags": [
+      "minecraft-version"
+    ],
+    "source": "added-in-git"
+  },
+  {
     "id": 1081,
     "section": "Feature: custom server icon",
     "step": "A server's Settings, Server icon: Choose a picture… with a large non-square photo; the card shows a 64 x 64 icon and the server's card on Your servers shows it. Restart the server: Minecraft's multiplayer list shows the new icon. Remove: Minecraft's own picture is back after the next restart. A person with only Viewer doesn't see the card.",
