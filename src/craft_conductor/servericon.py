@@ -44,7 +44,7 @@ def save(server_dir: Path, data: bytes) -> None:
     tmp = dest.with_name(FILE + ".tmp")
     tmp.unlink(missing_ok=True)  # (a leftover, or a link: never written through)
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o644)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
         os.replace(tmp, dest)
