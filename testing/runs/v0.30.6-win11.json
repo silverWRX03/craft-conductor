@@ -164,8 +164,13 @@
     233,
     234,
     235,
+    236,
+    237,
+    238,
+    239,
     244,
     245,
+    246,
     247,
     248,
     249,
@@ -177,6 +182,10 @@
     255,
     256,
     257,
+    258,
+    259,
+    260,
+    261,
     262,
     263,
     264,
@@ -203,6 +212,10 @@
     328,
     329,
     330,
+    331,
+    332,
+    333,
+    334,
     335,
     336,
     337,
@@ -220,6 +233,10 @@
     357,
     358,
     359,
+    360,
+    361,
+    362,
+    363,
     364,
     365,
     366,
@@ -367,6 +384,9 @@
     538,
     539,
     540,
+    558,
+    569,
+    597,
     598,
     599,
     600,
@@ -442,6 +462,8 @@
     688,
     689,
     690,
+    691,
+    692,
     693,
     694,
     695,
@@ -521,15 +543,28 @@
     878,
     879,
     880,
+    883,
     887,
     888,
+    892,
+    893,
+    894,
+    895,
+    896,
+    900,
+    901,
     903,
     904,
     907,
     908,
     912,
+    913,
+    918,
+    919,
     926,
+    930,
     933,
+    934,
     953,
     954,
     955,
@@ -4339,6 +4374,258 @@
       "tested_at": "2026-11-20T15:57:33+00:00",
       "tester": "owner",
       "notes": "Hardware not owned: the owner has no Mac, so this Mac-only test can't be run. The macOS build is smoke-tested and runs a real Fabric server in CI on every PR. (Owner, 2026-11-20.)",
+      "evidence": ""
+    },
+    "246": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:21+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (the playit.gg tunnel for friends' downloads was removed). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "258": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:22+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "259": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:22+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "260": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:22+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "261": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:22+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "691": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:22+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (there is no modpack ZIP import; modpacks come from Modrinth or CurseForge). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "692": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:23+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (there is no modpack ZIP import; modpacks come from Modrinth or CurseForge). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "893": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:23+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (it only applies to updating from 0.28.0 or earlier). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "930": {
+      "status": "na",
+      "tested_at": "2026-11-20T16:20:23+00:00",
+      "tester": "owner",
+      "notes": "This test will not be run: it is out of date (the playit.gg tunnel for friends' downloads was removed). Marked N/A by the owner, 2026-11-20.",
+      "evidence": ""
+    },
+    "895": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:00:07+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), Cloudflare quick tunnel on the Hub's Control panel away from home card. Nothing was downloaded before pressing Download cloudflared (tools folder empty; the download was checked: checksum and Cloudflare's signature OK). Open to the internet for 4 hours listed the downsides first and again in the confirm. The trycloudflare.com address worked through Cloudflare with sign-in, and the owner opened it and signed in on their phone on mobile data (Wi-Fi off), on a second tunnel opened for the phone check. Stop now closed it: the address answered 530 (first tunnel) and 502 (second) right after, and no cloudflared was left.",
+      "evidence": ""
+    },
+    "896": {
+      "status": "fail",
+      "tested_at": "2026-11-20T19:00:08+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), Cloudflare quick tunnel opened at 08:33 from the Hub's Control panel away from home card; helpers/cfwait.py watched it. Closing works: it closed by itself at 12:33:28 (end time 12:33:23), the address answered 530 right after, and no cloudflared was left running. Closing Craft Conductor while a tunnel was open (panel B, port 29977) left no cloudflared either. Fail on the notice: the only notice is a warning line in the command window and log ('The control panel is off the internet again: the Cloudflare tunnel closed after 4 hours'); the panel card keeps showing 'On the internet until 12:33' (it does not ask again while open) and after a reload gives no reason. #323",
+      "evidence": ""
+    },
+    "236": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:16:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), a throwaway vanilla 26.3 server UPnP off test set to Open a port on my router, started (helpers/t236.py). The owner switched UPnP off in the router's settings. Checked from this PC: an SSDP search for an Internet Gateway Device got no answer (helpers/igd.py: no router answered); with UPnP on, the same search had listed the router's port mappings.",
+      "evidence": ""
+    },
+    "237": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:16:33+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), a throwaway vanilla 26.3 server UPnP off test set to Open a port on my router, started (helpers/t236.py). Craft Conductor settings, Connections, Router: Open the ports on my router by itself (UPnP) switched on. Switching it on without confirming was refused (HTTP 400, confirm first, with the exposure warning); with the confirmation it tried the router.",
+      "evidence": ""
+    },
+    "238": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:16:33+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), a throwaway vanilla 26.3 server UPnP off test set to Open a port on my router, started (helpers/t236.py). It reported the failure in plain words: 'It didn't work: no router answered: UPnP is probably switched off on it (or this computer's firewall blocks the answer).' No ports were listed as opened. Check my setup's Reachable from the internet said bad: the port can't be reached from the internet, with how to forward it by hand and a CGNAT note.",
+      "evidence": ""
+    },
+    "239": {
+      "status": "fail",
+      "tested_at": "2026-11-20T19:16:33+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, fresh empty test panel A (port 29976, its own home servers/v0.30.6-cf), a throwaway vanilla 26.3 server UPnP off test set to Open a port on my router, started (helpers/t236.py). Check my setup did not claim it was reachable, and the server's Friends page made no claim either. But the Router card showed 'Your server is open to the internet.' (with the exposure warning) right above 'It didn't work: no router answered...', so it does claim the server is open when the router opened nothing. Seen in Chrome (screenshot kept privately). Afterwards UPnP switched off in Craft Conductor and the server stopped. #326",
+      "evidence": ""
+    },
+    "597": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:29:13+00:00",
+      "tester": "Owner",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. Done by the owner with Windows Narrator, not NVDA (NVDA is not installed); the owner judged the screen-reader pass complete with Narrator and asked for 597 to be marked passed (2026-11-20). See also 818 and 602, which passed with Narrator in this run.",
+      "evidence": ""
+    },
+    "569": {
+      "status": "pass",
+      "tested_at": "2026-11-20T19:50:51+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, test panel A (port 29976, its own home), the owner's Discord server and their test bot (the owner pasted its token: UPnP off test, Friends, Post to Discord, then Craft Conductor settings, Connections, Discord, Whitelist through Discord, Ask me first, Turn on). The owner kicked the bot from their Discord server and added it back with Add it to another Discord server (scope bot + applications.commands). /whitelist was not there at first: the panel log shows Discord answering 'rate limited' several times while Craft Conductor added the command (retries of 1 s to 59 s); after the retries it appeared. /whitelist TestFriiend123 from Discord then reached the Players page as a join request ('TestFriiend123 asks to join upnp-off-test').",
+      "evidence": ""
+    },
+    "913": {
+      "status": "pass",
+      "tested_at": "2026-11-20T20:26:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, test panel A (port 29976, its own home), Modrinth route only (owner's call: the CurseForge route's update passed in v0.30.1-win11; its join and failure parts were not redone). New server from Adrenaline 26.5.0+mc26.3 (Fabric, 19 server mods), started once. Changed config/lithium.properties by hand and removed the pack mod Krypton in Manage Mods (uninstalled by the update). Updates, Look for a new version of the pack listed 26.5.1+mc26.3; See what changes: Fast Surface added, 7 updated, Krypton kept removed. Update the pack: 1 added, 7 moved to the pack's new files, Krypton left out as before, the config change still there, the server started on 26.5.1. The owner joined it from a Prism instance built from the real 26.5.1+mc26.3 .mrpack (checksums OK). A version that fails: the pack's 26.5.1+mc1.20.1 build did not finish starting and the backup was put back (26.2 mods and the config change back, server up). The first put-back was blocked because a test script's shell had its working folder inside the server folder; Craft Conductor said so plainly and put it back on the next start. Found on the way: the list also offers builds for older Minecraft, and the mc26.2 one moved the 26.3 world back to 26.2 without a warning, despite mods-only: #329.",
+      "evidence": ""
+    },
+    "892": {
+      "status": "pass",
+      "tested_at": "2026-11-20T20:26:34+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. Covered by 809 in this run (release exe v0.30.6, the phone test home on panel 29972, the owner's Android phone, a Samsung S23): Remote access & phones, Use Tailscale gave the https://<pc>.<tailnet>.ts.net address and the phone opened it and signed in (paired). In v0.30.3-win11-release, 809 did the same with the phone on mobile data (Wi-Fi off). Recorded as covered on the owner's decision (2026-11-20).",
+      "evidence": ""
+    },
+    "331": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:11:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972) over Tailscale HTTPS, the owner's Android phone (Samsung S23, Chrome app) signed in as the owner with Connections, Phone app, Turn on notifications here (a new registration; the old one from 11-16 answered HTTP 410). Phone mods (Fabric 26.2) got Comforts, which has no build for 26.3, and update strategy latest-compatible: Check now said 'up to date on Minecraft 26.2; 26.3 waits for 1 mod(s) to support it'. 26.3 came out 66 days ago, so the monthly reminder was due (reminder state cleared to send it again for the phone).",
+      "evidence": ""
+    },
+    "332": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:11:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972) over Tailscale HTTPS, the owner's Android phone (Samsung S23, Chrome app) signed in as the owner with Connections, Phone app, Turn on notifications here (a new registration; the old one from 11-16 answered HTTP 410). The notification arrived on the phone: Minecraft 26.3 came out 2 months ago and Comforts still doesn't support it; the server stays on 26.2 (owner read it on the phone).",
+      "evidence": ""
+    },
+    "333": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:11:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972) over Tailscale HTTPS, the owner's Android phone (Samsung S23, Chrome app) signed in as the owner with Connections, Phone app, Turn on notifications here (a new registration; the old one from 11-16 answered HTTP 410). Phonetestmakeaserver (vanilla 26.3) with the owner joined from Minecraft on the PC; about 2000 chickens summoned in a pit next to them: 125 to 240 ms a tick. (A first crowd of 2664 tripped Minecraft's own watchdog; Craft Conductor restarted the server by itself.) After three slow readings Craft Conductor looked for the cause by itself.",
+      "evidence": ""
+    },
+    "334": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:11:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972) over Tailscale HTTPS, the owner's Android phone (Samsung S23, Chrome app) signed in as the owner with Connections, Phone app, Turn on notifications here (a new registration; the old one from 11-16 answered HTTP 410). The notification arrived on the phone: 'The server kept falling behind with players on (6.5 TPS). The biggest cost: mobs, animals, items on the ground and other entities. The busiest place is around x -56, z 488 in the Overworld: 1609 in all (1454 chicken, ...)'. Chickens cleared afterwards.",
+      "evidence": ""
+    },
+    "558": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:11:34+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972) over Tailscale HTTPS, the owner's Android phone (Samsung S23, Chrome app) signed in as the owner with Connections, Phone app, Turn on notifications here (a new registration; the old one from 11-16 answered HTTP 410). Every CPU core loaded to 100% (helpers/cpuhog.py) for about 6 minutes: the panel warned 'The computer's CPU has been 98% busy for 5 minutes. Servers may lag. See each server's Performance ...' and the notification arrived on the phone. Load stopped right after.",
+      "evidence": ""
+    },
+    "934": {
+      "status": "pass",
+      "tested_at": "2026-11-21T00:16:24+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. Computer half checked 2026-11-19 in Chrome on this PC (mod browser and a friend's Resource packs page: dragging the scroll bar to the bottom loaded the next results by themselves, up to That's everything; held for the phone half). Phone half 2026-11-20, the owner's Android phone (S23, Chrome app) over the Tailscale address of the phone test home: Phone mods, Mods, Download mods, flicked straight to the bottom 2-3 times: the next results loaded by themselves, no Load more press. (A friend's page runs on the friend's computer, not on a phone.) Found on the way: on the phone only about an inch is left for the results and the Add selected bar scrolls away with the page: #331.",
+      "evidence": ""
+    },
+    "883": {
+      "status": "pass",
+      "tested_at": "2026-11-21T01:13:56+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972). Chrome on this PC, Phone test, Friends, playit.gg (recommended): the panel's downloads folder did not exist before the press (nothing downloaded on choosing playit.gg either). Download and install playit.gg: the log said 'opened playit.gg's installer 2.0.2 (checked: SHA-256 and Developed Methods LLC's signature)', the signed .msi (13.9 MB) was in the panel's own downloads folder, and the installer opened on the owner's screen (cancelled: playit.gg is already installed here).",
+      "evidence": ""
+    },
+    "918": {
+      "status": "fail",
+      "tested_at": "2026-11-21T01:13:56+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972). Phone half passes: the owner's Android phone over the Tailscale address (the panel answers local: false there), New server with a CurseForge mod that must be downloaded by hand (Player Animation Library): the section said 'You're using Craft Conductor from another device: what you download here is saved on this device, not on the computer Craft Conductor runs on...' and the file downloaded on the phone and picked in the box loaded. Invited half fails: a test person given only See status + Manage mods on a server whose setup waits for that mod (Hand wait) is sent to the setup page, which needs runtime.configure, so they land on the Dashboard with no way to the drop box (#334). With runtime.configure added, the panel is right: the drop box and no Downloads line or Choose the folder.",
+      "evidence": ""
+    },
+    "919": {
+      "status": "pass",
+      "tested_at": "2026-11-21T01:13:56+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972). The owner moved Downloads (Properties, Location) to E:/cc-downloads-919 (the folder's files moved with it). With the waiting server Hand wait needing PlayerAnimationLibMerged-1.2.9-mc.26.2.jar, the file was put in the new Downloads and the setup page opened on this PC: 'Found Player Animation Library in your Downloads folder. All the mods to download by hand are in.', and setup carried on. Downloads was put back to C:/Users/<owner>/Downloads afterwards (the restore went wrong in Windows and was fixed by hand: files moved back, the folder setting reset). The Mac and Linux parts were not done (no Mac; Linux desktop not set up).",
+      "evidence": ""
+    },
+    "901": {
+      "status": "pass",
+      "tested_at": "2026-11-21T01:13:56+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972). Craft Conductor settings, Advanced: switched off the safety rule 'You choose the port friends use from outside, even 25565' (confirm asked). Phone test, Friends, Open a port on my router (risks asked first): Craft Conductor picked TCP 39958; Router (UPnP) on: the router forwarded 39958 to this PC. Choose the port yourself, 25565, Use this port: server-port=25565, the router's forward moved to 25565 (39958 gone), Check my setup's firewall check followed to port 25565 (allowed by Windows' rule for Java, any port, so no port rule was needed), and the internet test said 'Reachable from the internet (port 25565)'. Small text slip: the page still says 'Craft Conductor picked this port: not Minecraft's usual 25565' after choosing 25565. Undone afterwards: UPnP off (no Craft Conductor entries left on the router), Only friends at home, safety rule back on.",
+      "evidence": ""
+    },
+    "360": {
+      "status": "pass",
+      "tested_at": "2026-11-21T04:47:55+00:00",
+      "tester": "Owner",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the owner's iPhone 13 in Safari on the home Wi-Fi, the phone test home (panel 29972) at its network address, signed in as the owner; Craft Conductor settings, Sounds & notifications, Volume Normal. Button sounds tried on a real iPhone (Classic/Modern switch, Phone test Start and Stop).",
+      "evidence": ""
+    },
+    "361": {
+      "status": "pass",
+      "tested_at": "2026-11-21T04:47:55+00:00",
+      "tester": "Owner",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the owner's iPhone 13 in Safari on the home Wi-Fi, the phone test home (panel 29972) at its network address, signed in as the owner; Craft Conductor settings, Sounds & notifications, Volume Normal. Silent switch off (ringer on): the button sounds played.",
+      "evidence": ""
+    },
+    "362": {
+      "status": "pass",
+      "tested_at": "2026-11-21T04:47:55+00:00",
+      "tester": "Owner",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the owner's iPhone 13 in Safari on the home Wi-Fi, the phone test home (panel 29972) at its network address, signed in as the owner; Craft Conductor settings, Sounds & notifications, Volume Normal. Silent switch on: the same buttons were quiet.",
+      "evidence": ""
+    },
+    "363": {
+      "status": "pass",
+      "tested_at": "2026-11-21T04:47:56+00:00",
+      "tester": "Owner",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the owner's iPhone 13 in Safari on the home Wi-Fi, the phone test home (panel 29972) at its network address, signed in as the owner; Craft Conductor settings, Sounds & notifications, Volume Normal. Matches the user manual (Sounds): sounds on, the silent switch keeps them quiet, and there is no Vibrate on button presses option on the iPhone (iPhones don't let web apps vibrate; the panel only shows it where the browser can vibrate).",
+      "evidence": ""
+    },
+    "900": {
+      "status": "pass",
+      "tested_at": "2026-11-21T04:55:36+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-20, the phone test home (panel 29972, Tailscale serve on). Craft Conductor settings, Advanced: switched off 'Tailscale may put the control panel on the internet, for anyone (Funnel)' (confirm asked). Connections, Remote access & phones, Tailscale: Put it on the internet too (Funnel) asked first ('Anyone who finds the address can reach the sign-in page...'), then showed 'On the internet for anyone (Funnel)' and tailscale funnel status said Funnel on. The owner's Android phone with Tailscale off (offline in the tailnet) opened the https://<pc>.<tailnet>.ts.net address and got in (still signed in from earlier at that address). Back to only my devices: tailscale said tailnet only, the panel 'only your own devices', and the phone (Tailscale still off) could no longer load it. Safety rule switched back on afterwards.",
+      "evidence": ""
+    },
+    "894": {
+      "status": "pass",
+      "tested_at": "2026-11-21T15:47:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-21, the phone test home (panel 29972, Tailscale serve on, tailnet only). The computer was shared from the owner's Tailscale account to a second Tailscale account (the console of the second account lists the computer as Shared in); the owner's iPhone, signed into only that second account, opened the https://<pc>.<tailnet>.ts.net address in Safari, pressed Invited? Sign in with your username and signed in as the test person Test viewer, who was given only See status on the Phone test server. The owner could see the server but could not start or stop it: only what was given. (The first password had O and 0 look-alikes and was hard to type on the phone; it was changed to an easier one through the person's own password change.)",
+      "evidence": ""
+    },
+    "817": {
+      "status": "pass",
+      "tested_at": "2026-11-21T16:34:45+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Release exe v0.30.6 (sha256 ddfe4ce…), isolated home. 2026-11-21, main test home (panel 29970), vanilla 26.3 server A Minecraft server. Two real players at once on the home network: the owner (silverWRX) on this PC and a second real account (Cheekymonkey1151) from another PC on the LAN. Connected Players card showed both (count 2). From the card, done by the owner: private Message (server log: You whisper to Cheekymonkey1151: Hi), Make op then De-op (Made ... a server operator / no longer a server operator), Kick (Kicked by an operator; the list updated without a reload), Ban then Pardon (done on the owner's own account: You are banned from this server, then Unbanned and joined again). The owner reported that everything worked. Small note: the second player's first name given was not a Java account, so the whitelist was turned off for the LAN-only test and back on afterwards.",
       "evidence": ""
     }
   },
