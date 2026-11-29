@@ -280,7 +280,7 @@ const HEADERS = {'X-CRAFT-CONDUCTOR': '1'};
   // window in the picture (test_screenshots.py's runner only answers; Uninstall is never pressed).
   await page.getByRole('button', {name: 'About & updates'}).click();
   await page.getByRole('button', {name: 'Uninstall Craft Conductor…', exact: true}).click();
-  await page.locator('#uninstall .uninstall-plan').waitFor();
+  await page.locator('#uninstall .uninstall-plan').first().waitFor();
   const tall = await page.locator('#uninstall .modal').evaluate(el => el.scrollHeight);
   await page.setViewportSize({width: DESKTOP.width, height: Math.max(DESKTOP.height, tall + 64)});
   await page.waitForTimeout(500);
