@@ -4189,8 +4189,8 @@ function serverIconCard(thisServer) {
   const render = () => {
     if (!can("settings.safe")) { el.classList.add("hidden"); return; }
     el.classList.remove("hidden");
-    fill(el, h("h3", {}, "Server icon"),
-      h("p", { class: "muted small" }, "The picture players see next to this server in Minecraft's server list. Any picture works: it's made 64 × 64 here (the middle of a picture that isn't square). Minecraft shows a new one from the next restart."),
+    fill(el, h("h3", {}, "Server icon",
+        infoTip("The picture players see next to this server in Minecraft's server list. Any picture works: it's made 64 × 64 here (the middle of a picture that isn't square). Minecraft shows a new one from the next restart.")),
       h("div", { class: "row" },
         stamp ? h("img", { class: "server-icon", src: `${scoped("/api/server-icon")}?v=${stamp}`, alt: t("This server's icon"), width: 64, height: 64 })
           : h("span", { class: "muted" }, "Now: Minecraft's own picture"),
@@ -10725,7 +10725,7 @@ function recentNav(hb) {
   const target = (sid) => SERVER_VIEWS.some(([v]) => v === currentName) && canView(currentName, sid) && !viewUnused(currentName, sid)
     ? currentName : "dashboard";
   return h("div", { class: "nav-recent", role: "group", "aria-label": "Recent servers" },
-    h("div", { class: "nav-heading" }, "Recent"),
+    h("div", { class: "nav-server nav-heading" }, "Recent"),
     recent.map((s) => {
       const on = s.state === "running" || s.state === "starting";
       return h("a", { href: `#s/${s.id}/${target(s.id)}`, class: s.id === server ? "here" : null, "aria-current": s.id === server ? "true" : null,
