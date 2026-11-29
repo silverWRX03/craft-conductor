@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -21,6 +22,11 @@ log = logging.getLogger(__name__)
 _protected: set[tuple] = set()  # (protect_once: path and file identity)
 _warned: set[str] = set()      # folders where it couldn't be done, said once
 _sid: str | None = None        # this account's Windows SID
+
+# On Windows a file can't be replaced while it's open, nor opened while it's being replaced: both
+# say "Access is denied" for a moment (a page saving a setting while another thread reads hub.json).
+# These waits add up to under a second.
+_BUSY_WAITS = (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.4)
 
 
 def protect(path: Path) -> bool:
@@ -48,7 +54,7 @@ def write_text(path: Path, text: str) -> None:
     os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
     protect(tmp)
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    replace(tmp, path)
 
 
 def write_bytes(path: Path, data: bytes) -> None:
@@ -57,7 +63,31 @@ def write_bytes(path: Path, data: bytes) -> None:
     os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
     protect(tmp)
     tmp.write_bytes(data)
-    os.replace(tmp, path)
+    replace(tmp, path)
+
+
+def replace(src: Path, dest: Path) -> None:
+    """os.replace(), waiting a moment on Windows while ``dest`` is open elsewhere (see _BUSY_WAITS)."""
+    for wait in (*_BUSY_WAITS, None):
+        try:
+            os.replace(src, dest)
+            return
+        except PermissionError:
+            if os.name != "nt" or wait is None:
+                raise
+            time.sleep(wait)
+
+
+def read_text(path: Path) -> str:
+    """path.read_text(), waiting a moment on Windows while the file is being replaced (_BUSY_WAITS)."""
+    for wait in (*_BUSY_WAITS, None):
+        try:
+            return Path(path).read_text(encoding="utf-8")
+        except PermissionError:
+            if os.name != "nt" or wait is None:
+                raise
+            time.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def protect_once(path: Path) -> None:

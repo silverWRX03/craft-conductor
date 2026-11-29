@@ -271,6 +271,28 @@ def test_tailscales_door_moves_when_its_port_is_taken_and_tailscale_follows(hub_
     assert at(c, moved, TAILSCALE).get("/api/auth")[0] == 200
 
 
+def test_tailscales_door_waits_a_moment_for_its_port_and_stays(hub_env):
+    # Windows can keep a port taken a moment after it was closed (at a restart, or in CI: the test
+    # above moved the door then), so the door tries its port again for a moment before it moves.
+    hub, c = hub_env
+    calls = []
+
+    def serve(port, funnel):
+        calls.append((port, funnel))
+        return {"ok": True}
+    hub.ui.doors.tailscale_on(TS_NAME, False, serve)
+    door = hub.ui.doors.port("tailscale")
+    hub.ui.doors.close("tailscale")
+    calls.clear()
+    other = socket.socket()
+    other.bind(("127.0.0.1", door))
+    other.listen()
+    threading.Timer(0.3, other.close).start()
+    hub.ui.doors.resume(lambda port: {}, serve)
+    assert hub.ui.doors.port("tailscale") == door and calls == []
+    assert at(c, door, TAILSCALE).get("/api/auth")[0] == 200
+
+
 def test_tailscale_serve_and_funnel_commands(monkeypatch):
     seen = []
 
