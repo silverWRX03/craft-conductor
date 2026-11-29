@@ -1218,7 +1218,6 @@
   "{n} players on": "{n} người đang chơi",
   "Stop them anyway: the players are told in game and given a minute": "Vẫn dừng chúng: người chơi được báo trong trò chơi và có một phút",
   "What happens": "Điều gì sẽ xảy ra",
-  "For you:": "Dành cho bạn:",
   "…and {n} more": "…và {n} mục nữa",
   "Not here, nothing to do:": "Không có ở đây, không cần làm gì:",
   "What goes too": "Những gì cũng bị xóa",
@@ -1272,7 +1271,6 @@
   "Stopping the servers": "Đang dừng các máy chủ",
   "Craft Conductor is being removed from this computer": "Craft Conductor đang được gỡ khỏi máy tính này",
   "Craft Conductor is already being removed": "Craft Conductor đang được gỡ rồi",
-  "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor thêm một quy tắc vào Tường lửa Windows cho cổng của mỗi máy chủ và cho bản tải xuống của bạn bè (Kiểm tra thiết lập của tôi → Cho phép qua Tường lửa Windows). Gỡ cài đặt Craft Conductor… sẽ gỡ chúng cùng với mọi thứ khác; nút này chỉ gỡ các quy tắc.",
   "Remove firewall rules added for server and download ports.": "Xóa các quy tắc tường lửa đã thêm cho cổng máy chủ và cổng tải xuống.",
   "Kept, unless you tick it below": "Được giữ lại, trừ khi bạn đánh dấu bên dưới",
   "For you to do": "Việc bạn cần làm"

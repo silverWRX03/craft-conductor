@@ -1223,7 +1223,6 @@
   "{n} players on": "{n} 名玩家在线",
   "Stop them anyway: the players are told in game and given a minute": "仍然停止：玩家会在游戏中收到通知，并有一分钟时间",
   "What happens": "将会发生什么",
-  "For you:": "需要你做的：",
   "…and {n} more": "…还有 {n} 个",
   "Not here, nothing to do:": "这里没有，无需处理：",
   "What goes too": "一并删除",
@@ -1277,7 +1276,6 @@
   "Stopping the servers": "正在停止服务器",
   "Craft Conductor is being removed from this computer": "正在从这台电脑上移除 Craft Conductor",
   "Craft Conductor is already being removed": "Craft Conductor 已在移除中",
-  "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor 会为每个服务器的端口和好友下载在 Windows 防火墙中添加一条规则（检查我的设置 → 允许通过 Windows 防火墙）。“卸载 Craft Conductor…”会将它们与其他所有内容一起移除；这里只移除规则。",
   "Remove firewall rules added for server and download ports.": "移除为服务器和下载端口添加的防火墙规则。",
   "Kept, unless you tick it below": "保留，除非你在下方勾选",
   "For you to do": "需要你来做"

@@ -1209,7 +1209,6 @@
   "{n} players on": "{n} jugadores conectados",
   "Stop them anyway: the players are told in game and given a minute": "Detenerlos de todos modos: a los jugadores se les avisa en el juego y se les da un minuto",
   "What happens": "Qué pasa",
-  "For you:": "Para ti:",
   "…and {n} more": "…y {n} más",
   "Not here, nothing to do:": "No está aquí, nada que hacer:",
   "What goes too": "Qué más se borra",
@@ -1263,7 +1262,6 @@
   "Stopping the servers": "Deteniendo los servidores",
   "Craft Conductor is being removed from this computer": "Craft Conductor se está quitando de este equipo",
   "Craft Conductor is already being removed": "Craft Conductor ya se está quitando",
-  "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor añade una regla al Firewall de Windows para el puerto de cada servidor y para la descarga de los amigos (Comprobar mi configuración → Dejarlos pasar por el Firewall de Windows). Desinstalar Craft Conductor… las quita junto con todo lo demás; esto quita solo las reglas.",
   "Remove firewall rules added for server and download ports.": "Quita las reglas del firewall añadidas para los puertos del servidor y de descarga.",
   "Kept, unless you tick it below": "Se conserva, salvo que lo marques abajo",
   "For you to do": "Lo que te toca hacer"

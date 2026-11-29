@@ -140,6 +140,11 @@ def read_hub_file(state_dir: Path) -> dict:
     return data
 
 
+def extra_roots(data: dict) -> list[Path]:
+    """The server folders added from elsewhere (hub.json ``extra``)."""
+    return [Path(p) for p in data.get("extra", []) if isinstance(p, str)]
+
+
 def discover_servers(home: Path, data: dict, servers: Path) -> dict[str, Path]:
     """The servers Craft Conductor manages, by id: the one kept in the home folder itself, each in the
     servers folder, and each added from elsewhere (hub.json ``extra``), but not the hidden ones."""
@@ -151,7 +156,7 @@ def discover_servers(home: Path, data: dict, servers: Path) -> dict[str, Path]:
         for d in sorted(servers.iterdir()):
             if (d / configmod.CONFIG_NAME).exists() and d.name not in found and d.resolve() not in hidden:
                 found[d.name] = d
-    for root in (Path(p) for p in data.get("extra", []) if isinstance(p, str)):
+    for root in extra_roots(data):
         if (root / configmod.CONFIG_NAME).exists() and root not in found.values() and root not in hidden:
             sid, n = _folder_id(root.name), 2
             while sid in found:
@@ -617,6 +622,8 @@ class Hub:
         return {**self.share_settings(), "running": bool(self.share), "error": self.share_error, "lan_ip": lan_ip()}
 
     # ---------------------------------------------------------- servers
+    def _extra_roots(self) -> list[Path]:
+        return extra_roots(self._hub_file())
 
     def add_folder(self, root: Path) -> None:
         """Also list a server folder that lives somewhere else (e.g. where craft-conductor was started)."""

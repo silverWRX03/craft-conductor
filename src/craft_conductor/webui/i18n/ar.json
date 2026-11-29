@@ -1223,7 +1223,6 @@
   "{n} players on": "{n} لاعبين متصلين",
   "Stop them anyway: the players are told in game and given a minute": "أوقفها على أي حال: يُبلَّغ اللاعبون داخل اللعبة ويُمنحون دقيقة",
   "What happens": "ما الذي سيحدث",
-  "For you:": "مطلوب منك:",
   "…and {n} more": "…و{n} أخرى",
   "Not here, nothing to do:": "غير موجود هنا، لا شيء لفعله:",
   "What goes too": "ما يُحذف أيضًا",
@@ -1277,7 +1276,6 @@
   "Stopping the servers": "جارٍ إيقاف الخوادم",
   "Craft Conductor is being removed from this computer": "تجري إزالة Craft Conductor من هذا الكمبيوتر",
   "Craft Conductor is already being removed": "تجري إزالة Craft Conductor بالفعل",
-  "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "يضيف Craft Conductor قاعدة إلى جدار حماية Windows لمنفذ كل خادم ولتنزيل الأصدقاء (افحص إعدادي → اسمح لها بالمرور عبر جدار حماية Windows). يزيلها إلغاء تثبيت Craft Conductor… مع كل شيء آخر؛ أما هذا فيزيل القواعد فقط.",
   "Remove firewall rules added for server and download ports.": "إزالة قواعد جدار الحماية المضافة لمنافذ الخادم والتنزيل.",
   "Kept, unless you tick it below": "يُحتفظ به، ما لم تحدده أدناه",
   "For you to do": "ما عليك فعله"
