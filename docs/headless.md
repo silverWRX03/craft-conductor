@@ -13,8 +13,8 @@ command, you never need to touch that machine again.
 
 ## 1. Install it
 
-**The easy way:** in Craft Conductor on your own computer, go to **New server → Or on another computer →
-Install on a Linux computer**, type its address and user name, and press **Connect with SSH**.
+**The easy way:** in Craft Conductor on your own computer, go to **New server → Headless install**,
+type its address and user name, and press **Connect with SSH**.
 A terminal window opens; type that computer's password when SSH asks (the first time, answer
 `yes` to trust it). Craft Conductor never sees the password. When it finishes, the window shows the
 control panel's address and a one-time password.

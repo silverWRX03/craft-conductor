@@ -4856,7 +4856,7 @@
   {
     "id": 544,
     "section": "48. Lag finder",
-    "step": "Run Find what's causing lag while players are online.",
+    "step": "Run Why am I lagging? (under the Dashboard's console) while players are online.",
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
@@ -8746,7 +8746,7 @@
   {
     "id": 994,
     "section": "Fix: screen reader basics (#217)",
-    "step": "Windows Narrator in Chrome: Your servers card buttons say 'Start <server>', 'Open <server>', 'Delete <server>', '<server>'s folder'; a running server's 'running' isn't repeated every few seconds; Players name/reason boxes and the Java version box are named; Console starts with a 'Console' heading.",
+    "step": "Windows Narrator in Chrome: Your servers card buttons say 'Start <server>', 'Open <server>', 'Delete <server>', '<server>'s folder'; a running server's 'running' isn't repeated every few seconds; Players name/reason boxes and the Java version box are named; the Dashboard's Live console is a section named 'Live console'.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -8947,7 +8947,7 @@
   {
     "id": 1019,
     "section": "Fix: slow answers show console and log lines once",
-    "step": "From a phone on a slow mobile connection (or with the server's computer very busy), open a server's Console and send a command: each line of output appears once. Then on its Mods page choose Test these mods and Start a test boot: each line of the test's log appears once, and when it ends, the result and the Mod test finished message appear once.",
+    "step": "From a phone on a slow mobile connection (or with the server's computer very busy), open a server's Dashboard and send a command from its Live console: each line of output appears once. Then on its Mods page choose Test these mods and Start a test boot: each line of the test's log appears once, and when it ends, the result and the Mod test finished message appear once.",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -9186,7 +9186,247 @@
     "source": "added-in-git"
   },
   {
+    "id": 1049,
+    "section": "Fix: the Router card doesn't claim the server is open",
+    "step": "With UPnP off on the router, switch on Craft Conductor settings → Connections → Router → Open the ports on my router by itself (UPnP): the card says It didn't work and Nothing is open on your router now, never Your server is open to the internet; with UPnP on and a port opened, it does say so (#326, retest 239).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1050,
+    "section": "Fix: a roll back names a file open in another program",
+    "step": "With another program holding the server's server.properties open without sharing, Backups → Roll back to this says server.properties in the server's folder is open in another program and to close it and try again (no Errno or couldn't be unpacked), leaves the server as it was, and works once the program closes it (#316, retest 406).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1051,
+    "section": "Fix: archive names with ? or * are left out",
+    "step": "Import a world .zip that also holds files named with ? or * (and < > \" |): the import finishes, those files are left out and named once in the log, and the rest of the world is there (#314, retest 700).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1052,
+    "section": "Fix: the delete confirmation mentions the firewall rule",
+    "step": "Delete a server that has a Craft Conductor rule in Windows Firewall, in a browser on this computer: the Delete confirmation says It has a rule in Windows Firewall, names it, and says you'll be asked whether to remove it; after Remove from the list the Remove/Keep question still comes (#311, retest 865).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1053,
+    "section": "Fix: the panel says when the Cloudflare tunnel closed",
+    "step": "Open the Cloudflare quick tunnel and leave the panel open past its 4 hours: the bell (and a phone with tunnel notifications on) says the control panel is off the internet again, and the Control panel away from home card says Closed at HH:MM after 4 hours, also after a reload (#323, retest 896).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1054,
+    "section": "Fix: Manage mods reaches the hand-download box during setup",
+    "step": "Signed in as someone invited with only See status + Manage mods on a server whose setup waits for a hand download: the server's card has See progress, which opens the setup's progress with the drop box (no Downloads line or Choose the folder…); dropping the file lets setup carry on (#334, retest 918).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1055,
+    "section": "Fix: the friend app keeps both servers of the same name",
+    "step": "On one friend's computer, set up host A's and then host B's server, both named A Minecraft Server: the friend app opened without an invite lists both under Servers you've joined, each with its computer's address, and Update works for each (#305, retest 1044).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1056,
+    "section": "Fix: Browse… opens the folder picker in front",
+    "step": "Windows, Chrome maximized (two monitors too): Craft Conductor settings → Folders → Change… → Browse… brings Windows' folder picker in front of Chrome at once, and the chosen folder opens in the folder browser (#304, retest 1048).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1057,
+    "section": "Fix: an export keeps an accented name",
+    "step": "Export a server named Rückkehr Café (Settings or Backups → Export): the file in the exports folder is Rückkehr Café <date>.craft-conductor.zip, and it imports again (#300).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1058,
+    "section": "Fix: a busy Mojang isn't no such account",
+    "step": "Add players on the Players page quickly enough that Mojang says 429 (several whitelist adds from one network): a real account is added through Mojang's other lookup, or the message says Mojang is busy and to try again in a minute, never there is no Minecraft account named … (#307).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1059,
+    "section": "Fix: Check my setup on a playit.gg server",
+    "step": "On a server set to Friends outside your home → playit.gg (its address saved): Check my setup → Test from the internet says friends join through playit.gg and points at the playit.gg tunnel line, instead of testing your home address (#308).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1060,
+    "section": "Fix: an added server folder follows the backups folder",
+    "step": "With Craft Conductor settings → Folders → Backups set to a folder, run craft-conductor start in a server folder elsewhere: its craft-conductor.toml has [backups] dir = <backups folder>/<its id>, its earlier backups are there, and Create backup puts the new one there too (#302).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1061,
+    "section": "Fix: setup tried again keeps Friends outside your home",
+    "step": "New server with Friends outside your home → Only friends at home and a mod that makes setup fail; on the setup page (it names the way chosen), fix it and Create my server: the server's Friends page shows Only friends at home, not Not chosen yet (#301).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1062,
+    "section": "Fix: a server made with craft-conductor create while the panel is open",
+    "step": "With the control panel open, craft-conductor create … <home>/servers/older-server: once create finishes, its card on Your servers shows its Minecraft version (not not installed yet) without pressing Start (#303).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1063,
+    "section": "Fix: an old shared Java release goes when its note is stale",
+    "step": "After Update shared Java and a restart of every server, with a leftover .in-use note whose process number now belongs to another program (Chrome): after the grace time the old release's folder is removed at the next server start (#315).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1064,
+    "section": "Fix: two control panels on one computer keep their sign-ins",
+    "step": "Run two Craft Conductor homes on one computer and open both at http://localhost:<port>/ in the same browser: signing in to the second doesn't sign you out of the first; a paired phone stays paired through the update (#324). (Browser sign-ins end at any restart, an update too.)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1065,
+    "section": "Fix: the phone gets notifications after a reinstall",
+    "step": "Phone app with notifications on, then a fresh Craft Conductor on the same Tailscale address and the phone paired again: notifications are turned on again by themselves (the phone is under Devices with notifications on) and a friend asking to join reaches the phone (#309).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1066,
+    "section": "Fix: the Turn on notifications strip goes",
+    "step": "In the installed phone app, the strip at the top → Turn on notifications → Turn on notifications here → allow: the strip goes at once, without reopening the app (#312).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1067,
+    "section": "Fix: notifications follow whoever is signed in on a phone",
+    "step": "Phone app paired as an invited person with notifications on → Sign out → sign in as the owner: the owner's crash notifications reach the phone, and the invited person's no longer do (#313).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1068,
+    "section": "Fix: the iPhone menu's Sign out is above Safari's bar",
+    "step": "On an iPhone in Safari with the address bar at the bottom, open the menu: Sign out is fully visible above the address bar and can be pressed (#345).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1069,
+    "section": "Fix: an update with no room for its backup isn't announced",
+    "step": "A running server on a disk with less free space than its last backup: Updates → update: it says at once that there isn't room for the backup before it; players get no countdown and the server keeps running (#310).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1070,
+    "section": "Fix: a pack update never goes to an older Minecraft",
+    "step": "On a server made from a pack that publishes versions for several Minecraft versions (Adrenaline), Updates → Look for a new version of the pack lists none for an older Minecraft than the server's and says how many it left out; versions for the same Minecraft update as before (#329).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1071,
+    "section": "Fix: the phone's mod browser gives the results the screen",
+    "step": "On a phone (or a window under 760 px), Mods → 🔎 Download mods: the results fill most of the screen, Filters unfolds the other filters, Add selected mods stays at the bottom while the list scrolls, and a mod's page opens over the list with ← Back to the list (#331).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1072,
+    "section": "UI redesign: flat surfaces and no glow (Modern and Classic)",
+    "step": "Check both Modern and Classic in Light and Dark themes across Dashboard, Mods, Backups and Settings: cards, rows, buttons, top bar and sidebar sit flat with thin borders and no glow; only dialogs, menus, the bell and messages cast a shadow; hover changes background without lifting cards or buttons; the Running dot does not pulse; the orange Manage Mods alert still glows when attention is needed.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1073,
+    "section": "UI redesign: slim top bar and Look in Appearance",
+    "step": "On desktop and phone, check the top bar only shows server status, Start, Restart, Stop and the bell; switch Light / Dark and Classic / Modern under Craft Conductor settings → Appearance → Look and verify both choices persist across reloads (and the sign-in page keeps its Light / Dark switch).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1074,
+    "section": "UI redesign: sidebar groups and Dashboard console",
+    "step": "Verify the sidebar lists Dashboard, Friends, Players, Mods, Updates first, folds Backups, Java and Settings under Maintenance until expanded, and places Help, User manual and Craft Conductor settings above Sign out; verify Dashboard has five top cards (CPU, RAM, Disk used/free, Players, Performance), Live console with Activity / Console toggle and Logs folder / Crash reports buttons, and Check my setup / Why am I lagging? / Play on this computer underneath; an old #s/<id>/console link opens the Dashboard.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1075,
+    "section": "UI redesign: helper ⓘ tooltips, always-on friends' download and calmer buttons",
+    "step": "On Friends, Backups, Settings, Java, Mods and Updates, open ⓘ tooltip buttons by hover, click and keyboard (Escape/outside click closes) while short safety warnings stay visible; verify friends' downloads are on automatically with no toggle on Friends or New server; confirm filled accent buttons appear only on Start, Create my server and dialog confirms.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1076,
+    "section": "UI redesign: New server Quick start and Custom setup tabs",
+    "step": "Open New server: verify Quick start opens first with preset cards; pick a preset to see the compact Finish setup card (name, Friends outside your home with one-line playit.gg warning + ⓘ, Create my server); switch to Custom setup via click and Left/Right arrow keys and verify the preset's loader, version and mods are pre-filled.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1077,
+    "section": "UI redesign: Backups Restore modal, folded What changed and Manage Mods rows",
+    "step": "On Backups (server stopped), press Restore… on a backup row and verify the Restore from backup modal offers Roll back the whole server and Put back an area… (Escape/Cancel closes); in New server → Manage Mods after changing loader/version, verify What changed starts folded until clicked; in Manage Mods verify each row shows Version and Source inline after the selected by you tag without repeated Minecraft/loader text or .jar filenames and with right-aligned controls.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1078,
+    "section": "UI redesign: landing page hero actions and modal-only demo prompt",
+    "step": "Open the built website on desktop and phone (Dark and Light): verify Try the live demo and Download buttons sit above the fold in the hero, the #demo section shows a single Try the live demo button beside the phone QR card (no duplicate inline choice cards), clicking Try the live demo opens the choice modal, and cards/controls share the flat hairline no-glow style.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1098,
     "section": "Feature: Removing Craft Conductor",
     "step": "On a disposable Windows PC or VM (never your own) with the portable .exe: make a server, press Let them through Windows Firewall, and open the ports by UPnP on a test router. Craft Conductor settings → About & updates → Uninstall Craft Conductor… with every box off lists the firewall rules, the router ports and the invite link handler; after Uninstall (one administrator prompt, Yes) Windows Firewall has no Craft Conductor rules, the router's UPnP list has no craft-conductor mappings, a craft-conductor:// link opens nothing, and the Craft Conductor folder holds only servers, backups and exports.",
     "type": "Extra",
@@ -9194,7 +9434,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1067,
+    "id": 1099,
     "section": "Feature: Removing Craft Conductor",
     "step": "Windows, from the page: when the report shows, Craft Conductor's window and tray icon close by themselves, its process is gone from Task Manager, and within about two minutes the .exe (and any old or failed-update copy beside it) is deleted; the report stays on the page with no error or sign-in page.",
     "type": "Extra",
@@ -9202,7 +9442,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1068,
+    "id": 1100,
     "section": "Feature: Removing Craft Conductor",
     "step": "Windows, from the command: quit Craft Conductor, run the .exe with uninstall --yes in a terminal: it prints the report and exits, and within about two minutes the .exe it ran from is deleted. Without --yes and with Craft Conductor still open, it refuses and says how to stop it; nothing changes.",
     "type": "Extra",
@@ -9210,7 +9450,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1069,
+    "id": 1101,
     "section": "Feature: Removing Craft Conductor",
     "step": "Windows: answer No at the administrator prompt during Uninstall: the rest is removed, the report shows the firewall rules under Left for you to do with craft-conductor firewall remove and Remove-NetFirewallRule, and Craft Conductor uninstall report.txt is in Downloads.",
     "type": "Extra",
@@ -9218,7 +9458,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1070,
+    "id": 1102,
     "section": "Feature: Removing Craft Conductor",
     "step": "On a disposable Linux computer with craft-conductor service install --panel (a user service with lingering) and a server's own service: stop the panel (systemctl --user stop craft_conductor.service), run craft-conductor uninstall and answer y: both units are gone (systemctl --user list-unit-files), lingering is switched off when nothing else of that user needs it, the program file is deleted, and servers, backups and exports stay.",
     "type": "Extra",
@@ -9226,7 +9466,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1071,
+    "id": 1103,
     "section": "Feature: Removing Craft Conductor",
     "step": "Linux user service, from the page: Uninstall in a browser on that Linux computer while the panel runs as its own user unit: the unit is removed, the panel closes at the end and isn't started again by systemd, the report lists loginctl disable-linger for the user, and the report stays on the page.",
     "type": "Extra",
@@ -9234,7 +9474,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1072,
+    "id": 1104,
     "section": "Feature: Removing Craft Conductor",
     "step": "Linux system service (set up as root): craft-conductor uninstall as a normal user lists the unit with the sudo commands under Left for you to do; run as root with the same Craft Conductor home, it removes the unit from /etc/systemd/system and reloads systemd.",
     "type": "Extra",
@@ -9242,7 +9482,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1073,
+    "id": 1105,
     "section": "Feature: Removing Craft Conductor",
     "step": "Installed with pipx: Uninstall (page or command) removes the settings and state, keeps servers, backups and exports, and the report says to run pipx uninstall craft-conductor; that command then removes the program.",
     "type": "Extra",
@@ -9250,7 +9490,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1074,
+    "id": 1106,
     "section": "Feature: Removing Craft Conductor",
     "step": "Docker (docker compose): stop the container, then run the image once more with uninstall --yes on the same /data volume: /data keeps servers, backups and exports, /data/.craft-conductor is gone, the report lists docker rm, docker rmi and the volume, says it couldn't be saved (no Downloads folder) and is printed in full; nothing outside the volume is touched.",
     "type": "Extra",
@@ -9258,7 +9498,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1075,
+    "id": 1107,
     "section": "Feature: Removing Craft Conductor",
     "step": "Keep everything vs delete everything, on two disposable installs: with every box off, the servers, worlds, backups (and the backups copy folder), exports and launcher games are all still there afterwards and Craft Conductor installed again finds the servers. With every delete box ticked, ticking Delete my servers and worlds asks again naming the servers and worlds (Keep them unticks it); afterwards those folders and Craft Conductor's Minecraft Launcher installations and Prism instances are gone, while other launcher installations, other files in Downloads and the home folder are untouched.",
     "type": "Extra",
@@ -9266,7 +9506,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1076,
+    "id": 1108,
     "section": "Feature: Removing Craft Conductor",
     "step": "The backup lock key: the window and the command warn that it is deleted. With Keep the backup lock key off, restoring a kept backup after installing Craft Conductor again on the same computer brings back the world but says its locked parts (passwords, keys, IP bans, logs) couldn't be opened. On another run with the box ticked (--keep-lockbox-key), .craft-conductor/backup.key stays and the same restore brings the locked parts back too.",
     "type": "Extra",
@@ -9276,7 +9516,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1077,
+    "id": 1109,
     "section": "Feature: Removing Craft Conductor",
     "step": "Tailscale Serve: with Away from home set up through Tailscale, Uninstall switches Serve off (tailscale serve status shows nothing) and the Tailscale app stays installed and signed in. With Serve already switched off by hand before Uninstall, the uninstall finishes without a failure for it.",
     "type": "Extra",
@@ -9284,7 +9524,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1078,
+    "id": 1110,
     "section": "Feature: Removing Craft Conductor",
     "step": "Launchers left alone while open: with Delete the games it set up in launchers ticked and the Minecraft Launcher open (also the Microsoft Store / Xbox app edition), and on Linux Prism Launcher open (also the Flatpak): nothing is deleted in them and the report says to close the launcher and how to delete the games by hand. With them closed, only Craft Conductor's installations and instances go.",
     "type": "Extra",
@@ -9292,7 +9532,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1079,
+    "id": 1111,
     "section": "Feature: Removing Craft Conductor",
     "step": "A server of the home that a craft-conductor run in a terminal looks after (with a player on) while the page uninstalls with Delete my servers and worlds and Delete my backups ticked: the window lists it as running; it's asked to stop (the player is told in game and given a minute); if it doesn't stop, it is kept with its backups and the report says it is still running; nothing in its folder is deleted.",
     "type": "Extra",
@@ -9300,7 +9540,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1080,
+    "id": 1112,
     "section": "Feature: Removing Craft Conductor",
     "step": "A classic craft-conductor run server folder on a computer that also has the control panel's Craft Conductor: craft-conductor -C <folder> uninstall --yes removes only that folder's .craft-conductor settings; the firewall rules, router ports, services, invite link handler, launcher games and the program stay, marked as shared with the other Craft Conductor.",
     "type": "Extra",
@@ -9308,7 +9548,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1081,
+    "id": 1113,
     "section": "Feature: Removing Craft Conductor",
     "step": "Uninstall Craft Conductor… is not offered, and its requests are refused, from a paired phone, another computer on the network, an invited person's sign-in and through a tunnel (Tailscale Serve, Cloudflare); in a browser on the computer itself a wrong password or PIN is refused, counts like a wrong sign-in, and changes nothing.",
     "type": "Extra",

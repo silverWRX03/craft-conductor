@@ -47,7 +47,7 @@ KINDS = {
     "updates": "Updates: available, installed, held back or waiting on mods",
     "lag": "The server keeps lagging",
     "backups": "A backup doesn't look right",
-    "tunnel": "The playit.gg tunnel stopped or works again",
+    "tunnel": "A tunnel stopped or works again (playit.gg, or Cloudflare's for the control panel)",
     "computer": "This computer: low disk space, a busy CPU, low memory",
     "status": "A server started",
     "other": "Everything else",
@@ -151,6 +151,12 @@ class Push:
         with self.lock:
             sub = next((s for s in self._load().get("subscriptions", []) if self._mine(s, endpoint, who)), None)
         return sub.get("kinds", DEFAULT_KINDS) if sub else None
+
+    def who_of(self, endpoint: str) -> str | None:
+        """Whose device this push address is ("owner", "user:<id>"; None when it isn't one here)."""
+        with self.lock:
+            sub = next((s for s in self._load().get("subscriptions", []) if s["endpoint"] == endpoint), None)
+        return sub.get("who") if sub else None
 
     def set_kinds(self, endpoint: str, kinds: list, who: str | None = None) -> list[str]:
         """What this device wants to hear about (its own push address names it)."""
