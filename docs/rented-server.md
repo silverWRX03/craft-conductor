@@ -2,7 +2,7 @@
 
 A rented Linux server (a "VPS" from any hosting company) runs your Minecraft servers around
 the clock, without keeping a computer on at home. Craft Conductor installs on it the same way as on a
-spare PC at home, from **New server → Install on a Linux computer…**, with one difference: a
+spare PC at home, from **New server → Headless install**, with one difference: a
 rented server is on the internet, so its **control panel stays private** and you reach it
 through SSH.
 
@@ -21,8 +21,7 @@ through SSH.
 
 ## Installing
 
-1. In Craft Conductor on your own computer: **New server → Or on another computer → Install on a Linux
-   computer…**
+1. In Craft Conductor on your own computer: **New server → Headless install**
 2. Type the server's address and the user name. Craft Conductor ticks **It's a rented server on the
    internet** by itself for an internet address (you can change it).
 3. **Connect with SSH**: a terminal opens; type the server's password when SSH asks. Craft Conductor

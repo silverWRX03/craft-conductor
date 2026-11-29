@@ -179,6 +179,9 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/api/events"): "status.view",
     ("GET", "/api/players/online"): "status.view",
     ("GET", "/api/players/skin"): "status.view",
+    ("GET", "/api/server-icon"): "status.view",
+    ("POST", "/api/server-icon"): "settings.safe",
+    ("POST", "/api/server-icon/remove"): "settings.safe",
     ("GET", "/api/performance"): "status.view",
     ("GET", "/api/performance/lag"): "status.view",
     # power
@@ -223,7 +226,8 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/api/beta/test"): "updates.apply",
     # settings and the world
     ("GET", "/api/settings"): _SETTINGS_ANY,
-    ("POST", "/api/settings"): _SETTINGS_ANY + ("server.power", "backups.make", "players.op"),   # body_needs
+    # ("mods.manage": for showing players' ping, which adds a helper mod; body_needs checks each setting)
+    ("POST", "/api/settings"): _SETTINGS_ANY + ("server.power", "backups.make", "players.op", "mods.manage"),   # body_needs
     ("GET", "/api/world/tools"): "settings.safe",
     ("POST", "/api/world/rule"): "settings.safe",
     ("POST", "/api/world/border"): "settings.safe",
@@ -242,6 +246,8 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/api/browse/added"): "mods.view",
     ("GET", "/api/modsets"): "mods.view",
     ("GET", "/api/modsets/export"): "mods.view",
+    ("GET", "/api/modpack/make"): "mods.view",
+    ("GET", "/api/modpack/make/download"): "mods.view",
     ("GET", "/api/bedrock"): "mods.view",
     ("GET", "/api/bedrock/check"): "mods.view",
     ("GET", "/api/webmap"): "mods.view",
@@ -361,6 +367,7 @@ MODERATE_ACTIONS = {"kick", "ban", "pardon", "ban-ip", "pardon-ip", "whitelist-a
 # Each setting (web.Api.SETTINGS) -> what changing it needs (all of them).
 SETTING_NEEDS: dict[str, tuple[str, ...]] = {
     "memory": ("runtime.configure",), "aikar_flags": ("runtime.configure",), "find_lag": ("runtime.configure",),
+    "player_ping": ("mods.manage",),   # (it adds a helper mod or plugin to the server)
     "cpu_cores": ("runtime.configure",), "priority": ("runtime.configure",),
     "restart_on_crash": ("server.power",),
     "strategy": ("updates.apply",), "mod_channel": ("updates.apply",), "auto_upgrade": ("updates.apply",),
@@ -384,6 +391,7 @@ PROPERTY_NEEDS: dict[str, tuple[str, ...]] = {
 PROBLEM_NEEDS: dict[str, str] = {
     "dismiss": "server.power", "memory-up": "runtime.configure", "java-auto": "runtime.configure",
     "add-mod": "mods.manage", "remove-mod": "mods.manage", "disable-jar": "mods.manage", "players-only": "mods.manage", "jar-to-players": "mods.manage",
+    "ping-off": "mods.manage",   # (the player_ping setting, which it turns off, needs the same)
 }
 
 
@@ -465,7 +473,7 @@ def server_answer(subject: Subject, sid: str, path: str, result):
 
 HUB_KEEP = ("version", "single", "notice_accepted")
 SERVER_KEEP = ("id", "name", "state", "setup_pending", "job", "minecraft", "loader", "players", "max_players", "port",
-               "update", "problem")
+               "update", "problem", "icon")
 
 
 def hub_answer(subject: Subject, result: dict) -> dict:

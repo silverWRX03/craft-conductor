@@ -102,12 +102,11 @@ const HEADERS = {'X-CRAFT-CONDUCTOR': '1'};
   await page.waitForTimeout(800);
   await shot('mod-browser');
   await close();
-  await page.evaluate(() => openSshInstall());
+  await page.getByRole('tab', { name: 'Headless install' }).click();
   await page.locator('#ssh-install').waitFor();
   await page.locator('#ssh-install input').first().fill('192.168.1.60');
   await page.waitForTimeout(300);
   await shot('ssh-install');
-  await close();
   if (process.env.CRAFT_UI_WORLD) {  // (the map needs a real world: see test_screenshots.py)
     const id = await page.evaluate(async () => (await api('/api/hub/preview', {method: 'POST', body: {loader: 'fabric',
       minecraft: '1.21.1', mods: ['terralith'], seed: '25698412121455', level_type: 'minecraft:normal', structures: true,
@@ -277,6 +276,18 @@ const HEADERS = {'X-CRAFT-CONDUCTOR': '1'};
   await page.locator('.card', {hasText: 'Where files are kept'}).locator('.place-row').first().waitFor();
   await page.waitForTimeout(400);
   await shot('folders');
+  // Removing Craft Conductor: the plan with every box off and the backup lock key's warning, the whole
+  // window in the picture (test_screenshots.py's runner only answers; Uninstall is never pressed).
+  await page.getByRole('button', {name: 'About & updates'}).click();
+  await page.getByRole('button', {name: 'Uninstall Craft Conductor…', exact: true}).click();
+  await page.locator('#uninstall .uninstall-plan').first().waitFor();
+  const tall = await page.locator('#uninstall .modal').evaluate(el => el.scrollHeight);
+  await page.setViewportSize({width: DESKTOP.width, height: Math.max(DESKTOP.height, tall + 64)});
+  await page.waitForTimeout(500);
+  await shot('uninstall');
+  await page.locator('#uninstall').getByRole('button', {name: 'Cancel', exact: true}).click();
+  await page.setViewportSize(DESKTOP);
+  await page.waitForTimeout(300);
   await page.evaluate(() => openRemoteAccess());
   await page.locator('.remote-step').first().waitFor();
   await page.waitForTimeout(500);

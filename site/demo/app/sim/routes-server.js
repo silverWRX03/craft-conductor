@@ -15,6 +15,15 @@
   // Turning the whitelist off on a server that can be reached from the internet asks first (since 0.29,
   // reach.py). A release from before has no such warning: there, as it did then, the whitelist just goes off.
   const whitelistGuarded = (s) => cat().hasReach() && sim.reachable(s);
+  // The Connected Players card's ping: numbers on a server that can run the helper and has Show players' ping…
+  // switched on (while it runs), else the reason and which button the card may offer.
+  const pingCard = (s) => {
+    const h = sim.pingHelper(s), on = !!s.settings.player_ping;
+    if (!h.ok) return { available: false, reason: h.reason, can_turn_on: false, on };
+    if (!on) return { available: false, reason: "Ping is off for this server.", can_turn_on: true, on: false };
+    return running(s) ? { available: true, reason: "", can_turn_on: false, on: true }
+      : { available: false, reason: "Ping shows after the next restart.", can_turn_on: false, on: true };
+  };
 
   // ------------------------------------------------------------- the Dashboard
   const resources = (s) => {
@@ -321,7 +330,7 @@
   sim.job("update java", { duration: 3, steps: [], end: () => "the shared Java is up to date" });
 
   // ------------------------------------------------------------- settings
-  const SETTINGS_KEYS = ["memory", "aikar_flags", "find_lag", "cpu_cores", "priority", "restart_on_crash", "strategy", "mod_channel", "auto_upgrade",
+  const SETTINGS_KEYS = ["memory", "aikar_flags", "find_lag", "player_ping", "cpu_cores", "priority", "restart_on_crash", "strategy", "mod_channel", "auto_upgrade",
     "check_interval", "warn_minutes", "wait_for_empty", "verify_boot", "rehearse", "backups_keep", "discord_webhook", "schedule_restart",
     "schedule_backup", "restart_when_empty", "backup_copy_to", "backup_copy_keep", "backup_include", "tunnel_address", "minecraft", "java_version", "motd"];
   const scheduleWords = (cron) => {
@@ -532,7 +541,11 @@
         const op = p.ops.find((o) => o.name === name);
         return { name, op: !!op, op_level: op ? op.level : null, ping_ms: null, ping_state: null };
       }), max: s.max_players, whitelist_enabled: p.whitelist_enabled,
-      ping: { available: false, reason: "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)" } };
+      ping: pingCard(s) };
+      if (out.ping.available) out.players.forEach((p) => {   // (the helper is "in" at once: the demo has no restart to wait for)
+        p.ping_ms = sim.pingOf(p.name, now());
+        p.ping_state = p.ping_ms < 100 ? "good" : p.ping_ms < 200 ? "fair" : "poor";
+      });
       if (r.q.whitelist === "1") out.whitelist = p.whitelist.slice().sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
       return out;
     },
@@ -552,6 +565,16 @@
       return { ok: true, message };
     },
     "GET /api/players/skin": () => { throw new ApiError(400, "a player's face is a picture"); },
+    "GET /api/server-icon": () => { throw new ApiError(400, "a server's icon is a picture"); },
+    "POST /api/server-icon": (r) => {
+      const png = String(r.b.png || "");
+      if (!png) throw new ApiError(400, "choose a picture first");
+      if (png.length > 87384 || !/^[A-Za-z0-9+/]+=*$/.test(png) || !png.startsWith("iVBORw0KGgo")) throw new ApiError(400, "a server icon has to be a PNG picture");
+      r.s.iconData = `data:image/png;base64,${png}`;  // (only in this page: the demo keeps nothing)
+      r.s.icon = Math.round(sim.now() * 1000);
+      return { ok: true, icon: r.s.icon };
+    },
+    "POST /api/server-icon/remove": (r) => { r.s.icon = null; r.s.iconData = null; return { ok: true }; },
     "POST /api/broadcast": (r) => {
       const message = String(r.b.message || "").trim();
       if (!message) throw new ApiError(400, "write something to say");
@@ -805,6 +828,23 @@
     "POST /api/modsets/delete": (r) => { r.s.modsets = r.s.modsets.filter((x) => x.name !== r.b.name); return { ok: true }; },
     "POST /api/modsets/import": () => { throw sim.explain("Craft Conductor would load a mod list from a file. The demo doesn't read your files."); },
     "GET /api/modsets/export": () => { throw new ApiError(400, "a download"); },
+    // Make a modpack…: what a .mrpack or CurseForge .zip of the server's mods holds (makepack.py).
+    "GET /api/modpack/make": (r) => {
+      const fmt = r.q.format;
+      if (fmt !== "mrpack" && fmt !== "curseforge") throw new ApiError(400, "choose Modrinth (.mrpack) or CurseForge (.zip)");
+      if (!["fabric", "quilt", "forge", "neoforge"].includes(r.s.loader)) throw new ApiError(400, "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)");
+      const site = fmt === "mrpack" ? "modrinth" : "curseforge";
+      const other = fmt === "mrpack" ? "only on CurseForge: a Modrinth pack can't link to it" : "only on Modrinth: a CurseForge pack can't link to it";
+      const included = [], left_out = [];
+      for (const m of r.s.mods.filter((x) => x.installed !== false)) {
+        if (m.datapack) left_out.push({ name: m.name, why: "a datapack for the world, not a mod" });
+        else if ((m.source || "modrinth") === site) included.push({ name: m.name, side: m.environment === "server" ? "server" : "both" });
+        else left_out.push({ name: m.name, why: other });
+      }
+      const safe = String(r.s.name || "").replace(/[^A-Za-z0-9._ -]+/g, "_").replace(/^[ ._]+|[ ._]+$/g, "").slice(0, 60) || "modpack";
+      return { name: r.s.name, filename: `${safe}-${new Date().toISOString().slice(0, 10)}.${fmt === "mrpack" ? "mrpack" : "zip"}`, included, left_out };
+    },
+    "GET /api/modpack/make/download": () => { throw new ApiError(400, "a download"); },
   });
 
   // ------------------------------------------------------------- pictures and downloads
@@ -813,6 +853,11 @@
     const q = Object.fromEntries(u.searchParams);
     const path = u.pathname.replace(/^\/api\/servers\/[^/]+\//, "/api/");
     if (path === "/api/players/skin") return sim.face(q.name || "Steve");
+    if (path === "/api/server-icon") {
+      const id = (u.pathname.match(/^\/api\/servers\/([^/]+)\//) || [])[1];
+      const s = sim.state.servers.find((x) => x.id === decodeURIComponent(id || ""));
+      if (s && s.iconData) return s.iconData;
+    }
     if (path === "/api/hub/preview/map") { const p = sim.state.hub.previews.find((x) => x.id === q.id); return p ? sim.mapImage(p) : sim.EMPTY_IMAGE; }
     if (path === "/api/hub/map/tile") { const p = sim.state.hub.previews.find((x) => x.id === q.id); return p ? sim.mapTile(p, Number(q.s), Number(q.x), Number(q.z)) : sim.EMPTY_IMAGE; }
     sim.unhandled.push(`GET ${u.pathname} (picture)`);
@@ -823,7 +868,8 @@
   sim.downloadNote = (path) => {
     const p = path.replace(/^\/api\/servers\/[^/]+\//, "/api/");
     const what = { "/api/doctor/report": "a zip of the check-up and the logs, for a bug report", "/api/modsets/export": "the mod list as a file, to load on another server",
-      "/api/export/download": "the exported server (a .zip to move it to another computer)" }[p] || "a file";
+      "/api/export/download": "the exported server (a .zip to move it to another computer)",
+      "/api/modpack/make/download": "the modpack file (links to the mod sites, to open in a launcher)" }[p] || "a file";
     return `Demo: in the real app this downloads ${what}. The demo has no files to download.`;
   };
 })();

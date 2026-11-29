@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
   await page.goto(base + '/#craft-conductor');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   const card = page.locator('#sharing');
-  await card.getByText('Open the ports on my router by itself (UPnP)').waitFor({ timeout: 20000 });
+  await card.getByText('Automatic port forwarding (UPnP)').waitFor({ timeout: 20000 });
   await card.getByRole('button', { name: 'Check again' }).waitFor();
   const text = await card.innerText();
   console.log(JSON.stringify({
