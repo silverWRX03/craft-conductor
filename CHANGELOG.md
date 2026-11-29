@@ -18,6 +18,9 @@ its fix will say which version it's in.
 - Cleaner **Backups** and **Manage Mods** rows: each backup row now has a single **Restore…** button that opens a choice between **Roll back the whole server** and **Put back an area…**; **What changed** in New server → Manage Mods starts folded until you open it; and Manage Mods rows show the mod's version and source inline after its `selected by you` tag, without the repeated Minecraft/loader line or `.jar` filename, with row buttons aligned on the right.
 - Updated project website (`site/`): **Try the live demo** and **Download** sit above the fold in the hero, the demo choice cards open only in the demo modal (keeping a slim **Try it before you install** band with the button and phone QR code), platform and download lines have clearer spacing, and cards/controls share the flat hairline no-glow style.
 
+**Fixed**
+- A Forge server for Minecraft 1.20.3 couldn't be made: setup failed with "Forge installer did not produce …win_args.txt" (`unix_args.txt` on Linux and macOS). Forge's only build for 1.20.3 (and its first builds for 1.20.4, which a modpack can ask for) installs differently from the others; Craft Conductor now starts those from the jar they install, and they run like any other Forge server (#340).
+
 ## 0.30.7 (2026-11-22)
 
 **Fixed**
