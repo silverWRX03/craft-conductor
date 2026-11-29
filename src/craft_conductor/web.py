@@ -16,6 +16,7 @@ import functools
 import hashlib
 import hmac
 import ipaddress
+import base64
 import json
 import os
 import logging
@@ -39,7 +40,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__, access, backup, config as configmod, configs, licenses, limits, notice, passkeys, pinghelper, safearchive, selfupdate, serverprops, setup as setupmod, stats, webauth
-from . import peer, private, tunnels
+from . import peer, private, servericon, tunnels
 from . import users as usersmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, set_current_server
@@ -1047,6 +1048,10 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return self._json(200, handler(q, self))
             if path == "/api/export/download":
                 return self._send_file(api.export_file(q.get("name", "")))
+            if path == "/api/modpack/make/download":
+                filename, data = api.make_modpack_file(q.get("format", ""))
+                kind = "application/x-modrinth-modpack+zip" if filename.endswith(".mrpack") else "application/zip"
+                return self._send(200, data, kind, {"Content-Disposition": f'attachment; filename="{filename}"'})
             if path == "/api/modsets/export":
                 entry = api.modset_export(q.get("name", ""))
                 safe = re.sub(r"[^A-Za-z0-9._ -]+", "_", entry["name"]).strip() or "mods"
@@ -1056,6 +1061,11 @@ class RequestHandler(BaseHTTPRequestHandler):
                 name = f"craft-conductor-report-{time.strftime('%Y%m%d-%H%M%S')}.zip"
                 return self._send(200, api.doctor_report(), "application/zip",
                                   {"Content-Disposition": f'attachment; filename="{name}"'})
+            if path == "/api/server-icon" and method == "GET":  # the picture in Minecraft's server list (servericon.py)
+                icon = servericon.read(api.m.server_dir)
+                if icon is None:
+                    raise ApiError(404, "this server has no icon of its own")
+                return self._send(200, icon, "image/png", {"Cache-Control": "private, max-age=86400"})
             if path == "/api/players/skin":
                 try:
                     png = api.skins.png(q.get("name", ""))
@@ -3170,6 +3180,8 @@ class Api:
         post("/api/modsets/delete", self.modset_delete)
         post("/api/modsets/import", self.modset_import)
         get("/api/modsets/export", lambda q, b: None)  # sent by the request handler (a .json file)
+        get("/api/modpack/make", self.make_modpack)
+        get("/api/modpack/make/download", lambda q, b: None)  # sent by the request handler (the pack's file)
         post("/api/world/rule", self.world_rule)
         post("/api/world/border", self.world_border)
         post("/api/world/chunky", self.world_chunky)
@@ -3215,6 +3227,9 @@ class Api:
         post("/api/java/remove", self.java_remove)
         get("/api/settings", self.settings)
         post("/api/settings", self.save_settings)
+        get("/api/server-icon", lambda q, b: None)    # handled specially (an image)
+        post("/api/server-icon", self.set_server_icon)
+        post("/api/server-icon/remove", self.remove_server_icon)
         get("/api/browse/search", lambda q, b: browse_search(self._browser(), q, self.m))
         get("/api/browse/project", lambda q, b: browse_project(self._browser(), q))
         get("/api/browse/categories", lambda q, b: browse_categories(self._browser(), q))
@@ -3234,6 +3249,29 @@ class Api:
         self.routes = r
         self.sampler = stats.Sampler()
         self._skins: Skins | None = None
+
+    def set_server_icon(self, q, b) -> dict:
+        """The picture players see in Minecraft's server list: a 64 × 64 PNG the page made, as base64."""
+        data = b.get("png")
+        if not isinstance(data, str) or not data:
+            raise ApiError(400, "choose a picture first")
+        if len(data) > servericon.MAX_BYTES * 4 // 3 + 4:  # (refused before it's decoded)
+            raise ApiError(400, f"that picture is too big; a server icon is at most {servericon.MAX_BYTES // 1024} KB")
+        try:
+            png = base64.b64decode(data, validate=True)
+        except ValueError:
+            raise ApiError(400, "that picture couldn't be read") from None
+        try:
+            servericon.save(self.m.server_dir, png)
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        log.info("new server icon (Minecraft shows it from the next restart)")
+        return {"ok": True, "icon": servericon.stamp(self.m.server_dir)}
+
+    def remove_server_icon(self, q, b) -> dict:
+        if servericon.remove(self.m.server_dir):
+            log.info("server icon removed: back to Minecraft's own")
+        return {"ok": True}
 
     @property
     def skins(self) -> Skins:
@@ -4112,6 +4150,25 @@ class Api:
             raise ApiError(400, "choose a mod list file saved from Craft Conductor")
         entry = self._modset(modsets.add, entry)
         return {"ok": True, "message": f"loaded {entry['name']!r} ({len(entry['mods'])} mods)"}
+
+    def make_modpack(self, q, b) -> dict:
+        """What a modpack made from this server's mods holds, in the chosen format (makepack.py)."""
+        from . import makepack
+        try:
+            return makepack.contents(self.m, str(q.get("format", "")))
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        except HttpError as e:
+            raise ApiError(502, f"couldn't ask the mod sites: {e.friendly}") from None
+
+    def make_modpack_file(self, fmt: str) -> tuple[str, bytes]:
+        from . import makepack
+        try:
+            return makepack.build(self.m, fmt)
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        except HttpError as e:
+            raise ApiError(502, f"couldn't ask the mod sites: {e.friendly}") from None
 
     def modset_export(self, name: str) -> dict:
         from . import modsets
