@@ -552,6 +552,16 @@
       return { ok: true, message };
     },
     "GET /api/players/skin": () => { throw new ApiError(400, "a player's face is a picture"); },
+    "GET /api/server-icon": () => { throw new ApiError(400, "a server's icon is a picture"); },
+    "POST /api/server-icon": (r) => {
+      const png = String(r.b.png || "");
+      if (!png) throw new ApiError(400, "choose a picture first");
+      if (png.length > 87384 || !/^[A-Za-z0-9+/]+=*$/.test(png) || !png.startsWith("iVBORw0KGgo")) throw new ApiError(400, "a server icon has to be a PNG picture");
+      r.s.iconData = `data:image/png;base64,${png}`;  // (only in this page: the demo keeps nothing)
+      r.s.icon = Math.round(sim.now() * 1000);
+      return { ok: true, icon: r.s.icon };
+    },
+    "POST /api/server-icon/remove": (r) => { r.s.icon = null; r.s.iconData = null; return { ok: true }; },
     "POST /api/broadcast": (r) => {
       const message = String(r.b.message || "").trim();
       if (!message) throw new ApiError(400, "write something to say");
@@ -805,6 +815,23 @@
     "POST /api/modsets/delete": (r) => { r.s.modsets = r.s.modsets.filter((x) => x.name !== r.b.name); return { ok: true }; },
     "POST /api/modsets/import": () => { throw sim.explain("Craft Conductor would load a mod list from a file. The demo doesn't read your files."); },
     "GET /api/modsets/export": () => { throw new ApiError(400, "a download"); },
+    // Make a modpack…: what a .mrpack or CurseForge .zip of the server's mods holds (makepack.py).
+    "GET /api/modpack/make": (r) => {
+      const fmt = r.q.format;
+      if (fmt !== "mrpack" && fmt !== "curseforge") throw new ApiError(400, "choose Modrinth (.mrpack) or CurseForge (.zip)");
+      if (!["fabric", "quilt", "forge", "neoforge"].includes(r.s.loader)) throw new ApiError(400, "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)");
+      const site = fmt === "mrpack" ? "modrinth" : "curseforge";
+      const other = fmt === "mrpack" ? "only on CurseForge: a Modrinth pack can't link to it" : "only on Modrinth: a CurseForge pack can't link to it";
+      const included = [], left_out = [];
+      for (const m of r.s.mods.filter((x) => x.installed !== false)) {
+        if (m.datapack) left_out.push({ name: m.name, why: "a datapack for the world, not a mod" });
+        else if ((m.source || "modrinth") === site) included.push({ name: m.name, side: m.environment === "server" ? "server" : "both" });
+        else left_out.push({ name: m.name, why: other });
+      }
+      const safe = String(r.s.name || "").replace(/[^A-Za-z0-9._ -]+/g, "_").replace(/^[ ._]+|[ ._]+$/g, "").slice(0, 60) || "modpack";
+      return { name: r.s.name, filename: `${safe}-${new Date().toISOString().slice(0, 10)}.${fmt === "mrpack" ? "mrpack" : "zip"}`, included, left_out };
+    },
+    "GET /api/modpack/make/download": () => { throw new ApiError(400, "a download"); },
   });
 
   // ------------------------------------------------------------- pictures and downloads
@@ -813,6 +840,11 @@
     const q = Object.fromEntries(u.searchParams);
     const path = u.pathname.replace(/^\/api\/servers\/[^/]+\//, "/api/");
     if (path === "/api/players/skin") return sim.face(q.name || "Steve");
+    if (path === "/api/server-icon") {
+      const id = (u.pathname.match(/^\/api\/servers\/([^/]+)\//) || [])[1];
+      const s = sim.state.servers.find((x) => x.id === decodeURIComponent(id || ""));
+      if (s && s.iconData) return s.iconData;
+    }
     if (path === "/api/hub/preview/map") { const p = sim.state.hub.previews.find((x) => x.id === q.id); return p ? sim.mapImage(p) : sim.EMPTY_IMAGE; }
     if (path === "/api/hub/map/tile") { const p = sim.state.hub.previews.find((x) => x.id === q.id); return p ? sim.mapTile(p, Number(q.s), Number(q.x), Number(q.z)) : sim.EMPTY_IMAGE; }
     sim.unhandled.push(`GET ${u.pathname} (picture)`);
@@ -823,7 +855,8 @@
   sim.downloadNote = (path) => {
     const p = path.replace(/^\/api\/servers\/[^/]+\//, "/api/");
     const what = { "/api/doctor/report": "a zip of the check-up and the logs, for a bug report", "/api/modsets/export": "the mod list as a file, to load on another server",
-      "/api/export/download": "the exported server (a .zip to move it to another computer)" }[p] || "a file";
+      "/api/export/download": "the exported server (a .zip to move it to another computer)",
+      "/api/modpack/make/download": "the modpack file (links to the mod sites, to open in a launcher)" }[p] || "a file";
     return `Demo: in the real app this downloads ${what}. The demo has no files to download.`;
   };
 })();

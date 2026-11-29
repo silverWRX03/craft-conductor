@@ -3266,6 +3266,44 @@ function joinRequestsCard(after = () => {}) {
   return { el, load };
 }
 
+// Make a modpack…: the server's mods as a Modrinth .mrpack or a CurseForge .zip (links to the mod
+// sites only, no jars or config files), with what can't go in and why. Changing the format asks again.
+const PACK_LOADERS = ["fabric", "quilt", "forge", "neoforge"];
+function makeModpack() {
+  if ($("#make-modpack")) return;
+  const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { document.removeEventListener("keydown", onKey, true); const m = $("#make-modpack"); if (m) m.remove(); };
+  document.addEventListener("keydown", onKey, true);
+  const body = h("div", { "aria-live": "polite" });
+  const download = h("a", { class: "btn primary hidden", download: "" }, "Download");
+  let asked = 0;
+  const show = async (fmt) => {
+    const mine = ++asked;
+    download.classList.add("hidden");  // (the class: .btn would show a [hidden] one)
+    fill(body, h("p", { class: "muted" }, "Asking the mod sites…"));
+    const r = await api(`/api/modpack/make?format=${fmt}`).catch((e) => { fill(body, h("p", { class: "notice warn" }, e.message)); return null; });
+    if (!r || mine !== asked) return;
+    download.href = scoped(`/api/modpack/make/download?format=${fmt}`);
+    download.classList.remove("hidden");
+    fill(body,
+      h("p", {}, t("{n} mod(s) go in").replace("{n}", r.included.length), h("span", { class: "muted small" }, ` · ${r.filename}`)),
+      r.left_out.length ? [h("h3", { class: "mt-s" }, "Not included"),
+        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", {}, x.name), h("span", { class: "muted" }, ` — ${x.why}`))))] : null);
+  };
+  const choice = (fmt, label, checked) => h("label", { class: "row check-row" },
+    h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));
+  const box = h("div", { class: "modal" },
+    h("h2", { id: "make-modpack-title" }, "Make a modpack",
+      infoTip("A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds links to the mod sites only: no mod files, and none of your config files.")),
+    h("fieldset", { class: "choices" }, h("legend", { class: "small" }, "Format"),
+      choice("mrpack", "Modrinth (.mrpack)", true), choice("curseforge", "CurseForge (.zip)", false)),
+    body,
+    h("div", { class: "row mt" }, download, h("button", { class: "btn ghost", type: "button", onclick: close }, "Close")));
+  document.body.append(h("div", { class: "modal-backdrop", id: "make-modpack", role: "dialog", "aria-modal": "true", "aria-labelledby": "make-modpack-title" }, box));
+  box.querySelector("input[name=pack-format]:checked").focus();  // (into the dialog: on its ⓘ, the tip would open by itself)
+  show("mrpack");
+}
+
 views.mods = () => {
   const me = hubInfo && hubInfo.servers ? hubInfo.servers.find((x) => x.id === server) : null;
   const plugins = !!me && runsPlugins(me.loader);
@@ -3492,6 +3530,8 @@ views.mods = () => {
             load();
           },
         }),
+        PACK_LOADERS.includes(info.loader) && info.minecraft && can("mods.view")
+          ? h("button", { class: "btn", onclick: makeModpack }, "Make a modpack…") : null,
         hubInfo && hubInfo.local ? folderBtn("mods", plugins ? "Plugins folder" : "Mods folder") : null,
         hubInfo && hubInfo.local ? folderBtn("config", "Config folder") : null));
   };
@@ -4159,6 +4199,55 @@ function webMapCard() {
   return { el, load };
 }
 
+// Discord's own instructions for making a webhook (a server's Settings, #37).
+const DISCORD_WEBHOOK_HELP = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
+
+// The picture players see next to a server in Minecraft's server list (#50): any picture, made 64 × 64 here
+// (the middle square of one that isn't square); servericon.py checks it.
+function serverIconCard(thisServer) {
+  const el = h("div", { class: "card mt" });
+  let stamp = (thisServer() || {}).icon || null;
+  const picker = h("input", { type: "file", accept: "image/*", class: "hidden", "aria-label": "Choose a picture for the server icon" });
+  const remember = (v) => {  // (the server's card on Your servers shows it too)
+    stamp = v;
+    const me = thisServer();
+    if (me) me.icon = v;
+    render();
+  };
+  picker.onchange = () => {
+    const file = picker.files[0];
+    picker.value = "";
+    if (!file) return;
+    act(async () => {
+      let picture;
+      try { picture = await createImageBitmap(file); } catch { throw new Error(t("That file isn't a picture this browser can open.")); }
+      const canvas = h("canvas", { width: 64, height: 64 });
+      const g = canvas.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      const side = Math.min(picture.width, picture.height);
+      g.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 64, 64);
+      const r = await api("/api/server-icon", { method: "POST", body: { png: canvas.toDataURL("image/png").split(",")[1] } });
+      remember(r.icon);
+    }, "Server icon saved. Minecraft shows it from the next restart.");
+  };
+  const render = () => {
+    if (!can("settings.safe")) { el.classList.add("hidden"); return; }
+    el.classList.remove("hidden");
+    fill(el, h("h3", {}, "Server icon",
+        infoTip("The picture players see next to this server in Minecraft's server list. Any picture works: it's made 64 × 64 here (the middle of a picture that isn't square). Minecraft shows a new one from the next restart.")),
+      h("div", { class: "row" },
+        stamp ? h("img", { class: "server-icon", src: `${scoped("/api/server-icon")}?v=${stamp}`, alt: t("This server's icon"), width: 64, height: 64 })
+          : h("span", { class: "muted" }, "Now: Minecraft's own picture"),
+        h("button", { class: "btn", type: "button", onclick: () => picker.click() }, "Choose a picture…"),
+        stamp ? h("button", { class: "btn ghost", type: "button",
+          onclick: () => act(async () => { await api("/api/server-icon/remove", { method: "POST", body: {} }); remember(null); },
+            "Server icon removed. Minecraft's own picture is back from the next restart.") }, "Remove") : null,
+        picker));
+  };
+  render();
+  return el;
+}
+
 views.settings = () => {
   const form = h("form", { class: "card" });
   let edited = false;  // changes not saved yet
@@ -4213,7 +4302,8 @@ views.settings = () => {
       h("div", { class: "grid" },
         h("label", {}, "Memory (e.g. 6G)", txt("memory")),
         h("label", {}, "Port players connect to", txt("port", { type: "number", min: 1024, max: 65535 })),
-        h("label", {}, "Discord webhook URL", txt("discord_webhook", { type: "url", placeholder: "https://discord.com/api/webhooks/…" })),
+        h("label", {}, "Discord webhook URL", txt("discord_webhook", { type: "url", placeholder: "https://discord.com/api/webhooks/…" }),
+          h("a", { class: "small", href: DISCORD_WEBHOOK_HELP, target: "_blank", rel: "noopener noreferrer" }, "How to make a webhook ↗")),
         // Limits (limits.py): CPU cores where the computer allows it, and a lower priority everywhere.
         s.can_pin_cores ? h("label", {}, h("span", {}, "CPU cores", infoTip("Leaves the other cores to the rest of this computer (and other servers). Applies at the next start.")),
           (f.cpu_cores = h("select", {}, h("option", { value: "0" }, t("All ({n})").replace("{n}", s.cpu_count)),
@@ -4320,7 +4410,8 @@ views.settings = () => {
   worldCard.classList.add("mt");
   const tools = worldTools();
   const map = webMapCard();
-  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), form, worldCard, tools.el, map.el, exportCard, danger);
+  const iconCard = serverIconCard(thisServer);
+  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), form, iconCard, worldCard, tools.el, map.el, exportCard, danger);
   tools.load();
   map.load();
   load();
@@ -6486,6 +6577,8 @@ const HELP = [
     screenshot("mod-versions", "A players' mod that wouldn't start: the version that works, and Change version."),
     h("p", {}, h("strong", {}, "Modpacks"), " come from Modrinth or CurseForge (pick the source in the mod browser). The server runs the pack's own files and its build of the mod loader, so players on the pack can join. A CurseForge pack's mods that its official server pack leaves out only run on players' computers, so they go in your friends' download instead of on the server; without a server pack, Modrinth says which ones. " +
       "When the pack has a new version, ", h("strong", {}, "Updates → Look for a new version of the pack"), " shows what changes and ", h("strong", {}, "Update the pack"), " moves the server to it, with a backup first."),
+    h("p", {}, h("strong", {}, "Make a modpack…"), " on the Mods page turns the server's mods into a file players open in their launcher: a Modrinth .mrpack or a CurseForge .zip. " +
+      "It only links to the mod sites (no mod files, no config files), and names each mod it can't include, with why."),
     h("p", {}, "Mods that only run on players' computers stay off the server when Craft Conductor can tell (Modrinth says so, or another mod's file needs them only there), and go in your friends' download. " +
       "One that stops the server anyway can be moved there: ", h("strong", {}, "Move … to players' mods"), " on the Dashboard, or in ", h("strong", {}, "Manage Mods"), "."),
     h("p", {}, "Some CurseForge authors don't let other apps download their mods. A panel then slides open on the right with a ", h("strong", {}, "Download ↗"),
@@ -7779,9 +7872,10 @@ views.servers = () => {
     const label = (s) => s.state === "unavailable" ? "unavailable" : s.setup_pending ? "not set up" : s.state;
     // (rebuilt only when something shown here changed: see refill)
     refill(list, JSON.stringify([!!hb.single, !!hb.local, [...busy], hb.servers.map((s) => [s.id, s.name, s.state, s.setup_pending, s.problem,
-      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0])]),
+      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0, s.icon || null])]),
       hb.servers.map((s) => h("div", { class: "card server-card" },
         h("div", { class: "row" },
+          s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
           h("span", { class: "pill " + (s.setup_pending ? "pending" : s.state) }, label(s)),
           h("strong", { class: "grow server-name" }, s.name),
           s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": `${s.name}: see who asks to be let in` }, joinDot(s.join_requests)) : null),
@@ -9930,6 +10024,37 @@ const setupPins = () => Object.fromEntries([...setupState.pins].map(([k, p]) => 
 // Will the new server's mods start, and players' (the mod loader's own check, on the files): checked
 // again a moment after each change. Create my server waits for it; when something's wrong, the mod
 // manager that has it glows and the page goes there.
+// Creating a server, step by step (Daemon.run_setup's job.progress): what each step is called, and
+// how far along it is for the steps list and the progress bar.
+const SETUP_STEP_TEXT = {
+  pack: "Downloading the modpack", plan: "Choosing the mods' files", manual: "Waiting for mods you download by hand",
+  java: "Getting Java", mods: "Downloading the mods", runtime: "Downloading Minecraft and the mod loader",
+  boot: "Starting the server once to check it works",
+};
+function setupSteps(progress) {
+  const p = progress || {};
+  const steps = (Array.isArray(p.steps) ? p.steps : []).filter((s) => SETUP_STEP_TEXT[s]);
+  const at = steps.indexOf(p.step);
+  const items = steps.map((key, i) => ({ key, text: t(SETUP_STEP_TEXT[key]),
+    state: at < 0 || i > at ? "later" : i < at ? "done" : "now" }));
+  const counted = at >= 0 && p.total > 0;
+  const part = counted ? Math.min(1, Math.max(0, (Number(p.done) || 0) / p.total)) : 0;
+  return {
+    items,
+    value: steps.length && at >= 0 ? (at + part) / steps.length : 0,
+    label: at < 0 ? "" : items[at].text + (counted ? ": " + t("{0} of {1}").replace("{0}", Number(p.done) || 0).replace("{1}", p.total) : ""),
+  };
+}
+function drawSetupSteps(box, progress) {
+  const s = setupSteps(progress);
+  refill(box, JSON.stringify(s), s.items.length ? [
+    h("progress", { class: "setup-bar", max: "1", value: String(s.value), "aria-valuetext": s.label, "aria-label": t("Creating your server") }),
+    h("p", { class: "small", role: "status" }, s.label),
+    h("ol", { class: "setup-steps" }, s.items.map((x) => h("li", { class: x.state, ...(x.state === "now" ? { "aria-current": "step" } : {}) },
+      h("span", { class: "step-mark" }, x.state === "done" ? "✓" : ""), x.text))),
+  ] : null);
+}
+
 function setupCheckBody() {
   const st = setupState;
   const body = { loader: st.loader, minecraft: st.minecraft, friends: !!st.friends,
@@ -10436,6 +10561,7 @@ views.setup = () => {
       const bad = fileCheckBad(c);
       fill(createBox,
         c && c.running ? h("p", { class: "small row", role: "status" }, h("span", { class: "spinner" }), t("Checking that the mods start together…")) : null,
+        c && c.result && c.result.pack_only ? h("p", { class: "small muted" }, t("The modpack's own mods aren't checked: its maker did that.")) : null,
         bad ? h("p", { class: "small bad-text", role: "alert" }, "These mods wouldn't start together. Fix them in ",
           fileCheckBad(c, "server") ? "Manage Mods" : "Manage Friends Mods", " (it glows), then create the server.") : null,
         h("button", { type: "submit", class: "btn primary big cta", disabled: !!(c && c.running) || bad || !!st.creating }, "Create my server"));
@@ -10689,6 +10815,7 @@ views.setup = () => {
     // Setup waits for mods whose authors don't let other apps download them: the panel slides
     // open by itself the first time, and this notice opens it again.
     const manualBox = h("div");
+    const stepsBox = h("div", { class: "setup-progress mt-s" });
     let manualKey = null;
     const stopSetup = async () => {
       if (!(await ask("Stop setting up this server? The mods you've downloaded stay, so you can try again.", { ok: "Stop setting up", danger: true }))) return;
@@ -10714,9 +10841,11 @@ views.setup = () => {
     };
     const panel = h("div", { class: "progress-panel" },
       h("h1", { class: "view-title says" }, "Creating your server…"),
+      // (the steps below say what it's doing: the notice only says how long, and that the page can be closed)
       h("div", { class: "notice" }, h("div", { class: "row" }, h("span", { class: "spinner" }),
-        h("span", { class: "grow" }, "Downloading Java, the mod loader, Minecraft and your mods, then checking that the server starts. This usually takes a few minutes.")),
-        h("div", { class: "small muted mt-s" }, "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")),
+        h("span", { class: "grow" }, "This usually takes a few minutes.",
+          infoTip("You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")))),
+      stepsBox,
       manualBox,
       card("What's happening", events),
       // While it installs: what friends outside your home will need (the lower part of the screen), for the
@@ -10733,6 +10862,7 @@ views.setup = () => {
     every(1500, async () => {
       if (!events.isConnected && seq) return;  // slid away (or shown again in a newer panel)
       showManual(status && status.manual_wait);
+      drawSetupSteps(stepsBox, status && status.job && status.job.progress);
       if (startedAt === null) {
         const s = await api("/api/status").catch(() => null);
         if (!s) return;
