@@ -1,5 +1,8 @@
 # craft-conductor: how we work on it
 
+This file is the one set of house rules for every coding assistant (`CLAUDE.md` only imports it).
+Edit the rules here.
+
 craft-conductor is a Minecraft server manager: Python 3.11+, standard library only at runtime, and a
 vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/webui/`).
 
@@ -8,8 +11,11 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
 - Use `craft-conductor` for the command, distribution, configuration files, service names,
   invite scheme, and data directories. Python packages and identifiers use `craft_conductor`;
   environment variables use `CRAFT_CONDUCTOR_*`.
-- This testing project uses fresh installs for the naming cleanup: do not restore retired
-  command aliases, download names, or automatic migration of earlier installation paths.
+- The earlier naming cleanup was done with fresh installs: do not restore its retired command
+  aliases or download names, or add automatic migration of the installation paths it retired.
+  This covers that cleanup only. Releases are public now, so any future rename
+  of a command, file, folder, service or data path needs a migration (or a compatibility alias)
+  so existing installs keep working.
 
 ## Every change
 
@@ -27,7 +33,11 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   - any `docs/*.md` page that describes it.
   Use the button and page names as they appear in the app. A test
   (`test_the_manual_covers_every_page`) fails when a page in the app has no manual section.
-- **Tests:** `pytest -q` must pass (it also syntax-checks the web page scripts).
+- **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
+  keyed by the English text. New or changed words need an entry in every language file there
+  (`tests/test_i18n.py` checks they're complete).
+- **Tests:** a fix comes with a test that fails without it. `pytest -q` must pass (it also
+  syntax-checks the web page scripts).
 - **Before merging:** review the change for **security** (anything reachable from the
   network, files and paths, secrets, input that ends up in commands), then for **efficiency**
   (polling, per-request work, caching). Fix what's found before the merge.
@@ -39,7 +49,8 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   refers to its issue in the pull request ("Fixes #12"), so merging closes it.
 - Every change that users notice gets a line in `CHANGELOG.md` under the upcoming version
   ("not released yet"): Added / Changed / Fixed, in plain words, bugs described the way
-  users saw them (with the issue number when there is one).
+  users saw them (with the issue number when there is one). Describe what people see and can
+  do, not how it's built: no colour codes, pixel sizes, file names or design jargon.
 
 ## Releasing
 
@@ -48,7 +59,13 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
 2. Merge the pull request with the expected head SHA, then run `release.yml` on `main` with
    the new version. The release notes link the changelog. The release also publishes the invite page
    (`site/join/`, GitHub Pages), after the downloads it links to exist.
-3. Comment on the issues fixed in it: "Fixed in <version>".
+3. Comment on the issues fixed in it: "Fixed in <version>". Then check that each of them is
+   closed: "Fixes #N" doesn't close an issue when the pull request was merged into another
+   branch first, or its base was changed. Close any still open by hand.
+4. Start the release's real-world test run (`python tools/real_world_tests.py new-run`, see
+   below). The release-gate tests run on every release, on the released download;
+   `python tools/real_world_tests.py summary` shows what's left of the gate. It's a reminder:
+   nothing blocks a release.
 
 The in-app manual ships inside the release, so updating craft-conductor updates its help too.
 
@@ -57,5 +74,7 @@ The in-app manual ships inside the release, so updating craft-conductor updates 
 Before claims about feature status, regressions or release readiness, consult `testing/README.md`, `testing/catalog.json` and the latest relevant versioned run in `testing/runs/`. Manual results and automated CI are separate. An untested scenario is not proof a feature is missing, and a code fix is not proof a real-world retest passed.
 
 For each user-visible new feature or bug fix, add a stable-ID acceptance/regression test in `testing/catalog.json` using `python tools/real_world_tests.py add-test`; include its ID when creating that release's test run (`--features` or `--fixes`). Do not overwrite historical results or silently inherit passes between releases. Minecraft/loader changes call for a broader `--kind minecraft` run. Keep the default smoke gate and original automated tests.
+
+The release gate runs on Windows for every release. Linux and Docker get their own run (`<version>-linux`: the Linux x64 tests 737–745, the Docker tests 754–761, and the gate where it applies) only for a release that changes Linux or Docker code: the service install, the Linux build or packaging, the Dockerfile or compose file. Otherwise they rely on CI's smoke tests.
 
 Claude Code in VS Code can use `python tools/real_world_tests.py` to list, record, report, validate and export sanitized public results. Only mark manual tests passed when a human or agent actually performed them. Seek approval before affecting non-disposable servers, routers, firewalls or personal devices. The repository is public: never commit private credentials, machine-specific logs, names, addresses or raw testing evidence.

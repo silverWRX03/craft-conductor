@@ -61,7 +61,7 @@ A `--kind minecraft` run includes the 20 existing release-gate tests plus tests 
 
 ## Release safety
 
-The initial integration reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically. A later PR can add mandatory human approval once this workflow is validated on live releases.
+The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release. `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
 
 To produce the **public** Pages data (without any notes, tester names, hardware, addresses or evidence):
 

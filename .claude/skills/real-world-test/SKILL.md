@@ -17,7 +17,7 @@ You're running craft-conductor's **real-world tests** with the user, on this Win
    - `new <version>`: the run doesn't exist yet. Read `CHANGELOG.md` for that version, propose the
      run id, `--kind` and the `--features`/`--fixes` test IDs (add missing tests with `add-test`),
      and create it with `new-run` only after the user agrees;
-   - `part N`: Part N of `docs/real-world-testing.md`, results in `C:\cc\results\part-N.md`;
+   - `part N`: Part N of `docs/real-world-testing.md`, results in `..\results\part-N.md`;
    - nothing: show `python tools/real_world_tests.py summary` and ask which run to work on.
 3. Before touching anything, tell the user in a few lines: which build you'll test (and how you
    checked its `--version`), where its data will live, and which tests you can do alone versus the
@@ -25,10 +25,14 @@ You're running craft-conductor's **real-world tests** with the user, on this Win
 
 ## How to test
 
+Paths starting with `..\` are in the **workspace**: the folder that holds the repository checkout,
+next to it (`C:\cc` in `docs/real-world-testing.md`; any folder works). Release downloads,
+`servers`, `results` and helper scripts live there, never inside the repository.
+
 - **The build:** test the exe the user names: a release download, or the CI test build
   (artifact `test-build-craft-conductor-windows-x64.exe` of a pull request's `test.yml` run). Don't
   build it locally, and don't test the source checkout unless the user asks.
-- **Isolation:** every test server lives under a disposable folder (`C:\cc\servers\<run id>`, or one
+- **Isolation:** every test server lives under a disposable folder (`..\servers\<run id>`, or one
   the user names) with `CRAFT_CONDUCTOR_HOME` set to it. Use a control-panel port that isn't 8765 or
   8766 and isn't one of the user's own instances (ask which ports those use). Never touch the user's
   real servers or `%APPDATA%`.
@@ -51,7 +55,7 @@ You're running craft-conductor's **real-world tests** with the user, on this Win
   Correcting a result needs `--replace`.
 - The repository is public. Notes and `--evidence` stay sanitized: no IP addresses, passwords,
   tokens, user names, personal paths or raw logs. Keep raw evidence outside the repository
-  (`C:\cc\results`).
+  (`..\results`).
 - For a failure, write a bug report ready for GitHub's **Report a bug** form (what happened, the
   steps, what was expected) and check https://github.com/silverWRX03/craft-conductor/issues for an
   existing one. Don't file it or change any code until the user says so.
