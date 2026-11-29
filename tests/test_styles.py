@@ -268,8 +268,7 @@ def test_the_new_files_are_served(running):  # noqa: F811
     daemon, client, config = running
     login(client)
     for path, kind in (("/craft-conductor-modern.css", "text/css"), ("/appearance.js", "text/javascript"),
-                       ("/icon-classic.png", "image/png"), ("/icon-modern-dark.svg", "image/svg+xml"),
-                       ("/icon-modern-light.svg", "image/svg+xml"),
+                       ("/icon.png", "image/png"), ("/icon-192.png", "image/png"), ("/icon-512.png", "image/png"),
                        ("/fonts/roboto-latin.woff2", "font/woff2"), ("/fonts/OFL.txt", "text/plain")):
         status, _, headers = client.get(path)
         assert status == 200 and headers["Content-Type"].startswith(kind), path
