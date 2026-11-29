@@ -482,7 +482,6 @@
   "Memory, port and advanced changes apply at the next restart.": "内存、端口和高级设置的更改将在下次重启时生效。",
   "Message": "消息",
   "Message to everyone online": "发给所有在线玩家的消息",
-  "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)": "Minecraft 不会把每位玩家的延迟告诉服务器控制台，所以 Craft Conductor 无法显示。（它绝不会只为测量延迟而添加模组或插件。）",
   "Minecraft joins the server by itself.": "Minecraft 会自动加入服务器。",
   "Minecraft version": "Minecraft 版本",
   "Mod": "模组",

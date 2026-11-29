@@ -482,7 +482,6 @@
   "Memory, port and advanced changes apply at the next restart.": "메모리, 포트, 고급 설정 변경은 다음 재시작 때 적용됩니다.",
   "Message": "메시지",
   "Message to everyone online": "접속 중인 모두에게 보낼 메시지",
-  "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)": "Minecraft는 각 플레이어의 핑을 서버 콘솔에 알려 주지 않아 Craft Conductor가 표시할 수 없습니다. (핑을 재려고 모드나 플러그인을 추가하는 일은 절대 없습니다.)",
   "Minecraft joins the server by itself.": "Minecraft가 자동으로 서버에 접속합니다.",
   "Minecraft version": "Minecraft 버전",
   "Mod": "모드",

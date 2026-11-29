@@ -481,7 +481,6 @@
   "Memory, port and advanced changes apply at the next restart.": "Thay đổi bộ nhớ, cổng và nâng cao áp dụng ở lần khởi động lại tới.",
   "Message": "Tin nhắn",
   "Message to everyone online": "Tin nhắn cho mọi người đang trực tuyến",
-  "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)": "Minecraft không chia sẻ ping của từng người chơi với bảng điều khiển máy chủ, nên Craft Conductor không thể hiển thị. (Nó không bao giờ thêm mod hay plugin chỉ để đo ping.)",
   "Minecraft joins the server by itself.": "Minecraft tự vào máy chủ.",
   "Minecraft version": "Phiên bản Minecraft",
   "Mod browser": "Trình duyệt mod",

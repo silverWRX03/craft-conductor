@@ -476,7 +476,6 @@
   "Memory, port and advanced changes apply at the next restart.": "Änderungen an Speicher, Port und Erweitertem gelten beim nächsten Neustart.",
   "Message": "Nachricht",
   "Message to everyone online": "Nachricht an alle Online-Spieler",
-  "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)": "Minecraft gibt den Ping der einzelnen Spieler nicht an die Server-Konsole weiter, daher kann Craft Conductor ihn nicht anzeigen. (Es installiert nie eine Mod oder ein Plugin nur dafür.)",
   "Minecraft joins the server by itself.": "Minecraft tritt dem Server von selbst bei.",
   "Minecraft version": "Minecraft-Version",
   "Mod browser": "Mod-Browser",

@@ -482,7 +482,6 @@
   "Memory, port and advanced changes apply at the next restart.": "تُطبَّق تغييرات الذاكرة والمنفذ والإعدادات المتقدمة عند إعادة التشغيل التالية.",
   "Message": "رسالة",
   "Message to everyone online": "رسالة إلى جميع المتصلين",
-  "Minecraft doesn't share each player's ping with the server console, so Craft Conductor can't show it. (It never adds a mod or plugin only to measure it.)": "لا يشارك Minecraft زمن استجابة كل لاعب مع وحدة تحكم الخادم، لذا لا يستطيع Craft Conductor عرضه. (ولا يضيف أبدًا تعديلًا أو إضافة لقياسه فقط.)",
   "Minecraft joins the server by itself.": "ينضم Minecraft إلى الخادم تلقائيًا.",
   "Minecraft version": "إصدار Minecraft",
   "Mod": "الإضافة",
