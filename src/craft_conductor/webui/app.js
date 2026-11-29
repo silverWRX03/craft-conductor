@@ -3041,6 +3041,7 @@ views.players = () => {
   const name = h("input", { placeholder: "Player name", autocomplete: "off", maxlength: 16, "aria-label": "Player name" });
   const reason = h("input", { placeholder: "Reason (optional, shown when kicked/banned)", maxlength: 200, "aria-label": "Reason (optional, shown when kicked/banned)" });
   let data = null;
+  let expanded = null;  // `${where}:${name.toLowerCase()}` of the open player row
 
   const CONFIRM = {
     kick: (n) => `Kick ${n}?`, ban: (n) => `Ban ${n}? They won't be able to join until pardoned.`,
@@ -3056,8 +3057,11 @@ views.players = () => {
   const SLOT = { kick: "kick", op: "op", deop: "op", "whitelist-add": "wl", "whitelist-remove": "wl", ban: "ban", pardon: "ban", "ban-ip": "banip", "pardon-ip": "banip" };
   const btn = (label, action, target, cls = "", where = "") => h("button", { class: `btn small ${cls}`, "data-act": "player", "data-action": action,
     "data-target": target, "data-fkey": `${where}:${target}:${SLOT[action] || action}` }, label);
-  delegate(body, { player: (b) => run(b.dataset.action, b.dataset.target),
-    whitelist: () => data && run(data.whitelist_enabled ? "whitelist-off" : "whitelist-on", "") });
+  delegate(body, {
+    player: (b) => run(b.dataset.action, b.dataset.target),
+    toggle: (b) => { expanded = expanded === b.dataset.key ? null : b.dataset.key; renderLists(); },
+    whitelist: () => data && run(data.whitelist_enabled ? "whitelist-off" : "whitelist-on", ""),
+  });
 
   const renderLists = () => {
     const r = data;
@@ -3066,9 +3070,10 @@ views.players = () => {
     const matches = (s) => !term || String(s || "").toLowerCase().includes(term);
     const lc = (list) => new Set(list.map((x) => (x.name || "").toLowerCase()));
     const ops = lc(r.ops), wl = lc(r.whitelist), banned = lc(r.bans);
-    const actionsFor = (n, where) => {
+    const actionsFor = (n, where, id) => {
       const k = n.toLowerCase();
-      return h("div", { class: "row" },
+      return h("div", { class: "row wrap player-actions", id, role: "group", "aria-label": t("Actions for {name}").replace("{name}", n),
+        onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); expanded = null; renderLists(); const b = body.querySelector(`[data-fkey="toggle:${where}:${k}"]`); if (b) b.focus(); } } },
         r.running && r.online.includes(n) ? btn("Kick", "kick", n, "", where) : null,
         ops.has(k) ? btn("De-op", "deop", n, "", where) : btn("Op", "op", n, "", where),
         r.whitelist_enabled || wl.has(k) ? (wl.has(k) ? btn("Un-whitelist", "whitelist-remove", n, "", where) : btn("Whitelist", "whitelist-add", n, "", where)) : null,
@@ -3081,7 +3086,20 @@ views.players = () => {
               banned.has(k) ? h("span", { class: "tag bad" }, "banned") : null];
     };
     const playerList = (names, empty, where) => names.length
-      ? h("ul", { class: "list" }, names.map((n) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, n), tags(n, { showOp: where !== "online" })), actionsFor(n, where))))
+      ? h("ul", { class: "prows" }, names.map((n) => {
+          const key = `${where}:${n.toLowerCase()}`;
+          const open = expanded === key;
+          const actId = `pacts-${where}-${n.toLowerCase().replace(/[^a-z0-9_-]/g, "_")}`;
+          return h("li", { class: "prow" },
+            h("div", { class: "prow-line" },
+              h("button", { type: "button", class: "prow-open", "data-act": "toggle", "data-key": key, "data-fkey": `toggle:${key}`,
+                "aria-expanded": String(open), "aria-controls": actId, title: t("Manage {name}").replace("{name}", n) },
+                playerHead(n, 30),
+                h("span", { class: "pname" }, n),
+                tags(n, { showOp: where !== "online" }),
+                h("span", { class: "muted small", "aria-hidden": "true" }, open ? "▾" : "▸"))),
+            open ? actionsFor(n, where, actId) : null);
+        }))
       : h("p", { class: "empty" }, term ? "No matching players" : empty);
 
     const onlineSet = new Set(r.online.map((n) => n.toLowerCase()));
@@ -3103,7 +3121,7 @@ views.players = () => {
     ]).size;
     searchStatus.textContent = term ? `${totalMatches} matching` : "";
 
-    refill(body, JSON.stringify([r, term]),   // (rebuilt when the lists or filter changed: see refill)
+    refill(body, JSON.stringify([r, term, expanded]),   // (rebuilt when the lists, filter, or expanded row changed: see refill)
       r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
       !r.online_mode ? dismissible("offline-mode", h("div", { class: "notice warn" }, "online-mode is off: anyone can join with any name, so bans and the whitelist only match names, not accounts.")) : null,
       h("div", { class: "grid mt" },
