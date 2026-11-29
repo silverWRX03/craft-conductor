@@ -439,7 +439,7 @@ const assert = require('node:assert/strict');
   await page.getByLabel('Repeat it', {exact:true}).fill('Correct-Horse-9');
   await page.getByRole('button', {name:'Set password', exact:true}).click();
   await page.getByText('✓ Your password is strong enough for remote access.').waitFor();
-  await page.getByLabel('Allow access to this control panel from other devices (phones, other computers)', {exact:true}).check();
+  await page.getByLabel('Allow access from phones and other computers', {exact:true}).check();
   await page.getByText('Finish creating your server first.', {exact:false}).waitFor();
   assert.equal(await page.evaluate(async () => (await api('/api/hub/remote')).running_on_network), false);
   if (process.env.CRAFT_UI_REMOTE_SCREENSHOT)
