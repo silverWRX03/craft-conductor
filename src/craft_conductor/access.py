@@ -468,7 +468,7 @@ def server_answer(subject: Subject, sid: str, path: str, result):
 
 HUB_KEEP = ("version", "single", "notice_accepted")
 SERVER_KEEP = ("id", "name", "state", "setup_pending", "job", "minecraft", "loader", "players", "max_players", "port",
-               "update", "problem", "icon", "last_started", "last_played")
+               "update", "problem", "icon")
 
 
 def hub_answer(subject: Subject, result: dict) -> dict:

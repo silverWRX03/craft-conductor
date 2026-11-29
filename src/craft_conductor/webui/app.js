@@ -6475,7 +6475,6 @@ function screenshot(name, caption) {
 
 const HELP = [
   ["navigation", "Finding your way", () => [
-    h("p", {}, "Recent, at the top of the left panel, lists up to three servers to jump between, running ones first. Choosing one opens the same page on that server."),
     h("p", {}, "Help and User manual keep your current page open underneath. Use the contents on the left, then Close Help or Escape to return to the same place, with your unsaved entries intact."),
     h("p", {}, "Craft Conductor settings are grouped into Appearance, Sounds & notifications, Sign-in & security, Connections, and About & updates. A small red dot on Craft Conductor settings and About & updates means a Craft Conductor update is waiting: press Check for Craft Conductor updates to install it (Later only stops the message from appearing by itself until Craft Conductor restarts)."),
     screenshot("craft-conductor-settings", "Craft Conductor settings: pick a section on the left."),
@@ -10703,39 +10702,6 @@ function navIcon(href) {
   return span;
 }
 
-// Recent in the left panel (#51): up to 3 servers to jump between. Running ones first, the one that last
-// had players on first; then the others by when they last started; never-started ones last, by name.
-// Nothing with fewer than two (nothing to switch to).
-function recentServers(servers) {
-  const list = (servers || []).filter((s) => s.state !== "unavailable" && !s.setup_pending);
-  if (list.length < 2) return [];
-  const on = (s) => s.state === "running" || s.state === "starting";
-  const key = (s) => on(s) ? [0, -(s.last_played || 0), -(s.last_started || 0)] : [s.last_started ? 1 : 2, -(s.last_started || 0), 0];
-  return list.slice().sort((a, b) => {
-    const x = key(a), y = key(b);
-    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
-    return String(a.name).localeCompare(String(b.name));
-  }).slice(0, 3);
-}
-
-function recentNav(hb) {
-  const recent = hb.single ? [] : recentServers(hb.servers);
-  if (!recent.length) return null;
-  // The same page on the other server when it has it (and this person may see it), else its Dashboard.
-  const target = (sid) => SERVER_VIEWS.some(([v]) => v === currentName) && canView(currentName, sid) && !viewUnused(currentName, sid)
-    ? currentName : "dashboard";
-  return h("div", { class: "nav-recent", role: "group", "aria-label": "Recent servers" },
-    h("div", { class: "nav-server nav-heading" }, "Recent"),
-    recent.map((s) => {
-      const on = s.state === "running" || s.state === "starting";
-      return h("a", { href: `#s/${s.id}/${target(s.id)}`, class: s.id === server ? "here" : null, "aria-current": s.id === server ? "true" : null,
-        "data-fkey": `recent:${s.id}` },
-        h("span", { class: "recent-dot" + (on ? " on" : ""), role: "img", "aria-label": on ? "Running" : "Stopped" }),
-        h("span", {}, s.name));
-    }),
-    h("div", { class: "nav-sep" }));
-}
-
 function renderNav() {
   const hb = hubInfo || {};
   const a = (href, label, active, extra) => h("a", { href, class: active ? "active" : null, "aria-current": active ? "page" : null, "data-fkey": href }, navIcon(href), h("span", {}, label), extra || null);
@@ -10760,9 +10726,7 @@ function renderNav() {
     return [head, items];
   };
   refill($("#nav"), JSON.stringify([server, me && me.name, pending, !!(me && me.update), currentName, !!hb.single, hb.device || null, !!hb.self_update,
-    hb.role || null, hb.access || null, me && me.loader, asking,
-    hb.single ? null : recentServers(hb.servers).map((s) => [s.id, s.name, s.state])]),
-    recentNav(hb),
+    hb.role || null, hb.access || null, me && me.loader, asking]),
     server ? [
       hb.single ? null : a("#servers", "← All servers", false),
       h("div", { class: "nav-server" }, me ? me.name : server),

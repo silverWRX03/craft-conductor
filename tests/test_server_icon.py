@@ -134,3 +134,12 @@ def test_a_leftover_temporary_file_is_replaced(tmp_path):
     (tmp_path / (servericon.FILE + ".tmp")).write_bytes(b"half a picture from a power cut")
     servericon.save(tmp_path, png())
     assert servericon.read(tmp_path) == png() and not (tmp_path / (servericon.FILE + ".tmp")).exists()
+
+
+def test_invited_people_get_the_icon_in_the_server_list():
+    from craft_conductor import access
+    result = {"servers": [{"id": "alpha", "name": "Alpha", "state": "running", "icon": 123, "folder": "C:/secret"}]}
+    who = access.Subject("user", "u1", "Sam", grants={"alpha": access.PRESETS["viewer"]})
+    s = access.hub_answer(who, result)["servers"][0]
+    assert s["icon"] == 123
+    assert "folder" not in s or s["folder"] is None

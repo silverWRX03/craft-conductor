@@ -1,4 +1,4 @@
-// Recent servers and the Server icon card (see test_ui_recent_and_icon.py).
+// The Server icon card and the Discord webhook help link (see test_ui_server_icon.py).
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 (async () => {
@@ -15,29 +15,6 @@ const assert = require('node:assert/strict');
   assert.equal((await page.request.post(base + '/api/auth/change', { data: { mode: 'password', secret: 'Owner-Strong-Pass-1' }, headers: H })).status(), 200);
   assert.equal((await page.request.post(base + '/api/login', { data: { password: 'Owner-Strong-Pass-1' }, headers: H })).status(), 200);
 
-  // The order: running ones first, by who last played; then by when they last started; never started last.
-  await page.goto(base + '/#servers');
-  await page.locator('#app').waitFor({ state: 'visible' });
-  const order = await page.evaluate(() => recentServers([
-    { id: 'a', name: 'A', state: 'stopped', last_started: 50 },
-    { id: 'b', name: 'B', state: 'running', last_started: 10, last_played: 300 },
-    { id: 'c', name: 'C', state: 'stopped', last_started: null },
-    { id: 'd', name: 'D', state: 'running', last_started: 20, last_played: 400 },
-    { id: 'e', name: 'E', state: 'unavailable' },
-    { id: 'f', name: 'F', state: 'stopped', setup_pending: true },
-  ]).map((s) => s.id));
-  assert.deepEqual(order, ['d', 'b', 'a']);
-  assert.deepEqual(await page.evaluate(() => recentServers([{ id: 'a', name: 'A', state: 'stopped' }])), [], 'one server: nothing to switch to');
-
-  // In the panel, on every page: Beta (ran last), then Alpha (Main isn't set up yet).
-  const recent = page.locator('#nav .nav-recent a');
-  await recent.first().waitFor();
-  assert.deepEqual(await recent.allInnerTexts(), ['Beta', 'Alpha']);
-  await page.goto(base + '/#s/alpha/players');
-  await page.locator('#nav .nav-recent a', { hasText: 'Beta' }).click();
-  await page.waitForFunction(() => location.hash === '#s/beta/players');
-  await page.locator('#nav .nav-recent a[aria-current="true"]', { hasText: 'Beta' }).waitFor();  // (the panel marks where you are)
-
   // Settings: the webhook help link, and the icon card (a wide picture becomes 64 × 64).
   await page.goto(base + '/#s/alpha/settings');
   const help = page.getByRole('link', { name: /How to make a webhook/ });
@@ -49,9 +26,9 @@ const assert = require('node:assert/strict');
   await iconCard.waitFor();
   assert.match(await iconCard.innerText(), /Minecraft's own picture/);
   await iconCard.locator('input[type=file]').setInputFiles(picture);
-  await page.locator('#toasts .toast', { hasText: 'Server icon saved' }).waitFor();
+  // (when Minecraft shows it: in the message, and behind the card's ⓘ)
+  await page.locator('#toasts .toast', { hasText: 'Server icon saved. Minecraft shows it from the next restart.' }).waitFor();
   await iconCard.locator('img.server-icon').waitFor();
-  assert.match(await iconCard.innerText(), /next restart/);
   await page.goto(base + '/#servers');
   await page.locator('.server-card img.server-icon').first().waitFor();
 

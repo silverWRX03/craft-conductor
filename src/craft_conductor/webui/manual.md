@@ -168,8 +168,6 @@ Questions you'll meet again and again ("Stop the server?", "Quit Craft Conductor
 
 **Servers** lists every server with its state, version, players and port: **Start**, **Open**, **Delete**, and **Folder** (on the server's own computer). **Import a server...** adds one exported from another computer: it lists the exports in the exports folder (copy the export from the other computer there), each with **Import**, so nothing has to be uploaded; **Another file…** picks one from anywhere else. If a server with the same name is already here, the imported one is named "Name (2)" (then (3), and so on) so the two cards can't be mixed up; rename it in Settings if you like. When an import is refused (for example, not enough free disk space), the reason stays in a red notice above the list until you press **Dismiss**.
 
-**Recent** at the top of the left panel, on every page, lists up to three servers to jump between: the running ones first (the one that last had players on first), then the others by when they last started. A green dot means it's running. Choosing one opens the same page on that server (from one server's Players to the other's Players), or its Dashboard when it doesn't have that page or you may not see it. It shows when there are two servers or more; servers still being set up aren't in it.
-
 Under the list: how much memory the running servers are given, out of this computer's. Starting a server that would take more than the computer can spare (keeping 1.5 GB for everything else) asks first, with **Start anyway**: servers that together are given more memory than the computer has slow right down or crash.
 
 ### Modded single-player games
