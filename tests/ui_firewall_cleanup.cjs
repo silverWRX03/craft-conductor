@@ -37,7 +37,7 @@ const assert = require('node:assert/strict');
   // Craft Conductor settings: every rule, with the list first
   await page.goto(base + '/#craft-conductor');
   await page.getByRole('button', { name: 'About & updates' }).click();
-  await page.getByRole('button', { name: /Remove all Craft Conductor's firewall rules/ }).click();
+  await page.getByRole('button', { name: /Remove firewall rules/ }).click();
   const all = page.getByRole('alertdialog').filter({ hasText: 'Windows Firewall rules' });
   await all.waitFor({ timeout: 20000 });
   assert.match(await all.innerText(), /all 2 Windows Firewall rules/);

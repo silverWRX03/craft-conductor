@@ -102,12 +102,11 @@ const HEADERS = {'X-CRAFT-CONDUCTOR': '1'};
   await page.waitForTimeout(800);
   await shot('mod-browser');
   await close();
-  await page.evaluate(() => openSshInstall());
+  await page.getByRole('tab', { name: 'Headless install' }).click();
   await page.locator('#ssh-install').waitFor();
   await page.locator('#ssh-install input').first().fill('192.168.1.60');
   await page.waitForTimeout(300);
   await shot('ssh-install');
-  await close();
   if (process.env.CRAFT_UI_WORLD) {  // (the map needs a real world: see test_screenshots.py)
     const id = await page.evaluate(async () => (await api('/api/hub/preview', {method: 'POST', body: {loader: 'fabric',
       minecraft: '1.21.1', mods: ['terralith'], seed: '25698412121455', level_type: 'minecraft:normal', structures: true,
