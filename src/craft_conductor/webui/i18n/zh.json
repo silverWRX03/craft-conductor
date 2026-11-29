@@ -1278,5 +1278,7 @@
   "Craft Conductor is being removed from this computer": "正在从这台电脑上移除 Craft Conductor",
   "Craft Conductor is already being removed": "Craft Conductor 已在移除中",
   "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor 会为每个服务器的端口和好友下载在 Windows 防火墙中添加一条规则（检查我的设置 → 允许通过 Windows 防火墙）。“卸载 Craft Conductor…”会将它们与其他所有内容一起移除；这里只移除规则。",
-  "Remove firewall rules added for server and download ports.": "移除为服务器和下载端口添加的防火墙规则。"
+  "Remove firewall rules added for server and download ports.": "移除为服务器和下载端口添加的防火墙规则。",
+  "Kept, unless you tick it below": "保留，除非你在下方勾选",
+  "For you to do": "需要你来做"
 }

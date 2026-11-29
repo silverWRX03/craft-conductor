@@ -1255,5 +1255,7 @@
   "Craft Conductor is being removed from this computer": "Craft Conductor wird gerade von diesem Computer entfernt",
   "Craft Conductor is already being removed": "Craft Conductor wird bereits entfernt",
   "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor fügt der Windows-Firewall für den Port jedes Servers und für den Download für Freunde eine Regel hinzu (Setup prüfen → Durch die Windows-Firewall lassen). „Craft Conductor deinstallieren…“ entfernt sie zusammen mit allem anderen; dies hier entfernt nur die Regeln.",
-  "Remove firewall rules added for server and download ports.": "Firewall-Regeln entfernen, die für Server- und Download-Ports hinzugefügt wurden."
+  "Remove firewall rules added for server and download ports.": "Firewall-Regeln entfernen, die für Server- und Download-Ports hinzugefügt wurden.",
+  "Kept, unless you tick it below": "Bleibt, außer du hakst es unten an",
+  "For you to do": "Für dich zu tun"
 }

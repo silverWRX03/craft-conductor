@@ -1278,5 +1278,7 @@
   "Craft Conductor is being removed from this computer": "تجري إزالة Craft Conductor من هذا الكمبيوتر",
   "Craft Conductor is already being removed": "تجري إزالة Craft Conductor بالفعل",
   "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "يضيف Craft Conductor قاعدة إلى جدار حماية Windows لمنفذ كل خادم ولتنزيل الأصدقاء (افحص إعدادي → اسمح لها بالمرور عبر جدار حماية Windows). يزيلها إلغاء تثبيت Craft Conductor… مع كل شيء آخر؛ أما هذا فيزيل القواعد فقط.",
-  "Remove firewall rules added for server and download ports.": "إزالة قواعد جدار الحماية المضافة لمنافذ الخادم والتنزيل."
+  "Remove firewall rules added for server and download ports.": "إزالة قواعد جدار الحماية المضافة لمنافذ الخادم والتنزيل.",
+  "Kept, unless you tick it below": "يُحتفظ به، ما لم تحدده أدناه",
+  "For you to do": "ما عليك فعله"
 }

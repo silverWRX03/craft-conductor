@@ -9014,8 +9014,8 @@ views["craft-conductor"] = () => {
   const phone = hubInfo && !hubInfo.single ? phoneCard() : null;
   const owner = !(hubInfo && hubInfo.role && hubInfo.role !== "owner");
   // Removing Craft Conductor: the owner's, in a browser on this computer (the server checks both, and the password).
-  const uninstallCard = owner && hubInfo && hubInfo.local && !hubInfo.single ? h("div", { class: "mb" }, card("Removing Craft Conductor",
-    h("p", { class: "muted small" }, "Remove Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Your servers, backups, exports and games stay unless you tick them, and you see everything before anything is removed."),
+  const uninstallCard = owner && hubInfo && hubInfo.local && !hubInfo.single ? h("div", { class: "mb" }, card(["Removing Craft Conductor",
+      infoTip("Remove Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Your servers, backups, exports and games stay unless you tick them, and you see everything before anything is removed.")],
     h("div", { class: "row" }, h("button", { class: "btn danger", onclick: openUninstall }, "Uninstall Craft Conductor…")))) : null;
   const sections = [
     ["Appearance", "Theme, style, language, and display.", lookCard(), languageCard(), displayCard()],
@@ -9103,10 +9103,15 @@ function openUninstall() {
     }
     uninstallProgress(box, started.id);
   };
-  const part = (p) => h("li", {}, h("strong", {}, p.label), ": ", p.action,
-    p.paths.length ? h("ul", { class: "uninstall-paths small" }, p.paths.map((x) => h("li", {}, h("code", {}, x))),
-      p.more ? h("li", { class: "muted" }, t("…and {n} more").replace("{n}", p.more)) : null) : null,
-    p.manual ? h("p", { class: "small" }, h("strong", {}, "For you: "), p.manual) : null);
+  // Each part in three groups, by what happens to it (kept, as uninstall.py says; "listed…" for what it can't
+  // remove; the rest removes, deletes or switches off): one line each, the details and folders behind its ⓘ.
+  const fate = (p) => p.kept ? "kept" : p.action.startsWith("listed") ? "listed" : "removed";
+  const details = (p) => infoTip(p.action,
+    p.paths.length ? h("span", { class: "uninstall-paths" }, p.paths.map((x) => h("code", {}, x)),
+      p.more ? h("span", { class: "muted" }, t("…and {n} more").replace("{n}", p.more)) : null) : null);
+  const part = (p) => h("li", {}, h("strong", {}, p.label), " ", details(p));
+  const todo = (p) => p.manual ? h("li", {}, p.manual)  // (it names the part itself: "Remove the program: …")
+    : h("li", {}, h("strong", {}, p.label), ": ", p.action.replace(/^listed( for you)?: /, ""));
   const render = () => {
     if (!plan) {
       fill(box, h("h2", { id: "uninstall-title" }, "Uninstall Craft Conductor"),
@@ -9115,6 +9120,8 @@ function openUninstall() {
       return;
     }
     const absent = [...new Set(plan.parts.filter((p) => !p.present).map((p) => t(p.label)))];
+    const here = plan.parts.filter((p) => p.present);
+    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed");
     const players = plan.running.filter((s) => s.players);
     const boxes = UNINSTALL_BOXES.map(([key, label]) => {
       const input = h("input", { type: "checkbox", checked: ticks[key], disabled: busy });
@@ -9130,9 +9137,12 @@ function openUninstall() {
         h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),
         h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, s.name, s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : ""))),
         players.length ? h("label", { class: "row check-row small" }, stop, h("span", {}, "Stop them anyway: the players are told in game and given a minute")) : null) : null,
-      h("h3", {}, "What happens"),
-      h("ul", { class: "uninstall-plan small" }, plan.parts.filter((p) => p.present).map(part)),
-      absent.length ? h("p", { class: "muted small" }, t("Not here, nothing to do: ") + absent.join(", ")) : null,
+      h("h3", {}, "Removed", absent.length ? infoTip(t("Not here, nothing to do: ") + absent.join(", ")) : null),
+      h("ul", { class: "uninstall-plan small" }, here.filter((p) => fate(p) === "removed").map(part)),
+      kept.length ? [h("h3", {}, "Kept, unless you tick it below"),
+        h("ul", { class: "uninstall-plan small" }, kept.map(part))] : null,
+      listed.length ? [h("h3", {}, "For you to do"),
+        h("ul", { class: "uninstall-plan small" }, listed.map(todo))] : null,
       h("h3", {}, "What goes too"),
       h("div", { class: "uninstall-boxes" }, boxes),
       plan.lockbox_warning ? h("p", { class: "small warn-text" }, "The backup lock key is deleted, so the locked parts of the backups you keep (passwords, keys, IP bans, logs) won't open anywhere afterwards; the rest of each backup still restores. To keep it, tick Keep the backup lock key.") : null,

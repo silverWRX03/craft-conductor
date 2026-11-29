@@ -1277,5 +1277,7 @@
   "Craft Conductor is being removed from this computer": "이 컴퓨터에서 Craft Conductor를 제거하는 중입니다",
   "Craft Conductor is already being removed": "Craft Conductor를 이미 제거하는 중입니다",
   "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor는 각 서버의 포트와 친구용 다운로드를 위해 Windows 방화벽에 규칙을 추가합니다(내 설정 확인 → Windows 방화벽 통과 허용). Craft Conductor 제거…는 다른 모든 것과 함께 이 규칙도 제거하며, 이 버튼은 규칙만 제거합니다.",
-  "Remove firewall rules added for server and download ports.": "서버 및 다운로드 포트용으로 추가된 방화벽 규칙을 제거합니다."
+  "Remove firewall rules added for server and download ports.": "서버 및 다운로드 포트용으로 추가된 방화벽 규칙을 제거합니다.",
+  "Kept, unless you tick it below": "아래에서 선택하지 않으면 유지됨",
+  "For you to do": "직접 하실 일"
 }

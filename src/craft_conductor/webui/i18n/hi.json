@@ -1278,5 +1278,7 @@
   "Craft Conductor is being removed from this computer": "Craft Conductor इस कंप्यूटर से हटाया जा रहा है",
   "Craft Conductor is already being removed": "Craft Conductor पहले से हटाया जा रहा है",
   "Craft Conductor adds a rule to Windows Firewall for each server's port and for the friends' download (Check my setup → Let them through Windows Firewall). Uninstall Craft Conductor… removes them along with everything else; this removes only the rules.": "Craft Conductor हर सर्वर के पोर्ट और दोस्तों के डाउनलोड के लिए Windows फ़ायरवॉल में एक नियम जोड़ता है (मेरा सेटअप जाँचें → इन्हें Windows फ़ायरवॉल से गुज़रने दें)। Craft Conductor अनइंस्टॉल करें… इन्हें बाकी सब के साथ हटा देता है; यह बटन सिर्फ़ नियम हटाता है।",
-  "Remove firewall rules added for server and download ports.": "सर्वर और डाउनलोड पोर्ट के लिए जोड़े गए फ़ायरवॉल नियम हटाएँ।"
+  "Remove firewall rules added for server and download ports.": "सर्वर और डाउनलोड पोर्ट के लिए जोड़े गए फ़ायरवॉल नियम हटाएँ।",
+  "Kept, unless you tick it below": "रखा जाता है, जब तक आप नीचे इसे न चुनें",
+  "For you to do": "आपके करने के लिए"
 }
