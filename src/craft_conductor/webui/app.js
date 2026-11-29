@@ -185,7 +185,11 @@ const scoped = (path) => server && path.startsWith("/api/") && !GLOBAL_API.test(
   ? `/api/servers/${server}/${path.slice(5)}` : path;
 const link = (view) => `#s/${server}/${view}`;
 
+// Uninstall Craft Conductor… under way (see openUninstall): the page asks nothing else any more, so the
+// report stays once Craft Conductor has closed (no sign-in page, no error, no reload in its place).
+let uninstalling = false;
 async function api(path, { method = "GET", body, raw } = {}) {
+  if (uninstalling) return new Promise(() => {});
   const headers = { "X-CRAFT-CONDUCTOR": "1" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (raw !== undefined) uploading++;  // (a file on its way: closing the tab would cut it off)
@@ -1338,7 +1342,7 @@ function announceUpdateFailed(last) {
   osNotify("The Craft Conductor update didn't work", updateFailedText(last), "cc-update-failed");
 }
 async function versionWatch() {  // (also while signed out: this is public and small)
-  if (updateWatch) return;
+  if (updateWatch || uninstalling) return;
   try {
     const a = await (await fetch("/api/auth", { credentials: "same-origin", cache: "no-store" })).json();
     noteServer(a.version, a.last_update);
@@ -2357,6 +2361,20 @@ const OP_WORDS = { 1: "can ignore spawn protection", 2: "can use cheat commands 
   3: "can also kick, ban and op players", 4: "can use every command, including /stop" };
 const PING_MARK = { good: "●", fair: "◐", poor: "▲" };  // (a different shape for each, so colour is never the only sign)
 const PING_WORDS = { good: "good connection", fair: "fair connection", poor: "poor connection" };
+// The reasons the server fills in ("needs Minecraft 1.17", "doesn't run on … yet") are matched back to
+// their text with the {placeholder}, so they translate; every other reason is its own text.
+const PING_REASONS = [
+  [/^Craft Conductor's ping helper needs Minecraft (\S+) or newer on this server type\.$/, "Craft Conductor's ping helper needs Minecraft {version} or newer on this server type.", "{version}"],
+  [/^Craft Conductor's ping helper doesn't run on (.+) yet\.$/, "Craft Conductor's ping helper doesn't run on {loader} yet.", "{loader}"],
+];
+function pingReason(text) {
+  for (const [re, key, slot] of PING_REASONS) {
+    const m = re.exec(text);
+    if (m) return t(key).replace(slot, () => m[1]);
+  }
+  return t(text);
+}
+
 function playersCard(con) {
   const viewer = !can("players.moderate");   // look only: the list, none of the buttons
   const canMessage = can("console.execute");   // (Message types a console command)
@@ -2371,6 +2389,26 @@ function playersCard(con) {
   const empty = h("p", { class: "empty" }, "Nobody online right now.");
   const pingWhy = h("p", { class: "small" });
   const pingNote = h("details", { class: "muted small hidden" }, h("summary", {}, "Why no ping?"), pingWhy);
+  // Players' ping: with nobody online the card still says it can be turned on (or off): the helper is
+  // Craft Conductor's own small mod or plugin, put on the server at its next start (pinghelper.py).
+  const pingOn = h("button", { type: "button", class: "link-btn small hidden", onclick: () => setPing(true) }, "Show players' ping…");
+  const pingOff = h("button", { type: "button", class: "link-btn small hidden", onclick: () => setPing(false) }, "Stop showing ping");
+  const pingSwitch = can("mods.manage") ? h("div", { class: "ping-switch" }, pingOn, pingOff) : null;   // (those who may turn it on or off)
+  const setPing = async (on) => {
+    const question = on
+      ? "Show players' ping?\n\nCraft Conductor adds its own small helper (a mod or plugin that only runs on the server) at the next restart. Players don't install anything."
+      : "Stop showing players' ping?\n\nThe helper is taken off the server at the next restart.";
+    if (!(await ask(question, { ok: on ? "Turn on" : "Stop" }))) return;
+    const r = await act(() => api("/api/settings", { method: "POST", body: { player_ping: on } }), on ? "Ping shows after the next restart." : "Ping stops showing after the next restart.");
+    if (r) poll(true);   // (the button swaps now, not at the next poll)
+  };
+  const showPingSwitch = () => {   // (the buttons stay in place: a focused one isn't rebuilt every poll)
+    const mine = !!info && !!pingSwitch;
+    pingOn.classList.toggle("hidden", !(mine && info.ping.can_turn_on));
+    pingOff.classList.toggle("hidden", !(mine && info.ping.on));
+    // (it's the answer to "Why no ping?" ("Ping is off for this server"): one or the other, not both)
+    if (!pingOn.classList.contains("hidden")) pingNote.classList.add("hidden");
+  };
   const mapLink = h("div");  // the web map, when there is one and it answers (Settings → Web map)
   (can("mods.view") ? api("/api/webmap") : Promise.reject(null)).then((r) => {
     if (r.kind && r.answers) fill(mapLink, h("a", { class: "btn small ghost mt-s", href: hubInfo && hubInfo.local ? r.local_url : r.lan_url || r.local_url,
@@ -2445,7 +2483,7 @@ function playersCard(con) {
     row.ping.className = "ping " + (ms === null ? "none" : p.ping_state);
     if (ms === null) {
       const why = info && !info.ping.available ? info.ping.reason : "";
-      row.ping.title = t(why);
+      row.ping.title = pingReason(why);
       fill(row.ping, "—", h("span", { class: "sr-only" }, why ? t("Ping isn't available.") : t("Ping not read yet.")));
     } else {
       row.ping.title = t(PING_WORDS[p.ping_state]);
@@ -2487,7 +2525,8 @@ function playersCard(con) {
     empty.classList.toggle("hidden", !!names.length);
     const noPing = names.length && info && !info.ping.available;
     pingNote.classList.toggle("hidden", !noPing);
-    if (noPing) pingWhy.textContent = t(info.ping.reason);
+    if (noPing) pingWhy.textContent = pingReason(info.ping.reason);
+    showPingSwitch();
     if (!names.length) selected = null;
   };
 
@@ -2572,11 +2611,13 @@ function playersCard(con) {
   });
 
   let asking = false, askAgain = false;
-  const poll = async () => {
+  let fresh = false;
+  const poll = async (now) => {   // (poll(true): look again even with nobody online, after the ping switch changed)
     const wantNames = panel === "whitelist";
-    if (!names.length && !wantNames) return;   // (nobody to describe: nothing to ask)
+    if (now === true) fresh = true;
+    if (!names.length && !wantNames && info && !fresh) return;   // (nobody to describe: nothing to ask, after the first look)
     if (asking) { askAgain = true; return; }   // (one question at a time; again right after if something changed meanwhile)
-    asking = true;
+    asking = true; fresh = false;
     const r = await api(`/api/players/online${wantNames ? "?whitelist=1" : ""}`).catch(() => null);
     asking = false;
     if (askAgain) { askAgain = false; setTimeout(poll, 0); }
@@ -2593,6 +2634,7 @@ function playersCard(con) {
     sync();
   };
   const el = h("div", { class: "card players-card" }, h("h3", {}, "Connected Players ", count), live, empty, scroll, pingNote,
+    pingSwitch,
     foot, foot ? [wlPanel, bcPanel] : null, mapLink);
   return { el, set, poll };
 }
@@ -3262,6 +3304,44 @@ function joinRequestsCard(after = () => {}) {
   return { el, load };
 }
 
+// Make a modpack…: the server's mods as a Modrinth .mrpack or a CurseForge .zip (links to the mod
+// sites only, no jars or config files), with what can't go in and why. Changing the format asks again.
+const PACK_LOADERS = ["fabric", "quilt", "forge", "neoforge"];
+function makeModpack() {
+  if ($("#make-modpack")) return;
+  const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { document.removeEventListener("keydown", onKey, true); const m = $("#make-modpack"); if (m) m.remove(); };
+  document.addEventListener("keydown", onKey, true);
+  const body = h("div", { "aria-live": "polite" });
+  const download = h("a", { class: "btn primary hidden", download: "" }, "Download");
+  let asked = 0;
+  const show = async (fmt) => {
+    const mine = ++asked;
+    download.classList.add("hidden");  // (the class: .btn would show a [hidden] one)
+    fill(body, h("p", { class: "muted" }, "Asking the mod sites…"));
+    const r = await api(`/api/modpack/make?format=${fmt}`).catch((e) => { fill(body, h("p", { class: "notice warn" }, e.message)); return null; });
+    if (!r || mine !== asked) return;
+    download.href = scoped(`/api/modpack/make/download?format=${fmt}`);
+    download.classList.remove("hidden");
+    fill(body,
+      h("p", {}, t("{n} mod(s) go in").replace("{n}", r.included.length), h("span", { class: "muted small" }, ` · ${r.filename}`)),
+      r.left_out.length ? [h("h3", { class: "mt-s" }, "Not included"),
+        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", {}, x.name), h("span", { class: "muted" }, ` — ${x.why}`))))] : null);
+  };
+  const choice = (fmt, label, checked) => h("label", { class: "row check-row" },
+    h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));
+  const box = h("div", { class: "modal" },
+    h("h2", { id: "make-modpack-title" }, "Make a modpack",
+      infoTip("A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds links to the mod sites only: no mod files, and none of your config files.")),
+    h("fieldset", { class: "choices" }, h("legend", { class: "small" }, "Format"),
+      choice("mrpack", "Modrinth (.mrpack)", true), choice("curseforge", "CurseForge (.zip)", false)),
+    body,
+    h("div", { class: "row mt" }, download, h("button", { class: "btn ghost", type: "button", onclick: close }, "Close")));
+  document.body.append(h("div", { class: "modal-backdrop", id: "make-modpack", role: "dialog", "aria-modal": "true", "aria-labelledby": "make-modpack-title" }, box));
+  box.querySelector("input[name=pack-format]:checked").focus();  // (into the dialog: on its ⓘ, the tip would open by itself)
+  show("mrpack");
+}
+
 views.mods = () => {
   const me = hubInfo && hubInfo.servers ? hubInfo.servers.find((x) => x.id === server) : null;
   const plugins = !!me && runsPlugins(me.loader);
@@ -3438,6 +3518,12 @@ views.mods = () => {
       problems: problemsFor(modCheck && modCheck.result, m.key, "server"),
       controls: () => playersButton(m.key),
     });
+    // Craft Conductor's own ping helper: one row, with no Change version or Remove (the switch on the
+    // Dashboard's Connected Players card puts it in and takes it out), and not counted as one of your mods.
+    if (r.helper) items.push({
+      key: `helper:${r.helper.filename}`, name: r.helper.name, excludedFromCount: true,
+      tags: ["Craft Conductor's own: shows players' ping"], detail: r.helper.filename,
+    });
     for (const [name, on] of [...(r.unmanaged || []).map((x) => [x, true]), ...(r.disabled || []).map((x) => [x, false])]) {
       items.push({
         key: `local:${name}`, name, source: "local", origin: "your own file", tags: on ? ["unmanaged"] : ["unmanaged", "off"],
@@ -3488,6 +3574,8 @@ views.mods = () => {
             load();
           },
         }),
+        PACK_LOADERS.includes(info.loader) && info.minecraft && can("mods.view")
+          ? h("button", { class: "btn", onclick: makeModpack }, "Make a modpack…") : null,
         hubInfo && hubInfo.local ? folderBtn("mods", plugins ? "Plugins folder" : "Mods folder") : null,
         hubInfo && hubInfo.local ? folderBtn("config", "Config folder") : null));
   };
@@ -4155,6 +4243,55 @@ function webMapCard() {
   return { el, load };
 }
 
+// Discord's own instructions for making a webhook (a server's Settings, #37).
+const DISCORD_WEBHOOK_HELP = "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks";
+
+// The picture players see next to a server in Minecraft's server list (#50): any picture, made 64 × 64 here
+// (the middle square of one that isn't square); servericon.py checks it.
+function serverIconCard(thisServer) {
+  const el = h("div", { class: "card mt" });
+  let stamp = (thisServer() || {}).icon || null;
+  const picker = h("input", { type: "file", accept: "image/*", class: "hidden", "aria-label": "Choose a picture for the server icon" });
+  const remember = (v) => {  // (the server's card on Your servers shows it too)
+    stamp = v;
+    const me = thisServer();
+    if (me) me.icon = v;
+    render();
+  };
+  picker.onchange = () => {
+    const file = picker.files[0];
+    picker.value = "";
+    if (!file) return;
+    act(async () => {
+      let picture;
+      try { picture = await createImageBitmap(file); } catch { throw new Error(t("That file isn't a picture this browser can open.")); }
+      const canvas = h("canvas", { width: 64, height: 64 });
+      const g = canvas.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      const side = Math.min(picture.width, picture.height);
+      g.drawImage(picture, (picture.width - side) / 2, (picture.height - side) / 2, side, side, 0, 0, 64, 64);
+      const r = await api("/api/server-icon", { method: "POST", body: { png: canvas.toDataURL("image/png").split(",")[1] } });
+      remember(r.icon);
+    }, "Server icon saved. Minecraft shows it from the next restart.");
+  };
+  const render = () => {
+    if (!can("settings.safe")) { el.classList.add("hidden"); return; }
+    el.classList.remove("hidden");
+    fill(el, h("h3", {}, "Server icon",
+        infoTip("The picture players see next to this server in Minecraft's server list. Any picture works: it's made 64 × 64 here (the middle of a picture that isn't square). Minecraft shows a new one from the next restart.")),
+      h("div", { class: "row" },
+        stamp ? h("img", { class: "server-icon", src: `${scoped("/api/server-icon")}?v=${stamp}`, alt: t("This server's icon"), width: 64, height: 64 })
+          : h("span", { class: "muted" }, "Now: Minecraft's own picture"),
+        h("button", { class: "btn", type: "button", onclick: () => picker.click() }, "Choose a picture…"),
+        stamp ? h("button", { class: "btn ghost", type: "button",
+          onclick: () => act(async () => { await api("/api/server-icon/remove", { method: "POST", body: {} }); remember(null); },
+            "Server icon removed. Minecraft's own picture is back from the next restart.") }, "Remove") : null,
+        picker));
+  };
+  render();
+  return el;
+}
+
 views.settings = () => {
   const form = h("form", { class: "card" });
   let edited = false;  // changes not saved yet
@@ -4209,7 +4346,8 @@ views.settings = () => {
       h("div", { class: "grid" },
         h("label", {}, "Memory (e.g. 6G)", txt("memory")),
         h("label", {}, "Port players connect to", txt("port", { type: "number", min: 1024, max: 65535 })),
-        h("label", {}, "Discord webhook URL", txt("discord_webhook", { type: "url", placeholder: "https://discord.com/api/webhooks/…" })),
+        h("label", {}, "Discord webhook URL", txt("discord_webhook", { type: "url", placeholder: "https://discord.com/api/webhooks/…" }),
+          h("a", { class: "small", href: DISCORD_WEBHOOK_HELP, target: "_blank", rel: "noopener noreferrer" }, "How to make a webhook ↗")),
         // Limits (limits.py): CPU cores where the computer allows it, and a lower priority everywhere.
         s.can_pin_cores ? h("label", {}, h("span", {}, "CPU cores", infoTip("Leaves the other cores to the rest of this computer (and other servers). Applies at the next start.")),
           (f.cpu_cores = h("select", {}, h("option", { value: "0" }, t("All ({n})").replace("{n}", s.cpu_count)),
@@ -4316,7 +4454,8 @@ views.settings = () => {
   worldCard.classList.add("mt");
   const tools = worldTools();
   const map = webMapCard();
-  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), form, worldCard, tools.el, map.el, exportCard, danger);
+  const iconCard = serverIconCard(thisServer);
+  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), form, iconCard, worldCard, tools.el, map.el, exportCard, danger);
   tools.load();
   map.load();
   load();
@@ -6426,6 +6565,9 @@ const HELP = [
   ["navigation", "Finding your way", () => [
     h("p", {}, "Help and User manual keep your current page open underneath. Use the contents on the left, then Close Help or Escape to return to the same place, with your unsaved entries intact."),
     h("p", {}, "Craft Conductor settings are grouped into Appearance, Sounds & notifications, Sign-in & security, Connections, and About & updates. A small red dot on Craft Conductor settings and About & updates means a Craft Conductor update is waiting: press Check for Craft Conductor updates to install it (Later only stops the message from appearing by itself until Craft Conductor restarts)."),
+    h("p", {}, "To remove Craft Conductor from this computer, use ", h("strong", {}, "Uninstall Craft Conductor…"),
+      " under About & updates (in a browser on this computer), or ", h("code", {}, "craft-conductor uninstall"),
+      ". It shows what goes first; your servers, backups, exports and games stay unless you tick them. The backup lock key goes too unless you keep it, and without it the locked parts of your backups (passwords, keys, IP bans, logs) won't open."),
     screenshot("craft-conductor-settings", "Craft Conductor settings: pick a section on the left."),
     h("p", {}, "Update readiness uses green for releases, yellow for early builds, red for missing builds and gray when compatibility could not be checked. Check Minecraft … prepares an update for the selected version, even when Settings says to stay on the current version; Check now follows that setting. A Minecraft upgrade waits for unverified local files. World-generation mods bring their required mods; if one only has an early build, adding it asks you first. A web map you added (BlueMap or Dynmap) counts like any other mod, and Add BlueMap / Add Dynmap on the World page only appear for a map that has a build for the server's Minecraft."),
     h("p", {}, "Bedrock setup checks both Geyser and Floodgate, and offers compatible early builds with a confirmation when releases are unavailable.")]],
@@ -6438,6 +6580,7 @@ const HELP = [
     h("p", {}, "Press ", h("strong", {}, "Start"), " when you want to play. In Minecraft, choose Multiplayer → Add Server and use this computer's address."),
     screenshot("dashboard", "A running server's Dashboard: how busy it is, who's on, and the live console."),
     h("p", {}, "The Dashboard's Connected Players card lists who's on. Press a player for more actions, press Kick to remove them, and use Whitelist and Broadcast under the list to manage who may join and to send a message to everyone online."),
+    h("p", {}, "On Paper, Purpur, Fabric, Quilt, NeoForge and Forge servers, ", h("strong", {}, "Show players' ping…"), " on the card adds each player's ping: Craft Conductor puts its own small helper on the server at the next restart, and players install nothing."),
     h("p", {}, "Something not working? Press ", h("strong", {}, "🩺 Check my setup"), " on the server's Dashboard: it checks the usual causes ",
       "(Java, memory, disk space, the port, the firewall) and says what to do. ", h("strong", {}, "Test from the internet"), " there checks friends outside your home can connect."),
     screenshot("check-my-setup", "Check my setup: each check with what to do, and a button where Craft Conductor can fix it."),
@@ -6479,6 +6622,8 @@ const HELP = [
     screenshot("mod-versions", "A players' mod that wouldn't start: the version that works, and Change version."),
     h("p", {}, h("strong", {}, "Modpacks"), " come from Modrinth or CurseForge (pick the source in the mod browser). The server runs the pack's own files and its build of the mod loader, so players on the pack can join. A CurseForge pack's mods that its official server pack leaves out only run on players' computers, so they go in your friends' download instead of on the server; without a server pack, Modrinth says which ones. " +
       "When the pack has a new version, ", h("strong", {}, "Updates → Look for a new version of the pack"), " shows what changes and ", h("strong", {}, "Update the pack"), " moves the server to it, with a backup first."),
+    h("p", {}, h("strong", {}, "Make a modpack…"), " on the Mods page turns the server's mods into a file players open in their launcher: a Modrinth .mrpack or a CurseForge .zip. " +
+      "It only links to the mod sites (no mod files, no config files), and names each mod it can't include, with why."),
     h("p", {}, "Mods that only run on players' computers stay off the server when Craft Conductor can tell (Modrinth says so, or another mod's file needs them only there), and go in your friends' download. " +
       "One that stops the server anyway can be moved there: ", h("strong", {}, "Move … to players' mods"), " on the Dashboard, or in ", h("strong", {}, "Manage Mods"), "."),
     h("p", {}, "Some CurseForge authors don't let other apps download their mods. A panel then slides open on the right with a ", h("strong", {}, "Download ↗"),
@@ -6562,6 +6707,7 @@ const MANUAL_PICTURES = {
     ["update-available", "A Craft Conductor update is available"], ["update-dots", "About & updates: the red dots, and the update waiting"],
     ["updating", "Updating Craft Conductor, with the step it's on"], ["update-restarting", "Restarting Craft Conductor while the control panel is away"],
     ["update-failed", "An update that didn't work"], ["update-launch", "Another browser is offered the new version"]],
+  "Removing Craft Conductor": [["uninstall", "Uninstall Craft Conductor: what happens to each part, and what goes too"]],
   "Troubleshooting": [["help", "Help, with its contents on the left"]],
 };
 views.manual = (target = $("#main")) => {
@@ -7771,9 +7917,10 @@ views.servers = () => {
     const label = (s) => s.state === "unavailable" ? "unavailable" : s.setup_pending ? "not set up" : s.state;
     // (rebuilt only when something shown here changed: see refill)
     refill(list, JSON.stringify([!!hb.single, !!hb.local, [...busy], hb.servers.map((s) => [s.id, s.name, s.state, s.setup_pending, s.problem,
-      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0])]),
+      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0, s.icon || null])]),
       hb.servers.map((s) => h("div", { class: "card server-card" },
         h("div", { class: "row" },
+          s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
           h("span", { class: "pill " + (s.setup_pending ? "pending" : s.state) }, label(s)),
           h("strong", { class: "grow server-name" }, s.name),
           s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": `${s.name}: see who asks to be let in` }, joinDot(s.join_requests)) : null),
@@ -8134,6 +8281,7 @@ function notifyPrefs() { try { return JSON.parse(localStorage.getItem(NOTIFY_KEY
 function saveNotifyPrefs(p) { try { localStorage.setItem(NOTIFY_KEY, JSON.stringify(p)); } catch (_) { /* private mode */ } }
 let notifySeen = null;
 async function notifyWatch() {
+  if (uninstalling) return;
   const prefs = notifyPrefs();
   if (!prefs || !prefs.on || !("Notification" in window) || Notification.permission !== "granted") return;
   // (while the page shows, the status refresh has just fetched this; it pauses when hidden)
@@ -8909,7 +9057,7 @@ views["craft-conductor"] = () => {
       await offerRemoveFirewallRules(null, found.rules);
     };
     fill(firewallCard, card("Windows Firewall",
-      h("p", { class: "muted small" }, "Remove firewall rules added for server and download ports (useful before uninstalling)."),
+      h("p", { class: "muted small" }, "Remove firewall rules added for server and download ports."),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: remove }, "Remove firewall rules…"))));
   }).catch(() => null);
   const about = h("div", { class: "mt" });
@@ -9004,6 +9152,10 @@ views["craft-conductor"] = () => {
   renderDc();
   const phone = hubInfo && !hubInfo.single ? phoneCard() : null;
   const owner = !(hubInfo && hubInfo.role && hubInfo.role !== "owner");
+  // Removing Craft Conductor: the owner's, in a browser on this computer (the server checks both, and the password).
+  const uninstallCard = owner && hubInfo && hubInfo.local && !hubInfo.single ? h("div", { class: "mb" }, card(["Removing Craft Conductor",
+      infoTip("Remove Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Your servers, backups, exports and games stay unless you tick them, and you see everything before anything is removed.")],
+    h("div", { class: "row" }, h("button", { class: "btn danger", onclick: openUninstall }, "Uninstall Craft Conductor…")))) : null;
   const sections = [
     ["Appearance", "Theme, style, language, and display.", lookCard(), languageCard(), displayCard()],
     ["Sounds & notifications", "Sounds, browser alerts, and warnings.", soundsCard(), notificationsCard(), warningsCard()],
@@ -9013,7 +9165,7 @@ views["craft-conductor"] = () => {
     ["Connections", "Remote access, phones, and integrations.", network, phone, sharing, cf, dc,
       owner && hubInfo && !hubInfo.single ? conflictsCard() : null],
     ...(owner ? [["Folders", "Storage locations and watched folders.", locationsCard(), handFoldersCard()]] : []),
-    ["About & updates", "Version, updates, and licenses.", about, firewallCard],
+    ["About & updates", "Version, updates, and licenses.", about, firewallCard, uninstallCard],
     ...(owner && hubInfo && !hubInfo.single ? [["Advanced", "Optional safety rule overrides.", risksCard()]] : []),
   ];
   const panels = sections.map(([title, description, ...cards], i) => h("section", {
@@ -9033,6 +9185,170 @@ views["craft-conductor"] = () => {
   renderUpdateStatus();
   return { onHub: (hb) => { renderSecurity(hb); renderSharing(hb); renderUpdateStatus(); } };
 };
+
+// ------------------------------------------------------------------- Uninstall Craft Conductor… (roadmap 38)
+// Craft Conductor settings → About & updates. The plan (uninstall.py's: what goes, what stays, what's left
+// for you) with every box off; Delete my servers and worlds asks again, naming how many; Uninstall, with the
+// password typed again, shows each step and then the report, which stays on the page after Craft Conductor
+// has closed. The request carries only the tick boxes: every path comes from Craft Conductor itself.
+const UNINSTALL_BOXES = [["servers", "Delete my servers and worlds"], ["backups", "Delete my backups"],
+  ["exports", "Delete my exports"], ["games", "Delete the games it set up in launchers"], ["keep_lockbox_key", "Keep the backup lock key"]];
+const UNINSTALL_MARK = { working: "› ", done: "✓ ", failed: "⚠ ", kept: "– " };
+const howMany = (n, one, many) => (n === 1 ? t(one) : t(many)).replace("{n}", n);
+
+function openUninstall() {
+  if ($("#uninstall")) return;
+  const ticks = Object.fromEntries(UNINSTALL_BOXES.map(([key]) => [key, false]));
+  let plan = null, error = "", busy = false, stopPlayers = false;
+  const pin = !!(hubInfo && hubInfo.auth && hubInfo.auth.mode === "pin");
+  const box = h("div", { class: "modal uninstall" });
+  const close = () => { const m = $("#uninstall"); if (m) m.remove(); };
+  const password = h("input", { type: "password", id: "uninstall-password", autocomplete: "current-password", inputmode: pin ? "numeric" : null });
+  password.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); start(); } });
+  const load = async () => {
+    const q = UNINSTALL_BOXES.filter(([key]) => ticks[key]).map(([key]) => `${key}=1`).join("&");
+    try { plan = await api("/api/hub/uninstall" + (q ? `?${q}` : "")); error = ""; } catch (e) {
+      if (e instanceof Unauthorized) { close(); return; }
+      error = e.message;
+    }
+    render();
+  };
+  const tick = async (key, input) => {
+    if (key === "servers" && input.checked && plan && plan.servers) {
+      const yes = await ask(t("Delete {servers} and {worlds} for good?")
+        .replace("{servers}", howMany(plan.servers, "1 server", "{n} servers")).replace("{worlds}", howMany(plan.worlds, "1 world", "{n} worlds"))
+        + "\n\n" + t("That's {names}, with their worlds and everything Craft Conductor put in their folders. Their backups stay unless you tick Delete my backups too.").replace("{names}", plan.server_ids.join(", ")),
+      { ok: "Delete them", cancel: "Keep them", danger: true, safe: true });
+      if (!yes) { input.checked = false; return; }
+    }
+    ticks[key] = input.checked;
+    await load();
+  };
+  const start = async () => {
+    if (busy || !plan) return;
+    if (!password.value) { error = pin ? "Type your PIN again" : "Type your password again"; render(); password.focus(); return; }
+    busy = true;
+    render();
+    let started = null;
+    try {
+      started = await api("/api/hub/uninstall", { method: "POST", body: { ...ticks, stop_players: stopPlayers, password: password.value } });
+    } catch (e) {
+      busy = false;
+      if (e instanceof Unauthorized) { close(); return; }
+      if (e.confirm === "players") await load();  // (someone joined: the list says who, and the box to stop them anyway)
+      error = e.message;
+      render();
+      return;
+    }
+    uninstallProgress(box, started.id);
+  };
+  // Each part in three groups, by what happens to it (kept, as uninstall.py says; "listed…" for what it can't
+  // remove; the rest removes, deletes or switches off): one line each, the details and folders behind its ⓘ.
+  const fate = (p) => p.kept ? "kept" : p.action.startsWith("listed") ? "listed" : "removed";
+  const details = (p) => infoTip(p.action,
+    p.paths.length ? h("span", { class: "uninstall-paths" }, p.paths.map((x) => h("code", {}, x)),
+      p.more ? h("span", { class: "muted" }, t("…and {n} more").replace("{n}", p.more)) : null) : null);
+  const part = (p) => h("li", {}, h("strong", {}, p.label), " ", details(p));
+  const todo = (p) => p.manual ? h("li", {}, p.manual)  // (it names the part itself: "Remove the program: …")
+    : h("li", {}, h("strong", {}, p.label), ": ", p.action.replace(/^listed( for you)?: /, ""));
+  const render = () => {
+    if (!plan) {
+      fill(box, h("h2", { id: "uninstall-title" }, "Uninstall Craft Conductor"),
+        error ? h("p", { class: "bad-text", role: "alert" }, error) : h("p", { class: "muted" }, "Looking at what Craft Conductor added to this computer…"),
+        h("div", { class: "row mt-s" }, h("button", { class: "btn ghost", onclick: close }, "Cancel")));
+      return;
+    }
+    const absent = [...new Set(plan.parts.filter((p) => !p.present).map((p) => t(p.label)))];
+    const here = plan.parts.filter((p) => p.present);
+    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed");
+    const players = plan.running.filter((s) => s.players);
+    const boxes = UNINSTALL_BOXES.map(([key, label]) => {
+      const input = h("input", { type: "checkbox", checked: ticks[key], disabled: busy });
+      input.addEventListener("change", () => tick(key, input));
+      return h("label", { class: "row check-row small" }, input, h("span", {}, label));
+    });
+    const stop = h("input", { type: "checkbox", checked: stopPlayers, disabled: busy });
+    stop.addEventListener("change", () => { stopPlayers = stop.checked; });
+    fill(box,
+      h("h2", { id: "uninstall-title" }, "Uninstall Craft Conductor"),
+      h("p", {}, "This removes Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Nothing is removed until you press Uninstall."),
+      plan.running.length ? h("div", { class: "notice warn" },
+        h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),
+        h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, s.name, s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : ""))),
+        players.length ? h("label", { class: "row check-row small" }, stop, h("span", {}, "Stop them anyway: the players are told in game and given a minute")) : null) : null,
+      h("h3", {}, "Removed", absent.length ? infoTip(t("Not here, nothing to do: ") + absent.join(", ")) : null),
+      h("ul", { class: "uninstall-plan small" }, here.filter((p) => fate(p) === "removed").map(part)),
+      kept.length ? [h("h3", {}, "Kept, unless you tick it below"),
+        h("ul", { class: "uninstall-plan small" }, kept.map(part))] : null,
+      listed.length ? [h("h3", {}, "For you to do"),
+        h("ul", { class: "uninstall-plan small" }, listed.map(todo))] : null,
+      h("h3", {}, "What goes too"),
+      h("div", { class: "uninstall-boxes" }, boxes),
+      plan.lockbox_warning ? h("p", { class: "small warn-text" }, "The backup lock key is deleted, so the locked parts of the backups you keep (passwords, keys, IP bans, logs) won't open anywhere afterwards; the rest of each backup still restores. To keep it, tick Keep the backup lock key.") : null,
+      h("label", { for: "uninstall-password", class: "mt" }, pin ? "Type your PIN again" : "Type your password again"), password,
+      error ? h("p", { class: "bad-text", role: "alert" }, error) : null,
+      h("div", { class: "row mt-s" },
+        h("button", { class: "btn danger", disabled: busy, onclick: start }, busy ? "Uninstalling…" : "Uninstall"),
+        h("button", { class: "btn ghost", disabled: busy, onclick: close }, "Cancel")));
+  };
+  document.body.append(h("div", { class: "modal-backdrop", id: "uninstall", role: "dialog", "aria-modal": "true", "aria-labelledby": "uninstall-title" }, box));
+  render();
+  load();
+}
+
+// Uninstall pressed: from here on the page asks Craft Conductor only how it's going (uninstalling), and
+// keeps what it was told: the report is drawn from the last answer, never asked for again.
+function uninstallProgress(box, id) {
+  uninstalling = true;
+  clearTimers();
+  hideGuide();
+  const steps = h("ul", { class: "update-steps uninstall-steps small", role: "status", "aria-live": "polite" });
+  const drawSteps = (list) => fill(steps, (list || []).map((s) => h("li", { class: s.status }, UNINSTALL_MARK[s.status] || "· ", t(s.label))));
+  fill(box, h("h2", { id: "uninstall-title" }, "Uninstalling Craft Conductor…"),
+    h("progress", { "aria-label": "Uninstalling Craft Conductor" }), steps,
+    h("p", { class: "small muted" }, "Keep this page open: the report shows here when it's done, and stays after Craft Conductor has closed."));
+  let misses = 0;
+  const tick = async () => {
+    let d = null;
+    try {
+      const res = await fetch(`/api/hub/uninstall/progress?id=${encodeURIComponent(id)}`,
+        { credentials: "same-origin", cache: "no-store", headers: { "X-CRAFT-CONDUCTOR": "1" } });
+      if (res.ok) d = await res.json();
+    } catch (_) { /* not answering */ }
+    if (!d) {
+      if (++misses >= 10) {
+        fill(box, h("h2", { id: "uninstall-title" }, "Craft Conductor closed before this page got the report"),
+          h("p", {}, "If anything was left for you to do, the report is in your Downloads folder: Craft Conductor uninstall report.txt."), steps);
+        return;
+      }
+      setTimeout(tick, 1000);
+      return;
+    }
+    misses = 0;
+    drawSteps(d.steps);
+    if (d.state === "running") { setTimeout(tick, 1000); return; }
+    uninstallReport(box, d, steps);
+  };
+  tick();
+}
+
+function uninstallReport(box, d, steps) {
+  const r = d.report;
+  if (!r) {
+    fill(box, h("h2", { id: "uninstall-title" }, "The uninstall stopped"), h("p", { class: "bad-text" }, d.error), steps);
+    return;
+  }
+  const section = (title, items) => items.length ? [h("h3", {}, title), h("ul", { class: "uninstall-report small" }, items.map((x) => h("li", {}, x)))] : [];
+  fill(box,
+    h("h2", { id: "uninstall-title" }, r.failed.length ? "Craft Conductor has been removed, but not everything could be" : "Craft Conductor has been removed from this computer"),
+    h("p", { class: "small muted" }, "Craft Conductor closes now. This report stays here: close the page when you're done with it."),
+    steps,
+    ...section("Removed", r.removed), ...section("Kept", r.kept), ...section("Couldn't be removed", r.failed),
+    ...section("Left for you to do", r.manual),
+    r.removed.length ? null : h("p", {}, "Nothing was removed."),
+    r.saved ? h("p", { class: "small" }, t("This report is saved in {path}").replace("{path}", r.saved))
+      : r.save_error ? h("p", { class: "small bad-text" }, r.save_error) : null);
+}
 
 // ------------------------------------------------------------------- setup
 // Kept outside the view so choices survive re-renders and a failed attempt.
@@ -9753,6 +10069,37 @@ const setupPins = () => Object.fromEntries([...setupState.pins].map(([k, p]) => 
 // Will the new server's mods start, and players' (the mod loader's own check, on the files): checked
 // again a moment after each change. Create my server waits for it; when something's wrong, the mod
 // manager that has it glows and the page goes there.
+// Creating a server, step by step (Daemon.run_setup's job.progress): what each step is called, and
+// how far along it is for the steps list and the progress bar.
+const SETUP_STEP_TEXT = {
+  pack: "Downloading the modpack", plan: "Choosing the mods' files", manual: "Waiting for mods you download by hand",
+  java: "Getting Java", mods: "Downloading the mods", runtime: "Downloading Minecraft and the mod loader",
+  boot: "Starting the server once to check it works",
+};
+function setupSteps(progress) {
+  const p = progress || {};
+  const steps = (Array.isArray(p.steps) ? p.steps : []).filter((s) => SETUP_STEP_TEXT[s]);
+  const at = steps.indexOf(p.step);
+  const items = steps.map((key, i) => ({ key, text: t(SETUP_STEP_TEXT[key]),
+    state: at < 0 || i > at ? "later" : i < at ? "done" : "now" }));
+  const counted = at >= 0 && p.total > 0;
+  const part = counted ? Math.min(1, Math.max(0, (Number(p.done) || 0) / p.total)) : 0;
+  return {
+    items,
+    value: steps.length && at >= 0 ? (at + part) / steps.length : 0,
+    label: at < 0 ? "" : items[at].text + (counted ? ": " + t("{0} of {1}").replace("{0}", Number(p.done) || 0).replace("{1}", p.total) : ""),
+  };
+}
+function drawSetupSteps(box, progress) {
+  const s = setupSteps(progress);
+  refill(box, JSON.stringify(s), s.items.length ? [
+    h("progress", { class: "setup-bar", max: "1", value: String(s.value), "aria-valuetext": s.label, "aria-label": t("Creating your server") }),
+    h("p", { class: "small", role: "status" }, s.label),
+    h("ol", { class: "setup-steps" }, s.items.map((x) => h("li", { class: x.state, ...(x.state === "now" ? { "aria-current": "step" } : {}) },
+      h("span", { class: "step-mark" }, x.state === "done" ? "✓" : ""), x.text))),
+  ] : null);
+}
+
 function setupCheckBody() {
   const st = setupState;
   const body = { loader: st.loader, minecraft: st.minecraft, friends: !!st.friends,
@@ -10259,6 +10606,7 @@ views.setup = () => {
       const bad = fileCheckBad(c);
       fill(createBox,
         c && c.running ? h("p", { class: "small row", role: "status" }, h("span", { class: "spinner" }), t("Checking that the mods start together…")) : null,
+        c && c.result && c.result.pack_only ? h("p", { class: "small muted" }, t("The modpack's own mods aren't checked: its maker did that.")) : null,
         bad ? h("p", { class: "small bad-text", role: "alert" }, "These mods wouldn't start together. Fix them in ",
           fileCheckBad(c, "server") ? "Manage Mods" : "Manage Friends Mods", " (it glows), then create the server.") : null,
         h("button", { type: "submit", class: "btn primary big cta", disabled: !!(c && c.running) || bad || !!st.creating }, "Create my server"));
@@ -10512,6 +10860,7 @@ views.setup = () => {
     // Setup waits for mods whose authors don't let other apps download them: the panel slides
     // open by itself the first time, and this notice opens it again.
     const manualBox = h("div");
+    const stepsBox = h("div", { class: "setup-progress mt-s" });
     let manualKey = null;
     const stopSetup = async () => {
       if (!(await ask("Stop setting up this server? The mods you've downloaded stay, so you can try again.", { ok: "Stop setting up", danger: true }))) return;
@@ -10537,9 +10886,11 @@ views.setup = () => {
     };
     const panel = h("div", { class: "progress-panel" },
       h("h1", { class: "view-title says" }, "Creating your server…"),
+      // (the steps below say what it's doing: the notice only says how long, and that the page can be closed)
       h("div", { class: "notice" }, h("div", { class: "row" }, h("span", { class: "spinner" }),
-        h("span", { class: "grow" }, "Downloading Java, the mod loader, Minecraft and your mods, then checking that the server starts. This usually takes a few minutes.")),
-        h("div", { class: "small muted mt-s" }, "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")),
+        h("span", { class: "grow" }, "This usually takes a few minutes.",
+          infoTip("You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")))),
+      stepsBox,
       manualBox,
       card("What's happening", events),
       // While it installs: what friends outside your home will need (the lower part of the screen), for the
@@ -10556,6 +10907,7 @@ views.setup = () => {
     every(1500, async () => {
       if (!events.isConnected && seq) return;  // slid away (or shown again in a newer panel)
       showManual(status && status.manual_wait);
+      drawSetupSteps(stepsBox, status && status.job && status.job.progress);
       if (startedAt === null) {
         const s = await api("/api/status").catch(() => null);
         if (!s) return;

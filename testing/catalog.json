@@ -9424,5 +9424,283 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1079,
+    "section": "Fix: a Forge 1.20.3 server can be made (#340)",
+    "step": "On New server, pick Forge and Minecraft 1.20.3, then Create my server. Confirm it installs, starts (the console reaches \"Done\") and a player can join; then confirm a Forge 1.20.4 and a Forge 1.20.1 server still install and start.",
+    "type": "Extra",
+    "tags": [
+      "minecraft-version"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1081,
+    "section": "Feature: custom server icon",
+    "step": "A server's Settings, Server icon: Choose a picture… with a large non-square photo; the card shows a 64 x 64 icon and the server's card on Your servers shows it. Restart the server: Minecraft's multiplayer list shows the new icon. Remove: Minecraft's own picture is back after the next restart. A person with only Viewer doesn't see the card.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1082,
+    "section": "Feature: Discord webhook help link",
+    "step": "A server's Settings: How to make a webhook ↗ next to Discord webhook URL opens Discord's Intro to Webhooks article in a new tab; following it, the webhook URL pasted and saved gets a message when the server starts.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1083,
+    "section": "Feature: progress while a server is made",
+    "step": "New server from a big modpack (All the Mods, say), Create my server: the page lists the steps (Downloading the modpack, Choosing the mods' files, Getting Java, Downloading the mods with n of N, Downloading Minecraft and the mod loader, Starting the server once to check it works), ticks each one off as it ends, and the bar fills to the end. A plain Fabric server with no mods skips Downloading the mods. With Less motion on, the bar doesn't animate.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1084,
+    "section": "Feature: make a modpack (Modrinth)",
+    "step": "A Fabric server with Modrinth mods, a CurseForge mod and a jar added by hand: Mods page, Make a modpack…, Modrinth (.mrpack), Download. Not included names the CurseForge mod and the jar, with why. Import the .mrpack in Prism or the Modrinth App: it installs the same Minecraft, Fabric and Modrinth mods (players-only mods too, server-only ones not), and the instance joins the server.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1085,
+    "section": "Feature: make a modpack (CurseForge)",
+    "step": "The same server: Make a modpack…, CurseForge (.zip), Download. Not included names the Modrinth mods. Import the .zip in the CurseForge app: it installs the same Minecraft, loader and CurseForge mods; modlist.html in the zip lists the mods and Not included. Neither pack holds a .jar or a config file.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1086,
+    "section": "Feature: no load check for a modpack's own mods",
+    "step": "New server, A modpack, a big CurseForge pack with nothing added: the page says The modpack's own mods aren't checked: its maker did that, and Create my server can be pressed at once (no wait for every file). Add one mod on top: it's checked. Remove a pack mod another pack mod needs: that mod is flagged. Create my server installs and starts the server.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1087,
+    "section": "Feature: players' ping on a Paper server (roadmap 47)",
+    "step": "On a running Paper server (Minecraft 1.17 or newer) with a friend online, the Connected Players card shows — with 'Ping is off for this server.' under Why no ping? and a Show players' ping… button. Press it, read the question (a small Craft Conductor helper plugin, players install nothing), press Turn on: the toast says 'Ping shows after the next restart.' Restart the server: the plugins folder has Craft Conductor Ping, the card says 'Waiting for the server to report ping…' for a moment, then the friend's row shows a number in ms with its good, fair or poor word and colour, updating every few seconds. Manage Plugins lists Craft Conductor Ping tagged 'Craft Conductor's own: shows players' ping' with no Change version or Remove, and it isn't counted as one of your mods.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1088,
+    "section": "Feature: players' ping on a Fabric server (roadmap 47)",
+    "step": "On a running Fabric server (Minecraft 1.20.2 or newer, 26.1 too if available) with a friend online, press Show players' ping… on the Connected Players card and Turn on. After a restart the mods folder has Craft Conductor Ping, the server starts normally with no other mods needed (Fabric API isn't pulled in), and the friend's row shows their ping in ms with the good, fair or poor colour and word. The same on a Quilt server. Manage Mods lists the helper as Craft Conductor's own, with no Change version or Remove.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1089,
+    "section": "Feature: Stop showing ping takes the helper out (roadmap 47)",
+    "step": "With players' ping showing, press Stop showing ping and read the question, press Stop: the toast says 'Ping stops showing after the next restart.' Restart the server: Craft Conductor Ping is gone from the mods (or plugins) folder and from Manage Mods, no ping.json is left in the .craft-conductor folder, and the card shows — again with Show players' ping… back. Pressing Cancel on either question changes nothing. A Moderator or Viewer without Manage mods doesn't see either button.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1090,
+    "section": "Feature: ping reasons on Vanilla and older servers (roadmap 47)",
+    "step": "On a Vanilla server with a friend online the card shows — with no Show players' ping… button, and the reason (hover, or Why no ping?) says Minecraft doesn't share each player's ping without a mod or plugin and plain Minecraft runs neither. On a server older than the helper supports it says which Minecraft version the helper needs, with no button: Paper or Purpur older than 1.17, Fabric or Quilt older than 1.20.2, NeoForge older than 1.20.2, Forge older than 1.20.1. In another language (for example German) these reasons and the buttons are translated.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1091,
+    "section": "Feature: a friend with plain Minecraft joins a server with players' ping on (roadmap 47)",
+    "step": "With players' ping on (Paper, then Fabric), a friend joins with plain Minecraft (the Minecraft Launcher, no mods installed and nothing added for the ping): they get in as before, appear on the card with their ping, and leave cleanly. The friends' download and the invite page don't mention the helper, and the server console has no repeated ping lines.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1092,
+    "section": "Feature: players' ping on a NeoForge server (roadmap 47)",
+    "step": "On a running NeoForge server (Minecraft 1.20.2 or newer; try 1.20.4 and 1.21.1) with a friend online, the Connected Players card shows — with a Show players' ping… button. Press it, read the question, press Turn on: the toast says 'Ping shows after the next restart.' Restart the server: the mods folder has Craft Conductor Ping, the server starts normally with no other mods needed, the card says 'Waiting for the server to report ping…' for a moment, then the friend's row shows their ping in ms with the good, fair or poor word and colour, updating every few seconds. Manage Mods lists the helper as Craft Conductor's own, with no Change version or Remove, and it isn't counted as one of your mods.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1093,
+    "section": "Feature: players' ping on a Forge 1.20.1 modpack server (roadmap 47)",
+    "step": "On a running Forge server for Minecraft 1.20.1 made from a modpack (for example a CurseForge pack on Forge 1.20.1) with a friend online, press Show players' ping… on the Connected Players card and Turn on, then restart the server. The pack's mods and Craft Conductor Ping all load (no 'mod is missing' or version-conflict screen on the start), the friend joins with the pack's own client, and their row shows their ping in ms with the good, fair or poor word and colour. Manage Mods lists the helper as Craft Conductor's own, apart from the pack's mods. Stop showing ping and a restart take it out again.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1094,
+    "section": "Feature: players' ping on a newer Forge server (roadmap 47)",
+    "step": "On a running Forge server for Minecraft 1.21.x (1.20.2 or 1.20.4, and 26.x) with a friend online, press Show players' ping… and Turn on, then restart the server: the mods folder has Craft Conductor Ping, the server starts normally and the friend's row shows their ping in ms with the good, fair or poor word and colour. Manage Mods lists the helper as Craft Conductor's own, with no Change version or Remove.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1095,
+    "section": "Feature: a friend with plain Minecraft joins a NeoForge or Forge server with players' ping on (roadmap 47)",
+    "step": "With players' ping on (a NeoForge server, then a Forge server), a friend joins with plain Minecraft or with the mods the server's friends' download gives them, and nothing added for the ping: they get in as before, appear on the card with their ping, and leave cleanly. The friends' download and the invite page don't mention the helper, and the server console has no repeated ping lines.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1096,
+    "section": "Feature: a player who just joined shows — until their ping is measured (roadmap 47, #342)",
+    "step": "With players' ping showing on a Paper or Fabric server, a friend joins from another computer: for their first few seconds their row shows — (not '0 ms, good connection'), then their real ping in ms. A player on the server's own computer shows 0 ms after about half a minute.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1097,
+    "section": "Feature: ping on a pre-release server, and the helper's name under Local files (#342)",
+    "step": "Make a Fabric or Paper server on a pre-release or release candidate (Show beta versions): the Connected Players card's reason (hover, or Why no ping?) says Craft Conductor's ping helper doesn't run on pre-releases, release candidates or snapshots, with no Show players' ping… button; switch the page's language and the reason is translated. On New server, Local files refuses a file named craft_conductor_ping-test.jar with 'that file name is kept for Craft Conductor's own ping helper: rename the file'.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1098,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "On a disposable Windows PC or VM (never your own) with the portable .exe: make a server, press Let them through Windows Firewall, and open the ports by UPnP on a test router. Craft Conductor settings → About & updates → Uninstall Craft Conductor… with every box off lists the firewall rules, the router ports and the invite link handler; after Uninstall (one administrator prompt, Yes) Windows Firewall has no Craft Conductor rules, the router's UPnP list has no craft-conductor mappings, a craft-conductor:// link opens nothing, and the Craft Conductor folder holds only servers, backups and exports.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1099,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Windows, from the page: when the report shows, Craft Conductor's window and tray icon close by themselves, its process is gone from Task Manager, and within about two minutes the .exe (and any old or failed-update copy beside it) is deleted; the report stays on the page with no error or sign-in page.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1100,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Windows, from the command: quit Craft Conductor, run the .exe with uninstall --yes in a terminal: it prints the report and exits, and within about two minutes the .exe it ran from is deleted. Without --yes and with Craft Conductor still open, it refuses and says how to stop it; nothing changes.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1101,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Windows: answer No at the administrator prompt during Uninstall: the rest is removed, the report shows the firewall rules under Left for you to do with craft-conductor firewall remove and Remove-NetFirewallRule, and Craft Conductor uninstall report.txt is in Downloads.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1102,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "On a disposable Linux computer with craft-conductor service install --panel (a user service with lingering) and a server's own service: stop the panel (systemctl --user stop craft_conductor.service), run craft-conductor uninstall and answer y: both units are gone (systemctl --user list-unit-files), lingering is switched off when nothing else of that user needs it, the program file is deleted, and servers, backups and exports stay.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1103,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Linux user service, from the page: Uninstall in a browser on that Linux computer while the panel runs as its own user unit: the unit is removed, the panel closes at the end and isn't started again by systemd, the report lists loginctl disable-linger for the user, and the report stays on the page.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1104,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Linux system service (set up as root): craft-conductor uninstall as a normal user lists the unit with the sudo commands under Left for you to do; run as root with the same Craft Conductor home, it removes the unit from /etc/systemd/system and reloads systemd.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1105,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Installed with pipx: Uninstall (page or command) removes the settings and state, keeps servers, backups and exports, and the report says to run pipx uninstall craft-conductor; that command then removes the program.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1106,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Docker (docker compose): stop the container, then run the image once more with uninstall --yes on the same /data volume: /data keeps servers, backups and exports, /data/.craft-conductor is gone, the report lists docker rm, docker rmi and the volume, says it couldn't be saved (no Downloads folder) and is printed in full; nothing outside the volume is touched.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1107,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Keep everything vs delete everything, on two disposable installs: with every box off, the servers, worlds, backups (and the backups copy folder), exports and launcher games are all still there afterwards and Craft Conductor installed again finds the servers. With every delete box ticked, ticking Delete my servers and worlds asks again naming the servers and worlds (Keep them unticks it); afterwards those folders and Craft Conductor's Minecraft Launcher installations and Prism instances are gone, while other launcher installations, other files in Downloads and the home folder are untouched.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1108,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "The backup lock key: the window and the command warn that it is deleted. With Keep the backup lock key off, restoring a kept backup after installing Craft Conductor again on the same computer brings back the world but says its locked parts (passwords, keys, IP bans, logs) couldn't be opened. On another run with the box ticked (--keep-lockbox-key), .craft-conductor/backup.key stays and the same restore brings the locked parts back too.",
+    "type": "Extra",
+    "tags": [
+      "security"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1109,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Tailscale Serve: with Away from home set up through Tailscale, Uninstall switches Serve off (tailscale serve status shows nothing) and the Tailscale app stays installed and signed in. With Serve already switched off by hand before Uninstall, the uninstall finishes without a failure for it.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1110,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Launchers left alone while open: with Delete the games it set up in launchers ticked and the Minecraft Launcher open (also the Microsoft Store / Xbox app edition), and on Linux Prism Launcher open (also the Flatpak): nothing is deleted in them and the report says to close the launcher and how to delete the games by hand. With them closed, only Craft Conductor's installations and instances go.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1111,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "A server of the home that a craft-conductor run in a terminal looks after (with a player on) while the page uninstalls with Delete my servers and worlds and Delete my backups ticked: the window lists it as running; it's asked to stop (the player is told in game and given a minute); if it doesn't stop, it is kept with its backups and the report says it is still running; nothing in its folder is deleted.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1112,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "A classic craft-conductor run server folder on a computer that also has the control panel's Craft Conductor: craft-conductor -C <folder> uninstall --yes removes only that folder's .craft-conductor settings; the firewall rules, router ports, services, invite link handler, launcher games and the program stay, marked as shared with the other Craft Conductor.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1113,
+    "section": "Feature: Removing Craft Conductor",
+    "step": "Uninstall Craft Conductor… is not offered, and its requests are refused, from a paired phone, another computer on the network, an invited person's sign-in and through a tunnel (Tailscale Serve, Cloudflare); in a browser on the computer itself a wrong password or PIN is refused, counts like a wrong sign-in, and changes nothing.",
+    "type": "Extra",
+    "tags": [
+      "security"
+    ],
+    "source": "added-in-git"
   }
 ]

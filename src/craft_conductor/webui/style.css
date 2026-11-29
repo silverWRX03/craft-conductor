@@ -175,13 +175,13 @@ main { padding: 24px; overflow: auto; flex: 1; }
 input, select { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
   padding: 7px 10px; font: inherit; width: 100%; }
 input:focus, select:focus { border-color: var(--accent-2); }
-input[type=checkbox] { width: auto; }
+input[type=checkbox], input[type=radio] { width: auto; }
 label { display: grid; gap: 5px; font-size: 14px; color: var(--muted); }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .row > input { flex: 1; min-width: 160px; }
 .row > .grow { flex: 1; min-width: 0; }
 .row > .spinner { flex-shrink: 0; }
-.row > input[type=checkbox] { flex: none; min-width: 0; }
+.row > input[type=checkbox], .row > input[type=radio] { flex: none; min-width: 0; }
 a.btn { text-decoration: none; display: inline-block; }
 
 /* cards & grids */
@@ -250,6 +250,9 @@ button.prow-open[aria-expanded="true"] { background: var(--selected-bg); }
 .ping.fair { color: var(--warn-fg); }
 .ping.poor { color: var(--bad-fg); }
 .ping.none { color: var(--muted); }
+.ping-switch { margin-top: 8px; }   /* (Show players' ping…, or Stop showing ping, under the card's ping note) */
+.ping-switch:not(:has(> :not(.hidden))) { display: none; }
+.ping-switch .link-btn { font-size: 13px; padding: 4px 0; }
 .players-card summary { cursor: pointer; margin-top: 8px; }
 .foot-panel { margin-top: 10px; padding: 10px 12px; background: var(--panel-2); border-radius: var(--radius); }
 .wl-scroll { max-height: 180px; overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
@@ -497,6 +500,16 @@ body.browse-mode main { padding: 0; overflow: hidden; }
 .place-row code { overflow-wrap: anywhere; }
 .place-row .grow { flex: 1; min-width: min(260px, 100%); }
 #locations .modal { width: min(720px, 100%); }
+/* Uninstall Craft Conductor…: the plan, the tick boxes, then each step and the report */
+.modal.uninstall { width: min(720px, 100%); max-width: none; }
+.modal.uninstall h3 { margin: 16px 0 6px; font-size: 15px; }
+.uninstall-plan, .uninstall-report { margin: 0; padding-inline-start: 20px; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.uninstall-paths { margin: 4px 0 0; padding-inline-start: 16px; color: var(--muted); }
+.uninstall-paths code { overflow-wrap: anywhere; }
+.uninstall-boxes { display: grid; gap: 6px; }
+.uninstall-steps li.failed { color: var(--bad-fg); }
+.uninstall-steps li.kept { color: var(--muted); }
+#uninstall-password { width: min(320px, 100%); }
 /* the folder browser: the folders in a folder on the computer Craft Conductor runs on */
 .modal.folder-browser { width: min(640px, 100%); }
 /* (a fixed height: the window doesn't jump as folders with more or fewer folders are opened, #229) */
@@ -1051,3 +1064,16 @@ ul.people li { align-items: flex-start; gap: 10px; }
   .topbar .bell { position: absolute; top: 16px; inset-inline-end: 16px; }
   .bell-panel { top: 64px; inset-inline-end: 16px; }
 }
+
+/* The server icon (#50) */
+img.server-icon { width: 64px; height: 64px; image-rendering: pixelated; border-radius: 4px; flex: none; }
+img.server-icon.small { width: 32px; height: 32px; }
+
+/* Creating a server: its steps and a progress bar (setupSteps in app.js). */
+.setup-progress .setup-bar { width: 100%; height: 14px; accent-color: var(--accent); }
+.setup-progress .setup-steps { list-style: none; margin: 6px 0 16px; padding: 0; display: grid; gap: 2px; font-size: 14px; }
+.setup-progress .step-mark { display: inline-block; width: 1.4em; }
+.setup-progress .setup-steps li.done, .setup-progress .setup-steps li.later { color: var(--muted); }
+.setup-progress .setup-steps li.now { font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="normal"]) .setup-progress .setup-bar { animation: none; transition: none; } }
+:root[data-motion="reduce"] .setup-progress .setup-bar { animation: none; transition: none; }
