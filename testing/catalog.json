@@ -2382,8 +2382,7 @@
     "step": "Configure the friends-download tunnel as documented.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "Out of date: the playit.gg tunnel for friends' downloads was removed (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 247,
@@ -2484,8 +2483,7 @@
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause).",
-    "on_hold": "Out of date: invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links (owner, 2026-11-15)"
+    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause)."
   },
   {
     "id": 259,
@@ -2494,8 +2492,7 @@
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause).",
-    "on_hold": "Out of date: invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links (owner, 2026-11-15)"
+    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause)."
   },
   {
     "id": 260,
@@ -2504,8 +2501,7 @@
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause).",
-    "on_hold": "Out of date: invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links (owner, 2026-11-15)"
+    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause)."
   },
   {
     "id": 261,
@@ -2514,8 +2510,7 @@
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause).",
-    "on_hold": "Out of date: invite links last 1, 3 or 7 days; there are no 30-day or until-regenerated links (owner, 2026-11-15)"
+    "legacy_plan_update": "RETEST: the old Pass is from 0.23.1 and this area changed (invites pause)."
   },
   {
     "id": 262,
@@ -4861,7 +4856,7 @@
   {
     "id": 544,
     "section": "48. Lag finder",
-    "step": "Run Find what's causing lag while players are online.",
+    "step": "Run Why am I lagging? (under the Dashboard's console) while players are online.",
     "type": "Core",
     "tags": [],
     "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
@@ -4984,7 +4979,8 @@
     "step": "Run a real server for several days.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 560,
@@ -4992,7 +4988,8 @@
     "step": "Have multiple users join at different times.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 561,
@@ -5000,7 +4997,8 @@
     "step": "Open Player Activity.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 562,
@@ -5008,7 +5006,8 @@
     "step": "Confirm the players shown match actual usage.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 563,
@@ -5016,7 +5015,8 @@
     "step": "Confirm approximate activity times are correct.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 564,
@@ -5024,7 +5024,8 @@
     "step": "Confirm busy-time reporting is believable.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 565,
@@ -5032,7 +5033,8 @@
     "step": "Confirm suggested restart time corresponds to a period when players are usually offline.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "on_hold": "Player Activity: on hold until several real players can use a server for days (owner, 2026-11-20)"
   },
   {
     "id": 566,
@@ -5369,8 +5371,7 @@
     "step": "Test the same major screens with VoiceOver on macOS if hardware is available.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 606,
@@ -6107,8 +6108,7 @@
     "tags": [
       "minecraft-version"
     ],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "Out of date: there is no modpack ZIP import; modpacks come from Modrinth or CurseForge (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 692,
@@ -6116,8 +6116,7 @@
     "step": "Confirm it succeeds.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "Out of date: there is no modpack ZIP import; modpacks come from Modrinth or CurseForge (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 693,
@@ -6405,8 +6404,7 @@
     "step": "Test on a clean Apple Silicon Mac.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 726,
@@ -6414,8 +6412,7 @@
     "step": "Download craft-conductor-macos-arm64.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 727,
@@ -6423,8 +6420,7 @@
     "step": "Follow the documented first-run procedure exactly.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 728,
@@ -6432,8 +6428,7 @@
     "step": "Confirm Craft Conductor starts.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 729,
@@ -6441,8 +6436,7 @@
     "step": "Confirm the browser opens.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 730,
@@ -6450,8 +6444,7 @@
     "step": "Create a server.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 731,
@@ -6459,8 +6452,7 @@
     "step": "Start it.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 732,
@@ -6468,8 +6460,7 @@
     "step": "Join it.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 733,
@@ -6477,8 +6468,7 @@
     "step": "Restart the Mac.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 734,
@@ -6486,8 +6476,7 @@
     "step": "Confirm Craft Conductor can be started again.",
     "type": "Core",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 735,
@@ -6497,8 +6486,7 @@
     "tags": [
       "security"
     ],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 736,
@@ -6506,8 +6494,7 @@
     "step": "Have a nontechnical Mac user attempt this without coaching and record where they fail.",
     "type": "Extra",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
-    "on_hold": "No Mac available: the macOS build is smoke-tested and runs a real Fabric server in CI on every PR (owner, 2026-11-15)"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
   },
   {
     "id": 737,
@@ -7895,8 +7882,7 @@
     "step": "Tailscale set up by 0.28.0 or earlier (tailscale serve status shows the usual port 8765): after the update it points at another port on 127.0.0.1, and the phone still opens the same address.",
     "type": "Core",
     "tags": [],
-    "source": "added-in-git",
-    "on_hold": "Out of date: only applies to updating from 0.28.0 or earlier (owner, 2026-11-15)"
+    "source": "added-in-git"
   },
   {
     "id": 894,
@@ -8238,8 +8224,7 @@
     "step": "Craft Conductor settings → Sharing with friends has no playit.gg tunnel for friends' downloads; one set up in 0.28.0 is gone after the update and nothing of it keeps running; a friend on mobile data downloads through the router's port while an invite link works.",
     "type": "Core",
     "tags": [],
-    "source": "added-in-git",
-    "on_hold": "Out of date: the playit.gg tunnel for friends' downloads was removed (owner, 2026-11-15)"
+    "source": "added-in-git"
   },
   {
     "id": 931,
@@ -8761,7 +8746,7 @@
   {
     "id": 994,
     "section": "Fix: screen reader basics (#217)",
-    "step": "Windows Narrator in Chrome: Your servers card buttons say 'Start <server>', 'Open <server>', 'Delete <server>', '<server>'s folder'; a running server's 'running' isn't repeated every few seconds; Players name/reason boxes and the Java version box are named; Console starts with a 'Console' heading.",
+    "step": "Windows Narrator in Chrome: Your servers card buttons say 'Start <server>', 'Open <server>', 'Delete <server>', '<server>'s folder'; a running server's 'running' isn't repeated every few seconds; Players name/reason boxes and the Java version box are named; the Dashboard's Live console is a section named 'Live console'.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -8962,7 +8947,7 @@
   {
     "id": 1019,
     "section": "Fix: slow answers show console and log lines once",
-    "step": "From a phone on a slow mobile connection (or with the server's computer very busy), open a server's Console and send a command: each line of output appears once. Then on its Mods page choose Test these mods and Start a test boot: each line of the test's log appears once, and when it ends, the result and the Mod test finished message appear once.",
+    "step": "From a phone on a slow mobile connection (or with the server's computer very busy), open a server's Dashboard and send a command from its Live console: each line of output appears once. Then on its Mods page choose Test these mods and Start a test boot: each line of the test's log appears once, and when it ends, the result and the Mod test finished message appear once.",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -9202,6 +9187,246 @@
   },
   {
     "id": 1049,
+    "section": "Fix: the Router card doesn't claim the server is open",
+    "step": "With UPnP off on the router, switch on Craft Conductor settings → Connections → Router → Open the ports on my router by itself (UPnP): the card says It didn't work and Nothing is open on your router now, never Your server is open to the internet; with UPnP on and a port opened, it does say so (#326, retest 239).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1050,
+    "section": "Fix: a roll back names a file open in another program",
+    "step": "With another program holding the server's server.properties open without sharing, Backups → Roll back to this says server.properties in the server's folder is open in another program and to close it and try again (no Errno or couldn't be unpacked), leaves the server as it was, and works once the program closes it (#316, retest 406).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1051,
+    "section": "Fix: archive names with ? or * are left out",
+    "step": "Import a world .zip that also holds files named with ? or * (and < > \" |): the import finishes, those files are left out and named once in the log, and the rest of the world is there (#314, retest 700).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1052,
+    "section": "Fix: the delete confirmation mentions the firewall rule",
+    "step": "Delete a server that has a Craft Conductor rule in Windows Firewall, in a browser on this computer: the Delete confirmation says It has a rule in Windows Firewall, names it, and says you'll be asked whether to remove it; after Remove from the list the Remove/Keep question still comes (#311, retest 865).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1053,
+    "section": "Fix: the panel says when the Cloudflare tunnel closed",
+    "step": "Open the Cloudflare quick tunnel and leave the panel open past its 4 hours: the bell (and a phone with tunnel notifications on) says the control panel is off the internet again, and the Control panel away from home card says Closed at HH:MM after 4 hours, also after a reload (#323, retest 896).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1054,
+    "section": "Fix: Manage mods reaches the hand-download box during setup",
+    "step": "Signed in as someone invited with only See status + Manage mods on a server whose setup waits for a hand download: the server's card has See progress, which opens the setup's progress with the drop box (no Downloads line or Choose the folder…); dropping the file lets setup carry on (#334, retest 918).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1055,
+    "section": "Fix: the friend app keeps both servers of the same name",
+    "step": "On one friend's computer, set up host A's and then host B's server, both named A Minecraft Server: the friend app opened without an invite lists both under Servers you've joined, each with its computer's address, and Update works for each (#305, retest 1044).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1056,
+    "section": "Fix: Browse… opens the folder picker in front",
+    "step": "Windows, Chrome maximized (two monitors too): Craft Conductor settings → Folders → Change… → Browse… brings Windows' folder picker in front of Chrome at once, and the chosen folder opens in the folder browser (#304, retest 1048).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1057,
+    "section": "Fix: an export keeps an accented name",
+    "step": "Export a server named Rückkehr Café (Settings or Backups → Export): the file in the exports folder is Rückkehr Café <date>.craft-conductor.zip, and it imports again (#300).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1058,
+    "section": "Fix: a busy Mojang isn't no such account",
+    "step": "Add players on the Players page quickly enough that Mojang says 429 (several whitelist adds from one network): a real account is added through Mojang's other lookup, or the message says Mojang is busy and to try again in a minute, never there is no Minecraft account named … (#307).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1059,
+    "section": "Fix: Check my setup on a playit.gg server",
+    "step": "On a server set to Friends outside your home → playit.gg (its address saved): Check my setup → Test from the internet says friends join through playit.gg and points at the playit.gg tunnel line, instead of testing your home address (#308).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1060,
+    "section": "Fix: an added server folder follows the backups folder",
+    "step": "With Craft Conductor settings → Folders → Backups set to a folder, run craft-conductor start in a server folder elsewhere: its craft-conductor.toml has [backups] dir = <backups folder>/<its id>, its earlier backups are there, and Create backup puts the new one there too (#302).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1061,
+    "section": "Fix: setup tried again keeps Friends outside your home",
+    "step": "New server with Friends outside your home → Only friends at home and a mod that makes setup fail; on the setup page (it names the way chosen), fix it and Create my server: the server's Friends page shows Only friends at home, not Not chosen yet (#301).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1062,
+    "section": "Fix: a server made with craft-conductor create while the panel is open",
+    "step": "With the control panel open, craft-conductor create … <home>/servers/older-server: once create finishes, its card on Your servers shows its Minecraft version (not not installed yet) without pressing Start (#303).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1063,
+    "section": "Fix: an old shared Java release goes when its note is stale",
+    "step": "After Update shared Java and a restart of every server, with a leftover .in-use note whose process number now belongs to another program (Chrome): after the grace time the old release's folder is removed at the next server start (#315).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1064,
+    "section": "Fix: two control panels on one computer keep their sign-ins",
+    "step": "Run two Craft Conductor homes on one computer and open both at http://localhost:<port>/ in the same browser: signing in to the second doesn't sign you out of the first; a paired phone stays paired through the update (#324). (Browser sign-ins end at any restart, an update too.)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1065,
+    "section": "Fix: the phone gets notifications after a reinstall",
+    "step": "Phone app with notifications on, then a fresh Craft Conductor on the same Tailscale address and the phone paired again: notifications are turned on again by themselves (the phone is under Devices with notifications on) and a friend asking to join reaches the phone (#309).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1066,
+    "section": "Fix: the Turn on notifications strip goes",
+    "step": "In the installed phone app, the strip at the top → Turn on notifications → Turn on notifications here → allow: the strip goes at once, without reopening the app (#312).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1067,
+    "section": "Fix: notifications follow whoever is signed in on a phone",
+    "step": "Phone app paired as an invited person with notifications on → Sign out → sign in as the owner: the owner's crash notifications reach the phone, and the invited person's no longer do (#313).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1068,
+    "section": "Fix: the iPhone menu's Sign out is above Safari's bar",
+    "step": "On an iPhone in Safari with the address bar at the bottom, open the menu: Sign out is fully visible above the address bar and can be pressed (#345).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1069,
+    "section": "Fix: an update with no room for its backup isn't announced",
+    "step": "A running server on a disk with less free space than its last backup: Updates → update: it says at once that there isn't room for the backup before it; players get no countdown and the server keeps running (#310).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1070,
+    "section": "Fix: a pack update never goes to an older Minecraft",
+    "step": "On a server made from a pack that publishes versions for several Minecraft versions (Adrenaline), Updates → Look for a new version of the pack lists none for an older Minecraft than the server's and says how many it left out; versions for the same Minecraft update as before (#329).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1071,
+    "section": "Fix: the phone's mod browser gives the results the screen",
+    "step": "On a phone (or a window under 760 px), Mods → 🔎 Download mods: the results fill most of the screen, Filters unfolds the other filters, Add selected mods stays at the bottom while the list scrolls, and a mod's page opens over the list with ← Back to the list (#331).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1072,
+    "section": "UI redesign: flat surfaces and no glow (Modern and Classic)",
+    "step": "Check both Modern and Classic in Light and Dark themes across Dashboard, Mods, Backups and Settings: cards, rows, buttons, top bar and sidebar sit flat with thin borders and no glow; only dialogs, menus, the bell and messages cast a shadow; hover changes background without lifting cards or buttons; the Running dot does not pulse; the orange Manage Mods alert still glows when attention is needed.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1073,
+    "section": "UI redesign: slim top bar and Look in Appearance",
+    "step": "On desktop and phone, check the top bar only shows server status, Start, Restart, Stop and the bell; switch Light / Dark and Classic / Modern under Craft Conductor settings → Appearance → Look and verify both choices persist across reloads (and the sign-in page keeps its Light / Dark switch).",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1074,
+    "section": "UI redesign: sidebar groups and Dashboard console",
+    "step": "Verify the sidebar lists Dashboard, Friends, Players, Mods, Updates first, folds Backups, Java and Settings under Maintenance until expanded, and places Help, User manual and Craft Conductor settings above Sign out; verify Dashboard has five top cards (CPU, RAM, Disk used/free, Players, Performance), Live console with Activity / Console toggle and Logs folder / Crash reports buttons, and Check my setup / Why am I lagging? / Play on this computer underneath; an old #s/<id>/console link opens the Dashboard.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1075,
+    "section": "UI redesign: helper ⓘ tooltips, always-on friends' download and calmer buttons",
+    "step": "On Friends, Backups, Settings, Java, Mods and Updates, open ⓘ tooltip buttons by hover, click and keyboard (Escape/outside click closes) while short safety warnings stay visible; verify friends' downloads are on automatically with no toggle on Friends or New server; confirm filled accent buttons appear only on Start, Create my server and dialog confirms.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1076,
+    "section": "UI redesign: New server Quick start and Custom setup tabs",
+    "step": "Open New server: verify Quick start opens first with preset cards; pick a preset to see the compact Finish setup card (name, Friends outside your home with one-line playit.gg warning + ⓘ, Create my server); switch to Custom setup via click and Left/Right arrow keys and verify the preset's loader, version and mods are pre-filled.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1077,
+    "section": "UI redesign: Backups Restore modal, folded What changed and Manage Mods rows",
+    "step": "On Backups (server stopped), press Restore… on a backup row and verify the Restore from backup modal offers Roll back the whole server and Put back an area… (Escape/Cancel closes); in New server → Manage Mods after changing loader/version, verify What changed starts folded until clicked; in Manage Mods verify each row shows Version and Source inline after the selected by you tag without repeated Minecraft/loader text or .jar filenames and with right-aligned controls.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1078,
+    "section": "UI redesign: landing page hero actions and modal-only demo prompt",
+    "step": "Open the built website on desktop and phone (Dark and Light): verify Try the live demo and Download buttons sit above the fold in the hero, the #demo section shows a single Try the live demo button beside the phone QR card (no duplicate inline choice cards), clicking Try the live demo opens the choice modal, and cards/controls share the flat hairline no-glow style.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1080,
     "section": "Feature: recent servers in the left panel",
     "step": "With three or more servers: Recent at the top of the left panel shows three, running ones first (the one that last had players first), then the last started; a green dot on running ones. On one server's Players page, choosing another opens that server's Players page; with a single server Recent isn't shown. An invited person sees only their servers in it.",
     "type": "Extra",
@@ -9209,7 +9434,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1050,
+    "id": 1081,
     "section": "Feature: custom server icon",
     "step": "A server's Settings, Server icon: Choose a picture… with a large non-square photo; the card shows a 64 x 64 icon and the server's card on Your servers shows it. Restart the server: Minecraft's multiplayer list shows the new icon. Remove: Minecraft's own picture is back after the next restart. A person with only Viewer doesn't see the card.",
     "type": "Extra",
@@ -9217,7 +9442,7 @@
     "source": "added-in-git"
   },
   {
-    "id": 1051,
+    "id": 1082,
     "section": "Feature: Discord webhook help link",
     "step": "A server's Settings: How to make a webhook ↗ next to Discord webhook URL opens Discord's Intro to Webhooks article in a new tab; following it, the webhook URL pasted and saved gets a message when the server starts.",
     "type": "Extra",
