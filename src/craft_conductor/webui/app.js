@@ -6459,9 +6459,9 @@ const HELP = [
     screenshot("backups", "Backups: each one checked, with what changed since the one before.")]],
   ["headless", "Running Craft Conductor on another computer", () => [
     h("p", {}, "Craft Conductor can run on a spare Linux computer or a Raspberry Pi (64-bit) with no screen, and you manage it from here in the browser. " +
-      "The easy way: ", h("a", { href: "#new" }, "New server"), " → ", h("strong", {}, "Install on a Linux computer"),
+      "The easy way: ", h("a", { href: "#new", onclick: (e) => { e.preventDefault(); openSshInstall(); } }, "New server → Headless install"),
       " opens SSH in a terminal and installs Craft Conductor there. Or, from your own computer (PowerShell on Windows, Terminal on a Mac or Linux), run one command, using that computer's user and address:"),
-    screenshot("ssh-install", "New server → Install on a Linux computer: its address and a user name, then Connect with SSH."),
+    screenshot("ssh-install", "New server → Headless install: its address and a user name, then Connect with SSH."),
     h("pre", { class: "log" }, 'ssh minecraft@192.168.1.50 "curl -fsSL https://raw.githubusercontent.com/silverWRX03/craft-conductor/main/packaging/install.sh | sh"'),
     h("p", {}, "It installs Craft Conductor there, starts it at boot, and prints the address to open and a one-time password. ",
       h("a", { href: "https://github.com/silverWRX03/craft-conductor/blob/main/docs/headless.md", target: "_blank", rel: "noopener noreferrer" }, "Step-by-step guide ↗"),
@@ -6585,20 +6585,23 @@ function passwordChecklist(input) {
   update();
   return list;
 }
-// A server on another computer: a Linux PC without a screen on this network, set up over SSH.
-function openSshInstall() {
-  if ($("#ssh-install")) return;
-  const close = () => $("#ssh-install").remove();
-  const host = h("input", { placeholder: "192.168.1.50", autocomplete: "off", spellcheck: "false", "aria-label": "Address" });
-  const user = h("input", { placeholder: "minecraft", autocomplete: "off", spellcheck: "false", "aria-label": "User name" });
-  const port = h("input", { type: "number", value: 22, min: 1, max: 65535, class: "narrow", "aria-label": "SSH port" });
+// A server on another computer: a Linux PC without a screen on this network, or a rented VPS, set up over SSH.
+function sshInstallCard() {
+  const draft = setupState.ssh || (setupState.ssh = { host: "", user: "", port: 22, rented: false, rentedTouched: false });
+  const host = h("input", { value: draft.host, placeholder: "192.168.1.50", autocomplete: "off", spellcheck: "false", "aria-label": "Address" });
+  const user = h("input", { value: draft.user, placeholder: "minecraft", autocomplete: "off", spellcheck: "false", "aria-label": "User name" });
+  const port = h("input", { type: "number", value: draft.port, min: 1, max: 65535, class: "narrow", "aria-label": "SSH port" });
   const out = h("div", { class: "mt" });
   // A rented server (a VPS) is on the internet: its control panel stays private, reached through SSH.
-  const rented = h("input", { type: "checkbox" });
-  let rentedTouched = false;
-  rented.addEventListener("change", () => { rentedTouched = true; });
+  const rented = h("input", { type: "checkbox", checked: draft.rented });
+  rented.addEventListener("change", () => { draft.rentedTouched = true; draft.rented = rented.checked; });
   const homeNetwork = (v) => /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|127\.|169\.254\.|fd|fe80)/i.test(v) || !v.includes(".") || /\.(local|lan|home|internal)\.?$/i.test(v);
-  host.addEventListener("input", () => { if (!rentedTouched) rented.checked = !!host.value.trim() && !homeNetwork(host.value.trim()); });
+  host.addEventListener("input", () => {
+    draft.host = host.value;
+    if (!draft.rentedTouched) { rented.checked = !!host.value.trim() && !homeNetwork(host.value.trim()); draft.rented = rented.checked; }
+  });
+  user.addEventListener("input", () => { draft.user = user.value; });
+  port.addEventListener("input", () => { draft.port = Number(port.value) || 22; });
   const body = () => ({ host: host.value.trim(), user: user.value.trim(), port: Number(port.value), rented: rented.checked });
   const openPanel = async (r) => {
     if (hubInfo && hubInfo.local) {
@@ -6650,23 +6653,32 @@ function openSshInstall() {
     }
     openBtn.disabled = false;
   };
-  document.body.append(h("div", { class: "modal-backdrop", id: "ssh-install", role: "dialog", "aria-modal": "true", "aria-labelledby": "ssh-title" },
-    h("div", { class: "modal remote" },
-      h("div", { class: "row" }, h("h2", { id: "ssh-title", class: "grow" }, "Install on a Linux computer or rented server (SSH)"), h("button", { class: "btn ghost small", onclick: close }, "Close")),
-      h("p", { class: "muted small" }, "For a spare PC, home server or Raspberry Pi 4/5 (64-bit) on this network, or a rented Linux server (a VPS), with SSH turned on. " +
-        "Craft Conductor opens a terminal that connects to it and installs Craft Conductor there; your password is typed into SSH, never into Craft Conductor. " +
-        "Use a normal user on that computer (not root), e.g. one made with ", h("code", {}, "sudo adduser minecraft"), "."),
-      h("form", { onsubmit: submit },
-        h("div", { class: "grid" },
-          h("label", {}, "Its address or name", host, h("span", { class: "muted small" }, "Your router's list of devices shows it, or run hostname -I on it.")),
-          h("label", {}, "User name on it", user, h("span", { class: "muted small" }, "A normal user (not root). SSH asks for its password.")),
-          h("label", {}, "SSH port", port)),
-        h("label", { class: "row mt-s" }, rented, h("span", {}, "It's a rented server on the internet (a VPS): keep its control panel private, reached through SSH")),
-        h("div", { class: "row mt" }, openBtn)),
-      out,
-      h("p", { class: "muted small mt" }, "More in ",
-        h("a", { href: "https://github.com/silverWRX03/craft-conductor/blob/main/docs/headless.md", target: "_blank", rel: "noopener noreferrer" }, "the headless guide ↗"), "."))));
-  host.focus();
+  return h("section", { class: "card", id: "ssh-install", "aria-labelledby": "ssh-title" },
+    h("h3", { id: "ssh-title" }, "Install on a Linux computer or rented server (SSH)"),
+    h("p", { class: "muted small" }, "For a spare PC, home server or Raspberry Pi 4/5 (64-bit) on this network, or a rented Linux server (a VPS), with SSH turned on. " +
+      "Craft Conductor opens a terminal that connects to it and installs Craft Conductor there; your password is typed into SSH, never into Craft Conductor. " +
+      "Use a normal user on that computer (not root), e.g. one made with ", h("code", {}, "sudo adduser minecraft"), "."),
+    h("form", { onsubmit: submit },
+      h("div", { class: "grid" },
+        h("label", {}, "Its address or name", host, h("span", { class: "muted small" }, "Your router's list of devices shows it, or run hostname -I on it.")),
+        h("label", {}, "User name on it", user, h("span", { class: "muted small" }, "A normal user (not root). SSH asks for its password.")),
+        h("label", {}, "SSH port", port)),
+      h("label", { class: "row mt-s" }, rented, h("span", {}, "It's a rented server on the internet (a VPS): keep its control panel private, reached through SSH")),
+      h("div", { class: "row mt" }, openBtn)),
+    out,
+    h("p", { class: "muted small mt" }, "More in ",
+      h("a", { href: "https://github.com/silverWRX03/craft-conductor/blob/main/docs/headless.md", target: "_blank", rel: "noopener noreferrer" }, "the headless guide ↗"), "."));
+}
+function openSshInstall() {
+  setupState.setupTab = "headless";
+  const btn = $("#main .setup-tab[data-tab=\"headless\"]");
+  if (btn) {
+    btn.click();
+    const inp = $("#ssh-install input");
+    if (inp) inp.focus();
+    return;
+  }
+  location.hash = "#new";
 }
 
 function openRemoteAccess({ setup = currentName === "new" || currentName === "setup", onDone = null, doneLabel = "Continue" } = {}) {
@@ -9909,21 +9921,26 @@ views.setup = () => {
     if (again) again.focus();
   };
   const drawForm = (error) => {
-    // Quick start vs Custom setup tabs (for a new server; existing-server retries open straight in Custom setup).
+    // Quick start, Custom setup, and Headless install tabs (for a new server; existing-server retries open straight in Custom setup).
     if (isNew && st.loader && !st.presetName && st.setupTab === "quick") st.setupTab = "custom";
-    const tab = isNew ? (st.setupTab || "quick") : "custom";
+    const tabs = [["quick", "Quick start"], ["custom", "Custom setup"]];
+    if (!opts.network_option) tabs.push(["headless", "Headless install"]);
+    const tab = isNew ? (tabs.some(([tid]) => tid === st.setupTab) ? st.setupTab : "quick") : "custom";
     const setTab = (next, focus = false) => {
       st.setupTab = next;
       renderForm(error);
       if (focus) { const b = main.querySelector(`.setup-tab[data-tab="${next}"]`); if (b) b.focus(); }
     };
     const setupTabs = isNew ? h("div", { class: "setup-tabs", role: "tablist", "aria-label": "Setup mode" },
-      [["quick", "Quick start"], ["custom", "Custom setup"]].map(([id, label]) =>
+      tabs.map(([id, label], idx) =>
         h("button", { type: "button", class: "setup-tab", role: "tab", "data-tab": id,
           "aria-selected": String(tab === id), tabindex: tab === id ? "0" : "-1",
           onclick: () => setTab(id),
           onkeydown: (e) => {
-            if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); setTab(id === "quick" ? "custom" : "quick", true); }
+            if (e.key === "ArrowRight") { e.preventDefault(); setTab(tabs[(idx + 1) % tabs.length][0], true); }
+            else if (e.key === "ArrowLeft") { e.preventDefault(); setTab(tabs[(idx - 1 + tabs.length) % tabs.length][0], true); }
+            else if (e.key === "Home") { e.preventDefault(); setTab(tabs[0][0], true); }
+            else if (e.key === "End") { e.preventDefault(); setTab(tabs[tabs.length - 1][0], true); }
           } }, label))) : null;
     const loaderCards = h("div", { class: "choices" }, opts.loaders.map((l) => h("button", {
       type: "button", class: "choice" + (st.loader === l.name ? " selected" : ""),
@@ -9933,17 +9950,14 @@ views.setup = () => {
     }, h("strong", {}, l.label), h("span", { class: "small muted" }, l.description))));
     const intro = [
       h("h1", { class: "view-title" }, isNew ? "Create a new server" : "Set up your server"),
-      h("p", { class: "muted" }, "Choose what kind of server you want. Craft Conductor downloads everything it needs (Minecraft, the mod loader, mods and Java) and keeps it up to date from then on. " +
-        (opts.network_option ? "" : "It won't start until you press Start.")),
+      setupTabs,
       error ? h("div", { class: "notice bad" }, h("strong", {}, "Setup didn't finish: "), failureText(error, server),
         playersOnlyFix(error) || h("div", { class: "small mt-s" }, "Change your choices below and try again.")) : null,
-      setupTabs,
     ];
-    // Or on another computer: a Linux PC without a screen, installed over SSH.
-    const elsewhere = isNew && !opts.network_option ? h("div", { class: "mt" }, card("Or on another computer",
-      h("div", { class: "row" },
-        h("span", { class: "grow small" }, "Run the server on a Linux PC without a screen on this network (a spare PC, a home server, a Raspberry Pi): Craft Conductor installs itself there over SSH."),
-        h("button", { type: "button", class: "btn", onclick: openSshInstall }, ccText("🐧 Install on a Linux computer…", "terminal"))))) : null;
+    if (tab === "headless" && !opts.network_option) {
+      fill(main, intro, sshInstallCard());
+      return;
+    }
     // Quick start: a ready-made starting point (everything stays changeable in Custom setup).
     const presetCards = isNew ? card("Quick start",
       h("p", { class: "muted small" }, "Pick a starting point and create right away, or switch to Custom setup to change anything."),
@@ -9954,12 +9968,11 @@ views.setup = () => {
         h("strong", {}, ccLabel(p.icon, p.svg, p.name)), h("span", { class: "small muted" }, p.desc))))) : null;
     if (!st.loader) {  // one step at a time: Quick start shows presets; Custom setup starts at Server type
       if (tab === "quick" && presetCards) {
-        fill(main, intro, presetCards, elsewhere);
+        fill(main, intro, presetCards);
         return;
       }
       fill(main, intro, card("1. Server type", loaderCards,
-        h("p", { class: "muted small mt-s" }, "Pick a server type to continue. Fabric, NeoForge, Forge and Quilt run mods; Vanilla is plain Minecraft.")),
-        elsewhere);
+        h("p", { class: "muted small mt-s" }, "Pick a server type to continue. Fabric, NeoForge, Forge and Quilt run mods; Vanilla is plain Minecraft.")));
       return;
     }
 
@@ -10432,8 +10445,7 @@ views.setup = () => {
             friendsPart ? friendsPart.outside : null,
             h("div", { class: "row mt" },
               h("button", { type: "button", class: "btn small", onclick: () => setTab("custom") }, "Customize version, mods or world →")))),
-          almostDone,
-          elsewhere));
+          almostDone));
       st.renderCreate();
       setupScheduleCheck();
       return;
@@ -10464,7 +10476,6 @@ views.setup = () => {
             h("button", { type: "button", class: "btn", onclick: openRemoteAccess }, ccText("🔒 Remote access…", "lock")),
             h("span", { class: "muted small" }, "Manage your servers from your phone or another computer (needs a strong password).")))),
         h("div", { class: "mt" }, advanced),
-        elsewhere,
         friendsPart ? h("div", { class: "mt" }, friendsPart.card) : null,
         almostDone));
     st.renderCreate();

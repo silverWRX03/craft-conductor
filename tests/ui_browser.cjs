@@ -489,9 +489,9 @@ const assert = require('node:assert/strict');
   await page.locator('button.choice', {hasText: 'Lightweight and quick to update'}).first().click();
   await page.waitForFunction(() => document.querySelectorAll('#main input[type=checkbox]').length > 5);
   assert.deepEqual(await misplacedCheckboxes(), []);
-  await page.evaluate(() => openSshInstall());
+  await page.getByRole('tab', { name: 'Headless install' }).click();
+  await page.locator('#ssh-install').waitFor();
   assert.deepEqual(await misplacedCheckboxes(), []);
-  await page.keyboard.press('Escape');
   await go('craft-conductor');
   for (const section of await page.locator('.preferences-button').all()) {
     await section.click();
