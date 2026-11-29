@@ -1,6 +1,6 @@
 /* The Modern style (Refined Hybrid): calm tonal obsidian/slate (dark) or cool alabaster/white (light) surfaces
    with borderless cards, zero page shadows or glow, halfway rounded corners (17px cards, 14px controls, 13px wells,
-   12px active nav & badges, 8px squircle avatars), M3 metric widgets, and Concept 1 CC tile icons.
+   12px active nav & badges, 8px squircle avatars), M3 metric widgets, and the unified smoked-chrome CC icon.
    Built on craft-conductor-theme.css (Classic); every rule here starts with :root[data-style="modern"], so none of it
    reaches Classic (tests/test_styles.py checks). Every text pair is >= 7:1 (WCAG AAA), interactive outlines/bars >= 3:1,
    and every control is >= 44x44px with a mouse too. High contrast, forced colours, reduced motion, and the invite page's
@@ -96,16 +96,10 @@
   --ok-fg:#74DC9B; --warn-fg:#FFE2A8; --bad-fg:#FFDAD8; --info-fg:#8CE2F2;
 }
 
-/* ------------------------------------------------------------------ Concept 1 (Modern CC Tile) icon */
-:root[data-style="modern"] .logo { width:28px; height:28px; border-radius:7px; background-image:url(icon-modern-dark.svg); }
-:root[data-style="modern"] .brand.big .logo { width:56px; height:56px; border-radius:14px; }
-:root[data-style="modern"]:is([data-theme="day"],[data-theme="light"]) .logo { background-image:url(icon-modern-light.svg); }
-:root[data-style="modern"] .join-head .noicon { background-image:url(icon-modern-dark.svg); background-size:44px; border-color:transparent; border-radius:12px; }
-:root[data-style="modern"]:is([data-theme="day"],[data-theme="light"]) .join-head .noicon { background-image:url(icon-modern-light.svg); }
-@media (prefers-color-scheme: light) {
-  :root[data-style="modern"]:not([data-theme]) .logo { background-image:url(icon-modern-light.svg); }
-  :root[data-style="modern"]:not([data-theme]) .join-head .noicon { background-image:url(icon-modern-light.svg); }
-}
+/* ------------------------------------------------------------------ Unified smoked-chrome CC icon */
+:root[data-style="modern"] .logo { width:32px; height:32px; border-radius:0; background-image:url(icon.png); }
+:root[data-style="modern"] .brand.big .logo { width:56px; height:56px; border-radius:0; }
+:root[data-style="modern"] .join-head .noicon { background-image:url(icon.png); background-size:44px; border-color:transparent; border-radius:12px; }
 
 /* ------------------------------------------------------------------ typography & focus */
 :root[data-style="modern"] :is(h1, h2, h3, .view-title, .page-title, .brand, .card h3, .props legend, th, .meter-head span, .cc-theme-control) {
