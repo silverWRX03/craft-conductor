@@ -1051,3 +1051,7 @@ ul.people li { align-items: flex-start; gap: 10px; }
   .topbar .bell { position: absolute; top: 16px; inset-inline-end: 16px; }
   .bell-panel { top: 64px; inset-inline-end: 16px; }
 }
+
+/* The server icon (#50) */
+img.server-icon { width: 64px; height: 64px; image-rendering: pixelated; border-radius: 4px; flex: none; }
+img.server-icon.small { width: 32px; height: 32px; }

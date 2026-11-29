@@ -25,7 +25,7 @@ import unicodedata
 from pathlib import Path
 from typing import Callable
 
-from . import config as configmod, private, rollback, selfupdate, setup as setupmod
+from . import config as configmod, private, rollback, selfupdate, servericon, setup as setupmod
 from .config import ConfigError, WebConfig
 from .daemon import Daemon, SELF_CHECK_INTERVAL, current_server, pid_alive, running_pid, set_current_server
 from .http import HttpClient
@@ -1870,6 +1870,7 @@ class Hub:
                 "update": bool(d.last_check and not d.last_check.get("up_to_date") and d.last_check.get("target")),
                 "crashed_at": d.crashed_at, "last_job": d.last_job,
                 "join_requests": len(self.join_requests.get(sid, [])),
+                "icon": servericon.stamp(d.m.server_dir),  # (when it changed: the page asks for the new picture)
                 # (a mistake typed into its craft-conductor.toml while it runs: said here at once, not after a restart, #283)
                 **({"problem": d.config_problem} if d.config_problem else {}),
             })

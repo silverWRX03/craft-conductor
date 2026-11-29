@@ -6,6 +6,10 @@ its fix will say which version it's in.
 
 ## Upcoming (not released yet)
 
+**Added**
+- A server's **Settings** has a **Server icon** card: choose any picture and it becomes the 64 × 64 icon players see next to the server in Minecraft's server list (from the next restart). The server's card on **Your servers** shows it too.
+- **How to make a webhook ↗** next to **Discord webhook URL** in a server's Settings opens Discord's own instructions.
+
 **Changed**
 - A calmer look, in both Classic and Modern: cards, rows, buttons, the top bar and the sidebar are flat without page shadows or glow (the orange **Mod manager** alert, when it needs you, still glows), the Running light no longer pulses, and only what floats above the page (dialogs, menus, the bell, messages, tooltips) casts a shadow. Under a mouse, buttons and cards change colour instead of rising. In Classic's Light theme, card and table edges are soft grey instead of black; buttons and boxes you type in keep a clear grey edge.
 - Refined Hybrid **Modern** theme and **Modern CC Tile** icon: Modern uses borderless tonal surfaces (`#0B0E11` / `#10151A` / `#151B22` / `#1F2731` in Dark; `#EDF2F5` / `#E4ECF1` / `#FFFFFF` / `#E8F0F4` in Light), halfway rounded corners (`17px` cards, `14px` buttons and inputs, `13px` dark console well, `12px` active nav and status pills, `8px` squircle avatars), calm tonal buttons (accent-tonal for primary CTAs and console **Send**, soft crimson for **Stop**), Material 3 top metric widgets (circular `30px` icon badges, `6px` rounded bars with end stop dots, area-filled TPS sparkline), compact `20px` tonal `i` tooltip badges, and crisp monochrome SVG icons throughout Modern in place of colour emojis. The new flat geometric CC tile icon ships for Modern Dark, Modern Light, the favicon, and the PWA manifests (`icon.png`, `icon-192.png`, `icon-512.png`), while **Classic** keeps its original stone-and-magma icon (`icon-classic.png`) and untouched look.
