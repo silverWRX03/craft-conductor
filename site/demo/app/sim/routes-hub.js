@@ -24,6 +24,7 @@
     minecraft: s.minecraft, loader: s.loader, players: s.state === "running" ? s.players.online.length : 0, max_players: s.max_players,
     port: String(s.port), folder: `${HOME}\\servers\\${s.id}`, update: sim.updateReady(s), crashed_at: s.crashed_at,
     last_job: s.last_job, join_requests: s.players.requests.length,
+    icon: s.icon || null,  // (the server's own icon: kept in this page only)
   });
   const shareStatus = () => ({ port: hub().share.port, address: hub().share.address, running: st().servers.some((s) => s.client.enabled),
     error: null, lan_ip: LAN });
