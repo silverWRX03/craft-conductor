@@ -1211,5 +1211,7 @@
   "Starting the server once to check it works": "Iniciando o servidor uma vez para verificar se funciona",
   "{0} of {1}": "{0} de {1}",
   "Creating your server": "Criando seu servidor",
-  "The modpack's own mods aren't checked: its maker did that.": "Os mods do próprio modpack não são verificados: o criador dele já fez isso."
+  "The modpack's own mods aren't checked: its maker did that.": "Os mods do próprio modpack não são verificados: o criador dele já fez isso.",
+  "This usually takes a few minutes.": "Isso costuma levar alguns minutos.",
+  "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.": "Você pode fechar esta página: o Craft Conductor continua. Abra o Craft Conductor de novo e escolha Ver o progresso no servidor."
 }

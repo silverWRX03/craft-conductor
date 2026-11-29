@@ -1228,5 +1228,7 @@
   "Starting the server once to check it works": "جارٍ تشغيل الخادم مرة واحدة للتحقق من أنه يعمل",
   "{0} of {1}": "{0} من {1}",
   "Creating your server": "جارٍ إنشاء خادمك",
-  "The modpack's own mods aren't checked: its maker did that.": "لا يتم فحص تعديلات الحزمة نفسها: لقد فعل صانعها ذلك."
+  "The modpack's own mods aren't checked: its maker did that.": "لا يتم فحص تعديلات الحزمة نفسها: لقد فعل صانعها ذلك.",
+  "This usually takes a few minutes.": "يستغرق هذا عادةً بضع دقائق.",
+  "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.": "يمكنك إغلاق هذه الصفحة: يواصل Craft Conductor العمل. افتح Craft Conductor مرة أخرى واختر عرض التقدم على الخادم."
 }

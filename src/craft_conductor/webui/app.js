@@ -3271,16 +3271,16 @@ function makeModpack() {
   const close = () => { document.removeEventListener("keydown", onKey, true); const m = $("#make-modpack"); if (m) m.remove(); };
   document.addEventListener("keydown", onKey, true);
   const body = h("div", { "aria-live": "polite" });
-  const download = h("a", { class: "btn primary", download: "", hidden: true }, "Download");
+  const download = h("a", { class: "btn primary hidden", download: "" }, "Download");
   let asked = 0;
   const show = async (fmt) => {
     const mine = ++asked;
-    download.hidden = true;
+    download.classList.add("hidden");  // (the class: .btn would show a [hidden] one)
     fill(body, h("p", { class: "muted" }, "Asking the mod sites…"));
     const r = await api(`/api/modpack/make?format=${fmt}`).catch((e) => { fill(body, h("p", { class: "notice warn" }, e.message)); return null; });
     if (!r || mine !== asked) return;
     download.href = scoped(`/api/modpack/make/download?format=${fmt}`);
-    download.hidden = false;
+    download.classList.remove("hidden");
     fill(body,
       h("p", {}, t("{n} mod(s) go in").replace("{n}", r.included.length), h("span", { class: "muted small" }, ` · ${r.filename}`)),
       r.left_out.length ? [h("h3", { class: "mt-s" }, "Not included"),
@@ -3289,13 +3289,14 @@ function makeModpack() {
   const choice = (fmt, label, checked) => h("label", { class: "row check-row" },
     h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));
   const box = h("div", { class: "modal" },
-    h("h2", { id: "make-modpack-title" }, "Make a modpack"),
-    h("p", { class: "muted small" }, "A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds links to the mod sites only: no mod files, and none of your config files."),
+    h("h2", { id: "make-modpack-title" }, "Make a modpack",
+      infoTip("A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds links to the mod sites only: no mod files, and none of your config files.")),
     h("fieldset", { class: "choices" }, h("legend", { class: "small" }, "Format"),
       choice("mrpack", "Modrinth (.mrpack)", true), choice("curseforge", "CurseForge (.zip)", false)),
     body,
     h("div", { class: "row mt" }, download, h("button", { class: "btn ghost", type: "button", onclick: close }, "Close")));
   document.body.append(h("div", { class: "modal-backdrop", id: "make-modpack", role: "dialog", "aria-modal": "true", "aria-labelledby": "make-modpack-title" }, box));
+  box.querySelector("input[name=pack-format]:checked").focus();  // (into the dialog: on its ⓘ, the tip would open by itself)
   show("mrpack");
 }
 
@@ -9821,7 +9822,7 @@ function drawSetupSteps(box, progress) {
     h("progress", { class: "setup-bar", max: "1", value: String(s.value), "aria-valuetext": s.label, "aria-label": t("Creating your server") }),
     h("p", { class: "small", role: "status" }, s.label),
     h("ol", { class: "setup-steps" }, s.items.map((x) => h("li", { class: x.state, ...(x.state === "now" ? { "aria-current": "step" } : {}) },
-      x.state === "done" ? "✓ " : "", x.text))),
+      h("span", { class: "step-mark" }, x.state === "done" ? "✓" : ""), x.text))),
   ] : null);
 }
 
@@ -10611,9 +10612,10 @@ views.setup = () => {
     };
     const panel = h("div", { class: "progress-panel" },
       h("h1", { class: "view-title says" }, "Creating your server…"),
+      // (the steps below say what it's doing: the notice only says how long, and that the page can be closed)
       h("div", { class: "notice" }, h("div", { class: "row" }, h("span", { class: "spinner" }),
-        h("span", { class: "grow" }, "Downloading Java, the mod loader, Minecraft and your mods, then checking that the server starts. This usually takes a few minutes.")),
-        h("div", { class: "small muted mt-s" }, "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")),
+        h("span", { class: "grow" }, "This usually takes a few minutes.",
+          infoTip("You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.")))),
       stepsBox,
       manualBox,
       card("What's happening", events),

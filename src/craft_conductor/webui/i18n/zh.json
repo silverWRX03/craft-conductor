@@ -1228,5 +1228,7 @@
   "Starting the server once to check it works": "正在首次启动服务器以检查其能否运行",
   "{0} of {1}": "{0} / {1}",
   "Creating your server": "正在创建你的服务器",
-  "The modpack's own mods aren't checked: its maker did that.": "整合包自带的模组不做检查：其作者已检查过。"
+  "The modpack's own mods aren't checked: its maker did that.": "整合包自带的模组不做检查：其作者已检查过。",
+  "This usually takes a few minutes.": "这通常需要几分钟。",
+  "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.": "你可以关闭此页面：Craft Conductor 会继续进行。再次打开 Craft Conductor，并在该服务器上选择 查看进度。"
 }

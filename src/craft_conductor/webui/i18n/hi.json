@@ -1228,5 +1228,7 @@
   "Starting the server once to check it works": "यह जाँचने के लिए कि सर्वर काम करता है, उसे एक बार शुरू किया जा रहा है",
   "{0} of {1}": "{1} में से {0}",
   "Creating your server": "आपका सर्वर बनाया जा रहा है",
-  "The modpack's own mods aren't checked: its maker did that.": "मॉडपैक के अपने मॉड नहीं जाँचे जाते: उसके निर्माता ने यह कर लिया है।"
+  "The modpack's own mods aren't checked: its maker did that.": "मॉडपैक के अपने मॉड नहीं जाँचे जाते: उसके निर्माता ने यह कर लिया है।",
+  "This usually takes a few minutes.": "इसमें आमतौर पर कुछ मिनट लगते हैं।",
+  "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.": "आप यह पेज बंद कर सकते हैं: Craft Conductor चलता रहता है। Craft Conductor फिर से खोलें और सर्वर पर प्रगति देखें चुनें।"
 }

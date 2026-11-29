@@ -1223,5 +1223,7 @@
   "Starting the server once to check it works": "Đang khởi động máy chủ một lần để kiểm tra nó chạy được",
   "{0} of {1}": "{0} trên {1}",
   "Creating your server": "Đang tạo máy chủ của bạn",
-  "The modpack's own mods aren't checked: its maker did that.": "Các mod riêng của modpack không được kiểm tra: người tạo ra nó đã làm việc đó."
+  "The modpack's own mods aren't checked: its maker did that.": "Các mod riêng của modpack không được kiểm tra: người tạo ra nó đã làm việc đó.",
+  "This usually takes a few minutes.": "Việc này thường mất vài phút.",
+  "You can close this page: Craft Conductor keeps going. Open Craft Conductor again and choose See progress on the server.": "Bạn có thể đóng trang này: Craft Conductor vẫn tiếp tục. Mở lại Craft Conductor và chọn Xem tiến độ trên máy chủ."
 }
