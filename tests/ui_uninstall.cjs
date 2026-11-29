@@ -36,7 +36,8 @@ const assert = require('node:assert/strict');
   await servers.click();
   question = page.getByRole('alertdialog').filter({ hasText: 'for good' });
   await question.getByRole('button', { name: 'Delete them' }).click();
-  await page.waitForFunction(() => /Servers and worlds[\s\S]*deleted: 2 servers/.test(document.querySelector('#uninstall').innerText));
+  // (it moves to Removed, the first list, with what's deleted behind its ⓘ)
+  await page.waitForFunction(() => /Servers and worlds[\s\S]*deleted: 2 servers/.test(document.querySelector('#uninstall .uninstall-plan').textContent));
   assert.equal(await servers.isChecked(), true);
 
   // The password again, then Uninstall: progress, then the report.
