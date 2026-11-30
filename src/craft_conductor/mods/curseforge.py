@@ -179,6 +179,9 @@ class CurseForgeProvider(ModProvider):
 
 
 def manual_download_url(project: Project, file_id: int | str) -> str:
+    """Where a person downloads a mod CurseForge won't let apps download: ``/download/<file>`` starts that
+    exact file (the file's page, ``/files/<file>``, leads with the newest one's Download button on a phone,
+    #361)."""
     if project.slug:
-        return f"{WEBSITE}/{project.slug}/files/{file_id}"
+        return f"{WEBSITE}/{project.slug}/download/{file_id}"
     return f"https://www.curseforge.com/projects/{project.id}"

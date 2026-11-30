@@ -5323,9 +5323,12 @@ function handPlaces(places, onChange) {
       places.folders.map((p) => h("span", { class: "tag" }, h("code", {}, p),
         h("button", { type: "button", class: "btn ghost small", title: `Stop looking in ${p}`, onclick: () => forget(p) }, "✕")))) : null);
 }
-const handOtherDevice = () => hubInfo && !hubInfo.local ? h("p", { class: "small notice warn mt-s" },
-  "You're using Craft Conductor from another device: what you download here is saved on this device, not on the computer " +
-  "Craft Conductor runs on. Press Load downloaded mods or drag the files here. Files downloaded on that computer are found by themselves.") : null;
+// On another device (a phone, say), what's downloaded is saved there: the parts about the computer's
+// Downloads folder and its folders don't apply, so they're left out there (#361).
+const handOnThisComputer = () => !hubInfo || !!hubInfo.local;
+const handOtherDevice = (how = "press Load downloaded mods or drag the files here") => handOnThisComputer() ? null
+  : h("p", { class: "small notice warn mt-s" }, t("Downloads are saved on this device, not on the computer Craft Conductor runs on: {how}.")
+    .replace("{how}", t(how)));
 // "Choose the folder…": the folder browser, then look there always (`always(path, places)`) or just this time (`once(path)`).
 function chooseHandFolder(places, { once, always }) {
   openFolderBrowser({ title: "Where did you save the mods?", start: (places && places.downloads) || "",
@@ -5355,6 +5358,7 @@ const manualPanelPoll = () => { if (manualPanelLook) manualPanelLook(); };
 function openManualDownloads({ items, intro, onArrived = null, onStop = null }) {
   const got = new Set();
   const look = isOwner() ? { places: null, clicked: new Set(), wrong: new Map(), told: new Set(), once: null, ask: false, busy: null } : null;
+  const here = handOnThisComputer();  // (elsewhere it still looks, quietly: a file downloaded on the computer arrives too)
   const getItems = () => items.map((m) => ({
     key: m.filename, name: m.name, detail: look && look.wrong.has(m.filename) && !got.has(m.filename)
       ? `${m.filename} · ${t("The file there is another one (another version, or a download that went wrong): download it again from its link.")}`
@@ -5401,14 +5405,13 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
     const choose = () => chooseHandFolder(look.places, {
       once: (path) => { look.once = path; lookNow(true).then((r) => handNoneIn(path, r)); },
       always: (path, places) => { look.places = places; lookNow(true).then((r) => handNoneIn(path, r)); } });
-    fill(lookBox, waiting ? [
-      handOtherDevice(),
+    fill(lookBox, !waiting ? null : !here ? handOtherDevice("drag the files onto the box below, or tap it to choose them") : [
       look.ask || (look.places && !look.places.downloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
         h("span", { class: "grow" }, look.places && !look.places.downloads ? "Where did you save the mods?" : "Not found in your Downloads folder. Where did you save it?"),
         h("button", { type: "button", class: "btn small primary", onclick: choose }, "Choose the folder…")) : null,
       handPlaces(look.places, (places) => { look.places = places; renderLook(); }),
       look.ask || (look.places && !look.places.downloads) ? null
-        : h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small", onclick: choose }, "Choose the folder…"))] : null);
+        : h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small", onclick: choose }, "Choose the folder…"))]);
   };
   const lookNow = (chosen = false) => {
     if (!look || !drop.isConnected) { if (manualPanelLook === lookNow) manualPanelLook = null; return Promise.resolve(null); }
@@ -5435,7 +5438,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
   openModManager({
     title: "Download these mods by hand", owner: "manual-downloads", showCounts: false, empty: "Nothing to download.",
     description: (intro || "Their authors don't let other apps download them. Download each file from CurseForge, then drag it onto the box at the bottom.") +
-      (look ? " " + t("Craft Conductor also finds them in your Downloads folder by itself.") : ""),
+      (look && here ? " " + t("Craft Conductor also finds them in your Downloads folder by itself.") : ""),
     getItems,
     footer: [lookBox, drop, picker, onStop ? h("div", { class: "row mt-s" }, h("span", { class: "grow muted small" }, "Changed your mind?"),
       h("button", { type: "button", class: "btn small danger", onclick: onStop }, "Stop setting up")) : null],
@@ -10390,13 +10393,15 @@ views.setup = () => {
         `Couldn't check which mods must be downloaded by hand (${st.handError}). If some must, setup asks for them while it creates the server.`) : null;
       const left = setupHandMissing().length;
       const noDownloads = st.handPlaces && !st.handPlaces.downloads;
+      const here = handOnThisComputer();
       const section = h("section", { class: "notice mb hand-downloads " + (left ? "bad" : "ok"), "aria-label": "Mods to download by hand" },
         h("strong", {}, left ? "The owners of these mods require you to download them directly from CurseForge."
           : "All the mods to download by hand are loaded."),
-        h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you. Open each link and download the file on CurseForge's page: " +
-          "Craft Conductor finds it in your Downloads folder by itself. You can also press Load downloaded mods and pick the files, or drag them here."),
+        here ? h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you. Open each link and download the file on CurseForge's page: " +
+          "Craft Conductor finds it in your Downloads folder by itself. You can also press Load downloaded mods and pick the files, or drag them here.")
+          : h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you: open each link to download the file."),
         left ? handOtherDevice() : null,
-        left && (st.handAsk || noDownloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
+        left && here && (st.handAsk || noDownloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
           h("span", { class: "grow" }, noDownloads ? "Where did you save the mods?" : "Not found in your Downloads folder. Where did you save it?"),
           h("button", { type: "button", class: "btn small primary", onclick: setupChooseHandFolder }, "Choose the folder…")) : null,
         h("div", { class: "mod-manager-list mt-s" }, st.hand.map((m) => {
@@ -10412,9 +10417,9 @@ views.setup = () => {
             got ? null : h("a", { class: "btn small primary", href: m.url, target: "_blank", rel: "noopener noreferrer",
               onclick: () => st.handClicked.add(m.filename) }, "Download from CurseForge ↗"));
         })),
-        left && isOwner() ? handPlaces(st.handPlaces, (places) => { st.handPlaces = places; st.onHand(); }) : null,
+        left && here && isOwner() ? handPlaces(st.handPlaces, (places) => { st.handPlaces = places; st.onHand(); }) : null,
         h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn" + (left ? " primary" : ""), onclick: () => setupLoadHand() }, "Load downloaded mods"),
-          left && isOwner() ? h("button", { type: "button", class: "btn", onclick: setupChooseHandFolder }, "Choose the folder…") : null,
+          left && here && isOwner() ? h("button", { type: "button", class: "btn", onclick: setupChooseHandFolder }, "Choose the folder…") : null,
           h("span", { class: "muted small" }, left ? `${left} still to load.` : "")));
       section.addEventListener("dragover", (e) => { e.preventDefault(); section.classList.add("over"); });
       section.addEventListener("dragleave", () => section.classList.remove("over"));
