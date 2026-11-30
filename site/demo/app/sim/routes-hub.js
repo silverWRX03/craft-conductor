@@ -639,6 +639,8 @@
     },
     "GET /api/hub/playit": () => ({ platform: "windows", agent: false, installed: false, install: { state: "idle" }, apt: (rel().playit || {}).apt || [],
       download_page: "https://playit.gg/download", guide: "https://playit.gg/support/", signer: "Developed Methods LLC" }),
+    "GET /api/hub/autostart": () => ({ supported: true, on: !!hub().autostart }),
+    "POST /api/hub/autostart": (r) => { hub().autostart = r.b.on === true; return { supported: true, on: hub().autostart }; },
     "POST /api/hub/playit/install": () => { throw sim.explain("Craft Conductor would download and check playit.gg's program, then install it. The demo can't install programs."); },
     "GET /api/hub/cloudflare": () => ({ installed: false, version: "", download: { state: "idle" }, hours: (rel().cloudflare || {}).hours || 4,
       downsides: (rel().cloudflare || {}).downsides || [], terms: "https://www.cloudflare.com/website-terms/", about: (rel().cloudflare || {}).about || "",

@@ -434,15 +434,16 @@ class Manager:
             private.protect(props)
         return proc
 
-    def countdown(self, proc: ServerProcess, reason: str) -> None:
+    def countdown(self, proc: ServerProcess, reason: str, stopping: bool = False) -> None:
+        """The in-game warnings before a restart (or a stop: ``stopping``), at Settings' warning minutes."""
         steps = self.config.updates.warn_minutes
         for i, minutes in enumerate(steps):
             if not proc.running:
                 return
-            proc.say(f"Server restarting in {minutes} minute{'s' if minutes != 1 else ''}: {reason}")
+            proc.say(f"Server {'stopping' if stopping else 'restarting'} in {minutes} minute{'s' if minutes != 1 else ''}: {reason}")
             nxt = steps[i + 1] if i + 1 < len(steps) else 0
             self.sleep((minutes - nxt) * 60)
-        proc.say("Restarting now!")
+        proc.say("Stopping now!" if stopping else "Restarting now!")
 
     # --------------------------------------------------------------- staging
     def _local_copy(self, mod: ModFile) -> Path | None:

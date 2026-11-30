@@ -442,3 +442,7 @@
   :root[data-style="modern"] .setup-tab[aria-selected="true"],
   :root[data-style="modern"] .cc-style-switch.console-view label:has(input:checked) { border-color:Highlight; }
 }
+/* Schedule (roadmap 45): the recessed timeline well, calm tonal bars */
+:root[data-style="modern"] .sched-well { background:var(--bg); }
+:root[data-style="modern"] .sched-bar { border-radius:7px; }
+:root[data-style="modern"] .keep-on, :root[data-style="modern"] .day-sheet { border-radius:17px; }
