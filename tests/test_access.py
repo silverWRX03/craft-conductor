@@ -208,6 +208,16 @@ def test_the_console_hides_addresses_and_folders_from_others(hub_env):
     assert access.redact("v6 [2001:db8::1]:25565 at 12:00:00", home="") == "v6 [address hidden] at 12:00:00"
 
 
+def test_version_numbers_in_paths_arent_taken_for_addresses():
+    # Java's four-part version in its folder name was hidden as an address in an invited person's Activity (#360)
+    java = r"C:\craft\java\25\jdk-25.0.5.1+2\jdk-25.0.5.1+2-jre\bin\java.exe"
+    assert access.redact(f"Java: {java}", home="") == f"Java: {java}"
+    assert access.redact("mods/some-mod-1.2.3.4.jar", home="") == "mods/some-mod-1.2.3.4.jar"
+    # (real addresses still go, with or without a port)
+    assert access.redact("from 203.0.113.7 and /198.51.100.2:51234.", home="") == \
+        "from [address hidden] and /[address hidden]."
+
+
 # ------------------------------------------------------------------ sessions and revocation
 def test_removing_someone_or_their_grant_counts_at_once(hub_env):
     hub, c = hub_env
