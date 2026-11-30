@@ -102,19 +102,10 @@
     return { path: p, parent: up === null ? null : /^[A-Za-z]:$/.test(up) ? up + "\\" : up, more: false,
       folders: (FOLDERS[p] || []).map((name) => ({ name, path: (p.endsWith("\\") ? p : p + "\\") + name })) };
   };
-  const guideSteps = () => {
-    const servers = st().servers;
-    const ticked = new Set(hub().guide.ticked);
-    const done = {
-      make: servers.length > 0, start: servers.some((s) => s.state === "running" || s.everStarted),
-      join: servers.some((s) => s.players.history.length > 0), open: ticked.has("open") || hub().upnp || !!hub().share.address,
-      invite: ticked.has("invite") || servers.some((s) => s.client.enabled), friend: servers.some((s) => s.players.history.length > 0),
-    };
-    const manual = new Set(rel().guide_manual || ["open", "invite"]);
-    const steps = (rel().guide || []).map((g) => ({ id: g.id, title: g.title, how: g.how, done: !!done[g.id], manual: manual.has(g.id) }));
-    const next = steps.find((x) => !x.done);
-    return { asked: hub().guide.asked, active: hub().guide.active, ticked: [...ticked], started: servers.length > 0,
-      steps, server: servers[0] ? servers[0].id : null, next: next ? next.id : null };
+  // The first-time guide (guide.py): New server one section at a time, then the Friends page's hints.
+  const guideState = () => {
+    const g = hub().guide;
+    return { asked: !!g.asked || st().servers.length > 0, active: !!g.active, made: !!g.made, hints: (g.hints || []).slice() };
   };
   const totalGb = 16;
   const memoryPlan = (adding) => {
@@ -446,21 +437,23 @@
     "GET /api/hub": () => ({
       version: version(), single: false, notice_accepted: true, self_update: hub().self_update, update_result: null, recovered: [],
       update_channel: hub().update_channel, auth: auth(), home: HOME, locations: { chosen: true, choosable: true }, network_access: hub().network_access,
-      servers: st().servers.map(sim.serverSummary), share: shareStatus(), guide: { asked: hub().guide.asked || st().servers.length > 0, active: hub().guide.active },
+      servers: st().servers.map(sim.serverSummary), share: shareStatus(), guide: guideState(),
       health: hub().risks.map((name) => { const r = (rel().risks || []).find((x) => x.name === name) || { text: name };
         return { id: `risk-${name}`, level: "warn", title: "A safety rule is switched off:", risk: r.text, detail: `${r.text}. Craft Conductor settings → Advanced` }; }),
       risks: hub().risks.slice(), local: true, device: null, role: "owner", notices: [],
     }),
-    "GET /api/hub/guide": () => guideSteps(),
+    "GET /api/hub/guide": () => guideState(),
     "POST /api/hub/guide": (r) => {
-      const action = String(r.b.action || ""), step = String(r.b.step || "");
+      const action = String(r.b.action || ""), hint = String(r.b.hint || "");
       const g = hub().guide;
-      if (action === "start") Object.assign(g, { asked: true, active: true });
+      if (action === "start") Object.assign(g, { asked: true, active: true, made: false, hints: [] });
       else if (action === "skip" || action === "stop") Object.assign(g, { asked: true, active: false });
-      else if ((action === "tick" || action === "untick") && ["open", "invite"].includes(step)) {
-        g.ticked = action === "tick" ? [...new Set([...g.ticked, step])] : g.ticked.filter((x) => x !== step);
-      } else throw new ApiError(400, "start, skip, stop, or tick a step");
-      return guideSteps();
+      else if (action === "made") g.made = true;
+      else if (action === "hint" && ["network", "invite"].includes(hint)) {
+        g.hints = [...new Set([...(g.hints || []), hint])];
+        if (g.hints.length >= 2) g.active = false;
+      } else throw new ApiError(400, "start, skip, stop, made, or a hint seen");
+      return guideState();
     },
     "GET /api/hub/memory": (r) => memoryPlan(r.q.adding || null),
     "GET /api/hub/setup": () => ({ ...sim.setupOptions(), pending: true, network_option: false, port: freePort(), open_port: 36537,
@@ -538,7 +531,6 @@
       }
       st().servers.push(s);
       sim.submit(s, "set up server", "setup", {});
-      if (hub().guide.active) hub().guide.ticked = [...new Set(hub().guide.ticked)];
       return { ok: true, id };
     },
     "POST /api/hub/delete": (r) => {

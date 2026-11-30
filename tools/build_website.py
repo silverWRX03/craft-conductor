@@ -84,10 +84,6 @@ def risks():
 def licenses():
     from craft_conductor import licenses
     return licenses.as_dict()
-def guide():
-    from craft_conductor import guide
-    out["guide_manual"] = sorted(guide.MANUAL)
-    return [{"id": i, "title": t, "how": h} for i, t, h in guide.STEPS]
 def rules():
     from craft_conductor import worldtools
     return [{"id": i, "kind": k, "words": w} for i, k, w in worldtools.RULES]
@@ -113,7 +109,7 @@ def cloudflare():
 def playit():
     from craft_conductor import tunnel
     return {"apt": list(tunnel.APT_STEPS)}
-for name, fn in [("access", access), ("risks", risks), ("licenses", licenses), ("guide", guide), ("gamerules", rules), ("push_kinds", push), ("invite_hours", users), ("strong_rules", strong),
+for name, fn in [("access", access), ("risks", risks), ("licenses", licenses), ("gamerules", rules), ("push_kinds", push), ("invite_hours", users), ("strong_rules", strong),
                  ("upnp_warning", upnp), ("whitelist_warning", reach), ("cloudflare", cloudflare), ("playit", playit)]:
     part(name, fn)
 json.dump(out, sys.stdout)

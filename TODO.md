@@ -22,8 +22,8 @@ the priority.
 1. **Fix the bugs found testing 0.30.7:** #354–#361, and #332 (notifications set up in two places);
    #306 (the friend renames a server) goes with #355. Then release 0.31.0 with them and what's
    already on main (below).
-2. **45** Easier server scheduling (the Schedule page: in review).
-3. **Before the public launch:** **43** first server reworked (vanilla only, each step explained),
+2. **45** Easier server scheduling (the Schedule page: merged).
+3. **Before the public launch:** **43** first server reworked (the guide: in review),
    and a light pass of **42** (readability).
 
 ### After that
@@ -118,8 +118,10 @@ before choosing an implementation. "To decide" marks details not settled yet: as
   words, short sentences, names that match the buttons, and that each page's main task works.
 
 **43. First server, reworked** (reworks the guided first server, 0.15).
-- The **first** server a user makes is vanilla only (no mods), and the walkthrough explains each
-  step: what it does and why. Mods come with 44.
+- Decided (2026-11-30): no separate wizard. The first time, New server shows its normal sections
+  one at a time (Next, Back, Edit; Show all options turns it off), then the new server's Friends
+  page has two hints (how friends outside get in, the invite links). It replaces the guided setup's
+  checklist. First part: one mod list (Server / Players / Both), so setup has no friends' mods step.
 
 **44. Modded server helper.**
 - After the first server: a helper for building a server with mods. To decide: what it walks

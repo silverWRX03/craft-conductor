@@ -248,7 +248,7 @@ h1.view-title:not(.says) { position:absolute; width:1px; height:1px; padding:0; 
 
 /* Fingers (a phone or a tablet): everything that can be pressed is at least 44 by 44 pixels. */
 @media (pointer: coarse) {
-  .btn, .btn.small, .switch, .link-btn, .guide-pill, .choice, .preferences-button, .setup-tab, .map-thumb, button.prow-open, .folder-row,
+  .btn, .btn.small, .switch, .link-btn, .choice, .preferences-button, .setup-tab, .map-thumb, button.prow-open, .folder-row,
   .cfg-files button, summary, select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { min-height:44px; }
   .btn.small, .switch { min-width:44px; }
   a.btn { display:inline-flex; align-items:center; justify-content:center; }

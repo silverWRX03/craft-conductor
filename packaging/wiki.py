@@ -48,7 +48,7 @@ TITLES = {"Friends: playing with friends": "Playing with friends",
 IMAGES = {
     "Getting started": [("sign-in.png", "Signing in the first time"), ("choose-password.png", "Choosing your own password"),
                         ("choose-folders.png", "Then, once: where to keep your servers, backups and exports")],
-    "The guided setup": [("guided-setup.png", "The guided setup's checklist, in a corner of the page")],
+    "The guided setup": [("guided-setup.png", "The guided setup: New server one step at a time")],
     "Creating a server": [("new-server.png", "New server"), ("mod-browser.png", "The mod browser"),
                           ("map-preview.png", "World generation & map preview: a clean map, points of interest hidden"),
                           ("manual-downloads.png", "Mods to download by hand: a link for each, and the box to drop them on"),

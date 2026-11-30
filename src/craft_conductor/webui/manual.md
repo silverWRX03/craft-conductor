@@ -57,11 +57,9 @@ If closing the tab would lose something that only lives in the page (an upload o
 
 ### The guided setup
 
-The first time you use Craft Conductor, before you have a server, a message asks whether you'd like the **guided setup**: **Guide me**, or **Skip** (it isn't asked again). Once you have a server it isn't offered. It's a checklist in a corner of the page, from making your first server to a friend joining it:
+The first time you use Craft Conductor, before you have a server, the **New server** page opens one step at a time: **Quick start** (a ready-made setup, or **Custom setup →**), then **Server type**, **Minecraft version**, **Mods** (for a server type that runs them), **World** and **Settings**, the same choices as everyone else's New server page. A bar at the top says which step you're on. **Next →** opens the next one; a finished one folds to a line with your choice and **Edit**, and **Back** goes back. A ready-made setup fills in the first steps and goes straight to **World**. The last step has **Your Minecraft name** (it goes on the whitelist, so you can join your own server), the Minecraft EULA and **Create my server**. Don't need it? **Show all options** shows the whole page as usual, and the guide isn't shown again.
 
-1. **Make your server**, 2. **Start it**, 3. **Join it yourself**, 4. **Let friends reach it**, 5. **Invite a friend**, 6. **A friend joined**.
-
-Each step ticks itself as it happens (Craft Conductor sees the server running, who has joined the game (not names you only banned or added to the whitelist), the router or tunnel set up, the friends' download switched on). **Show me** opens the page for the next step; **I've done this** ticks the two steps Craft Conductor can't always see. **–** hides it to a small button (press it to open it again), and **×** stops it. The page leaves room for it, so it never covers a button. Start it again any time: **Help → Start the guided setup**, or **🧭 Guided setup** on the Servers page.
+Once the server is made you're on its **Friends** page, as always, with two hints until you press **Got it** on each: **Works on any network**, next to playit.gg under **Friends outside your home** (how friends who aren't on your Wi-Fi get in), and **Send to friends**, over the invite links. Start the guide again any time: **Help → Guide me**, or **🧭 Guided setup** on the Servers page.
 
 ## Creating a server
 

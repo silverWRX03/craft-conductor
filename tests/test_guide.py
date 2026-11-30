@@ -1,57 +1,59 @@
-"""The guided setup: asked once, skippable, started again later; steps tick themselves."""
+"""The first-time guide (roadmap 43): shown by itself once, dismissible, started again later; the
+guided server made, then the Friends page's hints, the last of which ends it."""
 
 import json
-import time
 
 from test_hub import login
 
 
-def test_the_guided_setup(hub_env, monkeypatch):
+def test_the_first_time_guide(hub_env, monkeypatch):
     hub, c = hub_env
     login(c)
-    # Offered only while there's no server yet: someone who has one doesn't need it.
-    assert c.get("/api/hub")[1]["guide"] == {"asked": True, "active": False}
+    # Shown by itself only while there's no server yet: someone who has one doesn't need it.
+    assert c.get("/api/hub")[1]["guide"] == {"asked": True, "active": False, "made": False, "hints": []}
     from craft_conductor.daemon import Daemon
     with monkeypatch.context() as m:
         m.setattr(Daemon, "setup_pending", property(lambda self: True))
-        assert c.get("/api/hub")[1]["guide"] == {"asked": False, "active": False}  # (the page offers it)
+        assert c.get("/api/hub")[1]["guide"]["asked"] is False  # (the page shows it)
+    # Show all options: off, and not shown again.
     g = c.post("/api/hub/guide", {"action": "skip"})[1]
     assert g["asked"] and not g["active"]
-    assert c.get("/api/hub")[1]["guide"] == {"asked": True, "active": False}  # not asked again
-    # Started later (from Help or the Servers page).
+    # Started again (Help or the Servers page): from the beginning.
     g = c.post("/api/hub/guide", {"action": "start"})[1]
-    assert g["active"] and [s["id"] for s in g["steps"]] == ["make", "start", "join", "open", "invite", "friend"]
-    done = {s["id"]: s["done"] for s in g["steps"]}
-    assert done["make"] and not done["join"] and g["next"] == "start" and g["server"] == "alpha"
-    # A name Minecraft looked up (a ban, the whitelist) isn't someone joining (it's in usercache.json all the same).
-    d = hub.get("alpha")
-    (d.m.server_dir / "usercache.json").write_text(json.dumps([{"name": "Notch", "uuid": "1"}, {"name": "jeb_", "uuid": "2"}]))
-    done = {s["id"]: s["done"] for s in c.get("/api/hub/guide")[1]["steps"]}
-    assert not done["join"] and not done["friend"]
-    # Players who joined tick "join", then "friend", and stay ticked after they leave.
-    d.activity.joined("Me")
-    done = {s["id"]: s["done"] for s in c.get("/api/hub/guide")[1]["steps"]}
-    assert done["join"] and not done["friend"]
-    d.activity.joined("Pal")
-    d.activity.all_left(time.time() + 60)
-    assert not d.activity.online
-    assert {s["id"]: s["done"] for s in c.get("/api/hub/guide")[1]["steps"]}["friend"]
-    d.activity.path.unlink()  # (visits older than 90 days are forgotten; the steps aren't)
-    assert {s["id"]: s["done"] for s in c.get("/api/hub/guide")[1]["steps"]}["friend"]
-    # Steps craft-conductor can't see can be ticked by hand; the others can't.
-    g = c.post("/api/hub/guide", {"action": "tick", "step": "invite"})[1]
-    assert {s["id"]: s["done"] for s in g["steps"]}["invite"]
-    assert c.post("/api/hub/guide", {"action": "tick", "step": "friend"})[0] == 400
-    assert not c.post("/api/hub/guide", {"action": "stop"})[1]["active"]
+    assert g == {"asked": True, "active": True, "made": False, "hints": []}
+    assert c.post("/api/hub/guide", {"action": "made"})[1]["made"] is True
+    # The Friends page's hints, each until Got it; the last ends the guide.
+    g = c.post("/api/hub/guide", {"action": "hint", "hint": "network"})[1]
+    assert g["hints"] == ["network"] and g["active"]
+    assert c.post("/api/hub/guide", {"action": "hint", "hint": "nope"})[0] == 400
+    g = c.post("/api/hub/guide", {"action": "hint", "hint": "invite"})[1]
+    assert g["hints"] == ["invite", "network"] and not g["active"]
+    assert c.get("/api/hub/guide")[1] == g
+    assert c.post("/api/hub/guide", {"action": "tick", "step": "invite"})[0] == 400  # (the old checklist's)
 
 
-def test_a_damaged_guide_in_hub_json_is_read_as_new(hub_env):
-    """hub.json's guide that isn't one (or its ticked steps that aren't a list): the guide, which the
-    page asks about every few seconds, answered "internal error"."""
+def test_a_damaged_or_old_guide_in_hub_json_is_read_as_new(hub_env):
+    """hub.json's guide that isn't one, or the old checklist's (ticked steps, players who joined)."""
     from craft_conductor import guide, hub as hubmod
     hub, c = hub_env
     path = hub.state_dir / hubmod.HUB_FILE
     data = json.loads(path.read_text())
-    for value in (5, {"ticked": 5}, {"ticked": [{"a": 1}, "nope"]}):
+    for value in (5, {"hints": 5}, {"hints": [{"a": 1}, "nope", "invite"]}, {"asked": True, "ticked": ["invite"], "joined": 3}):
         path.write_text(json.dumps({**data, "guide": value}))
-        assert guide.state(hub)["ticked"] == []
+        g = guide.state(hub)
+        assert set(g) == {"asked", "active", "made", "hints"} and g["hints"] in ([], ["invite"])
+
+
+def test_the_guide_in_a_real_browser(hub_env):
+    """New server one section at a time, Show all options, and the Friends page's hints (optional,
+    like test_ui_browser.py)."""
+    import os
+    import subprocess
+    from pathlib import Path
+    import pytest
+    if not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")):
+        pytest.skip("optional browser verification")
+    hub, c = hub_env
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_guide.cjs")), c.base],
+                            capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
