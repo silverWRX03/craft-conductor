@@ -2055,11 +2055,17 @@ function playitSetup(port, bedrock, address, saveAddress) {
       h("p", { class: "small" }, "In a terminal on this computer:"),
       st.apt.map(copyLine),
     ] : [h("p", { class: "small" }, "Get it from ", h("a", { href: st.download_page, target: "_blank", rel: "noopener noreferrer" }, "playit.gg/download ↗"), ".")];
+    // Installed but not running (its service stopped, say): started, not downloaded again (#357).
+    const stopped = [h("div", { class: "notice warn small" }, "playit.gg is installed on this computer, but it isn't running. ",
+        st.platform === "windows" ? "Start it: open playit.gg from the Start menu (or start its playitd service in Services)."
+          : st.platform === "linux" ? "Start it in a terminal:" : "Open playit.gg's program to start it."),
+      st.platform === "linux" ? copyLine("sudo systemctl start playit") : null,
+      h("button", { class: "btn small mt-s", onclick: () => load() }, "Check again")];
     const tunnelIn = h("input", { value: address || "", placeholder: "e.g. name.gl.joinmc.link", class: "mono", "aria-label": "playit.gg address" });
     fill(box,
       h("ol", { class: "steps" },
         h("li", {}, h("strong", {}, "Get playit.gg's program."), about, " ",
-          running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : get),
+          running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : st.installed ? stopped : get),
         h("li", {}, h("strong", {}, "Connect it to a playit.gg account."),
           infoTip("playit.gg's program shows a link to claim it: open it, and sign in or make a free account (you need to be 13 or older). Craft Conductor never sees your playit.gg account or its key.")),
         h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), ` tunnel to this computer's port ${port}`,

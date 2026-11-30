@@ -1808,7 +1808,10 @@ class Hub:
     def playit_status(self) -> dict:
         """Getting playit.gg's program: whether it runs here, and how far the guided download is."""
         from . import tunnel
-        return {"platform": tunnel.platform(), "agent": self.playit_agent(),
+        agent = self.playit_agent()
+        return {"platform": tunnel.platform(), "agent": agent,
+                # (installed but stopped: started again, not downloaded again, #357)
+                "installed": agent is True or tunnel.agent_installed(),
                 "install": dict(getattr(self, "_playit_install", None) or {"state": "idle"}),
                 "apt": list(tunnel.APT_STEPS), "download_page": tunnel.DOWNLOAD, "guide": tunnel.GUIDE,
                 "signer": tunnel.SIGNER}

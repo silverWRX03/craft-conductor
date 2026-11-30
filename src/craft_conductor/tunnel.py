@@ -149,6 +149,29 @@ def agent_running() -> bool | None:
     return None
 
 
+# Where playit.gg's program is once installed: Windows' installer makes the playitd service (and
+# a folder in Program Files); on Linux its package puts the playit command and a systemd unit in place.
+WINDOWS_SERVICE = "playitd"
+LINUX_UNITS = ("/etc/systemd/system/playit.service", "/lib/systemd/system/playit.service",
+               "/usr/lib/systemd/system/playit.service")
+
+
+def agent_installed() -> bool:
+    """Whether playit.gg's program is installed here (running or not): stopped, it needs starting,
+    not installing again (#357)."""
+    try:
+        if os.name == "nt":
+            for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+                if base and os.path.isdir(os.path.join(base, "playit_gg")):
+                    return True
+            done = subprocess.run(["sc", "query", WINDOWS_SERVICE], capture_output=True, text=True, timeout=10,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            return done.returncode == 0
+        return bool(shutil.which("playit")) or any(os.path.isfile(u) for u in LINUX_UNITS)
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 # ----------------------------------------------------------------- the check
 def check(address: str, motd: str, running: bool, pinger=ping) -> dict:
     """Is the tunnel working? {"status": ok|wrong|down|stopped|off, "words", "checked"}."""
