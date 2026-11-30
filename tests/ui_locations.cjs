@@ -44,7 +44,7 @@ const path = require('node:path');
   await chooser.getByRole('button', { name: 'New folder…' }).click();
   await page.locator('.toast-dialog input').fill('Exports here');
   await page.locator('.toast-dialog').getByRole('button', { name: 'Make it' }).click();
-  await chooser.locator('input').evaluate((el) => el.value).then((v) => assert.ok(v.endsWith('Exports here'), v));
+  await page.waitForFunction(() => document.querySelector('#folder-browser input').value.endsWith('Exports here'));  // (once it's made and opened)
   await chooser.getByRole('button', { name: 'Use this folder' }).click();
   await chooser.waitFor({ state: 'detached' });
   await first.getByText(path.join(fs.realpathSync(elsewhere), 'Exports here')).waitFor();
