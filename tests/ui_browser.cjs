@@ -284,7 +284,6 @@ const assert = require('node:assert/strict');
   await page.evaluate(() => { window.scrollTo(0, 0); setupState.loader = 'forge'; setupRecheckMods(true); setupState.rerender(); });
   await page.waitForFunction(() => document.querySelector('#setup-manage-mods.attention'));
   await inView('setup-manage-mods');
-  assert.equal(await glows('setup-manage-friends'), true);
   assert.equal(await page.evaluate(() => setupState.mods.has('lithostitched')), false);
   const shot = process.env.CRAFT_UI_ATTENTION_SCREENSHOT;  // (to look at: the glowing button, then the notice)
   if (shot) await page.screenshot({path: shot});
@@ -306,9 +305,7 @@ const assert = require('node:assert/strict');
   assert.deepEqual(await page.evaluate(() => setupDatapacks()), ['terralith']);
   await page.keyboard.press('Escape');
   await drawer.waitFor({state: 'detached'});
-  assert.equal(await glows('setup-manage-mods'), false);  // (nothing left to fix: no glow)
-  await inView('setup-manage-friends');  // then the players' mods
-  assert.equal(await glows('setup-manage-friends'), true);
+  assert.equal(await glows('setup-manage-mods'), true);  // (one mod list: the players' mod still needs you)
   await page.evaluate(() => {
     setupState.clientMods.clear(); setupState.clientMeta.clear(); setupState.friends = false;
     setupState.mods.clear(); setupState.loader = 'fabric'; setupState.rerender();

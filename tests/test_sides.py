@@ -151,7 +151,7 @@ def test_moving_a_mod_to_players_mods_takes_it_off_the_server(hub_env):
                                  f"\tat x.Y(Y.java:1) [{good.filename}:?]"], None, d.m.lock.mods)
     assert d.problem["cause"] == "players-only"
     status, r, _ = c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": good.filename})
-    assert status == 200 and "Moved Good Mod to players' mods" in r["message"], r
+    assert status == 200 and "Good Mod is for players now" in r["message"], r
     cfg = d.m.config
     assert cfg.client.only == [good.key] and "AAA" in cfg.client.mods
     plan = d.m.check()[0].plan
@@ -160,7 +160,7 @@ def test_moving_a_mod_to_players_mods_takes_it_off_the_server(hub_env):
     assert c.get("/api/servers/alpha/mods")[1]["players_only"] == [good.key]
 
     status, r, _ = c.post("/api/servers/alpha/mods/players", {"key": good.key, "on": False})
-    assert status == 200 and "goes back on the server" in r["message"]
+    assert status == 200 and "on the server and in friends' download" in r["message"]
     assert d.m.config.client.only == [] and good.key in {x.key for x in d.m.check()[0].plan.mods}
     assert c.post("/api/servers/alpha/mods/players", {"key": "../x"})[0] == 400
 

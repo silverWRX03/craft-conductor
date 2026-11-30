@@ -292,6 +292,10 @@
     if (kind === "modpack") pool = Object.values(cat().PACKS).filter((p) => !loader || p.loader === loader || !q.loader);
     else pool = Object.values(cat().MODS).filter((m) => (kind === "plugin" ? m.kind === "plugin" || (loader && cat().plugins(loader) && m.loaders.some((l) => cat().plugins(l))) : m.kind === "mod"));
     if (q.side === "client") pool = pool.filter((m) => m.environment !== "server");
+    else if (q.side === "any") {  // one mod list: every mod, or one side's (Server only, Players only, Both)
+      const env = { server: "server", players: "client", both: "both" }[q.env];
+      if (env) pool = pool.filter((m) => m.environment === env);
+    } else pool = pool.filter((m) => m.environment !== "client");
     let hidden = 0, early = 0;
     const found = [];
     for (const m of pool) {

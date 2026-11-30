@@ -25,7 +25,8 @@ PAGE = 20
 # How deep a search can go: CurseForge refuses a page past its 10,000th result, and Modrinth's
 # search stops there too. Hangar has no such limit, but nobody scrolls that far.
 MAX_RESULTS = 10_000
-ENVS = ("", "only", "both")  # which side(s) a mod runs on: this side's and both (""), this side only, or both
+ENVS = ("", "only", "both", "server", "players")  # which side(s) a mod runs on: this side's and both (""), this side only,
+# or both; for every mod (side "any", one mod list): the server only, players only
 
 
 def environment(client_side: str | None, server_side: str | None) -> str:
@@ -37,7 +38,12 @@ def environment(client_side: str | None, server_side: str | None) -> str:
 
 def side_facets(side: str = "server", env: str = "") -> list[list[str]]:
     """Modrinth facets for mods that run on ``side`` ("server" or "client"); ``env`` narrows them to
-    mods for that side only ("only": the other side is unsupported) or for both sides ("both")."""
+    mods for that side only ("only": the other side is unsupported) or for both sides ("both").
+    ``side`` "any" (one mod list): every mod, or ``env`` "server", "players" or "both"."""
+    if side == "any":
+        runs = lambda s: [f"{s}_side:required", f"{s}_side:optional"]  # noqa: E731
+        return {"server": [runs("server"), ["client_side:unsupported"]], "players": [runs("client"), ["server_side:unsupported"]],
+                "both": [runs("server"), runs("client")]}.get(env, [])
     facets = [[f"{side}_side:required", f"{side}_side:optional"]]
     other = "client" if side == "server" else "server"
     if env == "only":
@@ -93,7 +99,7 @@ class Browser:
             raise BrowseError("unknown sort order")
         offset = max(0, min(int(offset), MAX_RESULTS - PAGE))
         plugins = loader in ("paper", "purpur")  # (loaders.PLUGIN_SERVERS)
-        if side not in ("server", "client"):
+        if side not in ("server", "client", "any"):
             raise BrowseError("unknown side")
         if env not in ENVS:
             raise BrowseError("unknown environment")

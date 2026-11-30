@@ -37,9 +37,9 @@ const assert = require('node:assert/strict');
 
   const summary = page.locator('[data-mod-summary="mods"]').first();
   await summary.waitFor();
-  assert.match(await summary.innerText(), /2 mods added/);
-  assert.match(await summary.innerText(), /1 added automatically as dependencies/);
-  assert.match(await summary.innerText(), /1 are Beta or Alpha releases/);
+  assert.match(await summary.innerText(), /2 mods/);
+  assert.match(await summary.innerText(), /1 dependencies/);
+  assert.match(await summary.innerText(), /1 Beta\/Alpha/);
 
   const before = await page.evaluate(() => [...setupState.mods.keys()]);
   await summary.getByRole('button', {name: 'Manage Mods', exact: true}).click();

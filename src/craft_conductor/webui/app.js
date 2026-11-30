@@ -3359,6 +3359,7 @@ views.mods = () => {
   const installed = h("div");
   const sets = modSetsCard(() => load());
   let info = {};
+  let friendInfo = null;  // friends' download (one mod list: the mods only players get are listed here too)
   let cfgInfo = null;
   const configsCard = h("div");
   const overview = h("div");
@@ -3437,12 +3438,32 @@ views.mods = () => {
     const skipped = new Map((r.skipped || []).map((m) => [m.key, m.reason]));
     const onlyPlayers = new Set(r.players_only || []);
     const clientOnly = new Set((r.skipped || []).filter((m) => m.client_only).map((m) => m.key));
-    // A mod only players run goes in players' mods (off the server, in the friends' download), or back.
-    const playersButton = (key) => onlyPlayers.has(key) || clientOnly.has(key) ? h("button", { class: "btn small", onclick: async () => {
-      const res = await act(() => api("/api/mods/players", { method: "POST", body: { key, on: !onlyPlayers.has(key) } }));
-      if (res) { toast(res.message); await load(); }
-    } }, onlyPlayers.has(key) ? "Put back on the server" : "Move to players' mods") : null;
-    const playersTag = (key) => onlyPlayers.has(key) ? "players only" : null;
+    // One mod list: where each mod goes (Server, Both, Players). Friends' download says which server
+    // mods players get (the mod sites' word); without it, a mod is taken to be on both.
+    const skip = new Set(r.players_skip || []);
+    const pack = friendInfo && friendInfo.pack;
+    const inPack = new Map(((pack && pack.mods) || []).concat((pack && pack.manual) || []).map((m) => [m.project, m]));
+    const moved = r.moved || {};
+    const sideOf = (key) => {
+      if (onlyPlayers.has(key)) return { value: "players" };
+      if (clientOnly.has(key)) return { value: "players", options: ["players"] };  // (only runs on players' computers)
+      if (skip.has(key)) return { value: "server" };
+      if (plugins) return { value: "server", options: ["server"] };
+      if (!pack) return { value: "both" };
+      const p = inPack.get(key);
+      return p ? { value: "both", guessed: !!p.guessed } : { value: "server" };
+    };
+    const sideFor = (key) => {
+      const side = sideOf(key);
+      const options = side.options || SIDES.map(([x]) => x);
+      return { ...side, options, set: options.length > 1 && can("mods.manage") ? async (to) => {
+        const res = await act(() => api("/api/mods/side", { method: "POST", body: { key, side: to } }));
+        if (!res) return false;
+        toast(res.message); await load();
+      } : null };
+    };
+    const movedNote = (key) => moved[key] ? { why: "It stopped the server: only players' computers can run it.",
+      dismiss: async () => { await api("/api/mods/moved-seen", { method: "POST", body: { key } }).catch(() => null); delete moved[key]; } } : null;
     const items = [];
     const seen = new Set();
     const needersOf = (key) => configured.filter((c) => (c.deps || []).some((d) => d.key === key));
@@ -3464,12 +3485,13 @@ views.mods = () => {
         key: spec.key, name: spec.name, source: spec.source, version: (inst || spec).version || "",
         channel: (inst || spec).channel || "release", minecraft: r.minecraft, loader: r.loader,
         origin: "selected by you",
-        tags: [spec.required ? null : "optional", inst && inst.datapack ? "datapack" : null, playersTag(spec.key),
+        side: inst && inst.datapack ? null : sideFor(spec.key), moved: movedNote(spec.key),
+        tags: [spec.required ? null : "optional", inst && inst.datapack ? "datapack" : null,
           others.length ? `also needed by ${others.map((c) => c.name).join(", ")}` : null,
           inst && spec.source && inst.source !== spec.source ? `from ${inst.source === "curseforge" ? "CurseForge" : "Modrinth"}` : null].filter(Boolean),
         warning: skipped.get(spec.key) || "",
         versions: inst && inst.datapack ? null : versionsFor(spec.key, (inst || spec).source), held: heldLabel(spec.key),
-        problems: problemsFor(modCheck && modCheck.result, spec.key, "server"),
+        problems: problemsFor(modCheck && modCheck.result, spec.key),
         detail: inst ? (inst.datapack ? "In the world's datapacks folder." : "")
           : skipped.has(spec.key) ? "Not installed." : "Added; installed with the next update.",
         controls: () => h("div", { class: "row wrap" },
@@ -3478,7 +3500,7 @@ views.mods = () => {
               await act(() => api("/api/mods/required", { method: "POST", body: { source: spec.source, id: spec.id, required: e.target.checked } }));
               await load();
             } }), "required"),
-          serverConfigButton(spec.key), playersButton(spec.key)),
+          serverConfigButton(spec.key)),
         remove: async () => {
           const shared = depsOf(spec).map((d) => [d, needersOf(d.key).filter((c) => c.key !== spec.key)]).filter(([, others]) => others.length);
           const going = depsOf(spec).filter((d) => !shared.some(([x]) => x.key === d.key));
@@ -3505,10 +3527,10 @@ views.mods = () => {
         key, name: dep.name, source: dep.source || (inst || {}).source || "modrinth",
         version: dep.version || (inst || {}).version || "", channel: dep.channel || (inst || {}).channel || "release",
         minecraft: r.minecraft, loader: r.loader, dependency: true, neededBy: dep.needers.map((x) => x.name).join(", "),
-        warning: skipped.get(key) || "", detail: "", tags: [playersTag(key)].filter(Boolean),
+        warning: skipped.get(key) || "", detail: "", side: sideFor(key), moved: movedNote(key),
         versions: versionsFor(key, dep.source || (inst || {}).source || "modrinth"), held: heldLabel(key),
-        problems: problemsFor(modCheck && modCheck.result, key, "server"),
-        controls: () => h("div", { class: "row wrap" }, serverConfigButton(key), playersButton(key)),
+        problems: problemsFor(modCheck && modCheck.result, key),
+        controls: () => serverConfigButton(key),
         remove: async () => {
           const needers = needersOf(key);
           if (!(await ask(`${dep.name} is needed by ${needers.map((c) => c.name).join(", ")}, so removing it removes ${needers.length === 1 ? "that mod" : "those mods"} too. Continue?`,
@@ -3523,10 +3545,10 @@ views.mods = () => {
       key: m.key, name: m.name, source: m.source, version: m.version, channel: m.channel || "release",
       minecraft: r.minecraft, loader: r.loader, dependency: !!m.dependency_of,
       neededBy: m.dependency_of ? ((r.installed || []).find((x) => x.key === m.dependency_of) || {}).name : "",
-      origin: m.dependency_of ? "" : "installed", tags: [m.manual ? "manual download" : null, playersTag(m.key)].filter(Boolean), detail: "",
+      origin: m.dependency_of ? "" : "installed", tags: [m.manual ? "manual download" : null].filter(Boolean), detail: "",
+      side: m.datapack ? null : sideFor(m.key), moved: movedNote(m.key),
       versions: m.datapack ? null : versionsFor(m.key, m.source), held: heldLabel(m.key),
-      problems: problemsFor(modCheck && modCheck.result, m.key, "server"),
-      controls: () => playersButton(m.key),
+      problems: problemsFor(modCheck && modCheck.result, m.key),
     });
     // Craft Conductor's own ping helper: one row, with no Change version or Remove (the switch on the
     // Dashboard's Connected Players card puts it in and takes it out), and not counted as one of your mods.
@@ -3537,6 +3559,12 @@ views.mods = () => {
     for (const [name, on] of [...(r.unmanaged || []).map((x) => [x, true]), ...(r.disabled || []).map((x) => [x, false])]) {
       items.push({
         key: `local:${name}`, name, source: "local", origin: "your own file", tags: on ? ["unmanaged"] : ["unmanaged", "off"],
+        // (your own files on the server aren't in friends' download: Players moves one there)
+        side: on && !plugins ? { value: "server", options: friendInfo ? ["server", "players"] : ["server"], set: friendInfo && can("mods.manage") ? async () => {
+          const res = await act(() => api("/api/mods/jar/to-players", { method: "POST", body: { name } }));
+          if (!res) return false;
+          toast(res.message); await load();
+        } : null } : null,
         detail: "Not updated by Craft Conductor.", problems: on ? problemsFor(modCheck && modCheck.result, `local:${name}`, "server") : [],
         controls: () => h("button", { class: "btn small", onclick: async () => {
           const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, action: on ? "disable" : "enable" } }));
@@ -3552,16 +3580,81 @@ views.mods = () => {
     }
     for (const x of r.skipped || []) if (!seen.has(x.key)) items.push({
       key: x.key, name: x.name || x.key, source: x.key.split(":")[0] || "unknown", warning: x.reason, origin: "not installed",
-      tags: [playersTag(x.key)].filter(Boolean), controls: () => playersButton(x.key),
+      side: sideFor(x.key), moved: movedNote(x.key),
     });
-    return items;
+    return items.concat(playerItems(seen));
+  };
+  // The mods only players get that aren't the server's (a minimap, shaders, your own files for them):
+  // friends' download (the Friends page used to list them on their own).
+  const playerItems = (seen) => {
+    const f = friendInfo;
+    if (!f || plugins) return [];
+    const pack = f.pack;
+    const out = [];
+    const manage = can("mods.manage");
+    const listed = new Set(f.mods || []);
+    const details = new Map((f.mod_details || []).map((x) => [x.source === "curseforge" ? x.slug : `modrinth:${x.id || x.slug}`, x]));
+    const saveExtras = (mods) => api("/api/client", { method: "POST", body: { mods } });
+    // On the server too (Both), or only there (Server): a server mod now, out of friends' extras.
+    const toServer = (slug, name) => async (to) => {
+      const [source, id] = slug.startsWith("curseforge:") ? ["curseforge", slug.slice(11)] : ["modrinth", slug];
+      const res = await act(() => api("/api/mods/add", { method: "POST", body: { source, id } }));
+      if (!res) return false;
+      await saveExtras((f.mods || []).filter((x) => x !== slug)).catch((e) => toast(e.message, true));
+      if (to === "server" && res.key) await api("/api/mods/side", { method: "POST", body: { key: res.key, side: "server" } }).catch((e) => toast(e.message, true));
+      toast(`${name}: ${t(sideName(to))}. ${t("It's installed with the next update.")}`);
+      await load();
+    };
+    const removeExtra = (slug, name) => async () => {
+      if (!(await ask(`Remove ${name} from friends' download?`, { ok: "Remove", danger: true }))) return false;
+      const res = await act(() => saveExtras((f.mods || []).filter((x) => x !== slug)), `${name} removed`);
+      if (!res) return false;
+      await load(); return true;
+    };
+    const extra = (key, d, m = {}) => {
+      seen.add(key);
+      out.push({ key, name: m.name || d.name, source: d.source || "modrinth", version: m.version || "",
+        channel: m.channel || "release", origin: "selected by you",
+        versions: versionsFor(key, d.source || "modrinth"), held: held(key) ? m.version || heldLabel(key) : null,  // (players' copy: the pack's build)
+        side: { value: "players", options: SIDES.map(([x]) => x), set: manage ? toServer(d.slug, m.name || d.name) : null },
+        problems: problemsFor(modCheck && modCheck.result, key, "client"),
+        remove: manage ? removeExtra(d.slug, m.name || d.name) : null });
+    };
+    for (const m of pack ? [...(pack.mods || []), ...(pack.manual || [])] : []) {
+      if (!m.project || seen.has(m.project) || m.side === "both" || m.local) continue;
+      const d = details.get(m.project);
+      if (d && listed.has(d.slug)) { extra(m.project, d, m); continue; }
+      seen.add(m.project);
+      out.push({ key: m.project, name: m.name, source: m.source || "modrinth", version: m.version || "", channel: m.channel || "release",
+        dependency: !!m.needed_by, neededBy: m.needed_by || "", origin: m.needed_by ? "" : "from server",
+        versions: versionsFor(m.project, m.source || "modrinth"), held: held(m.project) ? m.version || heldLabel(m.project) : null,
+        side: { value: "players", options: ["players"] }, problems: problemsFor(modCheck && modCheck.result, m.project, "client") });
+    }
+    for (const [key, d] of details) if (!seen.has(key)) extra(key, d);  // (not in the download yet)
+    for (const name of f.local_mods || []) {
+      out.push({ key: `players-file:${name}`, name, source: "local", origin: "your own file", tags: ["local file"],
+        side: { value: "players", options: ["players", "server"], set: manage ? async () => {
+          const res = await act(() => api("/api/client/local/to-server", { method: "POST", body: { name } }));
+          if (!res) return false;
+          toast(res.message); await load();
+        } : null },
+        remove: manage ? async () => {
+          if (!(await ask(`Remove ${name} from friends' download?`, { ok: "Remove", danger: true }))) return false;
+          const res = await act(() => api("/api/client/local/remove", { method: "POST", body: { name } }), `${name} removed`);
+          if (!res) return false;
+          await load(); return true;
+        } : null });
+    }
+    return out;
   };
   const openServerMods = () => openModManager({
     title: plugins ? "Manage Plugins" : "Manage Mods",
     description: "Selected files, automatically added dependencies, versions, sources and compatibility details.",
     owner: "server-mods",
     getItems: serverModItems,
-    getHeader: () => [fileCheckNotice(modCheck, "server", "The server wouldn't start with these mods:"), (info.known_conflicts || []).length ? h("div", { class: "notice warn mb" },
+    getHeader: () => [fileCheckNotice(modCheck, "server", "The server wouldn't start with these mods:"),
+      modCheck && modCheck.result && fileCheckBad(modCheck, "client") ? fileCheckNotice(modCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
+      (info.known_conflicts || []).length ? h("div", { class: "notice warn mb" },
       h("strong", {}, "Known compatibility reports"),
       (info.known_conflicts || []).map((x) => h("div", { class: "small" },
         (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`) +
@@ -3573,7 +3666,8 @@ views.mods = () => {
     const items = serverModItems();
     fill(overview,
       modSummary(items, { noun: plugins ? "plugins" : "mods", manage: plugins ? "Manage Plugins" : "Manage Mods", open: openServerMods,
-        alert: fileCheckBad(modCheck, "server") ? "The server wouldn't start with these mods: open Manage Mods to fix it" : "" }),
+        alert: fileCheckBad(modCheck, "server") ? "The server wouldn't start with these mods: open Manage Mods to fix it"
+          : fileCheckBad(modCheck, "client") ? "Players' Minecraft wouldn't start with these mods: open Manage Mods to fix it" : "" }),
       h("div", { class: "row mt-s wrap" },
         testButton({
           check: ["/api/mods/check", {}],
@@ -3590,9 +3684,11 @@ views.mods = () => {
         hubInfo && hubInfo.local ? folderBtn("config", "Config folder") : null));
   };
   const load = async () => {
-    const [r, cfg] = await Promise.all([api("/api/mods").catch(() => null), can("files.read") ? api("/api/configs").catch(() => null) : null]);
+    const [r, cfg, fr] = await Promise.all([api("/api/mods").catch(() => null), can("files.read") ? api("/api/configs").catch(() => null) : null,
+      !plugins && hubInfo && !hubInfo.single && can("friends.share") ? api("/api/client").catch(() => null) : null]);
     if (!r) return;
     info = r;
+    friendInfo = fr && fr.available ? fr : null;
     cfgInfo = cfg;
     // Config files, matched to mods by the ids inside their jars.
     const groupByJar = new Map(((cfg && cfg.mods) || []).map((g) => [g.jar, g]));
@@ -4986,10 +5082,9 @@ views.friends = () => {
     if (sig === playersFor) return;  // (each set of mods is checked once: again after a change)
     playersFor = sig;
     playersCheck = { running: true };
-    refreshModManager("friends-mods");
     try {
       const result = await runFileCheck(`players:${server}`, "/api/mods/filecheck", {}, (j) => {
-        playersCheck.progress = j.total ? `${j.done} of ${j.total}` : ""; refreshModManager("friends-mods");
+        playersCheck.progress = j.total ? `${j.done} of ${j.total}` : "";
       });
       if (result === null) return;
       playersCheck = { result };
@@ -4999,44 +5094,6 @@ views.friends = () => {
     render();
   };
   const playersBlocked = () => !!(data && data.pack && (data.pack.problems || []).length) || fileCheckBad(playersCheck, "client");
-  const friendVersions = (key, source) => (source === "modrinth" || source === "curseforge") && key && !key.startsWith("local:") ? {
-    key, held: ((data && data.held) || {})[key] ? data.held[key].version : null,
-    load: () => api(`/api/mods/versions?key=${encodeURIComponent(key)}`),
-    apply: async (version, label) => {
-      const res = await act(() => api("/api/mods/pin", { method: "POST", body: { key, version } }));
-      if (!res) return false;
-      toast(version ? `Version ${label} picked for players (a server mod changes with the next update).` : "It follows the newest build again.");
-      versionLists.delete(key);
-      await reload();
-      return true;
-    } } : null;
-  // Taking a mod off the players' list; one that was also added to the server asks about that too,
-  // and then about the mods only it needed on the server that are in friends' mods as well.
-  const removePlayerMod = async (x) => {
-    const mods = data.mods.filter((y) => y !== x);
-    const alsoOnServer = (data.mods_on_server || []).includes(x);
-    await save({ mods }, `${x} removed`);
-    if (!alsoOnServer || !(await ask(`${x} is also one of the server's mods. Remove it from the server too?\n\nCancel keeps it on the server.`, { ok: "Remove from the server" }))) return;
-    const r = await save({ mods, remove_from_server: [x] }, `${x} removed from the server`);
-    const deps = (r && r.players_deps) || [];
-    if (!deps.length) return;
-    const names = listNames(deps.map((d) => d.name));
-    const them = deps.length === 1 ? "it" : "them";
-    if (await ask(`${x} needed ${names} on the server, and ${deps.length === 1 ? "it's" : "they're"} also in your friends' mods. Remove ${them} from their download too?\n\nCancel keeps ${them} for friends.`,
-      { ok: "Remove from friends' mods" }))
-      await save({ mods: mods.filter((y) => !deps.some((d) => d.id === y)) }, `${names} removed from your friends' mods`);
-  };
-  // Your own mod files for players (e.g. ones that aren't on Modrinth).
-  const picker = h("input", { type: "file", multiple: true, accept: ".jar", class: "hidden" });
-  picker.addEventListener("change", async () => {
-    for (const f of [...picker.files]) {
-      const r = await api(`/api/client/local?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
-        .catch((e) => { toast(`${f.name}: ${e.message}`, true); return null; });
-      if (r) toast(`${f.name} added for players`);
-    }
-    picker.value = "";
-    reload();
-  });
   // Mods the server's mods need on players' computers are added by themselves; say so once.
   const announceCompanions = (d) => {
     const key = `craft-conductor-companions-${server}`;
@@ -5049,84 +5106,6 @@ views.friends = () => {
     for (const [by, names] of byMod) toast(`Added ${names.join(", ")} for players, because ${by} needs ${names.length === 1 ? "it" : "them"} on their computers.`);
     try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((m) => m.project)])); } catch (_) { /* private mode */ }
   };
-
-  const friendModItems = () => {
-    const d = data || {};
-    const pack = d.pack || {};
-    const details = d.mod_details || [];
-    const byProject = new Map();
-    for (const x of details) {
-      if (x.id) byProject.set(`${x.source || "modrinth"}:${x.id}`, x);
-      if (x.slug) byProject.set(x.source === "curseforge" ? x.slug : `modrinth:${x.slug}`, x);
-    }
-    const items = [];
-    // A file of your own (moved here from the server, perhaps by mistake) can go back on the server (#236).
-    const toServer = (name) => () => h("button", { class: "btn small", onclick: async () => {
-      const res = await act(() => api("/api/client/local/to-server", { method: "POST", body: { name } }));
-      if (res) { toast(res.message); await reload(); }
-    } }, "Put back on the server");
-    const add = (m, manual = false) => {
-      const explicit = byProject.get(m.project) || null;
-      const local = !!m.local || (d.local_mods || []).includes(m.filename);
-      const dependency = !!m.needed_by;
-      items.push({
-        key: m.project || `file:${m.filename || m.name}`, name: m.name, source: m.source || (local ? "local" : "modrinth"),
-        version: m.version || "", channel: m.channel || "release", minecraft: pack.minecraft || d.minecraft, loader: pack.loader || d.loader,
-        dependency, neededBy: m.needed_by || "", origin: dependency ? "" : explicit || local ? "selected by you" : "from server",
-        tags: [m.side === "client" ? "players only" : "server + players", manual ? "manual download" : null].filter(Boolean),
-        versions: local ? null : friendVersions(m.project, m.source || "modrinth"),
-        held: ((d.held || {})[m.project] || {}).version ? d.held[m.project].number || "a picked version" : null,
-        problems: problemsFor(playersCheck && playersCheck.result, m.project, "client"),
-        detail: manual ? "The author requires players to download this file themselves." :
-          dependency ? "" : (!explicit && !local ? "Included because the server needs players to have it." : ""),
-        remove: explicit ? async () => { await removePlayerMod(explicit.slug); return true; }
-          : local ? async () => {
-            if (!(await ask(`Remove ${m.name} from the players' download?`, { ok: "Remove", danger: true }))) return false;
-            const res = await act(() => api("/api/client/local/remove", { method: "POST", body: { name: m.filename || m.name } }), `${m.name} removed`);
-            if (!res) return false;
-            await reload(); return true;
-          } : null,
-        controls: local && !explicit ? toServer(m.filename || m.name) : null,
-      });
-    };
-    for (const m of pack.mods || []) add(m);
-    for (const m of pack.manual || []) add(m, true);
-    if (!(pack.mods || []).length && !(pack.manual || []).length) {
-      for (const x of details) items.push({
-        key: x.source === "curseforge" ? x.slug : `modrinth:${x.id || x.slug}`, name: x.name, source: x.source || "modrinth", origin: "selected by you",
-        minecraft: d.minecraft, loader: d.loader, remove: async () => { await removePlayerMod(x.slug); return true; },
-      });
-      for (const name of d.local_mods || []) items.push({
-        key: `local:${name}`, name, source: "local", origin: "selected by you", tags: ["local file"],
-        remove: async () => {
-          if (!(await ask(`Remove ${name} from the players' download?`, { ok: "Remove", danger: true }))) return false;
-          const res = await act(() => api("/api/client/local/remove", { method: "POST", body: { name } }), `${name} removed`);
-          if (!res) return false;
-          await reload(); return true;
-        },
-        controls: toServer(name),
-      });
-    }
-    return items;
-  };
-  const openFriendMods = () => openModManager({
-    title: "Manage Friends Mods",
-    description: "Everything friends receive, including server-required mods, your extra client mods and automatically added dependencies.",
-    owner: "friends-mods",
-    getItems: friendModItems,
-    getHeader: () => {
-      const d = data || {}, pack = d.pack || {};
-      return [
-        d.pack_error ? h("div", { class: "notice warn mb" }, d.pack_error) : null,
-        playersCheck && (playersCheck.running || playersCheck.error || fileCheckBad(playersCheck, "client"))
-          ? fileCheckNotice(playersCheck, "client", "Players' Minecraft wouldn't start with these mods:") : friendProblems(pack, "mb"),
-        (pack.skipped || []).length ? h("div", { class: "notice warn mb" },
-          h("strong", {}, "Left out: "),
-          (pack.skipped || []).map((x) => h("div", { class: "small" }, `${x.name}: ${x.reason}`))) : null,
-      ];
-    },
-    onChange: () => { if (data) render(); },
-  });
 
   const render = () => {
     const d = data;
@@ -5154,7 +5133,6 @@ views.friends = () => {
       if (r) { toast(`Your public address is ${r.ip}`); data = await api("/api/client"); render(); }
     } }, links.internet ? "Refresh public IP" : ccText("🌐 Use my public IP", "globe"));
     const pack = d.pack;
-    const friendItems = friendModItems();
     fill(body,
       card(["Invite links", infoTip("Send your friends a link by Discord, text, or email. They click it, press ", h("strong", {}, "Download"), " and run the file: Craft Conductor adds a ",
           h("strong", {}, (status && status.motd) || "server"), " instance to their launcher (Minecraft Launcher, Prism Launcher, Modrinth App or CurseForge: they choose) with the right ",
@@ -5163,7 +5141,7 @@ views.friends = () => {
         playersBlocked() ? h("div", { class: "notice bad", role: "alert" },
           h("strong", {}, "Invite links paused: "),
           "players' Minecraft won't start with these mods yet. Fix the mods to resume links automatically.",
-          h("div", { class: "row mt-s" }, manageButton("Manage Friends Mods", () => openFriendMods(), { alert: "Fix the players' mods" }))) :
+          h("div", { class: "row mt-s" }, h("a", { class: "btn attention", href: `#s/${server}/mods` }, "Fix on the Mods page"))) :
         d.expired ? h("div", { class: "notice warn" }, h("strong", {}, "These links expired"),
           d.expires ? ` (${fmtTime(d.expires)}). ` : ". ",
           "Existing players can still connect; make new links for new installs or updates.") : [
@@ -5205,28 +5183,24 @@ views.friends = () => {
       h("div", { class: "mt" }, card("What friends get",
         d.pack_error ? h("div", { class: "notice warn" }, d.pack_error)
           : !pack ? h("p", { class: "empty" }, "Install the server first; the mod summary appears once it's set up.")
-          : [h("p", {}, `Minecraft ${pack.minecraft} with ${pack.loader === "vanilla" ? "no mod loader" : pack.loader + " " + pack.loader_version}, ${friendItems.length} mod(s), ${pack.memory_gb} GB of memory.`),
+          : [h("p", {}, `Minecraft ${pack.minecraft} with ${pack.loader === "vanilla" ? "no mod loader" : pack.loader + " " + pack.loader_version}, ${pack.memory_gb} GB of memory.`),
+             // One mod list: the mods are chosen (and their side) on the Mods page.
+             d.loader === "vanilla" || runsPlugins(d.loader) ? null : (() => {
+               const all = [...(pack.mods || []), ...(pack.manual || [])];
+               const both = all.filter((m) => m.side === "both").length;
+               return h("div", { class: "row wrap mt-s" },
+                 h("span", { class: "grow" }, `${all.length} ${t("mods")}: ${both} ${t("Both")}, ${all.length - both} ${t("Players")}`,
+                   infoTip("Both: the server's mods that players need too. Players: mods only friends' Minecraft gets (a minimap, shaders). Change either on the Mods page.")),
+                 h("a", { class: "btn ghost small", href: `#s/${server}/mods` }, "Edit on Mods page →"));
+             })(),
              friendProblems(pack, "mt-s"),
-             pack.manual.length ? h("div", { class: "notice warn mt-s" }, `${pack.manual.length} mod(s) require a manual download. Open Manage Friends Mods for details.`) : null,
-             pack.skipped.length ? h("div", { class: "notice warn mt-s" }, `${pack.skipped.length} mod(s) are currently left out. Open Manage Friends Mods for details.`) : null],
+             pack.manual.length ? h("div", { class: "notice warn mt-s" }, `${pack.manual.length} mod(s) require a manual download. Open Manage Mods on the Mods page for details.`) : null,
+             pack.skipped.length ? h("div", { class: "notice warn mt-s" }, `${pack.skipped.length} mod(s) are currently left out. Open Manage Mods on the Mods page for details.`) : null],
         h("label", { class: "mt" }, "Memory for friends' Minecraft",
           (() => { const sel = h("select", { onchange: (e) => save({ memory_gb: Number(e.target.value) }, "Saved") },
             [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32].map((g) => h("option", { value: String(g) }, `${g} GB`))); sel.value = String(d.memory_gb); return sel; })()))),
-      d.loader === "vanilla" || runsPlugins(d.loader) ? null : h("div", { class: "mt" }, card(["Mods for players",
-        infoTip("Client-side mods like minimaps, recipe viewers or performance mods. The server's own mods that players need are included automatically, and so are the client-side mods they need.")],
-        h("div", { class: "source-buttons" },
-          h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "mod", target: server, side: "client", loader: d.loader, version: d.minecraft || "" }) },
-            ccText("🔎 Add Friends Mods", "search", { head: true }), h("span", { class: "small muted" }, "Browse client-side mods")),
-          h("button", { type: "button", class: "btn", onclick: () => picker.click() }, ccText("📁 Local files", "folder", { head: true }),
-            h("span", { class: "small muted" }, ".jar files for players")),
-          picker),
-        h("div", { class: "mt-s" }, modSummary(friendItems, { noun: "Friends Mods", manage: "Manage Friends Mods", open: openFriendMods,
-          alert: playersBlocked() ? "Players' Minecraft wouldn't start with these mods: open Manage Friends Mods to fix it" : "" })),
-        h("div", { class: "row mt-s" }, testButton({ check: ["/api/client/check", {}], trial: null }),
-          h("span", { class: "muted small" }, "Checks server and client mods together.")))),
     );
     announceCompanions(d);
-    refreshModManager("friends-mods");
     checkPlayers();
   };
   fill($("#main"), h("h1", { class: "view-title" }, "Friends"), isOwner() ? reachCard(server) : null, h("div", { class: "mt" }, body),
@@ -5240,7 +5214,7 @@ views.friends = () => {
 const friendProblems = (pack, spacing) => (pack && (pack.problems || []).length) ? h("div", { class: `notice bad ${spacing}` },
   h("strong", {}, "Players' Minecraft won't start with these mods: "),
   pack.problems.map((x) => h("div", { class: "small" }, x.text)),
-  h("div", { class: "small mt-s" }, "Remove the mod that needs something, or pick a version of it that works with the others, in Manage Friends Mods (or on the Mods page for the server's own mods).")) : null;
+  h("div", { class: "small mt-s" }, "Remove the mod that needs something, or pick a version of it that works with the others, in Manage Mods on the Mods page.")) : null;
 
 // Server mods, friends' mods and single-player mods all use the same compact summary and
 // right-side drawer. The item source stays the existing resolver/API data: this is presentation,
@@ -5262,6 +5236,19 @@ const manageButton = (label, open, { alert = "", id = null, small = false } = {}
     label);
 function modSummary(items, { noun = "mods", manage = "Manage Mods", open, extra = null, alert = "", id = null } = {}) {
   const n = modSummaryCounts(items);
+  if ((items || []).some((m) => m.side)) {  // one mod list: how many on each side
+    const sides = sideCounts(items);
+    const moved = (items || []).filter((m) => m.moved).length;
+    return h("div", { class: "mod-summary", "data-mod-summary": noun },
+      h("div", { class: "mod-summary-stats" },
+        h("div", { class: "side-counts" }, h("strong", {}, `${n.total} ${t(noun)}`),
+          SIDES.map(([side, label]) => sides[side] ? h("span", { class: `side-count side-${side}` },
+            h("span", { class: "side-dot", "aria-hidden": "true" }), `${sides[side]} ${t(label)}`) : null)),
+        h("div", { class: "muted small" }, [`${n.dependencies} ${t("dependencies")}`, n.early ? `${n.early} ${t("Beta/Alpha")}` : null,
+          moved ? `${moved} ${t("moved to Players")}` : null, n.removed ? `${n.removed} ${t("manually removed")}` : null].filter(Boolean).join(" · "))),
+      extra,
+      manageButton(manage, open, { alert, id }));
+  }
   return h("div", { class: "mod-summary", "data-mod-summary": noun },
     h("div", { class: "mod-summary-stats" },
       h("div", {}, h("strong", {}, n.total), ` ${noun} added`),
@@ -5270,6 +5257,61 @@ function modSummary(items, { noun = "mods", manage = "Manage Mods", open, extra 
       n.removed ? h("div", { class: "warn-text" }, h("strong", {}, n.removed), " manually removed") : null),
     extra,
     manageButton(manage, open, { alert, id }));
+}
+// One mod list: where each mod goes. The app sets it (the mod sites' word, the mod's own file, or a
+// guess for some CurseForge mods), and one click changes it (sides.py).
+const SIDES = [["both", "Both", "Server & friends"], ["server", "Server", "Server only"], ["players", "Players", "Friends only"]];
+const sideName = (side) => (SIDES.find(([s]) => s === side) || SIDES[0])[1];
+function sideTag(side, { guessed = false, options = null, onPick = null, name = "" } = {}) {
+  const inner = [h("span", { class: "side-dot", "aria-hidden": "true" }), h("span", {}, sideName(side)),
+    guessed ? h("span", { class: "side-q", "aria-hidden": "true" }, "?") : null];
+  const tip = guessed ? infoTip("Guessed; change it if needed.") : null;
+  if (!onPick) return h("span", { class: `side-tag side-${side}`, title: guessed ? t("Guessed; change it if needed.") : null }, inner);
+  const btn = h("button", { type: "button", class: `side-tag side-${side}`, "aria-haspopup": "menu", "aria-expanded": "false",
+    "aria-label": `${name ? name + ": " : ""}${t(sideName(side))}${guessed ? " ?" : ""}`,
+    onclick: () => openSideMenu(btn, side, options || SIDES.map(([s]) => s), onPick) },
+    inner, h("span", { class: "side-caret", "aria-hidden": "true" }, "▾"));
+  return tip ? h("span", { class: "side-wrap" }, btn, tip) : btn;
+}
+function openSideMenu(anchor, current, options, onPick) {
+  const old = $("#side-menu");
+  if (old) old.remove();
+  const close = (focus = true) => {
+    menu.remove();
+    anchor.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    if (focus && anchor.isConnected) anchor.focus();
+  };
+  const outside = (e) => { if (!menu.contains(e.target) && e.target !== anchor && !anchor.contains(e.target)) close(false); };
+  const items = SIDES.filter(([s]) => options.includes(s)).map(([s, label, desc]) => h("button", {
+    type: "button", role: "menuitemradio", class: `side-item side-${s}`, "aria-checked": String(s === current),
+    onclick: async () => { close(); if (s !== current) await onPick(s); },
+  }, h("span", { class: "side-dot", "aria-hidden": "true" }), h("span", { class: "grow" }, h("strong", {}, label), h("span", { class: "small muted" }, desc)),
+  s === current ? h("span", { class: "side-check", "aria-hidden": "true" }, "✓") : null));
+  const menu = h("div", { id: "side-menu", class: "side-menu", role: "menu", "aria-label": "Where it goes",
+    onkeydown: (e) => {
+      const list = [...menu.querySelectorAll(".side-item")];
+      const i = list.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+      } else if (e.key === "Tab") close(false);
+    } }, items);
+  document.body.append(menu);
+  const r = anchor.getBoundingClientRect();
+  const below = r.bottom + 6 + menu.offsetHeight < window.innerHeight;
+  menu.style.top = `${Math.max(8, below ? r.bottom + 6 : r.top - 6 - menu.offsetHeight)}px`;  // (CSSOM, allowed by the CSP)
+  menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - menu.offsetWidth - 8))}px`;
+  anchor.setAttribute("aria-expanded", "true");
+  document.addEventListener("pointerdown", outside, true);
+  (menu.querySelector('[aria-checked="true"]') || items[0]).focus();
+}
+// The mods on each side, for the summaries ("12 mods · 7 Both · 3 Server · 2 Players").
+function sideCounts(items) {
+  const n = { both: 0, server: 0, players: 0 };
+  for (const m of items || []) if (m.side && !m.removed && !m.excludedFromCount && n[m.side.value] !== undefined) n[m.side.value]++;
+  return n;
 }
 let modManagerOpen = null;
 let manualShown = "";  // the manual downloads the panel last slid open for (by itself, once)
@@ -5294,18 +5336,28 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
   const body = h("div", { class: "mod-manager-body" });
   const focus = document.activeElement;
   const render = () => {
-    const items = getItems ? getItems() : [];
-    const counts = modSummaryCounts(items);
+    const all = getItems ? getItems() : [];
+    const counts = modSummaryCounts(all);
+    // One mod list: a filter by side (All, Server, Players, Both) when the mods have one.
+    const sided = all.some((m) => m.side);
+    const sides = sideCounts(all);
+    const filter = sided && modManagerOpen && modManagerOpen.filter || "all";
+    const items = filter === "all" ? all : all.filter((m) => m.side && m.side.value === filter);
+    const setFilter = (f) => { if (modManagerOpen) modManagerOpen.filter = f; render(); };
+    const filterRow = sided ? h("div", { class: "side-filter", role: "group", "aria-label": "Show" },
+      [["all", "All", counts.total], ["server", "Server", sides.server], ["players", "Players", sides.players], ["both", "Both", sides.both]].map(([f, label, n]) =>
+        h("button", { type: "button", class: "side-pill" + (f === "all" ? "" : ` side-${f}`), "aria-pressed": String(filter === f), onclick: () => setFilter(f) },
+          f === "all" ? null : h("span", { class: "side-dot", "aria-hidden": "true" }), h("span", {}, label), h("span", { class: "side-n" }, String(n))))) : null;
     const rows = items.length ? items.map((m) => {
       const source = m.source ? m.source[0].toUpperCase() + m.source.slice(1) : "";
       const meta = [
-        m.version ? `Version ${m.version}` : null,
+        m.version && !(m.versions && !m.removed) ? `Version ${m.version}` : null,  // (else its button says it)
         source || null,
       ].filter(Boolean);
       const tags = [
         m.removed ? h("span", { class: "tag warn" }, "manually removed") : null,
         m.dependency ? h("span", { class: "tag" }, m.neededBy ? `dependency · needed by ${m.neededBy}` : "dependency") : null,
-        !m.dependency && m.origin ? h("span", { class: "tag" }, m.origin) : null,
+        !m.dependency && m.origin && !(m.side && m.origin === "selected by you") ? h("span", { class: "tag" }, m.origin) : null,
         m.channel === "beta" || m.channel === "alpha" ? h("span", { class: "tag warn" }, m.channel) : null,
         ...(m.tags || []).map((x) => h("span", { class: "tag" }, x)),
       ];
@@ -5334,10 +5386,17 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
             h("button", { type: "button", class: "btn small primary", onclick: () => applied(f.version_id, f.version) }, f.text))) : null,
           m.detail ? h("div", { class: "muted small mt-s" }, m.detail) : null,
           m.content ? (typeof m.content === "function" ? m.content() : m.content) : null,
+          // Moved to Players by itself (it stopped the server): said once, until Got it.
+          m.moved ? h("div", { class: "side-note mt-s", role: "status" }, ccText("⚠ Moved to Players", "alert", { inline: true }), infoTip(m.moved.why),
+            h("button", { type: "button", class: "btn small", onclick: async () => { await m.moved.dismiss(); render(); } }, "Got it")) : null,
           picking ? versionPanel(m, () => pick(false), applied) : null),
         m.controls ? (typeof m.controls === "function" ? m.controls() : m.controls) : null,
-        m.versions && !m.removed ? h("button", { type: "button", class: "btn small", "aria-expanded": String(!!picking),
-          onclick: () => pick(!picking) }, "Change version") : null,
+        m.side ? sideTag(m.side.value, { guessed: m.side.guessed, options: m.side.options, name: m.name || m.key,
+          onPick: m.side.set ? async (side) => { const done = await m.side.set(side); if (done === false) return; if (onChange) onChange(); render(); } : null }) : null,
+        // Its version: the button to change it (Change version).
+        m.versions && !m.removed ? h("button", { type: "button", class: "btn small" + (m.version ? " ghost mod-version" : ""), "aria-expanded": String(!!picking),
+          "aria-label": m.version ? `${t("Change version")} ${m.version}` : null, title: m.version ? t("Change version") : null,
+          onclick: () => pick(!picking) }, m.version || "Change version") : null,
         action ? h("button", { type: "button", class: "btn small" + (m.removed ? "" : " danger"), onclick: async () => {
           const changed = await action();
           if (changed === false) return;
@@ -5352,6 +5411,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
     }) : [h("p", { class: "empty" }, empty)];
     fill(body,
       getHeader ? getHeader(counts) : null,
+      filterRow,
       !showCounts ? null : h("div", { class: "mod-manager-counts muted small" },
         `${counts.total} total · ${counts.dependencies} dependencies · ${counts.early} Beta/Alpha` +
         (counts.removed ? ` · ${counts.removed} manually removed` : "")),
@@ -5367,7 +5427,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
   const backdrop = h("div", { class: "mod-manager-backdrop", onclick: (e) => { if (e.target === backdrop) close(); } }, rail, panel);
   $("#main").inert = true;
   $("#stage").append(backdrop);
-  modManagerOpen = { owner, backdrop, focus, render, onClose, picking: null };
+  modManagerOpen = { owner, backdrop, focus, render, onClose, picking: null, filter: "all" };
   render();
   rail.focus({ preventScroll: true });
   // A mod that won't start with the others: the list opens on it.
@@ -6613,6 +6673,8 @@ function browserPanel(params, host) {
   const loader = params.get("loader") || "";
   const noun = runsPlugins(loader) ? "plugin" : kind;
   const forPlayers = params.get("side") === "client";  // the Friends page: mods for players' computers
+  // One mod list: every mod in one search, each saying where it goes (Server, Players, Both).
+  const anySide = kind === "mod" && !forPlayers;
   const base = target === "setup" ? "/api/hub/browse" : `/api/servers/${encodeURIComponent(target)}/browse`;
   const st = { q: "", source: "modrinth", sort: "relevance", category: "", env: "", version: params.get("version") || "",
     selected: new Map(), active: null, early: false, hidden: 0, earlyHidden: 0, addedHidden: 0 };
@@ -6639,13 +6701,14 @@ function browserPanel(params, host) {
   const source = h("select", { "aria-label": "Source" }, h("option", { value: "modrinth" }, "Modrinth"),
     (kind === "mod" || kind === "modpack") && noun !== "plugin" && !forPlayers ? h("option", { value: "curseforge" }, "CurseForge") : null,
     kind === "mod" && noun === "plugin" && !forPlayers ? h("option", { value: "hangar" }, "Hangar (PaperMC)") : null);
-  // Modrinth's environment tags: where each mod runs. Server pages list server-side and both,
-  // players' pages client-side and both; this narrows it to one of the two.
+  // Modrinth's environment tags: where each mod runs (every mod, or one side's).
   const envSel = kind === "mod" && noun !== "plugin" ? h("select", { "aria-label": "Runs on", title: "Where the mods run (Modrinth's environment tags)" },
     forPlayers ? [["", "Client-side and both"], ["only", "Client-side only"], ["both", "Both (client and server)"]].map(([v, l]) => h("option", { value: v }, l))
-      : [["", "Server-side and both"], ["only", "Server-side only"], ["both", "Both (server and client)"]].map(([v, l]) => h("option", { value: v }, l))) : null;
-  const envTag = (m) => m.environment ? h("span", { class: "tag env-" + m.environment },
-    { server: "server-side", client: "client-side", both: "server + client" }[m.environment]) : null;
+      : [["", "All sides"], ["server", "Server only"], ["players", "Players only"], ["both", "Both"]].map(([v, l]) => h("option", { value: v }, l))) : null;
+  // Where it will go once added; CurseForge doesn't say (a guess: Both).
+  const envTag = (m) => kind !== "mod" || noun === "plugin" ? null
+    : m.environment ? sideTag({ server: "server", client: "players", both: "both" }[m.environment] || "both")
+      : m.source === "curseforge" ? sideTag("both", { guessed: true }) : null;
   let cfKey = null;  // whether a CurseForge API key is set (asked once)
   const category = h("select", { "aria-label": "Category" }, h("option", { value: "" }, "All categories"));
   const version = h("input", { value: st.version, placeholder: "Any version", "aria-label": "Minecraft version", class: "narrow" });
@@ -6654,7 +6717,7 @@ function browserPanel(params, host) {
   const fmtNum = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
   // What a ticked mod brings along (the page adds those too).
   const needs = async (m) => {
-    if (m.source !== "modrinth" || m.deps || forPlayers) return;
+    if (m.source !== "modrinth" || m.deps || forPlayers || m.environment === "client") return;
     const reqBase = target === "setup" ? "/api/hub/mods/requires" : `/api/servers/${encodeURIComponent(target)}/mods/requires`;
     const p = new URLSearchParams({ id: m.id });
     if (m.channel && m.channel !== "release") p.set("channel", m.channel);
@@ -6705,6 +6768,7 @@ function browserPanel(params, host) {
     if (st.category) p.set("category", st.category);
     if (st.early) p.set("early", "1");
     if (forPlayers) p.set("side", "client");
+    else if (anySide && noun !== "plugin") p.set("side", "any");
     if (st.env && st.source === "modrinth") p.set("env", st.env);
     p.set("version", st.version);
     if (loader) p.set("loader", loader);
@@ -6873,6 +6937,7 @@ function browserPanel(params, host) {
     if (!r) return;
     r = await addManyEarly(target, mods, r);
     toast(`Added ${r.added.length} mod(s)` + (r.skipped.length ? `; skipped ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""), r.skipped.length > 0);
+    if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
     const ticked = [...st.selected.entries()];
     st.selected.clear(); updateFooter();
@@ -7047,10 +7112,8 @@ const HELP = [
       h("strong", {}, "Open a port on my router"), " says the risks first, then picks the port to forward. Either way the whitelist is on, and turning it off asks every time."),
     h("p", {}, "Links are shared, so anyone with one can use it: each stops working by itself after the time you pick (3 days unless you change it, a week at most), and ",
       h("strong", {}, "Stop these links"), " or ", h("strong", {}, "New links"), " stops it sooner. Friends who already set up keep playing; they need a new link to update."),
-    h("p", {}, "Mods you pick under ", h("strong", {}, "Mods for players"), " that run on both sides (client and server) are added to the server's own mods too, with the mods they need, and a message says so; ",
-      "removing one from the players' list asks whether to remove it from the server as well (and then about the mods it needed there that friends have too). Mods that only run on players' computers stay with the players. " +
-      "The other way round, a mod added to the server with the mod browser that runs on both sides goes in your friends' mods too, with the mods it needs, and removing it from the server asks about friends. " +
-      "The mod browser leaves out mods already on the server or in your friends' mods."),
+    h("p", {}, "Friends' mods are on the Mods page, in one list with the server's: each mod says where it goes (",
+      h("strong", {}, "Server"), ", ", h("strong", {}, "Players"), " or ", h("strong", {}, "Both"), "), and one click changes it. Mods that only run on players' computers go to Players by themselves. The mod browser leaves out mods already on the list."),
     h("p", {}, "With Geyser enabled, Post to Discord also offers Bedrock internet and local links with the server address, port and joining instructions."),
     h("p", {}, "Friends outside your home also need the router set up (below).")]],
   ["router", "Router setup (port forwarding)", () => [routerHelp()]],
@@ -7061,7 +7124,7 @@ const HELP = [
     screenshot("update-readiness", "Show why: each mod in green (ready), yellow (only a beta build) or red (not yet)."),
     h("p", {}, "Before installing, use ", h("strong", {}, "🧪 Test these mods"), " to check that a set of mods works together."),
     h("p", {}, "Craft Conductor also looks inside the mod files after every change, the way the mod loader does before Minecraft starts, on the server and on players' computers. " +
-      "A mod that wouldn't start makes ", h("strong", {}, "Manage Mods"), " (or ", h("strong", {}, "Manage Friends Mods"), ") glow: its row says what's wrong and offers a version that works. ",
+      "A mod that wouldn't start makes ", h("strong", {}, "Manage Mods"), " glow: its row says what's wrong and offers a version that works. ",
       h("strong", {}, "Change version"), " on any mod lists its builds (release ones always, beta and alpha ones when you ask) and holds it at the one you pick; updates then leave it there. " +
       "Until the mods check out, a new server isn't created, an update isn't installed and friends' invites wait."),
     screenshot("mod-versions", "A players' mod that wouldn't start: the version that works, and Change version."),
@@ -7070,7 +7133,8 @@ const HELP = [
     h("p", {}, h("strong", {}, "Make a modpack…"), " on the Mods page turns the server's mods into a file players open in their launcher: a Modrinth .mrpack or a CurseForge .zip. " +
       "It only links to the mod sites (no mod files, no config files), and names each mod it can't include, with why."),
     h("p", {}, "Mods that only run on players' computers stay off the server when Craft Conductor can tell (Modrinth says so, or another mod's file needs them only there), and go in your friends' download. " +
-      "One that stops the server anyway can be moved there: ", h("strong", {}, "Move … to players' mods"), " on the Dashboard, or in ", h("strong", {}, "Manage Mods"), "."),
+      "One that stops the server anyway moves to ", h("strong", {}, "Players"), " by itself, and the Dashboard says so. In ", h("strong", {}, "Manage Mods"),
+      ", each mod's tag (", h("strong", {}, "Server"), ", ", h("strong", {}, "Players"), ", ", h("strong", {}, "Both"), ") changes where it goes."),
     h("p", {}, "Some CurseForge authors don't let other apps download their mods. A panel then slides open on the right with a ", h("strong", {}, "Download ↗"),
       " link for each: download the files from CurseForge and drag them onto ", h("strong", {}, "Drag mods that were downloaded here"),
       " at the bottom. Each file is checked against CurseForge's checksum. A new server's setup waits for them and carries on by itself."),
@@ -9936,7 +10000,16 @@ function setupAlsoForFriends(key) {
 // Mods from the mod browser's "Add selected": each checked (as it always is), then into friends'
 // mods too when it runs on both sides.
 function setupAddFromBrowser(mods) {
-  return Promise.all(mods.map(async (m) => {
+  const st = setupState;
+  const players = mods.filter((m) => m.environment === "client" && m.source === "modrinth" && st.loader && !runsPlugins(st.loader));
+  for (const m of players) {
+    const key = m.slug || m.id;
+    st.clientMods.set(key, m.name);
+    st.clientMeta.set(key, { channel: m.channel, environment: "client" });
+    st.friends = true;
+  }
+  if (players.length) { toast(`${listNames(players.map((m) => m.name))}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`); setupChanged(); }
+  return Promise.all(mods.filter((m) => !players.includes(m)).map(async (m) => {
     const key = setupModKey(m);
     await setupAddMod(key, m.name, m.channel);
     setupAlsoForFriends(key);
@@ -10236,8 +10309,8 @@ function setupServerModItems() {
         versions: onServer && m.project_id ? setupVersions(`pack:${m.path}`, `${m.source}:${m.project_id}`, m.source) : null,
         held: m.project_id ? setupHeld(`${m.source}:${m.project_id}`) : null,
         problems: m.project_id ? problemsFor(st.fileCheck && st.fileCheck.result, `${m.source}:${m.project_id}`, "server") : [],
-        excludedFromCount: !onServer,
-        tags: [...(onServer ? [] : ["client only", "not installed on server"]), ...(m.manual ? ["manual download"] : [])],
+        excludedFromCount: !onServer, side: { value: onServer ? "both" : "players", guessed: onServer && m.source === "curseforge" },
+        tags: [...(m.manual ? ["manual download"] : [])],
         detail: onServer ? "" : m.side_from === "modrinth"
           ? "The pack has no server pack, and Modrinth says this mod only runs on players' computers, so it goes in your friends' download instead of on the server."
           : m.for_friends
@@ -10251,7 +10324,7 @@ function setupServerModItems() {
     }
   }
   for (const m of st.localMods) items.push({
-    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"],
+    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"], side: { value: "server" },
     remove: async () => { st.localMods = st.localMods.filter((x) => x !== m); return true; },
   });
   for (const [key, m] of st.mods) {
@@ -10262,6 +10335,7 @@ function setupServerModItems() {
       dependency: !m.explicit, neededBy: needers.join(", "), origin: m.explicit ? "selected by you" : "",
       warning: m.bad && !(m.explicit && m.conflict) ? m.bad : "",
       tags: [m.datapack ? "datapack" : null, m.from ? `from ${m.from.site}` : null].filter(Boolean),
+      side: m.datapack ? null : { value: m.environment === "server" ? "server" : "both", guessed: !m.environment && key.startsWith("curseforge:") },
       versions: m.datapack ? null : setupVersions(key, m.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
       held: setupHeld(m.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, m.projectKey, "server"),
       detail: m.datapack ? "Its datapack build, in the world's datapacks folder: the world is made with it."
@@ -10274,6 +10348,12 @@ function setupServerModItems() {
   }
   return items;
 }
+// One mod list: the server's mods and the ones only players get, each with where it goes.
+function setupAllModItems() {
+  const st = setupState;
+  if (!st.loader || runsPlugins(st.loader)) return setupServerModItems().map((m) => ({ ...m, side: null }));  // (plugins: the server only)
+  return [...setupServerModItems(), ...setupFriendModItems().filter((m) => !st.mods.has(m.key))];
+}
 function setupFriendModItems() {
   const st = setupState;
   const items = [];
@@ -10282,7 +10362,7 @@ function setupFriendModItems() {
     items.push({
       key, name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth", channel: meta.channel || "release",
       minecraft: setupModVersion(), loader: st.loader,
-      origin: meta.fromPack ? `${meta.fromPack} modpack` : "selected by you", tags: [st.mods.has(key) ? "also on the server" : "players only"],
+      origin: meta.fromPack ? `${meta.fromPack} modpack` : "selected by you", side: { value: st.mods.has(key) ? "both" : "players" },
       warning: meta.bad || "",
       versions: setupVersions(key, meta.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
       held: setupHeld(meta.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, meta.projectKey, "client"),
@@ -10295,11 +10375,11 @@ function setupFriendModItems() {
     });
   }
   for (const m of st.clientLocal) items.push({
-    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"],
+    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"], side: { value: "players" },
     remove: async () => { st.clientLocal = st.clientLocal.filter((x) => x !== m); return true; },
   });
   for (const [key, c] of setupCompanions()) items.push({
-    key: `dependency:${key}`, name: c.name, source: "modrinth", dependency: true, neededBy: c.needed_by,
+    key: `dependency:${key}`, name: c.name, source: "modrinth", dependency: true, neededBy: c.needed_by, side: { value: "players" },
     channel: c.channel || "release", minecraft: setupModVersion(), loader: st.loader,
     versions: c.id ? setupVersions(`dependency:${key}`, `modrinth:${c.id}`, "modrinth") : null,
     held: c.id ? setupHeld(`modrinth:${c.id}`) : null,
@@ -10470,7 +10550,8 @@ function setupServerAttention() {
   const st = setupState;
   const bad = [...st.mods.values()].filter((m) => m.bad).length, hand = setupHandMissing().length;
   return [bad ? `${bad} mod(s) can't be used as they are` : "", hand ? `${hand} mod(s) must be downloaded from CurseForge` : "",
-    fileCheckBad(st.fileCheck, "server") ? "the server wouldn't start with these mods" : ""].filter(Boolean).join("; ");
+    fileCheckBad(st.fileCheck, "server") ? "the server wouldn't start with these mods" : "",
+    setupFriendsAttention()].filter(Boolean).join("; ");  // (one mod list: the players' mods are in it too)
 }
 function setupFriendsAttention() {
   const st = setupState;
@@ -10603,11 +10684,10 @@ function setupCheckShown() {
     st.rerender();
   } else if (st.renderCreate) st.renderCreate();
   if (st.onChange) st.onChange();
-  refreshModManager("setup-friend-mods");
+  refreshModManager("setup-server-mods");
 }
-function setupAttention({ changed = false, afterServer = false } = {}) {
-  const which = changed && setupServerAttention() ? "setup-manage-mods"
-    : (changed || afterServer) && setupFriendsAttention() ? "setup-manage-friends" : null;
+function setupAttention({ changed = false } = {}) {
+  const which = changed && setupServerAttention() ? "setup-manage-mods" : null;
   if (!which) return;
   requestAnimationFrame(() => {
     const b = document.getElementById(which);
@@ -10870,16 +10950,16 @@ views.setup = () => {
           ? `Everything this setup will add, including ${st.modpack.name}. Dependencies are marked separately.`
           : "Everything this setup will add. Dependencies are marked separately.",
         owner: "setup-server-mods",
-        getItems: setupServerModItems,
+        getItems: setupAllModItems,
         getHeader: () => [
           (st.modChanges || []).length ? h("details", { class: "notice mb", "aria-label": "What changed" },
             h("summary", {}, h("strong", {}, `What changed for ${setupLoaderLabel()} ${setupModVersion()}`.trim() + ` (${st.modChanges.length})`)),
             h("ul", { class: "small mt-s" }, st.modChanges.map((x) => h("li", {}, x)))) : null,
           st.modpack && st.modpack.error ? h("div", { class: "notice warn mb" }, `Couldn't read the modpack's mod list: ${st.modpack.error}`) : null,
           fileCheckNotice(st.fileCheck, "server", "The server wouldn't start with these mods:"),
+          st.fileCheck && st.fileCheck.result && fileCheckBad(st.fileCheck, "client") ? fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
           handSection()],
         onChange: () => { renderSelected(); renderPackSummary(); },
-        onClose: () => setupAttention({ afterServer: true }),  // (then the players' mods, if they need you)
       });
       // A file dropped beside the list mustn't make the browser open it instead of this page.
       const backdrop = modManagerOpen && modManagerOpen.backdrop;
@@ -10888,7 +10968,7 @@ views.setup = () => {
     const renderSelected = () => {
       setupHandCheck();
       if (isOwner() && !polling(setupHandLook)) every(5000, setupHandLook);  // (nothing to do until some are missing)
-      const items = setupServerModItems();
+      const items = setupAllModItems();
       fill(selected, items.length || st.modpack
         ? modSummary(items, { noun: runsPlugins(st.loader) ? "plugins" : "mods",
             manage: runsPlugins(st.loader) ? "Manage Plugins" : "Manage Mods", open: openSetupMods, alert: setupServerAttention(), id: "setup-manage-mods" })
@@ -11055,7 +11135,7 @@ views.setup = () => {
         c && c.running ? h("p", { class: "small row", role: "status" }, h("span", { class: "spinner" }), t("Checking that the mods start together…")) : null,
         c && c.result && c.result.pack_only ? h("p", { class: "small muted" }, t("The modpack's own mods aren't checked: its maker did that.")) : null,
         bad ? h("p", { class: "small bad-text", role: "alert" }, "These mods wouldn't start together. Fix them in ",
-          fileCheckBad(c, "server") ? "Manage Mods" : "Manage Friends Mods", " (it glows), then create the server.") : null,
+          "Manage Mods", " (it glows), then create the server.") : null,
         h("button", { type: "submit", class: "btn primary big cta", disabled: !!(c && c.running) || bad || !!st.creating }, "Create my server"));
     };
     // Once: a double-click (or Enter pressed twice) while the server is being made sends nothing more.
@@ -11162,33 +11242,6 @@ views.setup = () => {
     // players' mods (client-side ones only); the server's mods and what they need on players'
     // computers come along by themselves.
     const friendsCard = () => {
-      const moddable = hasMods && !plugins;
-      const friendPicker = h("input", { type: "file", multiple: true, accept: ".jar", class: "hidden" });
-      friendPicker.addEventListener("change", async () => {
-        for (const f of [...friendPicker.files]) {
-          const r = await api(`/api/hub/stage?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
-            .catch((e) => { toast(`${f.name}: ${e.message}`, true); return null; });
-          if (r) st.clientLocal.push({ id: r.id, name: f.name });
-        }
-        friendPicker.value = "";
-        st.friends = true;
-        renderForm();
-      });
-      const openFriendMods = () => openModManager({
-        title: "Manage Friends Mods",
-        description: "Extra mods for your friends' Minecraft. Required client-side dependencies are added automatically.",
-        owner: "setup-friend-mods",
-        getItems: setupFriendModItems,
-        getHeader: () => fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:"),
-        onChange: () => renderForm(),
-      });
-      const friendItems = setupFriendModItems();
-      const list = friendItems.length
-        ? modSummary(friendItems, { noun: "Friends Mods", manage: "Manage Friends Mods", open: openFriendMods,
-          alert: setupFriendsAttention(), id: "setup-manage-friends" })
-        : h("div", {},
-          h("p", { class: "empty" }, "No extra mods for players yet. Friends get the server's mods either way."),
-          manageButton("Manage Friends Mods", openFriendMods, { id: "setup-manage-friends" }));
       // How friends outside your home join (reach.py): playit.gg is pre-selected. A server they can
       // reach from the internet starts with its whitelist on (shown ticked in Advanced settings too).
       const pickReach = (w) => {
@@ -11228,18 +11281,6 @@ views.setup = () => {
             ", as chosen when the server was made. You can change it on the server's Friends page.")] : null;
       return { outside, card: card("Friends",
         outside,
-        moddable ? h("h3", { class: "mt" }, "Your friends' mods", infoTip("Friends get a download that sets up their Minecraft with this server's version and mods, and adds the server to their list. " +
-          "Add mods for their Minecraft here (a minimap, JEI, …); they also get the server's mods that players need.")) : null,
-        moddable ? h("div", { class: "source-buttons mt-s" },
-          h("button", { type: "button", class: "btn", onclick: () => {
-            if (!st.friends) { st.friends = true; setupAnnounceCompanions(); renderForm(); }
-            openBrowser({ type: "mod", target: "setup", side: "client", loader: st.loader, version: setupModVersion() });
-          } }, ccText("🔎 Set up now", "search", { head: true }), h("span", { class: "small muted" }, "Pick mods for your friends' Minecraft (a minimap, JEI, …)")),
-          h("button", { type: "button", class: "btn", onclick: () => friendPicker.click() }, ccText("📁 Local files", "folder", { head: true }),
-            h("span", { class: "small muted" }, ".jar files on this computer, for players")),
-          friendPicker) : null,
-        moddable && st.friends ? list : null,
-        !moddable ? h("p", { class: "muted small" }, plugins ? "Plugins run on the server only: friends join with plain Minecraft." : "Friends join with plain Minecraft.") : null,
         h("p", { class: "muted small" }, "You get a link to share on the server's Friends page. You can change all this later there.")) };
     };
 

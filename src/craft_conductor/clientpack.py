@@ -157,7 +157,7 @@ class PackBuilder:
             raise ModError("the server isn't installed yet")
         key = (lk.updated_at, lk.minecraft, tuple(cfg.client.mods), cfg.client.memory_gb, address,
                cfg.server.dir, tuple((p.name, p.stat().st_mtime) for p in local_jars(cfg)), tuple(sorted(cfg.pins.items())),
-               cfg.modpack)
+               cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only))
         cached = self._cache.get(address)
         if cached and cached[0] == key and time.monotonic() - cached[1] < CACHE_SECONDS:
             return cached[2]
@@ -236,16 +236,31 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             sides = {pid: p.get("client_side", "unknown") for pid, p in modrinth.projects(ids).items()}
         except Exception as e:  # can't tell: include them all (a spare server mod is harmless)
             log.warning("couldn't look up which mods players need (%s); including all of them", e)
+    # CurseForge doesn't say: the same mod on Modrinth does (sides.py); one Modrinth doesn't know is
+    # included, marked "guessed" for the Mods page.
+    curse = [x for x in server_mods if x.source == "curseforge"]
+    matched = {}
+    if curse:
+        from . import sides as sidesmod
+        try:
+            matched = sidesmod.on_modrinth(modrinth, curse)
+        except Exception as e:
+            log.info("couldn't match CurseForge mods on Modrinth (%s)", e)
+    skip = set(cfg.client.skip)  # (set to Server on the Mods page)
     left_out = []  # (unless a player's mod needs one after all: see _check_players)
     for x in server_mods:
-        if x.source == "modrinth" and sides.get(x.project_id) == "unsupported":
+        if x.key in skip or (x.source == "modrinth" and sides.get(x.project_id) == "unsupported") or (
+                x.key in matched and matched[x.key].client_side == "unsupported"):
             left_out.append(x)
             continue
         included.add(x.key)
         if x.manual or not allowed_url(x.url):
             manual.append({"name": x.name, "filename": x.filename, "url": x.manual_url or x.url, "sha1": x.sha1})
         else:
-            mods.append(_entry(x, "both", _here(m, x)))
+            entry = _entry(x, "both", _here(m, x))
+            if x.source == "curseforge" and x.key not in matched:
+                entry["guessed"] = True  # (no one says whether players need it: included to be safe)
+            mods.append(entry)
 
     # Mods the server's mods need on players' computers only, that the mod files said (sides.py).
     for_players = m.lock.players if players is None else players

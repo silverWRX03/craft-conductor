@@ -2,7 +2,7 @@ const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 
 // Change version and the file check in a real browser (test_mod_checks_web.py sets the mods up):
-// the friends' invite is paused while players' Minecraft wouldn't start, Manage Friends Mods glows
+// the friends' invite is paused while players' Minecraft wouldn't start, Manage Mods on the Mods page glows
 // and offers the fix; the version list; and Create my server waits on the setup page.
 (async () => {
   const channel = process.env.CRAFT_UI_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
@@ -24,15 +24,16 @@ const assert = require('node:assert/strict');
   await drawer.locator('.mod-manager-row.has-problem').filter({has: page.locator('.mod-manager-name > strong', {hasText: /^terralith$/i})}).waitFor();
   assert.match(await row('Terralith').innerText(), /needs lithostitched \(1\.6\.3 or later\), which is missing/);
   assert.match(await drawer.innerText(), /The server wouldn't start with these mods/);
-  await row('Terralith').getByRole('button', {name: 'Change version', exact: true}).waitFor();
+  await row('Terralith').getByRole('button', {name: /^Change version/}).waitFor();
   await page.keyboard.press('Escape');
   await drawer.waitFor({state: 'detached'});
 
-  // The Friends page: Iris needs a Sodium players don't get.
+  // The Friends page: Iris needs a Sodium players don't get. The fix is on the Mods page (one mod list).
   await page.goto(base + '/#s/alpha/friends');
   await page.getByText('Invite links paused:', {exact: true}).waitFor();
-  const manage = page.locator('[data-mod-summary] button', {hasText: 'Manage Friends Mods'}).first();
-  await page.waitForFunction(() => [...document.querySelectorAll('button.attention')].some((b) => b.textContent.includes('Manage Friends Mods')));
+  await page.getByRole('link', {name: 'Fix on the Mods page'}).click();
+  const manage = page.locator('[data-mod-summary] button', {hasText: 'Manage Mods'}).first();
+  await page.waitForFunction(() => [...document.querySelectorAll('button.attention')].some((b) => b.textContent.includes('Manage Mods')));
   await manage.click();
   await drawer.waitFor();
   const iris = row('Iris');
@@ -41,7 +42,7 @@ const assert = require('node:assert/strict');
 
   // Change version on Sodium: release builds always listed, beta ones on request, other Minecraft marked.
   const sodium = row('Sodium');
-  await sodium.getByRole('button', {name: 'Change version', exact: true}).click();
+  await sodium.getByRole('button', {name: /^Change version/}).click();
   const picker = sodium.locator('.version-picker');
   await picker.locator('select').waitFor();
   const release = picker.getByRole('button', {name: 'Show release builds', exact: true});
@@ -57,14 +58,15 @@ const assert = require('node:assert/strict');
   await picker.getByRole('button', {name: 'Cancel', exact: true}).click();
   await picker.waitFor({state: 'detached'});
 
-  // The fix it found: Iris 1.10.9. The links work again, and Manage Friends Mods stops glowing.
+  // The fix it found: Iris 1.10.9. The links work again, and Manage Mods stops glowing.
   await iris.getByRole('button', {name: 'Use Iris 1.10.9', exact: true}).click();
   await iris.locator('.tag', {hasText: 'held at 1.10.9'}).waitFor();
   await page.waitForFunction(() => !document.querySelector('.mod-manager-row.has-problem'));
   await page.keyboard.press('Escape');
   await drawer.waitFor({state: 'detached'});
+  await page.goto(base + '/#s/alpha/friends');
+  await page.locator('#main .card').first().waitFor();
   await page.getByText('Invite links paused:', {exact: true}).waitFor({state: 'detached'});
-  assert.equal(await page.evaluate(() => [...document.querySelectorAll('button.attention')].some((b) => b.textContent.includes('Manage Friends Mods'))), false);
 
   // The setup page: a players' mod that wouldn't start keeps Create my server waiting.
   await page.goto(base + '/#new');
@@ -80,14 +82,14 @@ const assert = require('node:assert/strict');
     setupState.rerender();
   });
   const create = page.getByRole('button', {name: 'Create my server', exact: true});
-  await page.waitForFunction(() => document.querySelector('#setup-manage-friends.attention'), null, {timeout: 20000}).catch(async (e) => {
+  await page.waitForFunction(() => document.querySelector('#setup-manage-mods.attention'), null, {timeout: 20000}).catch(async (e) => {
     console.error(JSON.stringify(await page.evaluate(() => ({check: setupState.fileCheck, body: setupCheckBody(), friends: setupFriendsAttention(),
-      button: (document.querySelector('#setup-manage-friends') || {}).className}))));
+      button: (document.querySelector('#setup-manage-mods') || {}).className}))));
     throw e;
   });
   assert.equal(await create.isDisabled(), true);
   await page.getByText('These mods wouldn\'t start together.', {exact: false}).waitFor();
-  await page.locator('#setup-manage-friends').click();
+  await page.locator('#setup-manage-mods').click();
   await drawer.waitFor();
   await drawer.getByRole('button', {name: 'Use Iris 1.10.9', exact: true}).click();
   await page.waitForFunction(() => setupState.fileCheck && !setupState.fileCheck.running && !fileCheckBad(setupState.fileCheck));

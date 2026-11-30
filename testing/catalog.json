@@ -9814,5 +9814,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1128,
+    "section": "Feature: One mod list (Server / Players / Both)",
+    "step": "On a server's Mods page, Manage Mods lists the server's mods and friends' mods together, each tagged Server, Players or Both; the filter shows one side. Add a minimap (Xaero's Minimap) with Download mods: it's tagged Players. Set a Both mod to Server, then open the Friends page: What friends get counts one fewer, and a friend's new download leaves it out. Set it back to Both.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1129,
+    "section": "Feature: One mod list (Server / Players / Both)",
+    "step": "Add a mod that only runs on players' computers but which the mod sites don't mark (e.g. a client-only CurseForge mod) and start the server: it stops, the Dashboard says the mod moved to Players, and Manage Mods shows Moved to Players on its row (Got it hides it). Start again: the server runs, and friends still get the mod.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

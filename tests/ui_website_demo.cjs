@@ -82,7 +82,7 @@ async function open(browser, scenario, problems, label, viewport = { width: 1440
       await until(async () => /sample catalog/i.test(await text(f, 'body')), 'the demo says the catalog is a sample');
       await f.getByRole('checkbox', { name: 'Select Lithium' }).check();
       await f.getByRole('button', { name: 'Add selected mods' }).click();
-      await until(async () => /1 mods added/.test(await text(f)), 'Lithium on the setup page');
+      await until(async () => /1 mods\b/.test(await text(f)), 'Lithium on the setup page');
       assert.deepEqual(await f.evaluate(() => [...setupState.mods.keys()]), ['lithium']);
       await f.getByRole('checkbox', { name: /EULA/ }).check();
       await shot(page, `${name}-new-server-form`);

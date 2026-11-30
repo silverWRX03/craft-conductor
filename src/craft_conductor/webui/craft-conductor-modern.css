@@ -24,6 +24,7 @@
   --metric-bar:#74DBEE; --metric-text:#E6ECEF; --metric-muted:#C2CDD2;
   --info:#5CE7F7; --info-fg:#79F1FF; --danger:#FFB0B8; --warn:#FFD06B;
   --ok-fg:#A8F5C2; --ok-strong:#A8F5C2; --ok-bg:#123421; --ok-dot:#4ADE80; --ok-border:#3D8F63;
+  --players-fg:#E6D6FF; --players-bg:#2C2144; --players-dot:#C4A5FF;
   --warn-fg:#FFE2A8; --warn-strong:#FFE2A8; --warn-bg:#3E2D0F; --warn-border:#8C7330; --warn-soft:#FFD06B55;
   --bad-fg:#FFDAD8; --bad-strong:#FFDAD8; --bad-bg:#4F1B1D; --bad-border:#CC8690;
   --console-bg:#080B0E; --console-fg:#E3ECF2; --console-border:#080B0E; --field-bg:#1F2731; --field-border:#7E8E9E;
@@ -44,6 +45,7 @@
   --metric-bar:#004D5D; --metric-text:#10181C; --metric-muted:#323F46;
   --info:#005364; --info-fg:#005364; --danger:#7F1228; --warn:#5E3A00;
   --ok-fg:#093317; --ok-strong:#093317; --ok-bg:#D1F2DC; --ok-dot:#15803D; --ok-border:#5E9C76;
+  --players-fg:#2B1254; --players-bg:#EAE1FA; --players-dot:#5B34A3;
   --warn-fg:#3B2200; --warn-strong:#3B2200; --warn-bg:#FDE5B4; --warn-border:#B08A3E; --warn-soft:#5E3A0044;
   --bad-fg:#540B0E; --bad-strong:#540B0E; --bad-bg:#FDE0DD; --bad-border:#B85A6A;
   --console-bg:#0D1317; --console-fg:#E3ECF2; --console-border:#0D1317; --field-bg:#E8F0F4; --field-border:#5E7280;
@@ -65,6 +67,7 @@
     --metric-bar:#004D5D; --metric-text:#10181C; --metric-muted:#323F46;
     --info:#005364; --info-fg:#005364; --danger:#7F1228; --warn:#5E3A00;
     --ok-fg:#093317; --ok-strong:#093317; --ok-bg:#D1F2DC; --ok-dot:#15803D; --ok-border:#5E9C76;
+    --players-fg:#2B1254; --players-bg:#EAE1FA; --players-dot:#5B34A3;
     --warn-fg:#3B2200; --warn-strong:#3B2200; --warn-bg:#FDE5B4; --warn-border:#B08A3E; --warn-soft:#5E3A0044;
     --bad-fg:#540B0E; --bad-strong:#540B0E; --bad-bg:#FDE0DD; --bad-border:#B85A6A;
     --console-bg:#0D1317; --console-fg:#E3ECF2; --console-border:#0D1317; --field-bg:#E8F0F4; --field-border:#5E7280;
@@ -161,7 +164,7 @@
 :root[data-style="modern"] .tag.ok,
 :root[data-style="modern"] .tag.env-both { background:var(--ok-bg); color:var(--ok-fg); border-color:transparent; }
 :root[data-style="modern"] .tag.warn,
-:root[data-style="modern"] .tag.env-client { background:var(--warn-bg); color:var(--warn-fg); border-color:transparent; }
+:root[data-style="modern"] .tag.env-client { background:var(--players-bg); color:var(--players-fg); border-color:transparent; }
 :root[data-style="modern"] .tag.bad { background:var(--bad-bg); color:var(--bad-fg); border-color:transparent; }
 :root[data-style="modern"] .tag.env-server { background:var(--selected-bg); color:var(--selected-fg); border-color:transparent; }
 :root[data-style="modern"] .guide-steps li.done .guide-tick { color:var(--on-accent); }
@@ -446,3 +449,14 @@
 :root[data-style="modern"] .sched-well { background:var(--bg); }
 :root[data-style="modern"] .sched-bar { border-radius:7px; }
 :root[data-style="modern"] .keep-on, :root[data-style="modern"] .day-sheet { border-radius:17px; }
+
+/* One mod list: the side tags, their menu and the filter */
+:root[data-style="modern"] .side-server { --side-fg:var(--selected-fg); --side-bg:var(--selected-bg); --side-dot:var(--accent); }
+:root[data-style="modern"] .side-players { --side-dot:var(--players-dot); }
+:root[data-style="modern"] .side-tag { min-height:34px; border-radius:10px; }
+:root[data-style="modern"] .side-menu { border-radius:14px; box-shadow:var(--shadow-pop); }
+:root[data-style="modern"] .side-item { border-radius:10px; }
+:root[data-style="modern"] .side-filter { border-radius:14px; }
+:root[data-style="modern"] .side-pill { border-radius:10px; min-height:44px; }
+:root[data-style="modern"] .side-pill[aria-pressed="true"] { background:var(--selected-bg); color:var(--selected-fg); }
+:root[data-style="modern"] .side-note { border-radius:10px; border-left-width:3.5px; }

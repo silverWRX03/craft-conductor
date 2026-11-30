@@ -224,6 +224,7 @@ class Daemon:
         self.meter = None        # recent TPS samples (perf.Meter), made when first asked for
         self.crashed_at = None   # when the server last stopped unexpectedly
         self.problem: dict | None = None  # what went wrong last (explain.py), until it starts fine
+        self.moved_to_players: dict[str, str] = {}  # mods moved to Players by themselves (key -> name), until Got it
         self.tunnel_status = None  # the last playit.gg tunnel check (tunnel.check)
         self.started_at: float | None = None
         self.last_check: dict | None = None
@@ -370,6 +371,30 @@ class Daemon:
             self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=time.time() - 900, kind=kind)
         except Exception:
             log.exception("couldn't work out what went wrong")
+            return
+        self._players_only_fix()
+
+    def _players_only_fix(self) -> None:
+        """A mod that stopped the server because only players' computers can run it moves to Players by
+        itself (one mod list: the side was a guess, or the mod site was wrong). The Dashboard says so;
+        the next start runs without it."""
+        p = self.problem
+        action = next((a for a in (p or {}).get("actions") or [] if a.get("kind") == "players-only"), None)
+        if not p or p.get("cause") != "players-only" or action is None:
+            return
+        mf = next((m for m in self.m.lock.mods if m.filename == action.get("filename")), None)
+        if mf is None:
+            return
+        try:
+            from .sides import set_side
+            set_side(self.m, mf.key, "players", mf.name)
+        except Exception:
+            log.exception("couldn't move %s to players' mods", mf.name)
+            return
+        self.moved_to_players[mf.key] = mf.name  # (Manage Mods says so on its row, until Got it)
+        self.problem = {**p, "actions": [a for a in p["actions"] if a is not action],
+                        "fixed": f"Moved {mf.name} to Players: it stopped the server. Start again to play without it."}
+        self.m.notifier.send(f"{mf.name} stopped the server: moved to Players (friends' download). Start again.")
 
     def stop_server(self) -> str:
         self.want_running = False

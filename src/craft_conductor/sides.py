@@ -203,3 +203,52 @@ def trim(m, plan) -> None:
     plan.dropped += [Blocker(k, by_key[k].name, why, False, by_key[k].dependency_of, client_only=True,
                              config=by_key[k].listed_as or (k if by_key[k].dependency_of is None else None))
                      for k, why in away.items()]
+
+
+# ------------------------------------------------------------- a mod's side, set by hand
+SIDES = ("server", "both", "players")
+
+
+def _slug(m, pid: str) -> set[str]:
+    """A Modrinth mod's slug (craft-conductor.toml and friends' extras can name a mod by it)."""
+    modrinth = m.providers.get("modrinth")
+    try:
+        return {modrinth.project(pid).slug} if modrinth is not None else set()
+    except Exception:
+        return set()
+
+
+def set_side(m, key: str, side: str, name: str = "") -> str:
+    """Put a server mod on one side (the Mods page's Server / Both / Players, or a fix after it stopped
+    the server): ``players`` takes it off the server and keeps it in friends' download (client.only,
+    and client.mods so the download has it), ``server`` keeps it off friends' download (client.skip),
+    ``both`` undoes either. Returns what happens, in plain words."""
+    import json
+    from . import config as configmod
+    if side not in SIDES:
+        raise ValueError(f"unknown side: {side}")
+    cfg, lk = m.config, m.lock
+    name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key) or key
+    only = [k for k in cfg.client.only if k != key] + ([key] if side == "players" else [])
+    skip = [k for k in cfg.client.skip if k != key] + ([key] if side == "server" else [])
+    if only != cfg.client.only:
+        configmod.set_value(cfg.path, "client", "only", json.dumps(only))
+    if skip != cfg.client.skip:
+        configmod.set_value(cfg.path, "client", "skip", json.dumps(skip))
+    if side == "server":  # (not in friends' download as one of their extras either)
+        source, pid = key.split(":", 1)
+        names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
+        if names & set(cfg.client.mods):
+            configmod.set_value(cfg.path, "client", "mods", json.dumps([x for x in cfg.client.mods if x not in names]))
+    if side == "players":
+        source, pid = key.split(":", 1)
+        entry = f"curseforge:{pid}" if source == "curseforge" else pid
+        names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
+        if not names & set(cfg.client.mods):
+            configmod.set_value(cfg.path, "client", "mods", json.dumps(cfg.client.mods + [entry]))
+    m.reload_config()
+    log.info("%s: %s", {"players": "moved to players' mods", "server": "server only", "both": "on the server and players'"}[side], name)
+    return {"players": f"{name} is for players now: it comes off the server at the next update check or start, "
+                       "and friends get it in their download",
+            "server": f"{name} stays on the server only: friends don't get it",
+            "both": f"{name} is on the server and in friends' download from the next update check or start"}[side]

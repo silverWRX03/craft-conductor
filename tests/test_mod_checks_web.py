@@ -65,7 +65,7 @@ def test_the_servers_check_runs_in_the_background(hub_env, modrinth):
     # No invite goes out while it wouldn't start ...
     assert c.get("/api/servers/alpha/client")[1]["pack"]["problems"]
     code, r, _ = c.post("/api/servers/alpha/client/new-link", {})
-    assert code == 409 and "Manage Friends Mods" in r["error"]
+    assert code == 409 and "Manage Mods" in r["error"]
     # ... and after the fix, it does.
     c.post("/api/servers/alpha/mods/pin", {"key": "modrinth:IRIS", "version": "IRIS-1.10.9"})
     assert finished(c, c.post("/api/servers/alpha/mods/filecheck", {})[1])["problems"] == []

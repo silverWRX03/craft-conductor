@@ -1525,7 +1525,7 @@ def browse_search(browser, q: dict, manager=None) -> dict:
         return browser.search(q.get("source", "modrinth"), kind, q.get("q", "").strip()[:100], loader or None,
                               version or None, q.get("category") or None, q.get("sort", "relevance"),
                               int(q.get("offset", 0) or 0), early=q.get("early") == "1",
-                              side="client" if q.get("side") == "client" else "server", env=q.get("env", ""))
+                              side=q.get("side") if q.get("side") in ("client", "any") else "server", env=q.get("env", ""))
     except BrowseError as e:
         raise ApiError(400, str(e)) from None
 
@@ -3394,6 +3394,8 @@ class Api:
         get("/api/mods/versions", self.mod_versions)
         post("/api/mods/pin", self.pin_mod)
         post("/api/mods/players", self.players_mod)
+        post("/api/mods/side", self.mod_side)
+        post("/api/mods/moved-seen", self.moved_seen)
         post("/api/mods/filecheck", self.start_filecheck)
         post("/api/manual/upload", lambda q, b: None)  # handled specially (raw body)
         post("/api/manual/stop", self.stop_manual_wait)
@@ -3487,6 +3489,7 @@ class Api:
         post("/api/client/local", self.upload_client_jar)
         post("/api/client/local/remove", self.remove_client_jar)
         post("/api/client/local/to-server", self.client_jar_to_server)
+        post("/api/mods/jar/to-players", self.server_jar_to_players)
         get("/api/client/search", self.client_search)
         self.routes = r
         self.sampler = stats.Sampler()
@@ -3801,6 +3804,9 @@ class Api:
             "skipped": [{"key": k, "reason": v, "name": lk.client_only.get(k, ""), "client_only": k in lk.client_only}
                         for k, v in lk.skipped.items()],
             "players_only": self.m.config.client.only,  # moved to players' mods: never on the server
+            "players_skip": self.m.config.client.skip,  # set to Server: not in friends' download
+            # moved to Players by itself after it stopped the server (until Got it): key -> name
+            "moved": dict(getattr(self.d, "moved_to_players", {})),
             "unmanaged": self.m.unmanaged_jars(),
             "disabled": self.m.disabled_jars(),
             # Craft Conductor's own ping helper, when its file is in the folder (not a mod of the owner's)
@@ -3912,12 +3918,27 @@ class Api:
             raise ApiError(400, "Hangar has Paper plugins, not mods")
         project = self.m.providers[source].project(mod_id)
         if project.server_side == "unsupported":
-            raise ApiError(400, f"{project.name} is client-side only")
+            if self.web.hub.is_single or plugins:
+                raise ApiError(400, f"{project.name} is client-side only")
+            # Only players run it: one list for every mod, so it goes in friends' download (Players).
+            entry = f"curseforge:{project.id}" if source == "curseforge" else project.slug or project.id
+            if not configmod.CLIENT_MOD.fullmatch(entry):  # (the mod site's name for it, written in the config)
+                raise ApiError(400, f"{project.name} has a name Craft Conductor can't list")
+            c = self.m.config.client
+            if entry in c.mods or project.id in c.mods:
+                raise ApiError(409, f"{project.name} only runs on players' computers: it stays with Players")
+            configmod.set_value(self.m.config.path, "client", "mods", json.dumps(c.mods + [entry]))
+            early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None
+            if early and source == "modrinth":
+                configmod.set_value(self.m.config.path, "client", "channels", configmod.channels_table({**c.channels, entry: early}))
+            self.m.reload_config()
+            log.info("added %s for players (it only runs on their computers)", project.name)
+            return {"ok": True, "name": project.name, "deps": [], "side": "players", "key": project.key}
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
             raise ApiError(409, f"{project.name} is already listed")
         early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None  # picked with only early builds
         deps = self._list_server_mod(source, project, bool(b.get("required", True)), early)
-        out = {"ok": True, "name": project.name, "deps": [d["name"] for d in deps]}
+        out = {"ok": True, "name": project.name, "deps": [d["name"] for d in deps], "key": project.key}
         from .browse import environment
         if source == "modrinth" and environment(project.client_side, project.server_side) == "both":
             # What the mod browser also puts in friends' mods: the mod as craft-conductor.toml names it
@@ -4016,7 +4037,7 @@ class Api:
         items = b.get("mods")
         if not isinstance(items, list) or not 0 < len(items) <= 100:
             raise ApiError(400, "pick between 1 and 100 mods")
-        added, skipped, both = [], [], []
+        added, skipped, both, players = [], [], [], []
         for item in items:
             if not isinstance(item, dict):
                 continue
@@ -4028,9 +4049,11 @@ class Api:
                                 **({"early": e.confirm[6:]} if getattr(e, "confirm", "").startswith("early:") else {})})
                 continue
             added.append(r["name"])
+            if r.get("side") == "players":
+                players.append(r["name"])  # (only runs on players' computers: in friends' download)
             if r.get("for_players"):
                 both.append(r["for_players"])
-        out = {"ok": True, "added": added, "skipped": skipped}
+        out = {"ok": True, "added": added, "skipped": skipped, "players": players}
         if both:
             out.update(self._also_for_players(both))
         return out
@@ -4129,24 +4152,23 @@ class Api:
         return {"ok": True, "message": self._to_players(key, b.get("on") is not False)}
 
     def _to_players(self, key: str, on: bool, name: str = "") -> str:
-        cfg, lk = self.m.config, self.m.lock
-        name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key) or key
-        configmod.set_value(cfg.path, "client", "only", json.dumps([k for k in cfg.client.only if k != key] + ([key] if on else [])))
-        if on:
-            source, pid = key.split(":", 1)
-            entry = f"curseforge:{pid}" if source == "curseforge" else pid
-            names = {entry}
-            if source == "modrinth":
-                try:
-                    names.add(self._modrinth().project(pid).slug)  # (listed by its slug already?)
-                except Exception:
-                    pass
-            if not names & set(cfg.client.mods):
-                configmod.set_value(cfg.path, "client", "mods", json.dumps(cfg.client.mods + [entry]))
-        self.m.reload_config()
-        log.info("%s %s", "moved to players' mods:" if on else "put back on the server:", name)
-        return (f"Moved {name} to players' mods: it comes off the server at the next update check or start, and friends get it in their download"
-                if on else f"{name} goes back on the server at the next update check or start")
+        from .sides import set_side
+        return set_side(self.m, key, "players" if on else "both", name)
+
+    def moved_seen(self, q, b) -> dict:
+        """Got it, on a mod that moved to Players by itself."""
+        getattr(self.d, "moved_to_players", {}).pop(str(b.get("key", "")), None)
+        return {"ok": True}
+
+    def mod_side(self, q, b) -> dict:
+        """The Mods page's side picker: a server mod on the server only, on both, or for players only."""
+        from .sides import SIDES, set_side
+        key, side = str(b.get("key", "")), str(b.get("side", ""))
+        if not configmod.PIN_KEY.fullmatch(key):
+            raise ApiError(400, "which mod?")
+        if side not in SIDES:
+            raise ApiError(400, "server, both or players?")
+        return {"ok": True, "message": set_side(self.m, key, side)}
 
     def remove_mod(self, q, b) -> dict:
         source, mod_id = b.get("source", "modrinth"), str(b.get("id", ""))
@@ -4806,6 +4828,21 @@ class Api:
         log.info("moved %s from players' mods back to the server's mods", jar.name)
         return {"ok": True, "message": f"{jar.name} is back on the server (from its next start), and out of your friends' download"}
 
+    def server_jar_to_players(self, q, b) -> dict:
+        """A file of your own in the server's mods folder, for players only (Manage Mods → Players): it
+        goes to friends' own files, as the fix after it stopped the server does."""
+        from .clientpack import JAR_NAME, client_dir
+        name = str(b.get("name", ""))
+        if not JAR_NAME.fullmatch(name) or name not in self.m.unmanaged_jars():
+            raise ApiError(404, "no such file")
+        folder = client_dir(self.m.config)
+        if (folder / name).exists():
+            raise ApiError(409, f"friends' download already has {name}")
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(self.m.mods_dir / name), str(folder / name))
+        log.info("moved %s from the server's mods to players' mods", name)
+        return {"ok": True, "message": f"{name} is for players now: off the server (from its next start), in your friends' download"}
+
     def post_to_discord(self, q, b) -> dict:
         """Post this server's invite to a Discord channel (the links come from here, not the page)."""
         from .discord import SNOWFLAKE, invite_message
@@ -5166,7 +5203,7 @@ class Api:
             raise ApiError(400, str(e))
         if pack.get("problems"):  # (as for friends: not until Minecraft would start with these mods)
             raise ApiError(409, "Minecraft wouldn't start with these mods yet (" + pack["problems"][0]["text"].rstrip(".") +
-                           "). Fix it in Manage Friends Mods first.")
+                           "). Fix it in Manage Mods (Mods page) first.")
         ui = joinui.JoinUI(None, pack=pack, http=self.m.http)
         url = ui.start()
         self.web.hub._play_ui = ui
@@ -5358,7 +5395,7 @@ class Api:
         problems = self._players_problems()
         if problems:
             raise ApiError(409, "players' Minecraft wouldn't start with these mods yet (" + problems[0]["text"].rstrip(".") +
-                           "). Fix it in Manage Friends Mods first, then send the invite.")
+                           "). Fix it in Manage Mods (Mods page) first, then send the invite.")
 
     def new_client_link(self, q, b) -> dict:
         from .clientpack import make_link

@@ -28,6 +28,8 @@
     skipped: [], unmanaged: s.mods.filter((m) => m.manual).map((m) => m.filename), disabled: s.disabledJars || [],
     helper: s.settings.player_ping && sim.pingHelper(s).ok ? { name: "Craft Conductor Ping", filename: sim.pingHelper(s).jar } : null, known_conflicts: [],
     players_only: (s.playersOnly || []).slice(),
+    players_skip: (s.clientSkip || []).slice(),
+    moved: {},
   });
   // Adding a mod: it needs a build for this server's Minecraft and server type, and the mods it
   // needs come along. A mod that doesn't fit is refused with the reason (never a quiet version change).
@@ -40,7 +42,12 @@
     if (cat().plugins(s.loader) !== (m.kind === "plugin" || m.loaders.some((l) => cat().plugins(l)) && cat().plugins(s.loader))) {
       if (cat().plugins(s.loader) && m.kind !== "plugin" && !m.loaders.some((l) => cat().plugins(l))) throw new ApiError(400, `${m.name} is a mod: ${s.loader === "paper" ? "Paper" : "Purpur"} runs plugins`);
     }
-    if (m.environment === "client") throw new ApiError(400, `${m.name} is client-side only`);
+    if (m.environment === "client") {  // one mod list: it goes in friends' download (Players)
+      if (s.client.mods.includes(m.slug)) throw new ApiError(409, `${m.name} only runs on players' computers: it stays with Players`);
+      s.client.mods.push(m.slug);
+      sim.event(s, `Added ${m.name} for players (it only runs on their computers)`);
+      return { ok: true, name: m.name, deps: [], side: "players", key: keyOf(m) };
+    }
     if (sim.hasMod(s, m.slug) && !s.mods.find((x) => x.slug === m.slug).dependency_of) throw new ApiError(409, `${m.name} is already listed`);
     const req = sim.requires({ id: m.slug, loader: s.loader, version: s.minecraft, channel });
     if (!req.compatible) throw new ApiError(400, `can't add ${m.name}: ${req.reason || "no compatible build"}`);
@@ -58,7 +65,7 @@
       deps.push(d);
     }
     sim.event(s, `Added ${m.name}${deps.length ? ` (with ${deps.map((d) => d.name).join(", ")})` : ""}: it's installed with the next update`);
-    const out = { ok: true, name: m.name, deps: deps.map((d) => d.name) };
+    const out = { ok: true, name: m.name, deps: deps.map((d) => d.name), key: keyOf(m) };
     if (m.environment === "both") out.for_players = [{ id: m.slug, name: m.name, ids: [m.id, m.slug] }, ...deps.filter((d) => d.environment === "both").map((d) => ({ id: d.slug, name: d.name, ids: [d.id, d.slug] }))];
     return out;
   };
@@ -423,6 +430,21 @@
       return { ok: true, message: on ? `Moved ${name} to players' mods: it comes off the server at the next update check or start, and friends get it in their download`
         : `${name} goes back on the server at the next update check or start` };
     },
+    // One mod list: a mod on the server only, on both, or for players only (sides.set_side).
+    "POST /api/mods/side": (r) => {
+      const key = String(r.b.key || ""), side = String(r.b.side || "");
+      if (!/^(modrinth|curseforge):[A-Za-z0-9]{1,40}$/.test(key)) throw new ApiError(400, "which mod?");
+      if (!["server", "both", "players"].includes(side)) throw new ApiError(400, "server, both or players?");
+      const s = r.s;
+      s.playersOnly = (s.playersOnly || []).filter((k) => k !== key).concat(side === "players" ? [key] : []);
+      s.clientSkip = (s.clientSkip || []).filter((k) => k !== key).concat(side === "server" ? [key] : []);
+      const m = s.mods.find((x) => keyOf(x) === key);
+      if (side === "players" && m && !s.client.mods.includes(m.slug)) s.client.mods.push(m.slug);
+      const name = m ? m.name : key;
+      return { ok: true, message: { players: `${name} is for players now: it comes off the server at the next update check or start, and friends get it in their download`,
+        server: `${name} stays on the server only: friends don't get it`,
+        both: `${name} is on the server and in friends' download from the next update check or start` }[side] };
+    },
     "POST /api/mods/jar": (r) => {
       const action = String(r.b.action || ""), name = String(r.b.name || "");
       if (!["enable", "disable", "remove"].includes(action)) throw new ApiError(400, "unknown action");
@@ -453,12 +475,12 @@
     "POST /api/mods/add-many": (r) => {
       const items = r.b.mods;
       if (!Array.isArray(items) || !items.length || items.length > 100) throw new ApiError(400, "pick between 1 and 100 mods");
-      const added = [], skipped = [], both = [];
+      const added = [], skipped = [], both = [], players = [];
       for (const item of items) {
-        try { const res = sim.addMod(r.s, item.source || "modrinth", item.id || item.slug, { required: r.b.required !== false, channel: item.channel }); added.push(res.name); if (res.for_players) both.push(...res.for_players); }
+        try { const res = sim.addMod(r.s, item.source || "modrinth", item.id || item.slug, { required: r.b.required !== false, channel: item.channel }); added.push(res.name); if (res.side === "players") players.push(res.name); if (res.for_players) both.push(...res.for_players); }
         catch (e) { skipped.push({ name: item.name || item.id, reason: e.message }); }
       }
-      const out = { ok: true, added, skipped };
+      const out = { ok: true, added, skipped, players };
       if (both.length && r.s.client.enabled) {
         const fresh = both.filter((x) => !r.s.client.mods.includes(x.id)).map((x) => x.id);
         r.s.client.mods.push(...fresh);
@@ -568,6 +590,16 @@
       }
       if (running(r.s)) r.s.restartNeeded = true;
       return { ok: true, message: `${name} is back on the server (from its next start), and out of your friends' download` };
+    },
+    "POST /api/mods/moved-seen": () => ({ ok: true }),
+    // Your own file on the server, for players only (Manage Mods: Players).
+    "POST /api/mods/jar/to-players": (r) => {
+      const name = String(r.b.name || "");
+      const m = r.s.mods.find((x) => x.manual && x.filename === name);
+      if (!m) throw new ApiError(404, "no such file");
+      r.s.mods = r.s.mods.filter((x) => x !== m);
+      r.s.client.local.push(name);
+      return { ok: true, message: `${name} is for players now: off the server (from its next start), in your friends' download` };
     },
     "GET /api/client/search": (r) => {
       const s = r.s;
