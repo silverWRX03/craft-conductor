@@ -246,10 +246,16 @@ class BackupConfig:
 
 @dataclass
 class ScheduleConfig:
-    """Cron expressions (minute hour day-of-month month day-of-week), "" = off."""
+    """Cron expressions (minute hour day-of-month month day-of-week), "" = off; and the server's hours
+    (roadmap 45): the windows of the week it runs in, ``"mon 18:00-23:00"`` (schedule.parse_window)."""
     restart: str = ""
     backup: str = ""
     restart_when_empty: bool = False  # skip a scheduled restart while players are online
+    hours_on: bool = False            # Use a schedule (the hours stay kept while it's off: No schedule)
+    hours: list[str] = field(default_factory=list)
+    wait_for_players: bool = True     # when the hours end with players on: wait for them to leave...
+    wait_minutes: int = 30            # ...this long at most
+    backup_before_stop: bool = True   # and make a backup before it stops
 
 
 # Safety rules a power user (or anyone, knowingly) may switch off: ``[web] accept_risks`` in
@@ -470,9 +476,22 @@ def _reach(value) -> str:
 
 
 def _schedule(c: dict) -> ScheduleConfig:
-    from .schedule import CronError, parse
+    from .schedule import CronError, HoursError, parse, parse_hours
+    try:
+        wait = int(c.get("wait_minutes", 30))
+    except (TypeError, ValueError):
+        raise ConfigError("schedule.wait_minutes must be a whole number of minutes") from None
+    if not 0 <= wait <= 240:
+        raise ConfigError("schedule.wait_minutes must be between 0 and 240")
+    try:
+        hours = parse_hours(c.get("hours", []))
+    except HoursError as e:
+        raise ConfigError(f"schedule.hours: {e}") from None
     out = ScheduleConfig(restart=str(c.get("restart", "")).strip(), backup=str(c.get("backup", "")).strip(),
-                         restart_when_empty=bool(c.get("restart_when_empty", False)))
+                         restart_when_empty=bool(c.get("restart_when_empty", False)),
+                         hours_on=bool(c.get("hours_on", False)), hours=hours,
+                         wait_for_players=bool(c.get("wait_for_players", True)), wait_minutes=wait,
+                         backup_before_stop=bool(c.get("backup_before_stop", True)))
     for name in ("restart", "backup"):
         try:
             parse(getattr(out, name))
@@ -709,6 +728,11 @@ exclude = ["logs", "crash-reports"]
 restart = ""                   # e.g. "0 4 * * *" = every day at 4:00 (players get the countdown first)
 backup = ""                    # e.g. "0 */6 * * *" = every 6 hours
 restart_when_empty = false     # skip a scheduled restart while players are online
+hours_on = false               # start and stop the server by its hours (the Schedule page)
+hours = []                     # e.g. ["mon 18:00-23:00", "sat 10:00-24:00"]: half hours, local time
+wait_for_players = true        # when the hours end with players on, wait for them to leave...
+wait_minutes = 30              # ...up to this many minutes (0-240)
+backup_before_stop = true      # make a backup before the hours stop it
 
 [java]
 version = "auto"               # "auto" = whatever the Minecraft version needs, or force one, e.g. 21

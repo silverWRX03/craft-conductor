@@ -214,6 +214,13 @@ class Daemon:
         self._sched_last = None  # the last time schedules were looked at
         self._backup_owed = False  # a scheduled backup that came due while another job ran
         self._restart_owed: float | None = None  # when a scheduled restart came due that hasn't happened yet
+        # The server's hours (roadmap 45, schedule.py): whether they were on at the last look (None: not looked
+        # yet, so Craft Conductor opening during them starts the server), when they ended with the server still
+        # to stop, and a start outside them: kept on until a time, or "stop" (until Stop is pressed).
+        self._hours_was_on: bool | None = None
+        self._hours_stop_owed: float | None = None
+        self._hours_waiting_said = False
+        self.keep_on: float | str | None = None
         self.meter = None        # recent TPS samples (perf.Meter), made when first asked for
         self.crashed_at = None   # when the server last stopped unexpectedly
         self.problem: dict | None = None  # what went wrong last (explain.py), until it starts fine
@@ -366,6 +373,8 @@ class Daemon:
 
     def stop_server(self) -> str:
         self.want_running = False
+        self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
+        self._hours_stop_owed = None
         if not self.proc or not self.proc.running:
             return "already stopped"
         self.proc.stop(self.m.config.server.stop_timeout)
@@ -480,6 +489,7 @@ class Daemon:
         except schedule.CronError as e:  # (checked when saved; a hand-edited file could still be wrong)
             log.warning("schedule: %s", e)
             return
+        self._run_hours(now, idle)
         if not idle:
             return
         if self._backup_owed:
@@ -501,6 +511,80 @@ class Daemon:
             return self.restart_server()
         if not self.submit("scheduled restart", scheduled_restart):
             self._restart_owed = due_at  # (something else started just now: next time)
+
+    def _run_hours(self, now, idle: bool) -> None:
+        """Start the server when its hours begin (or when Craft Conductor opens during them), and stop it
+        when they end: after waiting for players to leave, if asked (at most ``wait_minutes``), a backup
+        if asked, and the in-game countdown. A start outside the hours (``keep_on``) holds the stop off."""
+        from . import schedule
+        sch = self.m.config.schedule
+        if not (sch.hours_on and sch.hours) or self.setup_pending:
+            self._hours_was_on, self._hours_stop_owed = None, None
+            return
+        on = schedule.hours_on_at(sch.hours, now)
+        was, self._hours_was_on = self._hours_was_on, on
+        running = self.proc is not None and self.proc.running
+        stamp = now.timestamp()
+        if on:
+            self._hours_stop_owed = None
+            if was is not True:  # the hours begin (an hour or two asked for gives way; "until I stop it" doesn't)
+                if isinstance(self.keep_on, float):
+                    self.keep_on = None
+                if not running:
+                    if not idle or not self.submit("scheduled start", self.start_server):
+                        self._hours_was_on = was  # (busy: started as soon as the job is done)
+                    else:
+                        log.info("server hours: starting the server")
+            return
+        kept = self.keep_on == "stop" or (isinstance(self.keep_on, float) and self.keep_on > stamp)
+        if isinstance(self.keep_on, float) and not kept:  # the hour or two asked for is over
+            self.keep_on = None
+            if running:
+                self._hours_stop_owed = stamp
+        if was is True and running and not kept:
+            self._hours_stop_owed = stamp
+        if self._hours_stop_owed is None or not idle:
+            return
+        if not running:
+            self._hours_stop_owed = None
+            return
+        if sch.wait_for_players and self.players and stamp - self._hours_stop_owed < sch.wait_minutes * 60:
+            if not self._hours_waiting_said:
+                self._hours_waiting_said = True
+                log.info("server hours are over: waiting up to %d minutes for the %d player(s) online to leave",
+                         sch.wait_minutes, len(self.players))
+            return
+        self._hours_stop_owed, self._hours_waiting_said = None, False
+        self.submit("scheduled stop", self._stop_for_hours)
+
+    def _stop_for_hours(self) -> str:
+        sch = self.m.config.schedule
+        if not (self.proc and self.proc.running):
+            return "already stopped"
+        if sch.backup_before_stop:
+            self.backup_now("before-scheduled-stop")
+        if self.players and self.proc and self.proc.running:
+            self.m.countdown(self.proc, "the server's hours are over", stopping=True)
+        log.info("server hours: stopping the server")
+        return self.stop_server()
+
+    def start_kept_on(self, keep: str | None) -> str:
+        """Start pressed (the Schedule's question when outside its hours): kept on for ``"1h"``, ``"2h"``, or
+        until Stop is pressed (``"stop"``); otherwise as usual."""
+        self.keep_on = {"1h": time.time() + 3600, "2h": time.time() + 7200, "stop": "stop"}.get(keep or "")
+        return self.start_server()
+
+    def hours_info(self) -> dict:
+        """For the page: whether the hours are used, on now, what changes next, and a start's hold."""
+        import datetime as _dt
+        from . import schedule
+        sch = self.m.config.schedule
+        active = bool(sch.hours_on and sch.hours)
+        now = _dt.datetime.now()
+        nxt = schedule.next_change(sch.hours, now) if active else None
+        return {"active": active, "on": active and schedule.hours_on_at(sch.hours, now),
+                "next": nxt[0].timestamp() if nxt else None, "next_starts": nxt[1] if nxt else None,
+                "kept": self.keep_on if isinstance(self.keep_on, (float, str)) else None}
 
     # -------------------------------------------------------- lifecycle
     def run(self, web: bool = False) -> int:

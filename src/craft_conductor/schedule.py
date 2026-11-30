@@ -131,3 +131,78 @@ def due(expr: str, last: dt.datetime | None, now: dt.datetime) -> bool:
             return True
         t += dt.timedelta(minutes=1)
     return False
+
+
+# ------------------------------------------------------------------ server hours
+# When a server runs (roadmap 45, the Schedule page): windows of the week in half hours, written
+# "mon 18:00-23:00" (24:00 ends a day). The week is 7 x 48 half-hour slots, Monday first; a window
+# running to 24:00 and the next day's from 00:00 join, so a server on across midnight isn't stopped
+# and started again. Times are this computer's local time.
+DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+SLOTS = 48                     # half hours in a day
+MAX_WINDOWS = 7 * 24           # (more than anyone paints: a hand-edited file stays small)
+_WINDOW = re.compile(r"(mon|tue|wed|thu|fri|sat|sun) (\d{1,2}):(00|30)-(\d{1,2}):(00|30)")
+
+
+class HoursError(ValueError):
+    pass
+
+
+def parse_window(text: str) -> tuple[int, int, int]:
+    """``"mon 18:00-23:00"`` -> (day 0-6 from Monday, first half hour 0-47, end 1-48)."""
+    m = _WINDOW.fullmatch(" ".join(str(text).lower().split()))
+    if not m:
+        raise HoursError(f"can't read {text!r}: write a day and two times, like mon 18:00-23:00 (half hours)")
+    start = int(m.group(2)) * 2 + (m.group(3) == "30")
+    end = int(m.group(4)) * 2 + (m.group(5) == "30")
+    if not 0 <= start < SLOTS or not 0 < end <= SLOTS or start >= end:
+        raise HoursError(f"{text!r} must start before it ends, between 00:00 and 24:00")
+    return DAY_KEYS.index(m.group(1)), start, end
+
+
+def window_text(day: int, start: int, end: int) -> str:
+    def hm(slot: int) -> str:
+        return f"{slot // 2:02d}:{'30' if slot % 2 else '00'}"
+    return f"{DAY_KEYS[day]} {hm(start)}-{hm(end)}"
+
+
+def parse_hours(items) -> list[str]:
+    """The windows, checked and written the one way (raises HoursError)."""
+    if not isinstance(items, list):
+        raise HoursError("hours must be a list of windows, like [\"mon 18:00-23:00\"]")
+    if len(items) > MAX_WINDOWS:
+        raise HoursError(f"at most {MAX_WINDOWS} windows")
+    return [window_text(*parse_window(x)) for x in items]
+
+
+def week(items: list[str]) -> list[bool]:
+    """Each half hour of the week, Monday 00:00 first: whether the server is on then."""
+    slots = [False] * (7 * SLOTS)
+    for text in items:
+        day, start, end = parse_window(text)
+        for i in range(start, end):
+            slots[day * SLOTS + i] = True
+    return slots
+
+
+def _slot(t: dt.datetime) -> int:
+    return t.weekday() * SLOTS + t.hour * 2 + (t.minute >= 30)
+
+
+def hours_on_at(items: list[str], t: dt.datetime) -> bool:
+    return bool(items) and week(items)[_slot(t)]
+
+
+def next_change(items: list[str], t: dt.datetime) -> tuple[dt.datetime, bool] | None:
+    """When the server is next started or stopped by its hours after ``t``, and which (True: it
+    starts). None when nothing changes (no hours, or on all week)."""
+    slots = week(items)
+    if not any(slots) or all(slots):
+        return None
+    now = _slot(t)
+    base = t.replace(minute=0 if t.minute < 30 else 30, second=0, microsecond=0)
+    for step in range(1, 7 * SLOTS + 1):
+        i = (now + step) % (7 * SLOTS)
+        if slots[i] != slots[(i - 1) % (7 * SLOTS)]:
+            return base + dt.timedelta(minutes=30 * step), slots[i]
+    return None

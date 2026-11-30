@@ -1677,6 +1677,8 @@ class HubApi:
         r[("GET", "/api/hub/upnp")] = lambda q, b: self.hub.upnp_status()
         r[("GET", "/api/hub/playit")] = lambda q, b: self.hub.playit_status()
         r[("POST", "/api/hub/playit/install")] = lambda q, b: self.hub.playit_install()
+        r[("GET", "/api/hub/autostart")] = self.autostart_status
+        r[("POST", "/api/hub/autostart")] = self.set_autostart
         r[("POST", "/api/hub/upnp")] = self.set_upnp
         r[("POST", "/api/hub/preview")] = self.start_preview
         r[("GET", "/api/hub/preview")] = self.preview_status
@@ -2149,6 +2151,21 @@ class HubApi:
         else:
             raise ApiError(400, "start, skip, stop, or tick a step")
         return guide.steps(self.hub)
+
+    # ------------------------------------- start with Windows (the Schedule page, roadmap 45)
+    def autostart_status(self, q, b) -> dict:
+        from . import autostart
+        return {"supported": autostart.supported(), "on": autostart.enabled()}
+
+    def set_autostart(self, q, b) -> dict:
+        from . import autostart
+        if not autostart.supported():
+            raise ApiError(400, "starting with Windows is only for the Windows download of Craft Conductor")
+        try:
+            on = autostart.set_enabled(b.get("on") is True)
+        except OSError as e:
+            raise ApiError(500, f"Windows didn't allow it: {e}") from None
+        return {"supported": True, "on": on}
 
     def browser(self):
         from .browse import Browser
@@ -3351,7 +3368,9 @@ class Api:
         get("/api/console", self.console)
         get("/api/events", self.events)
         post("/api/command", self.command)
-        post("/api/server/start", lambda q, b: self._job("start", self.d.start_server))
+        # (Start outside the server's hours: the page asks how long to keep it on, "keep": 1h | 2h | stop)
+        post("/api/server/start", lambda q, b: self._job("start", self.d.start_kept_on,
+                                                         str((b or {}).get("keep") or "")[:8] or None))
         post("/api/server/stop", lambda q, b: {"ok": True, "job": "stop"} if self.d.call_off_restart()  # (#205)
              else self._job("stop", self.d.stop_server))
         post("/api/server/restart", lambda q, b: self._job("restart", self.d.restart_server, bool((b or {}).get("warn"))))
@@ -3519,6 +3538,7 @@ class Api:
             "version": __version__,
             "state": d.state,
             "job": d.job,
+            "hours": d.hours_info(),  # (the Schedule's hours: whether Start asks how long to keep it on)
             "last_job": d.last_job,
             "want_running": d.want_running,
             "uptime": time.time() - d.started_at if d.started_at and d.state == "running" else None,
@@ -5817,6 +5837,11 @@ class Api:
         "schedule_restart": ("schedule", "restart", str),
         "schedule_backup": ("schedule", "backup", str),
         "restart_when_empty": ("schedule", "restart_when_empty", bool),
+        "hours_on": ("schedule", "hours_on", bool),
+        "hours": ("schedule", "hours", "names"),
+        "hours_wait_for_players": ("schedule", "wait_for_players", bool),
+        "hours_wait_minutes": ("schedule", "wait_minutes", int),
+        "hours_backup_first": ("schedule", "backup_before_stop", bool),
         "backup_copy_to": ("backups", "copy_to", str),
         "backup_copy_keep": ("backups", "copy_keep", int),
         "backup_include": ("backups", "include", "names"),
@@ -5852,6 +5877,9 @@ class Api:
         c = self.m.config
         out = {"schedule_restart": c.schedule.restart, "schedule_backup": c.schedule.backup,
                "restart_when_empty": c.schedule.restart_when_empty,
+               "hours_on": c.schedule.hours_on, "hours": c.schedule.hours,
+               "hours_wait_for_players": c.schedule.wait_for_players, "hours_wait_minutes": c.schedule.wait_minutes,
+               "hours_backup_first": c.schedule.backup_before_stop, "hours_now": self.d.hours_info(),
                "backup_copy_to": str(c.backups.copy_to or ""), "backup_copy_keep": c.backups.copy_keep,
                "backup_include": c.backups.include,
                "backup_copy_ok": c.backups.copy_to is None or c.backups.copy_to.is_dir()}

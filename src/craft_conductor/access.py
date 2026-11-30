@@ -376,6 +376,10 @@ SETTING_NEEDS: dict[str, tuple[str, ...]] = {
     "backups_keep": ("backups.delete",),
     "schedule_restart": ("settings.safe", "server.power"), "restart_when_empty": ("settings.safe", "server.power"),
     "schedule_backup": ("settings.safe", "backups.make"),
+    # (the server's hours start and stop it: as for a scheduled restart; a backup before the stop as for backups)
+    "hours_on": ("settings.safe", "server.power"), "hours": ("settings.safe", "server.power"),
+    "hours_wait_for_players": ("settings.safe", "server.power"), "hours_wait_minutes": ("settings.safe", "server.power"),
+    "hours_backup_first": ("settings.safe", "backups.make"),
     # (the owner's: a web address notifications go to, folders on this computer, what backups keep
     # of passwords and keys, the address friends are given, the port the router and firewall open)
     "discord_webhook": (OWNER,), "backup_copy_to": (OWNER,), "backup_copy_keep": (OWNER,),
