@@ -215,7 +215,8 @@ def test_opening_craft_conductor_again_brings_its_page_back(tmp_path, http):
         assert joinui.hand_over(mc, invite)
         wait_for(lambda: opened)
         assert opened == [url] and ui.invite == invite
-        assert joinui.hand_over(mc, None) and ui.invite == invite  # no invite: just the page again
+        # no invite: the page again, back at Servers you've joined (not the server shown last, #354)
+        assert joinui.hand_over(mc, None) and ui.invite is None
     finally:
         ui.stop()
     assert not note.exists()
@@ -254,3 +255,41 @@ def test_the_same_invite_opened_again_asks_for_the_mods_again(tmp_path, http):
     ui.reopen(invite.code)
     ui.load_pack()
     assert ui.pack is None and "Try again later" in ui.pack_error
+
+
+def test_opened_again_without_an_invite_shows_the_servers_joined(tmp_path, http):
+    """After updating one server under Servers you've joined, opening Craft Conductor again without an
+    invite (a copy still running is handed over to) showed that server again, not the list (#354)."""
+    invite = join.Invite("mc.example.com", 8766, "B" * 24, "F" * 43)
+    http.json["https://mc.example.com:8766/join/" + "B" * 24 + "/pack.json"] = pack(mods=mods())
+    ui = joinui.JoinUI(invite, mc_dir=tmp_path / ".minecraft", http=http)
+    ui.open_browser = lambda link: None
+    ui.load_pack()
+    assert ui.pack is not None
+    ui.running = True  # (setting Minecraft up right now: that page stays)
+    ui.reopen("")
+    assert ui.invite is invite and ui.pack is not None
+    ui.running = False
+    ui.reopen("")
+    assert ui.invite is None and ui.pack is None and ui.pack_error == ""
+    assert ui.joiner.invite.host == "localhost"  # (the placeholder: no server until an invite comes)
+
+
+def test_a_finished_setup_offers_the_way_back_to_the_servers_joined(tmp_path, http):
+    """Done setting up: ← Servers you've joined goes back to the list on the page itself (#354)."""
+    mc = tmp_path / ".minecraft"
+    invite = join.Invite("mc.example.com", 8766, "C" * 24, "F" * 43)
+    http.json["https://mc.example.com:8766/join/" + "C" * 24 + "/pack.json"] = pack(mods=mods())
+    ui = joinui.JoinUI(invite, mc_dir=mc, http=http)
+    ui.load_pack()
+    assert ui.joined_before() is False  # (nothing set up yet)
+    ui.results = [{"launcher": "minecraft", "ok": True}]
+    assert ui.joined_before() is False  # (and no list to go back to)
+    joinui.remember(mc, "Weekend Survival", invite.code, "digest")
+    assert ui.joined_before() is True and ui.info()["joined_before"] is True
+    ui.running = True
+    assert ui.back_to_list() is False and ui.invite is invite
+    ui.running = False
+    assert ui.back_to_list() is True
+    info = ui.info()
+    assert info["need_invite"] and [r["name"] for r in info["remembered"]] == ["Weekend Survival"]

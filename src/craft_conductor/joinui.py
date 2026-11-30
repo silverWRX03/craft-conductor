@@ -155,8 +155,7 @@ class JoinUI:
         self.out_dir = out_dir
         self.lines: list[str] = []
         self._mc_dir, self._http = mc_dir, http
-        self.joiner = Joiner(invite or Invite("localhost", 1, "local-" + "0" * 16), mc_dir=mc_dir, http=http,
-                             say=self._say)
+        self.joiner = self._joiner_for(invite)
         self.wants_server = False  # "I want to run my own server instead" (no invite)
         self.token = secrets.token_urlsafe(18)
         self.results: list[dict] = []
@@ -189,7 +188,7 @@ class JoinUI:
         invite = parse_invite(text)
         with self._lock:
             self.invite, self.pack, self.pack_error = invite, None, ""
-            self.joiner = Joiner(invite, mc_dir=self._mc_dir, http=self._http, say=self._say)
+            self.joiner = self._joiner_for(invite)
         self.load_pack()
         if self.pack is None:
             raise ValueError(self.pack_error or "couldn't reach the server")
@@ -236,6 +235,8 @@ class JoinUI:
             "running": self.running, "finished": bool(self.results),
             "copied_invite": copied,
             "remembered": [{**x, "host": _host(x["code"])} for x in remembered(self.joiner.mc)] if need else [],
+            # (when done: a way back to Servers you've joined from the page itself, #354)
+            "joined_before": self.joined_before(),
             "pack": None if p is None else {
                 "name": p["name"], "address": p["address"], "minecraft": p["minecraft"], "loader": p["loader"],
                 "loader_version": p.get("loader_version"), "mods": [m["name"] for m in p.get("mods", [])],
@@ -439,7 +440,8 @@ class JoinUI:
                     with ui._lock:
                         lines = ui.lines[since:]
                         n = len(ui.lines)
-                    self._json(200, {"lines": lines, "next": n, "running": ui.running, "results": ui.results})
+                    self._json(200, {"lines": lines, "next": n, "running": ui.running, "results": ui.results,
+                                          "joined_before": ui.joined_before()})
                 else:
                     self._json(404, {"error": "not found"})
 
@@ -465,6 +467,9 @@ class JoinUI:
                     elif rest == "api/reopen":  # craft-conductor was opened again: show this page again
                         ui.reopen(str(body.get("invite", ""))[:2000])
                         self._json(200, {"ok": True})
+                    elif rest == "api/back":  # ← Servers you've joined, once a server is set up
+                        ui.back_to_list()
+                        self._json(200, ui.info())
                     elif rest == "api/ask-to-join":
                         result = ui.ask_to_join(str(body.get("name", "")).strip()[:16])
                         self._json(200, {"ok": result != "slow down", "result": result})
@@ -523,18 +528,40 @@ class JoinUI:
         except OSError as e:
             log.debug("couldn't note the open page: %s", e)
 
+    def _joiner_for(self, invite: Invite | None) -> Joiner:
+        """What sets Minecraft up: for the invite, or a placeholder until one comes (no invite yet)."""
+        return Joiner(invite or Invite("localhost", 1, "local-" + "0" * 16), mc_dir=self._mc_dir, http=self._http,
+                      say=self._say)
+
+    def joined_before(self) -> bool:
+        """Done, and there's a Servers you've joined to go back to (#354)."""
+        return bool(self.results) and not self.running and bool(remembered(self.joiner.mc))
+
+    def back_to_list(self) -> bool:
+        """Back to the page with no invite (Servers you've joined), unless Minecraft is being set up now."""
+        with self._lock:
+            if self.running:
+                return False
+            self.invite, self.pack, self.pack_error, self.results = None, None, "", []
+            self.joiner = self._joiner_for(None)
+            self.wants_server = False
+        return True
+
     def reopen(self, invite_text: str) -> None:
         """Show the page again (someone closed the tab, then opened craft-conductor again). The invite
         (a new one, or the same one again) replaces the current one unless Minecraft is being set up
         right now, and its mods are asked for again: the server's owner may have changed them, or
-        paused the links while fixing them (#210)."""
-        if invite_text and not self.running:
+        paused the links while fixing them (#210). Opened again without an invite, it goes back to
+        Servers you've joined, not the server shown last (#354)."""
+        if not invite_text:
+            self.back_to_list()
+        elif not self.running:
             from .join import parse_invite
             try:
                 new = parse_invite(invite_text)
                 with self._lock:
                     self.invite, self.pack, self.pack_error, self.results = new, None, "", []
-                    self.joiner = Joiner(new, mc_dir=self._mc_dir, http=self._http, say=self._say)
+                    self.joiner = self._joiner_for(new)
             except JoinError as e:
                 log.debug("ignored an invite handed over: %s", e)
         self.last_seen = time.monotonic()

@@ -417,7 +417,7 @@ async function poll() {
     log.textContent += r.lines.map((x) => x + "\n").join("");
     log.scrollTop = log.scrollHeight;
     setupRunning = r.running;
-    if (!r.running) { showResults(r.results); return; }
+    if (!r.running) { info.joined_before = !!r.joined_before; showResults(r.results); return; }
   }
   setTimeout(poll, 800);
 }
@@ -438,7 +438,10 @@ function showResults(results) {
       `pick "${p.name}" in your launcher and press Play. ` +
       (p.quick_play ? "Minecraft joins the server by itself." : `Then choose Multiplayer: ${p.name} is in the list.`) +
       " If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.") : null,
-    h("div", { class: "row mt" }, h("button", { class: "btn", onclick: async () => {
+    h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
+      try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }
+      render();
+    } }, "← Servers you've joined") : null, h("button", { class: "btn", onclick: async () => {
       await api("api/quit", {}).catch(() => null);
       document.body.replaceChildren(h("main", { class: "join" }, h("div", { class: "card" }, h("h1", {}, "All done"),
         h("p", { class: "muted" }, "You can close this tab."))));
