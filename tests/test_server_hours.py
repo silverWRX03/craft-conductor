@@ -154,6 +154,9 @@ def test_the_stop_makes_a_backup_and_counts_down_first(tmp_path, monkeypatch):
 def test_the_page_saves_the_hours_and_start_asks_how_long(hub_env, monkeypatch):
     hub, c = hub_env
     login(c)
+    # (the hours saved here may be now, Monday evening: the daemon would start the server by itself, and
+    # the Start below would find it busy)
+    monkeypatch.setattr(hub.get("alpha"), "_run_hours", lambda *a, **k: None)
     body = {"hours_on": True, "hours": ["mon 18:00-23:00", "sat 10:00-24:00"], "hours_wait_for_players": True,
             "hours_wait_minutes": 15, "hours_backup_first": False}
     assert c.post("/api/servers/alpha/settings", body)[0] == 200
