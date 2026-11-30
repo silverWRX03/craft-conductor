@@ -559,7 +559,7 @@ body.browse-mode main { padding: 0; overflow: hidden; }
 /* (on a wide screen the filters are always out, and the mod's page is beside the list) */
 .browse-more > summary { display: none; }
 .browse-more-rows { display: grid; gap: 8px; }
-.browse-back { display: none; }
+.browse-back { display: none !important; }  /* (over Modern's .btn, which shows every button) */
 @media (max-width: 760px) {
   .browse-rail { inset-block-end: auto; width: 100%; height: 48px; flex-direction: row; justify-content: center; padding: 10px; border-inline-end: 0; border-bottom: 1px solid var(--border); }
   .inpage-browser { inset-block-start: 48px; inset-inline-start: 0; overflow: auto; }
@@ -583,7 +583,7 @@ body.browse-mode main { padding: 0; overflow: hidden; }
   .browse.mod-browser.showing .browse-left { display: none; }
   .browse.mod-browser.showing .browse-right { display: block; flex: 1; min-height: 0; overflow: auto; }
   .browse-more > summary { display: list-item; cursor: pointer; padding: 6px 0; min-height: 32px; }
-  .browse-back { display: inline-flex; margin-bottom: 12px; }
+  .browse-back { display: inline-flex !important; margin-bottom: 12px; }
 }
 
 /* the friend's page (craft-conductor join) */

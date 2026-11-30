@@ -34,10 +34,13 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   Use the button and page names as they appear in the app. A test
   (`test_the_manual_covers_every_page`) fails when a page in the app has no manual section.
 - **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
-  keyed by the English text. New or changed words need an entry in every language file there
-  (`tests/test_i18n.py` checks they're complete).
+  keyed by the English text. New or changed words need an entry in every language file there.
+  Nothing checks that for you: `tests/test_i18n.py` only fails on translations whose English
+  text is no longer on any page.
 - **Tests:** a fix comes with a test that fails without it. `pytest -q` must pass (it also
-  syntax-checks the web page scripts).
+  syntax-checks the web page scripts). The tests that drive the page in a browser (`test_ui_*` and a
+  few others) skip themselves unless `CRAFT_UI_NODE` and `CRAFT_UI_PLAYWRIGHT` are set: run them
+  for any change to the page (CI's `browser` job does too).
 - **Before merging:** review the change for **security** (anything reachable from the
   network, files and paths, secrets, input that ends up in commands), then for **efficiency**
   (polling, per-request work, caching). Fix what's found before the merge.

@@ -23,7 +23,7 @@ const fs = require('node:fs');
   await chooser.waitFor({ timeout: 20000 });
   assert.equal(await chooser.locator('[data-outside="tailscale"]').getAttribute('aria-pressed'), 'true');   // (pre-selected: private)
   await dialog.getByText('Never:').waitFor();
-  assert.match(await dialog.innerText(), /never point a playit\.gg tunnel at it/);
+  assert.match(await dialog.innerText(), /point playit\.gg at it: anyone on the internet could reach it/);
   await dialog.getByRole('button', { name: 'Use Tailscale', exact: true }).click();
   await page.locator('.toast', { hasText: 'Ready: your devices can open https://' + tsName }).waitFor();
   await dialog.getByText('Let the people you invited in, too').click();

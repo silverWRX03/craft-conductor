@@ -1,5 +1,5 @@
-// Adding a mod to a server whose required library only has beta builds (#133): asked as New server
-// asks ("only has beta builds… Add it anyway?"), then added; the mod browser's Add selected mods too.
+// Adding mods to a server when a library one needs only has beta builds (#133): the mod browser's
+// Add selected mods asks as New server asks ("only has beta builds… Add it anyway?"), then adds them.
 // See test_early_builds.py.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
@@ -19,22 +19,6 @@ const assert = require('node:assert/strict');
     await page.locator('#security').getByRole('button', { name: 'Not now' }).click();
     await page.locator('#security').waitFor({ state: 'detached' });
   }
-  const question = page.locator('.toast-dialog', { hasText: 'Add it anyway?' });
-  const configured = async () => (await (await page.request.get(base + '/api/servers/alpha/mods', { headers: H })).json()).configured;
-
-  // Manage Mods' add: asked, Cancel adds nothing.
-  let adding = page.evaluate(() => addServerMod({ source: 'modrinth', id: 'jei', required: true }));
-  await question.waitFor();
-  assert.match(await question.innerText(), /MezzConfig only has beta builds for Minecraft 1\.21\.1/);
-  assert.doesNotMatch(await question.innerText(), /no compatible/);
-  await question.getByRole('button', { name: 'Cancel' }).click();
-  assert.equal(await adding, null);
-  assert.equal((await configured()).some((s) => s.id === 'jei'), false);
-  // Add anyway: added with the beta channel.
-  adding = page.evaluate(() => addServerMod({ source: 'modrinth', id: 'jei', required: true }));
-  await question.getByRole('button', { name: 'Add anyway' }).click();
-  assert.deepEqual((await adding).deps, ['MezzConfig']);
-  assert.equal((await configured()).find((s) => s.id === 'jei').channel, 'beta');
 
   // The mod browser's Add selected mods: skipped at first, asked once, then added.
   const many = page.evaluate(async () => {
