@@ -30,7 +30,7 @@ const assert = require('node:assert/strict');
 
   // The Friends page: Iris needs a Sodium players don't get.
   await page.goto(base + '/#s/alpha/friends');
-  await page.getByText('The invite links are paused:', {exact: true}).waitFor();
+  await page.getByText('Invite links paused:', {exact: true}).waitFor();
   const manage = page.locator('[data-mod-summary] button', {hasText: 'Manage Friends Mods'}).first();
   await page.waitForFunction(() => [...document.querySelectorAll('button.attention')].some((b) => b.textContent.includes('Manage Friends Mods')));
   await manage.click();
@@ -63,7 +63,7 @@ const assert = require('node:assert/strict');
   await page.waitForFunction(() => !document.querySelector('.mod-manager-row.has-problem'));
   await page.keyboard.press('Escape');
   await drawer.waitFor({state: 'detached'});
-  await page.getByText('The invite links are paused:', {exact: true}).waitFor({state: 'detached'});
+  await page.getByText('Invite links paused:', {exact: true}).waitFor({state: 'detached'});
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('button.attention')].some((b) => b.textContent.includes('Manage Friends Mods'))), false);
 
   // The setup page: a players' mod that wouldn't start keeps Create my server waiting.

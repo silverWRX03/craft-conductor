@@ -3876,8 +3876,8 @@ const BACKUP_PARTS = [
   ["world", "World"], ["mods", "Mods and plugins"], ["configs", "Mod and plugin configs"],
   ["players", "Player lists (ops, whitelist, bans)"],
   ["maps", "Web map files (BlueMap, Dynmap)"],
-  ["secrets", "Passwords, keys and IP bans (encrypted locally)"],
-  ["logs", "Logs and crash reports (encrypted locally)"],
+  ["secrets", "Passwords, keys and IP bans (locked to this computer)"],
+  ["logs", "Logs and crash reports (locked to this computer)"],
 ];
 
 views.backups = () => {
@@ -4329,7 +4329,7 @@ views.settings = () => {
       h("h3", {}, "Updates"),
       h("div", { class: "grid" },
         h("label", {}, "Minecraft version", sel("strategy", s.choices.strategy, {
-          "latest-compatible": "Newest mods support (recommended)",
+          "latest-compatible": "Newest version your mods support (recommended)",
           "latest": "Newest version (waits for all mods)",
           "mods-only": "Stay on this version (mods still update)" })),
         h("label", {}, "Mod builds to use", sel("mod_channel", s.choices.mod_channel, {
@@ -5056,20 +5056,30 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
   const make = newFolder ? h("button", { type: "button", class: "btn", disabled: true, onclick: async () => {
     const name = await askText("Name of the new folder", { ok: "Make it", maxLength: 100 });
     if (!name || !shown) return;
-    try { list.replaceChildren(); showListing(await api("/api/hub/folders/new", { method: "POST", body: { parent: shown, name } })); }
+    try {
+      list.replaceChildren();
+      const mine = ++asked;
+      const r = await api("/api/hub/folders/new", { method: "POST", body: { parent: shown, name } });
+      if (mine === asked) showListing(r);
+    }
     catch (e) { if (!(e instanceof Unauthorized)) note.textContent = e.message; show(shown); }
   } }, "New folder…") : null;
   // (`nearest`: opening on a folder that isn't made yet shows the nearest one there, #145)
+  // (only the last folder asked for is shown: the first listing, still on its way, mustn't replace one opened since)
+  let asked = 0;
   const show = async (path, nearest = false) => {
     note.textContent = "";
+    const mine = ++asked;
+    const typed = box.value;
     let r;
     try {
       r = await api(path ? `/api/hub/folders?path=${encodeURIComponent(path)}${nearest ? "&nearest=1" : ""}` : "/api/hub/folders");
     } catch (e) {
-      if (!(e instanceof Unauthorized)) note.textContent = e.message;
+      if (mine === asked && !(e instanceof Unauthorized)) note.textContent = e.message;
       return false;
     }
-    showListing(r);
+    if (mine !== asked) return false;
+    showListing(r, box.value !== typed);  // (a path typed meanwhile stays in the box, to be opened)
     return true;
   };
   // Browse…: the computer's own folder picker (File Explorer's on Windows), opened on the screen of the computer
@@ -5083,10 +5093,10 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
     } catch (e) { if (!(e instanceof Unauthorized)) note.textContent = e.message; }
     finally { browse.disabled = false; }
   } }, "Browse…");
-  const showListing = (r) => {
+  const showListing = (r, keepTyped = false) => {
     browse.classList.toggle("hidden", !(r.picker && hubInfo && hubInfo.local));
     shown = r.path;
-    box.value = r.path || "";
+    if (!keepTyped) box.value = r.path || "";
     buttons.forEach((b) => { b.disabled = !r.path; });
     if (make) make.disabled = !r.path;
     fill(list,
@@ -5584,11 +5594,11 @@ const PERFORMANCE_MODS = [["lithium", "Lithium"], ["ferrite-core", "FerriteCore"
 const SETUP_PRESETS = [
   { icon: "🟩", svg: "block", name: "Vanilla Minecraft with friends", desc: "Newest Vanilla with a one-click friend installer.",
     loader: "vanilla", mods: [], friends: true, memory: [2, 4] },
-  { icon: "⚡", svg: "bolt", name: "Smooth survival", desc: "Fabric with performance mods (Lithium, FerriteCore, Krypton). Plain Minecraft joins.",
+  { icon: "⚡", svg: "bolt", name: "Smooth survival", desc: "Fabric with performance mods (Lithium, FerriteCore, Krypton). Friends join with plain Minecraft.",
     loader: "fabric", mods: PERFORMANCE_MODS, memory: [3, 6] },
-  { icon: "🗺️", svg: "map", name: "New lands to explore", desc: "Fabric with Terralith (~100 biomes) and performance mods. Plain Minecraft joins.",
+  { icon: "🗺️", svg: "map", name: "New lands to explore", desc: "Fabric with Terralith (~100 biomes) and performance mods. Friends join with plain Minecraft.",
     loader: "fabric", mods: [["terralith", "Terralith"], ...PERFORMANCE_MODS.slice(0, 2)], memory: [4, 6] },
-  { icon: "🧩", svg: "puzzle", name: "Plugins (Paper)", desc: "Fast Paper server for plugins. Plain Minecraft joins.",
+  { icon: "🧩", svg: "puzzle", name: "Plugins (Paper)", desc: "Fast Paper server for plugins. Friends join with plain Minecraft.",
     loader: "paper", mods: [], memory: [3, 6] },
   { icon: "📦", svg: "box", name: "A modpack", desc: "Browse Modrinth or CurseForge modpacks.", modpack: true },
 ];
@@ -8010,7 +8020,7 @@ views.servers = () => {
   fill($("#main"),
     closingTip(),
     h("div", { class: "row mb wrap" },
-      h("p", { class: "muted grow" }, "Servers run while Craft Conductor is open."),
+      h("p", { class: "muted grow" }, "Servers only run once you start them, and stop when you press Stop or quit Craft Conductor."),
       hubInfo && hubInfo.guide ? h("button", { class: "btn ghost", title: "Step by step from making a server to a friend joining it", onclick: startGuide }, ccText("🧭 Guided setup", "compass")) : null,
       hubInfo && hubInfo.single || !isOwner() ? null : h("div", { class: "row" }, importNote, importBtn, picker)),
     importProblem,
@@ -8465,7 +8475,7 @@ function handFoldersCard() {
       : h("span", { class: "muted small" }, "No Downloads folder detected.")),
     r.folders.map((p) => h("div", { class: "row mt-s" }, h("code", { class: "grow" }, p),
       h("button", { type: "button", class: "btn ghost small", onclick: () => forget(p) }, "Forget"))),
-    r.folders.length ? null : h("p", { class: "muted small mt-s" }, "No extra folders added yet.")) : null);
+    r.folders.length ? null : h("p", { class: "muted small mt-s" }, "No other folders yet. When Craft Conductor asks where you saved a mod, Always look here adds that folder.")) : null);
   api("/api/hub/manual/folders").then(render).catch(() => render(null));
   return box;
 }
@@ -8695,7 +8705,7 @@ async function phoneBanner() {
 const OUTSIDE_TEXT = {
   tailscale: "Private to your devices (and shared users). Free for up to 6 people, end-to-end encrypted.",
   cloudflare: "Temporary public URL for a few hours. Free, no account needed.",
-  never: "Don't forward the control panel port or point playit.gg at it.",
+  never: "Don't forward the control panel's port or point playit.gg at it: anyone on the internet could reach it.",
 };
 // `changed`: after Use Tailscale or Stop, the dialog around it reloads (its pairing addresses change too).
 function outsideChooser(strong, changed = null) {
@@ -9140,7 +9150,7 @@ views["craft-conductor"] = () => {
     const r = await api("/api/hub/discord").catch(() => null);
     if (!r) return;
     fill(dc, card("Discord",
-      h("p", { class: "muted small" }, "Post invite links and live server status to Discord."),
+      h("p", { class: "muted small" }, "Post invite links to Discord, and let players ask to join with /whitelist."),
       r.set ? h("div", { class: "row" }, h("span", { class: "grow small ok-text" }, `✓ Connected as ${r.bot ? r.bot.name : "your bot"}.`),
         r.invite_url ? h("a", { class: "btn small", href: r.invite_url, target: "_blank", rel: "noopener noreferrer" }, "Add it to another Discord server ↗") : null,
         h("button", { class: "btn ghost small", onclick: async () => (await ask("Disconnect the Discord bot? (It stays in your Discord servers until you remove it there.)", { ok: "Disconnect", danger: true })) &&
@@ -9415,17 +9425,6 @@ const setupLoaderLabel = () => LOADER_LABELS[setupState.loader] || setupState.lo
 const EARLY_WARNING = "Early builds (alpha and beta) are unfinished: they can crash the server, break other mods " +
   "or damage your world. Back up before you rely on them.";
 const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn", title: EARLY_WARNING }, `${c} only`) : null);
-// A server's mod whose required mods only have early builds for its Minecraft (#133): the server says
-// so (confirm "early:<channel>"), and it's asked as New server asks; added anyway, it takes that channel.
-async function addServerMod(body) {
-  try {
-    return await api("/api/mods/add", { method: "POST", body });
-  } catch (e) {
-    if (!(e.confirm || "").startsWith("early:")) throw e;
-    if (!(await ask(`${e.message}.\n\n${EARLY_WARNING}\n\nAdd it anyway?`, { id: "early-builds", ok: "Add anyway" }))) return null;
-    return api("/api/mods/add", { method: "POST", body: { ...body, channel: e.confirm.slice("early:".length) } });
-  }
-}
 // The mod browser's Add selected mods, for a server: the ones skipped because what they need only has
 // early builds are asked about once, then added with that channel (#133).
 async function addManyEarly(target, mods, r) {

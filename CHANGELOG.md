@@ -29,6 +29,8 @@ its fix will say which version it's in.
 - The Windows Firewall card in About & updates no longer says its rules stay when Craft Conductor is deleted: Uninstall removes them too.
 
 **Fixed**
+- The folder browser (**Change…** for where files are kept, and **Choose the folder…** for mods downloaded by hand) could open the folder it started on instead of the one you typed, when you typed it before the list had loaded.
+- In the Modern look, the mod browser showed **← Back to the list** on wide screens too, where the mod's page is already beside the list.
 - A Forge server for Minecraft 1.20.3 couldn't be made: setup failed with "Forge installer did not produce …win_args.txt" (`unix_args.txt` on Linux and macOS). Forge's only build for 1.20.3 (and its first builds for 1.20.4, which a modpack can ask for) installs differently from the others; Craft Conductor now starts those from the jar they install, and they run like any other Forge server (#340).
 - On Windows, a setting saved at the same moment Craft Conductor was reading its settings could fail with "Access is denied", or Craft Conductor could take its settings for empty for a moment. A save then could put every other setting back to its default. Now it waits that moment out. The secure Tailscale address also keeps its way in after a restart, instead of moving when Windows hadn't let go of it yet.
 

@@ -9710,5 +9710,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1115,
+    "section": "Fix: the folder browser opens the folder you typed",
+    "step": "Craft Conductor settings → Folders → Change… for Exports: as soon as the folder browser opens, paste the path of an empty folder and press Open straight away. The list shows that folder (There are no folders in here.), not the folder it started on, and the path you pasted stays in the box.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1116,
+    "section": "Fix: Back to the list only on narrow screens",
+    "step": "In the Modern look, on a wide window, open a server's Mods → Download mods and click a mod: its page opens beside the list with no ← Back to the list button. Make the window phone-narrow: the mod's page covers the list and ← Back to the list takes you back.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

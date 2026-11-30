@@ -15,8 +15,10 @@ const assert = require('node:assert/strict');
   const said = page.locator('#toasts .toast', { hasText: 'Moving the servers was stopped halfway' });
   const card = page.locator('.card', { hasText: 'Where files are kept' });
   const folders = async () => {
-    await page.goto(base + '/#craft-conductor');
-    await page.reload();  // (a new visit: the page loaded again)
+    // (a new visit: the page loaded again. Not opened and then reloaded at once: the first load could say it,
+    // just before the reload, and the reloaded page then rightly not)
+    if (page.url().startsWith(base)) await page.reload();
+    else await page.goto(base + '/#craft-conductor');
     await page.waitForLoadState('networkidle');
     if (await page.locator('#security').count()) {  // (the default password: not now)
       await page.locator('#security').getByRole('button', { name: 'Not now' }).click();

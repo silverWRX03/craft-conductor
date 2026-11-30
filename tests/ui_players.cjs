@@ -52,8 +52,9 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
   assert.match(await steve.locator('.sr-only').first().innerText(), /Online/);
   assert.equal((await steve.locator('.ping').innerText()).startsWith('—'), true);
   assert.match(await steve.locator('.ping').getAttribute('title'), /Ping is off for this server/);
-  await card.locator('summary', { hasText: 'Why no ping?' }).click();
-  assert.match(await card.locator('details').innerText(), /Ping is off for this server/);
+  // (the owner may turn ping on: that button is the answer, so "Why no ping?" isn't shown as well)
+  assert.equal(await card.getByRole('button', { name: "Show players' ping…" }).isVisible(), true);
+  assert.equal(await card.locator('summary', { hasText: 'Why no ping?' }).isVisible(), false);
   assert.equal(await steve.getByRole('button', { name: 'Kick Steve' }).count(), 1);
 
   // pressing a row opens the other actions; Kick asks first
@@ -96,7 +97,8 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
 
   // live updates leave everything where it is: the same rows and heads, the open actions, the scroll
   await sc.evaluate((el) => { el.scrollTop = 120; });
-  await open7.locator('button.prow-open').focus();
+  await open7.locator('button.prow-open').focus();   // (focusing it can scroll the list to show it)
+  const scrolled = await sc.evaluate((el) => el.scrollTop);
   await page.evaluate(() => {
     const c = document.querySelector('.players-card');
     window.mark = [...c.querySelectorAll('.prow')].map((r) => [r, r.querySelector('canvas.head')]);
@@ -110,7 +112,7 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
   });
   assert.equal(same, true, 'existing rows and heads are the same elements after a join');
   assert.equal(await acts.isVisible(), true, 'the open actions stay open');
-  assert.equal(await sc.evaluate((el) => el.scrollTop), 120, 'the scroll position stays');
+  assert.equal(await sc.evaluate((el) => el.scrollTop), scrolled, 'the scroll position stays');
   assert.equal(await page.evaluate(() => document.activeElement === document.querySelectorAll('.players-card .prow')[7].querySelector('button.prow-open')), true, 'the focus stays');
   assert.match(await card.locator('h3').textContent(), /26 \/ 30/);
   const said = await card.locator('[role=status]').innerText();

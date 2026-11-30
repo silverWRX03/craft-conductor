@@ -35,6 +35,30 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: pytest -q
 
+  # The control panel in a real browser: the tests that need one skip themselves without it (CRAFT_UI_NODE),
+  # so the pytest job above never runs them. On Windows with its own Edge, as they're written and run
+  # (Playwright's msedge channel: no browser to download). The website's browser tests are in website-build.yml.
+  browser:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      CRAFT_UI_NODE: node
+      CRAFT_UI_PLAYWRIGHT: ${{ github.workspace }}/../playwright/node_modules/playwright
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pytest and Playwright
+        shell: bash
+        run: |
+          pip install -e ".[dev]"
+          mkdir -p ../playwright
+          npm install --prefix ../playwright --no-save --no-audit --no-fund playwright@1.63.0
+      - name: Every test that drives the control panel in a browser
+        shell: bash
+        run: pytest -q $(grep -l CRAFT_UI_NODE tests/test_*.py | grep -v -e test_screenshots -e test_website)
+
   # Catch packaging problems before release time: build the executable and run it.
   package:
     runs-on: ${{ matrix.os }}
