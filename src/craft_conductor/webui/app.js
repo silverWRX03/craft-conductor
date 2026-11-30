@@ -8329,8 +8329,15 @@ async function notifyWatch() {
 }
 setInterval(notifyWatch, 20000);
 
+// Notifications, in one place (#332): on a phone or the installed app, this device's push notifications
+// (they come even when it's closed); on a computer, the browser's while the tab is in the background, and
+// push for when it's closed. (Connections → Phone app installs the app and gives it a secure address.)
+const phoneLike = () => standaloneApp() || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 function notificationsCard() {
+  const push = hubInfo && !hubInfo.single;  // (push comes from the full Craft Conductor)
+  if (push && phoneLike()) return phoneCard({ deviceOnly: true, title: "Notifications" });
   const box = h("div");
+  const pushBox = push && window.isSecureContext && "PushManager" in window ? h("div", { class: "mt" }, phoneCard({ deviceOnly: true, title: "Notifications when the tab is closed" })) : null;
   const render = () => {
     const supported = "Notification" in window && window.isSecureContext;
     const prefs = notifyPrefs() || { on: false, ...Object.fromEntries(NOTIFY_KINDS.map(([k, , d]) => [k, d])) };
@@ -8354,7 +8361,7 @@ function notificationsCard() {
         const c = h("input", { type: "checkbox", checked: !!prefs[k] });
         c.addEventListener("change", () => saveNotifyPrefs({ ...(notifyPrefs() || prefs), [k]: c.checked }));
         return h("label", { class: "row" }, c, h("span", {}, label));
-      })) : null));
+      })) : null), pushBox);
   };
   render();
   return box;
@@ -8880,9 +8887,9 @@ function risksCard() {
   return el;
 }
 
-function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phone (the phone banner's window)
+function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: just this device (Notifications, the phone banner's window)
   const body = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
-  const el = card(deviceOnly ? null : "Phone app", body);
+  const el = card(deviceOnly ? title : "Phone app", body);
   const secure = window.isSecureContext && "serviceWorker" in navigator;
   const pushOk = secure && "PushManager" in window && "Notification" in window;
   const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
@@ -8990,8 +8997,10 @@ function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phon
             : [h("p", { class: "small" }, "Get alerts for crashes, join requests, blocked updates, and lag."),
               h("div", { class: "row wrap" }, h("button", { class: "btn primary small", onclick: enable }, "Turn on notifications here"))]);
     fill(body,
-      h("p", { class: "muted small" }, "Install as a phone app with push notifications."),
-      h("h4", {}, "This device"), here, choices(),
+      h("p", { class: "muted small" }, deviceOnly ? "Alerts for crashes, join requests, blocked updates and lag, even when Craft Conductor is closed."
+        : "Install as a phone app with push notifications."),
+      // (turned on in one place, Sounds & notifications → Notifications, #332)
+      deviceOnly ? [here, choices()] : h("p", { class: "small" }, t("To get notifications on a phone, turn them on in the app itself: Craft Conductor settings → Sounds & notifications → Notifications.")),
       installPrompt && !standalone ? h("button", { class: "btn small mt-s", onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, "Install the app") : null,
       info.devices.length && !deviceOnly ? h("div", { class: "mt-s" }, h("h4", {}, "Devices with notifications on"),
         h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow" }, d.name, h("span", { class: "muted small" }, ` · since ${fmtTime(d.created)}`)),
@@ -9003,7 +9012,7 @@ function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phon
         h("ol", {},
           h("li", {}, "On the phone, open the secure address (with Tailscale on)."),
           h("li", {}, "iPhone or iPad: in Safari press Share → Add to Home Screen, then open Craft Conductor from the Home Screen. Android: in Chrome press ⋮ → Install app (or Add to Home screen)."),
-          h("li", {}, "In the app, go to Craft Conductor settings → Connections → Phone app → Turn on notifications here."))),
+          h("li", {}, "In the app, go to Craft Conductor settings → Sounds & notifications → Turn on notifications here."))),
       h("details", { class: "small" }, h("summary", {}, "Other ways to get a secure address"),
         h("p", {}, "Cloudflare's quick tunnel gives one for a few hours (Remote access & phones → Away from home), but its address changes every time, so an installed app stops working. Your own domain with a reverse proxy (Caddy, nginx) that has a real certificate works too: add its host name to [web] allowed_hosts, and keep a strong password, since that address is on the internet."))]);
   };
@@ -9016,8 +9025,7 @@ views["craft-conductor"] = () => {
     const sections = [
       ["Your account", "Username, password, and passkeys.", accountCard()],
       ["Appearance", "Theme, style, language, and display.", lookCard(), languageCard(), displayCard()],
-      ["Sounds & notifications", "Sounds, browser alerts, and warnings.", soundsCard(), notificationsCard(),
-        hubInfo && !hubInfo.single ? phoneCard({ deviceOnly: true }) : null],
+      ["Sounds & notifications", "Sounds, browser alerts, and warnings.", soundsCard(), notificationsCard()],
     ];
     fill($("#main"), h("h1", { class: "view-title" }, "Craft Conductor settings"),
       ...sections.map(([title, description, ...cards]) => h("section", { class: "preferences-panel" },
