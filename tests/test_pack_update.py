@@ -250,3 +250,38 @@ def test_a_pack_version_for_an_older_minecraft_is_never_offered_or_used(make_con
     with pytest.raises(modpack.ModpackError, match="older than this server's"):
         packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKOLD1")
     assert m.lock.minecraft == "1.21.1" and m.config.modpack.version == "PACKV001"   # (nothing changed)
+
+
+def test_rolling_back_to_before_a_pack_update_puts_the_packs_version_back(make_config, http, modrinth):
+    """Roll back to this, on the backup made before a pack update, rolled the mods back but left the pack
+    at the new version, so its update wasn't offered again (#358)."""
+    from craft_conductor import backup, snapshots
+    a1, b1 = build(http, modrinth, "AMODAAAA", "AV000001", "A Mod"), build(http, modrinth, "BMODAAAA", "BV000001", "B Mod")
+    publish(http, "PACKR001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [a1, b1], {"overrides/config/a.txt": "one"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKR001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    before_state = packupdate.load_state(m.config.root)
+    a2 = build(http, modrinth, "AMODAAAA", "AV000002", "A Mod")
+    publish(http, "PACKR002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [a2, b1], {"overrides/config/a.txt": "two"})
+    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    assert packupdate.run(d, "PACKR002").startswith("Updated the pack to Test Pack 1.1")
+    assert m.config.modpack.version == "PACKR002" and getattr(m, "settings_before", None) is None
+    made_before = backup.list_backups(m.config.backups.dir)[-1]
+    assert "before-mod-updates" in made_before.name
+
+    snapshots.roll_back(made_before, m)
+    assert m.config.modpack.version == "PACKR001" and m.config.modpack.name == "Test Pack 1.0"
+    assert packupdate.load_state(m.config.root) == before_state
+    assert {(x.name, x.version_id) for x in m.lock.mods} == {("A Mod", "AV000001"), ("B Mod", "BV000001")}
+    assert [v["id"] for v in packupdate.versions(m)["newer"]] == ["PACKR002"]  # (offered again)
+    assert (m.server_dir / "config" / "a.txt").read_text() == "one"
+
+    # A version that only changes the pack's own files is backed up with the same note.
+    publish(http, "PACKR003", "Test Pack 1.0.1", "2026-03-01T00:00:00Z", [a1, b1], {"overrides/config/a.txt": "three"})
+    assert packupdate.run(d, "PACKR003").startswith("Updated the pack to Test Pack 1.0.1")
+    files_only = backup.list_backups(m.config.backups.dir)[-1]
+    assert "before-pack-PACKR003" in files_only.name and snapshots.load(files_only) is not None
+    snapshots.roll_back(files_only, m)
+    assert m.config.modpack.version == "PACKR001" and (m.server_dir / "config" / "a.txt").read_text() == "one"

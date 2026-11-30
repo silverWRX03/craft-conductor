@@ -420,7 +420,7 @@
     way: s.reach || "", port: Number(s.port), bedrock: { on: sim.hasMod(s, "geyser"), port: 19132, ports: [{ port: 19132, protocol: "UDP" }], wanted: null }, reachable: sim.whyReachable(s),
     whitelist_on: s.players.whitelist_enabled, running: running(s), lan_ip: "192.168.1.50", upnp: sim.state.hub.upnp,
     tunnel_address: s.settings.tunnel_address || "", range: [30000, 39999],
-    playit: { platform: "windows", agent: false, install: { state: "idle" }, apt: (rel().playit || {}).apt || [], download_page: "https://playit.gg/download", guide: "https://playit.gg/support/", signer: "Developed Methods LLC" },
+    playit: { platform: "windows", agent: false, installed: false, install: { state: "idle" }, apt: (rel().playit || {}).apt || [], download_page: "https://playit.gg/download", guide: "https://playit.gg/support/", signer: "Developed Methods LLC" },
     router_risks: rel().router_risks || "", playit_downsides: rel().playit_downsides || "", whitelist_warning: rel().whitelist_warning || "",
     status_page: "https://status.playit.gg", any_port: sim.state.hub.risks.includes("any-port"),
   });
@@ -497,7 +497,8 @@
     "POST /api/server/restart": (r) => { if (!running(r.s)) return sim.submit(r.s, "start", "start"); return sim.submit(r.s, "restart", "restart"); },
     "GET /api/setup": (r) => ({ ...sim.setupOptions(), pending: !!r.s.setup_pending, network_option: false, network_access: sim.state.hub.network_access,
       reach: r.s.reach || "", server_dir: dir(r.s), current: { loader: r.s.loader, minecraft: r.s.minecraft, memory_gb: r.s.memory_gb,
-        mods: r.s.mods.filter((m) => !m.dependency_of && !m.manual && m.slug !== "fabric-api").map((m) => ({ slug: m.slug, required: m.required !== false })) } }),
+        mods: r.s.mods.filter((m) => !m.dependency_of && !m.manual && m.slug !== "fabric-api").map((m) => ({ slug: m.slug, required: m.required !== false })),
+        local: [], client_local: [], motd: "", modpack: null } }),
     "POST /api/setup": (r) => {
       const s = r.s;
       busy(s);

@@ -368,6 +368,11 @@ function render() {
   };
   memory.addEventListener("change", updateHint);
   updateHint();
+  // Another server on this computer has this name already (two people who both kept "A Minecraft Server"):
+  // name this one, so the launchers and the server list tell them apart (#306, #355).
+  const here = info.name_here || {};
+  const label = here.taken ? h("input", { name: "label", value: here.suggested || "", maxlength: 60, required: true,
+    "aria-label": "Name for this server on this computer" }) : null;
   fill(root,
     h("div", { class: "join-head" },
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
@@ -387,7 +392,7 @@ function render() {
       const launchers = [...document.querySelectorAll("input[name=launcher]:checked")].map((x) => x.value);
       if (!launchers.length) { toast("Tick at least one launcher.", true); return; }
       go.disabled = true;
-      const body = { launchers, memory_gb: Number(memory.value) };
+      const body = { launchers, memory_gb: Number(memory.value), ...(label ? { name: label.value.trim() } : {}) };
       try { await api("api/setup", body); poll(); }
       catch (err) {
         if (err.status === 409 && err.data && err.data.changes) {
@@ -399,6 +404,9 @@ function render() {
         go.disabled = false;
       }
     } },
+      label ? h("div", { class: "notice warn mb" },
+        h("label", {}, t("You already have a server called “{name}” on this computer. Name this one, so you can tell them apart in your launcher:")
+          .replace("{name}", p.name), label)) : null,
       h("h2", {}, "Which launchers should have this server?"),
       h("div", { class: "launchers" }, boxes),
       h("label", { class: "mt memory" }, "Memory for Minecraft", memory, memHint),
@@ -417,7 +425,7 @@ async function poll() {
     log.textContent += r.lines.map((x) => x + "\n").join("");
     log.scrollTop = log.scrollHeight;
     setupRunning = r.running;
-    if (!r.running) { showResults(r.results); return; }
+    if (!r.running) { info.joined_before = !!r.joined_before; showResults(r.results); return; }
   }
   setTimeout(poll, 800);
 }
@@ -438,7 +446,10 @@ function showResults(results) {
       `pick "${p.name}" in your launcher and press Play. ` +
       (p.quick_play ? "Minecraft joins the server by itself." : `Then choose Multiplayer: ${p.name} is in the list.`) +
       " If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.") : null,
-    h("div", { class: "row mt" }, h("button", { class: "btn", onclick: async () => {
+    h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
+      try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }
+      render();
+    } }, "← Servers you've joined") : null, h("button", { class: "btn", onclick: async () => {
       await api("api/quit", {}).catch(() => null);
       document.body.replaceChildren(h("main", { class: "join" }, h("div", { class: "card" }, h("h1", {}, "All done"),
         h("p", { class: "muted" }, "You can close this tab."))));

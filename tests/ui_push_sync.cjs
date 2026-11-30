@@ -35,12 +35,17 @@ const assert = require('node:assert/strict');
   await page.waitForTimeout(500);
   const who = await page.evaluate(async () => (await (await fetch('/api/hub/phone', { headers: { 'X-CRAFT-CONDUCTOR': '1' } })).json()).devices.length);
   console.log(`turned on: owner (${who} device)`);
-  // The Phone app card says it's on (it's the owner's now).
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
-  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Phone app', exact: true }) });
+  // Sounds & notifications says it's on (it's the owner's now): notifications are turned on there, in one place (#332).
+  await page.getByRole('button', { name: 'Sounds & notifications', exact: true }).click();
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Notifications when the tab is closed' }) });
   await card.getByText('✓ Notifications are on for this device.').waitFor({ timeout: 20000 }).catch(async (e) => {
-    throw new Error(e.message + ' | ' + await card.innerText().catch(() => 'no Phone app card'));
+    throw new Error(e.message + ' | ' + await card.innerText().catch(() => 'no Notifications card'));
   });
+  // The Phone app card (Connections) points there instead of a second switch.
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  const phoneApp = page.locator('.card', { has: page.getByRole('heading', { name: 'Phone app', exact: true }) });
+  await phoneApp.getByText(/turn them on in the app itself: Craft Conductor settings → Sounds & notifications/).waitFor();
+  assert.equal(await phoneApp.getByRole('button', { name: 'Turn on notifications here' }).count(), 0);
   // Sign out: the device stops getting the owner's notifications.
   await page.locator('#logout').click();
   await page.locator('#login').waitFor({ state: 'visible', timeout: 20000 });

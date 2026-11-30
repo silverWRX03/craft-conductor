@@ -534,6 +534,9 @@ body.browse-mode main { padding: 0; overflow: hidden; }
   .mod-manager-head, .mod-manager-body, .mod-manager-foot { padding-inline: 14px; }
   .mod-manager-row { flex-wrap: wrap; }
   .mod-manager-row > .btn { margin-inline-start: auto; }
+  /* (the list of mods gets the screen: the box to drop them on is one line, #361) */
+  .mod-manager-foot .drop-zone { padding: 10px 12px; }
+  .mod-manager-foot .drop-zone > .muted { display: none; }
 }
 
 /* in the page: what was there slides left into a rail, the browser fills the rest */

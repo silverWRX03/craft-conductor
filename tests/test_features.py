@@ -77,7 +77,7 @@ def test_manual_download_for_blocked_curseforge_mod(make_config, http, modrinth)
 
     decision, _ = m.check()
     [mod] = m.missing_manual(decision.plan)
-    assert mod.manual_url == "https://www.curseforge.com/minecraft/mc-mods/blocked-mod/files/5550001"
+    assert mod.manual_url == "https://www.curseforge.com/minecraft/mc-mods/blocked-mod/download/5550001"  # (that file, #361)
 
     result = update(m)
     assert not result.ok

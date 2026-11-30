@@ -8,7 +8,7 @@ import pytest
 from craft_conductor import config as configmod, lock as lockmod, setup as setupmod
 from craft_conductor.config import ConfigError
 from craft_conductor.daemon import Daemon
-from craft_conductor.properties import read_properties
+from craft_conductor.properties import read_properties, write_properties
 
 from test_manager import manager
 from test_web import Client, login, wait_for
@@ -160,6 +160,33 @@ def test_a_retry_takes_out_what_was_taken_off_the_form(pending_daemon):
     assert not (mods / "rt-server-needs-1.0.0.jar").exists() and (mods / "kept-1.0.jar").exists()
     assert (cfg.root / "craft-conductor.toml").exists()
     assert not (server / "world" / "level.dat").exists() or (server / "world" / "level.dat").read_bytes() != b"imported"
+
+
+def test_a_failed_setup_opened_again_shows_what_it_was_made_with(pending_daemon):
+    """#359: opened afresh at its Setup page, a failed setup showed no Local files mods (though the jar was
+    in its mods folder, failing every retry with no way to remove it) and the default name."""
+    from craft_conductor import config as configmod
+    from craft_conductor.config import ModSpec
+    d, c, cfg = pending_daemon
+    login(c)
+    configmod.append_mod(cfg.path, ModSpec("curseforge", "238222"))
+    configmod.append_mod(cfg.path, ModSpec("modrinth", "goodmod", required=False))
+    d.m.reload_config()
+    mods = cfg.server.dir / "mods"
+    mods.mkdir(parents=True, exist_ok=True)
+    (mods / "my-own-mod-1.0.jar").write_bytes(b"PK")  # (Local files, put in by the first try)
+    write_properties(cfg.server.dir / "server.properties", {"motd": "Weekend Survival"})
+    current = c.get("/api/setup")[1]["current"]
+    assert current["local"] == ["my-own-mod-1.0.jar"] and current["motd"] == "Weekend Survival"
+    assert {(m["slug"], m["required"]) for m in current["mods"]} == {("curseforge:238222", True), ("goodmod", False)}
+    assert current["modpack"] is None
+    configmod.set_value(cfg.path, "modpack", "source", '"curseforge"')
+    configmod.set_value(cfg.path, "modpack", "project", '"925200"')
+    configmod.set_value(cfg.path, "modpack", "version", '"6105456"')
+    configmod.set_value(cfg.path, "modpack", "name", '"Some Pack 1.0"')
+    d.m.reload_config()
+    assert c.get("/api/setup")[1]["current"]["modpack"] == {"source": "curseforge", "project": "925200",
+                                                          "name": "Some Pack 1.0", "version_id": "curseforge:6105456"}
 
 
 def test_a_second_setup_while_one_runs_changes_nothing(pending_daemon):

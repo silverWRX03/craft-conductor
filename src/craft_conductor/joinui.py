@@ -145,6 +145,11 @@ def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: st
     private.write_text(path, json.dumps(items[:20], indent=2))  # (the invites hold each server's secret)
 
 
+def clean_label(text: str) -> str:
+    """A name the friend typed for a server: one line, at most 60 characters ("" when there's none)."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())[:60]
+
+
 class JoinUI:
     def __init__(self, invite: Invite | None, pack: dict | None = None, mc_dir: Path | None = None,
                  prism_dir: Path | None = None, out_dir: Path | None = None, http=None):
@@ -155,8 +160,7 @@ class JoinUI:
         self.out_dir = out_dir
         self.lines: list[str] = []
         self._mc_dir, self._http = mc_dir, http
-        self.joiner = Joiner(invite or Invite("localhost", 1, "local-" + "0" * 16), mc_dir=mc_dir, http=http,
-                             say=self._say)
+        self.joiner = self._joiner_for(invite)
         self.wants_server = False  # "I want to run my own server instead" (no invite)
         self.token = secrets.token_urlsafe(18)
         self.results: list[dict] = []
@@ -189,7 +193,7 @@ class JoinUI:
         invite = parse_invite(text)
         with self._lock:
             self.invite, self.pack, self.pack_error = invite, None, ""
-            self.joiner = Joiner(invite, mc_dir=self._mc_dir, http=self._http, say=self._say)
+            self.joiner = self._joiner_for(invite)
         self.load_pack()
         if self.pack is None:
             raise ValueError(self.pack_error or "couldn't reach the server")
@@ -236,6 +240,8 @@ class JoinUI:
             "running": self.running, "finished": bool(self.results),
             "copied_invite": copied,
             "remembered": [{**x, "host": _host(x["code"])} for x in remembered(self.joiner.mc)] if need else [],
+            # (when done: a way back to Servers you've joined from the page itself, #354)
+            "joined_before": self.joined_before(),
             "pack": None if p is None else {
                 "name": p["name"], "address": p["address"], "minecraft": p["minecraft"], "loader": p["loader"],
                 "loader_version": p.get("loader_version"), "mods": [m["name"] for m in p.get("mods", [])],
@@ -243,6 +249,7 @@ class JoinUI:
                 "quick_play": _supports_quick_play(p["minecraft"]), "memory_gb": int(p.get("memory_gb") or 4),
                 "whitelist": bool(p.get("whitelist")) and self.invite is not None},
             "error": self.pack_error,
+            "name_here": self.name_here() if p is not None else None,
             "system_gb": _system_gb(),
             "launchers": [f.to_dict() for f in launchers.detect(self.joiner.mc, self.prism_dir)],
         }
@@ -280,12 +287,35 @@ class JoinUI:
                 "changes": changes_for(data, self.pack, problems), "previous": data.get("minecraft"),
                 "minecraft": self.pack["minecraft"]}
 
-    def setup(self, targets: list[str], memory_gb: int | None = None, accept_changes: bool = False) -> None:
+    def name_here(self) -> dict:
+        """The name this server goes by on this computer: in the launchers, the multiplayer list and
+        Servers you've joined. Its own name, unless another server here has it already: then the friend
+        names this one (#306, #355), and a server named before keeps that name when it's updated."""
+        if self.pack is None:
+            return {"label": "", "taken": False, "suggested": ""}
+        name, sid = self.pack["name"], self.pack.get("server_id")
+        code = self.invite.code if self.invite else ""
+        items = remembered(self.joiner.mc)
+        mine = next((x for x in items if _same_server(x, name, code, sid if isinstance(sid, str) else None)), None)
+        if mine is not None:
+            return {"label": mine["name"], "taken": False, "suggested": mine["name"]}
+        others = {x["name"].casefold() for x in items}
+        if name.casefold() not in others:
+            return {"label": name, "taken": False, "suggested": name}
+        n = 2
+        while f"{name} ({n})".casefold() in others:
+            n += 1
+        return {"label": "", "taken": True, "suggested": clean_label(f"{name} ({n})")}
+
+    def setup(self, targets: list[str], memory_gb: int | None = None, accept_changes: bool = False,
+              name: str = "") -> None:
         targets = [t for t in targets if t in launchers.KEYS]
         if not targets:
             raise ValueError("pick at least one launcher")
         if self.pack is None:
             raise ValueError(self.pack_error or "the server's details haven't loaded")
+        here = self.name_here()
+        label = clean_label(name) or here["label"] or here["suggested"]  # (never a second server of the same name)
         if memory_gb is not None:  # the friend's own choice for their computer
             if not 1 <= int(memory_gb) <= 64:
                 raise ValueError("pick between 1 and 64 GB of memory")
@@ -306,6 +336,7 @@ class JoinUI:
             install_pack = {**self.pack, "mods": self.pack.get("mods", []) + entries}
         else:
             install_pack = self.pack
+        install_pack = {**install_pack, "name": label}
         with self._lock:
             if self.running:
                 raise RuntimeError("already setting things up")
@@ -314,12 +345,12 @@ class JoinUI:
 
         def work():
             try:
-                self._say(f"Setting up Minecraft {self.pack['minecraft']} for {self.pack['name']}")
+                self._say(f"Setting up Minecraft {self.pack['minecraft']} for {label}")
                 for note in notes:
                     self._say(note)
                 self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
                 if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
-                    remember(self.joiner.mc, self.pack["name"], self.invite.code, pack_digest(self.pack),
+                    remember(self.joiner.mc, label, self.invite.code, pack_digest(self.pack),
                              self.pack.get("server_id"))  # to update it next time
             except HttpError as e:
                 self._say(f"A download failed: {e}. Check your internet connection and try again.")
@@ -439,7 +470,8 @@ class JoinUI:
                     with ui._lock:
                         lines = ui.lines[since:]
                         n = len(ui.lines)
-                    self._json(200, {"lines": lines, "next": n, "running": ui.running, "results": ui.results})
+                    self._json(200, {"lines": lines, "next": n, "running": ui.running, "results": ui.results,
+                                          "joined_before": ui.joined_before()})
                 else:
                     self._json(404, {"error": "not found"})
 
@@ -465,6 +497,9 @@ class JoinUI:
                     elif rest == "api/reopen":  # craft-conductor was opened again: show this page again
                         ui.reopen(str(body.get("invite", ""))[:2000])
                         self._json(200, {"ok": True})
+                    elif rest == "api/back":  # ← Servers you've joined, once a server is set up
+                        ui.back_to_list()
+                        self._json(200, ui.info())
                     elif rest == "api/ask-to-join":
                         result = ui.ask_to_join(str(body.get("name", "")).strip()[:16])
                         self._json(200, {"ok": result != "slow down", "result": result})
@@ -476,7 +511,8 @@ class JoinUI:
                         mem = body.get("memory_gb")
                         launchers = body.get("launchers")
                         ui.setup([str(x) for x in launchers] if isinstance(launchers, list) else [],
-                                 int(mem) if isinstance(mem, (int, float)) else None, body.get("accept_changes") is True)
+                                 int(mem) if isinstance(mem, (int, float)) else None, body.get("accept_changes") is True,
+                                 str(body.get("name") or "")[:200])
                         self._json(200, {"ok": True})
                     elif rest == "api/extras/add":
                         ui.store().add(str(body.get("kind", "")), str(body.get("id", "")), str(body.get("slug", "")),
@@ -523,18 +559,40 @@ class JoinUI:
         except OSError as e:
             log.debug("couldn't note the open page: %s", e)
 
+    def _joiner_for(self, invite: Invite | None) -> Joiner:
+        """What sets Minecraft up: for the invite, or a placeholder until one comes (no invite yet)."""
+        return Joiner(invite or Invite("localhost", 1, "local-" + "0" * 16), mc_dir=self._mc_dir, http=self._http,
+                      say=self._say)
+
+    def joined_before(self) -> bool:
+        """Done, and there's a Servers you've joined to go back to (#354)."""
+        return bool(self.results) and not self.running and bool(remembered(self.joiner.mc))
+
+    def back_to_list(self) -> bool:
+        """Back to the page with no invite (Servers you've joined), unless Minecraft is being set up now."""
+        with self._lock:
+            if self.running:
+                return False
+            self.invite, self.pack, self.pack_error, self.results = None, None, "", []
+            self.joiner = self._joiner_for(None)
+            self.wants_server = False
+        return True
+
     def reopen(self, invite_text: str) -> None:
         """Show the page again (someone closed the tab, then opened craft-conductor again). The invite
         (a new one, or the same one again) replaces the current one unless Minecraft is being set up
         right now, and its mods are asked for again: the server's owner may have changed them, or
-        paused the links while fixing them (#210)."""
-        if invite_text and not self.running:
+        paused the links while fixing them (#210). Opened again without an invite, it goes back to
+        Servers you've joined, not the server shown last (#354)."""
+        if not invite_text:
+            self.back_to_list()
+        elif not self.running:
             from .join import parse_invite
             try:
                 new = parse_invite(invite_text)
                 with self._lock:
                     self.invite, self.pack, self.pack_error, self.results = new, None, "", []
-                    self.joiner = Joiner(new, mc_dir=self._mc_dir, http=self._http, say=self._say)
+                    self.joiner = self._joiner_for(new)
             except JoinError as e:
                 log.debug("ignored an invite handed over: %s", e)
         self.last_seen = time.monotonic()

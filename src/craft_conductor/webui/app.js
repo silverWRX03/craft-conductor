@@ -925,6 +925,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 // -------------------------------------------------------------------- login
 const PROMPT_KEY = "craft-conductor-password-prompt-dismissed";
 async function showLogin() {
+  // (a request answered "signed out" while a pairing link's page shows: that page stays, #356)
+  if ($("#pairing") && linkCode("pair") !== null) return;
   clearTimers();
   hideGuide();
   bellSignedOut();
@@ -2055,11 +2057,17 @@ function playitSetup(port, bedrock, address, saveAddress) {
       h("p", { class: "small" }, "In a terminal on this computer:"),
       st.apt.map(copyLine),
     ] : [h("p", { class: "small" }, "Get it from ", h("a", { href: st.download_page, target: "_blank", rel: "noopener noreferrer" }, "playit.gg/download ↗"), ".")];
+    // Installed but not running (its service stopped, say): started, not downloaded again (#357).
+    const stopped = [h("div", { class: "notice warn small" }, "playit.gg is installed on this computer, but it isn't running. ",
+        st.platform === "windows" ? "Start it: open playit.gg from the Start menu (or start its playitd service in Services)."
+          : st.platform === "linux" ? "Start it in a terminal:" : "Open playit.gg's program to start it."),
+      st.platform === "linux" ? copyLine("sudo systemctl start playit") : null,
+      h("button", { class: "btn small mt-s", onclick: () => load() }, "Check again")];
     const tunnelIn = h("input", { value: address || "", placeholder: "e.g. name.gl.joinmc.link", class: "mono", "aria-label": "playit.gg address" });
     fill(box,
       h("ol", { class: "steps" },
         h("li", {}, h("strong", {}, "Get playit.gg's program."), about, " ",
-          running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : get),
+          running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : st.installed ? stopped : get),
         h("li", {}, h("strong", {}, "Connect it to a playit.gg account."),
           infoTip("playit.gg's program shows a link to claim it: open it, and sign in or make a free account (you need to be 13 or older). Craft Conductor never sees your playit.gg account or its key.")),
         h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), ` tunnel to this computer's port ${port}`,
@@ -5317,9 +5325,12 @@ function handPlaces(places, onChange) {
       places.folders.map((p) => h("span", { class: "tag" }, h("code", {}, p),
         h("button", { type: "button", class: "btn ghost small", title: `Stop looking in ${p}`, onclick: () => forget(p) }, "✕")))) : null);
 }
-const handOtherDevice = () => hubInfo && !hubInfo.local ? h("p", { class: "small notice warn mt-s" },
-  "You're using Craft Conductor from another device: what you download here is saved on this device, not on the computer " +
-  "Craft Conductor runs on. Press Load downloaded mods or drag the files here. Files downloaded on that computer are found by themselves.") : null;
+// On another device (a phone, say), what's downloaded is saved there: the parts about the computer's
+// Downloads folder and its folders don't apply, so they're left out there (#361).
+const handOnThisComputer = () => !hubInfo || !!hubInfo.local;
+const handOtherDevice = (how = "press Load downloaded mods or drag the files here") => handOnThisComputer() ? null
+  : h("p", { class: "small notice warn mt-s" }, t("Downloads are saved on this device, not on the computer Craft Conductor runs on: {how}.")
+    .replace("{how}", t(how)));
 // "Choose the folder…": the folder browser, then look there always (`always(path, places)`) or just this time (`once(path)`).
 function chooseHandFolder(places, { once, always }) {
   openFolderBrowser({ title: "Where did you save the mods?", start: (places && places.downloads) || "",
@@ -5349,6 +5360,7 @@ const manualPanelPoll = () => { if (manualPanelLook) manualPanelLook(); };
 function openManualDownloads({ items, intro, onArrived = null, onStop = null }) {
   const got = new Set();
   const look = isOwner() ? { places: null, clicked: new Set(), wrong: new Map(), told: new Set(), once: null, ask: false, busy: null } : null;
+  const here = handOnThisComputer();  // (elsewhere it still looks, quietly: a file downloaded on the computer arrives too)
   const getItems = () => items.map((m) => ({
     key: m.filename, name: m.name, detail: look && look.wrong.has(m.filename) && !got.has(m.filename)
       ? `${m.filename} · ${t("The file there is another one (another version, or a download that went wrong): download it again from its link.")}`
@@ -5395,14 +5407,13 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
     const choose = () => chooseHandFolder(look.places, {
       once: (path) => { look.once = path; lookNow(true).then((r) => handNoneIn(path, r)); },
       always: (path, places) => { look.places = places; lookNow(true).then((r) => handNoneIn(path, r)); } });
-    fill(lookBox, waiting ? [
-      handOtherDevice(),
+    fill(lookBox, !waiting ? null : !here ? handOtherDevice("drag the files onto the box below, or tap it to choose them") : [
       look.ask || (look.places && !look.places.downloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
         h("span", { class: "grow" }, look.places && !look.places.downloads ? "Where did you save the mods?" : "Not found in your Downloads folder. Where did you save it?"),
         h("button", { type: "button", class: "btn small primary", onclick: choose }, "Choose the folder…")) : null,
       handPlaces(look.places, (places) => { look.places = places; renderLook(); }),
       look.ask || (look.places && !look.places.downloads) ? null
-        : h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small", onclick: choose }, "Choose the folder…"))] : null);
+        : h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small", onclick: choose }, "Choose the folder…"))]);
   };
   const lookNow = (chosen = false) => {
     if (!look || !drop.isConnected) { if (manualPanelLook === lookNow) manualPanelLook = null; return Promise.resolve(null); }
@@ -5429,7 +5440,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
   openModManager({
     title: "Download these mods by hand", owner: "manual-downloads", showCounts: false, empty: "Nothing to download.",
     description: (intro || "Their authors don't let other apps download them. Download each file from CurseForge, then drag it onto the box at the bottom.") +
-      (look ? " " + t("Craft Conductor also finds them in your Downloads folder by itself.") : ""),
+      (look && here ? " " + t("Craft Conductor also finds them in your Downloads folder by itself.") : ""),
     getItems,
     footer: [lookBox, drop, picker, onStop ? h("div", { class: "row mt-s" }, h("span", { class: "grow muted small" }, "Changed your mind?"),
       h("button", { type: "button", class: "btn small danger", onclick: onStop }, "Stop setting up")) : null],
@@ -8318,8 +8329,15 @@ async function notifyWatch() {
 }
 setInterval(notifyWatch, 20000);
 
+// Notifications, in one place (#332): on a phone or the installed app, this device's push notifications
+// (they come even when it's closed); on a computer, the browser's while the tab is in the background, and
+// push for when it's closed. (Connections → Phone app installs the app and gives it a secure address.)
+const phoneLike = () => standaloneApp() || !!(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
 function notificationsCard() {
+  const push = hubInfo && !hubInfo.single;  // (push comes from the full Craft Conductor)
+  if (push && phoneLike()) return phoneCard({ deviceOnly: true, title: "Notifications" });
   const box = h("div");
+  const pushBox = push && window.isSecureContext && "PushManager" in window ? h("div", { class: "mt" }, phoneCard({ deviceOnly: true, title: "Notifications when the tab is closed" })) : null;
   const render = () => {
     const supported = "Notification" in window && window.isSecureContext;
     const prefs = notifyPrefs() || { on: false, ...Object.fromEntries(NOTIFY_KINDS.map(([k, , d]) => [k, d])) };
@@ -8343,7 +8361,7 @@ function notificationsCard() {
         const c = h("input", { type: "checkbox", checked: !!prefs[k] });
         c.addEventListener("change", () => saveNotifyPrefs({ ...(notifyPrefs() || prefs), [k]: c.checked }));
         return h("label", { class: "row" }, c, h("span", {}, label));
-      })) : null));
+      })) : null), pushBox);
   };
   render();
   return box;
@@ -8869,9 +8887,9 @@ function risksCard() {
   return el;
 }
 
-function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phone (the phone banner's window)
+function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: just this device (Notifications, the phone banner's window)
   const body = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
-  const el = card(deviceOnly ? null : "Phone app", body);
+  const el = card(deviceOnly ? title : "Phone app", body);
   const secure = window.isSecureContext && "serviceWorker" in navigator;
   const pushOk = secure && "PushManager" in window && "Notification" in window;
   const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
@@ -8979,8 +8997,10 @@ function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phon
             : [h("p", { class: "small" }, "Get alerts for crashes, join requests, blocked updates, and lag."),
               h("div", { class: "row wrap" }, h("button", { class: "btn primary small", onclick: enable }, "Turn on notifications here"))]);
     fill(body,
-      h("p", { class: "muted small" }, "Install as a phone app with push notifications."),
-      h("h4", {}, "This device"), here, choices(),
+      h("p", { class: "muted small" }, deviceOnly ? "Alerts for crashes, join requests, blocked updates and lag, even when Craft Conductor is closed."
+        : "Install as a phone app with push notifications."),
+      // (turned on in one place, Sounds & notifications → Notifications, #332)
+      deviceOnly ? [here, choices()] : h("p", { class: "small" }, t("To get notifications on a phone, turn them on in the app itself: Craft Conductor settings → Sounds & notifications → Notifications.")),
       installPrompt && !standalone ? h("button", { class: "btn small mt-s", onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, "Install the app") : null,
       info.devices.length && !deviceOnly ? h("div", { class: "mt-s" }, h("h4", {}, "Devices with notifications on"),
         h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow" }, d.name, h("span", { class: "muted small" }, ` · since ${fmtTime(d.created)}`)),
@@ -8992,7 +9012,7 @@ function phoneCard({ deviceOnly = false } = {}) {  // deviceOnly: just this phon
         h("ol", {},
           h("li", {}, "On the phone, open the secure address (with Tailscale on)."),
           h("li", {}, "iPhone or iPad: in Safari press Share → Add to Home Screen, then open Craft Conductor from the Home Screen. Android: in Chrome press ⋮ → Install app (or Add to Home screen)."),
-          h("li", {}, "In the app, go to Craft Conductor settings → Connections → Phone app → Turn on notifications here."))),
+          h("li", {}, "In the app, go to Craft Conductor settings → Sounds & notifications → Turn on notifications here."))),
       h("details", { class: "small" }, h("summary", {}, "Other ways to get a secure address"),
         h("p", {}, "Cloudflare's quick tunnel gives one for a few hours (Remote access & phones → Away from home), but its address changes every time, so an installed app stops working. Your own domain with a reverse proxy (Caddy, nginx) that has a real certificate works too: add its host name to [web] allowed_hosts, and keep a strong password, since that address is on the internet."))]);
   };
@@ -9005,8 +9025,7 @@ views["craft-conductor"] = () => {
     const sections = [
       ["Your account", "Username, password, and passkeys.", accountCard()],
       ["Appearance", "Theme, style, language, and display.", lookCard(), languageCard(), displayCard()],
-      ["Sounds & notifications", "Sounds, browser alerts, and warnings.", soundsCard(), notificationsCard(),
-        hubInfo && !hubInfo.single ? phoneCard({ deviceOnly: true }) : null],
+      ["Sounds & notifications", "Sounds, browser alerts, and warnings.", soundsCard(), notificationsCard()],
     ];
     fill($("#main"), h("h1", { class: "view-title" }, "Craft Conductor settings"),
       ...sections.map(([title, description, ...cards]) => h("section", { class: "preferences-panel" },
@@ -10384,13 +10403,15 @@ views.setup = () => {
         `Couldn't check which mods must be downloaded by hand (${st.handError}). If some must, setup asks for them while it creates the server.`) : null;
       const left = setupHandMissing().length;
       const noDownloads = st.handPlaces && !st.handPlaces.downloads;
+      const here = handOnThisComputer();
       const section = h("section", { class: "notice mb hand-downloads " + (left ? "bad" : "ok"), "aria-label": "Mods to download by hand" },
         h("strong", {}, left ? "The owners of these mods require you to download them directly from CurseForge."
           : "All the mods to download by hand are loaded."),
-        h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you. Open each link and download the file on CurseForge's page: " +
-          "Craft Conductor finds it in your Downloads folder by itself. You can also press Load downloaded mods and pick the files, or drag them here."),
+        here ? h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you. Open each link and download the file on CurseForge's page: " +
+          "Craft Conductor finds it in your Downloads folder by itself. You can also press Load downloaded mods and pick the files, or drag them here.")
+          : h("p", { class: "small" }, "CurseForge doesn't let Craft Conductor download these files for you: open each link to download the file."),
         left ? handOtherDevice() : null,
-        left && (st.handAsk || noDownloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
+        left && here && (st.handAsk || noDownloads) ? h("div", { class: "notice warn row mt-s", role: "status" },
           h("span", { class: "grow" }, noDownloads ? "Where did you save the mods?" : "Not found in your Downloads folder. Where did you save it?"),
           h("button", { type: "button", class: "btn small primary", onclick: setupChooseHandFolder }, "Choose the folder…")) : null,
         h("div", { class: "mod-manager-list mt-s" }, st.hand.map((m) => {
@@ -10406,9 +10427,9 @@ views.setup = () => {
             got ? null : h("a", { class: "btn small primary", href: m.url, target: "_blank", rel: "noopener noreferrer",
               onclick: () => st.handClicked.add(m.filename) }, "Download from CurseForge ↗"));
         })),
-        left && isOwner() ? handPlaces(st.handPlaces, (places) => { st.handPlaces = places; st.onHand(); }) : null,
+        left && here && isOwner() ? handPlaces(st.handPlaces, (places) => { st.handPlaces = places; st.onHand(); }) : null,
         h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn" + (left ? " primary" : ""), onclick: () => setupLoadHand() }, "Load downloaded mods"),
-          left && isOwner() ? h("button", { type: "button", class: "btn", onclick: setupChooseHandFolder }, "Choose the folder…") : null,
+          left && here && isOwner() ? h("button", { type: "button", class: "btn", onclick: setupChooseHandFolder }, "Choose the folder…") : null,
           h("span", { class: "muted small" }, left ? `${left} still to load.` : "")));
       section.addEventListener("dragover", (e) => { e.preventDefault(); section.classList.add("over"); });
       section.addEventListener("dragleave", () => section.classList.remove("over"));
@@ -10705,6 +10726,7 @@ views.setup = () => {
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
         st.submitted = true;
         st.sent = nowSent;
+        st.filesSent = true;  // (a retry takes out what's been taken off the form since, as for a new server)
         renderProgress();
       }
     };
@@ -10942,6 +10964,22 @@ views.setup = () => {
       st.minecraft = c.minecraft;
       for (const m of c.mods) st.mods.set(m.slug, { name: m.slug, required: m.required, explicit: true, by: new Set(), bad: "" });
       if (c.memory_gb) st.memory_gb = c.memory_gb;
+      // A failed setup opened again (#359): its name, its pack, and your own files already in the server
+      // (as a retry in the same visit has them: removing one from the form takes it out of the server).
+      if (c.motd) st.motd = c.motd;
+      const here = (name) => ({ id: `here:${name}`, name });
+      st.localMods = (c.local || []).map(here);
+      st.clientLocal = (c.client_local || []).map(here);
+      if (st.localMods.length || st.clientLocal.length) {
+        st.sent = { ids: new Set([...st.localMods, ...st.clientLocal].map((m) => m.id)), local: st.localMods.map((m) => m.name),
+          client: st.clientLocal.map((m) => m.name), world: "" };
+        st.filesSent = true;
+      }
+      if (c.modpack) {
+        const pack = { ...c.modpack, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
+        setupChoosePack(pack);
+        loadSetupModpack(pack);
+      }
     }
     st.newest = opts.versions[0] || "";  // (until the newest for the server type picked is known)
     st.newestFor = null;
@@ -11099,7 +11137,8 @@ let routed = false;
 // The page on show (the address bar can be ahead of it while unsaved changes are settled).
 let shownHash = location.hash;
 window.addEventListener("hashchange", async () => {
-  if ($("#app").classList.contains("hidden")) return;
+  // (a pairing link opened in a tab that's on the sign-in page: only the address changes, no new page, #356)
+  if ($("#app").classList.contains("hidden")) { if (!$("#pairing")) openLinkPage(); return; }
   if (unsavedGuard()) {  // Back, Forward or a typed address: stay on the page until it's settled
     const target = location.hash;
     history.replaceState(null, "", shownHash || "#servers");
@@ -11144,11 +11183,25 @@ document.addEventListener("keydown", (e) => {
 appNavigation.addEventListener("change", syncAppNavigation);
 syncAppNavigation();
 
+// A pairing or invite link's code, from the address: "#pair=ABCD-…" (also as "#/pair=…", or with its "="
+// written %3D, as some apps pass links on). null when the address has none.
+function linkCode(kind) {
+  let hash = location.hash;
+  try { hash = decodeURIComponent(hash); } catch (_) { /* as it is */ }
+  const m = new RegExp(`^#/?${kind}=([A-Za-z0-9_-]{1,200})$`).exec(hash.trim());
+  return m ? m[1] : null;
+}
+// Opened from a pairing or invite link: that page, whoever is signed in (or not). True when it did (#356).
+function openLinkPage() {
+  const pair = linkCode("pair"), invite = linkCode("invite");
+  if (pair !== null) { showPairing(pair); return true; }
+  if (invite !== null) { showInvite(invite); return true; }
+  return false;
+}
 async function start() {
   await loadLanguage("/");  // (i18n.js: the chosen language's words, before anything is drawn)
   setupBell();
-  if (/^#pair=/.test(location.hash)) { showPairing(location.hash.slice(6)); return; }
-  if (/^#invite=/.test(location.hash)) { showInvite(location.hash.slice(8)); return; }
+  if (openLinkPage()) return;
   if ($("#pairing")) $("#pairing").remove();
   try { hubInfo = await api("/api/hub"); } catch (_) { return; }
   bellSignedIn(hubInfo);  // (whose bell, before the first page's messages)

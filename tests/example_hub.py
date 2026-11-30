@@ -259,6 +259,7 @@ def example_hub(tmp_path, http, modrinth, fake_java, monkeypatch):
     monkeypatch.setattr(cli, "lan_ip", lambda: "192.168.1.50")
     from craft_conductor import tunnel
     monkeypatch.setattr(tunnel, "agent_running", lambda: False)  # (playit.gg's steps from the start, whatever runs here)
+    monkeypatch.setattr(tunnel, "agent_installed", lambda: False)
     monkeypatch.setattr(tunnel, "platform", lambda: "windows")
     monkeypatch.setattr(setupmod, "total_ram_gb", lambda: 32.0)
     monkeypatch.setattr(health, "memory_available_gb", lambda: 18.5)

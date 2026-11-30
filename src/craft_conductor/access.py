@@ -427,7 +427,8 @@ def _same(a, b) -> bool:
 
 
 # ------------------------------------------------------------------ what's in the answer
-_IPV4 = re.compile(r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w.])")
+# (not four-part version numbers in names: Java's jdk-25.0.5.1+2, a mod's some-mod-1.2.3.4.jar, #360)
+_IPV4 = re.compile(r"(?<![\w.+-])(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?(?![\w+-]|\.\w)")
 _IPV6 = re.compile(r"(?<![\w:.])\[?[0-9a-fA-F]{0,4}(?::[0-9a-fA-F]{0,4}){2,7}\]?(?::\d{1,5})?(?![\w:])")
 _CLOCK = re.compile(r"\d{1,2}:\d{2}(?::\d{2})?")
 

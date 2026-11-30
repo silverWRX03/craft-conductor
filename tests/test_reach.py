@@ -3,6 +3,7 @@ forwarding, the whitelist on by default when the server can be reached from the 
 the warning when it's turned off), and getting playit.gg's program checked before it runs."""
 
 import json
+import os
 import random
 import re
 from pathlib import Path
@@ -451,6 +452,40 @@ def test_nothing_is_downloaded_until_the_button_is_pressed(hub_env, monkeypatch)
     assert c.post("/api/hub/playit/install", {})[0] == 200
     wait_for(lambda: hub.playit_status()["install"]["state"] == "opened")
     assert calls[-1] == ("open", Path("x.msi"))
+
+
+def test_playit_installed_but_stopped_is_said_so_not_offered_again(hub_env, monkeypatch):
+    # playit.gg installed with its service stopped: the page offered to download and install it again (#357)
+    hub, c = hub_env
+    login(c)
+    hub._agent_seen = None
+    monkeypatch.setattr(tunnel, "agent_running", lambda: False)
+    monkeypatch.setattr(tunnel, "agent_installed", lambda: True)
+    st = c.get("/api/hub/playit")[1]
+    assert st["agent"] is False and st["installed"] is True
+    monkeypatch.setattr(tunnel, "agent_installed", lambda: False)
+    assert c.get("/api/hub/playit")[1]["installed"] is False
+
+
+def test_playits_installed_program_is_found(monkeypatch, tmp_path):
+    import subprocess as sp
+    if os.name == "nt":
+        monkeypatch.setenv("ProgramFiles", str(tmp_path))
+        monkeypatch.delenv("ProgramFiles(x86)", raising=False)
+        answers = {"code": 1060}  # (sc: "The specified service does not exist")
+        monkeypatch.setattr(tunnel.subprocess, "run", lambda args, **k: sp.CompletedProcess(args, answers["code"], "", ""))
+        assert tunnel.agent_installed() is False
+        answers["code"] = 0  # the playitd service is there (stopped or not)
+        assert tunnel.agent_installed() is True
+        answers["code"] = 1060
+        (tmp_path / "playit_gg").mkdir()  # or its folder in Program Files
+        assert tunnel.agent_installed() is True
+    else:
+        monkeypatch.setattr(tunnel.shutil, "which", lambda name: None)
+        monkeypatch.setattr(tunnel, "LINUX_UNITS", (str(tmp_path / "playit.service"),))
+        assert tunnel.agent_installed() is False
+        (tmp_path / "playit.service").write_text("[Unit]\n")
+        assert tunnel.agent_installed() is True
 
 
 def test_the_installer_is_only_opened_from_this_computer():
