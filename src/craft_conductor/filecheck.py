@@ -179,7 +179,7 @@ def _fixes(problem: modcheck.Problem, side: str, files: Files, providers: dict, 
 
 def for_server(m, fixes: bool = True, progress=None, client_mods: list[str] | None = None, ignore=None) -> dict:
     """The check of what this server's next update installs (its held versions included), on
-    the server and on players' computers: what Manage Mods and Manage Friends Mods show."""
+    the server and on players' computers: what Manage Mods shows (one mod list: the server's and players')."""
     from .clientpack import _entry, players_mods
     lk, cfg = m.lock, m.config
     loader = m.loader.name

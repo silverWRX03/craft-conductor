@@ -34,6 +34,7 @@
   --warn: #d29922;
   --info: #539bf5;
   --info-fg: #7ec8ff;
+  --players-fg: #d2b8ff; --players-bg: #2c2144;
   --ok-fg: #9be09b; --ok-strong: #c9f7c9; --ok-bg: #1f3a22; --ok-border: #2d5a31;
   --warn-fg: #f0c96a; --warn-strong: #ffe8a8; --warn-bg: #3a3215; --warn-border: #5c4d17; --warn-soft: #d2992255;
   --bad-fg: #ff9f99; --bad-strong: #ffc9c6; --bad-bg: #3d1d1b; --bad-border: #6a2c28;
@@ -60,6 +61,7 @@
   --warn: #b7791f;
   --info: #1f6fd1;
   --info-fg: #1a5fb4;
+  --players-fg: #4b2390; --players-bg: #ece3fb;
   --ok-fg: #25772b; --ok-strong: #1e5e22; --ok-bg: #e3f4e1; --ok-border: #a7d8a5;
   --warn-fg: #8a5a00; --warn-strong: #704800; --warn-bg: #fff4d6; --warn-border: #eed28b; --warn-soft: #b7791f44;
   --bad-fg: #b3261e; --bad-strong: #8c1d17; --bad-bg: #fde7e5; --bad-border: #f1b3ad;
@@ -152,7 +154,7 @@ main { padding: 24px; overflow: auto; flex: 1; }
 .tag.bad { color: var(--bad-fg); border-color: var(--bad-border); }
 /* Modrinth environment tags: where a mod runs */
 .tag.env-server { color: var(--info-fg); border-color: var(--info); }
-.tag.env-client { color: var(--warn-fg); border-color: var(--warn-border); }
+.tag.env-client { color: var(--players-fg); border-color: var(--players-fg); }
 .tag.env-both { color: var(--ok-fg); border-color: var(--ok-border); }
 
 /* job */
@@ -534,6 +536,7 @@ body.browse-mode main { padding: 0; overflow: hidden; }
   .mod-manager-head, .mod-manager-body, .mod-manager-foot { padding-inline: 14px; }
   .mod-manager-row { flex-wrap: wrap; }
   .mod-manager-row > .btn { margin-inline-start: auto; }
+  .mod-manager-row > .grow { flex-basis: 100%; }
   /* (the list of mods gets the screen: the box to drop them on is one line, #361) */
   .mod-manager-foot .drop-zone { padding: 10px 12px; }
   .mod-manager-foot .drop-zone > .muted { display: none; }
@@ -1151,4 +1154,41 @@ img.server-icon.small { width: 32px; height: 32px; }
   .seg-group { width: 100%; } .seg { flex: 1; }
   .sheet-backdrop { align-items: flex-end; }
   .sheet-backdrop .day-sheet { max-width: none; width: 100%; border-radius: 17px 17px 0 0; }
+}
+
+/* One mod list: where each mod goes (Server / Both / Players), a tag that opens a 3-way menu */
+.side-both { --side-fg: var(--ok-fg); --side-bg: var(--ok-bg); --side-dot: var(--ok-dot, var(--ok-fg)); }
+.side-server { --side-fg: var(--info-fg); --side-bg: var(--panel-2); --side-dot: var(--info-fg); }
+.side-players { --side-fg: var(--players-fg); --side-bg: var(--players-bg); --side-dot: var(--players-fg); }
+.side-tag { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid transparent;
+  font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; color: var(--side-fg); background: var(--side-bg); }
+button.side-tag { position: relative; cursor: pointer; }
+button.side-tag::after { content: ""; position: absolute; inset: -7px -2px; }
+.side-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--side-dot, currentColor); }
+.side-q { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 11px;
+  background: color-mix(in srgb, currentColor 18%, transparent); }
+.side-caret { font-size: 10px; }
+.side-wrap { display: inline-flex; align-items: center; gap: 4px; }
+.side-menu { position: fixed; z-index: 70; min-width: 196px; padding: 5px; display: grid; gap: 2px; border-radius: 8px;
+  background: var(--panel); border: 1px solid var(--border); }
+.side-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.side-item .grow { display: grid; }
+.side-item:hover, .side-item[aria-checked="true"] { background: var(--panel-2); }
+.side-check { color: var(--side-fg); }
+.side-filter { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 10px; border-radius: 8px; background: var(--panel-2); }
+.side-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.side-pill[aria-pressed="true"] { background: var(--panel); font-weight: 600; }
+.side-n { color: var(--muted); font-variant-numeric: tabular-nums; }
+.side-note { display: flex; align-items: center; gap: 8px; padding: 5px 7px 5px 12px; border-radius: 6px; background: var(--panel);
+  border-left: 3px solid var(--warn); }
+.side-note > .btn { margin-left: auto; }
+.side-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+.side-count { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--side-fg); }
+.btn.mod-version { font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) { .side-tag, .side-pill[aria-pressed="true"] { border-color: CanvasText; } }
+@media (max-width: 760px) {
+  .side-filter { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+  .side-pill { justify-content: center; padding: 0 6px; }
 }

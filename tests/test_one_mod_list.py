@@ -1,0 +1,93 @@
+"""One mod list (roadmap 43, first part): every mod is on the Server, on Both, or for Players, set
+automatically and changeable by hand (sides.set_side); a client-only mod added on the Mods page goes
+to Players; a mod that stops the server by reaching for players' parts of Minecraft moves by itself."""
+
+from craft_conductor import config as configmod
+from craft_conductor.clientpack import PackBuilder
+from craft_conductor.config import ModSpec
+
+from test_hub import login
+from test_manager import update
+
+
+def _good(d):
+    configmod.append_mod(d.m.config.path, ModSpec("modrinth", "goodmod"))
+    d.m.reload_config()
+    assert update(d.m).ok
+    return next(x for x in d.m.lock.mods if x.name == "Good Mod")
+
+
+def test_a_mod_set_to_server_stays_out_of_friends_download(hub_env):
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    good = _good(d)
+    names = lambda: {x["name"] for x in PackBuilder(d.m).build("mc.example.com")["mods"]}  # noqa: E731
+    assert "Good Mod" in names()
+    status, r, _ = c.post("/api/servers/alpha/mods/side", {"key": good.key, "side": "server"})
+    assert status == 200 and "server only" in r["message"], r
+    assert d.m.config.client.skip == [good.key] and "Good Mod" not in names()
+    assert good.key in {x.key for x in d.m.check()[0].plan.mods}  # (still on the server)
+
+    status, r, _ = c.post("/api/servers/alpha/mods/side", {"key": good.key, "side": "both"})
+    assert status == 200 and d.m.config.client.skip == [] and "Good Mod" in names()
+    assert c.post("/api/servers/alpha/mods/side", {"key": good.key, "side": "nowhere"})[0] == 400
+    assert c.post("/api/servers/alpha/mods/side", {"key": "../x", "side": "both"})[0] == 400
+
+
+def test_skip_in_the_config_is_checked():
+    import pytest
+    with pytest.raises(configmod.ConfigError):
+        configmod._client({"skip": ["sodium"]})
+    assert configmod._client({"skip": ["modrinth:AAA", "modrinth:AAA"]}).skip == ["modrinth:AAA"]
+
+
+def test_a_client_only_mod_added_on_the_mods_page_goes_to_players(hub_env, modrinth):
+    hub, c = hub_env
+    login(c)
+    modrinth.project("MAPM", "minimap", "Mini Map", server_side="unsupported")
+    modrinth.version("MAPM", "1.0", ["1.21.1"])
+    status, r, _ = c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "minimap"})
+    assert status == 200 and r["side"] == "players", r
+    cfg = hub.get("alpha").m.config
+    assert cfg.client.mods == ["minimap"] and not any(s.id == "minimap" for s in cfg.mods)
+    assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "minimap"})[0] == 409
+
+
+def test_a_mod_that_stops_the_server_for_reaching_for_players_parts_moves_to_players_by_itself(hub_env):
+    hub, c = hub_env
+    d = hub.get("alpha")
+    good = _good(d)
+    d._explain(["java.lang.NoClassDefFoundError: net/minecraft/client/Minecraft",
+                f"\tat x.Y(Y.java:1) [{good.filename}:?]"], "crash")
+    assert d.problem["cause"] == "players-only"
+    assert d.problem["fixed"].startswith("Moved Good Mod to Players")
+    assert not any(a["kind"] == "players-only" for a in d.problem["actions"])
+    assert d.m.config.client.only == [good.key]
+    assert good.key not in {x.key for x in d.m.check()[0].plan.mods}
+    # Any other crash is only explained.
+    d._explain(["java.lang.NullPointerException", f"\tat x.Y(Y.java:1) [{good.filename}:?]"], "crash")
+    assert "fixed" not in d.problem
+
+
+def test_the_one_mod_list_in_a_real_browser(hub_env, modrinth):
+    """Manage Mods in a browser: the server's mod and a players' mod with their sides, the filter, and the
+    tag's menu setting Good Mod to Server (optional, like test_ui_browser.py)."""
+    import os
+    import subprocess
+    from pathlib import Path
+    import pytest
+    if not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")):
+        pytest.skip("optional browser verification")
+    hub, c = hub_env
+    d = hub.get("alpha")
+    good = _good(d)
+    modrinth.project("MAPM", "minimap", "Mini Map", server_side="unsupported")
+    modrinth.version("MAPM", "1.0", ["1.21.1"])
+    configmod.set_value(d.m.config.path, "client", "enabled", "true")
+    configmod.set_value(d.m.config.path, "client", "mods", '["minimap"]')
+    d.m.reload_config()
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_one_mod_list.cjs")), c.base],
+                            capture_output=True, text=True, timeout=300)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert d.m.config.client.skip == [good.key]

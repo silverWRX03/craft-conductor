@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
   const api = drawer.locator('.mod-manager-row', { hasText: 'Fabric API' });
   assert.equal(await api.count(), 1, 'Fabric API is listed once');
   const text = await api.innerText();
-  assert.match(text, /selected by you/);
+  // (yours: one row, not a dependency; "selected by you" isn't shown in the one mod list)
   assert.match(text, /also needed by AppleSkin/);
   assert.doesNotMatch(text, /dependency/);
   assert.match(await drawer.innerText(), /2 total · 0 dependencies/);
