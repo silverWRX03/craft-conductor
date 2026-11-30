@@ -45,6 +45,9 @@ def _folder_size(path: Path) -> int:
     return total
 
 
+PACK_STATE = f"{configmod.STATE_DIR}/modpack.json"  # (packupdate.state_path: the pack a server was made from)
+
+
 def describe(m) -> dict:
     """What the server is now (the same fields as a snapshot's note)."""
     sd, root = m.server_dir, m.config.root
@@ -66,9 +69,13 @@ def describe(m) -> dict:
             return configmod.read_text(root / name)
         except OSError:
             return None
-    toml = text(CONFIG_NAME)
+    # A pack update writes its new settings before its backup is made: the backup is of the server as it
+    # was, so its note holds the settings and the pack's record from before them (#358).
+    before = getattr(m, "settings_before", None)
+    toml = before["toml"] if before else text(CONFIG_NAME)
     toml, props = _without(toml, props, _secrets(toml, props))  # (never a password or key in a note)
     return {
+        "pack": before["pack"] if before else text(PACK_STATE),
         "time": time.time(), "minecraft": lk.minecraft, "loader": lk.loader, "loader_version": lk.loader_version,
         "mods": {x.key: {"name": x.name, "version": x.version_number} for x in lk.mods},
         "properties": props, "configs": configs, "world_bytes": _folder_size(sd / level) if (sd / level).is_dir() else 0,
@@ -269,6 +276,13 @@ def roll_back(archive: Path, m) -> str:
             tmp = root / (name + ".rollback")
             configmod.write_text(tmp, text)
             os.replace(tmp, root / name)
+    if "pack" in note:  # (the pack's record as it was: its version, files and mods, #358)
+        pack_state = root / PACK_STATE
+        if note["pack"] is None:
+            pack_state.unlink(missing_ok=True)
+        else:
+            pack_state.parent.mkdir(parents=True, exist_ok=True)
+            configmod.write_text(pack_state, note["pack"])
     if isinstance(backups_dir, str):
         configmod.set_value(toml_path, "backups", "dir", configmod.toml_string(backups_dir))
     elif backups_dir is None:

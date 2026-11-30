@@ -300,6 +300,12 @@ class Change:
         self.m, self.p = m, p
         self.path = m.config.path
         self.before = configmod.read_text(self.path)
+        try:
+            pack_before = state_path(m.config.root).read_text(encoding="utf-8")
+        except OSError:
+            pack_before = None
+        # (what the update's backup notes as the server's settings: these, not the new ones, #358)
+        self.settings_before = {"toml": self.before, "pack": pack_before}
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
         self.written = 0
@@ -307,6 +313,7 @@ class Change:
 
     def settings(self) -> None:
         cfg, p, path = self.m.config, self.p, self.path
+        self.m.settings_before = self.settings_before
         new = p.new
         for mod in p.add:
             source, pid = mod.key.split(":", 1)
@@ -338,6 +345,7 @@ class Change:
         self.m.reload_config()
 
     def undo(self) -> None:
+        self.m.settings_before = None
         configmod.write_text(self.path, self.before)
         self.m.reload_config()
 
@@ -376,6 +384,7 @@ class Change:
                 target.unlink()
 
     def done(self) -> None:
+        self.m.settings_before = None
         new, p = self.p.new, self.p
         state = load_state(self.m.config.root)
         removed = sorted(set(state["removed"]) | {x.key for x in p.kept_removed})
@@ -477,6 +486,8 @@ def _update(d, change: Change) -> str:
         if changes is None or changes.empty:  # (only its own files changed: backed up first all the same)
             cfg = m.config
             archive = backup.create(m.server_dir, cfg.backups.dir, f"before-pack-{p.new.version}", cfg.backups.exclude)
+            from . import snapshots
+            snapshots.record(archive, m)  # (so Roll back to this puts the pack's version back too, #358)
             try:
                 change.write()
             except Exception:
