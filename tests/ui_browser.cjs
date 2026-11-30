@@ -114,7 +114,7 @@ const assert = require('node:assert/strict');
   // and open by itself while one of its pages is on show.
   await go('s/alpha/dashboard');
   const order = await page.locator('#nav a[href^="#s/alpha/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href').split('/').pop()));
-  assert.deepEqual(order, ['dashboard', 'friends', 'players', 'mods', 'updates', 'backups', 'java', 'settings']);
+  assert.deepEqual(order, ['dashboard', 'friends', 'players', 'mods', 'updates', 'schedule', 'backups', 'java', 'settings']);
   const upkeep = page.locator('#nav .nav-group');
   const backupsLink = page.locator('#nav a[href="#s/alpha/backups"]');
   assert.equal(await upkeep.getAttribute('aria-expanded'), 'false', 'Maintenance starts folded');

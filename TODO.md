@@ -22,9 +22,9 @@ the priority.
 1. **Fix the bugs found testing 0.30.7:** #354–#361, and #332 (notifications set up in two places);
    #306 (the friend renames a server) goes with #355. Then release 0.31.0 with them and what's
    already on main (below).
-2. **45** Easier server scheduling.
+2. **45** Easier server scheduling (the Schedule page: in review).
 3. **Before the public launch:** **43** first server reworked (vanilla only, each step explained),
-   **55** Report a bug and GitHub links in the left panel, and a light pass of **42** (readability).
+   and a light pass of **42** (readability).
 
 ### After that
 
@@ -45,7 +45,7 @@ Dropped (2026-11-29): 12 (players' bases and web map pins on the map), 19 (Veloc
 networks), 21 (servers on hosting sites), 24 (one dashboard for several computers), 30 (native
 Bedrock servers: Geyser already lets Bedrock players join), 51 (recent servers in the left panel:
 it made the panel busier), a store phone app (the installable web app does the job), and 49's
-dinosaur game.
+dinosaur game; 55 (Report a bug and GitHub links in the left panel: Help has them, 2026-11-30).
 
 Done since the last tidy: 39 (choose where files are kept), 48 (hand downloads found in
 Downloads, 0.29.0), 52 (the website), 56 (#254, 0.30.6). On main for 0.31.0 (merged 2026-11-29):
@@ -136,6 +136,3 @@ before choosing an implementation. "To decide" marks details not settled yet: as
   Look at how existing tools do it, the Minecraft status/handshake protocol, Bedrock, and the
   start time of big modpacks. Report before building.
 
-**55. Report a bug and GitHub links at the bottom of the left panel** — small.
-- "Report a bug" (the issue form) and a link to the GitHub repository, at the bottom of the
-  left panel. Today they're on the Help page.
