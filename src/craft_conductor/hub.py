@@ -124,13 +124,20 @@ def _folder_id(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")[:40] or "server"
 
 
-def read_hub_file(state_dir: Path) -> dict:
+def read_hub_file(state_dir: Path, strict: bool = False) -> dict:
     """hub.json, with any part of the wrong kind left out (as if it weren't there): one damaged or
     edited by hand stopped Craft Conductor (``"extra": 5``) or every page (``"share": null``).
-    Read without a Hub too (uninstall.py)."""
+    Read without a Hub too (uninstall.py). ``strict``: a file that's there but can't be opened
+    raises OSError instead of reading as empty (before writing it back, so it isn't emptied)."""
     try:
-        data = json.loads((state_dir / HUB_FILE).read_text())
-    except (OSError, ValueError):
+        data = json.loads(private.read_text(state_dir / HUB_FILE))
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        if strict:
+            raise
+        return {}
+    except ValueError:
         return {}
     if not isinstance(data, dict):
         return {}
@@ -282,7 +289,7 @@ class Hub:
         the router, writes down its ports) never undo each other. Nothing is written if ``change``
         raises. Returns what ``change`` returned. Slow work (network) goes before or after, never in it."""
         with self._hub_lock:
-            data = self._hub_file()
+            data = read_hub_file(self.state_dir, strict=True)  # (one that couldn't be read isn't emptied)
             result = change(data)
             self._save_hub_file(data)
             return result

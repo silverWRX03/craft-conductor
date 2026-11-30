@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 
 KINDS = ("tailscale", "cloudflare")
 PORTS = range(20000, 29999)   # where the doors' ports are picked (on 127.0.0.1 only)
+REOPEN_WAITS = (0, 0.05, 0.1, 0.2, 0.4, 0.75)  # (Doors._reopen)
 
 
 def visitor_ip(kind: str, headers) -> str | None:
@@ -78,12 +79,7 @@ class Doors:
         with self.lock:
             if kind in self.servers:
                 return self.servers[kind].server_address[1]
-            server = None
-            if port:
-                try:
-                    server = _Server(("127.0.0.1", port), self.ui.handler_class)
-                except OSError:
-                    server = None
+            server = self._reopen(port) if port else None
             if server is None:
                 server = self._free(kind)
             server.daemon_threads = True
@@ -91,6 +87,21 @@ class Doors:
             self.servers[kind] = server
             threading.Thread(target=server.serve_forever, daemon=True, name=f"web-{kind}").start()
             return server.server_address[1]
+
+    def _reopen(self, port: int):
+        """A door on ``port`` again (its port last time), or None when it stays taken. Windows can keep a
+        port taken a moment after it was closed (a restart): moving the door would point Tailscale
+        at a new one for nothing, so it's tried for a second and a half first."""
+        from .web import _Server
+        error = None
+        for wait in REOPEN_WAITS:
+            time.sleep(wait)
+            try:
+                return _Server(("127.0.0.1", port), self.ui.handler_class)
+            except OSError as e:
+                error = e
+        log.info("port %s is taken (%s)", port, error)
+        return None
 
     def panel_port(self) -> int:
         """The control panel's usual way in (the port it's on this time)."""

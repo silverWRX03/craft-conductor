@@ -30,6 +30,7 @@ its fix will say which version it's in.
 
 **Fixed**
 - A Forge server for Minecraft 1.20.3 couldn't be made: setup failed with "Forge installer did not produce …win_args.txt" (`unix_args.txt` on Linux and macOS). Forge's only build for 1.20.3 (and its first builds for 1.20.4, which a modpack can ask for) installs differently from the others; Craft Conductor now starts those from the jar they install, and they run like any other Forge server (#340).
+- On Windows, a setting saved at the same moment Craft Conductor was reading its settings could fail with "Access is denied", or Craft Conductor could take its settings for empty for a moment. A save then could put every other setting back to its default. Now it waits that moment out. The secure Tailscale address also keeps its way in after a restart, instead of moving when Windows hadn't let go of it yet.
 
 ## 0.30.7 (2026-11-22)
 

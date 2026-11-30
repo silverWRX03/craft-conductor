@@ -9702,5 +9702,13 @@
       "security"
     ],
     "source": "added-in-git"
+  },
+  {
+    "id": 1114,
+    "section": "Fix: settings and the Tailscale address kept on Windows",
+    "step": "With the secure Tailscale address on (Craft Conductor settings → Remote access), restart Craft Conductor three times, opening the control panel and saving a setting each time: the Tailscale address still opens the control panel, no setting has gone back to its default, and the log doesn't say Tailscale's door moved.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
