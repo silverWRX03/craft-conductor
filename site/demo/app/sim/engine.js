@@ -91,7 +91,7 @@
       scenario, schema: SCHEMA, created: now(), clock: 0,
       servers: [], games: [],
       hub: {
-        guide: { asked: scenario === "existing", active: false, ticked: scenario === "existing" ? ["invite"] : [] },
+        guide: { asked: scenario === "existing", active: false, made: false, hints: [] },
         auth: { mode: "password", strong: true }, network_access: false, update_channel: "stable",
         share: { port: 8766, address: scenario === "existing" ? "203.0.113.25" : "" },
         people: [], devices: [], phones: [], passkeys: [], pairing: null,

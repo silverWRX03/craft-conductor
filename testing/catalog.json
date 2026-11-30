@@ -9830,5 +9830,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1130,
+    "section": "Feature: The first-time guide (roadmap 43)",
+    "step": "On a fresh install (no servers), sign in: New server opens one step at a time (Quick start first). Pick a ready-made setup: it goes to World, with the earlier steps folded to a line with Edit. Next to Settings, accept the EULA and Create my server. On the Friends page, Works on any network shows next to playit.gg and Send to friends over the invite links; Got it on each hides it. Help → Guide me starts it again; Show all options shows the whole page.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -1547,116 +1547,42 @@ function updateChannelPicker(current) {
     h("span", { class: "muted small" }, "Every update is checked against the checksum published with it before it's installed, and Craft Conductor never goes back to an older version: after leaving beta, the next update is the next stable version."));
 }
 
-// ------------------------------------------------------------- guided setup
-// A checklist from making the server to a friend joining it; the steps tick themselves. Offered
-// once, the first time (a toast: Guide me or Skip), and started again from Help or Servers.
-const GUIDE_MIN_KEY = "craft-conductor-guide-min";
-let guideOffered = false, guideTimer = null;
+// ------------------------------------------------------------- first-time guide
+// Someone new (roadmap 43) is walked through the normal pages: New server one section at a time
+// (views.setup), then hints on the new server's Friends page. It shows by itself once (Show all
+// options turns it off), and Help or the Servers page start it again.
+let guideOffered = false;
+const guideOn = () => !!(hubInfo && hubInfo.guide && hubInfo.guide.active);
+async function guideAct(action, extra = {}) {
+  const r = await api("/api/hub/guide", { method: "POST", body: { action, ...extra } }).catch(() => null);
+  if (r && hubInfo) hubInfo.guide = r;
+  return r;
+}
 function offerGuide(hb) {
   const g = hb.guide;
-  if (!g || (hb.role && hb.role !== "owner")) return;
-  if (g.active) { if (!$("#guide")) showGuide(); return; }
-  if (g.asked || guideOffered) return;
+  if (!g || g.asked || guideOffered || (hb.role && hb.role !== "owner")) return;
   if ($("#security") || $("#notice") || $("#locations") || (hb.locations && !hb.locations.chosen && hb.locations.choosable && !hb.single)) {
     setTimeout(() => hubInfo && offerGuide(hubInfo), 1500);
     return;
   }
   guideOffered = true;
-  const answer = async (action) => {
-    closeToast("guide-offer");
-    const r = await api("/api/hub/guide", { method: "POST", body: { action } }).catch(() => null);
-    if (r && action === "start") showGuide(r);
-    else if (r) toast("You can start the guided setup any time from Help or the Servers page.");
-  };
-  stickyToast("guide-offer", [
-    h("strong", {}, "New to running a Minecraft server?"),
-    h("div", { class: "small" }, "The guided setup takes you step by step, from making the server to a friend joining it."),
-    h("div", { class: "row mt-s" },
-      h("button", { class: "btn primary small", onclick: () => answer("start") }, "Guide me"),
-      h("button", { class: "btn small", onclick: () => answer("skip") }, "Skip")),
-  ], { blocking: false });
+  guideAct("start").then((r) => { if (r && ["servers", "new"].includes(currentName)) openGuided(); });
 }
-// Signed out: the checklist (and the offer) go with the rest of the session; signing in brings them back.
-function hideGuide() {
-  const box = $("#guide");
-  if (box) box.remove();
-  roomForGuide(null);
-  closeToast("guide-offer");
-  clearInterval(guideTimer); guideTimer = null;
-  guideOffered = false;
-}
-// The page leaves room for the checklist so it never hides a button (beside the page on wide screens, below it
-// otherwise): style.css reads --guide-h, the checklist's height.
-function roomForGuide(box) {
-  const open = !!box && box.isConnected;
-  document.body.classList.toggle("guide-open", open);
-  document.body.classList.toggle("guide-small", open && box.classList.contains("min"));
-  if (open) document.body.style.setProperty("--guide-h", `${box.offsetHeight}px`);  // (CSSOM, allowed by the CSP)
+function hideGuide() { guideOffered = false; }  // (signed out: offered again once signed in, if still unasked)
+function openGuided() {
+  setupState.guideAt = "quick";
+  if (currentName === "new" && current && current.refresh) current.refresh(); else location.hash = "#new";
 }
 async function startGuide() {
-  const r = await api("/api/hub/guide", { method: "POST", body: { action: "start" } }).catch((e) => { toast(e.message, true); return null; });
-  if (r) { try { sessionStorage.removeItem(GUIDE_MIN_KEY); } catch (_) {} showGuide(r); }
+  if (await guideAct("start")) openGuided();
 }
-function showGuide(data) {
-  let box = $("#guide");
-  if (!box) {
-    box = h("aside", { id: "guide", class: "guide", "aria-label": t("Guided setup") });
-    document.body.append(box);
-    const resized = new ResizeObserver(() => { roomForGuide(box); if (!box.isConnected) resized.disconnect(); });
-    resized.observe(box);
-  }
-  const minimized = () => { try { return !!sessionStorage.getItem(GUIDE_MIN_KEY); } catch (_) { return false; } };
-  const setMin = (v) => { try { v ? sessionStorage.setItem(GUIDE_MIN_KEY, "1") : sessionStorage.removeItem(GUIDE_MIN_KEY); } catch (_) {} render(last); };
-  let last = data || null;
-  const go = (step, g) => {
-    const sid = g.server;
-    const where = { make: "#new", start: sid ? `#s/${sid}/dashboard` : "#new", join: sid ? `#s/${sid}/dashboard` : "#help",
-      open: "#craft-conductor", invite: sid ? `#s/${sid}/friends` : "#new", friend: sid ? `#s/${sid}/players` : "#servers" }[step];
-    location.hash = where;
-    if (step === "open") setTimeout(() => { const el = document.getElementById("sharing"); if (el) el.scrollIntoView({ behavior: "smooth" }); }, 400);
-  };
-  const act2 = async (body) => { const r = await api("/api/hub/guide", { method: "POST", body }).catch(() => null); if (r) render(r); return r; };
-  const stop = async () => {
-    if (!(await ask("Stop the guided setup? You can start it again any time from Help or the Servers page.", { ok: "Stop the guide" }))) return;
-    await act2({ action: "stop" });
-    clearInterval(guideTimer); guideTimer = null;
-    box.remove(); roomForGuide(null);
-  };
-  function render(g) {
-    if (!g) return;
-    last = g;
-    if (!g.active) { box.remove(); roomForGuide(null); clearInterval(guideTimer); guideTimer = null; return; }
-    const n = g.steps.filter((x) => x.done).length;
-    const all = n === g.steps.length;
-    if (minimized()) {
-      fill(box, h("button", { class: "guide-pill", onclick: () => setMin(false) }, ccLabel("🧭", "compass", `${t("Guided setup")} · ${n}/${g.steps.length}`)));
-      box.classList.add("min");
-      roomForGuide(box);
-      return;
-    }
-    box.classList.remove("min");
-    fill(box,
-      h("div", { class: "row guide-head" }, h("strong", { class: "grow" }, ccLabel("🧭", "compass", t("Guided setup"))), h("span", { class: "muted small" }, `${n} / ${g.steps.length}`),
-        h("button", { class: "link-btn", title: t("Hide for now"), "aria-label": t("Hide for now"), onclick: () => setMin(true) }, "–"),
-        h("button", { class: "link-btn", title: t("Stop the guide"), "aria-label": t("Stop the guide"), onclick: stop }, "×")),
-      all ? h("div", { class: "notice ok" }, h("strong", {}, "🎉 You did it!"), h("div", { class: "small" }, "Your server is running and a friend has joined. Have fun!"),
-        h("button", { class: "btn small mt-s", onclick: () => act2({ action: "stop" }) }, "Finish")) : null,
-      h("ol", { class: "guide-steps" }, g.steps.map((x) => h("li", { class: (x.done ? "done" : "") + (x.id === g.next ? " next" : "") },
-        h("span", { class: "guide-tick" }, x.done ? "✓" : ""), h("div", { class: "grow" }, h("div", {}, x.title),
-          x.id === g.next ? h("div", {},
-            h("p", { class: "small muted" }, t(x.how)),
-            h("div", { class: "row" },
-              h("button", { class: "btn small primary", onclick: () => go(x.id, g) }, "Show me"),
-              x.manual ? h("button", { class: "btn small", onclick: () => act2({ action: "tick", step: x.id }) }, "I've done this") : null)) : null)))));
-  }
-  render(last);
-  const poll = async () => {
-    if (!document.body.contains(box)) { clearInterval(guideTimer); guideTimer = null; return; }
-    const r = await api("/api/hub/guide").catch(() => null);
-    if (r) render(r);
-  };
-  if (!last) poll();
-  if (!guideTimer) guideTimer = setInterval(poll, 5000);
+// A hint on the new server's Friends page while the guide is on, until Got it (the last one ends it).
+function guideHint(id, text, tip) {
+  const g = hubInfo && hubInfo.guide;
+  if (!guideOn() || !g.made || (g.hints || []).includes(id)) return null;
+  const box = h("div", { class: "guide-hint", role: "note" }, ccSvg("compass", "cc-inline-icon"), h("strong", {}, text), infoTip(tip),
+    h("button", { type: "button", class: "btn small", onclick: async () => { box.remove(); await guideAct("hint", { hint: id }); } }, "Got it"));
+  return box;
 }
 
 // Warnings about this computer (health.py): little disk space, the CPU busy for minutes, memory
@@ -2107,6 +2033,9 @@ function reachCard(sid, { compact = false } = {}) {
     const bedrock = r.bedrock && r.bedrock.on ? r.bedrock.port : null;
     fill(box, compact ? null : h("h3", {}, "Friends outside your home"),
       reachChoices(r.way || "", pick),
+      // (the first-time guide: where to start)
+      compact || r.way !== "playit" ? null : guideHint("network", "Works on any network",
+        "playit.gg needs nothing opened on your router. Open a port on my router can be quicker, if your router allows it. Only friends at home is for friends on your Wi-Fi."),
       !r.way ? h("p", { class: "muted small mt-s" }, "Not chosen yet: friends outside join the way you set up before.") : null,
       r.way === "playit" ? [h("div", { class: "notice warn small mt-s", role: "note" }, "⚠ ", REACH_SHORT.playit, infoTip(REACH_TEXT.playit)),
         compact ? null : playitSetup(r.port, bedrock, r.tunnel_address, saveAddress)] : null,
@@ -5145,6 +5074,7 @@ views.friends = () => {
         d.expired ? h("div", { class: "notice warn" }, h("strong", {}, "These links expired"),
           d.expires ? ` (${fmtTime(d.expires)}). ` : ". ",
           "Existing players can still connect; make new links for new installs or updates.") : [
+          guideHint("invite", "Send to friends", "Copy a link and send it by Discord, text or email. It sets up their Minecraft with the right mods and adds your server."),
           links.local ? linkRow("Local link", `Same Wi-Fi or local network (${s.lan_ip})`, links.local) : null,
           links.internet ? linkRow("Internet link", `Outside your network (${s.address})`, links.internet)
             : h("div", { class: "invite" }, h("strong", {}, "Internet link"),
@@ -5387,7 +5317,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
           m.detail ? h("div", { class: "muted small mt-s" }, m.detail) : null,
           m.content ? (typeof m.content === "function" ? m.content() : m.content) : null,
           // Moved to Players by itself (it stopped the server): said once, until Got it.
-          m.moved ? h("div", { class: "side-note mt-s", role: "status" }, ccText("⚠ Moved to Players", "alert", { inline: true }), infoTip(m.moved.why),
+          m.moved ? h("div", { class: "side-note mt-s", role: "status" }, ccText("⚠ Moved to Players", "info", { inline: true }), infoTip(m.moved.why),
             h("button", { type: "button", class: "btn small", onclick: async () => { await m.moved.dismiss(); render(); } }, "Got it")) : null,
           picking ? versionPanel(m, () => pick(false), applied) : null),
         m.controls ? (typeof m.controls === "function" ? m.controls() : m.controls) : null,
@@ -7183,7 +7113,7 @@ const MANUAL_ON_GITHUB = "https://github.com/silverWRX03/craft-conductor/wiki/Cr
 const MANUAL_PICTURES = {
   "Getting started": [["sign-in", "Signing in the first time"], ["choose-password", "Choosing your own password"],
     ["choose-folders", "Then, once: where to keep your servers, backups and exports"]],
-  "The guided setup": [["guided-setup", "The guided setup's checklist, in a corner of the page"]],
+  "The guided setup": [["guided-setup", "The guided setup: New server one step at a time"]],
   "Creating a server": [["new-server", "New server"], ["mod-browser", "The mod browser"],
     ["map-preview", "World generation & map preview: a clean map, points of interest hidden"],
     ["manual-downloads", "Mods to download by hand: a link for each, and the box to drop them on"],
@@ -7251,8 +7181,8 @@ views.manual = (target = $("#main")) => {
 views.help = (target = $("#main")) => {
   fill(target, h("h1", { class: "view-title" }, "Help"),
     hubInfo && hubInfo.guide ? h("div", { class: "card mb row" }, h("div", { class: "grow" }, h("strong", {}, ccText("🧭 Guided setup", "compass", { inline: true })),
-      h("div", { class: "muted small" }, "Step by step from making a server to a friend joining it, with each step ticked as you go.")),
-      h("button", { class: "btn primary", onclick: startGuide }, hubInfo.guide.active ? "Show the guide" : "Start the guided setup")) : null,
+      h("div", { class: "muted small" }, "New server one step at a time, then how friends join.")),
+      h("button", { class: "btn primary", onclick: startGuide }, "Guide me")) : null,
     h("div", { class: "notice mb" }, ccText("📖 Everything Craft Conductor does, step by step: ", "book", { inline: true }), h("a", { href: "#manual" }, h("strong", {}, "the user manual")), ". ",
       "Something wrong? ", h("a", { href: "https://github.com/silverWRX03/craft-conductor/issues/new/choose", target: "_blank", rel: "noopener noreferrer" }, "Report a bug ↗"),
       " · ", h("a", { href: "https://github.com/silverWRX03/craft-conductor/blob/main/CHANGELOG.md", target: "_blank", rel: "noopener noreferrer" }, "What's new ↗")),
@@ -8523,7 +8453,7 @@ views.servers = () => {
     closingTip(),
     h("div", { class: "row mb wrap" },
       h("p", { class: "muted grow" }, "Servers only run once you start them, and stop when you press Stop or quit Craft Conductor."),
-      hubInfo && hubInfo.guide ? h("button", { class: "btn ghost", title: "Step by step from making a server to a friend joining it", onclick: startGuide }, ccText("🧭 Guided setup", "compass")) : null,
+      hubInfo && hubInfo.guide ? h("button", { class: "btn ghost", title: "New server one step at a time, then how friends join.", onclick: startGuide }, ccText("🧭 Guided setup", "compass")) : null,
       hubInfo && hubInfo.single || !isOwner() ? null : h("div", { class: "row" }, importNote, importBtn, picker)),
     importProblem,
     memLine,
@@ -10819,6 +10749,29 @@ views.setup = () => {
     if (again) again.focus();
   };
   const drawForm = (error) => {
+    // The first-time guide (roadmap 43), on a new server until it's made: Show all options turns it off.
+    const guided = isNew && !opts.network_option && guideOn() && !hubInfo.guide.made;
+    if (guided && !st.guideAt) st.guideAt = "quick";
+    const guideGo = (id) => {
+      st.guideAt = id;
+      renderForm();
+      requestAnimationFrame(() => { const el = main.querySelector(".guide-open, .guide-quick"); if (el) el.scrollIntoView({ block: "nearest", behavior: lessMotion() ? "auto" : "smooth" }); });
+    };
+    const guideBar = (n, total) => h("div", { class: "guide-bar", role: "group", "aria-label": "First-time guide" },
+      ccSvg("compass", "cc-inline-icon"),
+      h("strong", {}, n ? t("Step {n} of {m}").replace("{n}", n).replace("{m}", total) : t("First-time guide")),
+      infoTip("One step at a time. Show all options shows the whole form, as everyone else sees it."),
+      h("span", { class: "guide-track", "aria-hidden": "true" }, Array.from({ length: total }, (_, i) => h("span", { class: i + 1 < n ? "done" : i + 1 === n ? "now" : "" }))),
+      h("button", { type: "button", class: "link-btn", onclick: async () => { await guideAct("stop"); renderForm(); } }, "Show all options"));
+    const guideLine = (title, value, id) => h("div", { class: "guide-done" }, h("span", { class: "guide-check", "aria-hidden": "true" }, "✓"),
+      h("span", {}, t(title)), h("span", { class: "muted", "aria-hidden": "true" }, "·"), h("strong", { class: "grow" }, value),
+      h("button", { type: "button", class: "link-btn", "aria-label": `${t("Edit")}: ${t(title)}`, onclick: () => guideGo(id) }, "Edit"));
+    const guideLater = (title) => h("div", { class: "guide-later" }, t(title));
+    const guideNav = (back, next) => h("div", { class: "row guide-nav" },
+      h("button", { type: "button", class: "btn ghost", onclick: () => guideGo(back) }, "Back"), h("span", { class: "grow" }),
+      next ? h("button", { type: "button", class: "btn primary cta", onclick: () => guideGo(next) }, "Next →") : null);
+    const guideQuick = () => h("div", { class: "guide-quick" }, presetCards,
+      h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn", onclick: () => { st.presetName = null; guideGo("type"); } }, "Custom setup →")));
     // Quick start, Custom setup, and Headless install tabs (for a new server; existing-server retries open straight in Custom setup).
     if (isNew && st.loader && !st.presetName && st.setupTab === "quick") st.setupTab = "custom";
     const tabs = [["quick", "Quick start"], ["custom", "Custom setup"]];
@@ -10862,8 +10815,17 @@ views.setup = () => {
       h("div", { class: "choices presets" }, SETUP_PRESETS.map((p) => h("button", { type: "button",
         class: "choice" + (st.presetName === p.name ? " selected" : ""),
         "aria-pressed": String(st.presetName === p.name),
-        onclick: () => applyPreset(p, opts) },
+        onclick: () => { if (guided && !p.modpack) st.guideAt = "world"; return applyPreset(p, opts); } },
         h("strong", {}, ccLabel(p.icon, p.svg, p.name)), h("span", { class: "small muted" }, p.desc))))) : null;
+    if (!st.loader && guided) {
+      const later = ["1. Server type", "2. Minecraft version", "3. Mods", "4. World", "5. Settings"];
+      const typing = st.guideAt === "type";
+      fill(main, h("h1", { class: "view-title" }, "Create a new server"), intro.slice(2), guideBar(typing ? 1 : 0, later.length),
+        typing ? [guideLine("Quick start", t("Custom setup"), "quick"), h("div", { class: "guide-open" }, card("1. Server type", loaderCards), guideNav("quick", null))]
+          : guideQuick(),
+        later.slice(typing ? 1 : 0).map(guideLater));
+      return;
+    }
     if (!st.loader) {  // one step at a time: Quick start shows presets; Custom setup starts at Server type
       if (tab === "quick" && presetCards) {
         fill(main, intro, presetCards);
@@ -11218,6 +11180,7 @@ views.setup = () => {
       if (isNew) {
         const r = await act(() => api("/api/hub/create", { method: "POST", body }));
         if (r) {
+          if (guideOn() && !hubInfo.guide.made) guideAct("made");  // (the guide goes on with the Friends page's hints)
           setupState.friendsFor = body.friends || body.client_mods.length || body.client_local.length ? r.id : null;
           saveSetupFollowup({ id: r.id, friends: !!setupState.friendsFor, remote: !!st.remoteAfterCreate, phase: "creating" });
           // The choices stay with the new server's setup page: if its first start fails, the form still
@@ -11238,51 +11201,14 @@ views.setup = () => {
       }
     };
 
-    // Friends: a download that sets up their Minecraft. "Set up now" opens the mod browser for
-    // players' mods (client-side ones only); the server's mods and what they need on players'
-    // computers come along by themselves.
-    const friendsCard = () => {
-      // How friends outside your home join (reach.py): playit.gg is pre-selected. A server they can
-      // reach from the internet starts with its whitelist on (shown ticked in Advanced settings too).
-      const pickReach = (w) => {
-        const closed = w !== "home";
-        if (closed !== (st.reach !== "home")) {
-          st.properties["white-list"] = closed ? "true" : propDefaults["white-list"];
-          st.properties["enforce-whitelist"] = closed ? "true" : propDefaults["enforce-whitelist"];
-        }
-        // A port to open on the router: one Craft Conductor picks (not 25565), unless one was typed in
-        // that isn't 25565 (it stays, #232).
-        const typed = st.portTyped && st.port !== 25565;
-        if (w === "forward" && opts.open_port && !typed) { st.port = opts.open_port; st.portChosen = true; }
-        else if (w !== "forward" && st.reach === "forward" && !st.portTyped && st.port === opts.open_port) { st.port = opts.port; st.portChosen = false; }
-        st.reach = w;
-        renderForm();
-      };
-      if (isNew && st.reach !== "home" && st.properties && !st.reachApplied) {  // (the pre-selected way, once)
-        st.reachApplied = true;
-        st.properties["white-list"] = "true";
-        st.properties["enforce-whitelist"] = "true";
-      }
-      const outside = isNew ? [h("h3", { class: "mt" }, "Friends outside your home"),
-        reachChoices(st.reach, pickReach),
-        st.reach === "playit" ? h("div", { class: "notice warn small mt-s", role: "note" }, "⚠ ", REACH_SHORT.playit,
-          infoTip(REACH_TEXT.playit, " Once the server is made, its Friends page walks you through getting playit.gg's program. Nothing is downloaded before you press its button.")) : null,
-        st.reach === "forward" ? forwardDetails(st.port, null, null) : null,
-        st.reach !== "home" ? h("p", { class: "small mt-s" }, st.properties && st.properties["white-list"] === "false"
-          ? h("span", { class: "bad-text" }, "⚠ The whitelist is off (Advanced settings): anyone who finds the server can join.")
-          : ccText("🔒 The whitelist will be on: only players you add can join. Add your friends on the Players page once the server is made.", "lock", { inline: true })) : null,
-        st.reach !== "home" ? h("label", { class: "mt-s" }, "Your Minecraft name (added to the whitelist, so you can join)",
-          h("input", { value: st.ownerName || "", maxlength: 16, autocomplete: "off", placeholder: "optional", "aria-describedby": "owner-name-note",
-            oninput: (e) => { st.ownerName = e.target.value.trim(); } }),
-          h("span", { class: "muted small", id: "owner-name-note" }, "1 to 16 letters, numbers or _. Leave it empty to add yourself later on the Players page.")) : null]
-        // Setup tried again (after it failed): the way chosen when the server was made is kept (#301).
-        : opts.reach && REACH_WAYS.some(([w]) => w === opts.reach) ? [h("h3", { class: "mt" }, "Friends outside your home"),
-          h("p", { class: "small" }, h("strong", {}, REACH_WAYS.find(([w]) => w === opts.reach)[1]),
-            ", as chosen when the server was made. You can change it on the server's Friends page.")] : null;
-      return { outside, card: card("Friends",
-        outside,
-        h("p", { class: "muted small" }, "You get a link to share on the server's Friends page. You can change all this later there.")) };
-    };
+    // How friends outside your home join is chosen on the server's Friends page, once it's made
+    // (reach.py): playit.gg is pre-selected, and a server they can reach starts with its whitelist on
+    // (shown ticked in Advanced settings too).
+    if (isNew && st.reach !== "home" && st.properties && !st.reachApplied) {  // (the pre-selected way, once)
+      st.reachApplied = true;
+      st.properties["white-list"] = "true";
+      st.properties["enforce-whitelist"] = "true";
+    }
 
     const advanced = h("details", { class: "card advanced", open: st.advancedOpen },
       h("summary", {}, "Advanced settings (optional)"),
@@ -11291,38 +11217,22 @@ views.setup = () => {
       propsEditor(opts.properties_schema.filter((p) => !WORLD_CARD_PROPS.includes(p.key)), st.properties));
     advanced.addEventListener("toggle", () => { st.advancedOpen = advanced.open; });
 
-    const friendsPart = opts.network_option ? null : friendsCard();
     const almostDone = h("div", { class: "mt" }, card("Almost done",
+      // You, on the whitelist: a first server starts with it on, and without this its owner can't join it.
+      isNew && st.reach !== "home" ? h("label", { class: "mb" }, "Your Minecraft name (added to the whitelist, so you can join)",
+        h("input", { value: st.ownerName || "", maxlength: 16, autocomplete: "off", placeholder: "optional", "aria-describedby": "owner-name-note",
+          oninput: (e) => { st.ownerName = e.target.value.trim(); } }),
+        h("span", { class: "muted small", id: "owner-name-note" }, "1 to 16 letters, numbers or _. Leave it empty to add yourself later on the Players page.")) : null,
       h("label", { class: "row" }, eula, h("span", {}, "I accept the ",
         h("a", { href: "https://aka.ms/MinecraftEULA", target: "_blank", rel: "noopener noreferrer" }, "Minecraft EULA ↗"),
         ", which every Minecraft server must follow.")),
       h("p", { class: "muted small" }, `Your server will be created in ${opts.server_dir}`),
       createBox));
 
-    if (tab === "quick" && presetCards) {
-      fill(main, intro,
-        h("form", { onsubmit: submit },
-          presetCards,
-          h("div", { class: "mt" }, card("Finish setup",
-            h("div", { class: "grid" }, field("Server name (shown in the server list)", inp("motd", { maxlength: 59 }))),
-            friendsPart ? friendsPart.outside : null,
-            h("div", { class: "row mt" },
-              h("button", { type: "button", class: "btn small", onclick: () => setTab("custom") }, "Customize version, mods or world →")))),
-          almostDone));
-      st.renderCreate();
-      setupScheduleCheck();
-      return;
-    }
-
-    fill(main, intro,
-      h("form", { onsubmit: submit },
-        card("1. Server type", loaderCards),
-        h("div", { class: "mt" }, card(["2. Minecraft version", infoTip("\"Newest release\" upgrades only once every mod supports the next version. Picking a specific version keeps the server on it (mods still update). Mods never change the version you pick.")], field("Version", version,
+    const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" upgrades only once every mod supports the next version. Picking a specific version keeps the server on it (mods still update). Mods never change the version you pick.")], field("Version", version,
           st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.` : null),
-          betaToggle, betaNote)),
-        modsCard ? h("div", { class: "mt" }, modsCard) : null,
-        h("div", { class: "mt" }, worldCard),
-        h("div", { class: "mt" }, card(modsCard ? "5. Settings" : "4. Settings",
+          betaToggle, betaNote);
+    const settingsCard = card(modsCard ? "5. Settings" : "4. Settings",
           h("div", { class: "grid" },
             field("Server name (shown in the server list)", inp("motd", { maxlength: 59 })),
             field("Max players", inp("max_players", { type: "number", min: 1, max: 1000 })),
@@ -11334,9 +11244,57 @@ views.setup = () => {
           opts.network_option ? h("label", { class: "row mt" }, lan, h("span", {}, "Let other devices on my network (like my phone) open this control panel")) : null,
           opts.network_option ? null : h("div", { class: "row mt" },
             h("button", { type: "button", class: "btn", onclick: openRemoteAccess }, ccText("🔒 Remote access…", "lock")),
-            h("span", { class: "muted small" }, "Manage your servers from your phone or another computer (needs a strong password).")))),
+            h("span", { class: "muted small" }, "Manage your servers from your phone or another computer (needs a strong password).")));
+
+    // The first-time guide (roadmap 43): the same sections, one at a time (Quick start first; a
+    // ready-made setup goes straight to World). Done ones fold to a line with Edit.
+    if (guided) {
+      if (st.modpack && st.guideAt === "quick" && st.guidePack !== st.modpack.name) { st.guidePack = st.modpack.name; st.guideAt = "world"; }
+      const P = st.properties || {};
+      const world = (WORLD_TYPES.find(([v]) => v === (P["level-type"] || "minecraft:normal")) || WORLD_TYPES[0])[1];
+      const count = setupAllModItems().filter((m) => !m.dependency && !m.excludedFromCount).length;
+      const sections = [
+        { id: "type", title: "1. Server type", value: t(loaderLabel), body: card("1. Server type", loaderCards) },
+        { id: "version", title: "2. Minecraft version", value: st.minecraft === "latest" ? `${t("Newest release")}${st.newest ? ` (${st.newest})` : ""}` : `Minecraft ${st.minecraft}`, body: versionCard },
+        modsCard ? { id: "mods", title: plugins ? "3. Plugins" : "3. Mods", value: `${count} ${t(plugins ? "plugins" : "mods")}`, body: modsCard } : null,
+        { id: "world", title: modsCard ? "4. World" : "3. World", value: `${t(world)} · ${P["level-seed"] ? P["level-seed"] : t("Random seed")}`, body: worldCard },
+        { id: "settings", title: modsCard ? "5. Settings" : "4. Settings", body: [settingsCard, h("div", { class: "mt" }, advanced), almostDone] },
+      ].filter(Boolean);
+      const at = sections.findIndex((x) => x.id === st.guideAt);
+      fill(main, h("h1", { class: "view-title" }, "Create a new server"), intro.slice(2),
+        h("form", { onsubmit: submit },
+          guideBar(at + 1, sections.length),
+          at < 0 ? guideQuick() : guideLine("Quick start", st.presetName ? t(st.presetName) : t("Custom setup"), "quick"),
+          sections.map((x, i) => i < at ? guideLine(x.title, x.value, x.id)
+            : i > at ? guideLater(x.title)
+            : h("div", { class: "guide-open" }, x.body, guideNav(i > 0 ? sections[i - 1].id : "quick", i < sections.length - 1 ? sections[i + 1].id : null)))));
+      st.renderCreate();
+      setupScheduleCheck();
+      return;
+    }
+
+    if (tab === "quick" && presetCards) {
+      fill(main, intro,
+        h("form", { onsubmit: submit },
+          presetCards,
+          h("div", { class: "mt" }, card("Finish setup",
+            h("div", { class: "grid" }, field("Server name (shown in the server list)", inp("motd", { maxlength: 59 }))),
+            h("div", { class: "row mt" },
+              h("button", { type: "button", class: "btn small", onclick: () => setTab("custom") }, "Customize version, mods or world →")))),
+          almostDone));
+      st.renderCreate();
+      setupScheduleCheck();
+      return;
+    }
+
+    fill(main, intro,
+      h("form", { onsubmit: submit },
+        card("1. Server type", loaderCards),
+        h("div", { class: "mt" }, versionCard),
+        modsCard ? h("div", { class: "mt" }, modsCard) : null,
+        h("div", { class: "mt" }, worldCard),
+        h("div", { class: "mt" }, settingsCard),
         h("div", { class: "mt" }, advanced),
-        friendsPart ? h("div", { class: "mt" }, friendsPart.card) : null,
         almostDone));
     st.renderCreate();
     setupScheduleCheck();

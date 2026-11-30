@@ -2124,33 +2124,25 @@ class HubApi:
     def _guide_state(self) -> dict:
         from . import guide
         g = guide.state(self.hub)
-        # Someone who already has a server doesn't need to be offered it (Help still starts it).
+        # Someone who already has a server doesn't need it offered (Help still starts it).
         has_server = any(not d.setup_pending for d in list(self.hub.daemons.values()))
-        return {"asked": g["asked"] or has_server, "active": g["active"]}
+        return {**g, "asked": g["asked"] or has_server}
 
     def guide_status(self, q, b) -> dict:
-        from . import guide
         if self.hub.is_single:
-            raise ApiError(400, "the guided setup needs the full Craft Conductor (not `craft-conductor run`)")
-        return guide.steps(self.hub)
+            raise ApiError(400, "the guide needs the full Craft Conductor (not `craft-conductor run`)")
+        return self._guide_state()
 
     def guide_action(self, q, b) -> dict:
-        """Start, skip or stop the guided setup, or tick a step craft-conductor can't see by itself."""
+        """The first-time guide: start, skip or stop it, the guided server made, or a hint seen."""
         from . import guide
         if self.hub.is_single:
-            raise ApiError(400, "the guided setup needs the full Craft Conductor (not `craft-conductor run`)")
-        action, step = str(b.get("action", "")), str(b.get("step", ""))
-        g = guide.state(self.hub)
-        if action == "start":
-            guide.save(self.hub, asked=True, active=True)
-        elif action in ("skip", "stop"):
-            guide.save(self.hub, asked=True, active=False)
-        elif action in ("tick", "untick") and step in guide.MANUAL:
-            ticked = set(g["ticked"]) | {step} if action == "tick" else set(g["ticked"]) - {step}
-            guide.save(self.hub, ticked=sorted(ticked))
-        else:
-            raise ApiError(400, "start, skip, stop, or tick a step")
-        return guide.steps(self.hub)
+            raise ApiError(400, "the guide needs the full Craft Conductor (not `craft-conductor run`)")
+        try:
+            guide.act(self.hub, str(b.get("action", "")), str(b.get("hint", "")))
+        except ValueError as e:
+            raise ApiError(400, str(e)) from None
+        return self._guide_state()
 
     # ------------------------------------- start with Windows (the Schedule page, roadmap 45)
     def autostart_status(self, q, b) -> dict:

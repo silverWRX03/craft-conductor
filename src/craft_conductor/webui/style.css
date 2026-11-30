@@ -910,26 +910,26 @@ html { zoom: var(--zoom); }
   border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); text-align: center; padding: 6px; }
 .snapshot-changes li { padding: 2px 0; border: 0; }
 
-/* Guided setup */
-.guide { position: fixed; right: 16px; bottom: 16px; z-index: 40; width: min(340px, calc(100vw - 32px)); max-height: calc(80 * var(--vh));
-  overflow: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 36px var(--shadow-strong);
-  padding: 12px 14px; }
-.guide.min { width: auto; padding: 0; border: 0; background: none; box-shadow: none; }
-.guide-pill { border: 1px solid var(--border); background: var(--panel); border-radius: 999px; padding: 8px 14px; cursor: pointer;
-  box-shadow: 0 6px 18px var(--shadow-strong); color: var(--text); font: inherit; }
-.guide-head { margin-bottom: 6px; }
-.guide-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
-.guide-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 6px 4px; border-radius: 8px; }
-.guide-steps li.next { background: var(--panel-2); }
-.guide-steps li.done { color: var(--muted); }
-.guide-tick { flex: 0 0 20px; height: 20px; border-radius: 50%; border: 2px solid var(--border); display: grid; place-items: center;
-  font-size: 12px; font-weight: 700; }
-.guide-steps li.done .guide-tick { background: var(--accent); border-color: var(--accent); color: #fff; }
-.guide-steps p { margin: 4px 0 6px; }
-@media (max-width: 600px) { .guide { right: 8px; bottom: 8px; } }
-/* The page leaves room for it, so it never hides a button: below the page, or beside it on a wide screen. */
-body.guide-open main { padding-bottom: calc(40px + var(--guide-h, 0px)); }
-@media (min-width: 1200px) { body.guide-open:not(.guide-small) main { padding-right: 380px; padding-bottom: 24px; } }
+/* The first-time guide (roadmap 43): New server one section at a time, hints on the Friends page */
+.guide-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 54px; padding: 6px 14px; margin-bottom: 12px;
+  border-radius: 8px; background: var(--panel); border: 1px solid var(--border); }
+.guide-track { display: inline-flex; gap: 5px; }
+.guide-track > span { width: 26px; height: 5px; border-radius: 999px; background: var(--track, var(--panel-2)); }
+.guide-track > span.done { background: var(--ok-dot, var(--ok-fg)); }
+.guide-track > span.now { background: var(--accent); }
+.guide-done { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 12px 6px 18px; margin-bottom: 10px;
+  border-radius: 8px; background: var(--panel); border: 1px solid var(--border); }
+.guide-check { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--ok-bg); color: var(--ok-fg); font-weight: 700; }
+.guide-later { display: flex; align-items: center; min-height: 46px; padding: 0 18px; margin-bottom: 10px; border-radius: 8px;
+  background: var(--panel); color: var(--muted); }
+.guide-open, .guide-quick { margin-bottom: 10px; }
+.guide-open > .card { border-left: 3px solid var(--accent); }
+.guide-nav { margin-top: 10px; }
+.guide-done > strong { flex: 1; min-width: 0; }
+.guide-bar > .link-btn { margin-left: auto; }
+.guide-hint { display: flex; width: fit-content; max-width: 100%; align-items: center; gap: 10px; min-height: 50px; padding: 5px 7px 5px 14px; margin: 10px 0; border-radius: 8px;
+  background: var(--panel-2); border: 1px solid var(--accent); }
+@media (max-width: 760px) { .guide-track { order: 5; flex-basis: 100%; } .guide-track > span { flex: 1; } .guide-hint { flex-wrap: wrap; } }
 
 /* Modded single-player games */
 .sp-picked { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }

@@ -19,6 +19,8 @@ async function dismissOffers(f) {  // (the guided setup's offer and the like, wh
     const b = f.locator('.modal-backdrop button, #toasts .sticky button', { hasText: label });
     if (await b.count()) await b.first().click().catch(() => null);
   }
+  const guide = f.getByRole('button', { name: 'Show all options' });  // (the first-time guide: the whole form)
+  if (await guide.count()) await guide.first().click().catch(() => null);
 }
 // Leftover questions from a step that failed are closed first, so one failure doesn't hide the rest.
 async function settle(f) {
@@ -34,7 +36,10 @@ const quiet = (f) => f.evaluate(() => {
   Object.defineProperty(n, 'request', { get: () => null, set: () => {}, enumerable: true, configurable: true });
 });
 async function openCustomSetup(f) {  // (Quick start vs Custom setup tabs: releases before the redesign open straight on Server type)
+  // The first-time guide shows by itself a moment after the page opens (roadmap 43): this test fills in the whole form.
+  const guide = f.getByRole('button', { name: 'Show all options' });
   const tab = f.getByRole('tab', { name: 'Custom setup' });
+  if (await guide.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await guide.click(); await tab.waitFor(); }
   if (await tab.count()) await tab.click();
 }
 // Stop: the panel asks only when players are connected.
