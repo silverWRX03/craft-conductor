@@ -145,6 +145,11 @@ def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: st
     private.write_text(path, json.dumps(items[:20], indent=2))  # (the invites hold each server's secret)
 
 
+def clean_label(text: str) -> str:
+    """A name the friend typed for a server: one line, at most 60 characters ("" when there's none)."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())[:60]
+
+
 class JoinUI:
     def __init__(self, invite: Invite | None, pack: dict | None = None, mc_dir: Path | None = None,
                  prism_dir: Path | None = None, out_dir: Path | None = None, http=None):
@@ -244,6 +249,7 @@ class JoinUI:
                 "quick_play": _supports_quick_play(p["minecraft"]), "memory_gb": int(p.get("memory_gb") or 4),
                 "whitelist": bool(p.get("whitelist")) and self.invite is not None},
             "error": self.pack_error,
+            "name_here": self.name_here() if p is not None else None,
             "system_gb": _system_gb(),
             "launchers": [f.to_dict() for f in launchers.detect(self.joiner.mc, self.prism_dir)],
         }
@@ -281,12 +287,35 @@ class JoinUI:
                 "changes": changes_for(data, self.pack, problems), "previous": data.get("minecraft"),
                 "minecraft": self.pack["minecraft"]}
 
-    def setup(self, targets: list[str], memory_gb: int | None = None, accept_changes: bool = False) -> None:
+    def name_here(self) -> dict:
+        """The name this server goes by on this computer: in the launchers, the multiplayer list and
+        Servers you've joined. Its own name, unless another server here has it already: then the friend
+        names this one (#306, #355), and a server named before keeps that name when it's updated."""
+        if self.pack is None:
+            return {"label": "", "taken": False, "suggested": ""}
+        name, sid = self.pack["name"], self.pack.get("server_id")
+        code = self.invite.code if self.invite else ""
+        items = remembered(self.joiner.mc)
+        mine = next((x for x in items if _same_server(x, name, code, sid if isinstance(sid, str) else None)), None)
+        if mine is not None:
+            return {"label": mine["name"], "taken": False, "suggested": mine["name"]}
+        others = {x["name"].casefold() for x in items}
+        if name.casefold() not in others:
+            return {"label": name, "taken": False, "suggested": name}
+        n = 2
+        while f"{name} ({n})".casefold() in others:
+            n += 1
+        return {"label": "", "taken": True, "suggested": clean_label(f"{name} ({n})")}
+
+    def setup(self, targets: list[str], memory_gb: int | None = None, accept_changes: bool = False,
+              name: str = "") -> None:
         targets = [t for t in targets if t in launchers.KEYS]
         if not targets:
             raise ValueError("pick at least one launcher")
         if self.pack is None:
             raise ValueError(self.pack_error or "the server's details haven't loaded")
+        here = self.name_here()
+        label = clean_label(name) or here["label"] or here["suggested"]  # (never a second server of the same name)
         if memory_gb is not None:  # the friend's own choice for their computer
             if not 1 <= int(memory_gb) <= 64:
                 raise ValueError("pick between 1 and 64 GB of memory")
@@ -307,6 +336,7 @@ class JoinUI:
             install_pack = {**self.pack, "mods": self.pack.get("mods", []) + entries}
         else:
             install_pack = self.pack
+        install_pack = {**install_pack, "name": label}
         with self._lock:
             if self.running:
                 raise RuntimeError("already setting things up")
@@ -315,12 +345,12 @@ class JoinUI:
 
         def work():
             try:
-                self._say(f"Setting up Minecraft {self.pack['minecraft']} for {self.pack['name']}")
+                self._say(f"Setting up Minecraft {self.pack['minecraft']} for {label}")
                 for note in notes:
                     self._say(note)
                 self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
                 if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
-                    remember(self.joiner.mc, self.pack["name"], self.invite.code, pack_digest(self.pack),
+                    remember(self.joiner.mc, label, self.invite.code, pack_digest(self.pack),
                              self.pack.get("server_id"))  # to update it next time
             except HttpError as e:
                 self._say(f"A download failed: {e}. Check your internet connection and try again.")
@@ -481,7 +511,8 @@ class JoinUI:
                         mem = body.get("memory_gb")
                         launchers = body.get("launchers")
                         ui.setup([str(x) for x in launchers] if isinstance(launchers, list) else [],
-                                 int(mem) if isinstance(mem, (int, float)) else None, body.get("accept_changes") is True)
+                                 int(mem) if isinstance(mem, (int, float)) else None, body.get("accept_changes") is True,
+                                 str(body.get("name") or "")[:200])
                         self._json(200, {"ok": True})
                     elif rest == "api/extras/add":
                         ui.store().add(str(body.get("kind", "")), str(body.get("id", "")), str(body.get("slug", "")),

@@ -293,3 +293,43 @@ def test_a_finished_setup_offers_the_way_back_to_the_servers_joined(tmp_path, ht
     assert ui.back_to_list() is True
     info = ui.info()
     assert info["need_invite"] and [r["name"] for r in info["remembered"]] == ["Weekend Survival"]
+
+
+def test_a_second_server_of_the_same_name_is_named_by_the_friend(tmp_path, http):
+    """Two servers both called "A Minecraft Server", from two people: the launchers and Servers you've joined
+    showed the same name twice (#355). The second asks for a name, and keeps it when it's updated (#306)."""
+    mc = tmp_path / ".minecraft"
+    first = join.Invite("one.example.com", 8766, "G" * 24, "F" * 43)
+    joinui.remember(mc, "A Minecraft Server", first.code, "", "server-one")
+    second = join.Invite("two.example.com", 8766, "H" * 24, "F" * 43)
+    http.json["https://two.example.com:8766/join/" + "H" * 24 + "/pack.json"] = pack(name="A Minecraft Server", server_id="server-two")
+    ui = joinui.JoinUI(second, mc_dir=mc, http=http)
+    ui.load_pack()
+    assert ui.info()["name_here"] == {"label": "", "taken": True, "suggested": "A Minecraft Server (2)"}
+    installed = []
+
+    def run_targets(p, targets, **kw):
+        installed.append(p["name"])
+        return [{"launcher": "minecraft", "ok": True}]
+    ui.joiner.run_targets = run_targets
+    ui.setup(["minecraft"], name="  Sam's\tserver \x01 ")
+    wait_for(lambda: not ui.running)
+    assert installed == ["Sam's server"]  # (the launchers' name for it)
+    assert [x["name"] for x in joinui.remembered(mc)] == ["Sam's server", "A Minecraft Server"]
+    # Updated later (Servers you've joined → Update): the same name, without asking.
+    ui.reopen(second.code)
+    ui.load_pack()
+    assert ui.info()["name_here"] == {"label": "Sam's server", "taken": False, "suggested": "Sam's server"}
+    ui.joiner.run_targets = run_targets
+    ui.setup(["minecraft"])
+    wait_for(lambda: not ui.running)
+    assert installed[-1] == "Sam's server" and len(joinui.remembered(mc)) == 2
+    # A name left out while it's taken: the suggestion, never the same name twice.
+    third = join.Invite("three.example.com", 8766, "J" * 24, "F" * 43)
+    http.json["https://three.example.com:8766/join/" + "J" * 24 + "/pack.json"] = pack(name="A Minecraft Server", server_id="server-3")
+    ui.reopen(third.code)
+    ui.load_pack()
+    ui.joiner.run_targets = run_targets
+    ui.setup(["minecraft"])
+    wait_for(lambda: not ui.running)
+    assert installed[-1] == "A Minecraft Server (2)"

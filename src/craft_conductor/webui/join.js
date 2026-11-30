@@ -368,6 +368,11 @@ function render() {
   };
   memory.addEventListener("change", updateHint);
   updateHint();
+  // Another server on this computer has this name already (two people who both kept "A Minecraft Server"):
+  // name this one, so the launchers and the server list tell them apart (#306, #355).
+  const here = info.name_here || {};
+  const label = here.taken ? h("input", { name: "label", value: here.suggested || "", maxlength: 60, required: true,
+    "aria-label": "Name for this server on this computer" }) : null;
   fill(root,
     h("div", { class: "join-head" },
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
@@ -387,7 +392,7 @@ function render() {
       const launchers = [...document.querySelectorAll("input[name=launcher]:checked")].map((x) => x.value);
       if (!launchers.length) { toast("Tick at least one launcher.", true); return; }
       go.disabled = true;
-      const body = { launchers, memory_gb: Number(memory.value) };
+      const body = { launchers, memory_gb: Number(memory.value), ...(label ? { name: label.value.trim() } : {}) };
       try { await api("api/setup", body); poll(); }
       catch (err) {
         if (err.status === 409 && err.data && err.data.changes) {
@@ -399,6 +404,9 @@ function render() {
         go.disabled = false;
       }
     } },
+      label ? h("div", { class: "notice warn mb" },
+        h("label", {}, t("You already have a server called “{name}” on this computer. Name this one, so you can tell them apart in your launcher:")
+          .replace("{name}", p.name), label)) : null,
       h("h2", {}, "Which launchers should have this server?"),
       h("div", { class: "launchers" }, boxes),
       h("label", { class: "mt memory" }, "Memory for Minecraft", memory, memHint),
