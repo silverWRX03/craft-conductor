@@ -10711,6 +10711,7 @@ views.setup = () => {
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
         st.submitted = true;
         st.sent = nowSent;
+        st.filesSent = true;  // (a retry takes out what's been taken off the form since, as for a new server)
         renderProgress();
       }
     };
@@ -10948,6 +10949,22 @@ views.setup = () => {
       st.minecraft = c.minecraft;
       for (const m of c.mods) st.mods.set(m.slug, { name: m.slug, required: m.required, explicit: true, by: new Set(), bad: "" });
       if (c.memory_gb) st.memory_gb = c.memory_gb;
+      // A failed setup opened again (#359): its name, its pack, and your own files already in the server
+      // (as a retry in the same visit has them: removing one from the form takes it out of the server).
+      if (c.motd) st.motd = c.motd;
+      const here = (name) => ({ id: `here:${name}`, name });
+      st.localMods = (c.local || []).map(here);
+      st.clientLocal = (c.client_local || []).map(here);
+      if (st.localMods.length || st.clientLocal.length) {
+        st.sent = { ids: new Set([...st.localMods, ...st.clientLocal].map((m) => m.id)), local: st.localMods.map((m) => m.name),
+          client: st.clientLocal.map((m) => m.name), world: "" };
+        st.filesSent = true;
+      }
+      if (c.modpack) {
+        const pack = { ...c.modpack, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
+        setupChoosePack(pack);
+        loadSetupModpack(pack);
+      }
     }
     st.newest = opts.versions[0] || "";  // (until the newest for the server type picked is known)
     st.newestFor = null;

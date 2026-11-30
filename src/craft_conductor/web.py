@@ -3681,15 +3681,27 @@ class Api:
                 "current": self._current_setup()}
 
     def _current_setup(self) -> dict | None:
-        """What an existing craft-conductor.toml already asks for, so the setup page can start from it."""
+        """What an existing craft-conductor.toml already asks for, so the setup page can start from it: a
+        failed setup opened again shows what it was made with (#359): its mods (CurseForge ones and your own
+        files too, which a retry can take out), its pack and its name."""
+        from .clientpack import local_jars
         cfg = self.m.config
-        mods = [{"slug": s.id, "required": s.required} for s in cfg.mods
-                if s.source == "modrinth" and s.id != "fabric-api"]
-        if not mods and cfg.server.minecraft == "latest" and cfg.server.loader == "fabric":
+        mods = [{"slug": s.id if s.source == "modrinth" else f"curseforge:{s.id}", "required": s.required}
+                for s in cfg.mods if not s.pack and s.source in ("modrinth", "curseforge") and s.id != "fabric-api"]
+        local = self.m.unmanaged_jars() if self.d.setup_pending else []
+        client_local = [p.name for p in local_jars(cfg)] if self.d.setup_pending else []
+        motd = read_properties(self.m.server_dir / "server.properties").get("motd", "")
+        rec = cfg.modpack
+        named = motd.strip().lower() not in ("", "a minecraft server")  # (Minecraft's own default isn't a name given)
+        if not (mods or local or client_local or rec or named) and cfg.server.minecraft == "latest" and cfg.server.loader == "fabric":
             return None  # the untouched default
         mem = re.fullmatch(r"(\d+)G", cfg.server.memory)
         return {"loader": cfg.server.loader, "minecraft": cfg.server.minecraft, "mods": mods,
-                "memory_gb": int(mem.group(1)) if mem and 1 <= int(mem.group(1)) <= 64 else None}
+                "memory_gb": int(mem.group(1)) if mem and 1 <= int(mem.group(1)) <= 64 else None,
+                "local": local, "client_local": client_local, "motd": motd[:59] if named else "",
+                "modpack": None if rec is None else {
+                    "source": rec.source, "project": rec.project, "name": rec.name,
+                    "version_id": f"curseforge:{rec.version}" if rec.source == "curseforge" else rec.version}}
 
     def setup_apply(self, q, b) -> dict:
         if not self.d.setup_pending:
