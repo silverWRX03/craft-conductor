@@ -925,6 +925,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) poll
 // -------------------------------------------------------------------- login
 const PROMPT_KEY = "craft-conductor-password-prompt-dismissed";
 async function showLogin() {
+  // (a request answered "signed out" while a pairing link's page shows: that page stays, #356)
+  if ($("#pairing") && linkCode("pair") !== null) return;
   clearTimers();
   hideGuide();
   bellSignedOut();
@@ -11127,7 +11129,8 @@ let routed = false;
 // The page on show (the address bar can be ahead of it while unsaved changes are settled).
 let shownHash = location.hash;
 window.addEventListener("hashchange", async () => {
-  if ($("#app").classList.contains("hidden")) return;
+  // (a pairing link opened in a tab that's on the sign-in page: only the address changes, no new page, #356)
+  if ($("#app").classList.contains("hidden")) { if (!$("#pairing")) openLinkPage(); return; }
   if (unsavedGuard()) {  // Back, Forward or a typed address: stay on the page until it's settled
     const target = location.hash;
     history.replaceState(null, "", shownHash || "#servers");
@@ -11172,11 +11175,25 @@ document.addEventListener("keydown", (e) => {
 appNavigation.addEventListener("change", syncAppNavigation);
 syncAppNavigation();
 
+// A pairing or invite link's code, from the address: "#pair=ABCD-…" (also as "#/pair=…", or with its "="
+// written %3D, as some apps pass links on). null when the address has none.
+function linkCode(kind) {
+  let hash = location.hash;
+  try { hash = decodeURIComponent(hash); } catch (_) { /* as it is */ }
+  const m = new RegExp(`^#/?${kind}=([A-Za-z0-9_-]{1,200})$`).exec(hash.trim());
+  return m ? m[1] : null;
+}
+// Opened from a pairing or invite link: that page, whoever is signed in (or not). True when it did (#356).
+function openLinkPage() {
+  const pair = linkCode("pair"), invite = linkCode("invite");
+  if (pair !== null) { showPairing(pair); return true; }
+  if (invite !== null) { showInvite(invite); return true; }
+  return false;
+}
 async function start() {
   await loadLanguage("/");  // (i18n.js: the chosen language's words, before anything is drawn)
   setupBell();
-  if (/^#pair=/.test(location.hash)) { showPairing(location.hash.slice(6)); return; }
-  if (/^#invite=/.test(location.hash)) { showInvite(location.hash.slice(8)); return; }
+  if (openLinkPage()) return;
   if ($("#pairing")) $("#pairing").remove();
   try { hubInfo = await api("/api/hub"); } catch (_) { return; }
   bellSignedIn(hubInfo);  // (whose bell, before the first page's messages)
