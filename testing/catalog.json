@@ -9726,5 +9726,77 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1117,
+    "section": "Fix: the friend app opens at Servers you've joined (#354)",
+    "step": "On a friend's Windows computer that has joined two servers: press Update on one under Servers you've joined, let it finish, close the tab, then open Craft Conductor again without an invite (within three minutes, so the first copy is still running). The page shows Servers you've joined with both servers, not the server just updated. After an update, ← Servers you've joined goes back to the list.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1118,
+    "section": "Fix: a second server of the same name gets its own name (#355, #306)",
+    "step": "On a friend's computer that joined a server named A Minecraft Server, open an invite to another server with the same name: the page asks for a name, suggesting A Minecraft Server (2). Keep or change it and set up: the Minecraft Launcher's installation, Prism's instance, the multiplayer list and Servers you've joined show that name. Update it later: the name stays.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1119,
+    "section": "Fix: a pairing link on an iPhone opens the pairing page (#356)",
+    "step": "On an iPhone (Safari, then Chrome), open a pairing link from Pair a phone: in a new tab, and in a tab already showing the sign-in page. Each shows the pairing page (or Get the app first on the secure address), never the sign-in page, and pairing works.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1120,
+    "section": "Fix: playit.gg installed but stopped (#357)",
+    "step": "With playit.gg installed on Windows and its playitd service stopped, open a server's Friends → Friends outside your home → playit.gg: step 1 says playit.gg is installed but not running and how to start it, with no Download and install playit.gg button. Start it, press Check again: it says it's running.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1121,
+    "section": "Fix: rolling back puts a modpack's version back (#358)",
+    "step": "Update a Modrinth modpack server to the pack's next version, then Backups → Restore… → Roll back the whole server on the backup made before the update. Modpack → Look for a new version of the pack offers that version again, and the mods are the old ones.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1122,
+    "section": "Fix: a failed setup opened again keeps its choices (#359)",
+    "step": "Make a server with a name of your own and a mod from Local files that stops it starting, so setup fails. Open that server's Setup page afresh (another tab, or after a restart): the name and the Local files mod are there. Remove the mod and press Create my server: the server is made.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1123,
+    "section": "Fix: invited people see Java versions in Activity (#360)",
+    "step": "Signed in as someone invited with See status and Manage mods, open a server's setup Activity: the Java path shows its version (jdk-25.0.x.y+z), not [address hidden]; players' IP addresses are still hidden.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1124,
+    "section": "Fix: hand downloads on a phone (#361)",
+    "step": "On an Android phone (over Tailscale), with a server's setup waiting for a mod to download by hand: the panel shows no text about the computer's Downloads folder and no Choose the folder…, the box to drop the files on is one line, Download ↗ downloads the exact file the server needs, and loading it from the phone works.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1125,
+    "section": "Fix: notifications in one place (#332)",
+    "step": "On a phone in the installed app: Craft Conductor settings → Sounds & notifications → Notifications has Turn on notifications here, and a test arrives with the app closed. On the computer, the same section has Notify me in this browser and, below it, Notifications when the tab is closed. Connections → Phone app has no second switch: it points to Sounds & notifications.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
