@@ -582,7 +582,7 @@ class Daemon:
         active = bool(sch.hours_on and sch.hours)
         now = _dt.datetime.now()
         nxt = schedule.next_change(sch.hours, now) if active else None
-        return {"active": active, "on": active and schedule.hours_on_at(sch.hours, now),
+        return {"active": active, "on": active and schedule.hours_on_at(sch.hours, now), "hours": sch.hours if active else [],
                 "next": nxt[0].timestamp() if nxt else None, "next_starts": nxt[1] if nxt else None,
                 "kept": self.keep_on if isinstance(self.keep_on, (float, str)) else None}
 
