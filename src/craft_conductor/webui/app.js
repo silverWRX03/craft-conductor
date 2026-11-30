@@ -7136,6 +7136,7 @@ const MANUAL_PICTURES = {
   "Players": [["players", "The Players page"], ["player-activity", "Player activity"]],
   "Mods": [["mods", "Installed mods"], ["mod-versions", "A players' mod that wouldn't start: the version that works, and Change version"]],
   "Updates": [["updates", "The Updates page, waiting for two mods"], ["update-readiness", "Show why: each mod, ready or not"]],
+  "Schedule": [["schedule", "Running hours on a weekly timeline, and the maintenance tasks"]],
   "Backups": [["backups", "Backups, each checked, with what changed since the one before"]],
   "Java": [["java", "Java versions"]],
   "Settings": [["settings", "A server's settings"], ["web-map", "World tools and the web map"]],

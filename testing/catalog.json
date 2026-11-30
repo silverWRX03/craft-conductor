@@ -9798,5 +9798,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1126,
+    "section": "Feature: Schedule, running hours (roadmap 45)",
+    "step": "On a server's Schedule page, choose Use a schedule, set hours starting a few minutes from now and ending 30 minutes later, and Save schedule. The server starts by itself when they begin; with a player on at the end and Wait for players to leave on, it waits, then backs up, counts down in game and stops. Press Start outside the hours: For 1 hour stops it an hour later; Until I stop it keeps it running past the next end of hours.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1127,
+    "section": "Feature: Schedule on a phone and with Windows (roadmap 45)",
+    "step": "On a phone, the Schedule page lists the days; tapping one opens its sheet with time wheels, + Add hours and Copy to other days, and the change shows on the computer's timeline. On Windows, tick Start Craft Conductor with Windows, restart the computer and sign in: Craft Conductor runs (no browser tab opens) and the server's hours start it.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

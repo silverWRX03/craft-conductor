@@ -156,7 +156,7 @@
   c.defaultSettings = () => ({
     memory: "4G", aikar_flags: false, find_lag: true, player_ping: false, cpu_cores: 0, priority: "normal", restart_on_crash: true,
     strategy: "mods-only", mod_channel: "release", auto_upgrade: true, check_interval: "6h", warn_minutes: [10, 5, 1],
-    wait_for_empty: false, verify_boot: true, rehearse: false, backups_keep: 10, discord_webhook: "", schedule_restart: "",
+    wait_for_empty: false, verify_boot: true, rehearse: false, backups_keep: 10, discord_webhook: "", hours_on: false, hours: [], hours_wait_for_players: true, hours_wait_minutes: 30, hours_backup_first: true, schedule_restart: "",
     schedule_backup: "", restart_when_empty: false, backup_copy_to: "", backup_copy_keep: 10,
     backup_include: ["world", "mods", "configs", "players", "maps"], tunnel_address: "",
   });

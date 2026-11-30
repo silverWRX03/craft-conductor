@@ -39,7 +39,7 @@
     return { total_bytes: 1000 * GB, used_bytes: used, free_bytes: 1000 * GB - used };
   };
   sim.status = (s) => ({
-    version: rel().version || "demo", state: s.state, job: s.job ? { name: s.job.name, started: s.job.started } : null, last_job: s.last_job,
+    version: rel().version || "demo", state: s.state, hours: sim.hoursNow ? sim.hoursNow(s) : { active: false, on: false, hours: [], next: null, next_starts: null, kept: null }, job: s.job ? { name: s.job.name, started: s.job.started } : null, last_job: s.last_job,
     want_running: s.want_running, uptime: running(s) && s.started_at ? now() - s.started_at : null, minecraft: s.setup_pending ? null : s.minecraft,
     loader: s.loader, loader_version: s.loader_version, java_major: s.setup_pending ? null : s.java_major, java_forced: s.java.forced,
     mods: s.mods.filter((m) => m.installed !== false).length, players: running(s) ? s.players.online.slice() : [], max_players: s.max_players,
@@ -332,14 +332,21 @@
   // ------------------------------------------------------------- settings
   const SETTINGS_KEYS = ["memory", "aikar_flags", "find_lag", "player_ping", "cpu_cores", "priority", "restart_on_crash", "strategy", "mod_channel", "auto_upgrade",
     "check_interval", "warn_minutes", "wait_for_empty", "verify_boot", "rehearse", "backups_keep", "discord_webhook", "schedule_restart",
-    "schedule_backup", "restart_when_empty", "backup_copy_to", "backup_copy_keep", "backup_include", "tunnel_address", "minecraft", "java_version", "motd"];
+    "schedule_backup", "restart_when_empty", "hours_on", "hours", "hours_wait_for_players", "hours_wait_minutes", "hours_backup_first", "backup_copy_to", "backup_copy_keep", "backup_include", "tunnel_address", "minecraft", "java_version", "motd"];
   const scheduleWords = (cron) => {
     if (!cron) return "off";
     const m = String(cron).match(/^(\d{1,2}) (\d{1,2}) \* \* \*$/);
     return m ? `every day at ${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : cron;
   };
+  // The Schedule's running hours (the real one works them out: here only whether they're used; never "on now", so
+  // Start outside them asks, as it would).
+  const hoursNow = (s) => {
+    const active = !!(s.settings.hours_on && (s.settings.hours || []).length);
+    return { active, on: false, hours: active ? s.settings.hours : [], next: null, next_starts: null, kept: null };
+  };
+  sim.hoursNow = hoursNow;
   const settingsAnswer = (s) => ({
-    ...s.settings, memory: `${s.memory_gb}G`, cpu_count: 8, can_pin_cores: true, backup_copy_ok: true,
+    ...s.settings, memory: `${s.memory_gb}G`, cpu_count: 8, can_pin_cores: true, backup_copy_ok: true, hours_now: hoursNow(s),
     schedule_restart_words: scheduleWords(s.settings.schedule_restart), schedule_restart_next: s.settings.schedule_restart ? now() + 6 * 3600 : null,
     schedule_backup_words: scheduleWords(s.settings.schedule_backup), schedule_backup_next: s.settings.schedule_backup ? now() + 9 * 3600 : null,
     port: Number(s.port), properties: { ...s.properties }, properties_schema: cat().propertiesSchema(),

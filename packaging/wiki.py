@@ -68,6 +68,7 @@ IMAGES = {
     "Mods": [("mods.png", "Installed mods"),
              ("mod-versions.png", "A players' mod that wouldn't start: the version that works, and Change version")],
     "Updates": [("updates.png", "The Updates page, waiting for two mods"), ("update-readiness.png", "Show why: each mod, ready or not")],
+    "Schedule": [("schedule.png", "Running hours on a weekly timeline, and the maintenance tasks")],
     "Backups": [("backups.png", "Backups, each checked, with what changed since the one before")],
     "Java": [("java.png", "Java versions")],
     "Settings": [("settings.png", "A server's settings"), ("web-map.png", "World tools and the web map")],
