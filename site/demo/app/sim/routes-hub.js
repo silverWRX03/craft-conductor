@@ -637,7 +637,7 @@
       sim.emit("note", { text: "Demo: no router was asked. In the real app, Craft Conductor asks your router to open the server's port (UPnP)." });
       return { enabled: hub().upnp, mapped: [], ports: [], checked: now(), error: "", warning: "", exposure: hub().upnp ? rel().upnp_warning || "" : "" };
     },
-    "GET /api/hub/playit": () => ({ platform: "windows", agent: false, install: { state: "idle" }, apt: (rel().playit || {}).apt || [],
+    "GET /api/hub/playit": () => ({ platform: "windows", agent: false, installed: false, install: { state: "idle" }, apt: (rel().playit || {}).apt || [],
       download_page: "https://playit.gg/download", guide: "https://playit.gg/support/", signer: "Developed Methods LLC" }),
     "POST /api/hub/playit/install": () => { throw sim.explain("Craft Conductor would download and check playit.gg's program, then install it. The demo can't install programs."); },
     "GET /api/hub/cloudflare": () => ({ installed: false, version: "", download: { state: "idle" }, hours: (rel().cloudflare || {}).hours || 4,

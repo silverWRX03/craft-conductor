@@ -239,7 +239,7 @@ def test_a_blocked_curseforge_file_is_checked_before_it_counts(running, http, mo
     d.m.reload_config()
     d.check_only()
     assert d.last_check["manual"] == [{"name": "Blocked Mod", "filename": "blocked-1.0.jar",
-                                       "url": "https://www.curseforge.com/minecraft/mc-mods/blocked-mod/files/5550001",
+                                       "url": "https://www.curseforge.com/minecraft/mc-mods/blocked-mod/download/5550001",
                                        "sha1": hashlib.sha1(jar).hexdigest()}]
     upload = "/api/manual/upload?filename=blocked-1.0.jar"
     status, body, _ = c.call("POST", upload, raw=b"something else", headers={"Content-Type": "application/octet-stream"})
