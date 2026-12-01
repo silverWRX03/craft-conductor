@@ -37,8 +37,23 @@ class FakeProc:
         self.killed = True
 
 
+class Waiting:
+    """``rclone authorize``'s output: its link, then (once the service's answer came back) the token."""
+
+    def __init__(self, first, rest):
+        self.first, self.rest, self.answered = list(first), rest, threading.Event()
+
+    def __iter__(self):
+        yield from (line + "\n" for line in self.first)
+        if self.answered.wait(10):
+            yield from (line + "\n" for line in self.rest())
+
+
 class FakeRclone:
-    """rclone's commands Craft Conductor uses, on a cloud kept in ``files`` (path -> bytes)."""
+    """rclone's commands Craft Conductor uses, on a cloud kept in ``files`` (path -> bytes); ``get`` is
+    rclone's own sign-in pages (http://127.0.0.1:53682/)."""
+
+    LINK = "https://accounts.google.com/o/oauth2/auth?client_id=test&state=abcDEF123"
 
     def __init__(self):
         self.files: dict[str, bytes] = {}
@@ -46,6 +61,18 @@ class FakeRclone:
         self.envs: list[dict] = []
         self.fail: dict[str, str] = {}     # command -> its error
         self.token = {"access_token": "test-access", "token_type": "Bearer", "refresh_token": "test-refresh"}
+        self.link = self.LINK
+        self.asked: list[str] = []         # the pages of rclone's asked for
+        self.waiting: Waiting | None = None
+
+    def get(self, url):
+        self.asked.append(url)
+        if url == "http://127.0.0.1:53682/auth?state=abcDEF123":
+            return 307, self.link
+        if url.startswith("http://127.0.0.1:53682/?") and "state=abcDEF123" in url and "code=" in url:
+            self.waiting.answered.set()
+            return 200, ""
+        return 404, ""
 
     @staticmethod
     def _path(arg: str) -> str:
@@ -94,10 +121,13 @@ class FakeRclone:
         conf, args = self._args(argv)
         cmd = args[0]
         if cmd == "authorize":
-            return FakeProc(["NOTICE: If your browser doesn't open automatically go to the following link: "
-                             "http://127.0.0.1:53682/auth?state=abcDEF123",
-                             "NOTICE: Log in and authorize rclone for access", "Paste the following into your remote machine --->",
-                             json.dumps(self.token), "<---End paste"])
+            assert "--auth-no-open-browser" in args
+            proc = FakeProc([])
+            self.waiting = proc.stdout = Waiting(
+                ["NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=abcDEF123",
+                 "NOTICE: Log in and authorize rclone for access", "NOTICE: Waiting for code..."],
+                lambda: ["Paste the following into your remote machine --->", json.dumps(self.token), "<---End paste"])
+            return proc
         if cmd == "copyto":
             if cmd in self.fail:
                 return FakeProc([json.dumps({"level": "error", "msg": self.fail[cmd]})], code=1)
@@ -125,7 +155,7 @@ def make_cloud(tmp_path, fake=None, http=None, notes=None):
     fake = fake or FakeRclone()
     tools = tools_with_rclone(tmp_path / "tools")
     notes = notes if notes is not None else []
-    c = cloud.Cloud(tmp_path / "state", lambda: tools, http, notify=notes.append, run=fake.run, popen=fake.popen)
+    c = cloud.Cloud(tmp_path / "state", lambda: tools, http, notify=notes.append, run=fake.run, popen=fake.popen, get=fake.get)
     return c, fake
 
 
@@ -253,19 +283,44 @@ def test_s3_keys_are_tried_then_kept_in_a_file_of_this_accounts_own(tmp_path):
     assert c.connection()["bucket"] == "my-bucket"
 
 
-def test_a_browser_sign_in_keeps_the_token_and_asks_drive_for_its_own_files_only(tmp_path):
+def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_own_files_only(tmp_path):
     c, fake = make_cloud(tmp_path)
     c.start_signin("drive")
-    wait_for(lambda: c.signin.state == "done" and c.connected())
+    wait_for(lambda: c.info()["signin"]["link"] == fake.LINK)   # (the service's own page: opened on any device)
     authorize = next(call for call in fake.calls if call[0] == "authorize")
     assert authorize[1] == "drive" and json.loads(__import__("base64").b64decode(authorize[2])) == {"scope": "drive.file"}
+    # On a phone, the browser ends on http://127.0.0.1:53682/?... (the phone itself): its address is pasted.
+    good = "http://127.0.0.1:53682/?state=abcDEF123&code=test-code&scope=https://www.googleapis.com/auth/drive.file"
+    for bad, words in (("https://example.test/?state=abcDEF123&code=x", "isn't the address"),
+                       ("http://127.0.0.1:8080/?state=abcDEF123&code=x", "isn't the address"),
+                       ("http://127.0.0.1:53682/admin?state=abcDEF123&code=x", "isn't the address"),
+                       ("http://user:pw@127.0.0.1:53682/?state=abcDEF123&code=x", "isn't the address"),
+                       ("http://127.0.0.1:53682/?state=other&code=x", "another sign-in"),
+                       ("http://127.0.0.1:53682/?state=abcDEF123&error=access_denied", "refused"),
+                       ("http://127.0.0.1:53682/?state=abcDEF123", "no sign-in code"),
+                       ("not an address at all", "isn't the address")):
+        with pytest.raises(CloudError, match=words):
+            c.finish_signin(bad)
+    assert [u for u in fake.asked if "code=" in u] == []   # (nothing wrong was handed on)
+    c.finish_signin(good)
+    wait_for(lambda: c.signin.state == "done" and c.connected())
+    assert fake.asked[-1] == "http://127.0.0.1:53682/?" + good.split("?", 1)[1]
     conf = (c.dir / cloud.CONF).read_text()
     assert "type = drive" in conf and "scope = drive.file" in conf and '"refresh_token": "test-refresh"' in conf
     info = c.info()
-    assert info["label"] == "Google Drive" and info["signin"]["url"] == "http://127.0.0.1:53682/auth?state=abcDEF123"
-    assert "test-refresh" not in json.dumps(info) and c.signin.token == ""
+    assert info["label"] == "Google Drive" and "test-refresh" not in json.dumps(info) and c.signin.token == ""
+    with pytest.raises(CloudError, match="no sign-in waiting"):
+        c.finish_signin(good)
     with pytest.raises(CloudError):
         c.start_signin("s3")
+
+
+def test_a_link_to_anywhere_else_isnt_given(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    fake.link = "https://accounts.google.com.evil.example/o/oauth2/auth"
+    c.start_signin("drive")
+    wait_for(lambda: c.info()["signin"]["error"])
+    assert c.info()["signin"]["link"] == ""
 
 
 def test_onedrive_is_told_which_drive(tmp_path):
@@ -275,7 +330,10 @@ def test_onedrive_is_told_which_drive(tmp_path):
             assert cache is False
             return {"id": "b!abc123", "driveType": "personal"}
     c, fake = make_cloud(tmp_path, http=Graph())
+    fake.link = "https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state=abcDEF123"
     c.start_signin("onedrive")
+    wait_for(lambda: c.info()["signin"]["link"])
+    c.finish_signin("http://127.0.0.1:53682/?code=test-code&state=abcDEF123")
     wait_for(lambda: c.signin.state == "done")
     wait_for(c.connected)
     conf = (c.dir / cloud.CONF).read_text()
@@ -285,7 +343,10 @@ def test_onedrive_is_told_which_drive(tmp_path):
 def test_a_sign_in_that_doesnt_finish_isnt_kept(tmp_path):
     c, fake = make_cloud(tmp_path)
     fake.token = {"error": "access_denied"}
+    fake.link = "https://www.dropbox.com/oauth2/authorize?state=abcDEF123"
     c.start_signin("dropbox")
+    wait_for(lambda: c.info()["signin"]["link"])
+    c.finish_signin("http://127.0.0.1:53682/?code=test-code&state=abcDEF123")
     wait_for(lambda: c.signin.state == "failed")
     assert not c.connected() and c.info()["signin"]["error"]
 
@@ -419,7 +480,7 @@ def test_the_routes(hub_env, monkeypatch, tmp_path):
     login(c)
     fake = FakeRclone()
     tools = tools_with_rclone(tmp_path / "tools")
-    hub._cloud = cloud.Cloud(hub.state_dir, lambda: tools, hub.http, run=fake.run, popen=fake.popen)
+    hub._cloud = cloud.Cloud(hub.state_dir, lambda: tools, hub.http, run=fake.run, popen=fake.popen, get=fake.get)
     info = c.get("/api/hub/cloud")[1]
     assert not info["connected"] and info["installed"] and info["servers"] == 0
     status, body, _ = c.post("/api/hub/cloud/s3", {"provider": "Other", "endpoint": "https://s3.example.test", "bucket": "my-bucket",
@@ -439,3 +500,10 @@ def test_the_routes(hub_env, monkeypatch, tmp_path):
     assert c.post("/api/servers/alpha/backups/cloud/fetch", {"name": name})[0] == 200
     wait_for(lambda: (d.m.config.backups.dir / name).is_file())
     assert c.post("/api/hub/cloud/disconnect", {})[1]["connected"] is False
+    # Signing in from this page on a phone: the link, then the address pasted back.
+    assert c.post("/api/hub/cloud/signin", {"service": "drive"})[0] == 200
+    wait_for(lambda: (c.get("/api/hub/cloud")[1]["signin"] or {}).get("link"))
+    status, body, _ = c.post("/api/hub/cloud/signin/finish", {"url": "http://127.0.0.1:53682/?state=nope&code=x"})
+    assert status == 400 and "another sign-in" in body["error"]
+    assert c.post("/api/hub/cloud/signin/finish", {"url": "http://127.0.0.1:53682/?state=abcDEF123&code=x"})[0] == 200
+    wait_for(lambda: c.get("/api/hub/cloud")[1]["connected"])

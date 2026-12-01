@@ -1728,6 +1728,7 @@ class HubApi:
         r[("POST", "/api/hub/cloud/download")] = self.cloud_download
         r[("POST", "/api/hub/cloud/signin")] = self.cloud_signin
         r[("POST", "/api/hub/cloud/signin/cancel")] = self.cloud_signin_cancel
+        r[("POST", "/api/hub/cloud/signin/finish")] = self.cloud_signin_finish
         r[("POST", "/api/hub/cloud/s3")] = self.cloud_s3
         r[("POST", "/api/hub/cloud/test")] = self.cloud_test
         r[("POST", "/api/hub/cloud/disconnect")] = self.cloud_disconnect
@@ -2112,7 +2113,7 @@ class HubApi:
         return self.cloud_info(q, b)
 
     def cloud_signin(self, q, b) -> dict:
-        """Google Drive, Dropbox or OneDrive: rclone opens their sign-in in a browser on this computer."""
+        """Google Drive, Dropbox or OneDrive: rclone waits here for their sign-in (SignIn, from any device)."""
         from .cloud import SIGN_IN, CloudError
         service = str(b.get("service") or "")
         if service not in SIGN_IN:
@@ -2123,6 +2124,15 @@ class HubApi:
             raise ApiError(400, str(e)) from None
         except OSError as e:
             raise ApiError(500, f"rclone couldn't be started: {e}") from None
+        return self.cloud_info(q, b)
+
+    def cloud_signin_finish(self, q, b) -> dict:
+        """On a phone or another device: the address the browser ended on, for rclone waiting here."""
+        from .cloud import CloudError
+        try:
+            self.hub.cloud.finish_signin(str(b.get("url") or "")[:4096])
+        except CloudError as e:
+            raise ApiError(400, str(e)) from None
         return self.cloud_info(q, b)
 
     def cloud_signin_cancel(self, q, b) -> dict:

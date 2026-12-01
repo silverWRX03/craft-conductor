@@ -8,8 +8,8 @@ before it runs.
 
 The cloud is connected once, for the whole of Craft Conductor; each server chooses on its Backups
 page whether its backups are copied there (``[backups] cloud``), in a folder of its own. Google
-Drive, Dropbox and OneDrive are signed in to with rclone's own browser sign-in, on this computer
-(``rclone authorize``); Google Drive is asked only for the files rclone makes (drive.file), never
+Drive, Dropbox and OneDrive are signed in to with rclone's own sign-in (``rclone authorize``), from any
+device (see SignIn); Google Drive is asked only for the files rclone makes (drive.file), never
 the rest of the Drive. S3-style storage takes its keys in a form.
 
 rclone's settings (rclone.conf) hold the sign-in tokens and keys: Craft Conductor writes the file
@@ -241,22 +241,49 @@ def expired(error: str) -> bool:
 
 
 # ------------------------------------------------------------------ sign-in
-class SignIn:
-    """``rclone authorize``: rclone opens a browser on this computer at the service's sign-in, and
-    prints the token once the owner signed in. ``url`` is its own link (only works on this computer)."""
+# Where each service's sign-in page is (the link rclone's own page sends the browser to)
+SIGN_IN_HOSTS = {"drive": ("accounts.google.com",), "dropbox": ("www.dropbox.com",),
+                 "onedrive": ("login.microsoftonline.com", "login.live.com")}
 
-    def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES):
+
+def _local_get(url: str) -> tuple[int, str]:
+    """GET one of rclone's own pages on this computer, without following where it sends: (status, Location)."""
+    import urllib.error
+    import urllib.request
+
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **kw):
+            return None
+    opener = urllib.request.build_opener(Stay, urllib.request.ProxyHandler({}))  # (never through a proxy)
+    try:
+        with opener.open(url, timeout=15) as r:
+            return r.status, r.headers.get("Location", "")
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Location", "")
+
+
+class SignIn:
+    """``rclone authorize``: rclone waits on this computer (http://127.0.0.1:<port>/) for the service's
+    answer and prints the token once the owner signed in. The owner signs in from any device, at
+    ``link`` (the service's own page). On this computer the browser comes back to rclone by itself; on
+    a phone or another device it ends on a page that won't load (127.0.0.1 is that device), whose
+    address the owner pastes: finish() hands it to rclone here."""
+
+    def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES, get=None):
         if service not in SIGN_IN:
             raise CloudError("that service isn't signed in to in a browser")
         self.service = service
         self.state = "waiting"   # waiting, done, failed, cancelled
-        self.url = ""
+        self.url = ""            # rclone's own page here (http://127.0.0.1:<port>/auth?state=...)
+        self.link = ""           # the service's sign-in page it sends to
         self.error = ""
         self.token = ""
         self._on_done = on_done
+        self._get = get or _local_get
         args = ["authorize", service]
         if service == "drive":  # (only the files rclone makes: never the rest of the Drive)
             args.append(base64.b64encode(json.dumps({"scope": "drive.file"}).encode()).decode())
+        args.append("--auth-no-open-browser")  # (the page gives the link: the owner may be on a phone)
         self.proc = rc.popen(*args)
         self._timer = threading.Timer(minutes * 60, self.cancel, kwargs={"why": "time"})
         self._timer.daemon = True
@@ -274,6 +301,7 @@ class SignIn:
             m = re.search(r"(http://127\.0\.0\.1:\d+/auth\?state=[A-Za-z0-9_-]+)", line)
             if m and not self.url:
                 self.url = m.group(1)
+                threading.Thread(target=self._find_link, daemon=True, name="rclone-sign-in-link").start()
             if line.strip() and not line.lstrip().startswith("{"):
                 last = line.strip()
         self.proc.wait()
@@ -292,6 +320,52 @@ class SignIn:
                 self.state, self.error = "failed", why(last) if last else "the sign-in didn't finish"
         if self._on_done is not None:
             self._on_done(self)
+
+    def _find_link(self) -> None:
+        """The service's sign-in page: where rclone's own page sends (only one of the service's)."""
+        from urllib.parse import urlsplit
+        try:
+            status, where = self._get(self.url)
+        except OSError as e:
+            status, where = 0, ""
+            log.warning("rclone's sign-in page didn't answer: %s", e)
+        u = urlsplit(where)
+        if status in (301, 302, 303, 307, 308) and u.scheme == "https" and u.hostname in SIGN_IN_HOSTS[self.service]:
+            self.link = where
+        elif self.state == "waiting":
+            self.error = "the sign-in page couldn't be found; cancel and try again"
+
+    def _state(self) -> str:
+        from urllib.parse import parse_qs, urlsplit
+        return (parse_qs(urlsplit(self.url).query).get("state") or [""])[0]
+
+    def finish(self, pasted: str) -> None:
+        """The address the browser ended on (on another device): handed to rclone, which waits for it here.
+        Only rclone's own address, with this sign-in's state, is ever asked for."""
+        from urllib.parse import parse_qs, urlsplit
+        if self.state != "waiting" or not self.url:
+            raise CloudError("there's no sign-in waiting: start again")
+        try:
+            u, mine = urlsplit(str(pasted or "").strip()), urlsplit(self.url)
+            port, want = u.port, mine.port
+        except ValueError:
+            raise CloudError("that isn't the address the browser ended on") from None
+        q = parse_qs(u.query)
+        if (u.scheme != "http" or u.hostname not in ("127.0.0.1", "localhost") or port != want or u.path not in ("", "/")
+                or u.username or u.password):
+            raise CloudError(f"that isn't the address the browser ended on (it starts with http://127.0.0.1:{want}/)")
+        if (q.get("state") or [""])[0] != self._state():
+            raise CloudError("that address is from another sign-in: sign in again with the link above")
+        if q.get("error"):
+            raise CloudError(f"the sign-in was refused ({q['error'][0][:80]})")
+        if not q.get("code"):
+            raise CloudError("that address has no sign-in code in it: copy the whole address")
+        try:
+            status, _ = self._get(f"http://127.0.0.1:{want}/?{u.query}")
+        except OSError as e:
+            raise CloudError(f"rclone didn't take the code ({e}): sign in again") from None
+        if status >= 400:
+            raise CloudError("rclone didn't take the code: sign in again")
 
     def cancel(self, why: str = "asked") -> None:
         if self.state != "waiting":
@@ -323,10 +397,10 @@ class Cloud:
 
     LIST_FRESH = 60  # seconds a server's list of cloud backups is reused for
 
-    def __init__(self, state_dir: Path, tools, http, notify=None, run=subprocess.run, popen=subprocess.Popen):
+    def __init__(self, state_dir: Path, tools, http, notify=None, run=subprocess.run, popen=subprocess.Popen, get=None):
         self.dir = Path(state_dir) / "cloud"
         self.tools, self.http, self.notify = tools, http, notify or (lambda text: None)
-        self._run, self._popen = run, popen
+        self._run, self._popen, self._get = run, popen, get
         self.lock = threading.RLock()
         self.downloading: dict = {"state": "idle"}
         self.signin: SignIn | None = None
@@ -361,7 +435,7 @@ class Cloud:
                 "since": c.get("since"), "problem": self.problem,
                 "installed": bool(found), "version": VERSION, "available": asset_name() is not None,
                 "download": dict(self.downloading),
-                "signin": {"service": s.service, "state": s.state, "url": s.url, "error": s.error} if s else None,
+                "signin": {"service": s.service, "state": s.state, "link": s.link, "error": s.error} if s else None,
                 "services": SERVICES, "providers": PROVIDERS}
 
     def _rc(self) -> Rclone:
@@ -412,7 +486,7 @@ class Cloud:
             private.own_folder(self.dir)
             # (rclone authorize doesn't read or write the settings: an empty file of its own)
             rc = Rclone(verify(self.tools()), self.dir / "authorize.conf", run=self._run, popen=self._popen)
-            self.signin = SignIn(rc, service, on_done=self._signed_in)
+            self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get)
             self.signin.start()
         return self.info()
 
@@ -432,6 +506,13 @@ class Cloud:
             log.warning("connecting %s failed: %s", SERVICES[s.service], e)
         finally:
             s.token = ""
+
+    def finish_signin(self, pasted: str) -> dict:
+        s = self.signin
+        if s is None:
+            raise CloudError("there's no sign-in waiting: start again")
+        s.finish(pasted)
+        return self.info()
 
     def cancel_signin(self) -> None:
         s = self.signin
