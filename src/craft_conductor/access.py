@@ -205,6 +205,9 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/api/backups/check"): "backups.make",
     ("POST", "/api/backups/restore"): "backups.restore",
     ("POST", "/api/backups/area"): "backups.restore",
+    ("GET", "/api/backups/cloud"): "backups.make",
+    ("POST", "/api/backups/cloud/copy"): "backups.make",
+    ("POST", "/api/backups/cloud/fetch"): "backups.restore",
     ("POST", "/api/world/replace"): "backups.restore",
     ("GET", "/api/export"): "server.export",
     ("GET", "/api/export/download"): "server.export",
@@ -386,6 +389,7 @@ SETTING_NEEDS: dict[str, tuple[str, ...]] = {
     # (the owner's: a web address notifications go to, folders on this computer, what backups keep
     # of passwords and keys, the address friends are given, the port the router and firewall open)
     "discord_webhook": (OWNER,), "backup_copy_to": (OWNER,), "backup_copy_keep": (OWNER,),
+    "backup_cloud": (OWNER,), "backup_cloud_keep": (OWNER,),
     "backup_include": (OWNER,), "tunnel_address": (OWNER,), "port": (OWNER,),
     "whitelist_off_ok": (),  # (that the warning was seen: the whitelist itself is a server.properties setting)
 }

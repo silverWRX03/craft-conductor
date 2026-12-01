@@ -175,6 +175,7 @@
 :root[data-style="modern"] .grid { grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
 :root[data-style="modern"] :is(code, .muted, .small) { overflow-wrap:anywhere; }
 :root[data-style="modern"] .btn { white-space:normal; }
+:root[data-style="modern"] .backup-table .btn { white-space:nowrap; }
 :root[data-style="modern"] main { padding:8px 28px 24px; }
 
 /* ------------------------------------------------------------------ frame: sidebar, menu & seamless topbar */

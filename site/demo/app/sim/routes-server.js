@@ -332,7 +332,7 @@
   // ------------------------------------------------------------- settings
   const SETTINGS_KEYS = ["memory", "aikar_flags", "find_lag", "player_ping", "cpu_cores", "priority", "restart_on_crash", "strategy", "mod_channel", "auto_upgrade",
     "check_interval", "warn_minutes", "wait_for_empty", "verify_boot", "rehearse", "backups_keep", "discord_webhook", "schedule_restart",
-    "schedule_backup", "restart_when_empty", "hours_on", "hours", "hours_wait_for_players", "hours_wait_minutes", "hours_backup_first", "backup_copy_to", "backup_copy_keep", "backup_include", "tunnel_address", "minecraft", "java_version", "motd"];
+    "schedule_backup", "restart_when_empty", "hours_on", "hours", "hours_wait_for_players", "hours_wait_minutes", "hours_backup_first", "backup_copy_to", "backup_copy_keep", "backup_cloud", "backup_cloud_keep", "backup_include", "tunnel_address", "minecraft", "java_version", "motd"];
   const scheduleWords = (cron) => {
     if (!cron) return "off";
     const m = String(cron).match(/^(\d{1,2}) (\d{1,2}) \* \* \*$/);
@@ -630,6 +630,11 @@
       const size = Math.max(1, Math.abs(Number(r.b.x2 || 0) - Number(r.b.x1 || 0)) + 1);
       return sim.submit(s, "put back an area", "put back an area", { name: r.b.name, chunks: Math.max(1, Math.round(size / 16) ** 2) });
     },
+    // Cloud backups: the demo has no cloud connected (Craft Conductor settings → Folders says what it would do).
+    "GET /api/backups/cloud": (r) => ({ connected: false, label: "", on: !!r.s.settings.backup_cloud, keep: r.s.settings.backup_cloud_keep || 10,
+      problem: "", copies: {} }),
+    "POST /api/backups/cloud/copy": () => { throw new ApiError(400, "no cloud is connected: Craft Conductor settings → Folders → Cloud backups"); },
+    "POST /api/backups/cloud/fetch": () => { throw new ApiError(400, "no cloud is connected"); },
     "GET /api/export": (r) => ({ folder: `${sim.HOME}\\exports\\${r.s.id}`, exports: r.s.exports, parts: ["world", "mods", "players"], sensitive: ["invite_secret"], has_backups: r.s.backups.length > 0 }),
     "POST /api/export": (r) => {
       const s = r.s;

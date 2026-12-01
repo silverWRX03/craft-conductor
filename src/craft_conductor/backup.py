@@ -247,6 +247,22 @@ def _copy_dir(folder: Path, root: Path) -> Path:
     raise OSError(f"too many servers named {safe} copy their backups to {folder}")
 
 
+#: Set by the hub to cloud.Cloud.queue: (server folder, backup, how many to keep there).
+to_cloud = None
+
+
+def send_copies(archive: Path, cfg, root: Path) -> Path | None:
+    """A new backup worth keeping, copied where ``cfg`` ([backups]) says: the copy folder (now; its
+    path is returned) and the cloud (queued: it's copied in the background)."""
+    copied = copy_out(archive, cfg.copy_to, root, cfg.copy_keep)
+    if getattr(cfg, "cloud", False) and to_cloud is not None:
+        try:
+            to_cloud(root, archive, cfg.cloud_keep)
+        except Exception:  # (the backup is made whatever happens to its copy)
+            log.exception("couldn't queue the backup's copy to the cloud")
+    return copied
+
+
 def copy_out(archive: Path, folder: Path | None, root: Path, keep: int = 10) -> Path | None:
     """Copy a backup to another place too (a USB drive, a OneDrive/Dropbox/Google Drive folder),
     in a folder of the server's own (``root``: the server's folder), keeping the newest ``keep``

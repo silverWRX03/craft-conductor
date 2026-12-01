@@ -278,6 +278,16 @@ const CC_ICONS = {
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 12 0v2"/>',
   phone: '<rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
   ban: '<circle cx="12" cy="12" r="9"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/>',
+  cloud: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>',
+  cloudCheck: '<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="m9.5 14 2 2 4-4"/>',
+  cloudUp: '<path d="M17.5 19H15M9 19H6.5a4.5 4.5 0 0 1-.4-8.98A7 7 0 0 1 19.3 11a4 4 0 0 1-1.8 8Z"/><path d="M12 19v-7m0 0-3 3m3-3 3 3"/>',
+  drive: '<path d="M8.5 4h7l5.5 9.5-3.5 6.5h-11L3 13.5 8.5 4Z"/><path d="M8.5 4 15.5 16M3 13.5h18"/>',
+  dropbox: '<path d="m7 4 5 3.5L7 11 2 7.5 7 4Zm10 0 5 3.5-5 3.5-5-3.5L17 4ZM2 14.5 7 11l5 3.5L7 18l-5-3.5Zm15-3.5 5 3.5-5 3.5-5-3.5 5-3.5Z"/><path d="m7 19.5 5 2.5 5-2.5"/>',
+  onedrive: '<path d="M18 19H7a5 5 0 0 1-.8-9.93A6.5 6.5 0 0 1 18.6 10.5 4.25 4.25 0 0 1 18 19Z"/>',
+  bucket: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13"/><path d="M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
+  ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+  download: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  warn: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><circle cx="12" cy="17" r=".6"/>',
   info: '<circle cx="12" cy="7.2" r="1.85" fill="currentColor" stroke="none"/><path d="M10.4 11.2h1.6v5.8m-1.8 0h3.6" stroke-width="2.35"/>',
 };
 function ccSvg(name, cls = "cc-btn-icon") {
@@ -3917,12 +3927,43 @@ const BACKUP_PARTS = [
 
 views.backups = () => {
   const list = h("div");
+  const cloudBox = h("div");
+  // Cloud backups (cloud.py): how each backup's copy is going (asked with the page's status), and what's
+  // in the cloud (asked of the cloud only at first, after a copy finished, and on Try again).
+  let cloud = null, cloudList = null, wantList = true, doneKey = null;
+  const loadCloud = async () => {
+    const r = await api("/api/backups/cloud" + (wantList ? "?list=1" : "")).catch(() => null);
+    if (!r) return null;
+    if (wantList && r.connected) { cloudList = r.error ? { error: r.error } : r.backups || []; wantList = false; }
+    const done = Object.entries(r.copies).filter(([, c]) => c.state === "done").map(([n]) => n).sort().join("|");
+    if (doneKey !== null && done !== doneKey) wantList = true;
+    doneKey = done;
+    cloud = r;
+    return r;
+  };
   const label = h("input", { placeholder: "label (optional)", "aria-label": t("Backup label (optional)") });
   const settingsBody = h("div");
   const load = async () => {
-    const r = await api("/api/backups").catch(() => null);
+    const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
     if (!r) return;
     const stopped = status && status.state === "stopped";
+    const inCloud = new Set(Array.isArray(cloudList) ? cloudList.map((x) => x.name) : []);
+    // (the Cloud column: for a server that copies there, or has copies there)
+    const on = c && c.connected && (c.on || inCloud.size || Object.keys(c.copies).length) ? c : null;
+    const copyNow = (b) => act(() => api("/api/backups/cloud/copy", { method: "POST", body: { name: b.name } }).then(load));
+    const cloudCell = (b) => {
+      const st = on.copies[b.name];
+      if (st && st.state === "uploading") return h("div", { class: "cloud-st up" },
+        h("span", {}, ccSvg("cloudUp", "cc-inline-icon"), t("Uploading {pct}%").replace("{pct}", st.pct || 0)), pctBar(st.pct || 0, "bar cloud-mini"));
+      if (st && st.state === "waiting") return h("span", { class: "cloud-st muted" }, ccSvg("lag", "cc-inline-icon"), "Waiting");
+      if (st && st.state === "failed") return h("div", { class: "cloud-st stack" },
+        h("div", { class: "row" }, h("span", { class: "tag warn" }, ccSvg("warn", "cc-inline-icon"), "Not copied"),
+          h("button", { type: "button", class: "link-btn small", onclick: () => copyNow(b) }, "Try again")),
+        h("div", { class: "small muted cloud-why" }, st.error));
+      if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
+      return h("button", { type: "button", class: "link-btn small", title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
+    };
+    renderCloud(r.backups);
     const checked = (c) => !c ? h("span", { class: "muted small" }, "not checked")
       : c.ok ? h("span", { class: "small ok-text", title: c.detail }, "✓ checked")
         : h("span", { class: "small bad-text", title: c.detail }, `✗ ${c.detail}`);
@@ -4004,22 +4045,63 @@ views.backups = () => {
         parts.length ? parts.join(" · ") + " · " : "",
         h("button", { type: "button", class: "link-btn small", onclick: () => openBackupDetails(b) }, "What was backed up?"));
     };
-    fill(list, r.backups.length ? h("table", {},
-      h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"), h("th", {}))),
+    fill(list, r.backups.length ? h("table", { class: "backup-table" },
+      h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"),
+        on ? h("th", {}, "Cloud") : null, h("th", {}))),
       h("tbody", {}, r.backups.map((b) => h("tr", {},
         h("td", {}, h("code", {}, b.name), rowMeta(b)),
         h("td", {}, fmtTime(b.time)), h("td", {}, fmtBytes(b.size)),
         h("td", {}, checked(b.check), " ", h("button", { class: "link-btn small", title: "Read the whole backup to make sure it can be restored",
           onclick: () => act(() => api("/api/backups/check", { method: "POST", body: { name: b.name } }), "Checking the backup…") }, b.check ? "Check again" : "Check")),
-        h("td", { class: "row" }, h("button", {
+        on ? h("td", {}, cloudCell(b)) : null,
+        h("td", {}, h("button", {
           class: "btn small", disabled: !stopped, title: stopped ? "" : "Stop the server first",
           onclick: () => openRestoreChoice(b),
         }, "Restore…")))))) : h("p", { class: "empty" }, "No backups yet."));
   };
+  // In <cloud>: this server's backups there, older ones too; Download puts one back here (then Restore…).
+  const renderCloud = (here) => {
+    const c = cloud && cloud.connected ? cloud : null;
+    if (!c || (!c.on && Array.isArray(cloudList) && !cloudList.length)) { refill(cloudBox, ""); return; }
+    const local = new Set(here.map((b) => b.name));
+    // (rebuilt only when it changed: the page's status comes every few seconds)
+    const key = JSON.stringify([c.label, c.problem, cloudList, [...local], can("backups.restore")]);
+    if (cloudBox._key === key) return;
+    const items = Array.isArray(cloudList) ? cloudList : [];
+    const when = (x) => { const d = new Date(x.time); return isNaN(d) ? "" : d.toLocaleString(); };
+    const body = cloudList === null ? h("p", { class: "muted small" }, "Looking…")
+      : cloudList.error ? [h("p", { class: "small bad-text" }, cloudList.error),
+        h("button", { type: "button", class: "btn small", onclick: () => { wantList = true; cloudList = null; load(); } }, "Try again")]
+      : !items.length ? h("p", { class: "empty" }, "No copies there yet.")
+      : [h("p", { class: "muted small" }, t("Stored in {cloud}, including older copies no longer on this computer. Download puts a copy back in Backups above so you can restore it.").replace("{cloud}", c.label)),
+        h("table", { class: "backup-table" },
+          h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Date"), h("th", {}, "Size"), h("th", {}))),
+          h("tbody", {}, items.map((x) => h("tr", {},
+            h("td", {}, h("code", {}, x.name), " ", local.has(x.name) ? h("span", { class: "tag" }, "Also on this computer") : h("span", { class: "tag ok" }, "Cloud only")),
+            h("td", {}, when(x)), h("td", {}, fmtBytes(x.size)),
+            h("td", {}, local.has(x.name) || !can("backups.restore") ? null : h("button", { type: "button", class: "btn small",
+              onclick: () => act(() => api("/api/backups/cloud/fetch", { method: "POST", body: { name: x.name } }), "Downloading…") },
+            ccSvg("download", "cc-btn-icon"), "Download"))))))];
+    const total = items.reduce((n, x) => n + x.size, 0);
+    refill(cloudBox, key, h("div", { class: "card" },
+      h("div", { class: "row" }, h("h3", { class: "grow" }, ccSvg("cloud", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", c.label)),
+        items.length ? h("span", { class: "muted small" }, `${items.length === 1 ? t("1 copy") : t("{n} copies").replace("{n}", items.length)} · ${fmtBytes(total)}`) : null),
+      c.problem ? h("p", { class: "small bad-text" }, c.problem) : null,
+      body));
+  };
   // Backup settings: what backups hold, how many are kept, and a copy somewhere else.
   const loadSettings = async () => {
-    const s = await api("/api/settings").catch(() => null);
+    const [s, c] = await Promise.all([api("/api/settings").catch(() => null), api("/api/backups/cloud").catch(() => null)]);
     if (!s) return;
+    const cloudOn = h("input", { type: "checkbox", checked: !!s.backup_cloud });
+    const cloudKeep = h("input", { type: "number", min: 1, value: s.backup_cloud_keep, class: "cloud-keep" });
+    const cloudRow = c && c.connected
+      ? h("div", { class: "cloud-setting" },
+        h("label", { class: "row check-row grow" }, cloudOn, h("strong", {}, t("Also copy to {cloud}").replace("{cloud}", c.label))),
+        h("label", { class: "row cloud-keep-row" }, h("span", { class: "small" }, "Copies to keep there"), cloudKeep))
+      : c ? h("div", { class: "cloud-setting muted small" }, ccSvg("cloud", "cc-inline-icon"), h("span", {}, "No cloud backup connected."), " ",
+        h("a", { href: "#craft-conductor", onclick: () => { preferencesSection = "Folders"; } }, "Connect in Craft Conductor settings → Folders"))
+        : null;
     const include = new Set(s.backup_include || []);
     const boxes = BACKUP_PARTS.map(([key, text]) => [key, h("input", { type: "checkbox", checked: include.has(key) }), text]);
     const keep = h("input", { type: "number", min: 1, value: s.backups_keep });
@@ -4028,6 +4110,7 @@ views.backups = () => {
     const copyKeep = h("input", { type: "number", min: 1, value: s.backup_copy_keep });
     fill(settingsBody,
       h("div", {}, boxes.map(([, box, text]) => h("label", { class: "row check-row small" }, box, h("span", {}, text)))),
+      cloudRow,
       h("div", { class: "grid mt-s" },
         h("label", {}, "Backups to keep", keep),
         h("label", {}, h("span", {}, "Also copy every backup to", infoTip("A USB drive or a folder that syncs to the cloud, so a broken disk doesn't take the backups with it. Empty: no copies.")), copyTo,
@@ -4037,6 +4120,7 @@ views.backups = () => {
       h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: () => act(() => api("/api/settings", { method: "POST", body: {
         backup_include: boxes.filter(([, box]) => box.checked).map(([key]) => key),
         backups_keep: Number(keep.value) || 10, backup_copy_to: copyTo.value.trim(), backup_copy_keep: Number(copyKeep.value) || 10,
+        ...(c && c.connected ? { backup_cloud: cloudOn.checked, backup_cloud_keep: Number(cloudKeep.value) || 10 } : {}),
       } }), "Saved").then(loadSettings) }, "Save backup settings")));
   };
   fill($("#main"),
@@ -4044,6 +4128,7 @@ views.backups = () => {
     card(["Create backup", infoTip("Each backup is a snapshot of the whole server: the world, the mods, their settings and Craft Conductor's settings for it. One is also made automatically before every update. What backups hold: Backup settings, below.")],
       h("div", { class: "row" }, label, h("button", { class: "btn primary", onclick: () => act(() => api("/api/backups/create", { method: "POST", body: { label: label.value } }), "Backing up…") }, "Back up now"))),
     card("Backups", h("div", { class: "row" }, h("p", { class: "muted small grow" }, "Stop the server before restoring."), folderBtn("backups", "Backups folder")), list),
+    cloudBox,
     isOwner() ? card(["Backup settings", infoTip("What the backups you make, and the scheduled ones, hold. Backups made before an update or a new world always hold everything a roll back needs. Restoring a backup that left something out keeps the server's own copy of it.")], settingsBody) : null,
     card(["Moving the server to a different PC", infoTip("Backups are for this computer: what's locked in them only opens here, for your account. Export puts the server in one file, and you pick what goes in.")],
       h("p", { class: "muted small" }, "Use Export to move this server to another PC."),
@@ -5680,6 +5765,175 @@ function moveSaid(move) {
   } catch (_) { /* private mode: said at each visit */ }
   return false;
 }
+// Craft Conductor settings → Folders → Cloud backups (cloud.py): one cloud for every server's backups,
+// connected here once; each server turns it on in its Backup settings. Signing in works from any device:
+// the link is the service's own page, and on another device the address the browser ends on is pasted back.
+// A thin bar filled to pct (set through CSSOM: the CSP blocks style attributes).
+function pctBar(pct, cls = "bar") {
+  const fillEl = h("div", { class: "bar-fill" });
+  fillEl.style.width = `${Math.max(0, Math.min(100, Math.round(pct)))}%`;
+  return h("div", { class: cls, "aria-hidden": "true" }, fillEl);
+}
+const CLOUD_ICONS = { drive: "drive", dropbox: "dropbox", onedrive: "onedrive", s3: "bucket" };
+function cloudCard() {
+  const box = h("div", { class: "mb" });
+  let info = null, pick = "drive", s3Form = false, then = null, error = "", timer = null, shown = false, pastedText = "";
+  const s3 = { provider: "Cloudflare", endpoint: "", region: "", bucket: "", key_id: "" };
+  const busy = () => info && ((info.download && info.download.state === "downloading") || (info.signin && info.signin.state === "waiting"));
+  const show = (r) => {
+    info = r;
+    if (info.download && info.download.state === "error") { error = `rclone wasn't downloaded: ${info.download.error}`; then = null; }
+    if (then && info.installed) { const next = then; then = null; next(); }
+    if (info.signin && info.signin.state === "failed" && !info.connected) error = info.signin.error || "The sign-in didn't work.";
+    if (info.connected) s3Form = false;
+    render();
+    clearTimeout(timer);
+    if (box.isConnected) shown = true;
+    // (asked again every 2 seconds only while it's downloading rclone or waiting for a sign-in, and the page is open)
+    if (busy() && (box.isConnected || !shown)) timer = setTimeout(load, 2000);
+  };
+  const failed = (e) => { if (!(e instanceof Unauthorized)) { error = e.message; render(); } };
+  const load = () => api("/api/hub/cloud").then(show).catch(failed);
+  const post = (path, body = {}) => { error = ""; return api(path, { method: "POST", body }).then(show).catch(failed); };
+  // rclone is downloaded (checked) the first time a cloud is connected; then what was asked goes on.
+  const withTool = (next) => {
+    error = "";
+    if (info.installed) return next();
+    then = next;
+    return post("/api/hub/cloud/download");
+  };
+  const signIn = (service) => withTool(() => post("/api/hub/cloud/signin", { service }));
+  const title = (extra) => h("div", { class: "row cloud-head" }, h("h3", { class: "grow" }, "Cloud backups",
+    infoTip("A copy of each server's backups in your cloud, so a broken or stolen computer doesn't take them with it. Connect once here, then turn it on for each server in its Backups → Backup settings. Craft Conductor uses rclone, a free program, to reach the cloud; it sees only its own folder.")), extra);
+  const helper = () => {
+    const d = info.download || {};
+    if (d.state === "downloading") {
+      const pct = d.size ? Math.round(100 * d.got / d.size) : 0;
+      return h("div", { class: "cloud-helper", role: "status" }, ccSvg("download", "cc-inline-icon"),
+        h("div", { class: "grow" }, h("div", {}, t("Downloading rclone… {pct}%").replace("{pct}", pct)), pctBar(pct, "bar mt-s")));
+    }
+    return info.installed ? null : h("div", { class: "cloud-helper" }, ccSvg("download", "cc-inline-icon"),
+      h("span", {}, "First use downloads a small free helper program (rclone, about 30 MB)."));
+  };
+  const errorLine = () => error ? h("p", { class: "small bad-text", role: "alert" }, error) : null;
+  const svcIcon = (service) => ccSvg(CLOUD_ICONS[service] || "cloud", "cc-inline-icon");
+  const notConnected = () => [
+    title(null),
+    h("p", { class: "muted small" }, "Connect once, then turn on per server in Backup settings."),
+    h("div", { class: "cloud-services", role: "group", "aria-label": t("Cloud") }, Object.entries(info.services).map(([key, label]) =>
+      h("button", { type: "button", class: "cloud-service", "aria-pressed": String(pick === key),
+        onclick: () => { pick = key; error = ""; render(); } }, svcIcon(key), label))),
+    helper(), errorLine(),
+    h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn primary", disabled: !info.available || busy(),
+      onclick: () => { if (pick === "s3") { s3Form = true; error = ""; render(); } else signIn(pick); } }, "Connect")),
+    info.available ? null : h("p", { class: "small bad-text" }, "Cloud backups aren't available on this computer's system."),
+    h("p", { class: "muted small" }, "iCloud Drive: use its synced folder in each server's Backup settings instead."),
+  ];
+  const signingIn = () => {
+    const sg = info.signin;
+    const pasted = h("input", { type: "url", class: "mono", placeholder: "http://127.0.0.1:53682/?code=…", "aria-label": t("The address the browser ended on"),
+      autocomplete: "off", spellcheck: "false", value: pastedText, "data-fkey": "cloud-pasted" });
+    pasted.addEventListener("input", () => { pastedText = pasted.value; });
+    const finish = () => post("/api/hub/cloud/signin/finish", { url: pasted.value.trim() });
+    pasted.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(); });
+    const name = info.services[sg.service] || sg.service;
+    return [
+      title(h("span", { class: "cloud-chip" }, svcIcon(sg.service), name)),
+      h("ol", { class: "cloud-steps" },
+        h("li", {}, h("span", { class: "cloud-step" }, "1"), h("div", { class: "grow row" },
+          sg.link ? h("a", { class: "btn primary", href: sg.link, target: "_blank", rel: "noopener noreferrer" }, t("Sign in to {service}").replace("{service}", name), ccSvg("ext", "cc-inline-icon cloud-ext"))
+            : h("button", { type: "button", class: "btn primary", disabled: true }, "Getting the link…"),
+          h("span", { class: "muted small" }, "Opens in a new tab"))),
+        h("li", {}, h("span", { class: "cloud-step" }, "2"), h("div", { class: "grow" },
+          h("p", { class: "small" }, "On this computer it finishes by itself. On a phone or another device, your browser ends on a page that won't load: copy its address and paste it here."),
+          h("div", { class: "row cloud-paste" }, pasted, h("button", { type: "button", class: "btn", onclick: finish }, "Finish"))))),
+      sg.error ? h("p", { class: "small bad-text", role: "alert" }, sg.error) : errorLine(),
+      h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
+        h("button", { type: "button", class: "btn ghost small", onclick: () => post("/api/hub/cloud/signin/cancel") }, "Cancel")),
+    ];
+  };
+  const s3Fields = () => {
+    const provider = h("select", { "aria-label": t("Storage type") }, Object.entries(info.providers).map(([key, label]) =>
+      h("option", { value: key, selected: key === s3.provider }, label)));
+    const field = (key, attrs = {}) => { const el = h("input", { value: s3[key], autocomplete: "off", spellcheck: "false", "data-fkey": `cloud-${key}`, ...attrs });
+      el.addEventListener("input", () => { s3[key] = el.value; }); return el; };
+    provider.addEventListener("change", () => { s3.provider = provider.value; });
+    const secret = h("input", { type: "password", autocomplete: "new-password", "aria-label": t("Secret key") });
+    const endpoint = field("endpoint", { type: "url", class: "mono", placeholder: "https://…" });
+    const connect = () => withTool(() => post("/api/hub/cloud/s3", { ...s3, provider: provider.value, secret: secret.value }));
+    return [
+      title(h("button", { type: "button", class: "link-btn small", onclick: () => { s3Form = false; error = ""; render(); } }, "Change service")),
+      h("div", { class: "grid cloud-s3" },
+        h("label", {}, "Storage type", provider),
+        h("label", {}, "Region (optional)", field("region", { placeholder: "auto" })),
+        h("label", { class: "cloud-wide" }, "Endpoint", endpoint),
+        h("label", { class: "cloud-wide" }, "Bucket", field("bucket", { class: "mono" })),
+        h("label", {}, "Access key ID", field("key_id", { class: "mono" })),
+        h("label", {}, "Secret key", pwField(secret))),
+      helper(), errorLine(),
+      h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn primary", disabled: busy(), onclick: connect }, "Connect"),
+        h("button", { type: "button", class: "btn ghost", onclick: () => { s3Form = false; error = ""; render(); } }, "Cancel")),
+    ];
+  };
+  const disconnect = async () => {
+    if (await ask(t("Disconnect {cloud}? Copies already in the cloud stay there; new backups stay on this computer only.").replace("{cloud}", info.label), { ok: "Disconnect", danger: true }))
+      post("/api/hub/cloud/disconnect");
+  };
+  const servers = () => info.servers === 1 ? t("1 server") : t("{n} servers").replace("{n}", info.servers);
+  const connected = () => {
+    const sp = info.space || {};
+    const used = sp.used !== undefined ? sp.used : sp.total !== undefined && sp.free !== undefined ? sp.total - sp.free : null;
+    const total = sp.total || (used !== null && sp.free !== undefined ? used + sp.free : 0);
+    return [
+      title(h("span", { class: "pill running" }, "Connected")),
+      h("div", { class: "cloud-box" },
+        h("div", { class: "row" }, h("strong", { class: "grow cloud-name" }, svcIcon(info.service), info.label,
+          info.bucket ? h("code", {}, info.bucket) : null), h("span", { class: "muted small" }, servers())),
+        h("div", { class: "grid cloud-meta" },
+          h("div", {}, h("div", { class: "muted small" }, "Folder"), h("code", {}, info.folder)),
+          used !== null && total ? h("div", {}, h("div", { class: "muted small" }, "Space"),
+            h("div", {}, sp.free !== undefined ? t("{used} used · {free} free").replace("{used}", fmtBytes(used)).replace("{free}", fmtBytes(sp.free))
+              : t("{used} used").replace("{used}", fmtBytes(used)))) : null),
+        used !== null && total ? pctBar(100 * used / total) : null,
+        h("p", { class: "muted small" }, info.names.length ? t("Copying from:") + " " + info.names.join(", ")
+          : t("No server copies its backups here yet: turn it on in each server's Backups → Backup settings."))),
+      errorLine(),
+      h("div", { class: "row mt-s" },
+        h("button", { type: "button", class: "btn", onclick: () => api("/api/hub/cloud/test", { method: "POST", body: {} })
+          .then((r) => { error = ""; toast(t("{cloud} answered.").replace("{cloud}", r.label)); show(r); }).catch(failed) }, "Test"),
+        h("button", { type: "button", class: "btn danger", onclick: disconnect }, "Disconnect"),
+        h("span", { class: "muted small" }, "Copies already in the cloud stay there.")),
+    ];
+  };
+  const paused = () => {
+    const s3Cloud = info.service === "s3";
+    return [
+      title(h("span", { class: "pill starting" }, "Paused")),
+      h("div", { class: "notice warn" },
+        h("strong", {}, ccSvg("warn", "cc-inline-icon"), s3Cloud ? t("{cloud}: the keys stopped working").replace("{cloud}", info.label)
+          : t("{cloud} sign-in expired").replace("{cloud}", info.label)),
+        h("p", { class: "small" }, s3Cloud ? "Backups on this computer keep running. Enter the keys again to resume cloud copies."
+          : "Backups on this computer keep running. Sign in again to resume cloud copies.")),
+      h("p", { class: "muted small" }, t("Folder:") + " ", h("code", {}, info.folder), ` · ${servers()}`),
+      helper(), errorLine(),
+      h("div", { class: "row mt-s" },
+        s3Cloud ? h("button", { type: "button", class: "btn primary", onclick: () => { s3Form = true; s3.bucket = info.bucket; error = ""; render(); } }, "Change keys")
+          : h("button", { type: "button", class: "btn primary", disabled: busy(), onclick: () => signIn(info.service) }, "Sign in again"),
+        h("button", { type: "button", class: "btn ghost", onclick: disconnect }, "Disconnect")),
+    ];
+  };
+  // (rebuilt only when what it shows changed: the poll every 2 seconds keeps what's being typed, and the focus)
+  const render = () => {
+    if (!info) return;
+    const waiting = info.signin && info.signin.state === "waiting";
+    if (!waiting) pastedText = "";
+    refill(box, JSON.stringify([info, pick, s3Form, error]), h("div", { class: "card cloud-card" }, waiting ? signingIn() : s3Form ? s3Fields()
+      : info.connected ? (info.problem ? paused() : connected()) : notConnected()));
+  };
+  load();
+  return box;
+}
+
 // Import a server…: the exports in the exports folder, each with Import; Another file… for one from elsewhere.
 async function openExportsList({ pick, take }) {
   const r = await api("/api/hub/exports").catch((e) => { if (!(e instanceof Unauthorized)) toast(e.message, true); return null; });
@@ -7076,6 +7330,8 @@ const HELP = [
       "(in the server's ", h("code", {}, ".craft-conductor/logs"), " folder), and Minecraft's own log is in the server's ", h("code", {}, "logs/latest.log"), "."),
     screenshot("dashboard-problem", "A server that didn't start: what went wrong in plain words, with the fix Craft Conductor can make."),
     h("p", {}, "Every update makes a backup first and rolls back by itself if the new version doesn't start. Backups are on the ", h("strong", {}, "Backups"), " tab."),
+    h("p", {}, "To keep a copy of the backups in Google Drive, Dropbox, OneDrive or S3-style storage, connect it once in ",
+      h("strong", {}, "Craft Conductor settings → Folders → Cloud backups"), ", then tick ", h("strong", {}, "Also copy to"), " in each server's Backup settings. Signing in works from a phone too."),
     screenshot("backups", "Backups: each one checked, with what changed since the one before.")]],
   ["headless", "Running Craft Conductor on another computer", () => [
     h("p", {}, "Craft Conductor can run on a spare Linux computer or a Raspberry Pi (64-bit) with no screen, and you manage it from here in the browser. " +
@@ -9441,6 +9697,8 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
   return el;
 }
 
+// The section Craft Conductor settings opens on, once (a link elsewhere sets it: "→ Folders").
+let preferencesSection = "";
 views["craft-conductor"] = () => {
   if (!isOwner()) {
     const sections = [
@@ -9614,15 +9872,17 @@ views["craft-conductor"] = () => {
         h("button", { class: "btn", onclick: openPeople }, "People…")) : null],
     ["Connections", "Remote access, phones, and integrations.", network, phone, sharing, cf, dc,
       owner && hubInfo && !hubInfo.single ? conflictsCard() : null],
-    ...(owner ? [["Folders", "Storage locations and watched folders.", locationsCard(), handFoldersCard()]] : []),
+    ...(owner ? [["Folders", "Storage locations and watched folders.", locationsCard(), cloudCard(), handFoldersCard()]] : []),
     ["About & updates", "Version, updates, and licenses.", about, firewallCard, uninstallCard],
     ...(owner && hubInfo && !hubInfo.single ? [["Advanced", "Optional safety rule overrides.", risksCard()]] : []),
   ];
+  const first = Math.max(0, sections.findIndex(([title]) => title === preferencesSection));
+  preferencesSection = "";
   const panels = sections.map(([title, description, ...cards], i) => h("section", {
-    id: `preferences-${i}`, class: "preferences-panel" + (i ? " hidden" : ""), "aria-labelledby": `preferences-button-${i}`,
+    id: `preferences-${i}`, class: "preferences-panel" + (i !== first ? " hidden" : ""), "aria-labelledby": `preferences-button-${i}`,
   }, h("h3", {}, title), h("p", { class: "muted" }, description), ...cards.filter(Boolean)));
   const buttons = sections.map(([title], i) => h("button", { type: "button", id: `preferences-button-${i}`,
-    class: "btn preferences-button", "aria-controls": `preferences-${i}`, "aria-pressed": String(i === 0), onclick: () => {
+    class: "btn preferences-button", "aria-controls": `preferences-${i}`, "aria-pressed": String(i === first), onclick: () => {
       panels.forEach((panel, n) => panel.classList.toggle("hidden", n !== i));
       buttons.forEach((button, n) => button.setAttribute("aria-pressed", String(n === i)));
     } }, title, title === "About & updates" ? updateDot() : null));

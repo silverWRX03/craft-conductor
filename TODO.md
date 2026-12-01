@@ -17,21 +17,12 @@ hardware are tracked in `testing/` (`python tools/real_world_tests.py summary`),
 The numbers are names that pull requests and issues refer to ("roadmap 47"); the order below is
 the priority.
 
-### Next, in order
+### Next, in order (decided 2026-11-30)
 
-1. **Fix the bugs found testing 0.30.7:** #354–#361, and #332 (notifications set up in two places);
-   #306 (the friend renames a server) goes with #355. Then release 0.31.0 with them and what's
-   already on main (below).
-2. **45** Easier server scheduling (the Schedule page: merged).
-3. **Before the public launch:** **43** first server reworked (the guide: in review),
-   and a light pass of **42** (readability).
-
-### After that
-
-- **40** Backups to Google Drive, Dropbox, OneDrive and iCloud Drive (see its plan: much of it
-  works already).
-- **33** Contextual help drawer.
-- **44** Modded server helper (after 43).
+1. **40** Backups to Google Drive, Dropbox, OneDrive and S3-style storage (in progress).
+2. **33** Contextual help drawer.
+3. **42** Readability pass (before the public launch).
+4. Release **0.31.0** with all of it and what's already on main (below).
 
 ### Parked
 
@@ -45,9 +36,11 @@ Dropped (2026-11-29): 12 (players' bases and web map pins on the map), 19 (Veloc
 networks), 21 (servers on hosting sites), 24 (one dashboard for several computers), 30 (native
 Bedrock servers: Geyser already lets Bedrock players join), 51 (recent servers in the left panel:
 it made the panel busier), a store phone app (the installable web app does the job), and 49's
-dinosaur game; 55 (Report a bug and GitHub links in the left panel: Help has them, 2026-11-30).
+dinosaur game; 55 (Report a bug and GitHub links in the left panel: Help has them, 2026-11-30);
+44 (a modded server helper: New server's guide and the one mod list cover it, 2026-11-30).
 
-Done since the last tidy: 39 (choose where files are kept), 48 (hand downloads found in
+Done since the last tidy: the bugs found testing 0.30.7 (#354–#361, #332, #306), 45 (the
+Schedule page, #370), 43 (the first-time guide and the one mod list, #371 and #372); 39 (choose where files are kept), 48 (hand downloads found in
 Downloads, 0.29.0), 52 (the website), 56 (#254, 0.30.6). On main for 0.31.0 (merged 2026-11-29):
 37 webhook help link and 50 server icon (#336); 49 setup steps, 53 make a modpack and 54 no load
 check for a pack's own mods (#337); 47 players' ping (#338, with #341 and #342); 38 clean
@@ -116,21 +109,6 @@ before choosing an implementation. "To decide" marks details not settled yet: as
 **42. Readability and basic-operation review.**
 - Go through the app's text and the websites (the invite page, the wiki, the website): plain
   words, short sentences, names that match the buttons, and that each page's main task works.
-
-**43. First server, reworked** (reworks the guided first server, 0.15).
-- Decided (2026-11-30): no separate wizard. The first time, New server shows its normal sections
-  one at a time (Next, Back, Edit; Show all options turns it off), then the new server's Friends
-  page has two hints (how friends outside get in, the invite links). It replaces the guided setup's
-  checklist. First part: one mod list (Server / Players / Both), so setup has no friends' mods step.
-
-**44. Modded server helper.**
-- After the first server: a helper for building a server with mods. To decide: what it walks
-  through (picking a loader, a modpack or single mods, dependencies, players' mods) and how it
-  differs from today's New server.
-
-**45. Easier server scheduling.**
-- Scheduled restarts and backups (Settings → Schedule) should be easier and more intuitive to set
-  up. To decide: what's confusing today (watch someone set one up first).
 
 **46. Research: wake on request.** Parked.
 - Can a stopped server start when a player tries to join (a small listener on the server's port
