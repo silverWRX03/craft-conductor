@@ -315,11 +315,14 @@ class SignIn:
             except ValueError:
                 ok = False
             if ok and self.proc.returncode == 0:
-                self.token, self.state = token, "done"
+                self.token = token  # (still "waiting" while on_done keeps it: the page asks until it's connected)
             else:
                 self.state, self.error = "failed", why(last) if last else "the sign-in didn't finish"
         if self._on_done is not None:
             self._on_done(self)
+        if self.state == "waiting":
+            self.state = "done"
+        self.token = ""
 
     def _find_link(self) -> None:
         """The service's sign-in page: where rclone's own page sends (only one of the service's)."""
@@ -405,6 +408,7 @@ class Cloud:
         self.downloading: dict = {"state": "idle"}
         self.signin: SignIn | None = None
         self.problem = ""            # the sign-in expired, or the keys stopped working
+        self.space: dict = {}        # what the last Test said: total, used, free (bytes)
         self.status: dict[tuple[str, str], dict] = {}   # (server folder, backup name) -> how its copy is going
         self._folders: dict[str, str] = {}               # server folder -> its folder in the cloud
         self._lists: dict[str, tuple[float, list]] = {}  # server folder -> (when, its cloud backups)
@@ -432,7 +436,7 @@ class Cloud:
         found = installed(self.tools())
         return {"connected": bool(c), "service": c.get("service", ""), "label": self.label() if c else "",
                 "account": c.get("account", ""), "bucket": c.get("bucket", ""), "folder": FOLDER,
-                "since": c.get("since"), "problem": self.problem,
+                "since": c.get("since"), "problem": self.problem, "space": dict(self.space) if c else {},
                 "installed": bool(found), "version": VERSION, "available": asset_name() is not None,
                 "download": dict(self.downloading),
                 "signin": {"service": s.service, "state": s.state, "link": s.link, "error": s.error} if s else None,
@@ -454,6 +458,7 @@ class Cloud:
         private.write_text(self.dir / CONF, conf_text(section))
         private.write_text(self.dir / CONNECTION, json.dumps({**connection, "since": int(time.time())}) + "\n")
         self.problem = ""
+        self.space = {}
         self._folders.clear()
         self._lists.clear()
 
@@ -491,7 +496,7 @@ class Cloud:
         return self.info()
 
     def _signed_in(self, s: SignIn) -> None:
-        if s.state != "done" or s is not self.signin:
+        if s.state != "waiting" or not s.token or s is not self.signin:
             return
         try:
             section = {"type": s.service, "token": s.token}
@@ -561,6 +566,7 @@ class Cloud:
         for name in (CONF, CONNECTION):
             (self.dir / name).unlink(missing_ok=True)
         self.problem = ""
+        self.space = {}
         self._folders.clear()
         self._lists.clear()
         log.info("the cloud for backups was disconnected")
@@ -580,6 +586,7 @@ class Cloud:
             self._failed(str(e))
             raise
         self.problem = ""
+        self.space = space
         return space
 
     def _failed(self, error: str) -> None:

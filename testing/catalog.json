@@ -9838,5 +9838,35 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1131,
+    "section": "Feature: Cloud backups (roadmap 40)",
+    "step": "Craft Conductor settings → Folders → Cloud backups: pick Google Drive and Connect (rclone downloads the first time). Press Sign in to Google Drive on a PHONE (not this computer): sign in, copy the address the phone's browser ends on (http://127.0.0.1:53682/?...), paste it and press Finish: the card says Connected. In Google Drive, only a 'Craft Conductor backups' folder appears.",
+    "type": "Core",
+    "tags": [
+      "backups"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1132,
+    "section": "Feature: Cloud backups (roadmap 40)",
+    "step": "On a server's Backups page, tick Also copy to Google Drive (Copies to keep there: 2) and Save. Back up now three times: the Cloud column shows Uploading then In Google Drive; In Google Drive lists two copies (the oldest was deleted there). Delete one backup from the backups folder by hand, press Download on its Cloud only row: it comes back in the list and Restore… works.",
+    "type": "Core",
+    "tags": [
+      "backups"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1133,
+    "section": "Feature: Cloud backups (roadmap 40)",
+    "step": "S3-style storage: connect a Cloudflare R2 or Backblaze B2 bucket with a wrong secret key (Not connected: says why, nothing kept), then the right one (Connected). In Google Drive's account settings, remove Craft Conductor's access, then Back up now: the copy says Not copied, the bell says the sign-in stopped working, Folders shows Paused; Sign in again, then Try again copies it.",
+    "type": "Extra",
+    "tags": [
+      "backups"
+    ],
+    "source": "added-in-git"
   }
 ]

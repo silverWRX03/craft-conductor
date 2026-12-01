@@ -2104,8 +2104,9 @@ class HubApi:
     # ------------------------------------------------ cloud backups (cloud.py)
     def cloud_info(self, q, b) -> dict:
         """The connected cloud, and which servers copy their backups there."""
-        using = [sid for sid, d in self.hub.daemons.items() if d.m.config.backups.cloud]
-        return {**self.hub.cloud.info(), "servers": len(using)}
+        using = {sid for sid, d in self.hub.daemons.items() if d.m.config.backups.cloud}
+        names = [s["name"] for s in self.hub.summary() if s["id"] in using] if using else []
+        return {**self.hub.cloud.info(), "servers": len(using), "names": names}
 
     def cloud_download(self, q, b) -> dict:
         """Download rclone, checked: only when the owner connects a cloud."""
