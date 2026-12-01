@@ -1,0 +1,441 @@
+"""Backups in the cloud (roadmap 40, cloud.py): rclone downloaded and checked, connecting (a browser
+sign-in, or S3-style keys), each backup copied in the background, the newest few kept there, and a
+backup downloaded back. rclone itself is a fake here (FakeRclone): a cloud in a dict."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import json
+import re
+import threading
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from craft_conductor import backup, cloud
+from craft_conductor.cloud import CloudError
+
+from test_web import wait_for
+
+
+# ------------------------------------------------------------------ a fake rclone
+class FakeProc:
+    def __init__(self, lines, code=0, on_wait=None):
+        self.stdout = io.StringIO("".join(line + "\n" for line in lines))
+        self.code, self.returncode, self.on_wait, self.killed = code, None, on_wait, False
+
+    def wait(self):
+        if self.on_wait:
+            self.on_wait()
+        self.returncode = self.code
+        return self.code
+
+    def kill(self):
+        self.killed = True
+
+
+class FakeRclone:
+    """rclone's commands Craft Conductor uses, on a cloud kept in ``files`` (path -> bytes)."""
+
+    def __init__(self):
+        self.files: dict[str, bytes] = {}
+        self.calls: list[list[str]] = []
+        self.envs: list[dict] = []
+        self.fail: dict[str, str] = {}     # command -> its error
+        self.token = {"access_token": "test-access", "token_type": "Bearer", "refresh_token": "test-refresh"}
+
+    @staticmethod
+    def _path(arg: str) -> str:
+        return arg.split(":", 1)[1] if arg.startswith(cloud.REMOTE + ":") else arg
+
+    def _args(self, argv):
+        assert argv[1] == "--config" and argv[3] == "--ask-password=false"
+        self.calls.append(argv[4:])
+        return argv[2], argv[4:]
+
+    def run(self, argv, capture_output=True, input=None, timeout=None, env=None, **kw):
+        assert capture_output and timeout
+        self.envs.append(env)
+        conf, args = self._args(argv)
+        cmd = args[0]
+        if cmd in self.fail:
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=f"2026/11/30 10:00:00 ERROR : {self.fail[cmd]}\n".encode())
+        out = b""
+        if cmd == "lsjson":
+            folder = self._path(args[-1]).rstrip("/") + "/"
+            names = [p for p in self.files if p.startswith(folder) and "/" not in p[len(folder):]]
+            if not names and "--dirs-only" not in args:
+                return SimpleNamespace(returncode=3, stdout=b"", stderr=b"ERROR : directory not found\n")
+            out = json.dumps([{"Name": p[len(folder):], "Size": len(self.files[p]), "ModTime": "2026-11-30T10:00:00Z"}
+                              for p in sorted(names)]).encode()
+        elif cmd == "cat":
+            p = self._path(args[1])
+            if p not in self.files:
+                return SimpleNamespace(returncode=3, stdout=b"", stderr=b"ERROR : error listing: directory not found\n")
+            out = self.files[p]
+        elif cmd == "rcat":
+            self.files[self._path(args[1])] = input
+        elif cmd == "deletefile":
+            del self.files[self._path(args[1])]
+        elif cmd == "mkdir":
+            pass
+        elif cmd == "about":
+            out = json.dumps({"total": 100, "used": 40, "free": 60}).encode()
+        else:
+            raise AssertionError(f"rclone {cmd} wasn't expected")
+        return SimpleNamespace(returncode=0, stdout=out, stderr=b"")
+
+    def popen(self, argv, **kw):
+        assert "shell" not in kw and kw["stdin"] is not None
+        self.envs.append(kw["env"])
+        conf, args = self._args(argv)
+        cmd = args[0]
+        if cmd == "authorize":
+            return FakeProc(["NOTICE: If your browser doesn't open automatically go to the following link: "
+                             "http://127.0.0.1:53682/auth?state=abcDEF123",
+                             "NOTICE: Log in and authorize rclone for access", "Paste the following into your remote machine --->",
+                             json.dumps(self.token), "<---End paste"])
+        if cmd == "copyto":
+            if cmd in self.fail:
+                return FakeProc([json.dumps({"level": "error", "msg": self.fail[cmd]})], code=1)
+            src, dest = args[1], args[2]
+            stats = [json.dumps({"level": "notice", "msg": "stats", "stats": {"bytes": 50, "totalBytes": 100}})]
+
+            def copy():
+                if src.startswith(cloud.REMOTE + ":"):
+                    Path(dest).write_bytes(self.files[self._path(src)])
+                else:
+                    self.files[self._path(dest)] = Path(src).read_bytes()
+            return FakeProc(stats, on_wait=copy)
+        raise AssertionError(f"rclone {cmd} wasn't expected")
+
+
+def tools_with_rclone(folder: Path) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    exe = cloud.program_path(folder)
+    exe.write_bytes(b"pretend rclone")
+    (folder / cloud.STATE).write_text(json.dumps({"version": cloud.VERSION, "sha256": hashlib.sha256(b"pretend rclone").hexdigest()}))
+    return folder
+
+
+def make_cloud(tmp_path, fake=None, http=None, notes=None):
+    fake = fake or FakeRclone()
+    tools = tools_with_rclone(tmp_path / "tools")
+    notes = notes if notes is not None else []
+    c = cloud.Cloud(tmp_path / "state", lambda: tools, http, notify=notes.append, run=fake.run, popen=fake.popen)
+    return c, fake
+
+
+def connect_s3(c):
+    return c.connect_s3("Other", "https://s3.example.test", "", "my-bucket", "TESTKEYID", "test-secret-value")
+
+
+def a_backup(folder: Path, name="20261130-100000-test.tar.gz", data=b"backup bytes") -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / name
+    p.write_bytes(data)
+    return p
+
+
+# ------------------------------------------------------------------ the program
+def test_rclone_is_pinned_for_each_computer():
+    assert cloud.asset_name("Windows", "AMD64") == f"rclone-{cloud.VERSION}-windows-amd64.zip"
+    assert cloud.asset_name("Linux", "aarch64") == f"rclone-{cloud.VERSION}-linux-arm64.zip"
+    assert cloud.asset_name("Linux", "armv7l") == f"rclone-{cloud.VERSION}-linux-arm-v7.zip"
+    assert cloud.asset_name("Darwin", "arm64") == f"rclone-{cloud.VERSION}-osx-arm64.zip"
+    assert cloud.asset_name("Linux", "mips") is None
+    for name, (sha, size) in cloud.ZIPS.items():
+        assert name.startswith(f"rclone-{cloud.VERSION}-") and re.fullmatch(r"[0-9a-f]{64}", sha) and 20 << 20 < size < 60 << 20
+
+
+class ZipHttp:
+    def __init__(self, content: bytes):
+        self.content, self.urls = content, []
+
+    def download(self, url, dest, sha256=None, max_bytes=None, progress=None):
+        self.urls.append(url)
+        dest.write_bytes(self.content)
+        if hashlib.sha256(self.content).hexdigest() != sha256 or len(self.content) > max_bytes:
+            dest.unlink()
+            raise ValueError("checksum mismatch")
+        return dest
+
+
+def zipped(name: str, inner: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for path, data in inner.items():
+            z.writestr(name.removesuffix(".zip") + "/" + path, data)
+    return buf.getvalue()
+
+
+def test_the_download_is_checked_and_only_the_program_is_kept(tmp_path, monkeypatch):
+    name = f"rclone-{cloud.VERSION}-test-amd64.zip"
+    exe = cloud.program_path(tmp_path).name
+    good = zipped(name, {exe: b"the real rclone", "README.txt": b"readme", "../evil": b"x"})
+    monkeypatch.setitem(cloud.ZIPS, name, (hashlib.sha256(good).hexdigest(), len(good)))
+    tools = tmp_path / "tools"
+    with pytest.raises(ValueError):   # (changed on the way)
+        cloud.download(ZipHttp(good + b"!"), tools, name=name)
+    assert not cloud.installed(tools) and not list(tools.iterdir())
+    empty = zipped(name, {"README.txt": b"readme"})
+    monkeypatch.setitem(cloud.ZIPS, name, (hashlib.sha256(empty).hexdigest(), len(empty)))
+    with pytest.raises(CloudError, match="didn't hold the program"):
+        cloud.download(ZipHttp(empty), tools, name=name)
+    assert not list(tools.iterdir())
+
+    monkeypatch.setitem(cloud.ZIPS, name, (hashlib.sha256(good).hexdigest(), len(good)))
+    http = ZipHttp(good)
+    path = cloud.download(http, tools, name=name)
+    assert http.urls == [f"https://github.com/rclone/rclone/releases/download/{cloud.VERSION}/{name}"]
+    assert path.read_bytes() == b"the real rclone" and sorted(p.name for p in tools.iterdir()) == sorted([exe, cloud.STATE])
+    assert cloud.verify(tools) == str(path)
+    path.write_bytes(b"changed afterwards")
+    with pytest.raises(CloudError, match="changed since"):
+        cloud.verify(tools)
+    # An older version downloaded before: downloaded again.
+    (tools / cloud.STATE).write_text(json.dumps({"version": "v1.60.0", "sha256": "0" * 64}))
+    assert cloud.installed(tools) == {}
+
+
+def test_rclone_runs_without_secrets_or_its_own_settings_from_the_environment(monkeypatch):
+    monkeypatch.setenv("RCLONE_CONFIG", "/somewhere/else.conf")
+    monkeypatch.setenv("RCLONE_CONFIG_CC_TYPE", "local")
+    monkeypatch.setenv("CRAFT_CONDUCTOR_CURSEFORGE_API_KEY", "test-not-a-key")
+    env = cloud.child_env()
+    assert not [k for k in env if k.upper().startswith("RCLONE")] and "CRAFT_CONDUCTOR_CURSEFORGE_API_KEY" not in env
+
+
+def test_a_setting_cant_add_another():
+    assert cloud.conf_text({"type": "s3", "region": "eu"}) == "[cc]\ntype = s3\nregion = eu\n"
+    with pytest.raises(CloudError):
+        cloud.conf_text({"type": "s3", "region": "eu\n[other]\ntype = local"})
+
+
+def test_rclone_errors_are_said_in_a_line():
+    assert cloud.why("2026/11/30 10:00:00 NOTICE: starting\n2026/11/30 10:00:01 ERROR : Failed to copy: quota exceeded\n") \
+        == "Failed to copy: quota exceeded"
+    assert cloud.why(json.dumps({"level": "error", "msg": "couldn't connect"})) == "couldn't connect"
+    assert cloud.why("") == "rclone stopped with an error"
+    assert cloud.expired("oauth2: cannot fetch token: 400 Bad Request Response: invalid_grant")
+    assert cloud.expired("InvalidAccessKeyId: The key doesn't exist") and not cloud.expired("quota exceeded")
+
+
+# ------------------------------------------------------------------ connecting
+def test_s3_keys_are_tried_then_kept_in_a_file_of_this_accounts_own(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    for bad, words in ((("Other", "", "", "my-bucket", "k", "s"), "endpoint"),
+                       (("Other", "http://plain.example.test", "", "my-bucket", "k", "s"), "https://"),
+                       (("Other", "https://s3.example.test", "", "My Bucket", "k", "s"), "bucket name"),
+                       (("Other", "https://s3.example.test", "", "my-bucket", "", "s"), "access key"),
+                       (("Nope", "https://s3.example.test", "", "my-bucket", "k", "s"), "which storage")):
+        with pytest.raises(CloudError, match=words):
+            c.connect_s3(*bad)
+    fake.fail["lsjson"] = "SignatureDoesNotMatch: wrong secret"
+    with pytest.raises(CloudError, match="SignatureDoesNotMatch"):
+        connect_s3(c)
+    assert not c.connected() and not (c.dir / "trial.conf").exists()
+    del fake.fail["lsjson"]
+    info = connect_s3(c)
+    assert info["connected"] and info["label"] == "Backblaze B2 or another" and info["bucket"] == "my-bucket"
+    conf = (c.dir / cloud.CONF).read_text()
+    assert "secret_access_key = test-secret-value" in conf and "endpoint = https://s3.example.test" in conf
+    # The secret is in the file, never on a command line, nor in what the page gets.
+    assert not any("test-secret-value" in " ".join(call) for call in fake.calls)
+    assert "test-secret-value" not in json.dumps(c.info()) and "test-secret-value" not in (c.dir / cloud.CONNECTION).read_text()
+    # A wrong key tried later doesn't replace the working one.
+    fake.fail["lsjson"] = "AccessDenied"
+    with pytest.raises(CloudError):
+        c.connect_s3("AWS", "", "us-east-1", "other-bucket", "k2", "s2")
+    assert c.connection()["bucket"] == "my-bucket"
+
+
+def test_a_browser_sign_in_keeps_the_token_and_asks_drive_for_its_own_files_only(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    c.start_signin("drive")
+    wait_for(lambda: c.signin.state == "done" and c.connected())
+    authorize = next(call for call in fake.calls if call[0] == "authorize")
+    assert authorize[1] == "drive" and json.loads(__import__("base64").b64decode(authorize[2])) == {"scope": "drive.file"}
+    conf = (c.dir / cloud.CONF).read_text()
+    assert "type = drive" in conf and "scope = drive.file" in conf and '"refresh_token": "test-refresh"' in conf
+    info = c.info()
+    assert info["label"] == "Google Drive" and info["signin"]["url"] == "http://127.0.0.1:53682/auth?state=abcDEF123"
+    assert "test-refresh" not in json.dumps(info) and c.signin.token == ""
+    with pytest.raises(CloudError):
+        c.start_signin("s3")
+
+
+def test_onedrive_is_told_which_drive(tmp_path):
+    class Graph:
+        def get_json(self, url, headers=None, cache=True):
+            assert url == "https://graph.microsoft.com/v1.0/me/drive" and headers == {"Authorization": "Bearer test-access"}
+            assert cache is False
+            return {"id": "b!abc123", "driveType": "personal"}
+    c, fake = make_cloud(tmp_path, http=Graph())
+    c.start_signin("onedrive")
+    wait_for(lambda: c.signin.state == "done")
+    wait_for(c.connected)
+    conf = (c.dir / cloud.CONF).read_text()
+    assert "drive_id = b!abc123" in conf and "drive_type = personal" in conf
+
+
+def test_a_sign_in_that_doesnt_finish_isnt_kept(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    fake.token = {"error": "access_denied"}
+    c.start_signin("dropbox")
+    wait_for(lambda: c.signin.state == "failed")
+    assert not c.connected() and c.info()["signin"]["error"]
+
+
+def test_disconnect_forgets_the_cloud_here(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    c.disconnect()
+    assert not c.connected() and not (c.dir / cloud.CONF).exists()
+
+
+# ------------------------------------------------------------------ copies
+def test_each_backup_is_copied_in_its_servers_folder_keeping_the_newest(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "servers" / "Survival"
+    root.mkdir(parents=True)
+    names = [f"20261130-10000{i}-test.tar.gz" for i in range(4)]
+    for name in names:
+        c.upload(root, a_backup(root / "backups", name), keep=2)
+    base = "my-bucket/Craft Conductor backups/Survival/"
+    assert sorted(p for p in fake.files if p.startswith(base) and p.endswith(".tar.gz")) == [base + n for n in names[2:]]
+    assert fake.files[base + cloud.OWNER].decode() == backup.copy_owner(root)
+    assert c.statuses(root)[names[-1]]["state"] == "done"
+    assert [b["name"] for b in c.backups(root, fresh=True)] == names[:1:-1]   # (newest first)
+
+
+def test_another_server_of_the_same_name_gets_its_own_folder(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    fake.files["my-bucket/Craft Conductor backups/Survival/" + cloud.OWNER] = b"another computer's server"
+    root = tmp_path / "elsewhere" / "Survival"
+    root.mkdir(parents=True)
+    c.upload(root, a_backup(root / "backups"), keep=5)
+    assert "my-bucket/Craft Conductor backups/Survival-2/20261130-100000-test.tar.gz" in fake.files
+
+
+def test_a_copy_that_fails_says_why_and_an_expired_sign_in_tells_the_owner(tmp_path):
+    notes = []
+    c, fake = make_cloud(tmp_path, notes=notes)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    fake.fail["copyto"] = "quota exceeded"
+    c.upload(root, a_backup(root / "backups"), keep=5)
+    assert c.statuses(root)["20261130-100000-test.tar.gz"] == {"state": "failed", "error": "quota exceeded"}
+    assert not c.problem and not notes
+    fake.fail["copyto"] = "oauth2: cannot fetch token: invalid_grant"
+    c.upload(root, a_backup(root / "backups"), keep=5)
+    assert "Sign in again" in c.problem and notes == [c.problem]
+    c.upload(root, a_backup(root / "backups"), keep=5)
+    assert len(notes) == 1   # (said once)
+
+
+def test_new_backups_are_queued_only_for_servers_that_copy_to_the_cloud(tmp_path, monkeypatch):
+    queued = []
+    monkeypatch.setattr(backup, "to_cloud", lambda root, archive, keep: queued.append((root, archive.name, keep)))
+    archive = a_backup(tmp_path / "b")
+    off = SimpleNamespace(copy_to=None, copy_keep=10, cloud=False, cloud_keep=3)
+    backup.send_copies(archive, off, tmp_path)
+    assert queued == []
+    backup.send_copies(archive, SimpleNamespace(**{**vars(off), "cloud": True}), tmp_path)
+    assert queued == [(tmp_path, archive.name, 3)]
+
+    def broken(*a):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(backup, "to_cloud", broken)
+    backup.send_copies(archive, SimpleNamespace(**{**vars(off), "cloud": True}), tmp_path)   # (never the backup's error)
+
+
+def test_the_queue_copies_in_the_background(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.queue(root, a_backup(root / "backups"), 5)
+    assert c.statuses(root) == {}   # (no cloud connected: nothing queued)
+    connect_s3(c)
+    c.queue(root, a_backup(root / "backups"), 5)
+    wait_for(lambda: c.statuses(root).get("20261130-100000-test.tar.gz", {}).get("state") == "done")
+
+
+# ------------------------------------------------------------------ back from the cloud
+def test_a_backup_is_downloaded_back_whole_or_not_at_all(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.upload(root, a_backup(tmp_path / "old", data=b"the world"), keep=5)
+    dest = root / "backups"
+    for bad in ("../../evil.tar.gz", "notes.txt", "20261130-100000-test.tar.gz/../x"):
+        with pytest.raises(CloudError, match="isn't a backup"):
+            c.fetch(root, bad, dest)
+    with pytest.raises(CloudError, match="isn't in the cloud"):
+        c.fetch(root, "20261130-100001-other.tar.gz", dest)
+    path = c.fetch(root, "20261130-100000-test.tar.gz", dest)
+    assert path == dest / "20261130-100000-test.tar.gz" and path.read_bytes() == b"the world"
+    assert not list(dest.glob("*.part"))
+
+
+def test_a_download_cut_short_is_not_kept(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.upload(root, a_backup(tmp_path / "old", data=b"the world"), keep=5)
+    real = fake.popen
+
+    def short(argv, **kw):
+        proc = real(argv, **kw)
+        proc.on_wait = lambda: Path(argv[6]).write_bytes(b"the")   # (copyto <from> <to>: cut short)
+        return proc
+    fake.popen = short
+    c._popen = short
+    with pytest.raises(CloudError, match="cut short"):
+        c.fetch(root, "20261130-100000-test.tar.gz", root / "backups")
+    assert not list((root / "backups").iterdir())
+
+
+# ------------------------------------------------------------------ the pages' routes
+def test_the_cloud_is_the_owners_to_connect_and_each_servers_copy_too():
+    from craft_conductor import access
+    for path in ("/api/hub/cloud", "/api/hub/cloud/s3", "/api/hub/cloud/signin", "/api/hub/cloud/disconnect"):
+        assert ("POST", path) not in access.HUB_ROUTES and ("GET", path) not in access.HUB_ROUTES
+    assert access.SETTING_NEEDS["backup_cloud"] == (access.OWNER,)
+    assert access.SERVER_ROUTES[("POST", "/api/backups/cloud/fetch")] == "backups.restore"
+
+
+def test_the_routes(hub_env, monkeypatch, tmp_path):
+    from test_hub import login
+    hub, c = hub_env
+    login(c)
+    fake = FakeRclone()
+    tools = tools_with_rclone(tmp_path / "tools")
+    hub._cloud = cloud.Cloud(hub.state_dir, lambda: tools, hub.http, run=fake.run, popen=fake.popen)
+    info = c.get("/api/hub/cloud")[1]
+    assert not info["connected"] and info["installed"] and info["servers"] == 0
+    status, body, _ = c.post("/api/hub/cloud/s3", {"provider": "Other", "endpoint": "https://s3.example.test", "bucket": "my-bucket",
+                                                "key_id": "TESTKEYID", "secret": "test-secret-value"})
+    assert status == 200 and body["connected"] and "test-secret-value" not in json.dumps(body)
+    assert c.post("/api/servers/alpha/settings", {"backup_cloud": True, "backup_cloud_keep": 3})[0] == 200
+    assert c.get("/api/hub/cloud")[1]["servers"] == 1
+    d = hub.get("alpha")
+    assert d.m.config.backups.cloud and d.m.config.backups.cloud_keep == 3
+    assert c.post("/api/servers/alpha/backups/create", {"label": "test"})[0] == 200
+    wait_for(lambda: any(v.get("state") == "done" for v in c.get("/api/servers/alpha/backups/cloud")[1]["copies"].values()))
+    listed = c.get("/api/servers/alpha/backups/cloud?list=fresh")[1]
+    assert listed["on"] and listed["keep"] == 3 and len(listed["backups"]) == 1
+    name = listed["backups"][0]["name"]
+    (d.m.config.backups.dir / name).unlink()
+    wait_for(lambda: d.job is None)
+    assert c.post("/api/servers/alpha/backups/cloud/fetch", {"name": name})[0] == 200
+    wait_for(lambda: (d.m.config.backups.dir / name).is_file())
+    assert c.post("/api/hub/cloud/disconnect", {})[1]["connected"] is False

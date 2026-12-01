@@ -238,6 +238,9 @@ class Hub:
         self._status_lock = threading.Lock()  # the Discord status message
         self._status_sent, self._status_at = None, 0.0
         self.discord_bot = None  # Whitelist through Discord, while it's on (discordbot.WhitelistBot)
+        self._cloud = None  # backups in the cloud (cloud.Cloud): see the cloud property
+        from . import backup
+        backup.to_cloud = lambda root, archive, keep: self.cloud.queue(root, archive, keep)
         self._health = None      # warnings about this computer (health.Health): see the health property
         self._health_lock = threading.Lock()
         self._request_times: dict[str, float] = {}
@@ -1032,6 +1035,25 @@ class Hub:
     @property
     def staging_dir(self) -> Path:
         return self.state_dir / "staging"
+
+    @property
+    def cloud(self):
+        """The cloud backups are copied to, for every server here (cloud.py)."""
+        from .cloud import Cloud
+        if self._cloud is None or self._cloud.dir != self.state_dir / "cloud":
+            def tools() -> Path:
+                folder = self.state_dir / "tools"
+                folder.mkdir(parents=True, exist_ok=True)
+                return folder
+
+            def notify(text: str) -> None:
+                self.keep_notice("", text)
+                try:
+                    self.push.notify("Craft Conductor", text, url="/#craft-conductor", tag="cc_cloud", kind="backups")
+                except Exception:  # (telling about it never stops the copies)
+                    log.exception("couldn't send the notice about cloud backups")
+            self._cloud = Cloud(self.state_dir, tools, self.http, notify=notify)
+        return self._cloud
 
     @property
     def mod_files(self):

@@ -1,0 +1,679 @@
+"""Backups in the cloud: Google Drive, Dropbox, OneDrive and S3-style storage, through rclone (roadmap 40).
+
+rclone is a free program (MIT license) that talks to all of them. Craft Conductor downloads it only
+when the owner connects a cloud: one pinned version (VERSION), the zip for this computer from
+rclone's GitHub release, checked against the SHA-256 in ZIPS (written here from rclone's own
+SHA256SUMS and GitHub's checksum, which agreed). The program in it is checked again each time
+before it runs.
+
+The cloud is connected once, for the whole of Craft Conductor; each server chooses on its Backups
+page whether its backups are copied there (``[backups] cloud``), in a folder of its own. Google
+Drive, Dropbox and OneDrive are signed in to with rclone's own browser sign-in, on this computer
+(``rclone authorize``); Google Drive is asked only for the files rclone makes (drive.file), never
+the rest of the Drive. S3-style storage takes its keys in a form.
+
+rclone's settings (rclone.conf) hold the sign-in tokens and keys: Craft Conductor writes the file
+itself, in a folder of this account's only (private.own_folder), so no secret is ever on a command
+line. rclone runs with an argument list (no shell), without Craft Conductor's secrets or rclone's own
+settings from the environment (RCLONE_...: they could point it somewhere else).
+
+Copies go one at a time, in the background, after the backup is made and checked: a backup is never
+held up by the cloud, and one that can't be copied is said on the page (and in the bell when the
+sign-in has expired), not an error of the backup's.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import json
+import logging
+import os
+import platform as pf
+import queue
+import re
+import subprocess
+import threading
+import time
+import zipfile
+from pathlib import Path
+
+from . import private
+
+log = logging.getLogger(__name__)
+
+VERSION = "v1.76.0"
+DOWNLOADS = "https://github.com/rclone/rclone/releases/download/"
+# name: (SHA-256, size in bytes), from rclone's SHA256SUMS for VERSION (GitHub's checksums agree)
+ZIPS = {
+    "rclone-v1.76.0-windows-amd64.zip": ("8b4fd2737ade4e70c057ef4a49deb7cffe94b0fb9d7587c189d149823f21a1dc", 32193987),
+    "rclone-v1.76.0-windows-arm64.zip": ("c406c8a69a5a408e50624aa990fbb0a6266b3a4e83782a94de3cb96f50f86f10", 29049527),
+    "rclone-v1.76.0-windows-386.zip": ("b9c8d062ff61e2addfc31c1981219d90f99e0012cba45b649f728082ad810d5c", 30225774),
+    "rclone-v1.76.0-linux-amd64.zip": ("b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7", 32194302),
+    "rclone-v1.76.0-linux-arm64.zip": ("ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78", 29231141),
+    "rclone-v1.76.0-linux-arm-v7.zip": ("090e1e2ce0f2a27c6c5ad5b2a2f7bbf7570933f3523e8bf83cb25ee50115f885", 30389321),
+    "rclone-v1.76.0-linux-386.zip": ("ac5a696aff30c2806475d7c9ae6bbb4eeda47067e5add32448bf33db54552a09", 30575312),
+    "rclone-v1.76.0-osx-amd64.zip": ("4f5835733d52b818340f97b1fc0348a70461534d123363a183ca2b660219595a", 35749026),
+    "rclone-v1.76.0-osx-arm64.zip": ("e72dc90b70f4947a7b72b61bde4a4fbba5777b2874fb448951ffdde67ebd0ab7", 33189281),
+}
+MAX_PROGRAM = 160 << 20    # the program in the zip is bigger than the zip: never more than this
+STATE = "rclone.json"      # in the tools folder: what was downloaded (version, the program's SHA-256)
+
+SERVICES = {"drive": "Google Drive", "dropbox": "Dropbox", "onedrive": "OneDrive", "s3": "S3-style storage"}
+SIGN_IN = ("drive", "dropbox", "onedrive")     # the ones signed in to in a browser
+# S3-style storage: rclone's provider name, and what the page calls it
+PROVIDERS = {"AWS": "Amazon S3", "Cloudflare": "Cloudflare R2", "Other": "Backblaze B2 or another",
+             "Wasabi": "Wasabi", "Minio": "MinIO"}
+REMOTE = "cc"                          # the one remote in rclone.conf
+FOLDER = "Craft Conductor backups"     # in the cloud: a folder per server in it
+OWNER = ".craft-conductor-server"      # in each server's folder there: whose it is (backup.copy_owner)
+CONF = "rclone.conf"
+CONNECTION = "cloud.json"              # which cloud, and what the page shows of it (no secrets)
+SIGN_IN_MINUTES = 10
+BACKUP_NAME = re.compile(r"\d{8}-\d{6}(?:\.\d+)?-[A-Za-z0-9._-]+\.tar\.gz")
+EXPIRED = re.compile(r"invalid_grant|token (?:has )?expired|unauthorized|401|re-?authori[sz]e|"
+                     r"InvalidAccessKeyId|SignatureDoesNotMatch|AccessDenied|403", re.I)
+_SAFE = re.compile(r"[^A-Za-z0-9._ -]+")
+
+
+class CloudError(Exception):
+    """Something the page says as it is."""
+
+
+# ------------------------------------------------------------------ the program
+def asset_name(system: str | None = None, machine: str | None = None) -> str | None:
+    """rclone's zip for this computer, or None when there's none."""
+    system = (system or pf.system()).lower()
+    machine = (machine or pf.machine() or "").lower()
+    os_name = {"windows": "windows", "linux": "linux", "darwin": "osx"}.get(system)
+    arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64",
+            "armv7l": "arm-v7", "x86": "386", "i386": "386", "i686": "386"}.get(machine)
+    name = f"rclone-{VERSION}-{os_name}-{arch}.zip"
+    return name if name in ZIPS else None
+
+
+def program_path(folder: Path) -> Path:
+    return Path(folder) / ("rclone.exe" if os.name == "nt" else "rclone")
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download(http, folder: Path, progress=None, name: str | None = None) -> Path:
+    """Download rclone into ``folder``: the zip checked against ZIPS while it downloads, then only
+    the program taken out of it. Nothing is kept that fails a check."""
+    name = name or asset_name()
+    if name is None:
+        raise CloudError("rclone has no download for this kind of computer")
+    sha, size = ZIPS[name]
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    zipped = folder / (name + ".download")
+    dest = program_path(folder)
+    part = folder / (dest.name + ".download")
+    try:
+        http.download(DOWNLOADS + VERSION + "/" + name, zipped, sha256=sha, max_bytes=size, progress=progress)
+        inner = name.removesuffix(".zip") + "/" + dest.name
+        with zipfile.ZipFile(zipped) as z:
+            try:
+                info = z.getinfo(inner)
+            except KeyError:
+                raise CloudError("rclone's download didn't hold the program, so it wasn't kept") from None
+            if info.file_size > MAX_PROGRAM:
+                raise CloudError("rclone's program has an unexpected size, so it wasn't kept")
+            with z.open(info) as src, part.open("wb") as out:
+                while chunk := src.read(1 << 20):
+                    out.write(chunk)
+        if os.name != "nt":
+            part.chmod(0o755)
+        os.replace(part, dest)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    finally:
+        zipped.unlink(missing_ok=True)
+    (folder / STATE).write_text(json.dumps({"version": VERSION, "sha256": _sha256(dest)}) + "\n")
+    log.info("downloaded rclone %s (checked)", VERSION)
+    return dest
+
+
+def installed(folder: Path) -> dict:
+    """{"path", "version"} of the rclone Craft Conductor downloaded; {} when there's none, or it's
+    an older version than VERSION (downloaded again)."""
+    path = program_path(folder)
+    try:
+        state = json.loads((Path(folder) / STATE).read_text())
+    except (OSError, ValueError):
+        return {}
+    if path.is_file() and isinstance(state, dict) and state.get("sha256") and state.get("version") == VERSION:
+        return {"path": str(path), "version": VERSION}
+    return {}
+
+
+def verify(folder: Path) -> str:
+    """The downloaded rclone, unchanged since it was checked, right before it runs: its path."""
+    found = installed(folder)
+    if not found:
+        raise CloudError("rclone isn't downloaded yet")
+    state = json.loads((Path(folder) / STATE).read_text())
+    if _sha256(Path(found["path"])) != state["sha256"]:
+        raise CloudError("rclone changed since it was downloaded, so it wasn't run: connect again to download it again")
+    return found["path"]
+
+
+def child_env() -> dict[str, str]:
+    """Craft Conductor's environment without its secrets, and without rclone's own settings."""
+    from .desktop import child_env as base
+    return {k: v for k, v in base().items() if not k.upper().startswith("RCLONE")}
+
+
+# ------------------------------------------------------------------ rclone.conf
+def conf_text(section: dict[str, str]) -> str:
+    """rclone.conf with the one remote REMOTE. Values are single lines (a value can't add a setting)."""
+    lines = [f"[{REMOTE}]"]
+    for key, value in section.items():
+        value = str(value)
+        if not re.fullmatch(r"[a-z_]+", key) or "\n" in value or "\r" in value:
+            raise CloudError("that setting can't be saved")
+        lines.append(f"{key} = {value}")
+    return "\n".join(lines) + "\n"
+
+
+def safe_name(name: str) -> str:
+    return _SAFE.sub("_", name).strip(" .") or "server"
+
+
+# ------------------------------------------------------------------ running rclone
+class Rclone:
+    """rclone with Craft Conductor's rclone.conf. ``run`` and ``popen`` are for the tests."""
+
+    def __init__(self, exe: str, conf: Path, run=subprocess.run, popen=subprocess.Popen):
+        self.exe, self.conf, self._run, self._popen = exe, Path(conf), run, popen
+
+    def argv(self, *args: str) -> list[str]:
+        return [self.exe, "--config", str(self.conf), "--ask-password=false", *args]
+
+    def run(self, *args: str, timeout: float = 120, input: bytes | None = None) -> str:
+        from .desktop import NO_WINDOW
+        try:
+            r = self._run(self.argv(*args), capture_output=True, input=input, timeout=timeout, env=child_env(),
+                          **NO_WINDOW)
+        except subprocess.TimeoutExpired:
+            raise CloudError("the cloud didn't answer in time") from None
+        except OSError as e:
+            raise CloudError(f"rclone couldn't run: {e}") from None
+        out = r.stdout.decode("utf-8", "replace") if isinstance(r.stdout, bytes) else (r.stdout or "")
+        if r.returncode:
+            err = r.stderr.decode("utf-8", "replace") if isinstance(r.stderr, bytes) else (r.stderr or "")
+            raise CloudError(why(err))
+        return out
+
+    def popen(self, *args: str):
+        from .desktop import NO_WINDOW
+        return self._popen(self.argv(*args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                           text=True, encoding="utf-8", errors="replace", env=child_env(), close_fds=True, **NO_WINDOW)
+
+
+def why(err: str) -> str:
+    """rclone's error, in a line: its last ERROR or CRITICAL message, without the time and the log level."""
+    def plain(line: str) -> tuple[str, bool]:
+        try:
+            data = json.loads(line)  # (--use-json-log)
+            if isinstance(data, dict) and data.get("msg"):
+                return str(data["msg"]), str(data.get("level", "")).lower() in ("error", "critical")
+        except ValueError:
+            pass
+        m = re.search(r"(?:ERROR|CRITICAL)\s*:\s*(.*)", line)
+        return (m.group(1), True) if m else (re.sub(r"^\d{4}/\d\d/\d\d \d\d:\d\d:\d\d\s*", "", line), False)
+    lines = [plain(ln.strip()) for ln in str(err).splitlines() if ln.strip()]
+    text = next((t for t, bad in reversed(lines) if bad), lines[-1][0] if lines else "").strip()
+    return (text[:300] + "…") if len(text) > 300 else (text or "rclone stopped with an error")
+
+
+def expired(error: str) -> bool:
+    """Whether an error says the sign-in (or the keys) don't work any more."""
+    return bool(EXPIRED.search(error or ""))
+
+
+# ------------------------------------------------------------------ sign-in
+class SignIn:
+    """``rclone authorize``: rclone opens a browser on this computer at the service's sign-in, and
+    prints the token once the owner signed in. ``url`` is its own link (only works on this computer)."""
+
+    def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES):
+        if service not in SIGN_IN:
+            raise CloudError("that service isn't signed in to in a browser")
+        self.service = service
+        self.state = "waiting"   # waiting, done, failed, cancelled
+        self.url = ""
+        self.error = ""
+        self.token = ""
+        self._on_done = on_done
+        args = ["authorize", service]
+        if service == "drive":  # (only the files rclone makes: never the rest of the Drive)
+            args.append(base64.b64encode(json.dumps({"scope": "drive.file"}).encode()).decode())
+        self.proc = rc.popen(*args)
+        self._timer = threading.Timer(minutes * 60, self.cancel, kwargs={"why": "time"})
+        self._timer.daemon = True
+
+    def start(self) -> SignIn:
+        """Follow it in the background (once whoever waits for it has it)."""
+        self._timer.start()
+        threading.Thread(target=self._read, daemon=True, name="rclone-sign-in").start()
+        return self
+
+    def _read(self) -> None:
+        out, last = [], ""
+        for line in self.proc.stdout:
+            out.append(line)
+            m = re.search(r"(http://127\.0\.0\.1:\d+/auth\?state=[A-Za-z0-9_-]+)", line)
+            if m and not self.url:
+                self.url = m.group(1)
+            if line.strip() and not line.lstrip().startswith("{"):
+                last = line.strip()
+        self.proc.wait()
+        self._timer.cancel()
+        text = "".join(out)
+        m = re.search(r"--->\s*(\{.*?\})\s*<---", text, re.S)
+        if self.state == "waiting":
+            token = m.group(1) if m else ""
+            try:
+                ok = bool(token) and isinstance(json.loads(token), dict) and "access_token" in json.loads(token)
+            except ValueError:
+                ok = False
+            if ok and self.proc.returncode == 0:
+                self.token, self.state = token, "done"
+            else:
+                self.state, self.error = "failed", why(last) if last else "the sign-in didn't finish"
+        if self._on_done is not None:
+            self._on_done(self)
+
+    def cancel(self, why: str = "asked") -> None:
+        if self.state != "waiting":
+            return
+        self.state = "cancelled"
+        self.error = f"the sign-in took longer than {SIGN_IN_MINUTES} minutes" if why == "time" else ""
+        try:
+            self.proc.kill()
+        except OSError:
+            pass
+
+
+def onedrive_drive(http, token: str) -> tuple[str, str]:
+    """The signed-in account's own OneDrive: (drive_id, drive_type), which rclone needs besides the token."""
+    access = json.loads(token)["access_token"]
+    d = http.get_json("https://graph.microsoft.com/v1.0/me/drive", headers={"Authorization": f"Bearer {access}"},
+                      cache=False)
+    drive_id, drive_type = str(d.get("id") or ""), str(d.get("driveType") or "")
+    if not re.fullmatch(r"[A-Za-z0-9!._-]+", drive_id) or drive_type not in ("personal", "business", "documentLibrary"):
+        raise CloudError("OneDrive didn't say which drive is yours; try again")
+    return drive_id, drive_type
+
+
+# ------------------------------------------------------------------ the cloud, for every server
+class Cloud:
+    """The connected cloud: connecting and disconnecting, and each backup copied there in the background.
+
+    ``tools()`` is the folder rclone is downloaded to; ``notify(text)`` tells the owner (the bell)."""
+
+    LIST_FRESH = 60  # seconds a server's list of cloud backups is reused for
+
+    def __init__(self, state_dir: Path, tools, http, notify=None, run=subprocess.run, popen=subprocess.Popen):
+        self.dir = Path(state_dir) / "cloud"
+        self.tools, self.http, self.notify = tools, http, notify or (lambda text: None)
+        self._run, self._popen = run, popen
+        self.lock = threading.RLock()
+        self.downloading: dict = {"state": "idle"}
+        self.signin: SignIn | None = None
+        self.problem = ""            # the sign-in expired, or the keys stopped working
+        self.status: dict[tuple[str, str], dict] = {}   # (server folder, backup name) -> how its copy is going
+        self._folders: dict[str, str] = {}               # server folder -> its folder in the cloud
+        self._lists: dict[str, tuple[float, list]] = {}  # server folder -> (when, its cloud backups)
+        self._queue: queue.Queue = queue.Queue()
+        self._worker: threading.Thread | None = None
+
+    # ---------------------------------------------------------- state
+    def connection(self) -> dict:
+        try:
+            data = json.loads((self.dir / CONNECTION).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) and data.get("service") in SERVICES and (self.dir / CONF).is_file() else {}
+
+    def connected(self) -> bool:
+        return bool(self.connection())
+
+    def label(self) -> str:
+        c = self.connection()
+        return SERVICES.get(c.get("service"), "") if c.get("service") != "s3" else PROVIDERS.get(c.get("provider"), "S3")
+
+    def info(self) -> dict:
+        c = self.connection()
+        s = self.signin
+        found = installed(self.tools())
+        return {"connected": bool(c), "service": c.get("service", ""), "label": self.label() if c else "",
+                "account": c.get("account", ""), "bucket": c.get("bucket", ""), "folder": FOLDER,
+                "since": c.get("since"), "problem": self.problem,
+                "installed": bool(found), "version": VERSION, "available": asset_name() is not None,
+                "download": dict(self.downloading),
+                "signin": {"service": s.service, "state": s.state, "url": s.url, "error": s.error} if s else None,
+                "services": SERVICES, "providers": PROVIDERS}
+
+    def _rc(self) -> Rclone:
+        return Rclone(verify(self.tools()), self.dir / CONF, run=self._run, popen=self._popen)
+
+    def _root(self) -> str:
+        c = self.connection()
+        if not c:
+            raise CloudError("no cloud is connected")
+        return f"{REMOTE}:{c['bucket']}/{FOLDER}" if c["service"] == "s3" else f"{REMOTE}:{FOLDER}"
+
+    def _save(self, section: dict, connection: dict) -> None:
+        """rclone.conf and cloud.json, in a folder of this account's only."""
+        self.dir.mkdir(parents=True, exist_ok=True)
+        private.own_folder(self.dir)
+        private.write_text(self.dir / CONF, conf_text(section))
+        private.write_text(self.dir / CONNECTION, json.dumps({**connection, "since": int(time.time())}) + "\n")
+        self.problem = ""
+        self._folders.clear()
+        self._lists.clear()
+
+    # ---------------------------------------------------------- rclone itself
+    def download_tool(self) -> None:
+        """Download rclone in the background (the page asks how it's going)."""
+        with self.lock:
+            if self.downloading.get("state") == "downloading" or installed(self.tools()):
+                return
+            self.downloading = {"state": "downloading", "got": 0, "size": None}
+
+        def progress(got, size):
+            self.downloading.update(got=got, size=size)
+
+        def run():
+            try:
+                download(self.http, self.tools(), progress=progress)
+                self.downloading = {"state": "done"}
+            except Exception as e:  # (anything: said on the page, nothing kept)
+                log.warning("rclone wasn't downloaded: %s", e)
+                self.downloading = {"state": "error", "error": str(e)}
+        threading.Thread(target=run, daemon=True, name="rclone-download").start()
+
+    # ---------------------------------------------------------- connecting
+    def start_signin(self, service: str) -> dict:
+        with self.lock:
+            if self.signin is not None and self.signin.state == "waiting":
+                self.signin.cancel()
+            self.dir.mkdir(parents=True, exist_ok=True)
+            private.own_folder(self.dir)
+            # (rclone authorize doesn't read or write the settings: an empty file of its own)
+            rc = Rclone(verify(self.tools()), self.dir / "authorize.conf", run=self._run, popen=self._popen)
+            self.signin = SignIn(rc, service, on_done=self._signed_in)
+            self.signin.start()
+        return self.info()
+
+    def _signed_in(self, s: SignIn) -> None:
+        if s.state != "done" or s is not self.signin:
+            return
+        try:
+            section = {"type": s.service, "token": s.token}
+            if s.service == "drive":
+                section["scope"] = "drive.file"
+            elif s.service == "onedrive":
+                section["drive_id"], section["drive_type"] = onedrive_drive(self.http, s.token)
+            self._save(section, {"service": s.service})
+            log.info("connected %s for backups", SERVICES[s.service])
+        except Exception as e:
+            s.state, s.error = "failed", str(e) or "the sign-in couldn't be saved"
+            log.warning("connecting %s failed: %s", SERVICES[s.service], e)
+        finally:
+            s.token = ""
+
+    def cancel_signin(self) -> None:
+        s = self.signin
+        if s is not None:
+            s.cancel()
+
+    def connect_s3(self, provider: str, endpoint: str, region: str, bucket: str, key_id: str, secret: str) -> dict:
+        """S3-style storage: checked (the bucket can be listed) before it's kept."""
+        if provider not in PROVIDERS:
+            raise CloudError("choose which storage it is")
+        endpoint, region, bucket, key_id = (str(x or "").strip() for x in (endpoint, region, bucket, key_id))
+        secret = str(secret or "").strip()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]", bucket):
+            raise CloudError("the bucket name is 3 to 63 small letters, digits, dots and dashes")
+        if not key_id or not secret or len(key_id) > 256 or len(secret) > 256:
+            raise CloudError("enter the access key ID and the secret key")
+        if endpoint and not re.fullmatch(r"https://[A-Za-z0-9.-]+(?::\d{1,5})?/?", endpoint):
+            raise CloudError("the endpoint is an https:// address, e.g. https://s3.eu-central-003.backblazeb2.com")
+        if not endpoint and provider != "AWS":
+            raise CloudError("enter the endpoint address your storage gives")
+        if region and not re.fullmatch(r"[A-Za-z0-9-]{1,40}", region):
+            raise CloudError("the region is a short name, e.g. us-east-1 (or leave it empty)")
+        section = {"type": "s3", "provider": provider, "access_key_id": key_id, "secret_access_key": secret,
+                   "no_check_bucket": "true"}
+        if endpoint:
+            section["endpoint"] = endpoint
+        if region:
+            section["region"] = region
+        # Tried first with a settings file of its own: a wrong key never replaces a working cloud.
+        self.dir.mkdir(parents=True, exist_ok=True)
+        private.own_folder(self.dir)
+        trial = self.dir / "trial.conf"
+        try:
+            private.write_text(trial, conf_text(section))
+            Rclone(verify(self.tools()), trial, run=self._run, popen=self._popen).run(
+                "lsjson", "--max-depth", "1", "--dirs-only", f"{REMOTE}:{bucket}", timeout=60)
+        finally:
+            trial.unlink(missing_ok=True)
+        self._save(section, {"service": "s3", "provider": provider, "bucket": bucket})
+        log.info("connected S3-style storage (%s) for backups", PROVIDERS[provider])
+        return self.info()
+
+    def disconnect(self) -> None:
+        """Forget the cloud here (the backups already there stay)."""
+        self.cancel_signin()
+        for name in (CONF, CONNECTION):
+            (self.dir / name).unlink(missing_ok=True)
+        self.problem = ""
+        self._folders.clear()
+        self._lists.clear()
+        log.info("the cloud for backups was disconnected")
+
+    def test(self) -> dict:
+        """List the backups folder: says whether the cloud still answers; the space when it says."""
+        rc = self._rc()
+        try:
+            rc.run("mkdir", self._root(), timeout=60)
+            space = {}
+            try:
+                about = json.loads(rc.run("about", f"{REMOTE}:", "--json", timeout=60) or "{}")
+                space = {k: about[k] for k in ("total", "used", "free") if isinstance(about.get(k), int)}
+            except (CloudError, ValueError):
+                pass  # (S3-style storage doesn't say)
+        except CloudError as e:
+            self._failed(str(e))
+            raise
+        self.problem = ""
+        return space
+
+    def _failed(self, error: str) -> None:
+        if expired(error) and not self.problem:
+            self.problem = (f"{self.label()}: the sign-in stopped working. Sign in again in Craft Conductor settings "
+                            "→ Folders → Cloud backups.")
+            log.warning("cloud backups: %s (%s)", self.problem, error)
+            self.notify(self.problem)
+
+    # ---------------------------------------------------------- each server's folder there
+    def _folder(self, rc: Rclone, root: Path) -> str:
+        """The server's folder in the cloud: named after its folder, or "<name>-2" and so on when another
+        server's (another computer's, or one somewhere else here) has it, as backup._copy_dir."""
+        from .backup import copy_owner
+        key = str(root)
+        if key in self._folders:
+            return self._folders[key]
+        me, base = copy_owner(root), self._root()
+        safe = safe_name(root.name)
+        for n in range(1, 100):
+            name = safe if n == 1 else f"{safe}-{n}"
+            try:
+                owner = rc.run("cat", f"{base}/{name}/{OWNER}", timeout=60).strip()
+            except CloudError as e:
+                if not re.search(r"not found|doesn't exist|does not exist|NoSuchKey|directory not found|object not found",
+                                 str(e), re.I):
+                    raise
+                owner = ""
+            if not owner:
+                rc.run("rcat", f"{base}/{name}/{OWNER}", timeout=60, input=me.encode())
+            if not owner or owner == me:
+                self._folders[key] = name
+                return name
+        raise CloudError(f"too many servers named {safe} copy their backups to the cloud")
+
+    # ---------------------------------------------------------- copies
+    def queue(self, root: Path, archive: Path, keep: int) -> None:
+        """Copy a backup there, in the background (one at a time)."""
+        if not self.connected():
+            return
+        self.status[(str(root), archive.name)] = {"state": "waiting"}
+        self._queue.put((Path(root), Path(archive), max(1, int(keep))))
+        with self.lock:
+            if self._worker is None or not self._worker.is_alive():
+                self._worker = threading.Thread(target=self._work, daemon=True, name="cloud-backups")
+                self._worker.start()
+
+    def _work(self) -> None:
+        while True:
+            try:
+                root, archive, keep = self._queue.get(timeout=30)
+            except queue.Empty:
+                return
+            try:
+                self.upload(root, archive, keep)
+            except Exception:  # (one copy never stops the next)
+                log.exception("copying %s to the cloud failed", archive.name)
+
+    def upload(self, root: Path, archive: Path, keep: int) -> None:
+        key = (str(root), archive.name)
+        st = self.status.setdefault(key, {"state": "waiting"})
+        try:
+            if not archive.is_file():
+                raise CloudError("the backup isn't there any more")
+            rc = self._rc()
+            folder = f"{self._root()}/{self._folder(rc, root)}"
+            st.update(state="uploading", pct=0)
+            proc = rc.popen("copyto", str(archive), f"{folder}/{archive.name}", "--use-json-log",
+                            "--stats", "2s", "--stats-log-level", "NOTICE", "-v")
+            said = []
+            for line in proc.stdout:
+                pct = _progress(line)
+                if pct is not None:
+                    st["pct"] = pct
+                elif line.strip():
+                    said = (said + [line])[-20:]
+            if proc.wait():
+                raise CloudError(why("".join(said)))
+            self._prune(rc, folder, keep)
+            st.clear()
+            st.update(state="done", time=int(time.time()))
+            self._lists.pop(str(root), None)
+            self.problem = ""
+            log.info("copied the backup %s to %s", archive.name, self.label())
+        except CloudError as e:
+            st.clear()
+            st.update(state="failed", error=str(e))
+            log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e)
+            self._failed(str(e))
+
+    def _prune(self, rc: Rclone, folder: str, keep: int) -> None:
+        names = sorted(b["name"] for b in self._ls(rc, folder))
+        for name in names[:-keep] if keep > 0 else []:
+            rc.run("deletefile", f"{folder}/{name}", timeout=120)
+
+    def _ls(self, rc: Rclone, folder: str) -> list[dict]:
+        try:
+            items = json.loads(rc.run("lsjson", "--files-only", folder, timeout=120) or "[]")
+        except CloudError as e:
+            if re.search(r"directory not found|not found|doesn't exist", str(e), re.I):
+                return []
+            raise
+        except ValueError:
+            raise CloudError("the cloud's list of backups didn't look right") from None
+        return [{"name": i["Name"], "size": int(i.get("Size") or 0), "time": str(i.get("ModTime") or "")}
+                for i in items if isinstance(i, dict) and BACKUP_NAME.fullmatch(str(i.get("Name") or ""))]
+
+    def backups(self, root: Path, fresh: bool = False) -> list[dict]:
+        """This server's backups in the cloud, newest first (reused for LIST_FRESH seconds)."""
+        key = str(root)
+        hit = self._lists.get(key)
+        if hit and not fresh and time.time() - hit[0] < self.LIST_FRESH:
+            return hit[1]
+        rc = self._rc()
+        try:
+            found = sorted(self._ls(rc, f"{self._root()}/{self._folder(rc, root)}"), key=lambda b: b["name"], reverse=True)
+        except CloudError as e:
+            self._failed(str(e))
+            raise
+        self._lists[key] = (time.time(), found)
+        return found
+
+    def statuses(self, root: Path) -> dict[str, dict]:
+        """How each of the server's backups' copies is going, by backup name (this run of Craft Conductor)."""
+        return {name: dict(st) for (r, name), st in list(self.status.items()) if r == str(root)}
+
+    def fetch(self, root: Path, name: str, backups_dir: Path, progress=None) -> Path:
+        """Download one of the server's backups from the cloud into its backups folder (then it's a
+        backup like the others: Restore…). Kept only once it's all there."""
+        if not BACKUP_NAME.fullmatch(name or ""):
+            raise CloudError("that isn't a backup's name")
+        backups_dir = Path(backups_dir)
+        dest = backups_dir / name
+        if dest.exists():
+            return dest
+        rc = self._rc()
+        folder = f"{self._root()}/{self._folder(rc, root)}"
+        listed = {b["name"]: b for b in self._ls(rc, folder)}
+        if name not in listed:
+            raise CloudError("that backup isn't in the cloud any more")
+        import shutil
+        backups_dir.mkdir(parents=True, exist_ok=True)
+        if shutil.disk_usage(backups_dir).free < listed[name]["size"] + (256 << 20):
+            raise CloudError("there isn't enough free disk space for it")
+        part = backups_dir / (name + ".part")
+        try:
+            proc = rc.popen("copyto", f"{folder}/{name}", str(part), "--use-json-log",
+                            "--stats", "2s", "--stats-log-level", "NOTICE", "-v")
+            said = []
+            for line in proc.stdout:
+                pct = _progress(line)
+                if pct is not None:
+                    if progress is not None:
+                        progress(pct)
+                elif line.strip():
+                    said = (said + [line])[-20:]
+            if proc.wait():
+                raise CloudError(why("".join(said)))
+            if part.stat().st_size != listed[name]["size"]:
+                raise CloudError("the download was cut short")
+            os.replace(part, dest)
+        except BaseException:
+            part.unlink(missing_ok=True)
+            raise
+        log.info("downloaded the backup %s from %s", name, self.label())
+        return dest
+
+
+def _progress(line: str) -> int | None:
+    """The percentage in one of rclone's progress lines (--use-json-log --stats), else None."""
+    try:
+        stats = json.loads(line).get("stats")
+    except (ValueError, AttributeError):
+        stats = None
+    if isinstance(stats, dict) and stats.get("totalBytes"):
+        return max(0, min(100, int(100 * int(stats.get("bytes") or 0) / int(stats["totalBytes"]))))
+    m = re.search(r"Transferred:.*?,\s*(\d{1,3})%", line)
+    return int(m.group(1)) if m else None

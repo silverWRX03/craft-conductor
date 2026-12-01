@@ -242,6 +242,8 @@ class BackupConfig:
     include: list[str] = field(default_factory=lambda: ["world", "mods", "configs", "players", "maps"])
     copy_to: Path | None = None      # also copy each backup here (a USB drive, a synced folder)
     copy_keep: int = 10              # how many copies to keep there
+    cloud: bool = False              # also copy each backup to the cloud connected in Craft Conductor settings (cloud.py)
+    cloud_keep: int = 10             # how many to keep there
 
 
 @dataclass
@@ -385,6 +387,7 @@ _KINDS = {
     ("server", "stop_timeout"): (str, int), ("updates", "check_interval"): (str, int), ("updates", "warn_minutes"): (list,),
     ("updates", "remind_days"): (int,), ("backups", "dir"): (str,), ("backups", "keep"): (int,),
     ("backups", "exclude"): (list,), ("backups", "include"): (list,), ("backups", "copy_keep"): (int,),
+    ("backups", "cloud"): (bool,), ("backups", "cloud_keep"): (int,),
     ("downloads", "manual_dir"): (str,), ("web", "port"): (int,),
 }
 _KIND_WORDS = {str: "text in quotes", int: "a whole number", list: "a list in [ ]"}
@@ -614,6 +617,8 @@ def parse(root: Path, data: dict) -> Config:
         include=include,
         copy_to=_copy_folder(b.get("copy_to", "")),
         copy_keep=max(1, int(b.get("copy_keep", 10))),
+        cloud=bool(b.get("cloud", False)),
+        cloud_keep=max(1, int(b.get("cloud_keep", 10))),
     )
 
     mods = []
@@ -730,6 +735,8 @@ include = ["world", "mods", "configs", "players", "maps"]  # also "logs" and "se
 exclude = ["logs", "crash-reports"]
 # copy_to = "/media/usb/craft-conductor-backups"   # also copy every backup here (a USB drive, a synced folder)
 # copy_keep = 10
+# cloud = false                # also copy every backup to the cloud connected in Craft Conductor settings
+# cloud_keep = 10
 
 [schedule]                     # cron: minute hour day-of-month month day-of-week, local time; "" = off
 restart = ""                   # e.g. "0 4 * * *" = every day at 4:00 (players get the countdown first)

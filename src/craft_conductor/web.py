@@ -1724,6 +1724,13 @@ class HubApi:
         r[("POST", "/api/hub/cloudflare/download")] = self.cloudflare_download
         r[("POST", "/api/hub/cloudflare/start")] = self.cloudflare_start
         r[("POST", "/api/hub/cloudflare/stop")] = self.cloudflare_stop
+        r[("GET", "/api/hub/cloud")] = self.cloud_info
+        r[("POST", "/api/hub/cloud/download")] = self.cloud_download
+        r[("POST", "/api/hub/cloud/signin")] = self.cloud_signin
+        r[("POST", "/api/hub/cloud/signin/cancel")] = self.cloud_signin_cancel
+        r[("POST", "/api/hub/cloud/s3")] = self.cloud_s3
+        r[("POST", "/api/hub/cloud/test")] = self.cloud_test
+        r[("POST", "/api/hub/cloud/disconnect")] = self.cloud_disconnect
         r[("GET", "/api/hub/risks")] = self.risks_info
         r[("POST", "/api/hub/risks")] = self.set_risk
         r[("GET", "/api/hub/singleplayer")] = self.sp_list
@@ -2092,6 +2099,57 @@ class HubApi:
         self.web.doors.stop_quick("asked")
         log.info("the control panel is off the internet again (Cloudflare tunnel stopped)")
         return self.cloudflare_info(q, b)
+
+    # ------------------------------------------------ cloud backups (cloud.py)
+    def cloud_info(self, q, b) -> dict:
+        """The connected cloud, and which servers copy their backups there."""
+        using = [sid for sid, d in self.hub.daemons.items() if d.m.config.backups.cloud]
+        return {**self.hub.cloud.info(), "servers": len(using)}
+
+    def cloud_download(self, q, b) -> dict:
+        """Download rclone, checked: only when the owner connects a cloud."""
+        self.hub.cloud.download_tool()
+        return self.cloud_info(q, b)
+
+    def cloud_signin(self, q, b) -> dict:
+        """Google Drive, Dropbox or OneDrive: rclone opens their sign-in in a browser on this computer."""
+        from .cloud import SIGN_IN, CloudError
+        service = str(b.get("service") or "")
+        if service not in SIGN_IN:
+            raise ApiError(400, "choose Google Drive, Dropbox or OneDrive")
+        try:
+            self.hub.cloud.start_signin(service)
+        except CloudError as e:
+            raise ApiError(400, str(e)) from None
+        except OSError as e:
+            raise ApiError(500, f"rclone couldn't be started: {e}") from None
+        return self.cloud_info(q, b)
+
+    def cloud_signin_cancel(self, q, b) -> dict:
+        self.hub.cloud.cancel_signin()
+        return self.cloud_info(q, b)
+
+    def cloud_s3(self, q, b) -> dict:
+        """S3-style storage: its keys, tried before they're kept."""
+        from .cloud import CloudError
+        try:
+            self.hub.cloud.connect_s3(str(b.get("provider") or ""), str(b.get("endpoint") or ""), str(b.get("region") or ""),
+                                      str(b.get("bucket") or ""), str(b.get("key_id") or ""), str(b.get("secret") or ""))
+        except CloudError as e:
+            raise ApiError(400, f"Not connected: {e}") from None
+        return self.cloud_info(q, b)
+
+    def cloud_test(self, q, b) -> dict:
+        from .cloud import CloudError
+        try:
+            space = self.hub.cloud.test()
+        except CloudError as e:
+            raise ApiError(400, f"The cloud didn't answer: {e}") from None
+        return {**self.cloud_info(q, b), "space": space}
+
+    def cloud_disconnect(self, q, b) -> dict:
+        self.hub.cloud.disconnect()
+        return self.cloud_info(q, b)
 
     # ------------------------------------------------ safety rules switched off
     def risks_info(self, q, b) -> dict:
@@ -3399,6 +3457,9 @@ class Api:
         get("/api/backups/changes", self.backup_changes)
         post("/api/backups/check", self.check_backup)
         post("/api/backups/area", self.restore_area)
+        get("/api/backups/cloud", self.cloud_backups)
+        post("/api/backups/cloud/copy", self.cloud_copy)
+        post("/api/backups/cloud/fetch", self.cloud_fetch)
         post("/api/open", self.open_folder)
         get("/api/play-here", self.play_here_info)
         get("/api/doctor", self.doctor)
@@ -5446,6 +5507,45 @@ class Api:
                         **notes.get(p.name, {}), "holds": about.get("holds"), "locked": about.get("locked") or []})
         return {"backups": out}
 
+    def cloud_backups(self, q, b) -> dict:
+        """This server's copies in the cloud: on or off, how each new backup's copy is going, and
+        what's there (listed only when asked: it asks the cloud, a second or two)."""
+        from .cloud import CloudError
+        cloud, c = self.web.hub.cloud, self.m.config.backups
+        out = {"connected": cloud.connected(), "label": cloud.label() if cloud.connected() else "", "on": c.cloud,
+               "keep": c.cloud_keep, "problem": cloud.problem, "copies": cloud.statuses(self.m.config.root)}
+        if out["connected"] and q.get("list"):
+            try:
+                out["backups"] = cloud.backups(self.m.config.root, fresh=q.get("list") == "fresh")
+            except CloudError as e:
+                out["error"] = str(e)
+        return out
+
+    def cloud_copy(self, q, b) -> dict:
+        """Copy one of the backups here to the cloud now (one that wasn't, or didn't work)."""
+        cloud = self.web.hub.cloud
+        if not cloud.connected():
+            raise ApiError(400, "no cloud is connected: Craft Conductor settings → Folders → Cloud backups")
+        path = self._backup_path(b)
+        cloud.queue(self.m.config.root, path, self.m.config.backups.cloud_keep)
+        return {"ok": True}
+
+    def cloud_fetch(self, q, b) -> dict:
+        """Download a backup from the cloud into this server's backups (then Restore… as any other)."""
+        from .cloud import CloudError
+        cloud = self.web.hub.cloud
+        name = str(b.get("name") or "")
+        if not cloud.connected():
+            raise ApiError(400, "no cloud is connected")
+
+        def run():
+            try:
+                path = cloud.fetch(self.m.config.root, name, self.m.config.backups.dir)
+            except CloudError as e:
+                raise RuntimeError(f"{name} wasn't downloaded: {e}") from None
+            return f"downloaded {path.name} from {cloud.label()}"
+        return self._job("download backup", run)
+
     def backup_changes(self, q, b) -> dict:
         """What rolling back to a backup would undo (what changed since it was made)."""
         from . import snapshots
@@ -5873,6 +5973,8 @@ class Api:
         "hours_backup_first": ("schedule", "backup_before_stop", bool),
         "backup_copy_to": ("backups", "copy_to", str),
         "backup_copy_keep": ("backups", "copy_keep", int),
+        "backup_cloud": ("backups", "cloud", bool),
+        "backup_cloud_keep": ("backups", "cloud_keep", int),
         "backup_include": ("backups", "include", "names"),
         "tunnel_address": ("tunnel", "address", str),
     }
@@ -5911,6 +6013,7 @@ class Api:
                "hours_backup_first": c.schedule.backup_before_stop, "hours_now": self.d.hours_info(),
                "backup_copy_to": str(c.backups.copy_to or ""), "backup_copy_keep": c.backups.copy_keep,
                "backup_include": c.backups.include,
+               "backup_cloud": c.backups.cloud, "backup_cloud_keep": c.backups.cloud_keep,
                "backup_copy_ok": c.backups.copy_to is None or c.backups.copy_to.is_dir()}
         for name in ("restart", "backup"):
             expr = getattr(c.schedule, name)

@@ -247,6 +247,7 @@ class Rehearsal:
         m.java.temporary = True
         m.notifier.discord_webhook = ""  # nobody needs to hear about the copy
         m.config.backups.copy_to = None
+        m.config.backups.cloud = False
         m.echo = False
         # Two servers at once: leave the real one its memory.
         if self.d.proc and self.d.proc.running:
