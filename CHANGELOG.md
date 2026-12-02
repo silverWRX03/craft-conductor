@@ -4,6 +4,11 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## Upcoming (not released yet)
+
+**Fixed**
+- The first-time guide on **New server** could come back a moment after **Show all options**, when the page's regular refresh crossed with it.
+
 ## 0.31.0 (2026-12-01)
 
 **Added**

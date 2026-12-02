@@ -36,10 +36,18 @@ const quiet = (f) => f.evaluate(() => {
   Object.defineProperty(n, 'request', { get: () => null, set: () => {}, enumerable: true, configurable: true });
 });
 async function openCustomSetup(f) {  // (Quick start vs Custom setup tabs: releases before the redesign open straight on Server type)
-  // The first-time guide shows by itself a moment after the page opens (roadmap 43): this test fills in the whole form.
+  // The first-time guide shows by itself a moment after the page opens (roadmap 43), and in the demo it can
+  // come and go once more while its state settles: Show all options until the whole form has stayed put a moment.
   const guide = f.getByRole('button', { name: 'Show all options' });
   const tab = f.getByRole('tab', { name: 'Custom setup' });
-  if (await guide.waitFor({ timeout: 4000 }).then(() => true, () => false)) { await guide.click(); await tab.waitFor(); }
+  const form = f.locator('button.choice', { hasText: 'Lightweight and quick to update' });
+  const shown = (l) => l.first().isVisible().catch(() => false);
+  let settled = 0;
+  for (const end = Date.now() + 30000; Date.now() < end && settled < 3;) {
+    if (await shown(guide)) { settled = 0; await guide.first().click({ timeout: 2000 }).catch(() => null); }
+    else if (await shown(tab) || await shown(form)) settled++;
+    await f.waitForTimeout(400);
+  }
   if (await tab.count()) await tab.click();
 }
 // Stop: the panel asks only when players are connected.
