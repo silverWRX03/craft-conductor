@@ -4,7 +4,7 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
-## Upcoming (not released yet)
+## 0.31.0 (2026-12-01)
 
 **Added**
 - **Help beside the page** (roadmap 33). **Help** at the top of every page, or **F1**, opens the user manual's part for that page beside it, so you can read and work at the same time; the page makes room for it and keeps what you typed. **Contents** shows any other part, **Open the full manual** shows the whole manual at the same place, **›** folds it to a strip at the side, and **✕**, **Escape** or **Help** again closes it. It follows you to the next page. On a phone it fills the screen, with **Close**. The first-time guide points it out on the new server's Friends page.
