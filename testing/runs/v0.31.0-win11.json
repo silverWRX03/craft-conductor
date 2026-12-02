@@ -163,6 +163,350 @@
     1137,
     1138
   ],
-  "results": {},
+  "results": {
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:03:28+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New home (not a clean VM), Edge. Started with no setup: the sign-in page said the first-time password is PASSWORD. After signing in: the first-run notice -> I understand and accept; Choose your own password (Password or PIN, rules listed) -> Your new password is saved; Where should Craft Conductor keep your files? -> Use these folders -> Saved; then the first-time guide opened New server by itself. The sidebar shows v0.31.0 beta. Pictures: results/v0.31.0/shots/802-*.png.",
+      "evidence": ""
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:03:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Edge, the first-time guide: Smooth survival quick start, EULA: Java 25 (jdk-25.0.5.1+2) downloaded, Fabric 0.20.1 on Minecraft 26.3, port 25565; setup ended ready. Start: running, Done (18 s with Java start); Restart came back running; Stop stopped it.",
+      "evidence": ""
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:03:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The Smooth survival server (Fabric 0.20.1, Minecraft 26.3) with its Modrinth mods Fabric API 0.168.0+26.3, Lithium mc26.3-0.26.4, FerriteCore 9.0.0, Krypton 0.3.2: the log says Loading 47 mods, 0 ERROR and 0 WARN lines, Done on the Start and the Restart; lithium.properties written.",
+      "evidence": ""
+    },
+    "1130": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:03:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Fresh install, no servers: after the password and folders, New server opened in the first-time guide (no tabs, Quick start first). Smooth survival -> World (Step 4 of 5), earlier steps folded to a line with Edit (Quick start: Smooth survival, Server type: Fabric, Version: Newest release (26.3), Mods: 3 mods). Next -> Settings, name + EULA, Create my server: made. Friends page: Works on any network next to playit.gg, Send to friends over the invite links (and Help for this page); Got it on each hid it and ended the guide. Help (sidebar) -> Guide me started it again on New server; Show all options showed the whole page (3 tabs, guide off, stayed off). Small: right after the last Got it, the Send to friends hint showed again until a reload (a refresh answered with the guide as it was: the race PR #376 fixes).",
+      "evidence": ""
+    },
+    "1137": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:03:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New install: the guide's Friends page showed a third tip, Help for this page (Press Help at the top, or F1...); Got it on it (the last) ended the guide (active false, hints help, invite, network).",
+      "evidence": ""
+    },
+    "1134": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:06:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Edge 1440 wide. A server's Backups page, typed a label, pressed Help at the top: the Backups part of the manual opened on the right, the page moved over (main 1184 -> 752 px wide), Stop, the bell and Help stayed visible, the label was still there. A picture in it opened full size; Escape closed the picture only (help still open). Pictures: results/v0.31.0/shots/1134-*.png.",
+      "evidence": ""
+    },
+    "1135": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:06:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. With help open, went to Players: it followed (Players). Contents lists 24 parts in 4 groups with Players marked This page; picked Mods: the help showed Mods, the page stayed on Players. › folded it to a strip on the right (page 752 -> 1136 px), ‹ opened it again (Mods), Escape closed it. F1 on Updates opened Updates' help; F1 again closed it. Open the full manual opened the manual at Updates.",
+      "evidence": ""
+    },
+    "1072": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Edge 1440 wide, Modern and Classic each in Light and Dark (switched under Craft Conductor settings, Appearance, Look), Dashboard, Mods, Backups and Settings: no card, row, button, top bar or sidebar has a drop shadow (Classic's filled buttons keep their flat inset bottom edge); the Messages panel (bell) casts a shadow; hovering Check my setup changes its background only (no move, no shadow); the Running dot doesn't pulse (animation none). The orange Manage Mods glow: its pulsing rule is in the page's style, not seen live in this run. Pictures: results/v0.31.0/shots/1072-*.png.",
+      "evidence": ""
+    },
+    "1073": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Desktop (Edge 1440) and a phone-sized Edge (390x844, touch; not a real phone): the top bar has only the server's status, Start, Restart, Stop, Help and the bell (Messages). Light/Dark and Classic/Modern switched under Craft Conductor settings, Appearance, Look: each of the four kept after a reload. The sign-in page keeps its own Light/Dark switch.",
+      "evidence": ""
+    },
+    "1074": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Sidebar: Dashboard, Friends, Players, Updates (Mods too on the Fabric server) first; Maintenance folded until pressed, then Schedule, Backups, Java, Settings; Help, User manual, Craft Conductor settings above Sign out. Dashboard: CPU, RAM, Disk (used/total), Players, Performance cards; Live console with Activity / Console and Logs folder / Crash reports; Check my setup, Why am I lagging?, Play on this computer below. An old #s/rt-24h/console link opens the Dashboard (Live console).",
+      "evidence": ""
+    },
+    "1075": {
+      "status": "fail",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. ⓘ on Friends (13), Backups (4), Settings (12), Java (2), Mods (2), Updates (1): each opens on hover (closes when the mouse leaves), on click (stays open) and on keyboard focus/Enter; a click elsewhere closes it; the short warnings stay visible. Friends' download: no switch on Friends or New server (invite links shown). Only Start has the filled accent colour (plus the selected playit.gg card). FAIL (small): Escape on an ⓘ opened by click un-pins it (aria-expanded false) but the bubble stays on screen, because Escape puts the focus back on the ⓘ and focus shows it; it only goes once the focus leaves (Tab or a click elsewhere).",
+      "evidence": ""
+    },
+    "1076": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New server opens on Quick start (tabs Quick start, Custom setup, Headless install) with the preset cards; Smooth survival shows the Finish setup card (server name, Customize version, mods or world) and Almost done (name, EULA, Create my server). Friends outside your home is no longer on this card: roadmap 43 moved the choice to the server's Friends page (playit.gg chosen beforehand), so that part of the step is out of date. Custom setup by click and by Left/Right arrow keys; it opens with Fabric, Newest release (26.3) and the preset's 3 mods (3 Both) in Your mods.",
+      "evidence": ""
+    },
+    "1077": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Backups (server stopped), Restore… on a backup: the Restore from backup window offers Roll back the whole server and Put back an area…; Escape and Cancel close it. New server, New lands to explore, Custom setup, Minecraft 1.21.1 (Terralith brought Lithostitched), then Forge: Manage Mods glows; in it What changed for Forge 1.21.1 (2) starts folded, opened: Fabric API was removed / Lithostitched was removed: Terralith doesn't need it on Forge 1.21.1. Manage Mods rows show name, source (Modrinth), required, Both, version and Remove on one line, no .jar names or repeated Minecraft/loader text.",
+      "evidence": ""
+    },
+    "1136": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:18:29+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. A phone-sized Edge (390x844, touch; not a real phone): on Backups with a label typed, Help filled the screen (390x844, as a dialog); Close brought the page back as it was (label kept).",
+      "evidence": ""
+    },
+    "1115": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:20:06+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Craft Conductor settings, Folders, Change… for Exports: as soon as the folder browser opened, pasted the path of an empty folder and pressed Open at once: the list showed that folder (There are no folders in here.), and the pasted path stayed in the box. (Same for Servers' Change….)",
+      "evidence": ""
+    },
+    "1116": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:20:06+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Modern look, wide window (1440): Mods, Download mods, clicked a mod: its page opened beside the list with no Back to the list. Window made phone-narrow (390): the mod's page covered the list with Back to the list, which went back to the 18 results.",
+      "evidence": ""
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:24:34+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The Fabric 26.3 server running: forceload 0 0, a gold block at 0 100 0 (Test passed), Back up now while running: 20261201-222101-with-gold (checked). Removed the block (Test failed), stopped, Roll back the whole server: the first try (10 s after the stop) FAILED with [WinError 5] Access is denied renaming server.restoring/server -> server (still denied after the 5-second retry; the server was put back as it was, nothing lost; Defender real-time protection on). Tried again at once: rolled back to ...-with-gold: Minecraft 26.3, 4 mod(s); started: the gold block is back (Test passed). Two more back up / stop / roll back cycles worked the first time. Finding: a fresh unpacked backup can be held for longer than 5 s (antivirus scan), and the message is Windows' own.",
+      "evidence": ""
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:38:37+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Separate home, CLI servers (create --loader fabric --minecraft 1.21.1 --mod fabric-api --mod lithium --rcon); check offered 1.21.1 -> 26.3 (Fabric API 0.116.18 -> 0.168.0, Lithium 0.15.4 -> 0.26.4). Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it made the backup before the update (half written), once while it downloaded Fabric API 0.168.0. Each time the server's files were as before (same fingerprint of the jars, mods and lock file) and the next check offered the same update; run started Minecraft 1.21.1 with Fabric 0.20.1 (Done 5.4 s) and stop stopped it. A last update -y then finished both times (Updated: Minecraft 1.21.1 -> 26.3). Left behind: two half-downloaded Java folders (.download-*) and the half-written backups' .part files (still there after the next good backup).",
+      "evidence": ""
+    },
+    "1122": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:38:37+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New server, Custom setup, Fabric, Local files needy-widgets-1.0.0.jar (needs a missing library), name RT Failsetup 1122, Create my server: Setup didn't finish: Needy Widgets 1.0.0 needs totally_missing_lib, which is missing. Opened its Setup page afresh in another tab: the name RT Failsetup 1122 and the Local files mod (Manage Mods: needy-widgets-1.0.0.jar, local file, Server) were there. Removed it, Create my server: your server is ready (Minecraft 26.3).",
+      "evidence": ""
+    },
+    "814": {
+      "status": "pass",
+      "tested_at": "2026-12-02T04:39:21+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. English Windows 11. Fresh install with Craft Conductor's own folder named with Cyrillic and Japanese letters (Сервер サーバー) and the server folder мир ワールド ☕ inside it (helpers/t814w031.py). create --loader vanilla --minecraft 26.3: made it; Java can't run from a folder named with letters outside the code page, so Craft Conductor put Java 25 in C:/ProgramData/craft-conductor-java-<account id> (none in its own folder). run: Starting minecraft server version 26.3, Done (2.1 s). backup made 20261201-223859-manual.tar.gz in the server's own backups folder; stop stopped it.",
+      "evidence": ""
+    },
+    "1113": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:03:20+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Second test home (panel 29971) with access from other devices on. Uninstall Craft Conductor… is not on About & updates when the owner opens the panel at the network address (<LAN address>:29971), and is there at localhost. GET and POST /api/hub/uninstall: refused (403, only works in a browser on the server's own computer) for the owner at the network address and for an invited person (See status + Manage mods) at the network address; refused (only the owner) for the invited person at localhost; refused at localhost when the request carries a tunnel's headers (CF-Connecting-IP, Tailscale-User-Login, X-Forwarded-For), as Cloudflare and Tailscale Serve send them. At localhost the owner with a wrong password: 403 wrong password, counted as a sign-in attempt, nothing changed. Not done with a real paired phone or a live tunnel (no Tailscale on this PC tonight).",
+      "evidence": ""
+    },
+    "1123": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:03:20+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Second test home (panel 29971): invited Test Helper with See status and Manage mods on a Fabric 26.3 server, signed in from the network address: the server's Activity shows the Java path with its version (...\\java\u0015\\jdk-25.0.5.1+2\\jdk-25.0.5.1+2-jre\bin\\java.exe, and downloading Java 25 (jdk-25.0.5.1+2)), not [address hidden]; the console line says addresses and folders are hidden here. No player had joined that server, so a player's IP being hidden wasn't seen live.",
+      "evidence": ""
+    },
+    "1087": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:19:59+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. Paper 1.21.11 server ping-paper: the Connected Players card showed — with Why no ping? saying Ping is off for this server, and Show players' ping…; the question says Craft Conductor adds its own small helper (a mod or plugin that only runs on the server) at the next restart, players install nothing; Turn on: toast Ping shows after the next restart. Restart: plugins has craft_conductor_ping-paper-1.0.0.jar; the row showed — Ping not read yet, then 3 ms, 2 ms (green dot, good connection), then 0 ms (the bot is on this computer), updating. Manage Plugins lists Craft Conductor Ping tagged Craft Conductor's own: shows players' ping, no Change version or Remove; the Mods page counts 0 plugins added. (I didn't catch a Waiting for the server to report ping… line between samples every 3 s.)",
+      "evidence": ""
+    },
+    "1088": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:19:59+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. Fabric 1.21.11 (ping-fabric) and Quilt 1.21.11 (ping-quilt-2): Show players' ping… then Turn on, restart: mods has only craft_conductor_ping-fabric-1.0.0.jar (no Fabric API pulled in; Quilt: Loading 5 mods), the server started normally (0 ERROR lines), the row showed — Ping not read yet, then 0 ms good connection. Manage Mods lists the helper as Craft Conductor's own, no Change version or Remove, 0 mods added. Not tried on 26.1. Note: the first Quilt setup hung in Quilt's own installer for 27 minutes (a stalled download, no time limit: see findings); the retry was fine.",
+      "evidence": ""
+    },
+    "1089": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:19:59+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Paper (ping-paper) with ping showing: Stop showing ping asks Stop showing players' ping? The helper is taken off the server at the next restart; Cancel changed nothing (still 0 ms); Stop: toast Ping stops showing after the next restart. Restart: plugins has no Craft Conductor Ping, no ping file left in .craft-conductor, the card shows Show players' ping… again. Second test home: an invited Viewer (See status only) sees no ping button on the card; an invited person with Manage mods sees Show players' ping….",
+      "evidence": ""
+    },
+    "1090": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:19:59+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. Vanilla 1.21.11 with the bot online: — with no Show players' ping…, Why no ping?: Minecraft doesn't share each player's ping without a mod or plugin, and plain Minecraft runs neither. Fabric 1.20.1: Craft Conductor's ping helper needs Minecraft 1.20.2 or newer on this server type, no button. In German (browser language de-DE): Warum kein Ping? with both reasons translated, buttons translated (Rauswerfen, Rundruf). Not tried: Paper/Purpur older than 1.17, NeoForge older than 1.20.2, Forge older than 1.20.1.",
+      "evidence": ""
+    },
+    "1091": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:19:59+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. With players' ping on, Paper 1.21.11 then Fabric 1.21.11: the plain client got in, appeared on the card with its ping (0-3 ms), and left cleanly (left the game; card back to nobody). The friends' download for these servers doesn't list the helper; the server logs have no repeated ping lines.",
+      "evidence": ""
+    },
+    "1092": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:20:00+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. NeoForge 1.21.1 (ping-neoforge): the card showed — with Show players' ping…; the question, Turn on, toast Ping shows after the next restart. Restart: mods has craft_conductor_ping-neoforge1.20.5-1.0.0.jar, Done in 1.4 s with 0 ERROR lines and no other mods; the row showed — Ping not read yet, then 0 ms good connection. Manage Mods lists the helper as Craft Conductor's own, no Change version or Remove, 0 mods added. Not tried on 1.20.4.",
+      "evidence": ""
+    },
+    "1094": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:20:00+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. Forge 1.21.1 (ping-forge): Show players' ping… and Turn on, restart: mods has craft_conductor_ping-forge1.20.6-1.0.0.jar, Done in 1.4 s, 0 ERROR lines; the row showed — Ping not read yet, then 0 ms good connection. Manage Mods lists the helper as Craft Conductor's own, no Change version or Remove. Not tried on 1.20.2/1.20.4 or 26.x.",
+      "evidence": ""
+    },
+    "1095": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:20:00+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. The friend is a test bot (mineflayer, a plain Minecraft client with no mods, offline mode on a test server) on this same computer, not a person on another computer. With players' ping on, NeoForge 1.21.1 then Forge 1.21.1: the plain client (nothing added for the ping) got in, appeared with its ping, and left cleanly. The friends' download doesn't list the helper; no repeated ping lines in the server logs.",
+      "evidence": ""
+    },
+    "1097": {
+      "status": "fail",
+      "tested_at": "2026-12-02T05:22:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. FAIL: New server, Custom setup, Fabric, Show beta versions lists Minecraft 26.4-pre-3, -pre-2, -pre-1 and 26.4-snapshot-10 … (beta); picking 26.4-pre-3, Create my server: toast '26.4-pre-3' is not a Minecraft version, nothing made (the same answer through the API). The check that a version looks like one (setup.py) allows one dash part with no dash in it (1.21-pre1), not Mojang's names since 26.x (26.4-pre-3, 26.4-snapshot-10), so no server can be made on a pre-release or snapshot today, and the pre-release ping reason couldn't be reached. The other half passed: on New server, Local files refused craft_conductor_ping-test.jar: that file name is kept for Craft Conductor's own ping helper: rename the file (not added to Your mods).",
+      "evidence": ""
+    },
+    "1079": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:28:18+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New servers (through the API, as New server sends them): Forge for Minecraft 1.20.3 installed (Forge 49.0.2) and started (Done 3.8 s); Forge 1.20.4 (49.2.13, Done 3.3 s) and Forge 1.20.1 (47.4.28, Done 3.4 s) too. On each a player got in and left (a test bot, a plain Minecraft client with no mods, offline mode; not the Minecraft Launcher).",
+      "evidence": ""
+    },
+    "1081": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:29:55+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. A server's Settings, Server icon (Now: Minecraft's own picture), Choose a picture… with a 1600x900 picture: toast Server icon saved. Minecraft shows it from the next restart; the card shows a 64x64 icon, and the server's card on Your servers shows it. Started: server-icon.png 64x64 in the server folder, and the server's list answer (what Minecraft's multiplayer list reads, asked with a script) carries the 64x64 picture (the middle square of the photo). Remove: Now: Minecraft's own picture; after the restart the list answer has no picture (Minecraft's own). An invited Viewer sees no Settings and no Server icon card. Not looked at in the Minecraft client itself.",
+      "evidence": ""
+    },
+    "1128": {
+      "status": "fail",
+      "tested_at": "2026-12-02T05:35:25+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Fabric 26.3 server, Mods: Manage Mods lists the server's and friends' mods together, each tagged Server, Players or Both, with All / Server / Players / Both filters and counts. Krypton (Both) set to Server: toast Krypton stays on the server only: friends don't get it; Friends, What friends get went from 5 mods to 4 (3 Both, 1 Players); set back to Both: 5 again. FAIL: Xaero's Minimap added with Download mods (Modrinth: needed on players' computers, optional on servers) was tagged Both in the browser and in Manage Mods (Added; installed with the next update ... Both), not Players; while the Friends page counts it as Players (5 mods: 4 Both, 1 Players). The two pages disagree about the same mod.",
+      "evidence": ""
+    },
+    "1083": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:51:15+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. New server, A modpack, Modrinth Adrenaline 26.5.0+mc26.3 (19 mods: a small pack, not All the Mods), Create my server: the page listed Downloading the modpack, Choosing the mods' files, Getting Java, Downloading the mods, Downloading the Minecraft server, Starting the server once to check it works, ticked each off in turn while the bar filled (0, 0.17, 0.53 … 0.62 during the mods, 0.83, then done: ready). A plain Fabric server with no mods from the sites (the 1122 server, one local jar) had no Downloading the mods step. Less motion: the moving (indeterminate) bar's animation is switched off by the page's style for reduced motion; the steps bar is a plain progress bar; not watched with Less motion on.",
+      "evidence": ""
+    },
+    "1121": {
+      "status": "pass",
+      "tested_at": "2026-12-02T05:51:15+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Modrinth Adrenaline server (26.5.0+mc26.3, 19 mods): Look for a new version offered 26.5.1; updated (1 mod added, 8 moved to the pack's new file; backup 20261201-235010-before-mod-updates-26.3). Backups, Roll back the whole server on that backup: the first try FAILED with [WinError 5] Access is denied renaming server.restoring/server -> server (the second time tonight, again the first roll back of that server; server left as it was); the second try: rolled back ... Minecraft 26.3, 19 mod(s). Then the mods folder is exactly as before the update, and Look for a new version offers 26.5.1 again (current 26.5.0).",
+      "evidence": ""
+    },
+    "1086": {
+      "status": "fail",
+      "tested_at": "2026-12-02T06:02:55+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. FAIL: New server, A modpack, CurseForge All the Mods 10 - ATM10 (8.6: 467 mods, NeoForge 1.21.1) with nothing added: no The modpack's own mods aren't checked line; Checking that the mods start together… ran for 2 min 13 s with Create my server greyed out. Why (filecheck.for_setup): the shortcut only applies when the setup sends no mods at all, but the page sends the pack's own players-only mods (26 here, in Your mods: 467 Both, 26 Players) as client_mods, so a pack with any players-only mods is checked in full. The rest (a mod on top, a pack mod removed, Create my server on this 467-mod pack) not done tonight.",
+      "evidence": ""
+    },
+    "1078": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:06:05+00:00",
+      "tester": "Claude Code",
+      "notes": "The published website (GitHub Pages, published from main after the 0.31.0 release; its demo says Demo: 0.31.0 beta), Edge desktop 1440x900 (Dark and Light) and phone-sized 390x844 (Dark; on the phone the Light/Dark switch is in the menu, not switched): Try the live demo and Download sit in the hero above the fold (top 477 px of 900 on desktop, 447 of 844 on the phone); the #demo section has a single Try the live demo button beside the phone QR card, no inline choice cards; clicking it opens the choice window (How would you like to start? ... Create my first server ...); no card or button on the page has a drop shadow. Pictures: results/v0.31.0/shots/1078-*.png.",
+      "evidence": ""
+    },
+    "813": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:20:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. A fresh home (panel 29973) whose Servers folder is D:/onedrive/cc-test-0310/Servers (OneDrive, signed in and syncing). Made a vanilla 26.2 server there: the first setup FAILED while Java 25 was unpacked into the home on E: ([WinError 5] Access is denied renaming java/.extract-… -> java/25/jdk-25.0.5.1+2: not OneDrive; see findings), Start then worked (Java in place). Start, Stop, manual backup fine. Update to 26.3, start, stop, then Roll back to the before-update backup right away, three times: each worked the first time (Minecraft 26.2), no leftovers. Free up space (attrib +U -P, as Explorer does) made all 4 backups online-only; restoring one worked (OneDrive downloaded it) and the server started after. Settings: Also copy every backup to a OneDrive folder: the copy landed there. With OneDrive shut down: a backup worked and was copied; OneDrive started again. Craft Conductor restarted: the server listed and started; no leftovers.",
+      "evidence": ""
+    },
+    "1102": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:30:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Release craft-conductor-linux-x64 v0.31.0 (checksum OK), Ubuntu 24.04 on WSL2 with systemd (a disposable Linux, not a separate computer), a fresh user cc031. The program in ~/bin; a server in the panel's home with its own service (craft-conductor-s1.service) and the panel with service install --panel (craft_conductor.service; Linger=yes). Stopped the panel (systemctl --user stop craft_conductor.service), ran craft-conductor uninstall in a terminal and answered y: it stopped the server in servers/s1, removed craft-conductor-s1.service and craft_conductor.service, switched off lingering for cc031 (nothing else of yours needed it), deleted the settings and state and the program; kept the servers and worlds, the server's backups and the exports. Afterwards systemctl --user list-unit-files has no craft units, lingering is off. Notes: run with its answer piped in (no terminal) it only prints the plan and Nothing was changed; with the program saved as ~/craft-conductor (the same name as its own folder) it stopped with Not a directory: .../craft-conductor/.craft-conductor/hub.pid instead of saying why.",
+      "evidence": ""
+    },
+    "1103": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:30:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Release craft-conductor-linux-x64 v0.31.0 (checksum OK), Ubuntu 24.04 on WSL2 with systemd (a disposable Linux, not a separate computer), a fresh user cc031. The panel running as its own user unit (service install --panel). Uninstall through the page's own requests (sign in, GET and POST /api/hub/uninstall with every box off and the password, as the Uninstall window sends them), made with curl on that Linux computer as cc031: a browser on Windows reaching it through WSL's port forwarding counts as another computer (no Uninstall shown, refused), and so did curl run as root. Result: the unit was removed, the panel closed at the end and systemd didn't start it again (inactive, no unit files, nothing on port 8765 after 40 s), the report (saved to ~/Downloads/Craft Conductor uninstall report.txt) lists loginctl disable-linger cc031 under Left for you to do; program deleted, servers and exports kept. Not seen: the report staying on the page in a browser (no browser on that Linux).",
+      "evidence": ""
+    },
+    "1104": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:36:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Ubuntu 24.04 on WSL2 with systemd (a disposable Linux, not a separate computer). Release craft-conductor-linux-x64 v0.31.0 in /opt, home /srv/cc1104; as root: service install --panel made /etc/systemd/system/craft_conductor.service (enabled, started). Service stopped; craft-conductor uninstall --yes as a normal user with the same home: it couldn't delete root's files (said so under Couldn't be removed) and listed the unit under Left for you to do: craft_conductor.service is a system service, which only root can remove: sudo systemctl disable --now craft_conductor.service && sudo rm /etc/systemd/system/craft_conductor.service && sudo systemctl daemon-reload. Then as root with the same home, uninstall --yes: removed craft_conductor.service (/etc/systemd/system/...), deleted settings and the program; afterwards systemd has no such unit (Unit craft_conductor.service could not be found).",
+      "evidence": ""
+    },
+    "1105": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:36:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Ubuntu 24.04 on WSL2 with systemd (a disposable Linux, not a separate computer). pipx install of the release wheel craft_conductor-0.31.0-py3-none-any.whl (checksum OK) as a fresh user; a server in its home with a backup, and an exports folder. craft-conductor uninstall --yes: Removed: Settings and state (deleted .craft-conductor); Kept: the backups and the servers; exports still there; Left for you to do: Remove the program: pipx uninstall craft-conductor (report saved in ~/Downloads). The command was still there afterwards; pipx uninstall craft-conductor removed it (which craft-conductor: gone).",
+      "evidence": ""
+    },
+    "1106": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:36:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Ubuntu 24.04 on WSL2 with systemd (a disposable Linux, not a separate computer). Docker 29 with the repository's docker-compose.yml, image ghcr.io/silverwrx03/craft-conductor:v0.31.0 (reports 0.31.0), healthy; a server with a backup and an exports file in /data. docker compose stop, then the image once more on the same volume: docker run --rm -v cc1106_craft-conductor-data:/data <image> craft-conductor uninstall --yes (the image has no entrypoint, so the command is craft-conductor uninstall --yes, not just uninstall --yes; the manual doesn't show the Docker command). It deleted /data/.craft-conductor (and the backup lock key, with a warning), kept /data/servers, the backups and /data/exports, listed docker rm -f craft-conductor, docker rmi ghcr.io/silverwrx03/craft-conductor and docker volume rm, said the report couldn't be saved (no Downloads folder) and printed it in full. The stopped container and the images were untouched.",
+      "evidence": ""
+    },
+    "1112": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:37:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Release craft-conductor-linux-x64 v0.31.0 on Ubuntu 24.04 (WSL2), one user with the control panel (service install --panel, craft_conductor.service active) and a classic craft-conductor run folder ~/srv2. craft-conductor -C ~/srv2 uninstall --yes: Removed only ~/srv2/.craft-conductor; kept its server, toml, lock file and backups; The program: kept: shared with the Craft Conductor at ~/craft-conductor (to remove it, run craft-conductor uninstall without -C); the panel's service untouched (still active), lingering still on. On Linux there are no firewall rules, invite link handler or launcher games to check; the Windows side of this wasn't tried.",
+      "evidence": ""
+    },
+    "819": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:40:01+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Fabric 1.21.11 server (Fabric API 0.141.6, Lithium 0.21.4, Dynmap v3.8 optional), set to follow the newest release, [updates] wait_for_all_mods = false (in its craft-conductor.toml; with it on, Dynmap held the update back: no update to test). Rehearse it on a copy first to 26.3: Installing the update on the copy: Minecraft 1.21.11 -> 26.3, Fabric API -> 0.168.0+26.3, Lithium -> mc26.3-0.26.4, - Dynmap; It started (23.7 s including the install), watched 3 minutes: It worked (TPS 20, 0 warnings, 0 errors, no lag). The real update then made exactly those changes (updated: Minecraft 1.21.11 -> 26.3; installed after: Fabric API 0.168.0+26.3, Lithium mc26.3-0.26.4, Dynmap gone), and the server started and stopped on 26.3.",
+      "evidence": ""
+    },
+    "1108": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:40:01+00:00",
+      "tester": "Claude Code",
+      "notes": "Release craft-conductor-linux-x64 v0.31.0 on Ubuntu 24.04 (WSL2), a fresh user; through the command (the Uninstall window's warning wasn't looked at). A server whose backups include the locked parts (logs and secrets), with an IP ban (banned-ips.json), backed up. uninstall --yes: warns that the backup lock key is deleted (... won't open anywhere afterwards; To keep the key, add --keep-lockbox-key) and deletes .craft-conductor/backup.key; installed again on the same computer, restore -y of the kept backup: restored, its logs and secrets couldn't be opened (they were locked on another computer or account): the server's own were kept; the ban list didn't come back. Again with uninstall --yes --keep-lockbox-key: Kept: Backup lock key in .craft-conductor/backup.key; installed again, the same restore brought the IP ban back. Note: restore without -y and no terminal stops with EOF when reading a line instead of saying to add --yes.",
+      "evidence": ""
+    },
+    "815": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:40:20+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Microsoft Defender on (real-time protection and antivirus enabled, signatures updated 2026-12-01 16:10) through this run: downloaded and ran the release exe, made about 20 servers (Fabric, Quilt, Paper, NeoForge, Forge, vanilla, two modpacks), backups, roll backs, updates, an interrupted update, exports of modpacks. Defender has no detections at all (Get-MpThreatDetection is empty) and a custom scan of the release download folder (Start-MpScan) found nothing. But Defender's scanning of freshly unpacked files is the likely cause of three Access is denied failures tonight (two roll backs and one Java install: see 810, 813, 1121 and the findings): nothing was quarantined, the rename just came too soon.",
+      "evidence": ""
+    },
+    "1107": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:41:46+00:00",
+      "tester": "Claude Code",
+      "notes": "Release craft-conductor-linux-x64 v0.31.0 on Ubuntu 24.04 (WSL2), two disposable installs for one user, through the command (the Uninstall window's second question naming the servers, and launcher games/Prism instances, weren't tried: no launchers there). Every box off (uninstall --yes): kept the servers and worlds and the server's backups (the exports folder too); the program installed again: the server is still there (status: not running, its folder). Every delete box (--delete-servers --delete-backups --delete-exports --delete-games): deleted the backups, the servers folder, the settings and state and the program; a file of mine in ~/Downloads and one in the home folder untouched. A hand-made file in the exports folder (not an export Craft Conductor made) was left there.",
+      "evidence": ""
+    }
+  },
   "notes": "Release 0.31.0 (see the changelog: the UI redesign, server icon, make a modpack, players' ping, Removing Craft Conductor, Schedule, one mod list, first-time guide, cloud backups, Help beside the page and the readability pass; issues #306, #332, #340, #354-#361). Release gate 802-820 is run in full on every release. Features 1072-1078, 1081-1113, 1126-1137; fixes 1079, 1114-1125, 1138 (1138 needs a Mac with macOS 15 or newer)."
 }
