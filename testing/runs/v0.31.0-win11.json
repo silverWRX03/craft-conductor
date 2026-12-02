@@ -513,6 +513,13 @@
       "tester": "Claude Code",
       "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Paper 1.21.11 with players' ping showing. A friend from another address: a test bot (plain Minecraft client, offline-mode test server) in WSL's Linux on this PC, connecting through the virtual network (the server logged it from 172.31.x, not this computer): for its first seconds the row showed — Ping not read yet (not 0 ms, good connection), then 3 ms, 4 ms, 1 ms, 0-1 ms (good connection), updating. A player on the server's own computer (a bot at 127.0.0.1): — Ping not read yet, then a few ms, then 0 ms after about half a minute. Not a person on a second real computer.",
       "evidence": ""
+    },
+    "1126": {
+      "status": "pass",
+      "tested_at": "2026-12-02T07:54:32+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Hours wed 00:00-00:30: started itself at 00:00; at 00:30 waited 10 min for the player (bot) to leave, backed up at 00:40 (before-scheduled-stop), counted down in game at 10/5/1 min, stopped 00:50. Start outside hours asked how long: For 1 hour (started ~00:51) stopped itself at ~01:51; Until I stop it kept the server running past the next window end (01:30) to 01:54+.",
+      "evidence": ""
     }
   },
   "notes": "Release 0.31.0 (see the changelog: the UI redesign, server icon, make a modpack, players' ping, Removing Craft Conductor, Schedule, one mod list, first-time guide, cloud backups, Help beside the page and the readability pass; issues #306, #332, #340, #354-#361). Release gate 802-820 is run in full on every release. Features 1072-1078, 1081-1113, 1126-1137; fixes 1079, 1114-1125, 1138 (1138 needs a Mac with macOS 15 or newer)."
