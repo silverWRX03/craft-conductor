@@ -506,6 +506,13 @@
       "tester": "Claude Code",
       "notes": "Release craft-conductor-linux-x64 v0.31.0 on Ubuntu 24.04 (WSL2), two disposable installs for one user, through the command (the Uninstall window's second question naming the servers, and launcher games/Prism instances, weren't tried: no launchers there). Every box off (uninstall --yes): kept the servers and worlds and the server's backups (the exports folder too); the program installed again: the server is still there (status: not running, its folder). Every delete box (--delete-servers --delete-backups --delete-exports --delete-games): deleted the backups, the servers folder, the settings and state and the program; a file of mine in ~/Downloads and one in the home folder untouched. A hand-made file in the exports folder (not an export Craft Conductor made) was left there.",
       "evidence": ""
+    },
+    "1096": {
+      "status": "pass",
+      "tested_at": "2026-12-02T06:59:02+00:00",
+      "tester": "Claude Code",
+      "notes": "Release exe v0.31.0 (sha256 70caae7…), isolated home. Paper 1.21.11 with players' ping showing. A friend from another address: a test bot (plain Minecraft client, offline-mode test server) in WSL's Linux on this PC, connecting through the virtual network (the server logged it from 172.31.x, not this computer): for its first seconds the row showed — Ping not read yet (not 0 ms, good connection), then 3 ms, 4 ms, 1 ms, 0-1 ms (good connection), updating. A player on the server's own computer (a bot at 127.0.0.1): — Ping not read yet, then a few ms, then 0 ms after about half a minute. Not a person on a second real computer.",
+      "evidence": ""
     }
   },
   "notes": "Release 0.31.0 (see the changelog: the UI redesign, server icon, make a modpack, players' ping, Removing Craft Conductor, Schedule, one mod list, first-time guide, cloud backups, Help beside the page and the readability pass; issues #306, #332, #340, #354-#361). Release gate 802-820 is run in full on every release. Features 1072-1078, 1081-1113, 1126-1137; fixes 1079, 1114-1125, 1138 (1138 needs a Mac with macOS 15 or newer)."
