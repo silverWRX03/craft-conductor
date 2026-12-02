@@ -15,7 +15,10 @@ const OPEN_TIP = {
   windows: ["Open the file you downloaded (it's in your Downloads folder).",
     "If Windows says it \"protected your PC\", choose More info → Run anyway: Craft Conductor is free and isn't code-signed.",
     "Smart App Control blocked it, with no Run anyway? Until Craft Conductor is code-signed: open Windows Security → App & browser control → Smart App Control settings, turn it off, open the file, then turn it back on."],
-  macos: ["Open your Downloads folder, right-click the file and choose Open (the first time only)."],
+  // (a Mac won't open a download that isn't notarized with a double-click, and a browser download isn't
+  // runnable: Terminal, once. Right-click → Open no longer gets past macOS 15 and later.)
+  macos: ["The first time, your Mac won't open it with a double-click: Craft Conductor is free and isn't notarized by Apple.",
+    ["Open Terminal (Applications → Utilities), paste this line and press Return:", "cd ~/Downloads; chmod +x craft-conductor-join-macos-arm64; xattr -d com.apple.quarantine craft-conductor-join-macos-arm64; ./craft-conductor-join-macos-arm64"]],
   linux: ["Make the file runnable (chmod +x) and run it."],
   "linux-arm64": ["Make the file runnable (chmod +x) and run it."],
 };
@@ -133,14 +136,16 @@ function render() {
   const codeBox = h("input", { readonly: true, value: invite.code, "aria-label": "Invite code", class: "code" });
   const openHelp = h("div", { class: "notice hidden", role: "status" },
     h("strong", {}, "Opening Craft Conductor…"), " If your browser asks, choose Open. Craft Conductor brings back its page even if you closed that tab.",
-    h("br"), "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it; the invite is already copied for it.");
+    h("br"), "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it.");
 
   const download = (key) => async () => {
-    const copied = await copy(invite.code);  // Craft Conductor finds it when it opens
+    // Craft Conductor finds it when it opens. (Not on a Mac: copying the Terminal line would replace it, so the
+    // invite is shown to paste.)
+    const copied = key === "macos" ? false : await copy(invite.code);
     steps.classList.remove("hidden");
     steps.replaceChildren(...[
       h("h2", {}, "Next: open Craft Conductor"),
-      h("ol", {}, (OPEN_TIP[key] || OPEN_TIP.windows).map((t) => h("li", {}, t)),
+      h("ol", {}, (OPEN_TIP[key] || OPEN_TIP.windows).map((t) => h("li", {}, Array.isArray(t) ? [t[0], h("br"), h("code", { class: "cmd" }, t[1])] : t)),
         h("li", {}, copied ? "Craft Conductor finds your invite by itself and sets up Minecraft: pick your launcher and press the button."
           : "When Craft Conductor asks for your invite, paste this:")),
       copied ? null : h("div", { class: "row" }, codeBox, h("button", { class: "btn", onclick: () => copy(invite.code).then((ok) => ok && toast("Copied")) }, "Copy")),

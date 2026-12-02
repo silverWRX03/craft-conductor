@@ -1,4 +1,4 @@
-# Craft Conductor: Creating and managing  your own modded  Minecraft server should be easy for you and friends that want to play on your modded server!
+# Craft Conductor: Creating and managing your own modded Minecraft server should be easy for you and friends that want to play on your modded server!
 
 <img src="docs/icon.png" alt="Craft Conductor" width="128" align="right">
 
@@ -28,7 +28,7 @@ control panel with made-up servers, players and mods. Nothing is installed.
 ## What it does
 
 - **Makes a server for you:** Fabric, NeoForge, Forge, Quilt, Paper or plain Minecraft, with the
-  right Java, loader and mods, checked to start before you play.
+  right Java and mods, checked to start before you play.
 - **Keeps it up to date:** it moves to a new Minecraft **once every mod supports it**, with a backup
   first and an automatic rollback if the new version doesn't start.
 - **Finds mods and modpacks** on Modrinth and CurseForge, adds what they need, and tells you which mod
@@ -47,7 +47,7 @@ control panel with made-up servers, players and mods. Nothing is installed.
 </table>
 
 The **[user manual on the wiki](https://github.com/silverWRX03/craft-conductor/wiki/Craft-Conductor-Manual)** shows everything, page by page with
-pictures (it's also in the app: Help → User manual).
+pictures. It's in the app too: press **Help** at the top of any page (or F1) for that page's part.
 
 ## Download and run
 
@@ -60,19 +60,17 @@ Get the file for your computer. It's a single file: no installer, no Python, and
 | Linux, 64-bit Intel/AMD | [`craft-conductor-linux-x64`](https://github.com/silverWRX03/craft-conductor/releases/latest/download/craft-conductor-linux-x64) |
 | Linux on ARM (Raspberry Pi 4/5, 64-bit) | [`craft-conductor-linux-arm64`](https://github.com/silverWRX03/craft-conductor/releases/latest/download/craft-conductor-linux-arm64) |
 
-1. **Open it.** On Windows, if SmartScreen says it "protected your PC", choose **More info → Run
-   anyway** (Craft Conductor isn't code-signed yet). If **Smart App Control** blocks it (newer
-   Windows 11 PCs), turn it off in Windows Security → App & browser control → Smart App Control
-   settings, open the file, then turn it back on: a temporary workaround until the downloads are
-   code-signed. On a Mac, run it once from Terminal: see
-   [Getting started](https://github.com/silverWRX03/craft-conductor/wiki/Getting-started).
-2. **Your browser opens Craft Conductor.** Until you've made a server, it first asks whether you're
-   joining a friend: press **Run my own server** (under "Or run a Minecraft server of your own").
-   In the control panel, accept the notice, sign in with `PASSWORD`, and choose your own password.
-   It then asks once where to keep your servers, backups and exports (change them later in
-   Craft Conductor settings → Folders).
-3. **Press New server,** pick the kind of server and your mods, and **Create my server**. Then
-   **Start**, and join it from Minecraft.
+1. **Open it.** Craft Conductor isn't code-signed yet, so the first time:
+   - **Windows:** if SmartScreen says it "protected your PC", choose **More info → Run anyway**.
+     If **Smart App Control** blocks it, turn that off (Windows Security → App & browser control →
+     Smart App Control settings), open the file, then turn it back on.
+   - **Mac:** a double-click won't open it. Run it once from Terminal: see
+     [Getting started](https://github.com/silverWRX03/craft-conductor/wiki/Getting-started).
+2. **Your browser opens Craft Conductor.** Press **Run my own server**. Accept the notice, sign in
+   with `PASSWORD`, and choose your own password. Then pick where to keep your servers, backups and
+   exports (you can change this later in Craft Conductor settings → Folders).
+3. **Press New server,** pick the kind of server and your mods, and press **Create my server**. Then
+   press **Start**, and join it from Minecraft.
 
 **Joining a friend's server?** Open the invite link they sent you: it offers the right download and
 sets up your game. See [Joining a friend's server](https://github.com/silverWRX03/craft-conductor/wiki/Joining-a-friends-server).
@@ -142,8 +140,8 @@ Configuration is `craft-conductor.toml`, per-server state is `.craft-conductor/`
 control panel's default home is `~/craft-conductor`. Environment variables use the
 `CRAFT_CONDUCTOR_` prefix.
 
-The upcoming 0.22 testing release requires a fresh setup. It does not migrate previous
-installation names or settings. Copy any worlds you want to keep before switching.
+Installs from before 0.22 used other names and aren't moved over: copy any worlds you want to
+keep, then set up fresh.
 
 ## Development
 

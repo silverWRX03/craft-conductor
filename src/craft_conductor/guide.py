@@ -1,7 +1,8 @@
 """The first-time guide (roadmap 43): someone running a Minecraft server for the first time is walked
 through the normal pages, not a separate wizard. The New server page shows one section at a time
 (Next, Back, Edit; Show all options turns the guide off), and once the server is made, its Friends
-page points out how friends outside get in and where the invite is (each hint until Got it).
+page points out how friends outside get in, where the invite is, and Help (or F1) for the page on show
+(each hint until Got it).
 
 It shows by itself the first time Craft Conductor is used (dismissing it is fine), and starts again
 from Help or the Servers page. Its state is kept in the hub's file under ``"guide"``:
@@ -10,7 +11,7 @@ from Help or the Servers page. Its state is kept in the hub's file under ``"guid
 
 from __future__ import annotations
 
-HINTS = ("network", "invite")  # the Friends page's hints: how friends outside join, the invite link
+HINTS = ("network", "invite", "help")  # the Friends page's hints: how friends outside join, the invite link, Help (F1)
 
 
 def state(hub) -> dict:

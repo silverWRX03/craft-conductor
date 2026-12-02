@@ -124,7 +124,7 @@ class Health:
                               "title": f"Only {_gb(free)} of disk space left",
                               "detail": f"On the drive with {where}. " + ("Backups, updates and the world itself may fail to save. "
                                         if bad else "Backups and updates need room. ") +
-                                        "Delete old backups or exports, or move backups to another drive (Settings → Backup copies)."})
+                                        "Delete old backups or exports, or move backups to another drive (Craft Conductor settings → Folders)."})
         busy = self._cpu_sample()
         if busy is not None:
             self.cpu.append(busy)

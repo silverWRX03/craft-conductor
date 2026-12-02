@@ -1242,3 +1242,100 @@ button.side-tag::after { content: ""; position: absolute; inset: -7px -2px; }
   .backup-table td:first-child { flex-basis: 100%; }
   .backup-table td:last-child { margin-inline-start: auto; }
 }
+
+/* The help drawer (roadmap 33, help drawer in app.js): beside the page on a wide screen, over its edge
+   on a laptop, a full sheet on a phone; › folds it to a strip at the edge. */
+:root { --help-w: clamp(320px, 30vw, 440px); --help-rail: 48px; }
+.help-btn { flex: none; gap: 6px; }
+.topbar .help-btn { margin-inline-start: 8px; }
+.topbar .actions.hidden ~ .help-btn, body.setup-mode .topbar .help-btn { margin-inline-start: auto; }
+.topbar .help-btn + .bell, .topbar .actions.hidden ~ .help-btn + .bell, body.setup-mode .topbar .help-btn + .bell { margin-inline-start: 8px; }
+.help-btn[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
+.help-drawer { position: fixed; z-index: 75; inset-block: 0; inset-inline-end: 0; width: var(--help-w); display: flex; flex-direction: column;
+  background: var(--panel); border-inline-start: 1px solid var(--border); box-shadow: -12px 0 32px var(--shadow); }
+.help-drawer[hidden], .help-rail[hidden] { display: none; }
+.help-drawer.entering { animation: help-in .25s ease-out; }
+@keyframes help-in { from { transform: translateX(40px); opacity: 0; } }
+:root[dir="rtl"] .help-drawer.entering { animation-name: help-in-rtl; }
+@keyframes help-in-rtl { from { transform: translateX(-40px); opacity: 0; } }
+.help-drawer-head { display: flex; align-items: flex-start; gap: 6px; padding: 18px 16px 8px 22px; }
+.help-drawer-name { flex: 1; min-width: 0; }
+.help-kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.help-drawer-title { margin: 2px 0 0; font-size: 20px; line-height: 1.25; outline: none; }
+#help-drawer-title:focus { outline: none; box-shadow: none; }  /* (focused for screen readers, not pressed) */
+.help-fold span, .help-rail .btn span { font-size: 20px; line-height: 1; }
+.help-close-word { display: none; }
+.help-drawer-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 22px 14px; border-bottom: 1px solid var(--border); }
+.help-contents-btn { gap: 6px; white-space: nowrap; flex: none; }
+.help-caret { font-size: 12px; opacity: .8; }
+.help-full { font-weight: 600; white-space: nowrap; }
+.help-menu { overflow-y: auto; max-height: min(70vh, 560px); margin: 0 12px; padding: 6px; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 28px var(--shadow); }
+.help-menu[hidden] { display: none; }
+.help-menu-head { padding: 10px 12px 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.help-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.help-menu-item:hover { background: var(--hover-bg); }
+.help-menu-item.current { background: var(--selected-bg); font-weight: 600; box-shadow: inset 3px 0 0 var(--accent); }
+.help-menu-here { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.help-drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 22px 28px; overscroll-behavior: contain; }
+.help-drawer-body > .rich > :first-child { margin-top: 0; }
+.help-drawer-body h3 { margin: 1.4em 0 .4em; font-size: 17px; }
+.help-drawer-body h4 { margin: 1.2em 0 .3em; font-size: 15px; }
+.help-drawer-body ul, .help-drawer-body ol { padding-inline-start: 20px; }
+.help-drawer-body li + li { margin-top: 6px; }
+.help-drawer-body blockquote { margin: 14px 0; padding: 10px 14px; border-inline-start: 3px solid var(--accent); background: var(--panel-2); border-radius: 6px; }
+.help-drawer-body .help-shot { margin: 12px 0 16px; padding: 8px; background: var(--panel-2); border-radius: 12px; }
+.help-drawer-body .help-shot .help-img { max-width: 100%; }
+.help-drawer-body .help-shot .help-img.narrow { max-width: 180px; }
+.help-drawer-body .help-shot figcaption { padding: 2px 6px 0; }
+.help-rail { position: fixed; z-index: 75; inset-block: 0; inset-inline-end: 0; width: var(--help-rail); display: flex; flex-direction: column; align-items: center;
+  gap: 14px; padding-top: 16px; background: var(--panel); border-inline-start: 1px solid var(--border); }
+.help-rail-label { writing-mode: vertical-rl; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+/* Above a phone, the page (top bar included) makes room for it: nothing of the page is under it. */
+@media (min-width: 768px) {
+  .app.help-open { padding-inline-end: var(--help-w); }
+  .app.help-folded { padding-inline-end: var(--help-rail); }
+  .help-drawer { box-shadow: none; }
+}
+@media (min-width: 1024px) {
+  #app.help-open .topbar .help-btn > span:not(.cc-nav-icon) { display: none; }  /* (pressed: its icon is enough) */
+  /* A narrow page beside it: the server's name gets a line of its own, the buttons the next. */
+  #app.help-open .content { container-type: inline-size; }
+}
+@container (max-width: 700px) {
+  .topbar .server-id { flex-basis: 100%; }
+  .topbar .server-id .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* The top bar on smaller screens: Help beside the bell (both at the corner there). */
+@media (max-width: 1023px) {
+  #app .topbar .help-btn { position: absolute; top: 16px; inset-inline-end: 68px; margin: 0; }
+  #app .topbar { padding-inline-end: 176px; }
+  :root[data-style="modern"] .topbar .help-btn { height: 44px; }
+}
+/* Phones: a full sheet, with Close spelled out. */
+@media (max-width: 767px) {
+  .help-drawer { width: 100%; z-index: 90; border-inline-start: 0; box-shadow: none; }
+  #help-drawer .help-fold { display: none; }
+  .help-close-word { display: inline; }
+  .help-close { gap: 6px; }
+  .help-drawer-head { padding: 16px 16px 8px; }
+  .help-drawer-tools { padding: 4px 16px 12px; }
+  .help-drawer-body { padding: 14px 16px 28px; }
+  .help-rail { display: none; }
+  #app .topbar { padding-inline-end: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="normal"]) .help-drawer.entering { animation: none; } }
+:root[data-motion="less"] .help-drawer.entering { animation: none; }
+body.browse-mode :is(.help-drawer, .help-rail, .help-btn) { display: none; }
+@media print { .help-drawer, .help-rail, .help-btn { display: none !important; } .app.help-open, .app.help-folded { padding: 0 !important; } }
+
+/* A picture full size (showPicture in app.js): the Help pictures, pressed. */
+.help-shot a { cursor: zoom-in; }
+.picture-view { padding: 24px; }
+.picture-box { margin: 0; max-width: min(1440px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; box-shadow: 0 20px 60px var(--shadow-strong); }
+.picture-scroll { min-height: 0; overflow: auto; }
+.picture-box img { display: block; max-width: 100%; max-height: calc(100vh - 140px); width: auto; height: auto; margin: 0 auto; border-radius: 8px; }
+.picture-box figcaption { flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+@media (max-width: 767px) { .picture-view { padding: 8px; } }

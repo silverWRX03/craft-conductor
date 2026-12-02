@@ -176,7 +176,7 @@ def _platform(manifest: dict) -> tuple[str, str, str]:
         name, _, build = str(x.get("id", "")).partition("-")
         if name.lower() in cf.LOADER_TYPES:
             return minecraft, name.lower(), configmod.loader_build(build, minecraft)
-    raise ModpackError("the modpack's mod loader isn't one Craft Conductor runs (Fabric, Quilt, Forge or NeoForge)")
+    raise ModpackError("the modpack's server type isn't one Craft Conductor runs (Fabric, Quilt, Forge or NeoForge)")
 
 
 def _server_jars(api: _Api, mod: dict, f: dict, tmp: Path) -> set[str] | None:

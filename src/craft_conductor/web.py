@@ -5728,7 +5728,7 @@ class Api:
             raise ApiError(400, f"watch the copy for 1 to {rehearsal.WATCH_MAX} minutes")
         daemons = self.web.hub.daemons.values() if not self.web.hub.is_single else [self.d]
         if any(d.rehearsal is not None and d.rehearsal.state == "running" for d in daemons):
-            raise ApiError(409, "an update rehearsal is already running; wait for it or stop it")
+            raise ApiError(409, "an update test is already running; wait for it or stop it")
         if self.d.job:
             raise ApiError(409, f"busy: {self.d.job['name']} is running")
         r = self.d.start_rehearsal(target, minutes)
@@ -5737,7 +5737,7 @@ class Api:
     def stop_rehearsal(self, q, b) -> dict:
         r = self.d.rehearsal
         if r is None or r.state != "running":
-            raise ApiError(404, "no rehearsal is running")
+            raise ApiError(404, "no update test is running")
         r.cancel.set()
         return {"ok": True}
 

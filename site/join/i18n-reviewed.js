@@ -7,11 +7,11 @@ const SITE_I18N_REVIEWED = {
   },
   pt: {
     "Craft Conductor finds your invite by itself and sets up Minecraft: pick your launcher and press the button.": "O Craft Conductor encontra seu convite automaticamente e configura o Minecraft: escolha seu launcher e aperte o botão.",
-    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it; the invite is already copied for it.": "Nada aconteceu? O Craft Conductor ainda não está configurado para abrir links neste computador (em Macs, ou se o Craft Conductor nunca foi executado): baixe-o acima e abra-o; o convite já está copiado.",
+    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it.": "Nada aconteceu? O Craft Conductor ainda não está configurado para abrir links neste computador (em Macs, ou se o Craft Conductor nunca foi executado): baixe-o acima e abra-o.",
   },
   fr: {
     "Craft Conductor finds your invite by itself and sets up Minecraft: pick your launcher and press the button.": "Craft Conductor trouve automatiquement votre invitation et configure Minecraft : choisissez votre lanceur et appuyez sur le bouton.",
-    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it; the invite is already copied for it.": "Rien ne se passe ? Craft Conductor n’est pas encore configuré pour ouvrir les liens sur cet ordinateur (sur Mac, ou s’il n’a encore jamais été lancé) : téléchargez-le ci-dessus et ouvrez-le ; l’invitation est déjà copiée.",
+    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it.": "Rien ne se passe ? Craft Conductor n’est pas encore configuré pour ouvrir les liens sur cet ordinateur (sur Mac, ou s’il n’a encore jamais été lancé) : téléchargez-le ci-dessus et ouvrez-le.",
   },
   de: {
     "Run": "Ausführen",
@@ -30,7 +30,7 @@ const SITE_I18N_REVIEWED = {
     "If Windows says it \"protected your PC\", choose More info → Run anyway: Craft Conductor is free and isn't code-signed.": "Windows에서 ‘PC를 보호했습니다’라고 하면 추가 정보 → 실행을 선택하세요. Craft Conductor는 무료이며 코드 서명이 없습니다.",
     "If your browser asks, choose Open. Craft Conductor brings back its page even if you closed that tab.": "브라우저가 물으면 열기를 선택하세요. 탭을 닫았어도 Craft Conductor가 페이지를 다시 엽니다.",
     "Invite copied: open Craft Conductor": "초대가 복사되었습니다: Craft Conductor를 여세요",
-    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it; the invite is already copied for it.": "아무 일도 없나요? 이 컴퓨터의 Craft Conductor가 아직 링크를 열도록 설정되지 않았습니다(Mac이거나 Craft Conductor를 실행한 적이 없는 경우). 위에서 다운로드해 여세요. 초대는 이미 복사되어 있습니다.",
+    "Nothing happened? Craft Conductor isn't set up to open links on this computer yet (Macs, or Craft Conductor never run): download it above and open it.": "아무 일도 없나요? 이 컴퓨터의 Craft Conductor가 아직 링크를 열도록 설정되지 않았습니다(Mac이거나 Craft Conductor를 실행한 적이 없는 경우). 위에서 다운로드해 여세요.",
     "Opening Craft Conductor…": "Craft Conductor를 여는 중…",
     "Run": "실행",
     "When Craft Conductor asks for your invite, paste this:": "Craft Conductor가 초대를 요청하면 이것을 붙여 넣으세요:",

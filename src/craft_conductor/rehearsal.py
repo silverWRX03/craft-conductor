@@ -295,7 +295,7 @@ class Rehearsal:
             rm = self._manager()
             decision, changes = rm.check(self.target, retry_failed=True)
             if decision.plan is None or changes is None or changes.empty:
-                raise RehearsalError("there's no update to rehearse" if decision.plan else "no update can be installed yet")
+                raise RehearsalError("there's no update to test" if decision.plan else "no update can be installed yet")
             plan = decision.plan
             result.update({"to": plan.minecraft, "fingerprint": plan.fingerprint, "changes": changes.summary(),
                            "target": self.target})
@@ -359,7 +359,7 @@ class Rehearsal:
         except Exception as e:
             if not isinstance(e, (RehearsalError, OSError)):
                 log.exception("the update rehearsal failed")
-            self.say(f"The rehearsal couldn't be done: {e}")
+            self.say(f"The test couldn't be done: {e}")
             self.result = {**result, "error": str(e), "verdict": "error"}
             self.state = "failed"
         finally:

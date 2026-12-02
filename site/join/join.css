@@ -24,6 +24,7 @@ a { color: var(--accent-2); }
 .code { flex: 1; min-width: 0; width: 100%; font: 13px ui-monospace, Menlo, Consolas, monospace; padding: 8px 10px; border: 1px solid var(--border);
   border-radius: 8px; background: var(--code); color: var(--text); margin-top: 8px; }
 code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+code.cmd { display: block; margin-top: 6px; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; user-select: all; }
 .muted { color: var(--muted); } .small { font-size: 14px; } .center { text-align: center; }
 .notice { background: var(--code); border-inline-start: 4px solid var(--accent); padding: 10px 14px; border-radius: 6px; }
 .hidden { display: none; }
