@@ -9868,5 +9868,57 @@
       "backups"
     ],
     "source": "added-in-git"
+  },
+  {
+    "id": 1134,
+    "section": "Feature: Help beside the page (roadmap 33)",
+    "step": "On a server's Backups page, type a label, then press Help at the top: the Backups part of the manual opens on the right, the page moves over to make room (the Stop button, the bell and Help stay visible), and the label you typed is still there. Press a picture in it: it opens full size; Escape closes the picture only.",
+    "type": "Core",
+    "tags": [
+      "help"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1135,
+    "section": "Feature: Help beside the page (roadmap 33)",
+    "step": "With help open, go to the Players page: it follows (Players). Contents lists the manual's parts with This page marked; pick Mods. Press › to fold it to a strip on the right, ‹ to open it again, Escape to close it. Press F1 on any page: that page's help opens; F1 again closes it. Open the full manual opens at the same part.",
+    "type": "Core",
+    "tags": [
+      "help"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1136,
+    "section": "Feature: Help beside the page (roadmap 33)",
+    "step": "On a phone, press Help: the help fills the screen; Close brings back the page as it was.",
+    "type": "Extra",
+    "tags": [
+      "help",
+      "phone"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1137,
+    "section": "Feature: Help beside the page (roadmap 33)",
+    "step": "On a new install, the first-time guide's Friends page shows a third tip, Help for this page; Got it on it ends the guide.",
+    "type": "Extra",
+    "tags": [
+      "guide"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1138,
+    "section": "Fix: Mac steps on the invite page (0.31.0)",
+    "step": "On a Mac with macOS 15 or newer, open an invite link and press the Mac download: the page shows the Terminal line and the invite with Copy. Paste the line in Terminal: Craft Conductor opens; paste the invite when it asks: it sets up the game.",
+    "type": "Core",
+    "tags": [
+      "friends",
+      "mac"
+    ],
+    "source": "added-in-git"
   }
 ]

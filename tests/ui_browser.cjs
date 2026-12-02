@@ -393,7 +393,7 @@ const assert = require('node:assert/strict');
   const keep = page.getByRole('button', {name: 'Keep Hidden', exact: true});
   await keep.waitFor();
   const warning = await page.locator('.modal-backdrop', {has: keep}).innerText();
-  assert.match(warning, /competitive speedrunning without a set seed/);
+  assert.match(warning, /speedruns without a set seed/);
   assert.match(warning, /soft cheat/);
   assert.equal(await page.evaluate(() => document.activeElement.textContent), 'Keep Hidden');  // (the safe answer is the default)
   await page.keyboard.press('Enter');

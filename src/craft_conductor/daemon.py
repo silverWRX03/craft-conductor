@@ -948,7 +948,7 @@ class Daemon:
                 self.next_check = time.monotonic() + EMPTY_RETRY
                 return f"waiting for {online} player(s) to leave"
         if self.rehearsal is not None and self.rehearsal.state == "running" and not force:
-            return "waiting for the update rehearsal to finish"
+            return "waiting for the update test to finish"
         if cfg.rehearse and not force and changes.minecraft:
             why = self._rehearsal_gate(decision.plan)
             if why:

@@ -114,7 +114,7 @@ def test_automatic_updates_wait_for_a_rehearsal(make_config, http, modrinth, mon
     real = rehearsal.Rehearsal.run
     monkeypatch.setattr(rehearsal.Rehearsal, "run", lambda self: (runs.append(1), setattr(self, "minutes", 0.05), real(self))[2])
     assert d.check_for_updates().startswith("trying the update")  # a rehearsal starts in the background
-    assert d.check_for_updates() == "waiting for the update rehearsal to finish"
+    assert d.check_for_updates() == "waiting for the update test to finish"
     wait_for(lambda: d.rehearsal.state != "running", timeout=30)
     # (checked again straight away: once the copy is cleaned up, just after the state changes)
     wait_for(lambda: d.next_check == 0.0, timeout=30)

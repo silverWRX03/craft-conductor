@@ -19,10 +19,9 @@ the priority.
 
 ### Next, in order (decided 2026-11-30)
 
-1. **40** Backups to Google Drive, Dropbox, OneDrive and S3-style storage (in progress).
-2. **33** Contextual help drawer.
-3. **42** Readability pass (before the public launch).
-4. Release **0.31.0** with all of it and what's already on main (below).
+1. **33** Contextual help drawer, and **42** readability pass (before the public launch): one
+   pull request.
+2. Release **0.31.0** with both and what's already on main (below).
 
 ### Parked
 
@@ -39,7 +38,7 @@ it made the panel busier), a store phone app (the installable web app does the j
 dinosaur game; 55 (Report a bug and GitHub links in the left panel: Help has them, 2026-11-30);
 44 (a modded server helper: New server's guide and the one mod list cover it, 2026-11-30).
 
-Done since the last tidy: the bugs found testing 0.30.7 (#354–#361, #332, #306), 45 (the
+Done since the last tidy: 40 (cloud backups, #373); the bugs found testing 0.30.7 (#354–#361, #332, #306), 45 (the
 Schedule page, #370), 43 (the first-time guide and the one mod list, #371 and #372); 39 (choose where files are kept), 48 (hand downloads found in
 Downloads, 0.29.0), 52 (the website), 56 (#254, 0.30.6). On main for 0.31.0 (merged 2026-11-29):
 37 webhook help link and 50 server icon (#336); 49 setup steps, 53 make a modpack and 54 no load

@@ -54,6 +54,28 @@ def test_invite_page_decodes_the_full_command_prefix():
         {"code": invite.code, "name": "Weekend Survival"}, None, None, None]
 
 
+def test_invite_page_mac_steps_work_on_current_macos():
+    """Right-click → Open no longer gets past Gatekeeper (macOS 15 and later), and a browser download of
+    the bare program isn't runnable: the Mac steps are the Terminal line, for the join file it offers,
+    and the invite is shown to paste (copying the line would replace it on the clipboard)."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    if shutil.which("node") is None:
+        pytest.skip("needs Node.js")
+    source = (Path(__file__).resolve().parents[1] / "site" / "join" / "join.js").read_text(encoding="utf-8")
+    tables = source[source.index("const DOWNLOADS = {"):source.index("// Languages:")]
+    program = tables + "\nconsole.log(JSON.stringify([DOWNLOADS.macos, OPEN_TIP.macos]));"
+    (label, file), tips = json.loads(subprocess.run(["node", "-e", program], capture_output=True, text=True, check=True).stdout)
+    text = json.dumps(tips)
+    assert "right-click" not in text.lower()
+    line = next(t[1] for t in tips if isinstance(t, list))
+    assert f"chmod +x {file}" in line and f"xattr -d com.apple.quarantine {file}" in line and f"./{file}" in line
+    assert 'key === "macos" ? false : await copy(invite.code)' in source
+
+
 def test_bedrock_invite_page_parser():
     import json
     import shutil

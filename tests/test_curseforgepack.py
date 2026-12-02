@@ -264,7 +264,7 @@ def test_odd_curseforge_packs_are_refused(http):
         curseforgepack.preview(http, "key", "curseforge:9001")
     curseforgepack._previews.clear()
     serve_pack(http, manifest={"minecraft": {"version": "1.20.1", "modLoaders": [{"id": "rift-1"}]}, "files": []})
-    with pytest.raises(ModpackError, match="mod loader"):
+    with pytest.raises(ModpackError, match="server type"):
         curseforgepack.preview(http, "key", "curseforge:9001")
     http.json[f"{cf.API}/mods/500"] = {"data": {"id": 500, "name": "A Mod", "classId": 6}}
     with pytest.raises(ModpackError, match="isn't a modpack"):
@@ -372,5 +372,5 @@ def test_a_server_pack_behind_a_redirect_is_read_where_it_really_is(http, monkey
 
 def test_a_mod_loader_list_that_isnt_one_is_a_plain_error():
     """A pack can come from anyone: "modLoaders": 5 answered "internal error"."""
-    with pytest.raises(ModpackError, match="mod loader"):
+    with pytest.raises(ModpackError, match="server type"):
         curseforgepack._platform({"minecraft": {"version": "1.21.1", "modLoaders": 5}})

@@ -1,6 +1,6 @@
 // The first-time guide in a browser (see test_guide_browser in test_guide.py): New server one section
 // at a time, a ready-made setup going straight to World, Back and Edit, Show all options; then the
-// Friends page's two hints, Got it on each ending the guide.
+// Friends page's three hints, Got it on each ending the guide.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -71,16 +71,20 @@ const path = require('node:path');
   await page.goto(base + '/#s/alpha/friends');
   const network = page.locator('.guide-hint', { hasText: 'Works on any network' });
   const invite = page.locator('.guide-hint', { hasText: 'Send to friends' });
+  const help = page.locator('.guide-hint', { hasText: 'Help for this page' });
   await network.waitFor({ timeout: 20000 });
   await invite.waitFor({ timeout: 20000 });
+  await help.waitFor({ timeout: 20000 });
   if (shots) await page.screenshot({ path: path.join(shots, 'guide-friends.png'), fullPage: true });
   await network.getByRole('button', { name: 'Got it' }).click();
   await network.waitFor({ state: 'detached' });
   await invite.getByRole('button', { name: 'Got it' }).click();
   await invite.waitFor({ state: 'detached' });
+  await help.getByRole('button', { name: 'Got it' }).click();
+  await help.waitFor({ state: 'detached' });
   await page.waitForTimeout(500);
   const g = await (await page.request.get(base + '/api/hub/guide', { headers: H })).json();
-  assert.deepEqual([g.active, g.hints], [false, ['invite', 'network']]);
+  assert.deepEqual([g.active, g.hints], [false, ['help', 'invite', 'network']]);
   assert.deepEqual(errors, []);
   await browser.close();
   console.log('OK');

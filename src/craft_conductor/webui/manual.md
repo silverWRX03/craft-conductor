@@ -2,11 +2,17 @@
 
 Craft Conductor (Minecraft server manager) sets up a Minecraft server on your own computer, keeps it running, keeps it and its mods up to date, and gets your friends' games ready to join. Everything happens in the **control panel**, a page in your web browser.
 
-This manual is also inside Craft Conductor: open **User manual** (or **Help**) in the control panel. It comes with Craft Conductor, so it always matches the version you have and is updated with it. Craft Conductor is in beta: back up anything you can't afford to lose.
+This manual is also inside Craft Conductor, and always matches the version you have. Craft Conductor is in beta: back up anything you can't afford to lose.
 
-Help and User manual slide over the current page. Their contents appear on the left in place of the control menu. **Close Help** or **Escape** returns to the same page and scroll position, with unsaved entries intact. On a phone, the contents appear above the help text.
+#### Help while you work
 
-Help shows a picture of the screen with each topic, and in the User manual, **See this screen** under a heading opens its pictures; press a picture to see it full size. They come with Craft Conductor, so they work offline, and they show example servers.
+- **Help** at the top of every page, or **F1**, opens this manual's section for the page you're on. It opens beside the page, so you can read and work at the same time.
+- **Contents** in it shows any other section. **Open the full manual** shows the whole manual.
+- **›** folds it to a strip at the side; **‹** opens it again. **✕**, **Escape** or **Help** again closes it.
+- On a phone it fills the screen: **Close** goes back to the page.
+- The pictures give you a rough look at each screen. Press one to see it full size. They show example servers.
+
+**Help** and **User manual** in the menu open the help topics and the whole manual over the page. **Close Help** or **Escape** goes back to the same place, with anything you typed still there.
 
 
 ## What Craft Conductor can and can't do
@@ -28,17 +34,28 @@ Help shows a picture of the screen with each topic, and in the User manual, **Se
 
 ## Getting started
 
-Before installing, explore the [project website](https://silverwrx03.github.io/craft-conductor/). Choose **Try the demo** or **Download** in its sidebar (under **Menu** on a phone). **What it does** shows six screenshots: use the arrows or the dots to browse, or Left/Right and Home/End while the carousel has keyboard focus. Each picture's title and description appear below it; the pictures only change when you choose. The video space on the homepage is a placeholder until a video is available.
+Want to look first? The [project website](https://silverwrx03.github.io/craft-conductor/) has **Try the demo** and **Download** (under **Menu** on a phone).
 
-1. Download Craft Conductor for your computer from the [releases page](https://github.com/silverWRX03/craft-conductor/releases/latest): Windows, Mac (Apple silicon) or Linux.
-2. Open it. On Windows, if SmartScreen says it "protected your PC", choose **More info → Run anyway** (Craft Conductor isn't code-signed). If **Smart App Control** blocks it instead, there's no Run anyway: see **Windows: Smart App Control** just below. On a Mac, the first time, see **On a Mac** just below.
+#### Install it
 
-**Windows: Smart App Control.** Newer Windows 11 PCs can have Smart App Control on, which blocks programs that aren't code-signed, with no button to run them anyway. Until Craft Conductor is code-signed, the way through is: open **Windows Security → App & browser control → Smart App Control settings**, turn it **Off**, open the Craft Conductor file, then turn Smart App Control back **On** the same way. This is a temporary workaround: once Craft Conductor's downloads are code-signed, Windows will run them without it. (Older versions of Windows 11 can't turn Smart App Control back on without reinstalling Windows; on those, use another computer instead of turning it off.)
-3. Craft Conductor opens in your browser. Until you've made a server, the downloaded program first offers to set up your Minecraft for a friend's server (**Join a friend's Minecraft server**): to run your own, press **Run my own server** under **Or run a Minecraft server of your own**, and the control panel opens in a new tab. Read and accept the notice (what Craft Conductor does and doesn't do).
-4. Sign in with the password `PASSWORD` (in capitals). Craft Conductor asks you to choose your own right away: a password, or a 4–8 digit PIN. A PIN only works in a browser on the server's own computer. Under the boxes, **Your password needs** lists what it must have and ticks each one off as you type: a password needs 4 or more characters (and can't be `PASSWORD`), a PIN 4 to 8 digits, and both boxes must match. To use Craft Conductor from your phone or another computer, the password must be **strong**: 12 or more characters, with an uppercase letter, a lowercase letter and a special character (like ! ? # %). With remote access on, that's what the list asks for.
-5. Craft Conductor then asks once **Where should Craft Conductor keep your files?**: **Servers** (worlds, mods and settings), **Backups** and **Exports** (servers packed to move to another computer), each with where it goes now. To keep one somewhere else (another drive, say), press its **Change…**: a folder browser of this computer opens, where **New folder…** makes one (in a browser on that computer, **Browse…** opens the computer's own folder picker instead); then **Use this folder**. **Use these folders** saves them (see **Where Craft Conductor keeps things**). You can change them later in **Craft Conductor settings → Folders**.
+1. Download Craft Conductor from the [releases page](https://github.com/silverWRX03/craft-conductor/releases/latest): Windows, Mac (Apple silicon) or Linux.
+2. Open the file. If Windows or your Mac stops it, see **If Windows or your Mac blocks it** below.
+3. Craft Conductor opens in your browser. Press **Run my own server**, and the control panel opens in a new tab.
+4. Read the notice (what Craft Conductor does and doesn't do) and accept it.
+5. Sign in with the password `PASSWORD` (in capitals), then choose your own (see **Your password** below).
+6. Choose where your files go (see **Where your files go** below). The usual places are fine.
+7. Make your first server: the **New server** page walks you through it (see **The guided setup**).
 
-**On a Mac:** macOS blocks apps from the internet that aren't notarized, so the first time, open **Terminal** and run:
+> Joining a friend's server instead? Press **Join a friend's Minecraft server** in step 3, and see **For friends: joining a server**.
+
+#### If Windows or your Mac blocks it
+
+Craft Conductor isn't code-signed yet, so the first start can take an extra step.
+
+- **Windows says it "protected your PC":** choose **More info**, then **Run anyway**.
+- **Windows blocks it with no Run anyway button:** that's **Smart App Control** (on some new Windows 11 PCs). Open **Windows Security → App & browser control → Smart App Control settings** and turn it **Off**. Open Craft Conductor, then turn Smart App Control back **On** the same way.
+- **Older Windows 11 can't turn Smart App Control back on** without reinstalling Windows. On those, use another computer instead of turning it off.
+- **Mac:** the first time, a double-click doesn't open it (macOS says Apple could not verify it), because Craft Conductor isn't notarized by Apple yet. Right-click → **Open** doesn't get past that any more. Open **Terminal** (Applications → Utilities) and run the lines below, once. After that, double-clicking it works.
 
 ```sh
 cd ~/Downloads
@@ -47,108 +64,219 @@ xattr -d com.apple.quarantine craft-conductor-macos-arm64
 ./craft-conductor-macos-arm64
 ```
 
-After that, double-clicking it works.
+(If `xattr` says "No such xattr", that's fine: carry on.)
 
-Servers run while Craft Conductor runs. **Closing the browser tab doesn't stop Craft Conductor**: your servers keep running, and anything Craft Conductor is doing (creating a server, an update) carries on. Open Craft Conductor again from its icon to come back to the control panel. **Quit** (at the bottom of the menu) stops everything cleanly.
+#### Your password
 
-If closing the tab would lose something that only lives in the page (an upload on its way, settings or a config file you haven't saved, a New server form you've started, mods picked but not added, a mod test's report), your browser asks first ("Leave site?").
+- The first password is `PASSWORD`. Craft Conductor asks you to change it right away.
+- Choose a password (4 or more characters) or a PIN (4 to 8 digits). A PIN only works in a browser on this computer.
+- **Your password needs** lists the rules and ticks each one off as you type.
+- To use Craft Conductor from your phone or another computer, the password must be **strong**: 12 or more characters, with an uppercase letter, a lowercase letter and a special character (like ! ? # %). With remote access on, the list asks for that.
 
-> Joining a friend's server rather than running your own? See **For friends: joining a server** below.
+#### Where your files go
+
+Craft Conductor asks once: **Where should Craft Conductor keep your files?**
+
+- **Servers:** worlds, mods and settings.
+- **Backups:** saved copies of your servers.
+- **Exports:** servers packed up to move to another computer.
+
+To keep one somewhere else (another drive, say), press its **Change…**, pick a folder and press **Use this folder**. **New folder…** makes one. On the server's own computer, **Browse…** opens your usual folder picker instead.
+
+Then press **Use these folders**. You can change them later in **Craft Conductor settings → Folders** (see **Where Craft Conductor keeps things**).
+
+#### Closing the tab
+
+- **Closing the browser tab doesn't stop Craft Conductor.** Your servers keep running, and anything in progress (making a server, an update) carries on.
+- To come back, open Craft Conductor again from its icon.
+- To stop everything, press **Quit** at the bottom of the menu.
+- If closing the tab would lose something (an upload, unsaved settings, a half-filled form, a mod test's report), your browser asks first ("Leave site?").
 
 ### The guided setup
 
-The first time you use Craft Conductor, before you have a server, the **New server** page opens one step at a time: **Quick start** (a ready-made setup, or **Custom setup →**), then **Server type**, **Minecraft version**, **Mods** (for a server type that runs them), **World** and **Settings**, the same choices as everyone else's New server page. A bar at the top says which step you're on. **Next →** opens the next one; a finished one folds to a line with your choice and **Edit**, and **Back** goes back. A ready-made setup fills in the first steps and goes straight to **World**. The last step has **Your Minecraft name** (it goes on the whitelist, so you can join your own server), the Minecraft EULA and **Create my server**. Don't need it? **Show all options** shows the whole page as usual, and the guide isn't shown again.
+The first time, before you have a server, the **New server** page goes one step at a time:
 
-Once the server is made you're on its **Friends** page, as always, with two hints until you press **Got it** on each: **Works on any network**, next to playit.gg under **Friends outside your home** (how friends who aren't on your Wi-Fi get in), and **Send to friends**, over the invite links. Start the guide again any time: **Help → Guide me**, or **🧭 Guided setup** on the Servers page.
+- **Quick start:** pick a ready-made setup, or press **Custom setup →**. A ready-made setup fills in the first steps and skips to **World**.
+- Then **Server type**, **Minecraft version**, **Mods** (only for a server type that runs them) and **World**.
+- The last step, **Settings**, has **Your Minecraft name** (it goes on the whitelist, so you can join your own server), the Minecraft EULA and **Create my server**.
+
+- A bar at the top shows which step you're on.
+- **Next →** opens the next step. A finished step folds to one line with your choice and **Edit**. **Back** goes back.
+- Don't want the guide? **Show all options** shows the whole page, and the guide isn't shown again.
+
+When the server is made, its **Friends** page opens with three tips. Each one stays until you press **Got it**:
+
+- **Works on any network** (next to playit.gg): how friends who aren't on your Wi-Fi get in.
+- **Send to friends** (over the invite links): what to send them.
+- **Help for this page:** **Help** at the top, or **F1**, opens the help for the page you're on.
+
+To run the guide again: **Help → Guide me**, or **🧭 Guided setup** on the **Servers** page.
 
 ## Creating a server
 
-Go to **New server**. Two tabs sit at the top: **Quick start** and **Custom setup**.
+Go to **New server**. It has two tabs: **Quick start** (a ready-made server in a few clicks) and **Custom setup** (choose everything yourself).
 
-**Quick start** opens first with ready-made starting points. Pick one to fill in the server name, how friends outside your home join, and create right away — or press **Customize version, mods or world →** (or switch to **Custom setup**) to change anything:
+#### Quick start
 
-- **Vanilla Minecraft with friends:** Vanilla, the newest version, and a download for your friends.
+Pick a starting point. It fills in the server for you, and you can create it straight away, or press **Customize version, mods or world →** to change anything:
+
+- **Vanilla Minecraft with friends:** plain Minecraft, the newest version.
 - **Smooth survival:** Fabric with performance mods (Lithium, FerriteCore, Krypton): less lag, the same game.
 - **New lands to explore:** Fabric with Terralith (new biomes made of vanilla blocks) and performance mods.
 - **Plugins (Paper):** a Paper server to add plugins to (add them in Custom setup).
-- **A modpack:** opens the modpacks in the mod browser (Modrinth or CurseForge) and switches to Custom setup once chosen.
+- **A modpack:** opens the modpacks in the mod browser (see **Modpacks** below).
 
-The mods in these run on the server only, so friends join with plain Minecraft. Memory is set for the kind of server, within what this computer has.
+Their mods run on the server only, so friends join with plain Minecraft. The memory is set to suit the server, within what this computer has.
 
-**Custom setup** walks through each choice one step at a time:
+#### Custom setup, step by step
 
-**1. Server type.** Fabric, NeoForge, Forge and Quilt run mods; Paper runs plugins (Spigot/Bukkit ones too); Purpur is Paper with many more gameplay settings and runs the same plugins; Vanilla is plain Minecraft.
+**1. Server type**
 
-**2. Minecraft version.** "Newest release" is recommended: the server is made on the newest Minecraft its server type runs (the note under the list says which; NeoForge and Forge can take a few days to support a new Minecraft), then upgrades only once every mod supports the next Minecraft (a "forever server"). Picking a specific version keeps it on that version (mods still update). Tick "Show beta versions" to try snapshots and pre-releases (worlds opened in them can't go back).
+- **Fabric**, **NeoForge**, **Forge** and **Quilt** run mods.
+- **Paper** runs plugins (Spigot and Bukkit ones too). **Purpur** is Paper with more gameplay settings.
+- **Vanilla** is plain Minecraft.
 
-The version and server type you pick are what the server is made on. Your mods never change them: Craft Conductor finds builds of the mods for your choice, or tells you which one it can't find (see **When a mod can't be used** below).
+**2. Minecraft version**
 
-**3. Mods** (or plugins):
+- **Newest release** is best for most servers. The server starts on the newest Minecraft its server type runs, then moves up only once every mod supports the next version.
+- Pick a specific version to stay on it (mods still update).
+- Tick **Show beta versions** to try snapshots and pre-releases. A world opened in one can't go back.
+- Your mods never change the version or server type you pick. Craft Conductor finds builds of the mods for your choice, or tells you which one it can't find (see **When a mod can't be used** below).
 
-- **Download mods** opens the mod browser beside the form: search Modrinth and CurseForge, read a mod's page on the right, tick the ones you want, and press **Add selected mods**. On a phone it takes the whole screen: the filters other than the search are under **Filters**, **Add selected mods** stays at the bottom, and a mod's page opens over the list (**← Back to the list**). Mods that need other mods bring them along, from Modrinth or CurseForge: a mod a CurseForge mod needs can come from Modrinth when only Modrinth has a build for your Minecraft version and server type, and the other way round. A mod found on both is installed once.
-- **The results keep coming as you scroll:** the first 20 show straight away, and the next 20 load in the background while you're still reading, so the list rarely makes you wait. What you ticked, the mod open on the right and where you were in the list stay put. **Loading more…** at the bottom means the network is slow; **Couldn't load more** has **Try again**; **That's everything** is the end of the search. With a keyboard, Tab through the results (the next ones load as you go) or press **Load more** at the bottom. Results with no build for your Minecraft version are left out and counted at the top ("5 result(s) hidden"), and so are mods already on the server or in your friends' mods, whether you picked them or they came along because another mod needs them ("2 already added, hidden"); if page after page has nothing to show, the list stops and offers **Keep looking**. A search goes 10,000 results deep at most. Changing the words, filters, sort, source or Minecraft version starts again from the top. The same goes for **Mods for players** on the Friends page.
-- **Runs on** narrows Modrinth mods by where they run: server-side and both (the default for a server), server-side only, or both. Tags show where each one runs.
-- "Also show mods with only alpha/beta builds" includes less stable mods, with a warning.
-- **Local files** adds `.jar` files from your computer. **Modpacks** builds the whole server from a Modrinth or CurseForge modpack (see **Modpacks** below).
-- **Required** mods must work on the Minecraft version you picked for the server to be made; an optional one that doesn't is left out. Every mod holds back upgrades until it supports the new version.
-- **Test these mods** checks they work together before you create the server.
+> NeoForge and Forge can take a few days to support a new Minecraft. The note under the list says which version you'll get.
 
-**When a mod can't be used.** A mod you picked, and each mod it needs, is looked for on the site it comes from, then on the other one (Modrinth and CurseForge): when only the other site has a build for your Minecraft version and server type, it comes from there, and its row in **Manage Mods** says **from CurseForge** (or **from Modrinth**). If neither has one, the **Manage Mods** button glows orange, and the mod's row says **Dependency unavailable** (or **No Forge build for Minecraft …**, with the server type, when it's the mod itself), and which mods need which: for example "Biomes O' Plenty requires GlitchCore, but no compatible GlitchCore release was found for Minecraft 1.21.2 using NeoForge. Craft Conductor checked CurseForge and Modrinth." Craft Conductor doesn't change your server type or Minecraft version to make it work. For the mod itself, it says which other server types have a build of it for your Minecraft version, with a **Use NeoForge** (or **Use Fabric** …) button for each, and whether it has a datapack build: **Stay on Forge: use its datapack** keeps your server type and puts that datapack in the world's datapacks folder instead (the world is made with it; a datapack needs no other mods, so Terralith's doesn't need Lithostitched; players don't need it). When other Minecraft versions appear to work, it names them, with a **Use Minecraft …** button for each (it asks first, then checks your other mods again for that version). **Choose another Minecraft version** takes you to the list, and **Remove** takes the mod out. If you press **Create my server** anyway, a required mod that can't be used stops the server from being made, and the page says why, the same way.
+**3. Mods** (or plugins)
 
-**Changing the server type or Minecraft version.** Your mods are checked again for the new choice. When one of them can't be used as it is, the page scrolls to **Manage Mods** and the button glows orange (pulsing, or steady with **Less motion**) until you open it; it glows again when you close it if something still needs fixing. **Manage Mods** then starts with **What changed** (folded until you open it): the mods that came or went, and why (for example, after switching from Fabric to Forge, "Lithostitched was removed: Terralith has no build for Forge 26.2, so nothing needs it now."). If one of the players' mods (tagged **Players**) has no build for the new choice, the same button glows, and the page goes there once you've closed **Manage Mods** (or straight away when the server's mods are fine).
+- **Download mods** opens the mod browser beside the form. Search Modrinth and CurseForge, read a mod's page on the right, tick the ones you want, and press **Add selected mods**.
+- Mods that need other mods bring them along, from Modrinth or CurseForge. A mod found on both is installed once.
+- **Runs on** narrows Modrinth mods by where they run (on the server, or on both the server and players' computers).
+- **Local files** adds `.jar` files from your computer.
+- **Required** mods must work on your Minecraft version, or the server isn't made. An optional mod that doesn't work is left out.
+- **Test these mods** checks that they work together before you create the server.
 
-**Modpacks.** **Modpacks** (or **A modpack** under Quick start) opens the mod browser on modpacks. Pick **Modrinth** or **CurseForge** as the source (CurseForge needs an API key; the browser asks for one the first time). Pick a pack, choose its version and press **Use this modpack**. The browser stays open while the pack loads ("Loading modpack…"; a big pack takes a while), then setup comes back with it: the server gets the pack's Minecraft version, mod loader, mods and configs, and stays on that Minecraft version. The pack's mods are held at the exact files the pack lists, so players on the real pack can join: they aren't updated by themselves, and they don't bring extra mods the pack doesn't list (only a new version of the pack changes them; mods you add yourself still update, and **Change version** in Manage Mods can free a pack mod). The mod loader is held at the pack's build too (NeoForge 21.1.109, say, not the newest NeoForge), since a newer one on the server can refuse players on the pack. **Manage Mods** lists the pack's mods, marked with its name; **Remove** leaves one out at once, and a bar offers **Undo** for a few seconds. Like the mod browser, Manage Mods slides over the page; the **‹ Back to setup** bar on its left (or **Escape**) goes back. If the server's first start fails, setup comes back with all your choices (the modpack, name, port and the rest) so you can change one and press **Create my server** again. When the mod that stopped it only runs on players' computers (a pack can mark one for the server by mistake), setup offers **Move … to players' mods** (off the server, into your friends' download) or **Leave … out**.
+The mod browser in detail:
 
-- A Modrinth pack says which of its mods only run on players' computers, and those stay off the server.
-- A CurseForge pack doesn't say. When its author publishes an official server pack, Craft Conductor looks at which mods that server pack has: the pack's other mods only run on players' computers, so they go in your friends' download instead of on the server (they appear in **Manage Mods** tagged **Players**, marked with the pack's name, and leave again if you pick another pack). Like the server's, they're held at the files the pack lists, so friends get the same builds as the real pack (**Change version** on the Friends page can free one). Without a server pack, Craft Conductor asks Modrinth about each mod (the same mod is found by its file, or its name): one Modrinth says only runs on players' computers goes in the friends' download too, and its row says so, unless one of the pack's server mods requires it (then it stays on the server, which couldn't start without it). The rest go on the server; if one of them stops it, the Dashboard offers to move it to players' mods (see **Mods**).
-- A pack's mod that only has beta or alpha builds (common for older Minecraft versions) gets the same kind of build the pack uses.
-- Some CurseForge mods have to be downloaded by hand (see **Mods you download by hand** below).
+- The results keep coming as you scroll. What you ticked, and where you were, stay put.
+- Results with no build for your Minecraft version are hidden and counted at the top ("5 result(s) hidden"), and so are mods you already have ("2 already added, hidden").
+- **Couldn't load more** has **Try again**. **That's everything** is the end of the search.
+- With a keyboard, Tab through the results, or press **Load more** at the bottom.
+- On a phone it fills the screen: the filters are under **Filters**, and **← Back to the list** closes a mod's page.
+- Tick **Also show mods with only alpha/beta builds** to include less stable mods (with a warning).
 
-**4. World.** A new world (seed, type, structures, hardcore), or **Import a world**: a singleplayer save or a world `.zip` from any Java version. Files in a `.zip` that would land outside the world's folder, or that Windows can't have (like `NUL` or a name with `:`), are left out, and so are links (shortcuts) in a singleplayer save; the activity log says which. A world bigger than the free disk space is refused before anything is written. A singleplayer world that's open in Minecraft is refused too, until you choose **Save and Quit to Title** there (or close Minecraft): a copy made while the game saves could catch the world half-written. A world last played on a newer Minecraft than the server's is asked about first: opening it in an older version can lose what the newer one added (blocks, items, whole chunks). The **World** card offers **Use Minecraft …** (the world's version), **Choose another world** or **Import anyway**, and **Create my server** waits for your choice. A world played with mods this server won't have (its `level.dat` lists their data) says which on the **World** card, because their blocks and items are lost on a server without them: add them on the Mods card, **Choose another world**, or **Use it anyway**. If a setup fails and you try again, it goes by what the page says then: a file you removed in **Manage Mods** is taken out of the server, and **Use a new world instead** (or another world) replaces the world the first try brought in.
+**4. World**
 
-**World generation & map preview** (under the new world's settings) slides open beside the form:
+- A new world: a seed, the world type, structures, and hardcore if you like. See **World generation & map preview** below.
+- Or **Import a world**: a single-player save, or a world `.zip`, from any Java version.
 
-- **World generation mods** lists Modrinth's world-generation mods (or plugins) that work with your server type and Minecraft version, more of them as you scroll down (like the mod browser). Ticking one adds it to the server's mods (with what it needs); unticking removes it.
-- A release mod may need a library that only publishes beta or alpha builds. Craft Conductor names those required libraries and asks before allowing early builds for that mod and its dependencies. Declining leaves the incompatibility visible; it does not silently omit the required library.
-- Type a **seed** (or press 🎲 for a random one), pick the world type and a map size, and press **Preview map**. Craft Conductor makes the world in a private server on this computer (nobody can join it), with all the mods you've picked, the mods they need, and the Chunky mod to generate the area (the line under the list counts them, and the progress names them), then draws it from above: north is up, one pixel is one block, and ★ is the spawn point. Point at the map to see the coordinates and the biome there.
-- **A clean map first:** the map shows the land and the spawn point, nothing else, so it doesn't give away what players would otherwise find by exploring.
-- Maps are always made with villages, temples and other structures, so the land looks as Minecraft makes it; they stay hidden unless you show them (below). Whether the server's own world has them is **Villages, temples and other structures** on the **World** card. When that's off, the panel says so: the map still has them, the server's world won't.
-- **Show Points of Interest** (under the map, off to begin with) marks villages, pillager outposts, temples, woodland mansions, ocean monuments, igloos, witch huts, shipwrecks, ruined portals, ancient cities, trail ruins, trial chambers and the like with a symbol (point at one for its name and coordinates), including a world-generation mod's own structures. The **Points of interest** list under it counts them and gives each one's coordinates; on the map you can move around, pick one to go there. Mineshafts and buried treasure (underground, and everywhere) aren't shown; strongholds are.
-  - The first time for a world (a seed and world type), it warns that points of interest reveal what's normally undiscovered: in competitive speedrunning without a set seed that's an unfair advantage, and some Minecraft purists consider it a "soft cheat". **Keep Hidden** (the default) leaves the map clean; **Show Points of Interest** shows them, and you aren't asked again for that world until the page is reloaded. Every other seed starts hidden.
-  - Unticking it removes the symbols at once. The world isn't made again either way: the land and the map stay as they are.
-  - If they can't be loaded, the map still works, and a short note under it offers **Try again**.
-- **Move around the map:** drag it to move, and scroll (or press **+** and **−**) to zoom, from 4 pixels a block out to 32 blocks a pixel. **⌖ Back to spawn** brings you back. Where the land hasn't been made yet the map is checkered; press **Make this area** and the private server makes the land in view (it asks first when that takes more than a minute), or tick **Keep making the map as I move** and it makes the land as you go. This choice is remembered on this browser when you leave the preview or reopen the page. The private server stays on while you explore, and stops by itself after five minutes of not being needed.
-- It takes a minute or two the first time (Minecraft and the mods are downloaded) and less for the next seeds with the same mods. Bigger maps and heavy mods take longer; **Stop** cancels it. You can close the panel and carry on: the map is there when you come back.
-- **Earlier maps** keeps the seeds you've looked at; **Use this seed** makes one the server's seed (and world type), leaving the World card's other settings as they are.
-- **Compare 10 seeds** makes maps of 10 random seeds one after another, with the same mods, so you can pick the one you like (lots of ocean, a big mountain range, a biome you're after). It asks first: it takes a while (each map is a new world) and the computer works hard meanwhile. The maps appear side by side as they're made; press one to look closer and **Use this seed**. **Stop comparing** keeps the maps made so far, and **← Back to the seeds compared** returns to them.
-- Maps need Minecraft 1.18 or newer, and aren't available for modpacks or imported worlds. Vanilla servers are previewed with Fabric, which makes exactly the same worlds.
-- If a map can't be made, it says why (when the private server crashed, which mod it blames). Its server's log is kept as `last-failed.log` in the `previews` folder of Craft Conductor's own folder (`.craft-conductor`) until Craft Conductor restarts.
+Importing a world, Craft Conductor checks it first:
 
-**5. Settings.** The server's name (shown in the multiplayer list), max players, difficulty, game mode, memory and port. Above 16 GB of memory, Craft Conductor offers **Aikar's flags** (tuned garbage collection that avoids lag spikes). **Advanced settings** has the rest of Minecraft's server settings. Under **Friends**, **Friends outside your home** picks how friends who aren't on your Wi-Fi join (playit.gg is chosen at first; see Friends outside your home). When the server can be reached from the internet, the whitelist starts **on**, and **Your Minecraft name** puts you on it; with **Only friends at home**, it starts **off** (anyone with the address can join) until you turn it on.
+- A world that's open in Minecraft is refused until you choose **Save and Quit to Title** there (or close Minecraft).
+- A world bigger than the free disk space is refused before anything is written.
+- **A world from a newer Minecraft** than the server's could lose what the newer version added. The **World** card offers **Use Minecraft …** (the world's version), **Choose another world** or **Import anyway**.
+- **A world played with mods** this server won't have loses their blocks and items. The **World** card says which: add them on the Mods card, **Choose another world**, or **Use it anyway**.
+- Files that would land outside the world's folder, or that Windows can't have (like `NUL` or a name with `:`), are left out. The activity log says which.
 
-**Friends.** Every server gets an invite link for friends automatically. **Set up now** opens the mod browser for mods for players' computers (a minimap, JEI...), and **Local files** adds your own. Mods your server's mods need on players' computers are added by themselves. A mod that runs on both sides ("server + client" in the browser) is also added to the server's mods, with the mods it needs, and a message says so ("X also runs on the server, so it was added there too, with Y"); the list shows it as **also on the server**. Removing it from the list asks whether to remove it from the server too. Mods that only run on players' computers stay with the players.
+**5. Settings**
 
-**Will the mods start together?** A moment after each change to the mods (yours, a modpack's, your friends', a version you picked), Craft Conductor downloads them and looks inside each file the way Fabric, Forge and NeoForge do when Minecraft starts: every mod has the other mods, and the versions of them, it says it needs (the mod sites don't always say). While it checks, **Create my server** waits ("Checking that the mods start together…"). When something wouldn't start, the button stays off, **Manage Mods** glows and the page goes to it. There, the mod's row is red and says what's wrong ("Iris 1.11.4 needs Sodium any 0.9.x version, but Sodium 0.8.9 is the one there."), with a version that works when there is one (**Use Iris 1.10.9**), **Change version** and **Remove**. The files it downloaded are kept, so creating the server doesn't download them again. A modpack's own mods aren't checked (the page says "The modpack's own mods aren't checked: its maker did that."), so a big pack doesn't download every file before **Create my server** can be pressed. Mods you add on top are checked, along with the pack's mods they need; and when you left some of the pack's mods out, a mod that needed one of them is still flagged. The same goes when the server is installed: problems among the pack's own files don't stop it, and the first start says so if the loader really refuses one.
+- The server's name (shown in the multiplayer list), max players, difficulty, game mode, memory and port.
+- Above 16 GB of memory, Craft Conductor offers **Aikar's flags** (Java settings that avoid lag spikes).
+- **Advanced settings** has the rest of Minecraft's server settings.
+- **Friends outside your home** picks how friends who aren't on your Wi-Fi join (see **Friends outside your home**).
+- The whitelist starts **on** when the internet can reach the server. **Your Minecraft name** puts you on it, so you can join. With **Only friends at home**, it starts **off**.
 
-**Almost done.** Accept the Minecraft EULA and press **Create my server**. Craft Conductor downloads Java, the loader, Minecraft and the mods, then checks the server starts. The page lists the steps (**Downloading the modpack**, **Choosing the mods' files**, **Getting Java**, **Downloading the mods** with how many of how many, **Downloading Minecraft and the mod loader**, **Starting the server once to check it works**), ticks each one off, and fills a progress bar as it goes (it doesn't animate with **Less motion**). The progress stays on the page, and the lower part of the screen shows how to open your router for friends outside your home. When it's ready, the server's Dashboard (or its Friends page) opens.
+**Where each mod goes**
 
-If setup fails, the page says why and where the detailed report is saved; change your choices and try again. A server whose setup failed keeps what it was made with: open it again (its **Setup** page) and the form shows its mods, your own **Local files** mods already in it (remove one, and the next try takes it out of the server), its modpack and its name.
+- Every mod in the list has a tag: **Both** (the server and friends' games), **Server** or **Players** (friends' games only). Craft Conductor sets it; press the tag to change it.
+- Mods that your server's mods need on players' computers are added by themselves.
+- Every server gets an invite link for friends (see **Friends: playing with friends**).
 
-**Mods you download by hand.** Some CurseForge authors don't let other apps download their mods. On **New server**, Craft Conductor looks for them as soon as you press **Use this modpack** or add CurseForge mods: when there are some, a message says so and the **Manage Mods** button glows orange. **Manage Mods** then starts with "The owners of these mods require you to download them directly from CurseForge.", a **Download from CurseForge ↗** link to each mod that starts the download of the exact file the server needs, and **Load downloaded mods**, which opens a file picker on your Downloads folder (where the browser allows it). The rest of your mods are listed below. **Create my server** won't go ahead until they're all loaded ("The required mods for the modpack are not downloaded…"): load them, or remove the modpack or those mods. A mod only players run (see **Mods only players run**) isn't asked for: it doesn't go on the server.
+#### Create it
 
-**Craft Conductor finds them by itself.** Download each file on its CurseForge page as usual: while the page waits for them, Craft Conductor looks in this computer's Downloads folder every few seconds, and as soon as you come back to its tab. Each one it finds is marked **✓ loaded**, a message says "Found … in your Downloads folder", and the orange glow and the warnings go once they're all in. It looks only for the files it's waiting for, by their names (and the names browsers give a second copy, like `name (1).jar`), never at anything else there; it copies each one (the file stays in Downloads) and keeps it only when the copy matches CurseForge's checksum. A file with the right name but not the right contents (another version, or a download that went wrong) is marked **wrong file**: download it again from its link. Files without a CurseForge checksum aren't picked up: load them yourself.
+Accept the Minecraft EULA and press **Create my server**. Craft Conductor downloads Java, Minecraft, the server type and the mods, then starts the server once to check it works.
 
-**Saved somewhere else?** After you press a **Download from CurseForge ↗** link, if the file still isn't in Downloads, the section asks "Not found in your Downloads folder. Where did you save it?". **Choose the folder…** (also next to **Load downloaded mods**) opens a folder browser of the computer Craft Conductor runs on: open the folder (or type its full path and press **Open**), then press **Always look here** (Craft Conductor remembers it and looks there from now on, for every server) or **Just this time** (it looks there while this page stays open). Folders on the network (`\\server\share`, a network drive) aren't used. The section lists where it looks, with ✕ to stop looking in a folder; **Craft Conductor settings → Folders** lists them too. When Craft Conductor can't see a Downloads folder on its computer (it runs as a service under another account, or in Docker), the section asks where you saved them from the start. Only the owner can use this: the folders are the computer's own.
+- The page lists each step and ticks it off: **Getting Java**, **Downloading the mods**, **Downloading the Minecraft server**, **Starting the server once to check it works**.
+- Below it, the page shows how to open your router for friends outside your home.
+- When it's ready, the server's **Dashboard** (or its **Friends** page) opens.
 
-**On another device** (a phone, another computer), what you download is saved on that device, not on the computer Craft Conductor runs on, and the section says so: press **Load downloaded mods** or drag the files onto the section (in the panel that opens while setup waits, drag them onto the box at the bottom, or tap it). The parts about the computer's Downloads folder and **Choose the folder…** aren't shown there, and on a phone the box takes one line so the list gets the screen. Files downloaded on Craft Conductor's computer are still found by themselves.
+**If it fails**, the page says why, and where the full report is saved. Change your choices and try again: setup comes back with all of them. When a mod that only runs on players' computers stopped the server, setup offers **Move … to players' mods** or **Leave … out**.
 
-For a server that's already made, when it needs one, a panel slides open on the right with each mod and a **Download ↗** link to its file on CurseForge. Download the files there, then drag them onto **Drag mods that were downloaded here** at the bottom of the panel (or click it to choose them; several at once is fine). Craft Conductor checks each file against CurseForge's checksum, so it doesn't matter what the file is called, and puts it with the server's mods; a file that isn't one of the mods waiting is refused, with why. For the owner, the panel also finds them in the Downloads folder (and the folders it always looks in) while it's open, and has **Choose the folder…**, as on the setup page. While a new server is being created, setup waits for them ("Waiting for 2 mod(s) to be downloaded by hand", with **Download them** to open the panel again) and carries on by itself once they're all in; **Stop setting up** stops it instead. Someone you invited with **Manage mods** on that server can do the downloading too: the server's card on **Your servers** shows **See progress** for them, which opens the same panel (without the Downloads folder or **Choose the folder…**, which are only for you). Later, when an update needs one, the Updates page's **Manual downloads needed** card opens the same panel (**Download them by hand**). Copying the files into the server's manual-downloads folder works too.
+#### Will the mods start together?
+
+After each change to the mods, Craft Conductor downloads them and looks inside each file the way Fabric, Forge and NeoForge do: does every mod have the mods (and versions) it needs?
+
+- While it checks, **Create my server** waits ("Checking that the mods start together…").
+- When something wouldn't start, **Manage Mods** glows and the page goes to it. The mod's row is red and says what's wrong, for example "Iris 1.11.4 needs Sodium any 0.9.x version, but Sodium 0.8.9 is the one there."
+- Fix it with the version that works when there is one (**Use Iris 1.10.9**), **Change version** or **Remove**.
+- A modpack's own mods aren't checked (its maker did that). Mods you add on top are.
+
+#### When a mod can't be used
+
+Craft Conductor looks for each mod (and each mod it needs) on Modrinth and on CurseForge. If only the other site has a build for your choice, it comes from there, and its row says **from CurseForge** (or **from Modrinth**).
+
+If neither site has one, **Manage Mods** glows orange, and the mod's row says **Dependency unavailable** (or **No Forge build for Minecraft …** for the mod itself), and which mod needs it. Craft Conductor never changes your server type or Minecraft version by itself. Instead, the row offers what would work:
+
+- **Use NeoForge** (or **Use Fabric** …): another server type that has the mod.
+- **Stay on Forge: use its datapack:** when the mod has a datapack build, it goes in the world instead. A datapack needs no other mods, and players don't need it.
+- **Use Minecraft …:** another Minecraft version that works. It asks first, then checks your other mods again.
+- **Choose another Minecraft version**, or **Remove** the mod.
+
+**Changing the server type or Minecraft version** checks your mods again. If one can't be used, the page goes to **Manage Mods** and the button glows until you open it. **What changed** at the top says which mods came or went, and why.
+
+#### Modpacks
+
+1. Press **Modpacks** (or **A modpack** under Quick start), and pick **Modrinth** or **CurseForge** as the source. CurseForge needs an API key; the browser asks for one the first time.
+2. Pick a pack, choose its version and press **Use this modpack**. A big pack takes a while to load.
+3. Setup comes back with the pack's Minecraft version, server type, mods and configs.
+
+- **The pack's mods stay at the pack's exact files**, so players on the real pack can join. Only a new version of the pack changes them. Mods you add yourself still update. **Change version** in Manage Mods can free a pack mod.
+- **The server type stays at the pack's build** too (NeoForge 21.1.109, say), because a newer one can refuse players on the pack.
+- **Manage Mods** lists the pack's mods, marked with its name. **Remove** leaves one out, with **Undo** for a few seconds. **‹ Back to setup** (or **Escape**) goes back.
+- **Mods only players run** stay off the server and go in friends' download. A Modrinth pack says which ones they are. For a CurseForge pack, Craft Conductor compares it with the pack's official server pack, or asks Modrinth about each mod.
+- A mod with only beta or alpha builds gets the same kind of build the pack uses.
+
+#### World generation & map preview
+
+Under the new world's settings, **World generation & map preview** opens beside the form. Look at a world before you make it:
+
+1. Tick **World generation mods** if you like (they're added to the server's mods).
+2. Type a **seed** (or press 🎲 for a random one), pick the world type and a map size.
+3. Press **Preview map**. Craft Conductor makes the world in a private server on this computer (nobody can join it), with your mods, and draws it from above. North is up, one pixel is one block, and ★ is the spawn point.
+
+- **Move around:** drag to move, and scroll (or press **+** and **−**) to zoom. **⌖ Back to spawn** brings you back.
+- **A checkered area** is land that isn't made yet: press **Make this area**, or tick **Keep making the map as I move**.
+- **Show Points of Interest** marks villages, temples, outposts, strongholds and the like (point at one for its name and coordinates). The first time for a world, it warns that this shows what players would normally find by exploring: **Keep Hidden** leaves the map clean.
+- **Use this seed** makes a seed the server's. **Earlier maps** keeps the seeds you've looked at.
+- **Compare 10 seeds** makes maps of 10 random seeds side by side, so you can pick the one you like. It takes a while, and the computer works hard meanwhile. **Stop comparing** keeps the maps made so far.
+- The first map takes a minute or two (Minecraft and the mods are downloaded); the next ones are quicker. **Stop** cancels it.
+- Maps need Minecraft 1.18 or newer, and aren't made for modpacks or imported worlds.
+- If a map can't be made, it says why. The private server's log is kept as `last-failed.log` in the `previews` folder of Craft Conductor's own folder (`.craft-conductor`) until Craft Conductor restarts.
+
+#### Mods you download by hand
+
+Some CurseForge authors don't let other apps download their mods. When your server needs one, **Manage Mods** glows and lists them: "The owners of these mods require you to download them directly from CurseForge."
+
+1. Press **Download from CurseForge ↗** next to each mod. It starts the download of the exact file the server needs.
+2. Craft Conductor finds the files in this computer's Downloads folder by itself, and marks each one **✓ loaded**. (Or press **Load downloaded mods** to pick them yourself.)
+3. **Create my server** waits until they're all in.
+
+- **Saved somewhere else?** Press **Choose the folder…**, open the folder, then press **Always look here** or **Just this time**. **Craft Conductor settings → Folders** lists the folders it looks in.
+- **On a phone or another computer**, files download to that device: press **Load downloaded mods** or drag the files onto the section.
+- Craft Conductor only looks for the files it's waiting for, by name, and keeps a file only when it matches CurseForge's checksum. A file with the right name but other contents is marked **wrong file**: download it again.
+- For a server that's already made, a panel opens with a **Download ↗** link for each mod. Drag the files onto **Drag mods that were downloaded here** at the bottom of the panel. The Updates page's **Manual downloads needed** card opens the same panel (**Download them by hand**).
+- While a new server is being made, setup waits for them ("Waiting for 2 mod(s) to be downloaded by hand") and carries on by itself once they're in. **Stop setting up** stops it instead.
 
 ### On another computer (Linux, over SSH)
 
-A spare PC, a home server or a Raspberry Pi 4/5 (64-bit) can run your servers without a screen. On **New server**, open the **Headless install** tab, type its address (e.g. `192.168.1.50`) and a normal user name on it (not root), and press **Connect with SSH**. A terminal opens: type that computer's password when SSH asks (the first time, answer `yes` to trust it). Craft Conductor never sees the password. When it finishes, it shows that computer's control panel address and a one-time password; open it and choose your own password. See also the [headless guide](https://github.com/silverWRX03/craft-conductor/blob/main/docs/headless.md) and [Docker](https://github.com/silverWRX03/craft-conductor/blob/main/docs/docker.md).
+A spare PC, a home server or a Raspberry Pi 4 or 5 (64-bit) can run your servers without a screen.
 
-**A rented server (a VPS)** works the same way: type its internet address, and Craft Conductor ticks **It's a rented server on the internet**. Its control panel then stays private (on the server only) and you reach it through SSH: **🔐 Open an SSH tunnel** (keep the window open), then **Open its control panel** (`http://localhost:8775/`). Open the Minecraft port in the server's firewall (the page shows the command). The [rented servers guide](https://github.com/silverWRX03/craft-conductor/blob/main/docs/rented-server.md) covers what to rent, firewalls and keeping it safe.
+1. On **New server**, open the **Headless install** tab.
+2. Type its address (for example `192.168.1.50`) and a normal user name on it (not root), and press **Connect with SSH**.
+3. A terminal opens: type that computer's password when SSH asks (the first time, answer `yes`). Craft Conductor never sees the password.
+4. When it finishes, it shows that computer's control panel address and a one-time password. Open it and choose your own password.
+
+See also the [headless guide](https://github.com/silverWRX03/craft-conductor/blob/main/docs/headless.md) and [Docker](https://github.com/silverWRX03/craft-conductor/blob/main/docs/docker.md).
+
+**A rented server (a VPS)** works the same way: type its internet address, and Craft Conductor ticks **Rented VPS (keep control panel private behind SSH tunnel)**. Its control panel stays private, and you reach it through SSH: press **🔐 Open an SSH tunnel** (keep the window open), then **Open its control panel**. Open the Minecraft port in the server's firewall (the page shows the command). The [rented servers guide](https://github.com/silverWRX03/craft-conductor/blob/main/docs/rented-server.md) covers what to rent, firewalls and keeping it safe.
 
 ## Messages
 
@@ -194,7 +322,7 @@ The **Connected Players** card on the Dashboard is a compact way to look after w
 - **Role badges** show only what Craft Conductor can tell for sure. **OP** is an operator from the server's `ops.json`; when the level isn't the usual 4 it says so (**OP 2**), and hovering over it says what that level can do. Nothing else is guessed: there's no MOD or group badge, because groups from a permissions plugin such as LuckPerms live in the plugin's own database, which can't be read reliably (or cheaply) from outside while the server runs. There's no "you" badge either, because Craft Conductor doesn't know which Minecraft account is yours.
 - **Ping** is shown, in milliseconds with a word (good under 100, fair under 200, poor above) and a different mark for each, once the server can tell it. Someone who has just joined shows **—** for their first few seconds: Minecraft says 0 until it has measured them (about 15 seconds), and that isn't shown as "0 ms". After that a 0 is real (someone playing on the server's own computer). Minecraft doesn't share each player's ping with anything outside the server, so until you switch it on the card shows **—** with the reason in its tooltip (and under **Why no ping?** below the list, for touch screens).
 - **Show players' ping…** (under the list; for people who may manage mods) switches it on for this server only. It asks first, saying what is added: a small helper of Craft Conductor's own, a plugin on Paper and Purpur or a mod on Fabric, Quilt, NeoForge and Forge, that only runs on the server. **Turn on** adds it the next time the server starts (the card says "Ping shows after the next restart.", then "Waiting for the server to report ping…" for a moment once it's running), and from then on the numbers follow every few seconds. Players install nothing and join exactly as before, with plain Minecraft or a modpack. The helper only reads each player's ping and writes it to one small file in the server's folder for Craft Conductor to read; it opens no port, adds no commands and doesn't fill the console. Craft Conductor never adds it to a server you didn't switch it on for. **Stop showing ping** (it asks first) takes it off the server again at the next restart, and the card goes back to **—**.
-- **Which servers:** Paper and Purpur on Minecraft 1.17 or newer, Fabric, Quilt and NeoForge on Minecraft 1.20.2 or newer, and Forge on Minecraft 1.20.1 or newer. A server of another kind says why on the card: a Vanilla server can't run mods or plugins ("Minecraft doesn't share each player's ping without a mod or plugin, and plain Minecraft runs neither."), and a server with an older Minecraft says which version it needs. A snapshot, pre-release or release candidate such as 1.21.4-rc1 gets no helper either (the mod loaders can refuse to start with one), and the card says so ("Craft Conductor's ping helper doesn't run on pre-releases, release candidates or snapshots."). The helper is listed in **Manage Mods** (or **Plugins**) as **Craft Conductor Ping** with "Craft Conductor's own: shows players' ping"; it has no **Change version** or **Remove**, because **Stop showing ping** does that, and it isn't counted as one of your mods or as a file you added by hand. A file you upload under **Local files** (on the Mods page, or when making a **New server**) can't be named `craft_conductor_ping-…`: that name is kept for the helper, so rename the file. If the helper itself ever stops a server from starting, the Dashboard offers **Stop showing ping** for it (see **When something goes wrong** above), which takes it off at the next start. A newer Craft Conductor brings a newer helper by itself at the next start.
+- **Which servers:** Paper and Purpur on Minecraft 1.17 or newer, Fabric, Quilt and NeoForge on Minecraft 1.20.2 or newer, and Forge on Minecraft 1.20.1 or newer. A server of another kind says why on the card: a Vanilla server can't run mods or plugins ("Minecraft doesn't share each player's ping without a mod or plugin, and plain Minecraft runs neither."), and a server with an older Minecraft says which version it needs. A snapshot, pre-release or release candidate such as 1.21.4-rc1 gets no helper either (some server types refuse to start with one), and the card says so ("Craft Conductor's ping helper doesn't run on pre-releases, release candidates or snapshots."). The helper is listed in **Manage Mods** (or **Plugins**) as **Craft Conductor Ping** with "Craft Conductor's own: shows players' ping"; it has no **Change version** or **Remove**, because **Stop showing ping** does that, and it isn't counted as one of your mods or as a file you added by hand. A file you upload under **Local files** (on the Mods page, or when making a **New server**) can't be named `craft_conductor_ping-…`: that name is kept for the helper, so rename the file. If the helper itself ever stops a server from starting, the Dashboard offers **Stop showing ping** for it (see **When something goes wrong** above), which takes it off at the next start. A newer Craft Conductor brings a newer helper by itself at the next start.
 - **Whitelist** (under the list) opens a small panel: whether the whitelist is on, a switch to turn it on or off, the names on it with **Remove**, and a box to **Add** a name (1 to 16 letters, numbers or `_`, the same check as on the Players page). **Everything else is on the Players page →** links there.
 - **Broadcast** sends a message to everyone online with the server's `say` command, up to 256 characters, in one line: line breaks and control characters are refused, like in the console. It appears in the console beside it.
 - **Live:** the list follows joins and leaves within a few seconds, and roles and ping are read every few seconds with one light request for the whole list, not one per player. Rows are updated in place, so the open actions, the keyboard focus, the scroll position and the heads stay put. A screen reader hears who joined or left once, politely ("Mia joined."), not on every refresh.
@@ -210,14 +338,14 @@ While the server runs, the **Performance** card in the Dashboard's top row shows
 
 **🩺 Check my setup** (under the console on the Dashboard) checks what most often stops a server or keeps friends out, and says what to do about each: the server is installed and the EULA accepted, Java is there, the server's memory fits this computer, there's disk space, the port is free (or another program has it), accounts (online-mode), whether the server's mods work together (each mod file says which other mods, and which versions, it needs: the same check Fabric, Forge and NeoForge do before they start, so it finds a missing mod or a wrong version before the server refuses to start), the friends' download port and public address, the router's port forwarding, Windows Firewall, and whether Craft Conductor has an update.
 
-- **Fix buttons:** where Craft Conductor can put something right itself, the check has a button: **Read and accept the EULA**, **Download Java now**, **Use N GB** (memory that fits this computer), **Delete old backups** (keeps the newest 3) when the disk is nearly full, **Use a free port** when another program has the server's, **Turn it on** for account checks, **Use my public IP** for friends' downloads, **Ask my router (UPnP)** to forward the port, and **Let them through Windows Firewall**. Changes to memory, the port and accounts apply at the server's next start. The checks run again afterwards.
+- **Fix buttons:** where Craft Conductor can put something right itself, the check has a button: **Read and accept the EULA**, **Download Java 21 now** (or the version it needs), **Use N GB** (memory that fits this computer), **Delete old backups (keep the newest 3)** when the disk is nearly full, **Use a free port** when another program has the server's, **Turn it on (from the next start)** for account checks, **Use my public IP** for friends' downloads, **Ask my router (UPnP)** to forward the port, and **Let them through Windows Firewall**. Changes to memory, the port and accounts apply at the server's next start. The checks run again afterwards.
 - **Windows Firewall:** it reads the firewall's rules (no administrator rights needed) and says whether the server's port and the friends' download port get through on the network you're on. Windows calls many home networks "public", and its own "allow Java?" prompt only ticks private networks, so friends on your Wi-Fi can be blocked even after Allow; answering Cancel there blocks Java altogether. **Let them through Windows Firewall** asks for permission once (Windows' administrator prompt, on this computer only), then adds rules named "Craft Conductor: …" for those ports on private and public networks, and removes Windows' block rules for Craft Conductor's own Java. When a port gets through only because of the rule Windows made for the Java program (it allows any port), the line says so, instead of reading like a rule for that port. When you **Delete** a server in a browser on this computer, its confirmation says when it has such a rule, and afterwards a question offers to remove the rule Craft Conductor made for its port (**Remove** or **Keep**; Windows asks for permission once); the rule stays when another server here uses the same port. Switching off a server's friend download (or stopping its links) offers the same for the friends' download rule once nothing shares it. **Check my setup** lists rules for ports nothing here uses any more (**Old Windows Firewall rules**) with a **Remove old rules** button that shows them first (if another copy of Craft Conductor on this computer uses those ports, press **Keep**). **Uninstall Craft Conductor…** removes every rule Craft Conductor made, with the rest (see Removing Craft Conductor). To remove only the rules, press **Remove firewall rules…** in Craft Conductor settings → About & updates, or run `craft-conductor firewall remove` (`craft-conductor firewall list` only lists them). You can see or delete the rules under Windows Security → Firewall → Advanced settings → Inbound Rules.
 - **Test from the internet** (with the server running) asks ifconfig.co, an outside service, to connect to your public address on the server's port: the surest way to know friends outside your home can join. It runs only when you press it.
 - **Report for a bug report** downloads a zip with the checks, versions, the server's settings and the ends of the logs, with passwords, keys, webhooks, invite secrets and players' IP addresses taken out. Look through it, then attach it to a [bug report](https://github.com/silverWRX03/craft-conductor/issues/new/choose).
 
 ### Playing on the same computer
 
-**🎮 Play on this computer** (under the console on the Dashboard, in a browser on the server's own computer) sets up this computer's Minecraft for the server, the same way friends' Craft Conductor does: the right version, mod loader and mods, added to the launchers you pick, joining at `localhost`. Press it again after the server updates.
+**🎮 Play on this computer** (under the console on the Dashboard, in a browser on the server's own computer) sets up this computer's Minecraft for the server, the same way friends' Craft Conductor does: the right Minecraft version and mods, added to the launchers you pick, joining at `localhost`. Press it again after the server updates.
 
 Before it starts, Craft Conductor says what running both on one computer means, with this computer's numbers:
 
@@ -247,17 +375,17 @@ A Vanilla server can't run mods, so it has no Mods page (it's back once the serv
 
 **Change version, and will they start?** Every mod in **Manage Mods** (and in the setup page's list, a modpack's mods and single-player games) has **Change version**: click the version number on its row. It opens the mod's builds, newest first, under three buttons: **Show release builds** (always on), **Show beta builds** and **Show alpha builds**. A build that isn't made for the server's Minecraft version is marked "⚠ made for Minecraft …": you can still pick it, and the check below says whether it would start. **Use this version** holds the mod at that build: its row says **held at …**, and updates leave it there until you pick **Newest (updates by itself)** again. A held build that isn't made for a newer Minecraft keeps the server on its Minecraft version until you pick another. The server's own mods change with the next update; players' mods change at once.
 
-After every change, Craft Conductor looks inside the mod files, the way Fabric, Forge and NeoForge do before Minecraft starts, and checks that each mod has the other mods, and the versions of them, it says it needs, on the server and on players' computers. It takes what the loader takes: NeoForge and Forge on Minecraft 1.21.1 also load mods made for 1.21 (Just Enough Items for 1.21.1 says so), and Craft Conductor counts them as fine there too. When one wouldn't start, **Manage Mods** glows and opens on that mod: its row is red, says what's wrong, and offers a version that works when Craft Conductor finds one ("Use Iris 1.10.9"), besides **Change version** and **Remove**. An update whose mods wouldn't start together isn't installed: the server keeps the mods it has and keeps running, and the update says which mod needs what.
+After every change, Craft Conductor looks inside the mod files, the way Fabric, Forge and NeoForge do before Minecraft starts, and checks that each mod has the other mods, and the versions of them, it says it needs, on the server and on players' computers. It takes what the server type takes: NeoForge and Forge on Minecraft 1.21.1 also load mods made for 1.21 (Just Enough Items for 1.21.1 says so), and Craft Conductor counts them as fine there too. When one wouldn't start, **Manage Mods** glows and opens on that mod: its row is red, says what's wrong, and offers a version that works when Craft Conductor finds one ("Use Iris 1.10.9"), besides **Change version** and **Remove**. An update whose mods wouldn't start together isn't installed: the server keeps the mods it has and keeps running, and the update says which mod needs what.
 
 **Mods only players run.** Some mods only run on players' computers (shaders, minimaps, menus) and can stop a server. Craft Conductor leaves them off the server when it can tell: Modrinth says so, a CurseForge mod is the same as one Modrinth says so about (found by its file, or its name), or a mod's own file says it needs another mod on players' computers only (Iris Search needs Iris there, and Iris needs Sodium). Such a mod is tagged **Players**, and goes in your friends' download instead, so players still get it (with the mods it needs). When one Craft Conductor couldn't tell about stops the server by reaching for parts of Minecraft only players' computers have, Craft Conductor moves it to **Players** by itself: the Dashboard says so, its row in **Manage Mods** says **Moved to Players** (until **Got it**), and the next start runs without it. A mod file of your own (one Modrinth and CurseForge don't know) is tagged **Server**; **Players** puts it with your friends' own files, and a file of your own tagged **Players** goes back to the server's mods folder (from its next start) with **Server**.
 
 **Craft Conductor Ping:** when you've switched on players' ping (**Show players' ping…** on the Dashboard's **Connected Players** card, see above), **Manage Mods** (or **Plugins**) shows one extra row for Craft Conductor's own helper. It has no **Change version**, **Switch off** or **Remove**: **Stop showing ping** on the Dashboard takes it out at the next restart. It isn't counted among your mods and isn't checked as one of them.
 
-**Known conflicts:** when other people found that mods on this page don't work together (on the same loader and Minecraft version), a warning says which, and how many people reported it. It comes from Craft Conductor's shared list of mod conflicts (see Craft Conductor settings → Connections → Mod conflicts). If your server starts fine, you can ignore it.
+**Known conflicts:** when other people found that mods on this page don't work together (on the same server type and Minecraft version), a warning says which, and how many people reported it. It comes from Craft Conductor's shared list of mod conflicts (see Craft Conductor settings → Connections → Mod conflicts). If your server starts fine, you can ignore it.
 
 **Paper and Purpur servers (plugins):** the page is called **Plugins**. **Download plugins** searches **Modrinth** and **Hangar** (PaperMC's own plugin site; pick it as the source): tick plugins and press **Add selected**, and Craft Conductor keeps them updated with Minecraft like mods, checking each file (Hangar's SHA-256). A plugin Hangar only links to elsewhere is listed to download yourself. **Plugins you added yourself** (jars dropped into the plugins folder, or uploaded with **Local files**) can be **switched off** (kept as `.jar.disabled`), switched back on, or removed. Plugin settings are under **Mod config files** (the `plugins/<plugin>/` folders), with `purpur.yml`, `bukkit.yml` and `spigot.yml` from the server folder (Purpur's own settings are in `purpur.yml`).
 
-**Make a modpack…** turns the server's mods into a file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods: choose **Modrinth (.mrpack)** or **CurseForge (.zip)**, and press **Download**. The pack holds links to the mod sites only: no mod files, and none of your config files (some mods keep passwords or tokens in theirs). It goes on the same Minecraft version and mod loader as the server. A `.mrpack` says for each mod whether it runs on the server, on players' computers or both; mods only players run go in too. Each mod that can't go in is listed under **Not included**, with why, in the dialog and in the pack itself: a `.mrpack` can only link to Modrinth and a CurseForge pack only to CurseForge, so a mod only on the other site is left out; so are files you added by hand and datapacks. The button is there for servers that run mods (Fabric, Quilt, Forge, NeoForge) once they're installed.
+**Make a modpack…** turns the server's mods into a file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods: choose **Modrinth (.mrpack)** or **CurseForge (.zip)**, and press **Download**. The pack holds links to the mod sites only: no mod files, and none of your config files (some mods keep passwords or tokens in theirs). It goes on the same Minecraft version and server type as the server. A `.mrpack` says for each mod whether it runs on the server, on players' computers or both; mods only players run go in too. Each mod that can't go in is listed under **Not included**, with why, in the dialog and in the pack itself: a `.mrpack` can only link to Modrinth and a CurseForge pack only to CurseForge, so a mod only on the other site is left out; so are files you added by hand and datapacks. The button is there for servers that run mods (Fabric, Quilt, Forge, NeoForge) once they're installed.
 
 **Saved mod lists:** **Save the current mods** under a name, and **Switch to it** later: the mods you had are saved first as "Before …", so you can always switch back. Craft Conductor offers to install the switched list right away (the server restarts after the countdown). **⬇** downloads a list as a file, and **Load a list from a file…** adds one, say from another server. The friends' extra mods are part of each list.
 
@@ -276,12 +404,15 @@ Craft Conductor checks for updates by itself and applies them when it's safe:
 - If that backup can't be made (the disk is full, say), the update isn't done: the server keeps the version it has and is started again, and you're told why.
 - If Craft Conductor is stopped in the middle of an update (the computer turns off or crashes), the next start puts the backup back before the server runs, so it never runs half-updated, and you're told. That update isn't tried again by itself: update from this page to try it again.
 - Once a month, Craft Conductor reminds you which mods are holding the server back, so you can decide to drop them.
-- **Rehearse it on a copy first** (when an update is ready) tries the update before it touches your server. Craft Conductor copies the server and its world (saving is paused for a moment while it copies), installs the update on the copy and runs it for the time you pick under **Watch it for**, on a private port nobody can join. The report says whether it started and how long that took, how well it kept up (TPS: 20 is perfect), how often it fell behind, and which mods wrote warnings or errors in the log (open a mod to see its lines). Then **Update for real** does the real update (with its backup, as always). If the copy didn't start or stopped by itself, the report names the mod it blames; the button becomes **Update anyway**, but it's better to update or remove that mod first. **Apply update ✓** means this exact update has worked on a copy.
-- A rehearsal needs free disk space for a copy of the server, and makes the computer work harder while it runs. While the real server runs, the copy gets less memory if the computer is short of it (the report says so, and the copy may seem slower than the real update will be). The copy is deleted afterwards.
-- **Settings → Before a new Minecraft goes in by itself, try it on a copy of the server first:** automatic updates to a new Minecraft version are rehearsed first. If the rehearsal fails, the update is held back and you're told (on Discord too, if it's set up); rehearse again or update from the Updates page when you've looked. Mod updates for the same Minecraft aren't rehearsed.
+- **Test it on a copy first** (when an update is ready) tries the update before it touches your server. Craft Conductor copies the server and its world, installs the update on the copy, and runs it for the time you pick under **Watch it for**. Nobody can join the copy.
+- **Test the update** starts it. The report says whether the copy started (and how long that took), how well it kept up (TPS: 20 is perfect), how often it fell behind, and which mods wrote warnings or errors (open a mod to see its lines).
+- **Update for real** then does the real update, with its backup as always. **Apply update ✓** means this exact update worked on a copy.
+- If the copy didn't start, or stopped by itself, the report names the mod it blames, and the button becomes **Update anyway**. It's better to update or remove that mod first.
+- A test needs free disk space for the copy, and makes the computer work harder while it runs. The copy gets less memory if the real server is running and memory is short (the report says so). The copy is deleted afterwards.
+- **Settings → Test new Minecraft versions on a copy first:** automatic updates to a new Minecraft version are tested on a copy first. If the test fails, the update waits and you're told (on Discord too, if it's set up). Then test again, or update from the Updates page. Mod updates for the same Minecraft aren't tested this way.
 - **Test a beta version** tries a snapshot or pre-release on a copy of the server.
 
-**Modpack:** a server made from a modpack (from this version of Craft Conductor on) remembers which pack and version it came from. **Look for a new version of the pack** lists the pack's newer versions for this server's Minecraft or a newer one (a version only for an older Minecraft isn't offered, and the card says how many: opening a world in an older Minecraft can damage it, so make a new server from that version instead); pick one and **See what changes** says which mods it adds, takes off or moves to new files, whether Minecraft or the loader's build changes (the server's loader stays at the pack's build), and what it leaves as you chose: a pack mod you removed stays removed, one you held at another build (**Change version**) stays there, and mods you added yourself are left alone. The friends' download follows the pack's mods for players the same way. **Update the pack** then updates the server like any update (a backup first, the countdown, a test start): the pack's new config files and scripts go in too, except the ones you changed since the pack put them there (they're kept, and the message says which). If the new version can't be installed or doesn't start, everything is put back as it was, `craft-conductor.toml` included.
+**Modpack:** a server made from a modpack (from this version of Craft Conductor on) remembers which pack and version it came from. **Look for a new version of the pack** lists the pack's newer versions for this server's Minecraft or a newer one (a version only for an older Minecraft isn't offered, and the card says how many: opening a world in an older Minecraft can damage it, so make a new server from that version instead); pick one and **See what changes** says which mods it adds, takes off or moves to new files, whether Minecraft or the server type's build changes (the server type stays at the pack's build), and what it leaves as you chose: a pack mod you removed stays removed, one you held at another build (**Change version**) stays there, and mods you added yourself are left alone. The friends' download follows the pack's mods for players the same way. **Update the pack** then updates the server like any update (a backup first, the countdown, a test start): the pack's new config files and scripts go in too, except the ones you changed since the pack put them there (they're kept, and the message says which). If the new version can't be installed or doesn't start, everything is put back as it was, `craft-conductor.toml` included.
 
 ## Schedule
 
@@ -297,22 +428,65 @@ Craft Conductor checks for updates by itself and applies them when it's safe:
 
 ## Backups
 
-**Create backup** saves the server as a `.tar.gz`, even while it runs: what **Backup settings** (on this page) say backups hold. Backups go in the server's own `backups` folder, or, when you chose a folder for backups (**Craft Conductor settings → Folders**), in a folder named after the server there. Craft Conductor also backs up before every update. The newest 10 are kept (**Backups to keep**).
+A backup is a copy of the whole server that you can go back to. Craft Conductor makes one before every update by itself, and you can make one any time.
 
-**Backup settings** choose what the backups you make, and the scheduled ones, hold: **The world**, **Mods and plugins**, **Mod and plugin settings**, **Player lists** and **Web map files**, and two sensitive parts that go in *locked to this computer and your account*: **Passwords, keys and IP bans**, and **Logs and crash reports** (they show players' IP addresses). Only Craft Conductor on the computer, and for the account, that made the backup can open its locked part: restored anywhere else, the backup brings back everything else, and the server keeps its own passwords, keys, IP bans and logs. A backup with a locked part is readable by your account only. Backups made before an update or a new world always hold everything a roll back needs (their locked part too; logs aren't needed). Restoring a backup that left something out keeps the server's own copy of it. **What was backed up?** under each backup in the list says what it holds; **Put back an area…** needs one that holds the world.
+#### Make a backup
 
-Each backup is a **snapshot** of the whole server: besides the files, Craft Conductor notes the Minecraft version, the mods, the server's settings, its mod config files and Craft Conductor's own settings for it. So each backup's row says how many things changed since the one before, and **What was backed up?** opens the details: what it holds, **what changed** (mods added, removed or updated, a new Minecraft, settings, config files, the world's size) and its check. With the server stopped, **Restore…** lets you choose between putting the whole server back or putting back an area: **Roll back the whole server** first lists exactly what it will undo, then puts all of it back (the world, the mods, the configs, and Craft Conductor's settings and mod list; for a server made from a modpack, the pack's version too, so **Look for a new version of the pack** offers the newer one again). Backups made by Craft Conductor before 0.15 only hold the files: **Restore the whole server** puts those back, and an update check then puts the mod list right.
+- Type a label if you like (say "before the castle"), then press **Back up now**. It works while the server runs.
+- Craft Conductor keeps the newest 10 (change it under **Backups to keep**).
+- To make them by itself, set **Scheduled backups** on the **Schedule** page.
+- Backups go in the server's own `backups` folder. If you chose a folder for backups (**Craft Conductor settings → Folders**), they go there instead, in a folder named after the server.
 
-**Restoring safely:** a backup is unpacked next to the server first, and the server is only replaced once that worked. A backup that's damaged or cut short, one holding a file or link that would end up outside the server's folder, or one bigger than the free disk space is refused, and the server is left exactly as it was. A backup cut short (the disk filled up, or Craft Conductor was stopped while making it) is never listed, and its unfinished file is removed.
+#### The list
 
-- **Can be restored:** each backup is read back right after it's made (every file, and the world's `level.dat`), and marked **✓ checked**, or says what's wrong with it (a message tells you too). **Check** reads an older one.
-- **Put back an area…** (under **Restore…**, with the server stopped) undoes damage in one place, like griefing or a creeper crater, and keeps everything else in the world as it is now. Type two opposite corners (the x and z numbers F3 shows in the game) and pick the Overworld, the Nether or the End. The chunks there go back to how they were in that backup: blocks, chests, animals and villagers; players' inventories don't change. Craft Conductor backs up the world first, so you can undo it.
+- Each backup is checked right after it's made: every file is read back. **✓ checked** means it can be restored. If something is wrong, it says what (and a message tells you). **Check** checks an older one.
+- Each row says how many things changed since the backup before.
+- **What was backed up?** shows what the backup holds, **what changed** (mods added, removed or updated, a new Minecraft, settings, config files, the world's size) and its check.
 
-To back up by itself, set **Scheduled backups** on the Schedule page. To keep backups safe from a broken disk, set **Also copy every backup to** under Backup settings: a USB drive, or a folder OneDrive, Dropbox or Google Drive syncs. Each backup is copied there too, in a folder named after the server, keeping the newest few. (Two servers whose folders have the same name, added from different places, each get their own: `Survival` and `Survival-2`.) If the drive isn't plugged in, the backup is still made and the copy is skipped.
+#### What goes in a backup
 
-**Cloud backups:** once a cloud is connected in **Craft Conductor settings → Folders → Cloud backups** (Google Drive, Dropbox, OneDrive or S3-style storage), Backup settings show **Also copy to** your cloud, with **Copies to keep there** (the newest are kept; older ones there are deleted). Each new backup is then copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`. The **Cloud** column says how each backup's copy is going: **Uploading** with how far it got, **Waiting** for its turn, **In Google Drive** (or your cloud), or **Not copied** with why and **Try again**. **Copy now** copies an older backup. The card **In** your cloud lists the server's backups there, older ones too: **Cloud only** ones have **Download**, which puts the backup back in the list above (kept only once all of it arrived), so you can **Restore…** it. If the sign-in to the cloud stops working, backups go on being made on this computer, the bell says so, and the copies wait until you sign in again. When no cloud is connected, Backup settings link to where you connect one.
+Under **Backup settings**, tick what your backups hold (the ones you make and the scheduled ones):
 
-**Moving the server to a different PC?** Backups are for this computer. Use **Export server…** (at the bottom of this page, or Settings → Move to another computer): it puts the server in one file, and you pick what goes in.
+- **World**, **Mods and plugins**, **Mod and plugin configs**, **Player lists (ops, whitelist, bans)** and **Web map files (BlueMap, Dynmap)**.
+- **Passwords, keys and IP bans** and **Logs and crash reports** (the logs show players' IP addresses). These two are *locked to this computer*.
+
+Each backup also notes the Minecraft version, the mods, the server's settings and Craft Conductor's settings for it, so it can put the whole server back.
+
+> Backups made before an update or a new world always hold everything needed to go back.
+
+**The locked part:** only Craft Conductor on the computer, and the account, that made the backup can open it. Restored anywhere else, the backup brings back everything else, and the server keeps its own passwords, keys, IP bans and logs.
+
+#### Restore a backup
+
+Stop the server first, then press **Restore…** on a backup and choose:
+
+- **Roll back the whole server:** it first lists exactly what it will undo, then puts everything back: the world, the mods, the configs and Craft Conductor's settings for the server. For a server made from a modpack, the pack's version goes back too.
+- **Put back an area…:** undoes damage in one place (griefing, a creeper crater) and keeps the rest of the world as it is now. Type two opposite corners (the x and z numbers F3 shows in the game) and pick the Overworld, the Nether or the End. Blocks, chests, animals and villagers there go back to how they were; players' inventories don't change. It needs a backup that holds the world. The world is backed up first, so you can undo it.
+
+Restoring is safe:
+
+- The backup is unpacked next to the server first. The server is only replaced once that worked.
+- A damaged backup, one that's too big for the free disk space, or one with a file that would land outside the server's folder is refused. The server stays exactly as it was.
+- If a backup left something out (say the logs), the server keeps its own copy of it.
+- A backup that was cut short (the disk filled up, or Craft Conductor stopped while making it) is never listed, and its unfinished file is removed.
+- Backups made before Craft Conductor 0.15 only hold the files: **Restore the whole server** puts those back, and an update check then puts the mod list right.
+
+#### A second copy, somewhere safe
+
+A backup on the same disk is lost if the disk breaks. Keep a second copy somewhere else:
+
+- **Also copy every backup to:** a USB drive, or a folder that OneDrive, Dropbox or Google Drive syncs. Each backup is copied there too, in a folder named after the server, keeping the newest few. If the drive isn't plugged in, the backup is still made and the copy is skipped. (Two servers with the same folder name each get their own: `Survival` and `Survival-2`.)
+- **Your cloud:** connect one first in **Craft Conductor settings → Folders → Cloud backups** (Google Drive, Dropbox, OneDrive or S3-style storage). Then Backup settings show **Also copy to** your cloud, and **Copies to keep there** (older ones there are deleted).
+
+With a cloud connected:
+
+- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`.
+- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), or **Not copied** with the reason and **Try again**.
+- **Copy now** copies an older backup.
+- The **In** your cloud card lists the server's backups there. **Cloud only** ones have **Download**: it puts the backup back in the list, so you can **Restore…** it.
+- If the cloud sign-in stops working, backups are still made on this computer, the bell tells you, and the copies wait until you sign in again.
+
+> Moving the server to another computer? Backups are for this computer. Use **Export server…** (at the bottom of this page, or **Settings → Move to another computer**): it packs the server in one file, and you pick what goes in.
 
 ## Java
 
@@ -321,7 +495,7 @@ Each Minecraft version needs a particular Java. Craft Conductor finds or downloa
 - **This server's Java** shows what Minecraft needs and what the server **Uses**: **Shared Java 21** (with the other servers that use it, for example "also used by Survival and Creative"), **Your own Java** at a folder on this computer, or **Nothing yet** with what will be downloaded at the next start (**Download Java 21 now** gets it straight away). **Run the server on** forces a version if a modpack needs one; "auto" follows Minecraft.
 - **Shared Java:** Java that Craft Conductor downloads (Eclipse Temurin) goes into one folder for every server on this computer, so two servers that need Java 21 share one copy, downloaded once. The table shows each version's size and which servers use it, and how much sharing saves. **Update shared Java** gets new patch releases: they go in next to the old ones, and each server moves to the new one at its next start. A running server keeps the Java it started with until it restarts, and an older release is removed once no server runs on it. **Remove** deletes a version no server uses. On Windows, Java can't run from a folder named with letters outside your Windows language's (Japanese letters on an English Windows, say, as in your user folder): when Craft Conductor's folder has such letters, the Java it downloads goes in `C:\ProgramData\craft-conductor-java-<your account's id>` instead, a folder only your account can open. If that can't be made (another account made a folder of that name), it says so before downloading, and a Java you install yourself (from adoptium.net) is found and used instead.
 - **Java already on your computer is used first.** Before downloading, Craft Conductor looks for Java you installed yourself (from Eclipse Adoptium, Microsoft, Oracle or your Linux distribution, in the usual folders, `java` on the PATH and `JAVA_HOME`). Each one is only asked its version (run with `-version`) to see what it is and what kind of computer it's built for: on an Apple silicon Mac, an Intel build doesn't count. One that is exactly the version needed is used, and written into the server's settings so the choice stays fixed. **Found on this computer** lists them, with **Use this one**; **Look again** after installing another.
-- **A newer Java is only used when you say so.** If only a newer Java is here (say Java 25 for a Minecraft that asks for 21), the page offers **Use Java 25**: most servers run fine on a newer Java, but some loaders and older mods break on one, so it asks first. Choose "auto" to go back.
+- **A newer Java is only used when you say so.** If only a newer Java is here (say Java 25 for a Minecraft that asks for 21), the page offers **Use Java 25**: most servers run fine on a newer Java, but some server types and older mods break on one, so it asks first. Choose "auto" to go back.
 - Craft Conductor never changes your computer's own Java, or another server's choice. **Use the shared Java instead** switches a server from your own Java back to the shared one.
 - **On Windows**, the first start on a new Java release can bring back Windows' "allow Java?" question, because the new release is a new program to Windows: answer **Allow**, or use **Check my setup → Let them through Windows Firewall**.
 - **In Docker**, the shared Java lives in `/data`, so it survives image updates; Java on the computer running Docker isn't used inside the container.
@@ -346,8 +520,6 @@ Nothing changes until you press **Save settings**. It stays at the bottom of the
 
 **Discord webhook URL** (yours only): messages about the server (it's up, it crashed, an update is ready) are posted to a Discord channel. **How to make a webhook ↗** next to it opens Discord's own instructions: in Discord, the channel's **Edit Channel → Integrations → Webhooks**, then **Copy Webhook URL** and paste it here.
 
-**Backup copies:** see Backups.
-
 **Web map:** a live map of the world that you and your friends open in a browser. **Add BlueMap** (3D, looks like the game; it needs more disk space and a while to draw the first time) or **Add Dynmap** (flat, like a road map; lighter). Only the maps that have a build for your server's Minecraft version and server type are offered (Craft Conductor asks Modrinth, and remembers the answer for a while); when neither has one yet, the card says "BlueMap and Dynmap don't support Minecraft X yet", and it offers them again once they do. A map you added that has no build for a newer Minecraft counts in **Show why** on the Updates page, like any other mod. Craft Conductor adds it from Modrinth and offers to install it now (the server restarts after the countdown). The first time the server starts with it, the map sets itself up. BlueMap draws with Minecraft's own textures, which it downloads from Mojang, so it waits for **OK, download them**. Then **Open the map** (BlueMap uses port 8100, Dynmap 8123; **Change port** picks another, from the next restart). The Dashboard shows **See where everyone is on the map** while it runs. The address on your network is shown too; for friends outside your home, forward the map's port on your router like the game's. Anyone with the address can see the map. Remove it on the Mods page to stop it.
 
 **World tools** (while the server runs; they use its own commands):
@@ -356,116 +528,196 @@ Nothing changes until you press **Save settings**. It stays at the bottom of the
 - **World border:** keep the world to a size (blocks wide) around a centre, so it stays manageable and players can find each other.
 - **Pre-generate terrain:** making new terrain is the heaviest thing a server does; generating it ahead of time avoids lag spikes when people explore. It uses the free **Chunky** mod: **Add Chunky** installs it, then pick a radius and **Start** (with **Pause**, **Continue** and **Cancel**) and watch the progress.
 
-**Move to another computer:** **Export server…** asks what goes in the `.zip`: the world, mods and plugins (with your own mods for players), their settings, player lists, web map files, and backups. Craft Conductor's settings for the server, Minecraft and its loader always go; logs never do. Passwords, keys and players' IP addresses (the Discord webhook URL, the CurseForge key, the friends' invite secret, the control panel password, the RCON password, IP bans) stay behind unless you tick them: then they're locked in the export with a password Craft Conductor makes and shows once, so write it down. On the other computer, install Craft Conductor, then **Servers → Import a server...**: it asks for that password, or imports without them. Afterwards Craft Conductor lists what stayed behind and where to enter it again (a new RCON password is made by itself). **To carry the export, copy it (or press Download): don't move the file.** On this computer an export is readable by your account only; a copy takes the permissions of where it goes, but a moved file keeps them, and another computer's account then can't open it (copying it in File Explorer and pressing **Continue** fixes that).
+**Move to another computer:** **Export server…** asks what goes in the `.zip`: the world, mods and plugins (with your own mods for players), their settings, player lists, web map files, and backups. Craft Conductor's settings for the server, Minecraft and its server type always go; logs never do. Passwords, keys and players' IP addresses (the Discord webhook URL, the CurseForge key, the friends' invite secret, the control panel password, the RCON password, IP bans) stay behind unless you tick them: then they're locked in the export with a password Craft Conductor makes and shows once, so write it down. On the other computer, install Craft Conductor, then **Servers → Import a server...**: it asks for that password, or imports without them. Afterwards Craft Conductor lists what stayed behind and where to enter it again (a new RCON password is made by itself). **To carry the export, copy it (or press Download): don't move the file.** On this computer an export is readable by your account only; a copy takes the permissions of where it goes, but a moved file keeps them, and another computer's account then can't open it (copying it in File Explorer and pressing **Continue** fixes that).
 
 ## Friends: playing with friends
 
+Send your friends an invite link. Their Craft Conductor sets up their Minecraft with the right version and mods, and adds your server to it.
+
+#### Invite friends
+
 On the server's **Friends** page:
 
-1. Copy an invite link and send it (by Discord, text or email). There's a **local link** for friends on your Wi-Fi and an **internet link** for everyone else. **Post to Discord** posts it for you.
-2. Your friend clicks it, presses **Download**, and runs the file. Craft Conductor sets up their game (see the next section). Next time, the link opens their Craft Conductor directly.
+1. Copy a link and send it (by Discord, text or email). The **Local link** is for friends on your Wi-Fi, the **Internet link** for everyone else. **Post to Discord** posts it for you.
+2. Your friend clicks it, presses **Download** and opens the file. Craft Conductor sets up their game (see **For friends: joining a server**). Next time, the link opens their Craft Conductor straight away.
 
-For power users, **Advanced: invite codes and security** shows the raw invite codes (for `craft-conductor join <code>`).
+For friends outside your home, first choose how they get in, at the top of the page (see **Friends outside your home** below).
 
-**For friends outside your home:** choose how they join under **Friends outside your home**, at the top of the Friends page (see the next section). For the internet link, friends' Craft Conductor downloads the setup from this computer, so the friends' download port (TCP 8766 unless you changed it) must reach this computer too: press **Use my public IP** (or type your address under Craft Conductor settings → Connections → Sharing with friends), and forward that port on your router, by hand or with **Router** (see Open a port on my router). The port is only open while a link works: once no link works, nothing answers on it, and Router takes it back from your router within a minute.
+> For power users, **Advanced: invite codes and security** shows the raw invite codes (for `craft-conductor join <code>`).
 
-**What friends get:** the Minecraft version, mod loader and every mod that runs on players' computers (server-only mods are left out), plus the mods tagged **Players** on the Mods page, a CurseForge modpack's mods that its server pack leaves out (see **Modpacks**), and the memory you choose for their Minecraft. For a server made from a modpack, friends get the pack's own files too (its configs, scripts and resource packs): their Craft Conductor downloads the pack itself from CurseForge or Modrinth and takes them from it, as launchers do when they import a pack (a friend's own `options.txt` is kept). Mods that server mods need on players' computers are added by themselves (a message says which and why).
+#### How long links work
 
-**Will their Minecraft start?** Craft Conductor looks inside every mod file friends get, the way Fabric, Forge and NeoForge do when Minecraft starts, and checks that each mod has the other mods, and the versions of them, it says it needs. It checks again whenever their mods change. The mod sites don't always say: Modrinth may call a mod "server only" when a mod players get needs it (Terralith needs Lithostitched), or list a mod for a Minecraft version its own file says it isn't made for. When a server mod is what's missing, friends get it anyway. Anything else stops the invite: **The invite links are paused**, the links and **Post to Discord** are hidden, and **Fix on the Mods page** takes you to **Manage Mods**, which glows. There the mod's row is red, with a version that works when there is one ("Use Iris 1.10.9") and **Change version**. Friends who open a link sent earlier are told the server's owner is fixing its mods; once it's fixed, the same links work again. Players' mods the server doesn't run are downloaded once to look inside.
+- A link isn't single-use: anyone who has it can use it, so you can post it in a Discord channel.
+- It stops working by itself after the time under **Links work for**: 1 day, 3 days (a weekend) or 7 days at most. The page shows when.
+- **Stop these links** stops them at once. **New links** makes new ones, and the old ones stop.
+- Once a link stops, nobody new can set up with it. Friends who set up already keep playing, but need a new link to update their game.
+- Links made with Craft Conductor 0.28 or earlier stopped when it was updated: make new ones.
 
-**What friends get** counts their mods ("9 mods: 7 Both, 2 Players"); **Edit on Mods page** opens the one mod list, where you add and remove them and change where each goes. A mod tagged **Players** that runs on both sides can be set to **Both** or **Server** there: it's added to the server's own mods, with the mods it needs (if the server has no build of it for its Minecraft version, a message says why, and players keep it). A mod set to **Server** stays out of friends' download, unless a mod they get needs it.
+> Want only people you know to play? Keep the whitelist on. A link lets friends set up and **ask to be let in**, and you decide.
 
-It works the other way too. A Modrinth mod you add to the server with the mod browser (or tick under **World generation & map preview** on New server) that runs on both sides goes in your friends' download as well, with the mods it needs that also run on both sides. When you **Remove** such a mod from the server, Craft Conductor asks in one question whether to remove it, and the mods that went with it, from your friends' download too (**Cancel** keeps them for friends).
+#### What friends get
 
-**How long links work.** Invite links are made to be shared (in a Discord channel, say), so they aren't single-use: everyone with the link can use it. Instead, a link stops working by itself after the time picked under **Links work for**: 1 day, 3 days (the usual: a weekend, Friday to Sunday) or 7 days, the most, because the download port is open while a link works. Links made with Craft Conductor 0.28 or earlier to work longer (30 days, or **Until I make new ones**) stopped when it was updated: make new ones. The page shows when the links stop, and **Post to Discord** says it in the message. Changing it starts the time again from now, and new links use it too. **Stop these links** stops them at once; **New links** makes new ones, and the old ones stop working. Once a link has stopped, nobody can set up with it any more; friends who already set up keep playing, but need a new link to update their game. Want only the people you know to play? Keep the whitelist on: a link lets friends download the setup and **ask to be let in**, and you decide.
+- The Minecraft version, the server type and every mod that runs on players' computers (mods only the server runs are left out).
+- The mods tagged **Players** on the Mods page, and the memory you choose for their Minecraft.
+- For a server made from a modpack: the pack's own files too (configs, scripts, resource packs). A friend's own `options.txt` is kept.
+- Mods that the server's mods need on players' computers are added by themselves (a message says which and why).
 
-**Security:** the link opens Craft Conductor's invite page on GitHub, and the invite itself is after the `#`, which browsers never send anywhere. Friends' Craft Conductor connects to your computer only over HTTPS, and only to your computer: the invite carries the fingerprint of your Craft Conductor's certificate, and anything else is refused. The Craft Conductor program itself always comes from GitHub, never from your server. The friends' port never gives access to the control panel.
+**What friends get** counts them ("9 mods: 7 Both, 2 Players"). **Edit on Mods page** opens the one mod list, where you add and remove mods and choose where each goes:
+
+- A **Players** mod that also runs on servers can be set to **Both** or **Server**: it's added to the server too, with the mods it needs.
+- A **Server** mod stays out of friends' download, unless a mod they get needs it.
+- A Modrinth mod you add to the server that runs on both sides goes to friends too. When you **Remove** it, Craft Conductor asks whether to remove it from friends' download too (**Cancel** keeps it for them).
+
+#### Will their Minecraft start?
+
+Craft Conductor looks inside every mod friends get, the way Fabric, Forge and NeoForge do, and checks that each one has the mods (and versions) it needs. It checks again whenever their mods change.
+
+- If a mod the server runs is missing, friends get it anyway.
+- Anything else pauses the invite: the page says **Invite links paused**, and the links and **Post to Discord** are hidden.
+- **Fix on the Mods page** takes you to **Manage Mods**. The mod's row is red, with a version that works when there is one ("Use Iris 1.10.9") and **Change version**.
+- Friends who open a link meanwhile are told you're fixing the mods. Once it's fixed, the same links work again.
+
+#### Is it safe?
+
+- The link opens Craft Conductor's invite page on GitHub. The invite itself is after the `#`, which browsers never send anywhere.
+- Friends' Craft Conductor connects only to your computer, only over HTTPS: the invite carries your Craft Conductor's fingerprint, and anything else is refused.
+- The Craft Conductor program always comes from GitHub, never from your server.
+- The friends' port never opens the control panel.
 
 ### Friends outside your home
 
-At the top of a server's **Friends** page (and in **New server**'s Friends step, and for every server in **Craft Conductor settings → Connections → Sharing with friends**), pick how friends who aren't on your Wi-Fi join:
+At the top of the **Friends** page, choose how friends who aren't on your Wi-Fi get in. (The same choice is in **New server**, and for every server in **Craft Conductor settings → Connections → Sharing with friends**.)
 
-- **playit.gg**, chosen at first: nothing is opened on your router. Friends join through an address playit.gg gives you. Free for Minecraft Java and Bedrock.
-- **Open a port on my router**: friends join with your home's internet address, through a port forwarded on your router. On **New server**, Craft Conductor picks a port for it (not 25565, the one programs that look for servers try first) unless you typed one in yourself: a port you typed stays, unless it's 25565.
-- **Only friends at home**: only people on this computer's Wi-Fi or network can join.
+- **playit.gg** (the default): nothing is opened on your router. Friends join through an address playit.gg gives you. Free for Minecraft Java and Bedrock.
+- **Open a port on my router:** friends join with your home's internet address, through a port your router forwards.
+- **Only friends at home:** only people on this computer's Wi-Fi or network can join.
 
-**The whitelist is on whenever the server can be reached from the internet:** with playit.gg or an open port chosen, with **Router** (UPnP) on, with a public address under Sharing with friends, with a playit.gg address in the server's Settings, or once **Check my setup** reached it from the internet. A new server made that way starts with the whitelist on; type **Your Minecraft name** in New server and you're put on it, so you can join (or add yourself on the Players page). A server made after Craft Conductor 0.28 that becomes reachable later gets its whitelist turned on by itself, and the activity (and the bell) says so. Servers made with 0.28 or earlier are left as they are. You can still turn the whitelist off, but on a server the internet can reach, Craft Conductor asks every time (on the Dashboard, the Players page, Settings and New server): "With the whitelist off, anyone who finds it can join: bots look for Minecraft servers all day, and strangers can grief your world." **Turn it off anyway** turns it off (it then isn't turned on again by itself); **Keep it on** leaves it on.
+**The internet link needs one more port.** Friends' Craft Conductor downloads the setup from this computer, on the friends' download port (TCP 8766 unless you changed it). So press **Use my public IP**, and forward that port on your router, by hand or with UPnP (see **Open a port on my router** below). The port only answers while a link works.
+
+#### The whitelist
+
+The whitelist is on whenever the internet can reach the server: with playit.gg or an open port, with UPnP on, with a public address, or once **Check my setup** reached it from the internet.
+
+- A new server made that way starts with the whitelist on. Type **Your Minecraft name** in New server and you're on it, so you can join (or add yourself on the **Players** page).
+- A server that becomes reachable later gets its whitelist turned on by itself, and the bell says so. (Servers made with Craft Conductor 0.28 or earlier are left as they are.)
+- You can still turn it off, but Craft Conductor asks every time: bots look for Minecraft servers all day, and strangers can grief your world. **Turn it off anyway** turns it off; **Keep it on** leaves it on.
 
 #### playit.gg
 
-[playit.gg](https://playit.gg) is a separate company's service in the middle: everything players send goes through it. Plainly:
+[playit.gg](https://playit.gg) is another company's service in the middle: everything players send goes through it.
 
 - **You need a playit.gg account** (13 or older, by its terms), and its program runs on this computer.
-- **When playit.gg has problems**, or its program isn't running here, friends can't join through it however healthy your server is, and Craft Conductor can't fix that. Friends on your network can still join.
-- **It can add lag:** free tunnels aren't always routed through the nearest place (a friend nearby can be sent through another continent).
-- **The free plan:** Minecraft Java and Bedrock tunnels are free. playit.gg doesn't publish the free plan's exact limits, and its plans can change. Its other tunnel types (plain TCP, HTTPS) need a paid plan, so Craft Conductor doesn't use them: the friends' download from outside goes through your router instead (see above).
-- **Players' own addresses don't reach the server:** everyone seems to come from this computer, so IP bans don't work through it (name bans and the whitelist do). Craft Conductor refuses **Ban IP** for them: it would ban this computer's own address, shutting out everyone who joins through playit.gg, and you too.
+- **If playit.gg has problems**, or its program isn't running, friends can't join through it. Friends on your network still can.
+- **It can add lag:** free tunnels aren't always routed through the nearest place.
+- **The free plan** covers Minecraft Java and Bedrock. playit.gg doesn't publish its exact limits, and its plans can change.
+- **IP bans don't work through it:** everyone seems to come from this computer. Name bans and the whitelist do work. Craft Conductor refuses **Ban IP** for those players, because it would shut everyone out, you too.
 
 The Friends page walks you through it:
 
-1. **Get playit.gg's program.** On Windows, press **Download and install playit.gg** (in a browser on the server's own computer). Nothing is downloaded before you press it. Craft Conductor downloads playit.gg's installer from playit.gg's own GitHub release, checks it (the SHA-256 GitHub lists for it, and the signature of Developed Methods LLC, playit.gg's company) and only then opens it; a download that fails a check is deleted, never opened. playit.gg's installer asks Windows for permission and sets the program up as its own program: it keeps running by itself, also when Craft Conductor is closed (uninstall it in Windows' **Apps** list). On Linux, the page shows playit.gg's own commands to copy (its signed package repository); on macOS and elsewhere, a link to playit.gg/download. When it's already installed but not running (its service stopped, say), the step says so and how to start it instead (the Start menu on Windows, `sudo systemctl start playit` on Linux), with **Check again**.
-2. **Connect it to a playit.gg account.** playit.gg's program shows a link to claim it: open it, and sign in or make a free account. Craft Conductor never sees your playit.gg account or its key.
-3. **Add a tunnel** on playit.gg: **Minecraft Java** to this computer's port (the page says which), and **Minecraft Bedrock** to the Bedrock port if Geyser is on. **Never** point a tunnel at the control panel's port (8765 unless changed): anyone on the internet could then reach the control panel as if they sat at this computer.
-4. **Paste the address** playit.gg gives it and press **Save** (it's also the server's **Settings → playit.gg tunnel**).
+1. **Get playit.gg's program.** On Windows, press **Download and install playit.gg** (on the server's own computer). Craft Conductor downloads the installer from playit.gg's GitHub, checks it, and only then opens it. It keeps running by itself, also when Craft Conductor is closed (uninstall it in Windows' **Apps** list). On Linux, the page shows playit.gg's own commands to copy; on a Mac, a link to playit.gg/download.
+2. **Connect it to your playit.gg account.** The program shows a link: open it and sign in, or make a free account. Craft Conductor never sees your playit.gg account.
+3. **Add a tunnel** on playit.gg: **Minecraft Java** to this computer's port (the page says which), and **Minecraft Bedrock** to the Bedrock port if Geyser is on. **Never** point a tunnel at the control panel's port (8765 unless changed): anyone on the internet could then reach your control panel.
+4. **Paste the address** playit.gg gives you and press **Save**.
 
-With an address set, the Dashboard shows **playit.gg tunnel**: Craft Conductor asks the server for its status through the tunnel, the way a friend's game does, and says whether it's **working**, whether it answers with a **different server** (point the tunnel at this server's port), or can't be reached. It also says if playit.gg's program isn't running here (its tray icon alone isn't enough), and links to playit.gg's status page. Craft Conductor checks every 5 minutes and notes in the activity (and on Discord, if set up) when the tunnel stops or starts working. **Check my setup** includes it too.
+Then the Dashboard shows **playit.gg tunnel**: whether it's working, answers with another server (point the tunnel at this server's port), or can't be reached. It also says if playit.gg's program isn't running. Craft Conductor checks every 5 minutes and tells you when the tunnel stops or starts working.
 
 #### Open a port on my router
 
-Before you choose it, Craft Conductor says what it means, and asks: opening a port on your router makes the server reachable by anyone on the internet, not just your friends. Programs scan the whole internet for Minecraft servers all day, and a server they find can be joined and griefed. Your home's internet address becomes public: anyone who joins can see it. Keep the whitelist on, and close the port when you don't need it.
+Before you choose it, know what it means: anyone on the internet can reach the server, not just your friends, and anyone who joins can see your home's internet address. Keep the whitelist on, and close the port when you don't need it.
 
-**Craft Conductor picks the port:** not Minecraft's usual 25565 (the one bots try first), not one another server here or Craft Conductor itself uses, and free on this computer: a random port between 30000 and 39999. With Geyser on, it picks a UDP port for Bedrock players too (written into Geyser's config; on a server Geyser hasn't started on yet, from its second start). The server has to be stopped for that. The page then says exactly what to forward: **Forward TCP port N** (and, for Bedrock players, **UDP and TCP port M** and the UDP port of Bedrock's new connection method) on your router to this computer. A different port doesn't hide the server from a scan of every port: the whitelist is what keeps strangers out.
+**Craft Conductor picks the port:** a random free one between 30000 and 39999, not Minecraft's usual 25565 (the one bots try first). With Geyser on, it picks a Bedrock port too. The server has to be stopped for that. The page then says exactly which ports to forward to this computer.
 
-- **Let Craft Conductor do it:** **Craft Conductor settings → Connections → Sharing with friends → Router → Open the ports on my router by itself (UPnP)**. It's off until you switch it on, and it asks you first, with the same warning. While it's on, the page says so. Craft Conductor asks the router to forward the Minecraft port (and the Bedrock port, with Geyser) of each server set to **Open a port on my router** (never one set to **Only friends at home** or playit.gg), and the friends' download port while a link works, to this computer (never the control panel's port, or a server's RCON port), renews that while it runs, and takes the ports back when you switch it off or quit Craft Conductor. It shows which ports worked, your router's internet address, and warns when forwarding can't help (your provider shares one address between homes, called CGNAT, or there are two routers): then choose playit.gg. **Check my setup** shows it too.
-- **Windows Firewall:** **Check my setup → Let them through Windows Firewall** adds Craft Conductor's rules for these ports (TCP, and UDP and TCP for Bedrock). Deleting the server offers to remove them.
-- **By hand:** many routers have UPnP switched off. The Help page has pictures; every router is different, so check its manual if you get stuck.
+- **With UPnP:** switch on **Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)**. It asks you first, with the same warning. Craft Conductor then asks your router to forward each server's port (only servers set to **Open a port on my router**), and the friends' download port while a link works. It never forwards the control panel's port. It takes the ports back when you switch it off or quit. It also warns when forwarding can't help (your provider shares one address between homes, or there are two routers): then choose playit.gg.
+- **Windows Firewall:** **Check my setup → Let them through Windows Firewall** adds the rules for these ports. Deleting the server offers to remove them.
+- **By hand:** many routers have UPnP switched off. **Help → Router setup** has pictures; every router is different, so check its manual if you get stuck.
 
 ### Bedrock players (phones, tablets, consoles)
 
-With Geyser enabled, **Post to Discord** also offers **Bedrock internet link** and **Bedrock local link**. Select either alongside the Java links, or post only Bedrock links. They open a page with the server address, Geyser port and instructions for adding the server in Bedrock; players don't need Craft Conductor. The internet option needs your public address and UDP port forwarding (or a playit.gg Bedrock tunnel). Java tunnels aren't used for Bedrock. Install Geyser before inviting players. Bedrock links contain the server address and port, so they do not expire or stop working when you replace the Java download links.
+Friends playing Minecraft on a phone, a tablet, Windows (the Microsoft Store version) or a console can join a Fabric, Quilt, NeoForge, Paper or Purpur server through [Geyser](https://geysermc.org). They don't need Java Edition or Craft Conductor.
 
-Friends playing Minecraft on a phone, a tablet, Windows (the Microsoft Store version) or a console can join a Fabric, Quilt, NeoForge, Paper or Purpur server through [Geyser](https://geysermc.org). On the Friends page, press **Let Bedrock players join**: Craft Conductor adds the Geyser and Floodgate mods from Modrinth and offers to install them now (the server restarts after the countdown). Bedrock players then add a server in Minecraft with your address and the Bedrock port (19132 unless Geyser's config says otherwise), and sign in with their own Microsoft account; they don't need Java Edition. On Windows, the Bedrock invite link's **Add to Minecraft** does it (or Win+R and `minecraft://?addExternalServer=<name>|<address>:<port>`).
+1. On the **Friends** page, press **Let Bedrock players join**. Craft Conductor adds the Geyser and Floodgate mods and offers to install them (the server restarts after the countdown).
+2. Restart the server once more when the bell asks (Craft Conductor then sets Geyser to take both of Bedrock's ways to connect).
+3. **Post to Discord** now offers a **Bedrock internet link** and a **Bedrock local link**. They open a page with the server's address and port, and how to add it in Bedrock. On Windows, its **Add to Minecraft** button does it. These links don't expire.
+4. Players add the server with your address and the Bedrock port (19132 unless Geyser's config says otherwise), and sign in with their own Microsoft account.
 
-Geyser 2.12 and later take Bedrock's new connection method only, at first, which a player who adds the server by address can't join with. Craft Conductor sets Geyser to take both, the new and the classic one, after its first start (the bell asks you to restart the server once) and before each start: the new one uses a UDP port of its own, picked like the Bedrock port. If you set Geyser's `transport` by hand afterwards, Craft Conductor leaves it.
-
-The setup checks both mods first. When a compatible Geyser build is labeled beta or alpha, it offers that build with an early-build confirmation. Accepting applies to the bridge mod and its dependencies; other mods keep their existing release policy.
-
-- For friends outside your home, also forward the Bedrock ports on your router: **UDP and TCP** on the Bedrock port, and the **UDP** port of the new connection method (the Friends page lists them; with **Open a port on my router** chosen, Craft Conductor picks them and Router forwards them), or add a **Minecraft Bedrock** tunnel on playit.gg.
-- Xbox, PlayStation and Switch can't add servers by themselves; GeyserMC's guide shows the workarounds.
-- With the whitelist on, add a Bedrock player on the **Players** page: in **Add or manage a player**, type a dot (.) and their **Xbox gamertag** (not their Java name), then **Whitelist**. That's their name in game too, and they're listed as online like Java players. (Craft Conductor asks Floodgate, which finds the Xbox account; with the server stopped it looks the gamertag up with GeyserMC.) Join requests and Discord's `/whitelist` take the same name.
-- Remove Geyser and Floodgate on the Mods page to turn it off.
+- **Outside your home:** forward the Bedrock ports too (the Friends page lists them; UPnP does it for you), or add a **Minecraft Bedrock** tunnel on playit.gg. Java tunnels aren't used for Bedrock.
+- **With the whitelist on:** on the **Players** page, in **Add or manage a player**, type a dot (.) and their **Xbox gamertag** (not a Java name), then press **Whitelist**. That's their name in the game too.
+- Xbox, PlayStation and Switch can't add servers by themselves: GeyserMC's guide shows the workarounds.
+- If a working Geyser build is only a beta or alpha, Craft Conductor asks before using it.
+- To turn it off, remove Geyser and Floodgate on the Mods page.
 
 ## For friends: joining a server
 
-1. Click the invite link you were sent. It opens a page that says you're invited: press the big **Download Craft Conductor** button (it picks your computer's version). It downloads the friends' Craft Conductor (`craft-conductor-join-...`): the same Craft Conductor, which always opens into joining a server, even on a computer that runs servers too.
-2. Open the file you downloaded. (On Windows, if it says it "protected your PC", choose **More info → Run anyway**; if **Smart App Control** blocked it, see **Windows: Smart App Control** under **Getting started**; on a Mac, right-click it and choose **Open** the first time.) Craft Conductor finds your invite by itself and checks it's really your friend's server. If it asks, press **Copy the invite** on the invite page and paste it into Craft Conductor.
-3. Tick your launchers: the Minecraft Launcher, Prism Launcher, the Modrinth App and/or CurseForge (ones found on your computer are already ticked), and choose how much memory Minecraft gets.
-4. **Make it yours (optional):** add **shaders**, **resource packs** or **more mods** that only run on your computer. Each opens a browser like the server's (search, sort, categories, the item's page on the right; the results keep coming as you scroll, and **That's everything** marks the end); tick what you want and press **Add selected**. Shaders bring their shader loader (Iris, or Oculus on Forge); mods bring what they need, listed under them. **More mods** lists only mods that run on your computer alone: the server's own mods come with the download already.
-5. Press the button to set it up. Each launcher gets its own copy, in a folder of its own: your other worlds and installations aren't touched. Two servers with the same name (say two friends who both kept "A Minecraft Server") each get their own. Prism Launcher's copy goes in the instances folder Prism uses, also when you moved it in Prism's **Settings → Launcher → Folders**. The Modrinth App gets a `.mrpack` to import, and CurseForge a `.zip` (Create Custom Profile → Import).
-6. In your launcher, pick the server's name and press Play. On Minecraft 1.20 and newer it joins straight away; otherwise it's in your multiplayer list.
+Someone sent you an invite link to their Minecraft server. Craft Conductor sets up your Minecraft with the right version and mods, and adds the server to it.
 
-**The page says "Paste your invite" or "This invite link isn't complete"?** The app you opened the link in cut it short (the invite is the long part after the `#`). Copy the whole link again (in Discord: right-click it → **Copy Link**) or the invite code, paste it into the box and press **Open invite**.
+#### Join
 
-**It says "the server's owner is fixing its mods"?** Craft Conductor on the server found that Minecraft wouldn't start with the server's mods, so it's holding the setup back until the owner fixes them. Try again later: the same invite works.
-
-**Closed Craft Conductor's page by mistake?** Craft Conductor keeps going. Open Craft Conductor again (or press **Open in Craft Conductor** on the invite page) and its page comes back, with the progress or results. While it's setting Minecraft up, your browser asks before closing the tab.
-
-**Already have Craft Conductor?** On the invite page, press **Open in Craft Conductor** (Windows and Linux; on a Mac, press **Copy the invite** and open Craft Conductor).
-
-**When the server updates**, click the invite link again and press **Open in Craft Conductor**, or open Craft Conductor and press **Update** next to it under **Servers you've joined**. Craft Conductor checks each one when it opens and marks those that **changed** since you set up (a new Minecraft or different mods), so you know when to update. Opening Craft Conductor again without a link always starts at that list, even while it's still open from before, and once a server is set up, **← Servers you've joined** goes back to it. When a server has the same name as one you've joined already (two people who both kept "A Minecraft Server"), the page asks you to name this one (it suggests "A Minecraft Server (2)"): that name is what your launchers, the multiplayer list and **Servers you've joined** show, and updating it later keeps it. Servers named alike before this version are listed apart with the address of each one's computer.
-
-**The server has a whitelist?** The setup page shows **Ask to be let in**: type your Minecraft name (the one you play with) and press it. The owner lets you in with one click. If some of your extras don't work on the new Minecraft yet, Craft Conductor tells you first: **Continue** removes those mods and switches those shaders/resource packs off (you can switch them back on, but the game may crash), or **Cancel** keeps everything as it is (you can't join the updated server until you continue).
+1. Click the invite link. On the page it opens, press **Download Craft Conductor** (it picks your computer's version).
+2. Open the file you downloaded. Craft Conductor finds your invite by itself and checks it's really your friend's server. If it asks, press **Copy the invite** on the invite page and paste it in.
+3. Tick your launchers: the Minecraft Launcher, Prism Launcher, the Modrinth App or CurseForge. The ones on your computer are already ticked.
+4. Choose how much memory Minecraft gets.
+5. Add extras if you like (see **Make it yours** below), then press the button to set it up.
+6. In your launcher, pick the server's name and press **Play**. On Minecraft 1.20 and newer it joins straight away; otherwise it's in your multiplayer list.
 
 Craft Conductor never asks for your Microsoft password: your launcher signs you in.
 
-**Another language?** The invite page and Craft Conductor's joining page follow your browser's language; pick another at the bottom of either page (English, Español, Português, Français, Deutsch, हिन्दी, 中文, Tiếng Việt, العربية, 한국어).
+> Windows says it "protected your PC"? Choose **More info → Run anyway**. See also **If Windows or your Mac blocks it** under **Getting started**.
+
+#### On a Mac, the first time
+
+A double-click doesn't open it the first time, because it isn't notarized by Apple. The invite page shows the line below too:
+
+Open **Terminal** (Applications → Utilities) and run:
+
+```sh
+cd ~/Downloads
+chmod +x craft-conductor-join-macos-arm64
+xattr -d com.apple.quarantine craft-conductor-join-macos-arm64
+./craft-conductor-join-macos-arm64
+```
+
+When Craft Conductor asks for your invite, press **Copy** next to it on the invite page and paste it in.
+
+After that, double-clicking the file works.
+
+#### Make it yours (optional)
+
+- Add **shaders**, **resource packs** or **more mods** that only run on your computer. Each opens a browser like the server's: search, tick what you want, and press **Add selected**.
+- Shaders bring what they need to run (Iris, or Oculus on Forge). Mods bring the mods they need, listed under them.
+- **More mods** only lists mods that run on your computer alone: the server's own mods come with the download already.
+
+#### Where it goes
+
+- Each launcher gets its own copy, in a folder of its own. Your other worlds and installations aren't touched.
+- Prism Launcher's copy goes in Prism's instances folder, also if you moved it in Prism's **Settings → Launcher → Folders**.
+- The Modrinth App gets a `.mrpack` file to import. CurseForge gets a `.zip` (**Create Custom Profile → Import**).
+
+#### When the server updates
+
+- Click the invite link again and press **Open in Craft Conductor**. Or open Craft Conductor and press **Update** next to the server under **Servers you've joined**.
+- Craft Conductor checks your servers when it opens, and marks the ones that **changed** (a new Minecraft or different mods), so you know when to update.
+- If some of your extras don't work on the new Minecraft yet, it tells you first. **Continue** removes those mods and switches those shaders or resource packs off (you can switch them back on, but the game may crash). **Cancel** keeps everything as it is, but you can't join the updated server until you continue.
+
+#### Good to know
+
+- **Already have Craft Conductor?** On the invite page, press **Open in Craft Conductor** (Windows and Linux). On a Mac, press **Copy the invite** and open Craft Conductor.
+- **Opening Craft Conductor without a link** starts at **Servers you've joined**. Once a server is set up, **← Servers you've joined** goes back to the list.
+- **Two servers with the same name** (two friends who both kept "A Minecraft Server"): the page asks you to name the new one, and suggests "A Minecraft Server (2)". Your launchers, the multiplayer list and **Servers you've joined** show that name, and updates keep it.
+- **The server has a whitelist?** The setup page shows **Ask to be let in**: type your Minecraft name and press it. The owner lets you in with one click.
+- **Closed the page by mistake?** Craft Conductor keeps going. Open it again (or press **Open in Craft Conductor** on the invite page) and the page comes back. While it's setting Minecraft up, your browser asks before closing the tab.
+- **Another language?** The invite page and the joining page follow your browser's language. Pick another at the bottom of either page.
+
+#### If something goes wrong
+
+- **"Paste your invite" or "This invite link isn't complete":** the app you opened the link in cut it short (the invite is the long part after the `#`). Copy the whole link again (in Discord: right-click it → **Copy Link**), paste it in the box and press **Open invite**.
+- **"The server's owner is fixing its mods":** Minecraft wouldn't start with the server's mods, so setup waits until the owner fixes them. Try again later: the same invite works.
 
 ## Remote access and phones
 
 By default only the server's own computer can open the control panel: it listens on `127.0.0.1` (this computer only), even on a computer without a screen, until you turn on access from other devices. **Craft Conductor settings → Connections → Remote access & phones** (also a button on the New server page) lets other devices in:
 
 - It needs a **strong password**: 12+ characters with an uppercase letter, a lowercase letter and a special character. PINs don't work from other devices.
-- During **New server** setup, turn on **Allow access to this control panel from other devices** and keep working. After the server is created successfully, Craft Conductor applies remote access and opens phone setup, followed by **Continue to Friends** if you chose a friends' download. Only the control-panel listener restarts: your work, sign-in and Minecraft servers stay open. Outside setup, use **Apply remote access** to apply a saved change. If it cannot apply, the previous connection is restored so you can retry.
+- During **New server** setup, tick **Let other devices on my network (like my phone) open this control panel** and keep working. After the server is created successfully, Craft Conductor applies remote access and opens phone setup, followed by **Continue to Friends** if you chose a friends' download. Only the control-panel listener restarts: your work, sign-in and Minecraft servers stay open. Outside setup, use **Apply remote access** to apply a saved change. If it cannot apply, the previous connection is restored so you can retry.
 - **Pair a phone** for one of the people you invited (see People and what they may do): pick the person, then scan the QR code with the phone's camera and open the link. The code works once, for five minutes; **Cancel this code** stops it sooner (so does turning off access from other devices, or removing every phone). The phone signs in by itself afterwards, with its own key. At the **Tailscale, secure** address, the phone then offers to install the app (see The phone app); at other addresses Craft Conductor opens in the phone's browser, and the dialog says so. No secure address yet? **Set up the secure Tailscale address** is right there.
 - **Pair with a code:** the code is also shown under the QR code (like `ABCD-EFGH-JKLM`). On the phone's sign-in page, choose **Pair with a code** and type it. That's how an iPhone's Home Screen app is paired: it doesn't share Safari's sign-in.
 - A paired phone does exactly what its person may do, on their servers, never more. What it does shows in the activity with the person's and the phone's names. Phones paired before people could be invited (the old helper and viewer phones) no longer sign in: pair them again for a person.
@@ -519,7 +771,7 @@ A friends' invite link (the one on a server's Friends page, for joining and down
 1. Press **Invite someone**, and type their name (it's shown to you, and in each server's activity next to what they do).
 2. Tick each **server** they may use, and pick a **role** for it. A new person starts as a **Viewer**. Under the role, a line says what it allows.
 3. For something in between, open **Customize permissions** and tick what they may do, grouped like the pages (Status, Players, Power, Backups, Updates, Console, Settings, Mods, Launch, Files, Danger). The role then says **Custom**.
-4. Pick **the address in the link** (one they can reach), and press **Make the invite link**. Send them the link (or let them scan the QR code) privately, not in a group chat.
+4. Pick the address in the link (one they can reach), and press **Make the invite link**. Send them the link (or let them scan the QR code) privately, not in a group chat.
 
 The link works **once, for 24 hours**: whoever opens it first chooses the sign-in. It opens a page that says **Welcome**, where they choose a username and a strong password and press **Create my sign-in**. Opening the link only looks: it isn't used up until they press the button. Next time, on the sign-in page, they press **Invited? Sign in with your username**, and the page remembers that on their device.
 
@@ -580,7 +832,7 @@ Choose a section from the menu: **Appearance** (Look, Language and Display), **S
 - **Language:** Craft Conductor's pages in English, Español, Português, Français, Deutsch, हिन्दी, 中文, Tiếng Việt, العربية (right to left) or 한국어. **Automatic** follows your browser's language. The choice is kept in this browser; the buttons, menus and short messages are translated by machine (so they may have mistakes), and this manual stays in English.
 - **Sounds:** short sounds when you press a button (a soft click; rising notes for Start, Save and Install; falling notes for Stop and Delete), when something goes wrong, and a chime while Craft Conductor is open when a server finishes starting or a friend asks to join. They're on at **Quiet** at first: **Volume** (**Off**, **Quiet**, **Normal**), and a tick for each kind of sound. On an Android phone, **Vibrate on button presses** buzzes too (iPhones don't let web apps vibrate; on an iPhone the silent switch keeps them quiet). Kept on this device: each phone and computer has its own choice. Moving around with the keyboard never makes a sound, and a sound is never the only sign something happened.
 - **Fingerprint or face sign-in:** sign in with this device's fingerprint, face or screen lock (a passkey) instead of typing the password. On the device, sign in with the password, then press **Add fingerprint or face sign-in on this device**; next time the sign-in page shows **Sign in with fingerprint or face**. It needs a secure address (on a phone, the Tailscale one; see The phone app) or `localhost` on the server's computer, and it only works at the address where it was added. Each one is listed with **Remove**; choosing a new password removes yours (the people you invited keep theirs, under **Your account**). You need your own password first. Not available when the password is set in `craft-conductor.toml`.
-- **Mod conflicts:** **Share mod conflicts anonymously** (off until you switch it on). When **Find which mods break it** finds a mod that doesn't work, Craft Conductor sends only the mod loader, the Minecraft version and the ids of the mods involved to Craft Conductor's relay, nothing about you or your server. Once three different people report the same conflict, it's on the shared list, and the Mods page warns anyone who has those mods together (everyone gets the warnings, whether they share or not). The list is fetched at most once a day.
+- **Mod conflicts:** **Share mod conflicts anonymously** (off until you switch it on). When **Find which mods break it** finds a mod that doesn't work, Craft Conductor sends only the server type, the Minecraft version and the ids of the mods involved to Craft Conductor's relay, nothing about you or your server. Once three different people report the same conflict, it's on the shared list, and the Mods page warns anyone who has those mods together (everyone gets the warnings, whether they share or not). The list is fetched at most once a day.
 - **Folders → Where files are kept:** **Servers**, **Backups** and **Exports**, each with where it is and **Change…** (the folder browser; **New folder…** makes one, and in a browser on this computer **Browse…** opens its own folder picker, File Explorer's on Windows). Craft Conductor moves what's there to the new folder, after saying what it moves and how much: on the same drive the folders are just renamed; to another drive each file is copied, the copy read back and compared with the original (SHA-256), and only then is the original deleted. If a copy goes wrong, or Craft Conductor is stopped halfway, nothing is lost: everything stays (or is put back) where it was, and the next start says so. The servers concerned must be stopped first (it says which), and they can't start until the move is done. **Keep them in each server's folder** puts backups back inside each server's folder. A server whose `craft-conductor.toml` names a backups folder of its own keeps it. The new folder must be new or empty, and can't be inside another of the three (or hold one), inside Craft Conductor's own folder or the folder its program is in, one of the computer's own folders (`C:\`, Windows, Program Files, `/`, `/usr`...), on the network or on a removable drive (a USB stick or a memory card); each refusal says why. A folder that OneDrive, Dropbox or Google Drive syncs is fine for backups and exports; for servers you're warned first (a running world would sync all day, and files locked while they sync can stop a server from saving). On the computer itself, **📂 Servers folder** (and the others) open them. With `craft-conductor run` (one server in its own folder) or in Docker (everything in its `/data` volume), the folders can't be changed, and the card says why.
 - **Folders → Cloud backups:** connect one cloud for every server's backups; each server then turns it on in its **Backups → Backup settings** (see Backups). Pick **Google Drive**, **Dropbox**, **OneDrive** or **S3-style storage** (Amazon S3, Cloudflare R2, Backblaze B2, Wasabi, MinIO and others) and press **Connect**. The first time, Craft Conductor downloads rclone, a small free program it uses to reach the cloud (about 30 MB, from rclone's own releases, checked against the exact file it expects). For Google Drive, Dropbox and OneDrive: **Sign in to …** opens the service's own sign-in page in a new tab. In a browser on this computer, signing in finishes by itself. On a phone or another computer (Craft Conductor on a headless server or in Docker, say), the browser ends on a page that won't load, at an address starting with `http://127.0.0.1:53682/`: copy that whole address, paste it in the box and press **Finish**. Google Drive is asked for the files Craft Conductor makes only, not the rest of your Drive. For S3-style storage, choose the **Storage type** and type the **Endpoint** your storage gives, the **Bucket**, the **Access key ID** and the **Secret key**: they're tried before they're kept. What Craft Conductor keeps to reach the cloud is in a file only your account can read, and never shown again. Once connected, the card shows the cloud, the folder (`Craft Conductor backups`), how many servers copy there and which, and after **Test** (which checks the cloud still answers) the space used and free. **Disconnect** forgets the cloud here: copies already there stay. If the sign-in expires or the keys stop working, the card says **Paused**, with **Sign in again** (or **Change keys**). iCloud Drive has no way in for other programs: use its synced folder with **Also copy every backup to** instead.
 - **Folders → Mods downloaded by hand:** where Craft Conductor looks for the CurseForge mods you download by hand: this computer's **Downloads** folder (or that it can't see one), and each folder you chose with **Always look here**, with **Forget** to stop looking there. The owner's only.

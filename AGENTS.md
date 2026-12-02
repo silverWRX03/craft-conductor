@@ -32,7 +32,9 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   - the README, only for what a newcomer needs (the details live in the wiki);
   - any `docs/*.md` page that describes it.
   Use the button and page names as they appear in the app. A test
-  (`test_the_manual_covers_every_page`) fails when a page in the app has no manual section.
+  (`test_the_manual_covers_every_page`) fails when a page in the app has no manual section, and
+  `test_the_manual_names_buttons_the_app_has` when the manual says to press, tick or choose a
+  bold name the app doesn't have.
 - **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
   keyed by the English text. New or changed words need an entry in every language file there.
   Nothing checks that for you: `tests/test_i18n.py` only fails on translations whose English

@@ -480,9 +480,9 @@ async function open(browser, scenario, problems, label, viewport = { width: 1440
       if (!await button.count()) return;  // (a demo made from a release before Uninstall: CRAFT_WEBSITE_SOURCE)
       await button.click();
       await f.locator('#uninstall .uninstall-plan').first().waitFor();  // (one list per group: Removed, Kept, For you to do)
-      assert.match(await text(f, '#uninstall'), /The backup lock key is deleted/);
+      assert.match(await text(f, '#uninstall'), /Without the backup lock key/);
       await f.locator('#uninstall').getByLabel('Keep the backup lock key').check();
-      await until(async () => !/The backup lock key is deleted/.test(await text(f, '#uninstall')), 'ticking it updates the plan');
+      await until(async () => !/Without the backup lock key/.test(await text(f, '#uninstall')), 'ticking it updates the plan');
       const anyway = f.locator('#uninstall label', { hasText: 'Stop them anyway' }).locator('input');
       if (await anyway.count()) await anyway.check();
       await f.locator('#uninstall-password').fill('anything');

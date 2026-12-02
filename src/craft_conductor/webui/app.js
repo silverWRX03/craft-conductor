@@ -288,6 +288,7 @@ const CC_ICONS = {
   ext: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
   download: '<path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   warn: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><circle cx="12" cy="17" r=".6"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.6"/>',
   info: '<circle cx="12" cy="7.2" r="1.85" fill="currentColor" stroke="none"/><path d="M10.4 11.2h1.6v5.8m-1.8 0h3.6" stroke-width="2.35"/>',
 };
 function ccSvg(name, cls = "cc-btn-icon") {
@@ -585,6 +586,12 @@ window.addEventListener("storage", (e) => {
 if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.bell) bellTakePushes(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) bellTakePushes(); });
 
+// Help for the page on show, in the top bar beside the bell (roadmap 33): it opens the help drawer; so does F1.
+function setupHelpButton() {
+  if ($("#help-btn")) return;
+  $("#bell").before(h("button", { type: "button", id: "help-btn", class: "btn small help-btn", "aria-expanded": "false", "aria-controls": "help-drawer",
+    title: "Help for this page (F1)", "aria-keyshortcuts": "F1", onclick: () => toggleHelpDrawer() }, navIcon("#help"), h("span", {}, "Help")));
+}
 // The button in the top bar, and the list it opens.
 function bellOpen() { const p = document.getElementById("bell-list"); return !!p && !p.hidden; }
 function bellUnread() { return bell.items.filter((i) => i.time > bell.seen).length; }
@@ -941,6 +948,7 @@ async function showLogin() {
   hideGuide();
   bellSignedOut();
   styleSignedOut();
+  closeHelpDrawer({ refocus: false });
   $("#app").classList.add("hidden");
   $("#login").classList.remove("hidden");
   let a = null;
@@ -1046,7 +1054,7 @@ function passkeyCard() {
         } }, "Remove")))) : null,
       !r.allowed ? h("p", { class: "small" }, "Choose your own password first (Sign-in above).")
         : passkeysWork() ? h("button", { class: "btn", onclick: add }, "Add fingerprint or face sign-in on this device")
-          : h("div", { class: "notice small" }, "This page isn't on a secure address, so this browser can't use fingerprint or face sign-in here. Open Craft Conductor at its secure address (Craft Conductor settings → Connections → Phone app), or at localhost on this computer.")));
+          : h("div", { class: "notice small" }, "Fingerprint and face sign-in need a secure address. Open Craft Conductor at localhost on this computer, or at its secure address (Craft Conductor settings → Connections → Phone app).")));
   };
   api("/api/hub/passkeys").then(render).catch(() => render(null));
   return box;
@@ -1171,7 +1179,7 @@ function requirements(pin, strongRequired, secret, again) {
   again.addEventListener("input", update);
   update();
   return h("div", { class: "requirements" }, h("p", { class: "small" }, t(pin ? "Your PIN needs:" : "Your password needs:")), list,
-    !pin && !strongRequired ? h("p", { class: "muted small" }, t("To use Craft Conductor from your phone or another computer later, it will need to be strong: 12 or more characters with an uppercase letter, a lowercase letter and a special character.")) : null);
+    !pin && !strongRequired ? h("p", { class: "muted small" }, t("For phones and other computers later, it must be strong: at least 12 characters, with uppercase, lowercase and a special character.")) : null);
 }
 async function showSecurity(firstTime = false) {
   if ($("#security")) return;
@@ -2045,7 +2053,7 @@ function reachCard(sid, { compact = false } = {}) {
       reachChoices(r.way || "", pick),
       // (the first-time guide: where to start)
       compact || r.way !== "playit" ? null : guideHint("network", "Works on any network",
-        "playit.gg needs nothing opened on your router. Open a port on my router can be quicker, if your router allows it. Only friends at home is for friends on your Wi-Fi."),
+        "playit.gg needs nothing opened on your router. Open a port on my router can be quicker. Only friends at home is for friends on your Wi-Fi."),
       !r.way ? h("p", { class: "muted small mt-s" }, "Not chosen yet: friends outside join the way you set up before.") : null,
       r.way === "playit" ? [h("div", { class: "notice warn small mt-s", role: "note" }, "⚠ ", REACH_SHORT.playit, infoTip(REACH_TEXT.playit)),
         compact ? null : playitSetup(r.port, bedrock, r.tunnel_address, saveAddress)] : null,
@@ -2812,7 +2820,7 @@ function rehearsalCard(c, applyNow, applyBtn) {
     return h("div", {},
       h("div", { class: "notice " + cls }, h("strong", {}, { good: "✓ ", warn: "⚠ ", bad: "✗ " }[r.verdict] || ""), t(r.summary || r.error || "")),
       h("p", { class: "muted small" }, `Minecraft ${r.from || "?"} → ${r.to || "?"}, tried ${ago(r.finished)}` +
-        (cur ? "." : ". That was for an earlier version of this update: rehearse again to try this one.")),
+        (cur ? "." : ". That was for an earlier version of this update: test again to try this one.")),
       r.started ? h("div", { class: "rehearsal-stats" },
         stat("Started in", `${r.start_seconds} s`),
         stat("Kept up", tps, r.tps_avg !== null && r.tps_avg < 18 ? "bad-text" : ""),
@@ -2844,16 +2852,16 @@ function rehearsalCard(c, applyNow, applyBtn) {
       applyBtn.textContent = t("Apply update") + " ✓";
       applyBtn.title = t("It worked on a copy of the server");
     }
-    fill(el, h("h3", {}, "Rehearse it on a copy first"),
-      h("p", { class: "muted small" }, "Try this update before it touches your server: Craft Conductor copies the server and its world, installs the update on the copy and runs it for a few minutes where nobody can join. You get a report: did it start, did it keep up, which mods complained. This server keeps running and isn't changed; the copy is deleted afterwards."),
+    fill(el, h("h3", {}, "Test it on a copy first"),
+      h("p", { class: "muted small" }, "Craft Conductor tries the update on a copy of the server for a few minutes, where nobody can join, then reports how it went. Your server isn't touched."),
       job ? h("div", {},
         h("div", { class: "row" }, h("span", { class: "grow" }, t(job.step || "Getting ready…")),
           h("button", { class: "link-btn", onclick: () => api("/api/updates/rehearsal/stop", { method: "POST" }).catch(() => null) }, "Stop")),
         (() => { const bar = h("div", { class: "bar" + (job.progress === null ? " indeterminate" : "") }, h("div", { class: "bar-fill" }));
           if (job.progress !== null) bar.firstChild.style.width = `${Math.round(job.progress * 100)}%`; return bar; })())
         : h("div", { class: "row" }, h("label", { class: "row small" }, "Watch it for", minutes),
-          h("button", { class: "btn", onclick: start }, st.report ? "Rehearse again" : "Rehearse the update")),
-      last && last.result ? h("div", { class: "notice bad mt-s" }, t("The rehearsal couldn't be done:") + " " + last.result.error) : null,
+          h("button", { class: "btn", onclick: start }, st.report ? "Test again" : "Test the update")),
+      last && last.result ? h("div", { class: "notice bad mt-s" }, t("The test couldn't be done:") + " " + last.result.error) : null,
       st.report && !job ? h("div", { class: "mt-s" }, report(st.report)) : null);
     if (job && !timer) timer = setInterval(poll, 2000);
     if (!job && timer) { clearInterval(timer); timer = null; }
@@ -2865,8 +2873,8 @@ function rehearsalCard(c, applyNow, applyBtn) {
   };
   async function start() {
     const n = Number(minutes.value);
-    if (!(await ask(`Rehearse the update to Minecraft ${c.target}? Copying the server takes a moment (longer for a big world), ` +
-      `then the copy runs for ${n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.`, { id: "rehearse-update", ok: "Rehearse" }))) return;
+    if (!(await ask(`Test the update to Minecraft ${c.target} on a copy? Copying the server takes a moment (longer for a big world), ` +
+      `then the copy runs for ${n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.`, { id: "rehearse-update", ok: "Test it" }))) return;
     const r = await api("/api/updates/rehearsal", { method: "POST", body: { target: c.target, minutes: n } }).catch((e) => { toast(e.message, true); return null; });
     if (r) poll();
   }
@@ -3005,7 +3013,7 @@ views.updates = () => {
         h("tbody", {}, c.blocked.map((b) => h("tr", {},
           h("td", {}, b.minecraft),
           h("td", {}, h("ul", { class: "list" },
-            b.loader_missing ? h("li", {}, b.loader_reason || "Loader has no build for this version yet") : null,
+            b.loader_missing ? h("li", {}, b.loader_reason || "Its server type has no build for this version yet") : null,
             b.blockers.map((x) => h("li", {}, h("div", {}, h("strong", {}, x.name), x.waiting ? h("span", { class: "tag" }, "optional") : null,
               h("div", { class: "muted small" }, x.reason)))))),
         ))))) : null;
@@ -3281,7 +3289,7 @@ function makeModpack() {
     h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));
   const box = h("div", { class: "modal" },
     h("h2", { id: "make-modpack-title" }, "Make a modpack",
-      infoTip("A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds links to the mod sites only: no mod files, and none of your config files.")),
+      infoTip("A file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods. It holds only links: no mod or config files.")),
     h("fieldset", { class: "choices" }, h("legend", { class: "small" }, "Format"),
       choice("mrpack", "Modrinth (.mrpack)", true), choice("curseforge", "CurseForge (.zip)", false)),
     body,
@@ -4125,7 +4133,7 @@ views.backups = () => {
   };
   fill($("#main"),
     h("h1", { class: "view-title" }, "Backups"),
-    card(["Create backup", infoTip("Each backup is a snapshot of the whole server: the world, the mods, their settings and Craft Conductor's settings for it. One is also made automatically before every update. What backups hold: Backup settings, below.")],
+    card(["Create backup", infoTip("A backup is the whole server: the world, the mods and all the settings. One is made before every update. What goes in: Backup settings, below.")],
       h("div", { class: "row" }, label, h("button", { class: "btn primary", onclick: () => act(() => api("/api/backups/create", { method: "POST", body: { label: label.value } }), "Backing up…") }, "Back up now"))),
     card("Backups", h("div", { class: "row" }, h("p", { class: "muted small grow" }, "Stop the server before restoring."), folderBtn("backups", "Backups folder")), list),
     cloudBox,
@@ -4145,7 +4153,7 @@ views.java = () => {
   const use = (b, okMessage = "Saved. Applies at the next start.") => act(() => api("/api/java/use", { method: "POST", body: b }), okMessage).then(load);
   // A newer Java than Minecraft asks for: used only when you say so (some loaders and older mods break on one).
   const useNewer = async (major, path) => {
-    if (await ask(`Use Java ${major} for this server?\n\nMinecraft asks for an older Java. A newer one works for most servers, but some loaders and older mods break on one: if the server doesn't start, choose "auto" again.`, { ok: `Use Java ${major}` }))
+    if (await ask(`Use Java ${major} for this server?\n\nMinecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose "auto" again.`, { ok: `Use Java ${major}` }))
       use(path ? { version: String(major), path } : { version: String(major) });
   };
   async function load() {
@@ -4167,7 +4175,7 @@ views.java = () => {
     const newer = c && c.newer && c.newer.length ? h("div", { class: "notice small mt-s" },
       c.newer.map((n) => h("div", { class: "row" },
         h("span", { class: "grow" }, `Java ${n.major} is already on this computer`, n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
-          `. Minecraft asks for Java ${c.wanted}: a newer Java works for most servers, but some loaders and older mods break on one.`),
+          `. Minecraft asks for Java ${c.wanted}: a newer Java works for most servers, but some server types and older mods break on one.`),
         h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, `Use Java ${n.major}`)))) : null;
     const runtime = card("This server's Java", h("dl", { class: "kv" },
       h("dt", {}, "Needs"), h("dd", {}, r.required ? `Java ${r.required}` : "—", r.forced ? h("span", { class: "muted" }, ` (set to Java ${r.forced})`) : null),
@@ -4620,7 +4628,7 @@ views.schedule = () => {
     if (!use) hoursPart.inert = true;
     const runCard = card(null,
       h("div", { class: "row wrap sched-head" },
-        h("h3", {}, "Running hours", infoTip("The server starts by itself when its hours begin and stops when they end. Times use this computer's clock. Starting it outside them asks how long to keep it on.")),
+        h("h3", {}, "Running hours", infoTip("The server starts and stops by itself with its hours (this computer's clock). Starting it outside them asks how long to keep it on.")),
         next ? h("span", { class: "sched-next" }, t(next.starts ? "Next: starts {when}" : "Next: stops {when}").replace("{when}", whenWords(next.at))) : null,
         h("span", { class: "grow" }), presets,
         h("div", { class: "seg-group", role: "radiogroup", "aria-label": t("Running hours") }, seg(true, "Use a schedule"), seg(false, "No schedule"))),
@@ -4828,7 +4836,7 @@ function serverIconCard(thisServer) {
     if (!can("settings.safe")) { el.classList.add("hidden"); return; }
     el.classList.remove("hidden");
     fill(el, h("h3", {}, "Server icon",
-        infoTip("The picture players see next to this server in Minecraft's server list. Any picture works: it's made 64 × 64 here (the middle of a picture that isn't square). Minecraft shows a new one from the next restart.")),
+        infoTip("The picture next to this server in Minecraft's server list. Any picture works: it's cut to a 64 × 64 square. It shows from the next restart.")),
       h("div", { class: "row" },
         stamp ? h("img", { class: "server-icon", src: `${scoped("/api/server-icon")}?v=${stamp}`, alt: t("This server's icon"), width: 64, height: 64 })
           : h("span", { class: "muted" }, "Now: Minecraft's own picture"),
@@ -5148,9 +5156,10 @@ views.friends = () => {
     } }, links.internet ? "Refresh public IP" : ccText("🌐 Use my public IP", "globe"));
     const pack = d.pack;
     fill(body,
+      guideHint("help", "Help for this page", "Press Help at the top, or F1, to read about the page you're on. It opens beside the page."),
       card(["Invite links", infoTip("Send your friends a link by Discord, text, or email. They click it, press ", h("strong", {}, "Download"), " and run the file: Craft Conductor adds a ",
           h("strong", {}, (status && status.motd) || "server"), " instance to their launcher (Minecraft Launcher, Prism Launcher, Modrinth App or CurseForge: they choose) with the right ",
-          "Minecraft version, mod loader and mods, and puts this server in their multiplayer list. They sign in with their own Minecraft account as usual. Next time, the link opens their Craft Conductor directly. ",
+          "Minecraft version, server type and mods, and puts this server in their multiplayer list. They sign in with their own Minecraft account as usual. Next time, the link opens their Craft Conductor directly. ",
           "🔒 Friends' Craft Conductor connects to this computer over HTTPS, and only to this computer: the invite carries its security fingerprint.")],
         playersBlocked() ? h("div", { class: "notice bad", role: "alert" },
           h("strong", {}, "Invite links paused: "),
@@ -5804,7 +5813,7 @@ function cloudCard() {
   };
   const signIn = (service) => withTool(() => post("/api/hub/cloud/signin", { service }));
   const title = (extra) => h("div", { class: "row cloud-head" }, h("h3", { class: "grow" }, "Cloud backups",
-    infoTip("A copy of each server's backups in your cloud, so a broken or stolen computer doesn't take them with it. Connect once here, then turn it on for each server in its Backups → Backup settings. Craft Conductor uses rclone, a free program, to reach the cloud; it sees only its own folder.")), extra);
+    infoTip("A copy of your backups in the cloud, safe if this computer breaks or is stolen. Connect here, then turn it on in each server's Backup settings.")), extra);
   const helper = () => {
     const d = info.download || {};
     if (d.state === "downloading") {
@@ -5845,7 +5854,7 @@ function cloudCard() {
             : h("button", { type: "button", class: "btn primary", disabled: true }, "Getting the link…"),
           h("span", { class: "muted small" }, "Opens in a new tab"))),
         h("li", {}, h("span", { class: "cloud-step" }, "2"), h("div", { class: "grow" },
-          h("p", { class: "small" }, "On this computer it finishes by itself. On a phone or another device, your browser ends on a page that won't load: copy its address and paste it here."),
+          h("p", { class: "small" }, "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here."),
           h("div", { class: "row cloud-paste" }, pasted, h("button", { type: "button", class: "btn", onclick: finish }, "Finish"))))),
       sg.error ? h("p", { class: "small bad-text", role: "alert" }, sg.error) : errorLine(),
       h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
@@ -6189,6 +6198,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && modManagerOpen && !document.querySelector(".modal")) closeModManager();
   else if (e.key === "Escape" && helpOpen && !document.querySelector(".modal")) closeHelp();
   else if (e.key === "Escape" && browserOpen && !document.querySelector(".modal")) closeBrowser();
+  else if (e.key === "Escape" && helpDrawer && !helpDrawer.collapsed && !document.querySelector(".modal") && !e.defaultPrevented) {
+    if (!helpDrawer.menu.hidden) closeHelpMenu(true); else closeHelpDrawer();
+  }
 });
 
 function lessMotion() {
@@ -6239,6 +6251,201 @@ document.addEventListener("click", (e) => {
   const hash = a.getAttribute("href");
   if (hash === "#help" || hash === "#manual") { e.preventDefault(); openHelp(hash.slice(1)); }
 });
+
+// ------------------------------------------------------------- help drawer (roadmap 33)
+// Help beside the page: the user manual's section for the page on show (manual.md's "## " headings),
+// with the page still there and usable. Help in the top bar or F1 opens and closes it; › folds it to a
+// strip at the edge; Contents shows any other section. On a wide screen it sits beside the page, on a
+// laptop over its edge, on a phone it's a full sheet. It follows the page you go to.
+const HELP_PAGE_SECTIONS = { dashboard: "Dashboard", friends: "Friends: playing with friends", players: "Players", mods: "Mods",
+  updates: "Updates", schedule: "Schedule", backups: "Backups", java: "Java", settings: "Settings", setup: "Creating a server",
+  servers: "Your servers", new: "Creating a server", "craft-conductor": "Craft Conductor settings" };
+// Contents in groups (a section not named here goes in the last one).
+const MANUAL_GROUPS = [
+  ["Start here", ["What Craft Conductor can and can't do", "Getting started", "Creating a server", "Your servers", "Messages"]],
+  ["Server pages", ["Dashboard", "Console", "Players", "Mods", "Updates", "Schedule", "Backups", "Java", "Settings"]],
+  ["Friends and phones", ["Friends: playing with friends", "For friends: joining a server", "Remote access and phones", "People and what they may do"]],
+  ["Craft Conductor and troubleshooting", []]];
+let manualLoad = null;  // the manual's "## " sections, [[title, text]…], loaded once
+function manualSections() {
+  if (!manualLoad) {
+    manualLoad = fetch("/manual.md", { credentials: "same-origin" }).then((r) => r.ok ? r.text() : Promise.reject(new Error(r.statusText)))
+      .then((md) => { const parts = md.replace(/\r\n?/g, "\n").split(/^## (.+)$/m); const out = [];
+        for (let i = 1; i < parts.length; i += 2) out.push([parts[i].trim(), parts[i + 1]]);
+        return out; });
+    manualLoad.catch(() => { manualLoad = null; });  // (tried again next time)
+  }
+  return manualLoad;
+}
+const helpPageSection = () => HELP_PAGE_SECTIONS[currentName] || "Getting started";
+const helpSheet = window.matchMedia("(max-width: 767px)");
+let helpDrawer = null;  // {el, rail, title, body, menu, menuBtn, section, collapsed, focus, inert}
+function helpButton() { return $("#help-btn"); }
+function setHelpLayout() {
+  const d = helpDrawer, app = $("#app");
+  app.classList.toggle("help-open", !!d && !d.collapsed);
+  app.classList.toggle("help-folded", !!d && d.collapsed);
+  const btn = helpButton();
+  if (btn) btn.setAttribute("aria-expanded", String(!!d && !d.collapsed));
+  // A phone's full sheet is a dialog: the page under it is out of reach until it closes.
+  const modal = !!d && !d.collapsed && helpSheet.matches;
+  if (d) {
+    d.el.setAttribute("role", modal ? "dialog" : "complementary");
+    if (modal) d.el.setAttribute("aria-modal", "true"); else d.el.removeAttribute("aria-modal");
+  }
+  if (modal && !(d && d.inert)) {
+    d.inert = [...app.children].filter((n) => n !== d.el).map((n) => [n, n.inert]);
+    for (const [n] of d.inert) n.inert = true;
+  } else if (!modal) {
+    const was = d ? d.inert : helpDrawerInert;
+    if (was) for (const [n, before] of was) n.inert = before;
+    if (d) d.inert = null;
+    helpDrawerInert = null;
+  }
+}
+let helpDrawerInert = null;  // (restored after the drawer is gone)
+helpSheet.addEventListener("change", setHelpLayout);
+async function showHelpSection(title, { focus = false } = {}) {
+  const d = helpDrawer;
+  if (!d) return;
+  d.section = title;
+  setText(d.title, t(title));
+  d.rail.querySelector(".help-rail-label").textContent = `${t("Help")} · ${t(title)}`;
+  fill(d.body, h("p", { class: "empty" }, "Loading the manual…"));
+  if (focus) d.title.focus({ preventScroll: true });
+  let sections;
+  try { sections = await manualSections(); } catch (e) {
+    if (helpDrawer === d && d.section === title) fill(d.body, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}).`));
+    return;
+  }
+  if (helpDrawer !== d || d.section !== title) return;  // (another section was asked for meanwhile)
+  const found = sections.find(([s]) => s === title) || sections.find(([s]) => s === "Getting started") || sections[0];
+  const rich = richText(found ? found[1] : "", "markdown");
+  // The pictures (smaller here: a rough look at the screen): the section's after its first paragraph,
+  // a sub-section's under its heading.
+  const first = rich.querySelector(":scope > p, :scope > ul, :scope > ol");
+  const own = MANUAL_PICTURES[found ? found[0] : ""];
+  if (own) (first || rich.firstChild || rich).after(...own.map(([name, caption]) => screenshot(name, caption)));
+  for (const sub of rich.querySelectorAll("h3")) {
+    const pics = MANUAL_PICTURES[sub.textContent.trim()];
+    if (pics) sub.after(...pics.map(([name, caption]) => screenshot(name, caption)));
+  }
+  fill(d.body, rich);
+  d.body.scrollTop = 0;
+}
+function helpContentsMenu() {
+  const d = helpDrawer;
+  return manualSections().then((sections) => {
+    const titles = sections.map(([s]) => s), placed = new Set(MANUAL_GROUPS.flatMap(([, list]) => list));
+    const groups = MANUAL_GROUPS.map(([name, list], i) => [name, i === MANUAL_GROUPS.length - 1
+      ? titles.filter((s) => !placed.has(s)) : list.filter((s) => titles.includes(s))]);
+    const here = helpPageSection();
+    fill(d.menu, groups.filter(([, list]) => list.length).map(([name, list]) => h("div", { class: "help-menu-group", role: "group", "aria-label": name },
+      h("div", { class: "help-menu-head", "aria-hidden": "true" }, name),
+      list.map((s) => h("button", { type: "button", class: "help-menu-item" + (s === d.section ? " current" : ""), "aria-current": s === d.section ? "true" : null,
+        onclick: () => { closeHelpMenu(); showHelpSection(s, { focus: true }); } },
+        h("span", {}, s), s === here ? h("span", { class: "help-menu-here" }, "This page") : null)))));
+  });
+}
+function closeHelpMenu(refocus = false) {
+  const d = helpDrawer;
+  if (!d || d.menu.hidden) return;
+  d.menu.hidden = true;
+  d.menuBtn.setAttribute("aria-expanded", "false");
+  if (refocus) d.menuBtn.focus();
+}
+function toggleHelpMenu() {
+  const d = helpDrawer;
+  if (!d.menu.hidden) { closeHelpMenu(); return; }
+  d.menu.hidden = false;
+  d.menuBtn.setAttribute("aria-expanded", "true");
+  fill(d.menu, h("p", { class: "empty" }, "Loading…"));
+  helpContentsMenu().then(() => {
+    const at = d.menu.querySelector(".help-menu-item.current") || d.menu.querySelector(".help-menu-item");
+    if (at && !d.menu.hidden) { at.focus(); at.scrollIntoView({ block: "nearest" }); }
+  }).catch((e) => fill(d.menu, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}).`)));
+}
+function openHelpDrawer(section = helpPageSection()) {
+  if (helpDrawer) {  // (already there: unfold it, on this section)
+    const d = helpDrawer;
+    if (d.collapsed) { d.collapsed = false; d.el.hidden = false; d.rail.hidden = true; }
+    setHelpLayout();
+    if (d.section !== section) showHelpSection(section, { focus: true }); else d.title.focus({ preventScroll: true });
+    return;
+  }
+  const focus = document.activeElement;
+  const title = h("h2", { id: "help-drawer-title", class: "help-drawer-title", tabindex: "-1" });
+  const body = h("div", { class: "help-drawer-body manual" });
+  const menu = h("div", { id: "help-drawer-menu", class: "help-menu", hidden: true });
+  const menuBtn = h("button", { type: "button", class: "btn small help-contents-btn", "aria-expanded": "false", "aria-controls": "help-drawer-menu", onclick: toggleHelpMenu },
+    ccSvg("list"), h("span", {}, "Contents"), h("span", { class: "help-caret", "aria-hidden": "true" }, "▾"));
+  const full = h("a", { href: "#manual", class: "help-full", onclick: (e) => { e.preventDefault(); e.stopPropagation(); manualJump = helpDrawer && helpDrawer.section; openHelp("manual"); } },
+    "Open the full manual");
+  const el = h("aside", { id: "help-drawer", class: "help-drawer", "aria-labelledby": "help-drawer-title" },
+    h("div", { class: "help-drawer-head" },
+      h("div", { class: "help-drawer-name" }, h("div", { class: "help-kicker" }, "Manual"), title),
+      h("button", { type: "button", class: "btn ghost small icon help-fold", title: "Fold help to the side", onclick: () => foldHelpDrawer() }, h("span", { "aria-hidden": "true" }, "›")),
+      h("button", { type: "button", class: "btn ghost small help-close", title: "Close help", "aria-label": "Close help", onclick: () => closeHelpDrawer() },
+        h("span", { "aria-hidden": "true" }, "✕"), h("span", { class: "help-close-word" }, "Close"))),
+    h("div", { class: "help-drawer-tools" }, menuBtn, full),
+    menu, body);
+  const rail = h("div", { class: "help-rail", hidden: true },
+    h("button", { type: "button", class: "btn ghost small", title: "Open help again", onclick: () => openHelpDrawer(helpDrawer ? helpDrawer.section : section) },
+      h("span", { "aria-hidden": "true" }, "‹")),
+    h("span", { class: "help-rail-label", "aria-hidden": "true" }));
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Tab" && el.getAttribute("aria-modal") === "true") {  // (the phone's sheet keeps focus in it)
+      const nodes = focusables(el), first = nodes[0], last = nodes[nodes.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  if (!lessMotion()) el.classList.add("entering");
+  el.addEventListener("animationend", () => el.classList.remove("entering"));
+  $("#app").append(el, rail);
+  helpDrawer = { el, rail, title, body, menu, menuBtn, section: null, collapsed: false, focus, inert: null };
+  setHelpLayout();
+  showHelpSection(section, { focus: true });
+}
+function closeHelpDrawer({ refocus = true } = {}) {
+  const d = helpDrawer;
+  if (!d) return;
+  helpDrawer = null;
+  helpDrawerInert = d.inert;
+  setHelpLayout();
+  d.el.remove(); d.rail.remove();
+  if (!refocus) return;
+  const back = d.focus && d.focus.isConnected && !d.el.contains(d.focus) && d.focus !== document.body ? d.focus : helpButton();
+  if (back) back.focus({ preventScroll: true });
+}
+function foldHelpDrawer() {
+  const d = helpDrawer;
+  if (!d) return;
+  closeHelpMenu();
+  d.collapsed = true;
+  d.el.hidden = true;
+  d.rail.hidden = false;
+  setHelpLayout();
+  d.rail.querySelector("button").focus({ preventScroll: true });
+}
+// Help, or F1: open at this page's section; again (on it, unfolded) closes it.
+function toggleHelpDrawer() {
+  const d = helpDrawer, section = helpPageSection();
+  if (d && !d.collapsed && d.section === section) closeHelpDrawer();
+  else openHelpDrawer(section);
+}
+// Another page: the drawer (open or folded) shows its section.
+function helpDrawerFollow() {
+  const d = helpDrawer;
+  if (d && d.section !== helpPageSection()) { closeHelpMenu(); showHelpSection(helpPageSection()); }
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "F1" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if ($("#app").classList.contains("hidden") || document.body.classList.contains("browse-mode") || helpOpen || topDialog()) return;
+  e.preventDefault();  // (not the browser's own help)
+  toggleHelpDrawer();
+});
+let manualJump = null;  // "Open the full manual": the section to scroll to once it's shown
 
 views.browse = (params) => {  // a direct #browse link: the browser on its own
   document.body.classList.add("browse-mode");
@@ -6311,8 +6518,8 @@ const poiAllowed = new Set();  // worlds whose warning was answered "Show"
 const poiShown = new Set();    // worlds whose points of interest are on the map
 const poiWorld = (m) => `${m.seed}\n${m.level_type}`;
 const POI_WARNING = "Show points of interest on the map?\n\n"
-  + "They mark the villages, temples, strongholds and other structures this world has, which players would normally have to discover by exploring. The land itself stays the same either way.\n\n"
-  + "In competitive speedrunning without a set seed, knowing where they are is an unfair advantage, and some Minecraft purists consider looking at them a “soft cheat”.";
+  + "They mark the villages, temples, strongholds and other structures players would normally find by exploring. The land stays the same.\n\n"
+  + "In speedruns without a set seed, knowing where they are is an unfair advantage. Some players call looking a “soft cheat”.";
 function poiMark(l) {
   const words = `${t(l.name)}: x ${l.x}, z ${l.z}`;
   return h("span", { class: "map-mark", title: words, role: "img", "aria-label": words }, l.symbol);
@@ -6663,8 +6870,8 @@ function worldPanel(host) {
   const right = h("div", { class: "browse-right world-map-pane" });
   const empty = () => h("div", { class: "empty-map" },
     h("h2", {}, "See the world before you make it"),
-    h("p", {}, "Pick a seed (or leave it empty for a random one) and press Preview map. Craft Conductor makes the world in a private server on this computer, with the server's mods, then draws it from above."),
-    h("p", { class: "muted small" }, "It takes a minute or two, longer with many mods or a bigger map. Nothing is installed for the server yet: that happens when you create it."));
+    h("p", {}, "Pick a seed (empty for a random one) and press Preview map. Craft Conductor makes the world with the server's mods and draws it from above."),
+    h("p", { class: "muted small" }, "It takes a minute or two, longer with many mods or a big map. Nothing is installed for the server until you create it."));
   const strip = () => st.galleryDone && st.galleryDone.maps.length && !st.galleryJob ? h("div", { class: "mt" },
     h("button", { type: "button", class: "btn small", onclick: () => gallery(st.galleryDone) }, "← Back to the seeds compared"))
     : st.previews.length > 1 ? h("div", { class: "mt" }, h("h3", {}, "Earlier maps"),
@@ -6716,7 +6923,7 @@ function worldPanel(host) {
       const ex = mapExplorer(m, info, readout, poi);
       frame.replaceWith(ex.el);
       const note = document.getElementById("map-note");
-      if (note) note.textContent = t("Drag to move and scroll (or + and −) to zoom. Make this area asks the private server for the land in view; it stops by itself after a few minutes of not being needed.");
+      if (note) note.textContent = t("Drag to move; scroll (or + and −) to zoom. Make this area makes the land in view.");
     }).catch(() => null);
   };
   const showJob = (job) => {
@@ -7219,7 +7426,7 @@ function routerHelp(opts = {}) {
       " reach your server through your router, which has to be told to pass Minecraft's port on to this computer. That's called ",
       h("strong", {}, "port forwarding"), ", and you set it up once:"),
     h("div", { class: "notice" }, h("strong", {}, "Let Craft Conductor try first: "), "many routers can do it by themselves (UPnP). Switch on ",
-      h("a", { href: "#craft-conductor" }, "Craft Conductor settings → Connections → Sharing with friends → Open the ports on my router by itself"),
+      h("a", { href: "#craft-conductor" }, "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)"),
       " and Craft Conductor says whether it worked. If it didn't, or you'd rather not, do it by hand:"),
     h("div", { class: "notice warn small" }, h("strong", {}, "Before you open a port: "), REACH_TEXT.router,
       " Can't, or would rather not? Choose playit.gg under Friends outside your home, on the server's Friends page."),
@@ -7250,18 +7457,32 @@ function routerHelp(opts = {}) {
 function screenshot(name, caption) {
   const src = `/screenshots/${name}.png`;
   return h("figure", { class: "help-shot" },
-    h("a", { href: src, target: "_blank", rel: "noopener noreferrer", title: "Open it full size" },
+    h("a", { href: src, target: "_blank", rel: "noopener noreferrer", title: "Open it full size",
+      onclick: (e) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; e.preventDefault(); e.stopPropagation(); showPicture(src, caption); } },
       h("img", { class: "help-img" + (name.startsWith("phone") ? " narrow" : ""), src, alt: caption, loading: "lazy" })),
     h("figcaption", { class: "muted small" }, caption));
 }
 
+// A picture full size, over everything (Close, Escape or a press beside it closes it).
+function showPicture(src, caption) {
+  const close = () => back.remove();
+  const back = h("div", { class: "modal-backdrop picture-view", onclick: (e) => { if (e.target === back || e.target.classList.contains("picture-scroll")) close(); } },
+    h("figure", { class: "picture-box", role: "dialog", "aria-modal": "true", "aria-label": caption },
+      h("div", { class: "picture-scroll" }, h("img", { src, alt: caption })),
+      h("figcaption", { class: "row" }, h("span", { class: "grow" }, caption),
+        h("a", { class: "btn small ghost", href: src, target: "_blank", rel: "noopener noreferrer" }, "Open in a new tab ↗"),
+        h("button", { type: "button", class: "btn small", onclick: close }, "Close"))));
+  document.body.append(back);
+}
+
 const HELP = [
   ["navigation", "Finding your way", () => [
-    h("p", {}, "Help and User manual keep your current page open underneath. Use the contents on the left, then Close Help or Escape to return to the same place, with your unsaved entries intact."),
+    h("p", {}, "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual."),
+    h("p", {}, "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there."),
     h("p", {}, "Craft Conductor settings are grouped into Appearance, Sounds & notifications, Sign-in & security, Connections, and About & updates. A small red dot on Craft Conductor settings and About & updates means a Craft Conductor update is waiting: press Check for Craft Conductor updates to install it (Later only stops the message from appearing by itself until Craft Conductor restarts)."),
     h("p", {}, "To remove Craft Conductor from this computer, use ", h("strong", {}, "Uninstall Craft Conductor…"),
       " under About & updates (in a browser on this computer), or ", h("code", {}, "craft-conductor uninstall"),
-      ". It shows what goes first; your servers, backups, exports and games stay unless you tick them. The backup lock key goes too unless you keep it, and without it the locked parts of your backups (passwords, keys, IP bans, logs) won't open."),
+      ". It shows what goes first. Your servers, backups, exports and games stay unless you tick them. Without the backup lock key, the locked parts of backups won't open."),
     screenshot("craft-conductor-settings", "Craft Conductor settings: pick a section on the left."),
     h("p", {}, "Update readiness uses green for releases, yellow for early builds, red for missing builds and gray when compatibility could not be checked. Check Minecraft … prepares an update for the selected version, even when Settings says to stay on the current version; Check now follows that setting. A Minecraft upgrade waits for unverified local files. World-generation mods bring their required mods; if one only has an early build, adding it asks you first. A web map you added (BlueMap or Dynmap) counts like any other mod, and Add BlueMap / Add Dynmap on the World page only appear for a map that has a build for the server's Minecraft."),
     h("p", {}, "Bedrock setup checks both Geyser and Floodgate, and offers compatible early builds with a confirmation when releases are unavailable.")]],
@@ -7273,7 +7494,7 @@ const HELP = [
     screenshot("new-server", "New server: start from a ready-made choice, or pick each step yourself."),
     h("p", {}, "Press ", h("strong", {}, "Start"), " when you want to play. In Minecraft, choose Multiplayer → Add Server and use this computer's address."),
     screenshot("dashboard", "A running server's Dashboard: how busy it is, who's on, and the live console."),
-    h("p", {}, "The Dashboard's Connected Players card lists who's on. Press a player for more actions, press Kick to remove them, and use Whitelist and Broadcast under the list to manage who may join and to send a message to everyone online."),
+    h("p", {}, "The Dashboard's Connected Players card lists who's on. Press a player for more actions. Under the list, Whitelist picks who may join and Broadcast messages everyone."),
     h("p", {}, "On Paper, Purpur, Fabric, Quilt, NeoForge and Forge servers, ", h("strong", {}, "Show players' ping…"), " on the card adds each player's ping: Craft Conductor puts its own small helper on the server at the next restart, and players install nothing."),
     h("p", {}, "Something not working? Press ", h("strong", {}, "🩺 Check my setup"), " on the server's Dashboard: it checks the usual causes ",
       "(Java, memory, disk space, the port, the firewall) and says what to do. ", h("strong", {}, "Test from the internet"), " there checks friends outside your home can connect."),
@@ -7287,7 +7508,7 @@ const HELP = [
       h("strong", {}, "Import a server…"), " on the Servers page lists the exports in the exports folder.")]],
   ["friends", "Letting friends join", () => [
     h("p", {}, "On a server's ", h("strong", {}, "Friends"), " page, turn on the friends' download and send the link. Their copy of Craft Conductor sets up ",
-      "the right Minecraft version, mod loader and mods in their launcher, and adds your server to their list."),
+      "the right Minecraft version and mods in their launcher, and adds your server to their list."),
     screenshot("friends", "The Friends page: a link for friends on your Wi-Fi, and one for everyone else."),
     screenshot("invite-page", "What your friend sees when they open the link."),
     screenshot("friend-setup", "Your friend's Craft Conductor sets up their launchers, and can ask you to let them in."),
@@ -7297,7 +7518,7 @@ const HELP = [
     h("p", {}, "Links are shared, so anyone with one can use it: each stops working by itself after the time you pick (3 days unless you change it, a week at most), and ",
       h("strong", {}, "Stop these links"), " or ", h("strong", {}, "New links"), " stops it sooner. Friends who already set up keep playing; they need a new link to update."),
     h("p", {}, "Friends' mods are on the Mods page, in one list with the server's: each mod says where it goes (",
-      h("strong", {}, "Server"), ", ", h("strong", {}, "Players"), " or ", h("strong", {}, "Both"), "), and one click changes it. Mods that only run on players' computers go to Players by themselves. The mod browser leaves out mods already on the list."),
+      h("strong", {}, "Server"), ", ", h("strong", {}, "Players"), " or ", h("strong", {}, "Both"), "), and one click changes it. Mods that run only on players' computers go to Players by themselves."),
     h("p", {}, "With Geyser enabled, Post to Discord also offers Bedrock internet and local links with the server address, port and joining instructions."),
     h("p", {}, "Friends outside your home also need the router set up (below).")]],
   ["router", "Router setup (port forwarding)", () => [routerHelp()]],
@@ -7428,6 +7649,9 @@ views.manual = (target = $("#main")) => {
       fill(toc, h("strong", {}, "Contents"), h("ul", {}, heads.map((el) => h("li", { class: el.tagName === "H3" ? "sub" : null },
         h("a", { href: "#manual", onclick: (e) => { e.preventDefault(); el.scrollIntoView({ behavior: "smooth" }); } }, el.textContent)))));
       fill(body, rich);
+      const jump = manualJump && heads.find((el) => el.tagName === "H2" && el.textContent.trim() === manualJump);
+      manualJump = null;
+      if (jump) jump.scrollIntoView();  // (from the help drawer's Open the full manual)
     })
     .catch((e) => fill(body, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}). It's also on `,
       h("a", { href: MANUAL_ON_GITHUB, target: "_blank", rel: "noopener noreferrer" }, "GitHub ↗"), ".")));
@@ -7533,7 +7757,7 @@ function sshInstallCard() {
   };
   return h("section", { class: "card", id: "ssh-install", "aria-labelledby": "ssh-title" },
     h("h3", { id: "ssh-title" }, "Install on a Linux computer or rented server (SSH)",
-      infoTip("Craft Conductor opens a terminal that connects over SSH and installs itself there; your password is typed into SSH, never into Craft Conductor. Use a non-root user (e.g. sudo adduser minecraft).")),
+      infoTip("Craft Conductor opens a terminal that installs it over SSH. You type your password into SSH, never into Craft Conductor. Use a normal user, not root (sudo adduser minecraft makes one).")),
     h("p", { class: "muted small" }, "Install Craft Conductor on a spare Linux PC, Raspberry Pi (64-bit), or VPS over SSH."),
     h("form", { onsubmit: submit },
       h("div", { class: "grid" },
@@ -7637,7 +7861,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       const secure = (addr.selectedOptions[0] || {}).dataset && addr.selectedOptions[0].dataset.kind === "tailscale-https";
       addrNote.className = secure ? "small ok-text" : "notice warn small";
       fill(addrNote, secure ? t("A secure address: the phone can install Craft Conductor as an app, with notifications.")
-        : [t("At this address Craft Conductor opens in the phone's browser, as a web page, not as an app. To install it as an app with notifications, pair with the Tailscale, secure address."), " ",
+        : [t("At this address it opens in the phone's browser, not as an app. For an app with notifications, pair with the secure Tailscale address."), " ",
           hasSecure ? null : h("button", { class: "btn small", onclick: useTailscale }, "Set up the secure Tailscale address")]);
     };
     addr.addEventListener("change", noteAddr);
@@ -7654,7 +7878,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       timer = setInterval(tick, 1000);
       tick();
       fill(pairBox, h("img", { class: "qr", alt: "QR code for pairing a phone", src: "data:image/svg+xml;base64," + btoa(p.qr) }),
-        h("p", { class: "small" }, p.secure ? "Scan it with the phone's camera and open the link. The phone is paired, then it offers to install the app (an iPhone adds it to the Home Screen first)."
+        h("p", { class: "small" }, p.secure ? "Scan it with the phone's camera and open the link. Once paired, it offers to install the app."
           : "Scan it with the phone's camera and open the link. The phone is paired, and Craft Conductor opens in its browser."),
         h("p", { class: "small" }, "Or, on the phone's sign-in page, choose ", h("strong", {}, "Pair with a code"), " and type ", h("code", { class: "pair-code" }, p.code), "."),
         clock,
@@ -7741,7 +7965,7 @@ function showGetApp(installed = false) {
   if (!secureAddress()) {
     pairingScreen(h("h2", {}, "Paired ✓"),
       h("div", { class: "notice warn small" }, h("strong", {}, "This address opens Craft Conductor in the browser, not as an app."), " ",
-        t("Phones only install it as an app (with notifications, even when it's closed) from a secure address. On the computer: Craft Conductor settings → Connections → Phone app → Use Tailscale for the phone app, then pair again with the Tailscale, secure address.")),
+        t("Phones only install the app from a secure address. On the computer: Craft Conductor settings → Connections → Phone app → Use Tailscale for the phone app. Then pair again.")),
       h("button", { class: "btn primary", onclick: () => start() }, "Continue"));
     return;
   }
@@ -7753,7 +7977,7 @@ function showGetApp(installed = false) {
         const choice = await p.userChoice.catch(() => null);
         showGetApp(!!choice && choice.outcome === "accepted");
       } }, "Install the app")
-      : IOS ? h("p", {}, "Press Share, then Add to Home Screen. The Home Screen app signs in separately: make a new pairing code on the computer and choose Pair with a code in the app.")
+      : IOS ? h("p", {}, "Press Share, then Add to Home Screen. The app signs in separately: make a pairing code on the computer and choose Pair with a code.")
         : [h("p", {}, "In the browser's menu (⋮), choose Install app or Add to Home screen."),
           h("p", { class: "muted small" }, "Don't see it? The QR code may have opened inside the camera app: open this page in Chrome (or your usual browser) first.")];
   pairingScreen(h("h2", {}, "Paired ✓"), h("p", {}, "Now put Craft Conductor on your home screen: it opens like an app, and can tell you when a server needs you."),
@@ -8726,7 +8950,7 @@ function singleplayerCard() {
   const list = h("div", { class: "sp-list" });
   const el = h("section", { class: "mt-l" },
     h("div", { class: "row" }, h("h2", { class: "grow" }, "Modded single-player games",
-        infoTip("Pick a mod loader and mods, and Craft Conductor puts the game into your launcher (Minecraft Launcher, Prism, Modrinth App, or CurseForge) and keeps it up to date. Your worlds stay intact when updated.")),
+        infoTip("Pick a mod loader and mods. Craft Conductor puts the game in your launcher (Minecraft Launcher, Prism, Modrinth App or CurseForge) and keeps it updated. Your worlds are kept.")),
       h("button", { class: "btn", onclick: () => openSpEditor(null, load) }, "+ New single-player game")),
     h("p", { class: "muted small" }, "Installs and updates modded Minecraft directly in your launcher."),
     list);
@@ -9068,7 +9292,7 @@ function routerBox() {
     const risk = st.exposure || UPNP_WARNING;
     const ports = (st.ports || []).map((p) => h("li", {}, p.ok ? "✓ " : "✗ ", h("strong", {}, `${p.protocol} ${p.port}`),
       h("span", { class: "muted" }, ` · ${p.label}`), p.ok ? null : h("span", { class: "bad-text" }, ` · ${p.error}`)));
-    fill(box, h("h3", {}, "Router", infoTip("Asks your router to forward game and download ports automatically, and removes them when stopped or turned off. If your router disables UPnP, forward ports manually (Help → Router setup) or use playit.gg.")),
+    fill(box, h("h3", {}, "Router", infoTip("Asks your router to open the game and download ports, and closes them again when off. No UPnP? Forward them by hand (Help → Router setup) or use playit.gg.")),
       h("label", { class: "row check-row" }, on, h("span", {}, "Automatic port forwarding (UPnP)")),
       busy ? h("p", { class: "small" }, busy) : null,
       !busy && opened ? h("div", { class: "notice warn", role: "status" }, h("strong", {}, "Your server is open to the internet. "), risk) : null,
@@ -9147,9 +9371,9 @@ function conflictsCard() {
       const res = await act(() => api("/api/hub/conflicts", { method: "POST", body: { enabled: on.checked } }), on.checked ? "Thank you: sharing is on" : "Sharing is off");
       if (res) render(res);
     } });
-    fill(box, card(["Mod conflicts", infoTip("When \"Find which mods break it\" finds a broken mod, Craft Conductor sends only the loader, Minecraft version, and mod IDs—nothing personal—so everyone gets early warnings on the Mods page.")],
+    fill(box, card(["Mod conflicts", infoTip("When \"Find which mods break it\" finds a broken mod, Craft Conductor shares only the server type, Minecraft version and mod IDs, so everyone gets early warnings.")],
       h("label", { class: "rule" }, on, " ", "Share mod conflicts anonymously"),
-      h("p", { class: "muted small" }, "Sends only loader, Minecraft version, and mod IDs—nothing personal."),
+      h("p", { class: "muted small" }, "Sends only the server type, the Minecraft version and the mod IDs: nothing personal."),
       r.available ? null : h("p", { class: "small" }, "Shared conflict warnings are not available in this version yet.")));
   };
   api("/api/hub/conflicts").then(render).catch(() => render(null));
@@ -9246,7 +9470,7 @@ function discordWhitelistBox(r, after) {
     roleRow,
     w.enabled && st ? h("p", { class: `small ${st.state === "connected" ? "ok-text" : st.state === "stopped" ? "bad-text" : "muted"}` },
       t(DISCORD_STATE[st.state] || st.state), st.state === "connected" ? ` (${st.guilds} ${t("Discord server(s)")})` : "", st.error && st.state !== "connected" ? ` · ${st.error}` : "") : null,
-    w.enabled ? h("p", { class: "muted small" }, "Don't see /whitelist in Discord? Add the bot again with “Add it to another Discord server” above (it now needs permission for commands), then restart Discord.") : null);
+    w.enabled ? h("p", { class: "muted small" }, "Don't see /whitelist in Discord? Add the bot again with “Add it to another Discord server” above, then restart Discord.") : null);
 }
 
 // A live status message in a Discord channel: each server's state, players and version, kept up
@@ -9378,7 +9602,7 @@ async function phoneBanner() {
   if (kind === "plain") fill(box, h("strong", {}, "This is Craft Conductor in your browser, not the app yet."), " ",
     t("Phones only install it as an app (with notifications, even when it's closed) from a secure address."), " ",
     secureUrl ? h("span", {}, t("Open the secure address with Tailscale on:"), " ", h("a", { href: secureUrl }, secureUrl))
-      : t("On the computer, open Craft Conductor settings → Connections → Phone app → Use Tailscale for the phone app, then open the https://….ts.net address it shows here."),
+      : t("On the computer: Craft Conductor settings → Connections → Phone app → Use Tailscale for the phone app. Then open the https://….ts.net address it shows."),
     h("div", { class: "row mt-s" }, notNow));
   else if (kind === "install") fill(box, h("strong", {}, "Put Craft Conductor on your home screen."), " ",
     iOS ? t("Press Share, then Add to Home Screen, and open it from there. It signs in separately: with your password, or Pair with a code.")
@@ -9862,7 +10086,7 @@ views["craft-conductor"] = () => {
   const owner = !(hubInfo && hubInfo.role && hubInfo.role !== "owner");
   // Removing Craft Conductor: the owner's, in a browser on this computer (the server checks both, and the password).
   const uninstallCard = owner && hubInfo && hubInfo.local && !hubInfo.single ? h("div", { class: "mb" }, card(["Removing Craft Conductor",
-      infoTip("Remove Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Your servers, backups, exports and games stay unless you tick them, and you see everything before anything is removed.")],
+      infoTip("Removes the program, its settings and its changes to this computer and your router. Servers, backups, exports and games stay unless you tick them. You see everything first.")],
     h("div", { class: "row" }, h("button", { class: "btn danger", onclick: openUninstall }, "Uninstall Craft Conductor…")))) : null;
   const sections = [
     ["Appearance", "Theme, style, language, and display.", lookCard(), languageCard(), displayCard()],
@@ -9981,7 +10205,7 @@ function openUninstall() {
     stop.addEventListener("change", () => { stopPlayers = stop.checked; });
     fill(box,
       h("h2", { id: "uninstall-title" }, "Uninstall Craft Conductor"),
-      h("p", {}, "This removes Craft Conductor from this computer: the program, its settings, and what it changed on this computer and your router. Nothing is removed until you press Uninstall."),
+      h("p", {}, "This removes the program, its settings and its changes to this computer and your router. Nothing is removed until you press Uninstall."),
       plan.running.length ? h("div", { class: "notice warn" },
         h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),
         h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, s.name, s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : ""))),
@@ -9994,7 +10218,7 @@ function openUninstall() {
         h("ul", { class: "uninstall-plan small" }, listed.map(todo))] : null,
       h("h3", {}, "What goes too"),
       h("div", { class: "uninstall-boxes" }, boxes),
-      plan.lockbox_warning ? h("p", { class: "small warn-text" }, "The backup lock key is deleted, so the locked parts of the backups you keep (passwords, keys, IP bans, logs) won't open anywhere afterwards; the rest of each backup still restores. To keep it, tick Keep the backup lock key.") : null,
+      plan.lockbox_warning ? h("p", { class: "small warn-text" }, "Without the backup lock key, the locked parts of your backups (passwords, keys, IP bans, logs) won't open. The rest still restores. To keep the key, tick Keep the backup lock key.") : null,
       h("label", { for: "uninstall-password", class: "mt" }, pin ? "Type your PIN again" : "Type your password again"), password,
       error ? h("p", { class: "bad-text", role: "alert" }, error) : null,
       h("div", { class: "row mt-s" },
@@ -10502,7 +10726,7 @@ function setupServerModItems() {
         excludedFromCount: !onServer, side: { value: onServer ? "both" : "players", guessed: onServer && m.source === "curseforge" },
         tags: [...(m.manual ? ["manual download"] : [])],
         detail: onServer ? "" : m.side_from === "modrinth"
-          ? "The pack has no server pack, and Modrinth says this mod only runs on players' computers, so it goes in your friends' download instead of on the server."
+          ? "No server pack, and Modrinth says it runs only on players' computers: it goes in friends' download, not on the server."
           : m.for_friends
           ? "The pack's server pack leaves it out, so it goes in your friends' download instead of on the server."
           : "This modpack marks it client-only, so Craft Conductor already leaves it off the server.",
@@ -10789,7 +11013,7 @@ const setupPins = () => Object.fromEntries([...setupState.pins].map(([k, p]) => 
 // how far along it is for the steps list and the progress bar.
 const SETUP_STEP_TEXT = {
   pack: "Downloading the modpack", plan: "Choosing the mods' files", manual: "Waiting for mods you download by hand",
-  java: "Getting Java", mods: "Downloading the mods", runtime: "Downloading Minecraft and the mod loader",
+  java: "Getting Java", mods: "Downloading the mods", runtime: "Downloading the Minecraft server",
   boot: "Starting the server once to check it works",
 };
 function setupSteps(progress) {
@@ -11250,7 +11474,7 @@ views.setup = () => {
         ? "Checks extra mods selected outside the modpack here; the complete final set is checked again when the server is created."
         : "Check that these mods work together before creating the server.")),
       st.loader === "fabric" || st.loader === "quilt" ? h("p", { class: "muted small" }, "Fabric API is added automatically, since almost every Fabric mod needs it.") : null,
-      plugins ? h("p", { class: "muted small" }, "Paper and Purpur run server plugins (Paper, Spigot and Bukkit ones) from their plugins folder. Players join with plain Minecraft: plugins don't need anything on their side.") : null) : null;
+      plugins ? h("p", { class: "muted small" }, "Paper and Purpur run plugins (Paper, Spigot and Bukkit ones) from the plugins folder. Players join with plain Minecraft.") : null) : null;
 
     // Settings
     const inp = (key, attrs = {}) => h("input", { value: st[key], ...attrs, oninput: (e) => { st[key] = attrs.type === "number" ? Number(e.target.value) : e.target.value; } });
@@ -11489,7 +11713,7 @@ views.setup = () => {
       h("p", { class: "muted small" }, `Your server will be created in ${opts.server_dir}`),
       createBox));
 
-    const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" upgrades only once every mod supports the next version. Picking a specific version keeps the server on it (mods still update). Mods never change the version you pick.")], field("Version", version,
+    const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" moves up once every mod supports the next version. A version you pick stays (mods still update). Mods never change it.")], field("Version", version,
           st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.` : null),
           betaToggle, betaNote);
     const settingsCard = card(modsCard ? "5. Settings" : "4. Settings",
@@ -11713,7 +11937,7 @@ function viewUnused(view, sid = server) {
   return view === "mods" && !!me && me.loader === "vanilla";
 }
 
-const NAV_ICONS = {"dashboard":"M3 3h18v18H3z M3 9h18 M9 9v12","console":"M3 4h18v16H3z M7 9l3 3-3 3 M13 15h4","players":"M6 20v-2a6 6 0 0 1 12 0v2 M9 4h6v6H9z","mods":"M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9","backups":"M4 5h16v15H4z M4 10h16 M4 15h16","settings":"M4 7h16 M4 17h16 M9 4v6 M15 14v6","schedule":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2","manual":"M12 5C9 3 5 3 3 4v15c3-1 6-1 9 1 M12 5c3-2 7-2 9-1v15c-3-1-6-1-9 1 V5","default":"M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5"};
+const NAV_ICONS = {"dashboard":"M3 3h18v18H3z M3 9h18 M9 9v12","console":"M3 4h18v16H3z M7 9l3 3-3 3 M13 15h4","players":"M6 20v-2a6 6 0 0 1 12 0v2 M9 4h6v6H9z","mods":"M12 3l9 5v9l-9 5-9-5V8z M3 8l9 5 9-5 M12 13v9","backups":"M4 5h16v15H4z M4 10h16 M4 15h16","settings":"M4 7h16 M4 17h16 M9 4v6 M15 14v6","schedule":"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2","manual":"M12 5C9 3 5 3 3 4v15c3-1 6-1 9 1 M12 5c3-2 7-2 9-1v15c-3-1-6-1-9 1 V5","default":"M4 4h16v16H4z M8 8h8 M8 12h8 M8 16h5","help":"M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.5 9.2a2.6 2.6 0 0 1 5 .9c0 1.8-2.5 2.3-2.5 3.9 M12 17.2v.1"};
 function navIcon(href) {
   const name = href.split("/").pop().replace("#", "");
   const span = h("span", { class: "cc-nav-icon", "aria-hidden": "true" });
@@ -11816,7 +12040,8 @@ function route() {
   renderNav();
   every(2000, refreshStatus);
   current = views[view === "new" ? "setup" : view]();
-  if (routed && !topDialog()) $("#main").focus({ preventScroll: true });  // (not on the first page: the browser starts at the top)
+  helpDrawerFollow();
+  if (routed && !topDialog() && !(helpDrawer && helpDrawer.el.contains(document.activeElement))) $("#main").focus({ preventScroll: true });  // (not on the first page: the browser starts at the top)
   routed = true;
 }
 let routed = false;
@@ -11887,6 +12112,7 @@ function openLinkPage() {
 async function start() {
   await loadLanguage("/");  // (i18n.js: the chosen language's words, before anything is drawn)
   setupBell();
+  setupHelpButton();
   if (openLinkPage()) return;
   if ($("#pairing")) $("#pairing").remove();
   try { hubInfo = await api("/api/hub"); } catch (_) { return; }

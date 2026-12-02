@@ -531,7 +531,7 @@
       if (s.setup_pending) throw new ApiError(400, "the server isn't installed yet");
       const minutes = r.b.minutes ?? 3;
       if (!Number.isInteger(minutes) || minutes < 1 || minutes > 10) throw new ApiError(400, "watch the copy for 1 to 10 minutes");
-      if (sim.state.servers.some((x) => x.updates.rehearsal && x.updates.rehearsal.state === "running")) throw new ApiError(409, "an update rehearsal is already running; wait for it or stop it");
+      if (sim.state.servers.some((x) => x.updates.rehearsal && x.updates.rehearsal.state === "running")) throw new ApiError(409, "an update test is already running; wait for it or stop it");
       if (s.job) throw new ApiError(409, `busy: ${s.job.name} is running`);
       const c = r.b.target ? sim.check(s, String(r.b.target)) : s.updates.check || sim.check(s);
       if (!c.target) throw new ApiError(409, "there's no update to try: check for updates first");
@@ -541,7 +541,7 @@
     },
     "POST /api/updates/rehearsal/stop": (r) => {
       const rr = r.s.updates.rehearsal;
-      if (!rr || rr.state !== "running") throw new ApiError(404, "no rehearsal is running");
+      if (!rr || rr.state !== "running") throw new ApiError(404, "no update test is running");
       rr.state = "cancelled"; rr.log.push("Stopped.");
       return { ok: true };
     },

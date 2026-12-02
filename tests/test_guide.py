@@ -27,7 +27,9 @@ def test_the_first_time_guide(hub_env, monkeypatch):
     assert g["hints"] == ["network"] and g["active"]
     assert c.post("/api/hub/guide", {"action": "hint", "hint": "nope"})[0] == 400
     g = c.post("/api/hub/guide", {"action": "hint", "hint": "invite"})[1]
-    assert g["hints"] == ["invite", "network"] and not g["active"]
+    assert g["hints"] == ["invite", "network"] and g["active"]
+    g = c.post("/api/hub/guide", {"action": "hint", "hint": "help"})[1]  # (Help, or F1, for the page on show)
+    assert g["hints"] == ["help", "invite", "network"] and not g["active"]
     assert c.get("/api/hub/guide")[1] == g
     assert c.post("/api/hub/guide", {"action": "tick", "step": "invite"})[0] == 400  # (the old checklist's)
 
