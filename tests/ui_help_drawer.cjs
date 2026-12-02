@@ -43,7 +43,8 @@ const path = require('node:path');
   await drawer.locator('.help-drawer-body p').first().waitFor();
   assert.match(await drawer.locator('.help-drawer-body').innerText(), /backup/i);
   assert.ok(await drawer.locator('.help-drawer-body img').count() > 0, 'the section\'s pictures');
-  assert.ok(await mainWidth() < before - 300, 'the page makes room for it');
+  await page.waitForFunction((w) => document.querySelector('#main').getBoundingClientRect().width < w - 300, before, { timeout: 5000 })
+    .catch(() => assert.fail('the page makes room for it'));
   assert.equal(await page.evaluate(() => document.activeElement.id), 'help-drawer-title');
   assert.equal(await label.inputValue(), 'before the castle');
   await label.click();  // (the page stays usable beside it)
@@ -127,7 +128,13 @@ const path = require('node:path');
   const laptop = await mainWidth();
   await helpBtn.click();
   await drawer.locator('.help-drawer-body p').first().waitFor();
-  assert.ok(await mainWidth() < laptop - 250, 'beside the page, not over it');
+  // (the page makes room within a moment of opening: wait for it, then say where things ended up if it didn't)
+  const edges = () => [document.querySelector('#main').getBoundingClientRect().right, document.querySelector('#help-drawer').getBoundingClientRect().left];
+  await page.waitForFunction(() => { const [right, left] = [document.querySelector('#main').getBoundingClientRect().right,
+    document.querySelector('#help-drawer').getBoundingClientRect().left]; return right <= left + 1; }, null, { timeout: 5000 })
+    .catch(async () => { const [right, left] = await page.evaluate(edges);
+      assert.fail(`beside the page, not over it: the page ends at x=${Math.round(right)}, the help starts at x=${Math.round(left)}`); });
+  assert.ok(await mainWidth() < laptop, 'the page got narrower');
   const drawerLeft = (await drawer.boundingBox()).x;
   for (const id of ['#btn-stop', '#bell', '#help-btn']) assert.ok((await page.locator(id).boundingBox()).x + 10 < drawerLeft, `${id} isn't under it`);
   if (shots) await page.screenshot({ path: path.join(shots, 'help-drawer-laptop.png') });
