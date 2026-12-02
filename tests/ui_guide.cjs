@@ -57,9 +57,21 @@ const path = require('node:path');
   assert.equal(await page.getByRole('button', { name: 'Next →' }).count(), 0, 'the last step creates');
   if (shots) await page.screenshot({ path: path.join(shots, 'guide-last.png'), fullPage: true });
 
-  // Show all options: the whole form, as everyone else sees it, and the guide is off.
+  // Show all options: the whole form, as everyone else sees it, and the guide is off. A refresh already
+  // on its way (its answer still says the guide is on) doesn't bring it back when it lands afterwards.
+  const hubCall = /\/api\/hub(\?|$)/;
+  await page.route(hubCall, async (route) => {
+    const answer = await route.fetch();
+    await new Promise((r) => setTimeout(r, 1500));
+    await route.fulfill({ response: answer }).catch(() => null);  // (unless the hold was lifted meanwhile)
+  });
+  page.evaluate(() => { refreshStatus(); }).catch(() => null);
+  await page.waitForTimeout(300);  // (asked, with the guide still on)
   await page.getByRole('button', { name: 'Show all options' }).click();
   await page.getByRole('tab', { name: 'Custom setup' }).waitFor();
+  await page.waitForTimeout(2000);  // (the late answer has landed)
+  assert.equal(await page.evaluate(() => guideOn()), false, "a late answer from before doesn't turn the guide back on");
+  await page.unroute(hubCall);
   assert.equal(await bar.count(), 0);
   assert.equal((await (await page.request.get(base + '/api/hub/guide', { headers: H })).json()).active, false);
 

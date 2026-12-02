@@ -1571,10 +1571,21 @@ function updateChannelPicker(current) {
 // options turns it off), and Help or the Servers page start it again.
 let guideOffered = false;
 const guideOn = () => !!(hubInfo && hubInfo.guide && hubInfo.guide.active);
+// Changes to the guide, counted: a refresh asked before one answers with the guide as it was, so it keeps
+// the newer one (or Show all options could bring the guide back a moment later).
+let guideChanges = 0;
 async function guideAct(action, extra = {}) {
+  guideChanges++;
   const r = await api("/api/hub/guide", { method: "POST", body: { action, ...extra } }).catch(() => null);
+  guideChanges++;
   if (r && hubInfo) hubInfo.guide = r;
   return r;
+}
+async function loadHub(url = "/api/hub") {
+  const changes = guideChanges;
+  const hb = await api(url);
+  if (changes !== guideChanges && hubInfo && hubInfo.guide) hb.guide = hubInfo.guide;
+  return hb;
 }
 function offerGuide(hb) {
   const g = hb.guide;
@@ -1633,7 +1644,7 @@ function settleUpdateMark(hb) {
 // ------------------------------------------------------------------- status
 async function refreshStatus() {
   // (only the servers' messages newer than the bell has: #241)
-  try { hubInfo = await api(bell.noticed ? `/api/hub?notices_since=${bell.noticed}` : "/api/hub"); } catch (e) {
+  try { hubInfo = await loadHub(bell.noticed ? `/api/hub?notices_since=${bell.noticed}` : "/api/hub"); } catch (e) {
     if (!(e instanceof Unauthorized)) { $("#state-pill").textContent = t("reconnecting"); $("#state-pill").className = "pill"; }
     return;
   }
