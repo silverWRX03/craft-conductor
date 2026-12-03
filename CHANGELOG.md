@@ -8,6 +8,18 @@ its fix will say which version it's in.
 
 **Fixed**
 - The first-time guide on **New server** could come back a moment after **Show all options**, when the page's regular refresh crossed with it.
+- A server couldn't be made on a pre-release or snapshot: **Show beta versions** offered 26.4-pre-3 and the snapshots, but **Create my server** said *is not a Minecraft version* (#378).
+- A CurseForge modpack with mods only for players (All the Mods 10, say) had all its mods checked before **Create my server** could be pressed, which took minutes; the pack's own mods aren't checked again now (#379).
+- A mod added for both sides showed as **Both** in **Manage Mods** but as **Players** on the Friends page until the next update (#380).
+- **Escape** didn't hide an ⓘ tip that was opened with a click (#381).
+- On Windows, a roll back or getting Java for a new server could fail with *Access is denied* while the antivirus was still scanning the files just unpacked; it waits for the scan now (#382).
+- Setting up a server could wait forever when the mod loader's installer got stuck on a download; it's stopped after 20 minutes with a message to try again (#383).
+- `craft-conductor restore` run from a script crashed at its question; it says to add `-y` now (#384).
+- On Linux, the program saved as `~/craft-conductor` (where Craft Conductor keeps its servers) crashed; it says to move it now (#385).
+- Microsoft Edge showed two eye buttons on password fields (#387).
+
+**Changed**
+- The user manual and the Docker page say how to uninstall Craft Conductor in Docker (#386).
 
 ## 0.31.0 (2026-12-01)
 

@@ -9404,7 +9404,7 @@
   {
     "id": 1076,
     "section": "UI redesign: New server Quick start and Custom setup tabs",
-    "step": "Open New server: verify Quick start opens first with preset cards; pick a preset to see the compact Finish setup card (name, Friends outside your home with one-line playit.gg warning + ⓘ, Create my server); switch to Custom setup via click and Left/Right arrow keys and verify the preset's loader, version and mods are pre-filled.",
+    "step": "Open New server: verify Quick start opens first with preset cards; pick a preset to see the compact Finish setup card (name, Create my server; Friends outside your home is chosen later on the server's Friends page since roadmap 43, #388); switch to Custom setup via click and Left/Right arrow keys and verify the preset's loader, version and mods are pre-filled.",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -9919,6 +9919,70 @@
       "friends",
       "mac"
     ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1139,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "New server, Custom setup, Show beta versions: pick a pre-release or snapshot with Mojang's 26.x name (e.g. 26.4-pre-3 or 26.4-snapshot-N) and Create my server: the server is made on it (no 'is not a Minecraft version'). (#378)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1140,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "New server, A modpack: a CurseForge pack with players-only mods (e.g. All the Mods 10) and nothing added: The modpack's own mods aren't checked shows at once and Create my server isn't held back; add a players' mod on top: that one is checked. (#379)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1141,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "On a Fabric server with the friends' download on, add a mod that runs on both sides (e.g. Xaero's Minimap) with Download mods: before the next update, Manage Mods and the Friends page both count it as Both; after the update, still Both. (#380)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1142,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "Click an ⓘ so its tip stays open, then press Escape: the tip goes at once (the mouse and focus still on the ⓘ); Tab away and back shows it again. (#381)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1143,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "Windows with Defender on: make a server that needs a Java Craft Conductor downloads, and Roll back a server: no 'Access is denied' (it waits for the scan). (#382)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1144,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "Command line: `craft-conductor restore` with no terminal (e.g. `echo | craft-conductor restore` or from a script) says to add -y and changes nothing, instead of a crash. (#384)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1145,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "Linux: save the program as ~/craft-conductor and run it: it says that file is where its folder goes and to move it (e.g. to ~/bin), instead of a crash. (#385)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1146,
+    "section": "0.31.1 fixes from the 0.31.0 real-world tests",
+    "step": "Microsoft Edge: the sign-in page and every password field show one eye button, not two. (#387)",
+    "type": "Extra",
+    "tags": [],
     "source": "added-in-git"
   }
 ]

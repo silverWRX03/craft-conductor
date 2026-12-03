@@ -283,6 +283,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             for x in server_mods if x.source == "modrinth"
             for dep in x.dependencies if f"modrinth:{dep}" not in included]
     todo += [ModSpec("modrinth", slug, channel=cfg.client.channels.get(slug)) for slug in client_mods if not slug.startswith("curseforge:")]
+    pending = {x.id for x in cfg.mods if x.source == "modrinth"} - {k for x in server_mods for k in (x.project_id, x.key)}
     while todo and loaders:
         spec = todo.pop(0)
         try:
@@ -294,7 +295,9 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         if f.key in included:
             continue
         included.add(f.key)
-        entry = _entry(f, "client")
+        # A players' mod that's also one of the server's mods, not installed there yet (added since the
+        # last update): it's on Both, as the Mods page says, not for players only (#380).
+        entry = _entry(f, "both" if spec.dependency_of is None and ({spec.id, f.project_id} & pending) else "client")
         if spec.dependency_of:
             entry["needed_by"] = spec.dependency_of  # a companion another mod needs
         (mods if allowed_url(f.url) else manual).append(entry)

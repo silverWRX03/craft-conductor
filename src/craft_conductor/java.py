@@ -756,7 +756,8 @@ class JavaManager:
                 }, indent=2))
                 target.parent.mkdir(parents=True, exist_ok=True)
                 try:
-                    extract.rename(target)
+                    from .removal import rename
+                    rename(extract, target)  # (tried again while an antivirus scans what was just unpacked: #382)
                 except OSError:
                     if self.store._read(target) is None:  # (else another Craft Conductor put it there first)
                         raise

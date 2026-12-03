@@ -374,3 +374,18 @@ def test_a_mod_loader_list_that_isnt_one_is_a_plain_error():
     """A pack can come from anyone: "modLoaders": 5 answered "internal error"."""
     with pytest.raises(ModpackError, match="server type"):
         curseforgepack._platform({"minecraft": {"version": "1.21.1", "modLoaders": 5}})
+
+
+def test_a_packs_own_players_mods_dont_count_as_added_at_setup(http):
+    """#379: the page puts a CurseForge pack's players-only mods in the friends' download; the setup
+    check still treats that as the pack alone (not checked), and checks a players' mod added on top."""
+    from types import SimpleNamespace
+    from craft_conductor import filecheck
+    serve_pack(http)
+    hub = SimpleNamespace(http=http, curseforge_key=lambda: "key")
+    body = {"loader": "forge", "minecraft": "1.20.1", "accept_eula": True, "modpack_version": "curseforge:9001"}
+    own = setupmod.SetupSpec.from_dict({**body, "friends": True, "client_mods": ["curseforge:22"]})
+    assert filecheck.for_setup(hub, own).get("pack_only")
+    assert filecheck._packs_own_players_mods(hub, own)
+    added = setupmod.SetupSpec.from_dict({**body, "friends": True, "client_mods": ["curseforge:22", "curseforge:77"]})
+    assert not filecheck._packs_own_players_mods(hub, added)

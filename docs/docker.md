@@ -69,6 +69,21 @@ Craft Conductor's own "update Craft Conductor" button doesn't apply to container
 `docker stop craft-conductor` asks Craft Conductor to stop. Every server saves its world and shuts down cleanly.
 Allow it time: `docker stop -t 120 craft-conductor`, or `stop_grace_period` in compose.
 
+## Uninstalling
+
+Stop the container, then run the image once more on the same volume with `uninstall` (the program's name
+comes first, as the image's command is replaced):
+
+```sh
+docker stop -t 120 craft-conductor
+docker run --rm -v craft-conductor-data:/data ghcr.io/silverwrx03/craft-conductor:latest craft-conductor uninstall --yes
+docker rm craft-conductor && docker rmi ghcr.io/silverwrx03/craft-conductor:latest
+```
+
+With compose: `docker compose stop`, then `docker compose run --rm craft-conductor craft-conductor uninstall --yes`,
+then `docker compose down --rmi all`. Add `--delete-servers`, `--delete-backups` and the other choices as on any
+computer; `docker volume rm craft-conductor-data` removes whatever is left in the volume.
+
 ## Building it yourself
 
 ```sh

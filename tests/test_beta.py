@@ -13,7 +13,7 @@ from test_web import wait_for
 def test_betas_are_listed_newest_first(http):
     mojang = FakeMojang(http, ["1.21.1", "1.21.2"])
     assert mojang.betas() == ["99w01a"]
-    for v in ("99w01a", "1.21.5-pre1", "1.21.5-rc2"):
+    for v in ("99w01a", "1.21.5-pre1", "1.21.5-rc2", "26.4-pre-3", "26.4-snapshot-10", "26.1-rc-1"):  # #378
         assert setupmod.SetupSpec.from_dict({"loader": "fabric", "minecraft": v, "accept_eula": True}).minecraft == v
 
 

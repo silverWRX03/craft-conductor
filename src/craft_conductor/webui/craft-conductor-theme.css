@@ -101,6 +101,7 @@ input,select,textarea { background:var(--console-bg); color:var(--text); font-fa
   text-align:start; white-space:normal; box-shadow:0 12px 32px var(--shadow-strong); }
 .info-bubble::before { content:""; position:absolute; inset-inline:0; top:-10px; height:10px; }  /* (the mouse can cross to the bubble) */
 .info-wrap:hover .info-bubble, .info-wrap:focus-within .info-bubble, .info-wrap.pinned .info-bubble { display:block; }
+.info-wrap.hushed:not(.pinned) .info-bubble { display:none; }  /* (Escape hid it, until the focus and the mouse leave) */
 /* Page headings: read by screen readers (and jumped to), not drawn: the sidebar and the top bar say where you are. */
 h1.view-title:not(.says) { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
 /* New server: Quick start / Custom setup tabs. */
