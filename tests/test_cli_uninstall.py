@@ -478,3 +478,30 @@ def test_a_stop_request_with_a_warning_tells_the_players_and_gives_them_a_minute
     d.players = {"Steve"}
     d._take_stop_request()
     assert said == [] and waited == []
+
+
+def test_restore_with_no_terminal_says_to_add_yes(tmp_path, monkeypatch, capsys):
+    """#384: `restore` from a script, a pipe or a service crashed with EOFError at its question."""
+    from types import SimpleNamespace
+    from craft_conductor import backup
+    server = tmp_path / "server"
+    server.mkdir()
+    (server / "server.properties").write_text("motd=Old\n")
+    archive = backup.create(server, tmp_path / "backups", label="test", exclude=[])
+    m = SimpleNamespace(server_dir=server, config=SimpleNamespace(backups=SimpleNamespace(dir=tmp_path / "backups")))
+    monkeypatch.setattr(cli, "_manager", lambda args: m)
+    monkeypatch.setattr(cli, "running_pid", lambda m: None)
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)
+    monkeypatch.setattr(cli, "interactive", lambda: False)
+    monkeypatch.setattr("builtins.input", lambda *a: (_ for _ in ()).throw(EOFError()))
+    assert cli.cmd_restore(SimpleNamespace(archive=None, yes=False)) == 1
+    assert "add -y" in capsys.readouterr().out and archive.exists()
+
+
+def test_a_file_where_the_home_folder_goes_is_named(tmp_path, monkeypatch, capsys):
+    """#385: the Linux program saved as ~/craft-conductor (the home folder's name) crashed."""
+    (tmp_path / "craft-conductor").write_text("the program")
+    monkeypatch.setenv("CRAFT_CONDUCTOR_HOME", str(tmp_path / "craft-conductor"))
+    assert cli.main(["start", "--no-browser"]) == 1
+    err = capsys.readouterr().err
+    assert "is a file" in err and "Move or rename" in err

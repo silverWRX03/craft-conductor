@@ -822,11 +822,17 @@ function infoTip(...content) {
     const shift = r.right > innerWidth - 12 ? innerWidth - 12 - r.right : r.left < 12 ? 12 - r.left : 0;
     if (shift) bubble.style.transform = `translateX(${Math.round(shift)}px)`;  // (CSSOM, allowed by the CSP)
   });
-  const pin = (open) => { wrap.classList.toggle("pinned", open); btn.setAttribute("aria-expanded", String(open)); if (open) place(); };
+  const pin = (open) => { wrap.classList.toggle("pinned", open); wrap.classList.remove("hushed"); btn.setAttribute("aria-expanded", String(open)); if (open) place(); };
   btn.addEventListener("click", (e) => { e.stopPropagation(); pin(!wrap.classList.contains("pinned")); });
   btn.addEventListener("focus", place);
   wrap.addEventListener("mouseenter", place);
-  wrap.addEventListener("keydown", (e) => { if (e.key === "Escape" && wrap.classList.contains("pinned")) { e.stopPropagation(); pin(false); btn.focus(); } });
+  // Escape hides the tip, even while the focus or the mouse is still on the ⓘ (until they leave it: #381).
+  wrap.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || getComputedStyle(bubble).display === "none") return;
+    e.stopPropagation(); pin(false); wrap.classList.add("hushed"); btn.focus();
+  });
+  wrap.addEventListener("mouseleave", () => { if (!wrap.contains(document.activeElement)) wrap.classList.remove("hushed"); });
+  wrap.addEventListener("focusout", (e) => { if (!wrap.contains(e.relatedTarget)) wrap.classList.remove("hushed"); });
   wrap._unpin = () => pin(false);
   return wrap;
 }

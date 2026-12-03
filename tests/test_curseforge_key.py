@@ -153,3 +153,18 @@ def test_modrinth_needs_no_key_and_never_gets_one(make_config, http, modrinth):
 
 
 OTHER = "$2a$10$zyxwvutsrqponmlkjihgfe"
+
+
+def test_a_stuck_installer_is_stopped(tmp_path, monkeypatch):
+    """#383: Quilt's installer sat on a stalled download for 27 minutes and setup waited with it."""
+    import subprocess
+    from craft_conductor.loaders import base
+    import pytest
+    from craft_conductor.loaders.base import LoaderError
+
+    def run(cmd, **kw):
+        assert kw["timeout"] == base.INSTALLER_SECONDS
+        raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+    monkeypatch.setattr(base.subprocess, "run", run)
+    with pytest.raises(LoaderError, match="still going after 20 minutes"):
+        base.run_installer("java", tmp_path / "installer.jar", ["install"], cwd=tmp_path)

@@ -238,7 +238,7 @@ def for_setup(hub, spec, progress=None) -> dict:
     from .manager import Manager
     if spec.loader not in modcheck.LOADERS:
         return {"ok": True, "problems": [], "unreadable": []}
-    if spec.modpack_version and not (spec.mods or spec.optional_mods or spec.client_mods):
+    if spec.modpack_version and not (spec.mods or spec.optional_mods) and _packs_own_players_mods(hub, spec):
         # A modpack alone: its maker checked its mods (nothing is downloaded to check them again).
         return {"ok": True, "problems": [], "unreadable": [], "pack_only": True}
     pack_specs, pack_jars, pack_client, pack_pins = _pack_part(hub, spec)
@@ -268,6 +268,22 @@ def for_setup(hub, spec, progress=None) -> dict:
         excluded = bool(spec.modpack_exclude)
         return for_server(m, progress=progress, client_mods=cfg.client.mods,
                           ignore=(lambda p: pack_own(p, keys, excluded)) if keys else None)
+
+
+def _packs_own_players_mods(hub, spec) -> bool:
+    """Whether every players-only mod the setup sends is the modpack's own (the page puts a CurseForge
+    pack's players-only mods in the friends' download), so nothing was added on top of the pack (#379)."""
+    if not spec.client_mods:
+        return True
+    if not spec.modpack_version.startswith("curseforge:"):
+        return False
+    from . import curseforgepack
+    try:
+        info = curseforgepack.preview(hub.http, hub.curseforge_key() or "", spec.modpack_version)
+    except Exception:  # noqa: BLE001  (then the full check runs, and says what's wrong)
+        return False
+    own = {f"curseforge:{m['project_id']}" for m in info.get("mods") or () if m.get("for_friends")}
+    return set(spec.client_mods) <= own
 
 
 def pack_own(problem: dict, pack_keys: set[str], excluded: bool) -> bool:

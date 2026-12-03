@@ -66,10 +66,19 @@ class Loader(ABC):
             raise
 
 
+# A loader's installer downloads Minecraft and its libraries; one stuck on a stalled download used to
+# keep the setup waiting forever (#383). Forge's can take several minutes on a slow connection.
+INSTALLER_SECONDS = 20 * 60
+
+
 def run_installer(java: str, installer: Path, args: list[str], cwd: Path) -> None:
     from ..desktop import NO_WINDOW, child_env
-    proc = subprocess.run([java, "-jar", str(installer), *args], cwd=cwd,
-                          capture_output=True, text=True, env=child_env(), **NO_WINDOW)
+    try:
+        proc = subprocess.run([java, "-jar", str(installer), *args], cwd=cwd, capture_output=True, text=True,
+                              env=child_env(), timeout=INSTALLER_SECONDS, **NO_WINDOW)
+    except subprocess.TimeoutExpired:
+        raise LoaderError(f"the {installer.name} installer was still going after {INSTALLER_SECONDS // 60} minutes "
+                          "(probably a stalled download), so it was stopped: try again") from None
     if proc.returncode != 0:
         tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-20:])
         raise LoaderError(f"installer {installer.name} failed (exit {proc.returncode}):\n{tail}")

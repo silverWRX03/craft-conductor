@@ -44,10 +44,11 @@ def rmtree(path: str | os.PathLike, ignore_errors: bool = False) -> None:
         shutil.rmtree(path, onerror=again)
 
 
-def rename(src: str | os.PathLike, dst: str | os.PathLike, wait: float = 5.0) -> None:
+def rename(src: str | os.PathLike, dst: str | os.PathLike, wait: float = 60.0) -> None:
     """``Path.rename``, tried again for up to ``wait`` seconds while Windows says "Access is denied":
     OneDrive (or an antivirus) holds a file in a folder for a moment while it syncs (or scans) it,
-    and the folder can't be renamed until it lets go (#290). Other errors are raised at once."""
+    and the folder can't be renamed until it lets go (#290). Windows Defender scanning a folder just
+    unpacked can take well over 5 seconds (#382). Other errors are raised at once."""
     deadline = time.monotonic() + wait
     while True:
         try:

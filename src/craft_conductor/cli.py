@@ -917,6 +917,9 @@ def cmd_restore(args) -> int:
     if not archive or not archive.exists():
         print("no backup found")
         return 1
+    if not args.yes and not interactive():  # (no one to answer: a script, a pipe or a service, #384)
+        print(f"restoring replaces {m.server_dir} with {archive.name}: add -y to do it without asking")
+        return 1
     if not args.yes and input(f"replace {m.server_dir} with {archive.name}? [y/N] ").strip().lower() != "y":
         return 1
     try:
@@ -1378,6 +1381,16 @@ def _entry(argv: list[str] | None) -> int:
     if args.fn is None:  # no command, e.g. the executable was double-clicked
         args = parser.parse_args([*argv, "join" if _first_run_joining() else "start"])
     selfupdate.cleanup_after_update()
+    home = default_home()
+    if os.path.lexists(home) and not home.is_dir():  # (e.g. the program itself saved as ~/craft-conductor: #385)
+        from . import desktop
+        msg = (f"{home} is a file, but Craft Conductor keeps its servers in a folder with that name. "
+               "Move or rename that file (the program can go in ~/bin, for example), then try again.")
+        if desktop.windowless():
+            desktop.show_error(msg)
+        else:
+            print(msg, file=sys.stderr)
+        return 1
     try:
         return _main(args)
     finally:

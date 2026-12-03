@@ -91,3 +91,21 @@ def test_the_one_mod_list_in_a_real_browser(hub_env, modrinth):
                             capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert d.m.config.client.skip == [good.key]
+
+
+def test_a_mod_added_for_both_sides_is_on_both_before_the_update_too(hub_env, modrinth):
+    """#380: a mod from the mod browser that runs on both sides goes in friends' mods too; until the
+    next update installs it on the server, the friends' download said Players while Manage Mods said Both."""
+    hub, c = hub_env
+    login(c)
+    modrinth.project("XMAP", "xmap", "X Map", server_side="optional")
+    modrinth.version("XMAP", "1.0", ["1.21.1"])
+    d = hub.get("alpha")
+    configmod.set_value(d.m.config.path, "client", "enabled", "true")
+    d.m.reload_config()
+    status, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": [{"source": "modrinth", "id": "xmap", "name": "X Map"}]})
+    assert status == 200 and r["for_players"], r
+    sides = lambda: {x["name"]: x["side"] for x in c.get("/api/servers/alpha/client")[1]["pack"]["mods"]}  # noqa: E731
+    assert sides() == {"X Map": "both"}   # (not installed yet)
+    assert update(d.m).ok
+    assert sides() == {"X Map": "both"}

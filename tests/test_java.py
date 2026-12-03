@@ -591,3 +591,19 @@ def test_a_note_whose_process_number_went_to_another_program_is_stale(tmp_path, 
     finally:
         other.kill()
         other.wait()
+
+
+def test_a_java_unpack_held_by_an_antivirus_is_tried_again(tmp_path, http, java_store, monkeypatch):
+    """#382: Windows Defender scans a Java just unpacked; Windows says "Access is denied" when it's
+    moved into place. It's tried again rather than failing the setup."""
+    publish(http, 21, "jdk-21.0.4+7")
+    real_rename, refused = Path.rename, []
+
+    def rename(self, target):
+        if Path(target).parent == java_store / "21" and len(refused) < 3:
+            refused.append(target)
+            raise PermissionError(5, "Access is denied")
+        return real_rename(self, target)
+    monkeypatch.setattr(Path, "rename", rename)
+    first = JavaManager(server(tmp_path, "Survival"), http, platform_fn=LINUX_X64).select(21)
+    assert len(refused) == 3 and Path(first).is_relative_to(java_store / "21")

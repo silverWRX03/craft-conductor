@@ -212,7 +212,8 @@ class SetupSpec:
             raise ConfigError("only the Modrinth mods picked can use their datapack build")
         if spec.loader not in configmod.LOADERS:
             raise ConfigError(f"unknown server type {spec.loader!r}")
-        if not re.fullmatch(r"latest|\d+(\.\d+){1,3}(-[A-Za-z0-9.]+)?|\d{2}w\d{2}[a-z]", spec.minecraft):
+        # 1.21-pre1, 1.21.5-rc2 and, since 26.x, 26.4-pre-3 and 26.4-snapshot-10 (#378)
+        if not re.fullmatch(r"latest|\d+(\.\d+){1,3}(-[A-Za-z0-9.]+){0,3}|\d{2}w\d{2}[a-z]", spec.minecraft):
             raise ConfigError(f"{spec.minecraft!r} is not a Minecraft version")
         if spec.difficulty not in DIFFICULTIES or spec.gamemode not in GAMEMODES:
             raise ConfigError("invalid difficulty or game mode")

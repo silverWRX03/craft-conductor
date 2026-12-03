@@ -296,3 +296,10 @@ def test_only_cta_buttons_keep_the_filled_accent():
     assert 'id="btn-start" class="btn primary cta"' in index
     app = (WEBUI / "app.js").read_text(encoding="utf-8")
     assert '"btn primary big cta"' in app and 'primary cta' in app
+
+
+def test_edge_shows_only_our_eye_on_password_fields():
+    """#387: Edge put its own reveal button next to the page's eye."""
+    from pathlib import Path
+    css = (Path(__file__).parents[1] / "src" / "craft_conductor" / "webui" / "style.css").read_text(encoding="utf-8")
+    assert ".pw-field input::-ms-reveal" in css and "display: none" in css.split(".pw-field input::-ms-reveal", 1)[1].split("}", 1)[0]
