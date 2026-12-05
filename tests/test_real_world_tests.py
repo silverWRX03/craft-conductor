@@ -49,7 +49,7 @@ def test_tests_on_hold_stay_out_of_public_data_and_new_runs(tmp_path):
     # (oldest version first: the dashboard's latest-result view relies on it)
     keys=[cli.version_key(r['cc_version']) for r in runs]
     assert keys==sorted(keys) and cli.version_key('0.27.0 (legacy workbook snapshot)')==(0,27,0)
-    held_fix=call('new-run','--run','x-on-hold','--version','9.9.9','--kind','patch','--fixes','821')
+    held_fix=call('new-run','--run','x-on-hold','--version','9.9.9','--kind','patch','--fixes','821','--ui-changes','no')
     assert held_fix.returncode!=0 and 'on hold' in held_fix.stderr+held_fix.stdout
     assert not (ROOT/'testing/runs/x-on-hold.json').exists()
 
@@ -81,3 +81,18 @@ def test_smoke_and_run_immutability(tmp_path):
     assert set(g)=={t['id'] for t in cli.catalog() if t['type']=='Gate'}-cli.on_hold()
     assert len(g)==20-len({t['id'] for t in cli.catalog() if t['type']=='Gate'}&cli.on_hold())
     assert set(g).issubset(set(cli.scope('minecraft',set(),set(),set())))
+
+def test_screen_reader_check_only_when_the_pages_change():
+    sys.path.insert(0,str(SCRIPT.parent))
+    import real_world_tests as cli
+    assert cli.index()[818].get('when')=='ui-changes'
+    assert 818 in cli.scope('patch',set(),set(),set(),ui_changes=True)
+    assert 818 not in cli.scope('patch',set(),set(),set(),ui_changes=False)
+    assert 818 not in cli.scope('minecraft',set(),set(),set(),ui_changes=False)
+    assert 818 in cli.scope('full',set(),set(),set(),ui_changes=False)
+    gate={t['id'] for t in cli.catalog() if t['type']=='Gate'}-cli.on_hold()
+    assert set(cli.scope('patch',set(),set(),set(),ui_changes=False))==gate-{818}
+    # new-run must be told: no silent default.
+    p=call('new-run','--run','x-ui-unsaid','--version','9.9.9','--kind','patch','--confirm-no-changes')
+    assert p.returncode!=0 and '--ui-changes' in p.stderr+p.stdout
+    assert not (ROOT/'testing/runs/x-ui-unsaid.json').exists()
