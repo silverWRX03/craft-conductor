@@ -24,6 +24,7 @@
   --metric-bar:#74DBEE; --metric-text:#E6ECEF; --metric-muted:#C2CDD2;
   --info:#5CE7F7; --info-fg:#79F1FF; --danger:#FFB0B8; --warn:#FFD06B;
   --ok-fg:#A8F5C2; --ok-strong:#A8F5C2; --ok-bg:#123421; --ok-dot:#4ADE80; --ok-border:#3D8F63;
+  --ping-good:#4ADE80; --ping-fair:#FBBF24; --ping-poor:#FB7185;
   --players-fg:#E6D6FF; --players-bg:#2C2144; --players-dot:#C4A5FF;
   --warn-fg:#FFE2A8; --warn-strong:#FFE2A8; --warn-bg:#3E2D0F; --warn-border:#8C7330; --warn-soft:#FFD06B55;
   --bad-fg:#FFDAD8; --bad-strong:#FFDAD8; --bad-bg:#4F1B1D; --bad-border:#CC8690;
@@ -45,6 +46,7 @@
   --metric-bar:#004D5D; --metric-text:#10181C; --metric-muted:#323F46;
   --info:#005364; --info-fg:#005364; --danger:#7F1228; --warn:#5E3A00;
   --ok-fg:#093317; --ok-strong:#093317; --ok-bg:#D1F2DC; --ok-dot:#15803D; --ok-border:#5E9C76;
+  --ping-good:#15803D; --ping-fair:#A35200; --ping-poor:#C2182B;
   --players-fg:#2B1254; --players-bg:#EAE1FA; --players-dot:#5B34A3;
   --warn-fg:#3B2200; --warn-strong:#3B2200; --warn-bg:#FDE5B4; --warn-border:#B08A3E; --warn-soft:#5E3A0044;
   --bad-fg:#540B0E; --bad-strong:#540B0E; --bad-bg:#FDE0DD; --bad-border:#B85A6A;
@@ -67,6 +69,7 @@
     --metric-bar:#004D5D; --metric-text:#10181C; --metric-muted:#323F46;
     --info:#005364; --info-fg:#005364; --danger:#7F1228; --warn:#5E3A00;
     --ok-fg:#093317; --ok-strong:#093317; --ok-bg:#D1F2DC; --ok-dot:#15803D; --ok-border:#5E9C76;
+  --ping-good:#15803D; --ping-fair:#A35200; --ping-poor:#C2182B;
     --players-fg:#2B1254; --players-bg:#EAE1FA; --players-dot:#5B34A3;
     --warn-fg:#3B2200; --warn-strong:#3B2200; --warn-bg:#FDE5B4; --warn-border:#B08A3E; --warn-soft:#5E3A0044;
     --bad-fg:#540B0E; --bad-strong:#540B0E; --bad-bg:#FDE0DD; --bad-border:#B85A6A;
@@ -255,13 +258,13 @@
 :root[data-style="modern"] .btn:hover:not(:disabled) { background:var(--hover-bg); border-color:transparent; color:var(--text); }
 :root[data-style="modern"] .btn.small { min-width:44px; padding:0 15px; font-size:14px; }
 :root[data-style="modern"] .btn.big { min-height:48px; padding:0 24px; font-size:15.5px; }
-/* Option A: calm accent-tonal for primary CTA (.cta) and console Send; standard tonal for non-CTA .primary. */
-:root[data-style="modern"] .btn.primary { background:var(--selected-bg); border-color:transparent; color:var(--selected-fg); font-weight:600; box-shadow:none; }
+/* Start and Create my server (.cta) alone are filled with the accent: a colour nothing else has (not Send, a dialog's
+   answer or what's selected, which is tinted with --selected-bg, #392). Every other .primary is the standard tonal button. */
+:root[data-style="modern"] .btn.primary { background:var(--accent); border-color:transparent; color:var(--on-accent); font-weight:600; box-shadow:none; }
 :root[data-style="modern"] .btn.primary:not(.cta) { background:var(--tonal-btn-bg); border-color:transparent; color:var(--tonal-btn-fg); font-weight:500; }
 :root[data-style="modern"] .btn.primary:not(.cta):hover:not(:disabled) { background:var(--hover-bg); border-color:transparent; color:var(--text); }
-:root[data-style="modern"] .btn.primary.cta:hover:not(:disabled),
-:root[data-style="modern"] .btn.cc-send-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--selected-fg) 10%, var(--selected-bg)); border-color:transparent; color:var(--selected-fg); }
-:root[data-style="modern"] .btn.cc-send-btn { background:var(--selected-bg); color:var(--selected-fg); font-weight:600; min-height:46px; padding:0 22px; }
+:root[data-style="modern"] .btn.primary.cta:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 86%, var(--text)); border-color:transparent; color:var(--on-accent); }
+:root[data-style="modern"] .btn.cc-send-btn { background:var(--tonal-btn-bg); color:var(--tonal-btn-fg); font-weight:600; min-height:46px; padding:0 22px; }
 :root[data-style="modern"] .btn.danger { background:var(--bad-bg); border-color:transparent; color:var(--bad-fg); font-weight:500; }
 :root[data-style="modern"] .btn.danger:hover:not(:disabled) { background:color-mix(in srgb, var(--bad-fg) 10%, var(--bad-bg)); border-color:transparent; color:var(--bad-fg); }
 :root[data-style="modern"] .btn.ghost { background:transparent; border-color:transparent; box-shadow:none; color:var(--muted); padding:0 12px; }

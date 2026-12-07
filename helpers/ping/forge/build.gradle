@@ -3,7 +3,7 @@ plugins {
 }
 
 // The helper's own version (the jar is craft_conductor_ping-forge-<version>.jar).
-version = '1.0.0'
+version = '1.0.1'
 
 // Forge 1.20.1 runs Minecraft on its own names for fields and methods (SRG: ServerPlayer.latency is
 // f_8943_), not Mojang's, the names the mod is compiled against: the shipped jar is the compiled one
@@ -49,12 +49,21 @@ def forgeMetadata = tasks.register('forgeMetadata', Copy) {
     filter(lfOnly, org.apache.tools.ant.filters.FixCrLfFilter)
 }
 
+// Forge 1.20.1 loads every mod's jar as a resource pack and a data pack too: without a pack.mcmeta it
+// warns at every start ("Missing metadata in pack mod:craft_conductor_ping", #414). 15: 1.20.1's format.
+def forgePack = tasks.register('forgePack', Copy) {
+    from('src/main/metadata') { include 'pack.mcmeta' }
+    into layout.buildDirectory.dir('metadata/pack')
+    filter(lfOnly, org.apache.tools.ant.filters.FixCrLfFilter)
+}
+
 // The compiled jar (Mojang's names) is only the input of reobfJar: kept out of build/libs, where the
 // shipped jars are taken from.
 jar {
     archiveBaseName = 'craft_conductor_ping-forge'
     destinationDirectory = layout.buildDirectory.dir('devlibs')
     from(forgeMetadata) { into 'META-INF' }
+    from(forgePack)
 }
 
 tasks.named('reobfJar') {
