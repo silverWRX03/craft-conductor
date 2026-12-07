@@ -7,6 +7,7 @@ its fix will say which version it's in.
 ## 0.31.2 (not released yet)
 
 **Fixed**
+- Connecting Google Drive for cloud backups failed with "decode simple map: illegal base64 data"; it connects now (#398).
 - `craft-conductor restore` said *stop the server first* when the server was stopped but the control panel was open; it says to restore it in the control panel (or quit it first) now (#391).
 - In the Backups list, a backup whose copy in the cloud was deleted to keep **Copies to keep there** still said it was in the cloud; it says **Not kept there** now (#404).
 - A backup downloaded from the cloud restored as an older backup (only its files); its details go to the cloud with it now, so it restores the same way as the original (#405).

@@ -283,7 +283,8 @@ class SignIn:
         self._get = get or _local_get
         args = ["authorize", service]
         if service == "drive":  # (only the files rclone makes: never the rest of the Drive)
-            args.append(base64.b64encode(json.dumps({"scope": "drive.file"}).encode()).decode())
+            # (unpadded, as rclone reads it: a trailing "=" made it fail with "illegal base64 data", #398)
+            args.append(base64.urlsafe_b64encode(json.dumps({"scope": "drive.file"}).encode()).decode().rstrip("="))
         args.append("--auth-no-open-browser")  # (the page gives the link: the owner may be on a phone)
         self.proc = rc.popen(*args)
         self._timer = threading.Timer(minutes * 60, self.cancel, kwargs={"why": "time"})

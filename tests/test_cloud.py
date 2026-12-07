@@ -294,7 +294,8 @@ def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_ow
     c.start_signin("drive")
     wait_for(lambda: c.info()["signin"]["link"] == fake.LINK)   # (the service's own page: opened on any device)
     authorize = next(call for call in fake.calls if call[0] == "authorize")
-    assert authorize[1] == "drive" and json.loads(__import__("base64").b64decode(authorize[2])) == {"scope": "drive.file"}
+    assert authorize[1] == "drive" and "=" not in authorize[2]   # (rclone refuses padding: #398)
+    assert json.loads(__import__("base64").urlsafe_b64decode(authorize[2] + "=" * (-len(authorize[2]) % 4))) == {"scope": "drive.file"}
     # On a phone, the browser ends on http://127.0.0.1:53682/?... (the phone itself): its address is pasted.
     good = "http://127.0.0.1:53682/?state=abcDEF123&code=test-code&scope=https://www.googleapis.com/auth/drive.file"
     for bad, words in (("https://example.test/?state=abcDEF123&code=x", "isn't the address"),
