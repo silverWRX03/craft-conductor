@@ -10136,5 +10136,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1166,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Backups → cloud: connect Google Drive; the sign-in link opens and the connection finishes, no \"illegal base64 data\" error. (#398)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
