@@ -480,8 +480,8 @@ A backup on the same disk is lost if the disk breaks. Keep a second copy somewhe
 
 With a cloud connected:
 
-- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`.
-- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), or **Not copied** with the reason and **Try again**.
+- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`, with its details (its settings and mod list), so one brought back restores the same way as the original.
+- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), **Not kept there** (its copy there was deleted to keep **Copies to keep there**), or **Not copied** with the reason and **Try again**.
 - **Copy now** copies an older backup.
 - The **In** your cloud card lists the server's backups there. **Cloud only** ones have **Download**: it puts the backup back in the list, so you can **Restore…** it.
 - If the cloud sign-in stops working, backups are still made on this computer, the bell tells you, and the copies wait until you sign in again.

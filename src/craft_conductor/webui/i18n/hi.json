@@ -1615,6 +1615,8 @@
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "हर पेज के ऊपर सहायता, या F1, उस पेज की सहायता उसके बगल में खोलता है। विषय सूची पुस्तिका का कोई भी दूसरा हिस्सा दिखाती है।",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "मेनू में सहायता और उपयोगकर्ता पुस्तिका आपके पेज के ऊपर खुलते हैं। सहायता बंद करें या Escape आपको वापस ले जाता है, आपका लिखा बना रहता है।",
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor सेटिंग्स → कनेक्शन → दोस्तों के साथ साझा करना → राउटर → स्वचालित पोर्ट फ़ॉरवर्डिंग (UPnP)",
+  "Not kept there": "वहाँ नहीं रखी गई",
+  "Only the newest {n} copies are kept in {cloud}": "{cloud} में केवल नवीनतम {n} कॉपियाँ रखी जाती हैं",
   "good": "अच्छा",
   "fair": "ठीक",
   "poor": "कमज़ोर",

@@ -1610,6 +1610,8 @@
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "Trợ giúp ở đầu mỗi trang, hoặc F1, mở trợ giúp của trang đó ngay bên cạnh. Mục lục hiển thị bất kỳ phần nào khác của hướng dẫn.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "Trợ giúp và Hướng dẫn sử dụng trong menu mở đè lên trang của bạn. Đóng trợ giúp hoặc Escape đưa bạn quay lại, những gì đã nhập vẫn còn.",
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)",
+  "Not kept there": "Không được giữ ở đó",
+  "Only the newest {n} copies are kept in {cloud}": "Chỉ {n} bản sao mới nhất được giữ trên {cloud}",
   "good": "tốt",
   "fair": "khá",
   "poor": "kém",

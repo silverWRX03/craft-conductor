@@ -7,6 +7,10 @@ its fix will say which version it's in.
 ## 0.31.2 (not released yet)
 
 **Fixed**
+- Connecting Google Drive for cloud backups failed with "decode simple map: illegal base64 data"; it connects now (#398).
+- `craft-conductor restore` said *stop the server first* when the server was stopped but the control panel was open; it says to restore it in the control panel (or quit it first) now (#391).
+- In the Backups list, a backup whose copy in the cloud was deleted to keep **Copies to keep there** still said it was in the cloud; it says **Not kept there** now (#404).
+- A backup downloaded from the cloud restored as an older backup (only its files); its details go to the cloud with it now, so it restores the same way as the original (#405).
 - In the Modern style, the colour of **Start** was also on the console's **Send**, on dialog buttons and on selected cards and tabs; only **Start** and **Create my server** have it now (#392).
 - Screen readers read the **New server** tabs (**Quick start**, **Custom setup**, **Headless install**) as the page's name, and pressing one moved the keyboard focus into the form; each tab is read by its own name and keeps the focus (#397).
 - On a phone, the **Schedule** page's "Schedules only run while Craft Conductor is open." squeezed into a word per line under the **Start Craft Conductor with Windows** tick box; they're on lines of their own now (#399).

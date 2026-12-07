@@ -1586,6 +1586,8 @@
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "Aide, en haut de chaque page, ou F1 ouvre l'aide de cette page à côté. Sommaire affiche n'importe quelle autre partie du manuel.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "Aide et Manuel d'utilisation dans le menu s'ouvrent par-dessus votre page. Fermer l'aide ou Échap vous y ramène, avec ce que vous avez saisi.",
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Paramètres de Craft Conductor → Connexions → Partage avec les amis → Routeur → Redirection de ports automatique (UPnP)",
+  "Not kept there": "Pas gardée là-bas",
+  "Only the newest {n} copies are kept in {cloud}": "Seules les {n} copies les plus récentes sont gardées dans {cloud}",
   "good": "bonne",
   "fair": "moyenne",
   "poor": "faible",
