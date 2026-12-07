@@ -1613,5 +1613,7 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "지금 보고 있는 페이지에 대해 읽으려면 위쪽의 도움말이나 F1을 누르세요. 페이지 옆에 열립니다.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "모든 페이지 위쪽의 도움말이나 F1을 누르면 그 페이지의 도움말이 옆에 열립니다. 목차에서 설명서의 다른 부분을 볼 수 있습니다.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "메뉴의 도움말과 사용자 설명서는 현재 페이지 위에 열립니다. 도움말 닫기나 Esc를 누르면 입력한 내용이 그대로인 채 돌아갑니다.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 설정 → 연결 → 친구와 공유 → 공유기 → 자동 포트 포워딩 (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 설정 → 연결 → 친구와 공유 → 공유기 → 자동 포트 포워딩 (UPnP)",
+  "Not kept there": "거기에 보관 안 됨",
+  "Only the newest {n} copies are kept in {cloud}": "{cloud}에는 최신 사본 {n}개만 보관됩니다"
 }

@@ -1614,5 +1614,7 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "اضغط «المساعدة» في الأعلى، أو F1، لتقرأ عن الصفحة التي أنت فيها. تُفتح بجانب الصفحة.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "«المساعدة» أعلى كل صفحة، أو F1، تفتح مساعدة تلك الصفحة بجانبها. «المحتويات» تعرض أي جزء آخر من الدليل.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "«المساعدة» و«دليل المستخدم» في القائمة يُفتحان فوق صفحتك. «إغلاق المساعدة» أو Escape يعيدك إليها، مع بقاء ما كتبته.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "إعدادات Craft Conductor ← الاتصالات ← المشاركة مع الأصدقاء ← الموجّه ← إعادة توجيه المنافذ تلقائيًا (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "إعدادات Craft Conductor ← الاتصالات ← المشاركة مع الأصدقاء ← الموجّه ← إعادة توجيه المنافذ تلقائيًا (UPnP)",
+  "Not kept there": "لم تُحفظ هناك",
+  "Only the newest {n} copies are kept in {cloud}": "تُحفظ أحدث {n} نسخ فقط في {cloud}"
 }

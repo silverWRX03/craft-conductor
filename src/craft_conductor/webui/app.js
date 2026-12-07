@@ -3985,6 +3985,10 @@ views.backups = () => {
         h("div", { class: "row" }, h("span", { class: "tag warn" }, ccSvg("warn", "cc-inline-icon"), "Not copied"),
           h("button", { type: "button", class: "link-btn small", onclick: () => copyNow(b) }, "Try again")),
         h("div", { class: "small muted cloud-why" }, st.error));
+      // (#404: its copy there was deleted to keep the number of copies, now or before: older than every copy there)
+      const oldest = inCloud.size ? [...inCloud].sort()[0] : null;
+      if ((st && st.state === "pruned") || (!inCloud.has(b.name) && oldest && b.name < oldest && inCloud.size >= (on.keep || Infinity)))
+        return h("span", { class: "cloud-st muted", title: t("Only the newest {n} copies are kept in {cloud}").replace("{n}", on.keep).replace("{cloud}", on.label) }, "Not kept there");
       if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
       return h("button", { type: "button", class: "link-btn small", title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
     };

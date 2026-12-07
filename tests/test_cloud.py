@@ -109,6 +109,12 @@ class FakeRclone:
             del self.files[self._path(args[1])]
         elif cmd == "mkdir":
             pass
+        elif cmd == "copyto":  # (a small file, waited for: a backup's details)
+            src, dest = args[1], args[2]
+            if src.startswith(cloud.REMOTE + ":"):
+                Path(dest).write_bytes(self.files[self._path(src)])
+            else:
+                self.files[self._path(dest)] = Path(src).read_bytes()
         elif cmd == "about":
             out = json.dumps({"total": 100, "used": 40, "free": 60}).encode()
         else:
@@ -426,6 +432,51 @@ def test_the_queue_copies_in_the_background(tmp_path):
     connect_s3(c)
     c.queue(root, a_backup(root / "backups"), 5)
     wait_for(lambda: c.statuses(root).get("20261130-100000-test.tar.gz", {}).get("state") == "done")
+
+
+def test_a_copy_deleted_to_keep_the_number_of_copies_isnt_said_to_be_there(tmp_path):
+    """#404: the 1st backup's copy was deleted to keep 2, but its Cloud column still said In <cloud>."""
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    names = [f"20261130-10000{i}-test.tar.gz" for i in range(3)]
+    for name in names:
+        c.upload(root, a_backup(root / "backups", name), keep=2)
+    st = c.statuses(root)
+    assert st[names[0]] == {"state": "pruned"} and st[names[1]]["state"] == st[names[2]]["state"] == "done"
+
+
+def test_a_backups_details_go_to_the_cloud_and_come_back(tmp_path):
+    """#405: a backup brought back from the cloud restored as an older one (only the files): its details
+    (the .json beside it) didn't go with it."""
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    names = [f"20261130-10000{i}-test.tar.gz" for i in range(3)]
+    for name in names:
+        archive = a_backup(root / "backups", name)
+        archive.with_name(name + ".json").write_text(json.dumps({"toml": "[server]\n", "minecraft": "1.21.1"}))
+        c.upload(root, archive, keep=2)
+    base = "my-bucket/Craft Conductor backups/s/"
+    assert sorted(p[len(base):] for p in fake.files if p.endswith(".json")) == [n + ".json" for n in names[1:]]
+    for name in names[1:]:  # (the computer's copy is lost)
+        (root / "backups" / name).unlink()
+        (root / "backups" / (name + ".json")).unlink()
+    path = c.fetch(root, names[2], root / "backups")
+    assert json.loads(path.with_name(path.name + ".json").read_text())["minecraft"] == "1.21.1"
+    assert not list((root / "backups").glob("*.part"))
+
+
+def test_a_copy_without_details_still_comes_back(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.upload(root, a_backup(tmp_path / "old", data=b"the world"), keep=5)
+    path = c.fetch(root, "20261130-100000-test.tar.gz", root / "backups")
+    assert path.read_bytes() == b"the world" and not path.with_name(path.name + ".json").exists()
 
 
 # ------------------------------------------------------------------ back from the cloud

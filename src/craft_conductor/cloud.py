@@ -71,6 +71,7 @@ CONF = "rclone.conf"
 CONNECTION = "cloud.json"              # which cloud, and what the page shows of it (no secrets)
 SIGN_IN_MINUTES = 10
 BACKUP_NAME = re.compile(r"\d{8}-\d{6}(?:\.\d+)?-[A-Za-z0-9._-]+\.tar\.gz")
+NOTE_NAME = re.compile(BACKUP_NAME.pattern + r"\.json")  # (its details, beside it: snapshots.note_path)
 EXPIRED = re.compile(r"invalid_grant|token (?:has )?expired|unauthorized|401|re-?authori[sz]e|"
                      r"InvalidAccessKeyId|SignatureDoesNotMatch|AccessDenied|403", re.I)
 _SAFE = re.compile(r"[^A-Za-z0-9._ -]+")
@@ -665,7 +666,8 @@ class Cloud:
                     said = (said + [line])[-20:]
             if proc.wait():
                 raise CloudError(why("".join(said)))
-            self._prune(rc, folder, keep)
+            self._send_note(rc, archive, folder)
+            self._prune(rc, folder, keep, root)
             st.clear()
             st.update(state="done", time=int(time.time()))
             self._lists.pop(str(root), None)
@@ -677,12 +679,28 @@ class Cloud:
             log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e)
             self._failed(str(e))
 
-    def _prune(self, rc: Rclone, folder: str, keep: int) -> None:
-        names = sorted(b["name"] for b in self._ls(rc, folder))
+    def _send_note(self, rc: Rclone, archive: Path, folder: str) -> None:
+        """The backup's details (snapshots.note_path: its settings and mod list, its passwords locked to this
+        computer) go with it, so a backup brought back from the cloud restores whole (#405)."""
+        from . import snapshots
+        note = snapshots.note_path(archive)
+        if not note.is_file():
+            return  # (an older backup: none was made)
+        snapshots.secure_notes_once(archive.parent)  # (an older note's passwords locked before it leaves)
+        rc.run("copyto", str(note), f"{folder}/{note.name}", timeout=300)
+
+    def _prune(self, rc: Rclone, folder: str, keep: int, root: Path | None = None) -> None:
+        listed = self._ls(rc, folder, notes=True)
+        names = sorted(b["name"] for b in listed if BACKUP_NAME.fullmatch(b["name"]))
+        notes = {b["name"] for b in listed if NOTE_NAME.fullmatch(b["name"])}
         for name in names[:-keep] if keep > 0 else []:
             rc.run("deletefile", f"{folder}/{name}", timeout=120)
+            if name + ".json" in notes:
+                rc.run("deletefile", f"{folder}/{name}.json", timeout=120)
+            if root is not None:  # (#404: its copy there is gone, to keep the number of copies)
+                self.status[(str(root), name)] = {"state": "pruned"}
 
-    def _ls(self, rc: Rclone, folder: str) -> list[dict]:
+    def _ls(self, rc: Rclone, folder: str, notes: bool = False) -> list[dict]:
         try:
             items = json.loads(rc.run("lsjson", "--files-only", folder, timeout=120) or "[]")
         except CloudError as e:
@@ -692,7 +710,8 @@ class Cloud:
         except ValueError:
             raise CloudError("the cloud's list of backups didn't look right") from None
         return [{"name": i["Name"], "size": int(i.get("Size") or 0), "time": str(i.get("ModTime") or "")}
-                for i in items if isinstance(i, dict) and BACKUP_NAME.fullmatch(str(i.get("Name") or ""))]
+                for i in items if isinstance(i, dict) and (BACKUP_NAME.fullmatch(str(i.get("Name") or ""))
+                                                           or notes and NOTE_NAME.fullmatch(str(i.get("Name") or "")))]
 
     def backups(self, root: Path, fresh: bool = False) -> list[dict]:
         """This server's backups in the cloud, newest first (reused for LIST_FRESH seconds)."""
@@ -747,12 +766,35 @@ class Cloud:
                 raise CloudError(why("".join(said)))
             if part.stat().st_size != listed[name]["size"]:
                 raise CloudError("the download was cut short")
+            self._fetch_note(rc, folder, name, dest)
             os.replace(part, dest)
         except BaseException:
             part.unlink(missing_ok=True)
             raise
         log.info("downloaded the backup %s from %s", name, self.label())
         return dest
+
+
+    NOTE_LIMIT = 50 << 20  # (a backup's details are a few kilobytes to a few megabytes)
+
+    def _fetch_note(self, rc: Rclone, folder: str, name: str, dest: Path) -> None:
+        """The backup's details, when they went to the cloud with it (#405): an older copy has none, and is
+        restored as an older backup (its files)."""
+        from . import private, snapshots
+        listed = {b["name"]: b for b in self._ls(rc, folder, notes=True)}
+        note = listed.get(name + ".json")
+        if not note or note["size"] > self.NOTE_LIMIT:
+            return
+        part = dest.with_name(dest.name + ".json.part")
+        try:
+            rc.run("copyto", f"{folder}/{name}.json", str(part), timeout=300)
+            data = json.loads(part.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                private.write_text(snapshots.note_path(dest), json.dumps(data))
+        except (CloudError, OSError, ValueError) as e:  # (the backup still comes back: as its files)
+            log.warning("the details of the backup %s didn't come back from the cloud: %s", name, e)
+        finally:
+            part.unlink(missing_ok=True)
 
 
 def _progress(line: str) -> int | None:
