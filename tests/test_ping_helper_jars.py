@@ -8,7 +8,7 @@ HELPERS = Path(__file__).resolve().parent.parent / "src" / "craft_conductor" / "
 
 def _only_ours(names):
     # "craft_conductor/" is only the folder entry that holds craft_conductor/ping/.
-    return [n for n in names if not (n in ("plugin.yml", "fabric.mod.json", "craft_conductor/")
+    return [n for n in names if not (n in ("plugin.yml", "fabric.mod.json", "pack.mcmeta", "craft_conductor/")
                                      or n.startswith("META-INF/") or n.startswith("craft_conductor/ping/"))]
 
 
@@ -154,6 +154,9 @@ def test_the_forge_helper_is_shipped():
     f_8943_ for ServerPlayer.latency), not Mojang's."""
     import re
     deps, _, code = _forge_mod("craft_conductor_ping-forge-*.jar")
+    with zipfile.ZipFile(_one("craft_conductor_ping-forge-*.jar")) as z:
+        # (#414: without it Forge 1.20.1 warns at every start, "Missing metadata in pack")
+        assert json.loads(z.read("pack.mcmeta"))["pack"]["pack_format"] == 15
     assert deps["minecraft"]["versionRange"] == "[1.20.1,1.20.2)"
     assert deps["forge"]["versionRange"] == "[47,)"               # (any Forge for 1.20.1 a modpack may pin)
     # SRG names for Minecraft's fields and methods (Forge 1.20.1 runs on them), Mojang's for its classes.
