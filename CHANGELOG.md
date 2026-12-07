@@ -4,6 +4,15 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.2 (not released yet)
+
+**Fixed**
+- **Uninstall Craft Conductor…** left the Fabric (or other mod loader) version it had put in the Minecraft Launcher for a single-player game or a friend's server; it goes with its games now, when nothing else uses it (#401).
+- **Uninstall Craft Conductor…** deleted the shared Java of a server it kept because that server was still running, so the server couldn't start again; the Java stays with it now, and the report says why (#403).
+- **Uninstall Craft Conductor…** left the firewall rules Windows made itself for Craft Conductor and its Java; it removes them too now (#407).
+- The uninstall's progress ticked **Windows Firewall rules** when Windows' administrator prompt was answered No; it shows they weren't removed now (#408).
+- **Uninstall Craft Conductor…** reported a failure for **Tailscale Serve** when Serve had already been switched off (#415).
+
 ## 0.31.1 (2026-12-03)
 
 **Fixed**

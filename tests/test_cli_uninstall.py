@@ -373,7 +373,7 @@ def test_a_server_that_wont_stop_is_kept_and_the_exit_code_says_so(home, monkeyp
     monkeypatch.setattr(cli, "UNINSTALL_STOP_UNANSWERED", 0.5)
     assert cli.main(["uninstall", "--yes", "--delete-servers", "--delete-backups"]) == 1
     assert not home.runner.gone(home.alpha / "server") and not home.runner.gone(home.alpha / "backups")
-    assert home.runner.gone(home.beta) and home.runner.gone(home.state)
+    assert home.runner.gone(home.beta) and home.runner.gone(home.state / "hub.json")
     out = capsys.readouterr().out
     assert f"the server in {home.alpha} is still running" in out
     assert not (home.alpha / ".craft-conductor" / "stop-requested").exists()  # (the unanswered request isn't left behind)

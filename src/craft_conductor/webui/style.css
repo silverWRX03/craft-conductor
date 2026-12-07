@@ -513,6 +513,7 @@ body.browse-mode main { padding: 0; overflow: hidden; }
 .uninstall-boxes { display: grid; gap: 6px; }
 .uninstall-steps li.failed { color: var(--bad-fg); }
 .uninstall-steps li.kept { color: var(--muted); }
+.uninstall-steps li.left { color: var(--text); }
 #uninstall-password { width: min(320px, 100%); }
 /* the folder browser: the folders in a folder on the computer Craft Conductor runs on */
 .modal.folder-browser { width: min(640px, 100%); }
