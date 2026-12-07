@@ -4,6 +4,13 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.2 (not released yet)
+
+**Fixed**
+- Removing a mod from a modpack on the setup page that another of the pack's mods needs wasn't flagged before **Create my server**, so the server then failed to start; the setup page checks the pack whenever some of its mods were taken out (#393).
+- Opening the **Setup** page of a failed modpack setup again brought back the pack's mods you had removed (#395), and showed a script error (#396).
+- A server from a Modrinth modpack failed to set up when one of the pack's mods had been deleted from Modrinth, after searching every other Minecraft version; it uses the file the pack lists for that mod now (or goes on without it, saying which), and a modpack never looks for another Minecraft version (#411).
+
 ## 0.31.1 (2026-12-03)
 
 **Fixed**
