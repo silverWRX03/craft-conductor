@@ -373,13 +373,13 @@ function ask(message, { id = null, ok = "OK", cancel = "Cancel", danger = false,
     };
     document.addEventListener("keydown", onKey, true);
     const [title, ...more] = String(message).split("\n\n").map(t);
-    const no = h("button", { class: `btn small ${safe ? "primary cta" : "ghost"}`, onclick: () => done(false) }, cancel);
+    const no = h("button", { class: `btn small ${safe ? "primary" : "ghost"}`, onclick: () => done(false) }, cancel);
     stickyToast(boxId, [
       h("strong", { class: "pre-line" }, title),
       more.map((t) => h("p", { class: "small pre-line" }, t)),
       again ? h("label", { class: "row small mt-s dont-ask" }, again, "Don't ask me again") : null,
       h("div", { class: "row mt-s" },
-        h("button", { class: `btn small${safe ? "" : danger ? " danger" : " primary cta"}`, onclick: () => done(true) }, ok), no)]);
+        h("button", { class: `btn small${safe ? "" : danger ? " danger" : " primary"}`, onclick: () => done(true) }, ok), no)]);
     if (safe) no.focus();  // (Enter keeps the careful answer)
   });
 }
@@ -395,7 +395,7 @@ function askText(message, { ok = "OK", cancel = "Cancel", maxLength = 256 } = {}
     document.addEventListener("keydown", onKey, true);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(input.value); } });
     stickyToast(boxId, [h("strong", { class: "pre-line" }, t(String(message))), input,
-      h("div", { class: "row mt-s" }, h("button", { class: "btn small primary cta", onclick: () => done(input.value) }, ok),
+      h("div", { class: "row mt-s" }, h("button", { class: "btn small primary", onclick: () => done(input.value) }, ok),
         h("button", { class: "btn small ghost", onclick: () => done(null) }, cancel))]);
     input.focus();
   });
@@ -11245,6 +11245,14 @@ views.setup = () => {
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
     drawForm(error);
+    // The setup tabs' panel: everything after the tab list, named by the tab that's on (#397).
+    const list = main.querySelector(":scope > .setup-tabs");
+    if (list) {
+      const on = list.querySelector('[aria-selected="true"]');
+      const panel = h("div", { id: "setup-panel", role: "tabpanel", "aria-labelledby": on ? on.id : "" });
+      while (list.nextSibling) panel.append(list.nextSibling);
+      list.after(panel);
+    }
     if (!inside || was.isConnected) return;
     const label = was.getAttribute("aria-label");
     const again = (was.id && document.getElementById(was.id))
@@ -11273,7 +11281,7 @@ views.setup = () => {
     const guideLater = (title) => h("div", { class: "guide-later" }, t(title));
     const guideNav = (back, next) => h("div", { class: "row guide-nav" },
       h("button", { type: "button", class: "btn ghost", onclick: () => guideGo(back) }, "Back"), h("span", { class: "grow" }),
-      next ? h("button", { type: "button", class: "btn primary cta", onclick: () => guideGo(next) }, "Next →") : null);
+      next ? h("button", { type: "button", class: "btn primary", onclick: () => guideGo(next) }, "Next →") : null);
     const guideQuick = () => h("div", { class: "guide-quick" }, presetCards,
       h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn", onclick: () => { st.presetName = null; guideGo("type"); } }, "Custom setup →")));
     // Quick start, Custom setup, and Headless install tabs (for a new server; existing-server retries open straight in Custom setup).
@@ -11288,9 +11296,9 @@ views.setup = () => {
     };
     const setupTabs = isNew ? h("div", { class: "setup-tabs", role: "tablist", "aria-label": "Setup mode" },
       tabs.map(([id, label], idx) =>
-        h("button", { type: "button", class: "setup-tab", role: "tab", "data-tab": id,
-          "aria-selected": String(tab === id), tabindex: tab === id ? "0" : "-1",
-          onclick: () => setTab(id),
+        h("button", { type: "button", class: "setup-tab", role: "tab", "data-tab": id, id: `setup-tab-${id}`,
+          "aria-controls": "setup-panel", "aria-selected": String(tab === id), tabindex: tab === id ? "0" : "-1",
+          onclick: () => setTab(id, true),  // (focus stays on the tab pressed, not the form's first choice: #397)
           onkeydown: (e) => {
             if (e.key === "ArrowRight") { e.preventDefault(); setTab(tabs[(idx + 1) % tabs.length][0], true); }
             else if (e.key === "ArrowLeft") { e.preventDefault(); setTab(tabs[(idx - 1 + tabs.length) % tabs.length][0], true); }
