@@ -1613,5 +1613,10 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "지금 보고 있는 페이지에 대해 읽으려면 위쪽의 도움말이나 F1을 누르세요. 페이지 옆에 열립니다.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "모든 페이지 위쪽의 도움말이나 F1을 누르면 그 페이지의 도움말이 옆에 열립니다. 목차에서 설명서의 다른 부분을 볼 수 있습니다.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "메뉴의 도움말과 사용자 설명서는 현재 페이지 위에 열립니다. 도움말 닫기나 Esc를 누르면 입력한 내용이 그대로인 채 돌아갑니다.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 설정 → 연결 → 친구와 공유 → 공유기 → 자동 포트 포워딩 (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 설정 → 연결 → 친구와 공유 → 공유기 → 자동 포트 포워딩 (UPnP)",
+  "Which launchers should have this game?": "어떤 런처에 이 게임을 넣을까요?",
+  "pick “{name}” in your launcher and press Play.": "런처에서 “{name}”을(를) 고르고 플레이를 누르세요.",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "런처에서 “{name}”을(를) 고르고 플레이를 누르세요. 모드가 업데이트되면 Craft Conductor의 해당 페이지에서 업데이트 확인을 눌러 받으세요.",
+  "Then choose Multiplayer: {name} is in the list.": "그다음 멀티플레이를 고르세요. {name}이(가) 목록에 있습니다.",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "나중에 서버가 업데이트되면 Craft Conductor를 다시 열고 “참가한 서버”에서 골라 모드를 업데이트하세요."
 }
