@@ -57,7 +57,19 @@ def test_connected_players_card(hub_env):
     def alex_level_3():
         (folder / "ops.json").write_text(json.dumps([{"uuid": offline_uuid("Steve"), "name": "Steve", "level": 4},
                                                      {"uuid": offline_uuid("Alex"), "name": "Alex", "level": 3}]))
-    actions = {"alex-gets-level-3-by-hand": alex_level_3, "a-player-joins": lambda: join("Zed"), "a-player-leaves": lambda: leave("Zed"),
+    def ping_on():   # (as if the helper were there and reporting: #412)
+        import time
+        daemon.m.config.player_ping = True
+        (folder / ".craft-conductor").mkdir(exist_ok=True)
+
+        def report():
+            while node.poll() is None:
+                (folder / ".craft-conductor" / "ping.json").write_text(json.dumps(
+                    {"version": 1, "time": int(time.time() * 1000), "players": {"Steve": 17, "Alex": 150}}))
+                time.sleep(2)
+        import threading
+        threading.Thread(target=report, daemon=True).start()
+    actions = {"alex-gets-level-3-by-hand": alex_level_3, "ping-on": ping_on, "a-player-joins": lambda: join("Zed"), "a-player-leaves": lambda: leave("Zed"),
                "the-open-player-leaves": lambda: leave("Player07")}   # (the 8th row, the one with its actions open)
     node = subprocess.Popen([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_players.cjs")), client.base],
                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

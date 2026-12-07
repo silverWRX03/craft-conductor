@@ -1609,5 +1609,8 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "Nhấn Trợ giúp ở trên cùng, hoặc F1, để đọc về trang bạn đang xem. Nó mở ra bên cạnh trang.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "Trợ giúp ở đầu mỗi trang, hoặc F1, mở trợ giúp của trang đó ngay bên cạnh. Mục lục hiển thị bất kỳ phần nào khác của hướng dẫn.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "Trợ giúp và Hướng dẫn sử dụng trong menu mở đè lên trang của bạn. Đóng trợ giúp hoặc Escape đưa bạn quay lại, những gì đã nhập vẫn còn.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)",
+  "good": "tốt",
+  "fair": "khá",
+  "poor": "kém"
 }

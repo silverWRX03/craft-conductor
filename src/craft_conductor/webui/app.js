@@ -2335,6 +2335,7 @@ const OP_WORDS = { 1: "can ignore spawn protection", 2: "can use cheat commands 
   3: "can also kick, ban and op players", 4: "can use every command, including /stop" };
 const PING_MARK = { good: "●", fair: "◐", poor: "▲" };  // (a different shape for each, so colour is never the only sign)
 const PING_WORDS = { good: "good connection", fair: "fair connection", poor: "poor connection" };
+const PING_SHORT = { good: "good", fair: "fair", poor: "poor" };  // (on screen beside the number, #412)
 // The reasons the server fills in ("needs Minecraft 1.17", "doesn't run on … yet") are matched back to
 // their text with the {placeholder}, so they translate; every other reason is its own text.
 const PING_REASONS = [
@@ -2461,7 +2462,9 @@ function playersCard(con) {
       fill(row.ping, "—", h("span", { class: "sr-only" }, why ? t("Ping isn't available.") : t("Ping not read yet.")));
     } else {
       row.ping.title = t(PING_WORDS[p.ping_state]);
-      fill(row.ping, h("span", { "aria-hidden": "true" }, PING_MARK[p.ping_state] + " "), `${ms} ms`, h("span", { class: "sr-only" }, ", " + t(PING_WORDS[p.ping_state])));
+      fill(row.ping, h("span", { "aria-hidden": "true" }, PING_MARK[p.ping_state] + " "), `${ms} ms`,
+        h("span", { class: "ping-word", "aria-hidden": "true" }, t(PING_SHORT[p.ping_state])),
+        h("span", { class: "sr-only" }, ", " + t(PING_WORDS[p.ping_state])));
     }
   };
 

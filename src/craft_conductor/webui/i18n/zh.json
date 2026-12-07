@@ -1614,5 +1614,8 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "按顶部的“帮助”或 F1，阅读当前页面的说明。它会在页面旁边打开。",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "每个页面顶部的“帮助”或 F1 会在旁边打开该页面的帮助。“目录”可显示手册的其他任何部分。",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "菜单中的“帮助”和“用户手册”会在当前页面上方打开。按“关闭帮助”或 Esc 返回，已输入的内容不会丢失。",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 设置 → 连接 → 与朋友共享 → 路由器 → 自动端口转发 (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 设置 → 连接 → 与朋友共享 → 路由器 → 自动端口转发 (UPnP)",
+  "good": "良好",
+  "fair": "一般",
+  "poor": "较差"
 }

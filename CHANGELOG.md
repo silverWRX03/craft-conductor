@@ -4,6 +4,12 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.2 (not released yet)
+
+**Fixed**
+- On the Dashboard's **Connected Players** card, a player's ping showed only a number and a mark, with a good ping in a green almost the same as the text beside it; it shows good, fair or poor beside the number now, in clearer colours (#412).
+- On a Forge 1.20.1 server with players' ping on, every start warned about missing pack metadata for Craft Conductor's ping helper; it doesn't now. After **Stop showing ping**, the activity explains the one warning Forge then gives about the helper being missing (#414).
+
 ## 0.31.1 (2026-12-03)
 
 **Fixed**
