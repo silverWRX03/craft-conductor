@@ -106,7 +106,7 @@ with Temurin 21.0.5 (the `gradle:8.10.2-jdk21` Docker image):
 | `craft_conductor_ping-fabric26-1.0.0.jar` | `2aa4bfef...8a2e8ae0` |
 | `craft_conductor_ping-neoforge-1.0.0.jar` | `32d13a2f...8c1faae3` |
 | `craft_conductor_ping-neoforge1.20.5-1.0.0.jar` | `587e45b2...f625cee8` |
-| `craft_conductor_ping-forge-1.0.0.jar` | `b934a025...ad2233e1` |
+| `craft_conductor_ping-forge-1.0.1.jar` | `8c8a494a...dace67b8` |
 | `craft_conductor_ping-forge1.20.2-1.0.0.jar` | `d653aa83...2fc6747f` |
 | `craft_conductor_ping-forge1.20.6-1.0.0.jar` | `fa7ee80d...03a9b2f7` |
 
