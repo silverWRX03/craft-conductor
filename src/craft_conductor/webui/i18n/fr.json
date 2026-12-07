@@ -1585,5 +1585,13 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "Appuie sur Aide en haut, ou sur F1, pour lire l'aide de la page où tu es. Elle s'ouvre à côté de la page.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "Aide, en haut de chaque page, ou F1 ouvre l'aide de cette page à côté. Sommaire affiche n'importe quelle autre partie du manuel.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "Aide et Manuel d'utilisation dans le menu s'ouvrent par-dessus votre page. Fermer l'aide ou Échap vous y ramène, avec ce que vous avez saisi.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Paramètres de Craft Conductor → Connexions → Partage avec les amis → Routeur → Redirection de ports automatique (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Paramètres de Craft Conductor → Connexions → Partage avec les amis → Routeur → Redirection de ports automatique (UPnP)",
+  "good": "bonne",
+  "fair": "moyenne",
+  "poor": "faible",
+  "Which launchers should have this game?": "Quels lanceurs doivent avoir ce jeu ?",
+  "pick “{name}” in your launcher and press Play.": "choisissez « {name} » dans votre lanceur et appuyez sur Jouer.",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "choisissez « {name} » dans votre lanceur et appuyez sur Jouer. Quand ses mods sont mis à jour, Rechercher des mises à jour sur sa page dans Craft Conductor les ajoute.",
+  "Then choose Multiplayer: {name} is in the list.": "Puis choisissez Multijoueur : {name} est dans la liste.",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "Si le serveur est mis à jour plus tard, rouvrez Craft Conductor et choisissez-le sous « Serveurs que vous avez rejoints » pour mettre vos mods à jour."
 }

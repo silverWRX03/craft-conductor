@@ -7197,7 +7197,8 @@
     "step": "Screen-reader/basic accessibility passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "ui-changes"
   },
   {
     "id": 819,

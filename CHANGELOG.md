@@ -10,6 +10,10 @@ its fix will say which version it's in.
 - In the Modern style, the colour of **Start** was also on the console's **Send**, on dialog buttons and on selected cards and tabs; only **Start** and **Create my server** have it now (#392).
 - Screen readers read the **New server** tabs (**Quick start**, **Custom setup**, **Headless install**) as the page's name, and pressing one moved the keyboard focus into the form; each tab is read by its own name and keeps the focus (#397).
 - On a phone, the **Schedule** page's "Schedules only run while Craft Conductor is open." squeezed into a word per line under the **Start Craft Conductor with Windows** tick box; they're on lines of their own now (#399).
+- On the Dashboard's **Connected Players** card, a player's ping showed only a number and a mark, with a good ping in a green almost the same as the text beside it; it shows good, fair or poor beside the number now, in clearer colours (#412).
+- On a Forge 1.20.1 server with players' ping on, every start warned about missing pack metadata for Craft Conductor's ping helper; it doesn't now. After **Stop showing ping**, the activity explains the one warning Forge then gives about the helper being missing (#414).
+- Putting a single-player game in your launcher asked "Which launchers should have this server?" and ended by talking about joining a server; it talks about the game now, and says its updates come through **Check for updates** (#400).
+- A friend's server named on the page (because another server here has its name) was still called by its own name in the page's heading and in "Next: pick … in your launcher"; the page uses the name you gave it now (#410).
 
 ## 0.31.1 (2026-12-03)
 

@@ -45,7 +45,7 @@ def test_support():
     assert helper_jar("neoforge", "1.21.1").name == "craft_conductor_ping-neoforge1.20.5-1.0.0.jar"
     assert helper_jar("neoforge", "26.1").name == "craft_conductor_ping-neoforge1.20.5-1.0.0.jar"
     # Forge 1.20.1 (Forge 47), which runs on its own (SRG) names
-    assert helper_jar("forge", "1.20.1").name == "craft_conductor_ping-forge-1.0.0.jar"
+    assert helper_jar("forge", "1.20.1").name == "craft_conductor_ping-forge-1.0.1.jar"
     # Forge 1.20.2 to 1.20.4 (48, 49) still on SRG names; from 1.20.6 (50; there is no Forge 1.20.5) Mojang's
     for version in ("1.20.2", "1.20.3", "1.20.4"):
         assert helper_jar("forge", version).name == "craft_conductor_ping-forge1.20.2-1.0.0.jar"
@@ -158,6 +158,22 @@ def test_sync_swaps_the_neoforge_jar_across_1_20_5(make_config, http, fake_jars)
     m.lock.minecraft = "1.20.1"                              # (below NeoForge's floor: none)
     pinghelper.sync(m)
     assert helpers() == []
+
+
+def test_taking_the_forge_helper_off_explains_forges_warning_once(make_config, http, fake_jars, caplog):
+    """#414: after Stop showing ping, Forge warns "craft_conductor_ping (version 1.0.0 -> MISSING)"."""
+    import logging
+    m = manager(make_config(), http, ["1.21.1"])
+    assert update(m).ok
+    m.lock.loader, m.lock.minecraft = "forge", "1.20.1"
+    m.config.player_ping = True
+    pinghelper.sync(m)
+    m.config.player_ping = False
+    with caplog.at_level(logging.INFO, logger=pinghelper.log.name):
+        pinghelper.sync(m)
+        pinghelper.sync(m)   # (the next start: nothing taken off, nothing said)
+    said = [r.getMessage() for r in caplog.records if "MISSING" in r.getMessage()]
+    assert said == [pinghelper.FORGE_MISSING_NOTE]
 
 
 def test_sync_swaps_between_forge_and_neoforge(make_config, http, fake_jars):

@@ -19,6 +19,9 @@ CATALOG = DATA / 'catalog.json'
 RUNS = DATA / 'runs'
 STATUSES = ('pass', 'fail', 'blocked', 'na', 'not-tested')
 KINDS = ('patch', 'feature', 'minecraft', 'high-risk', 'full')
+# A gate test with `when: ui-changes` (818, the screen-reader check) joins a new run only when that release
+# changes the control panel's pages (new-run --ui-changes yes); --kind full takes it anyway.
+WHENS = ('ui-changes',)
 
 def read(path):
     with open(path, encoding='utf-8') as f: return json.load(f)
@@ -67,9 +70,10 @@ def ids(text):
         else:out.add(int(piece))
     return out
 
-def scope(kind, feature, fixes, extra):
+def scope(kind, feature, fixes, extra, ui_changes=True):
     rows=catalog()
-    selected={x['id'] for x in rows if x.get('type')=='Gate'}
+    selected={x['id'] for x in rows if x.get('type')=='Gate'
+              and (ui_changes or kind=='full' or x.get('when')!='ui-changes')}
     if kind in ('minecraft','high-risk','full'):
         selected.update(x['id'] for x in rows if kind=='full' or 'minecraft-version' in x.get('tags',[]))
     if kind in ('high-risk','full'):
@@ -87,7 +91,10 @@ def cmd_new(a):
     if target.exists(): raise SystemExit(f'Run already exists: {target}; no reset or overwrite allowed')
     if a.kind in ('patch','feature') and not (a.features or a.fixes) and not a.confirm_no_changes:
         raise SystemExit('For a patch or feature run, pass --features/--fixes or --confirm-no-changes. Do not silently omit new features or fixes.')
-    chosen=scope(a.kind,ids(a.features),ids(a.fixes),ids(a.extra))
+    if a.kind!='full' and a.ui_changes is None:
+        raise SystemExit("Pass --ui-changes yes or no: does this release change the control panel's pages? "
+                         'With yes the screen-reader check (818) is part of the gate.')
+    chosen=scope(a.kind,ids(a.features),ids(a.fixes),ids(a.extra),ui_changes=a.ui_changes!='no')
     obj={'schema_version':1,'id':a.run,'cc_version':a.version,'minecraft_version':a.minecraft or '',
          'os':a.os or '', 'kind':a.kind,'created_at':utc(),'features':sorted(ids(a.features)),
          'fixes':sorted(ids(a.fixes)),'required_ids':chosen,'results':{},'notes':a.notes or ''}
@@ -204,6 +211,8 @@ def cmd_verify(a):
             if not str(t.get(field,'' )).strip():errs.append(f"Test {t.get('id')}: missing {field}")
         if 'on_hold' in t and not (isinstance(t['on_hold'],str) and t['on_hold'].strip()):
             errs.append(f"Test {t.get('id')}: on_hold needs a reason")
+        if 'when' in t and t['when'] not in WHENS:
+            errs.append(f"Test {t.get('id')}: when must be one of {', '.join(WHENS)}")
     for p in RUNS.glob('*.json'):
         r=read(p)
         for key in ('id','cc_version','kind','required_ids','results'):
@@ -241,7 +250,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     z=sub.add_parser('summary');z.set_defaults(fn=cmd_summary)
     z=sub.add_parser('list');z.add_argument('--search');z.add_argument('--section');z.add_argument('--type',choices=['Core','Gate','Extra']);z.add_argument('--run');z.set_defaults(fn=cmd_list)
-    z=sub.add_parser('new-run');z.add_argument('--run',required=True);z.add_argument('--version',required=True);z.add_argument('--kind',choices=KINDS,required=True);z.add_argument('--minecraft');z.add_argument('--os');z.add_argument('--features',default='');z.add_argument('--fixes',default='');z.add_argument('--extra',default='');z.add_argument('--notes');z.add_argument('--confirm-no-changes',action='store_true');z.set_defaults(fn=cmd_new)
+    z=sub.add_parser('new-run');z.add_argument('--run',required=True);z.add_argument('--version',required=True);z.add_argument('--kind',choices=KINDS,required=True);z.add_argument('--minecraft');z.add_argument('--os');z.add_argument('--features',default='');z.add_argument('--fixes',default='');z.add_argument('--extra',default='');z.add_argument('--notes');z.add_argument('--confirm-no-changes',action='store_true');z.add_argument('--ui-changes',choices=['yes','no']);z.set_defaults(fn=cmd_new)
     z=sub.add_parser('record');z.add_argument('--run',required=True);z.add_argument('--id',type=int,required=True);z.add_argument('--status',choices=STATUSES,required=True);z.add_argument('--tester');z.add_argument('--notes');z.add_argument('--evidence');z.add_argument('--date');z.add_argument('--replace',action='store_true');z.add_argument('--allow-extra',action='store_true');z.set_defaults(fn=cmd_record)
     z=sub.add_parser('add-test');z.add_argument('--id',type=int);z.add_argument('--section',required=True);z.add_argument('--step',required=True);z.add_argument('--type',choices=['Core','Gate','Extra'],default='Core');z.add_argument('--tag',action='append');z.set_defaults(fn=cmd_add)
     z=sub.add_parser('hold');z.add_argument('--ids',required=True);z.add_argument('--reason',required=True);z.set_defaults(fn=cmd_hold)

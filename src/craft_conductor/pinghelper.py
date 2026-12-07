@@ -175,14 +175,23 @@ def _sync(m, lock) -> None:
                     pass
     if not mods_dir.is_dir():
         return
+    taken_off = False
     for path in mods_dir.iterdir():
         if is_helper(path.name) and (jar is None or path.name != jar.name):
             try:
                 if path.is_file() or path.is_symlink():
                     path.unlink()
                     log.info("took the ping helper file %s out of %s", path.name, mods_dir.name)
+                    taken_off = taken_off or path.name.endswith(".jar")
             except OSError as e:
                 log.warning("couldn't remove %s: %s", path.name, e)
+    if taken_off and jar is None and loader == "forge":
+        log.info(FORGE_MISSING_NOTE)
+
+
+# (#414) Forge remembers each world's mods: the first start without the helper it warns about it, once.
+FORGE_MISSING_NOTE = ("Ping is off: Forge may warn once at this start that craft_conductor_ping is MISSING. That's "
+                      "Craft Conductor's ping helper, taken off as asked; nothing is wrong, and it won't say it again.")
 
 
 def read(server_dir: Path, now: float) -> dict[str, int] | None:
