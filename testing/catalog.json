@@ -9396,7 +9396,7 @@
   {
     "id": 1075,
     "section": "UI redesign: helper ⓘ tooltips, always-on friends' download and calmer buttons",
-    "step": "On Friends, Backups, Settings, Java, Mods and Updates, open ⓘ tooltip buttons by hover, click and keyboard (Escape/outside click closes) while short safety warnings stay visible; verify friends' downloads are on automatically with no toggle on Friends or New server; confirm filled accent buttons appear only on Start, Create my server and dialog confirms.",
+    "step": "On Friends, Backups, Settings, Java, Mods and Updates, open ⓘ tooltip buttons by hover, click and keyboard (Escape/outside click closes) while short safety warnings stay visible; verify friends' downloads are on automatically with no toggle on Friends or New server; confirm the filled Start colour is only on Start and Create my server (not on the console's Send, dialog buttons, selected cards or tabs; Modern style, light and dark).",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"

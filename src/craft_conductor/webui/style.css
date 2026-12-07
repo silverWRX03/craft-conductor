@@ -1119,6 +1119,9 @@ img.server-icon.small { width: 32px; height: 32px; }
 .sched-end { gap: 16px; align-items: center; padding-top: 14px; border-top: 1px solid var(--border); }
 .sched-end select { width: auto; margin-inline-start: 6px; }
 .sched-end .check-row span { white-space: nowrap; }
+/* The note beside Start with Windows: on a narrow screen they take a line each, never one over the other (#399). */
+.sched-note > .grow { flex: 1 1 16em; min-width: min(100%, 16em); }
+.sched-note > .check-row { flex: 0 1 auto; min-width: 0; }
 .keep-choice > .grow, .sched-day-row > .grow { flex: 1; }
 .sched-days { display: none; }
 .sched-day-row { display: flex; gap: 14px; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--panel-2); color: var(--text); font: 15px var(--sans); text-align: left; cursor: pointer; }

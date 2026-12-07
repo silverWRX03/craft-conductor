@@ -255,13 +255,13 @@
 :root[data-style="modern"] .btn:hover:not(:disabled) { background:var(--hover-bg); border-color:transparent; color:var(--text); }
 :root[data-style="modern"] .btn.small { min-width:44px; padding:0 15px; font-size:14px; }
 :root[data-style="modern"] .btn.big { min-height:48px; padding:0 24px; font-size:15.5px; }
-/* Option A: calm accent-tonal for primary CTA (.cta) and console Send; standard tonal for non-CTA .primary. */
-:root[data-style="modern"] .btn.primary { background:var(--selected-bg); border-color:transparent; color:var(--selected-fg); font-weight:600; box-shadow:none; }
+/* Start and Create my server (.cta) alone are filled with the accent: a colour nothing else has (not Send, a dialog's
+   answer or what's selected, which is tinted with --selected-bg, #392). Every other .primary is the standard tonal button. */
+:root[data-style="modern"] .btn.primary { background:var(--accent); border-color:transparent; color:var(--on-accent); font-weight:600; box-shadow:none; }
 :root[data-style="modern"] .btn.primary:not(.cta) { background:var(--tonal-btn-bg); border-color:transparent; color:var(--tonal-btn-fg); font-weight:500; }
 :root[data-style="modern"] .btn.primary:not(.cta):hover:not(:disabled) { background:var(--hover-bg); border-color:transparent; color:var(--text); }
-:root[data-style="modern"] .btn.primary.cta:hover:not(:disabled),
-:root[data-style="modern"] .btn.cc-send-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--selected-fg) 10%, var(--selected-bg)); border-color:transparent; color:var(--selected-fg); }
-:root[data-style="modern"] .btn.cc-send-btn { background:var(--selected-bg); color:var(--selected-fg); font-weight:600; min-height:46px; padding:0 22px; }
+:root[data-style="modern"] .btn.primary.cta:hover:not(:disabled) { background:color-mix(in srgb, var(--accent) 86%, var(--text)); border-color:transparent; color:var(--on-accent); }
+:root[data-style="modern"] .btn.cc-send-btn { background:var(--tonal-btn-bg); color:var(--tonal-btn-fg); font-weight:600; min-height:46px; padding:0 22px; }
 :root[data-style="modern"] .btn.danger { background:var(--bad-bg); border-color:transparent; color:var(--bad-fg); font-weight:500; }
 :root[data-style="modern"] .btn.danger:hover:not(:disabled) { background:color-mix(in srgb, var(--bad-fg) 10%, var(--bad-bg)); border-color:transparent; color:var(--bad-fg); }
 :root[data-style="modern"] .btn.ghost { background:transparent; border-color:transparent; box-shadow:none; color:var(--muted); padding:0 12px; }

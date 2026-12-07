@@ -4,6 +4,13 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.2 (not released yet)
+
+**Fixed**
+- In the Modern style, the colour of **Start** was also on the console's **Send**, on dialog buttons and on selected cards and tabs; only **Start** and **Create my server** have it now (#392).
+- Screen readers read the **New server** tabs (**Quick start**, **Custom setup**, **Headless install**) as the page's name, and pressing one moved the keyboard focus into the form; each tab is read by its own name and keeps the focus (#397).
+- On a phone, the **Schedule** page's "Schedules only run while Craft Conductor is open." squeezed into a word per line under the **Start Craft Conductor with Windows** tick box; they're on lines of their own now (#399).
+
 ## 0.31.1 (2026-12-03)
 
 **Fixed**
