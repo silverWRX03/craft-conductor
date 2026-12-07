@@ -4,6 +4,12 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.2 (not released yet)
+
+**Fixed**
+- Putting a single-player game in your launcher asked "Which launchers should have this server?" and ended by talking about joining a server; it talks about the game now, and says its updates come through **Check for updates** (#400).
+- A friend's server named on the page (because another server here has its name) was still called by its own name in the page's heading and in "Next: pick … in your launcher"; the page uses the name you gave it now (#410).
+
 ## 0.31.1 (2026-12-03)
 
 **Fixed**
