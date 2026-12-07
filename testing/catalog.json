@@ -9984,5 +9984,157 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1147,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "CLI restore of a stopped server the control panel looks after says to restore it from the panel (or quit Craft Conductor first), not \"stop the server first\". (#391)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1148,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Modern style, light and dark: the filled Start colour is only on Start and Create my server, not on the console's Send, dialog buttons, selected cards or tabs. (#392)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1149,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "New server → A modpack: remove a pack mod another pack mod needs; the setup page flags it before Create my server. (#393)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1150,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "A failed modpack setup opened again keeps the pack mods removed by hand (Manage Mods still shows them removed). (#395)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1151,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Opening the Setup page of a failed setup shows no script error (Edge, Playwright console). (#396)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1152,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Narrator on New server: each setup tab is read by its own name, and pressing a tab (click or Enter) keeps focus on it. (#397)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1153,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Phone, a server's Schedule page: the \"Schedules only run…\" note and the Start Craft Conductor with Windows tick box are on separate lines, nothing overlaps. (#399)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1154,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Put a single-player game in your launcher: the page asks which launchers should have this game and ends with \"pick it in your launcher and press Play\" plus how its updates come in. (#400)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1155,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Remove Craft Conductor: loader versions it installed in .minecraft/versions go when nothing staying uses them; older unrecorded ones are listed. (#401)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1156,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Remove Craft Conductor while a server that uses the shared Java runs: the Java is kept and listed. (#403)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1157,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Backups with cloud copies limited to the newest few: an older backup's cloud column says Not kept there. (#404)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1158,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "A backup fetched back from the cloud keeps its notes. (#405)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1159,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Remove Craft Conductor: Windows firewall rules for Craft Conductor's program and its Java are removed too. (#407)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1160,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Remove Craft Conductor: a step that leaves something behind shows ✗ in the progress, not a tick. (#408)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1161,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Join page with a same-name server: the heading and \"Next: pick …\" use the name you gave it. (#410)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1162,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "New server from a Modrinth modpack with a mod deleted from Modrinth (e.g. the horrors in the fog 1.0.5): setup uses the pack's file or goes on without it, naming it; no search of other Minecraft versions. (#411)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1163,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Players page ping: the word (good/fair/poor) shows beside the number, with readable colours in light and dark. (#412)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1164,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Forge 1.20.1 with player ping on: no missing pack.mcmeta warning for the ping helper in the server log. (#414)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1165,
+    "section": "0.31.2 fixes from the 0.31.1 real-world tests",
+    "step": "Remove Craft Conductor with Tailscale's HTTPS address already off: not reported as a failure. (#415)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
