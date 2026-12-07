@@ -1603,5 +1603,10 @@
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Ajustes de Craft Conductor → Conexiones → Compartir con amigos → Router → Reenvío automático de puertos (UPnP)",
   "good": "buena",
   "fair": "regular",
-  "poor": "mala"
+  "poor": "mala",
+  "Which launchers should have this game?": "¿Qué lanzadores deben tener este juego?",
+  "pick “{name}” in your launcher and press Play.": "elige “{name}” en tu lanzador y pulsa Jugar.",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "elige “{name}” en tu lanzador y pulsa Jugar. Cuando sus mods se actualicen, Buscar actualizaciones en su página de Craft Conductor los trae.",
+  "Then choose Multiplayer: {name} is in the list.": "Luego elige Multijugador: {name} está en la lista.",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "Si el servidor se actualiza más tarde, abre Craft Conductor de nuevo y elígelo en “Servidores a los que te has unido” para actualizar tus mods."
 }

@@ -1617,5 +1617,10 @@
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor 设置 → 连接 → 与朋友共享 → 路由器 → 自动端口转发 (UPnP)",
   "good": "良好",
   "fair": "一般",
-  "poor": "较差"
+  "poor": "较差",
+  "Which launchers should have this game?": "哪些启动器要有这个游戏？",
+  "pick “{name}” in your launcher and press Play.": "在启动器中选择“{name}”，然后按“开始游戏”。",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "在启动器中选择“{name}”，然后按“开始游戏”。模组更新时，在 Craft Conductor 中它的页面上按“检查更新”即可获取。",
+  "Then choose Multiplayer: {name} is in the list.": "然后选择“多人游戏”：{name} 就在列表中。",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "如果服务器之后更新了，请再次打开 Craft Conductor，在“你加入过的服务器”中选择它来更新你的模组。"
 }

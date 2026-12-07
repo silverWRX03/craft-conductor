@@ -376,7 +376,7 @@ function render() {
   fill(root,
     h("div", { class: "join-head" },
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
-      h("div", {}, h("h1", {}, p.name), h("div", { class: "muted" }, p.address || t("Single-player game")))),
+      h("div", {}, h("h1", {}, nameHere()), h("div", { class: "muted" }, p.address || t("Single-player game")))),
     h("div", { class: "card" },
       h("p", {}, `${p.address ? "This server runs" : "This game is"} Minecraft ${p.minecraft} with ${LOADERS[p.loader] || p.loader}` +
         (p.loader_version && p.loader !== "vanilla" ? ` ${p.loader_version}` : "") +
@@ -393,6 +393,7 @@ function render() {
       if (!launchers.length) { toast("Tick at least one launcher.", true); return; }
       go.disabled = true;
       const body = { launchers, memory_gb: Number(memory.value), ...(label ? { name: label.value.trim() } : {}) };
+      if (label && label.value.trim()) chosenName = label.value.trim();
       try { await api("api/setup", body); poll(); }
       catch (err) {
         if (err.status === 409 && err.data && err.data.changes) {
@@ -407,7 +408,7 @@ function render() {
       label ? h("div", { class: "notice warn mb" },
         h("label", {}, t("You already have a server called “{name}” on this computer. Name this one, so you can tell them apart in your launcher:")
           .replace("{name}", p.name), label)) : null,
-      h("h2", {}, "Which launchers should have this server?"),
+      h("h2", {}, p.address ? "Which launchers should have this server?" : "Which launchers should have this game?"),
       h("div", { class: "launchers" }, boxes),
       h("label", { class: "mt memory" }, "Memory for Minecraft", memory, memHint),
       h("div", { class: "row mt" }, go)),
@@ -416,6 +417,9 @@ function render() {
 }
 
 let setupRunning = false;
+let chosenName = "";  // (the name typed for this server on this computer, when another here has its name)
+// The name this server or game goes by on this computer: the one the friend gave it, else its own (#410).
+const nameHere = () => chosenName || (info.name_here && info.name_here.label) || info.pack.name;
 async function poll() {
   $("#progress").classList.remove("hidden");
   const r = await api(`api/progress?since=${seen}`).catch(() => null);
@@ -432,6 +436,8 @@ async function poll() {
 
 function showResults(results) {
   const p = info.pack;
+  const head = $(".join-head h1");
+  if (head) head.textContent = nameHere();  // (the name it was given here, now it's set up: #410)
   const ok = results.filter((r) => r.ok);
   $("#results").replaceChildren(...[
     h("ul", { class: "list" }, results.map((r) => h("li", {},
@@ -442,10 +448,12 @@ function showResults(results) {
     p.manual.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Download these yourself: "),
       "their authors don't allow automatic downloads. Put them in the instance's mods folder.",
       h("ul", {}, p.manual.map((m) => h("li", {}, h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer" }, m.name))))) : null,
-    ok.length ? h("div", { class: "notice mt" }, h("strong", {}, "Next: "),
-      `pick "${p.name}" in your launcher and press Play. ` +
-      (p.quick_play ? "Minecraft joins the server by itself." : `Then choose Multiplayer: ${p.name} is in the list.`) +
-      " If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.") : null,
+    ok.length ? h("div", { class: "notice mt" }, h("strong", {}, "Next: "), !p.address
+      // (a single-player game: no server to join; its updates come through its own page, #400)
+      ? t("pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.").replace("{name}", nameHere())
+      : t("pick “{name}” in your launcher and press Play.").replace("{name}", nameHere()) + " " +
+        (p.quick_play ? t("Minecraft joins the server by itself.") : t("Then choose Multiplayer: {name} is in the list.").replace("{name}", nameHere())) +
+        " " + t("If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.")) : null,
     h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
       try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }
       render();

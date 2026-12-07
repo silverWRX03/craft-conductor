@@ -1612,5 +1612,10 @@
   "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)",
   "good": "tốt",
   "fair": "khá",
-  "poor": "kém"
+  "poor": "kém",
+  "Which launchers should have this game?": "Trình khởi chạy nào nên có trò chơi này?",
+  "pick “{name}” in your launcher and press Play.": "chọn “{name}” trong trình khởi chạy và bấm Chơi.",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "chọn “{name}” trong trình khởi chạy và bấm Chơi. Khi mod của nó cập nhật, Kiểm tra cập nhật trên trang của nó trong Craft Conductor sẽ đưa chúng vào.",
+  "Then choose Multiplayer: {name} is in the list.": "Rồi chọn Nhiều người chơi: {name} có trong danh sách.",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "Nếu máy chủ cập nhật sau này, hãy mở lại Craft Conductor và chọn nó trong “Máy chủ bạn đã tham gia” để cập nhật mod."
 }
