@@ -10241,5 +10241,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1179,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Signed in as an invited person on a phone (Tailscale address): add fingerprint or face sign-in on 5 browsers/profiles; the 6th is refused with \"there are already 5 passkeys\". Then, as the owner, Add fingerprint or face sign-in still works.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

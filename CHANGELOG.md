@@ -26,6 +26,9 @@ its fix will say which version it's in.
 - With the exports folder in a folder of your own, changing where exports are kept moved any folder in it that held an export, with your own files in it; only the exports move now (#443).
 - People you invited saw this computer's folders and addresses in a server's problem, its last job and the exports folder, and in console lines that wrote a folder with forward slashes or named a server kept on another drive; they see none of it now, as in the console (#444).
 
+**Changed**
+- Each person you invited can have up to 5 passkeys and 5 devices with notifications of their own; the 20 of each are yours, so their passkeys and devices never stop you adding one.
+
 ## 0.31.2 (2026-12-07)
 
 **Fixed**

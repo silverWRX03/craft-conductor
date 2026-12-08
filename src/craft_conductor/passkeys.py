@@ -24,7 +24,8 @@ from . import private, webpush
 
 FILE = "passkeys.json"
 CHALLENGE_SECONDS = 120
-MAX_PASSKEYS = 20
+MAX_PASSKEYS = 20         # the owner's
+PERSON_PASSKEYS = 5       # each invited person's (their own: they can't fill the owner's)
 ES256, RS256 = -7, -257
 UP, UV, AT = 0x01, 0x04, 0x40   # authenticator data flags: user present, verified, credential data
 
@@ -202,8 +203,10 @@ class Passkeys:
         challenge = webpush.b64u(secrets.token_bytes(32))
         with self._lock:
             self._challenges = {c: v for c, v in self._challenges.items() if v[0] > now}
-            if len(self._challenges) > 200:  # (a flood of sign-in pages: forget the oldest)
-                self._challenges = dict(sorted(self._challenges.items(), key=lambda kv: kv[1][0])[-100:])
+            same = sorted((c for c, v in self._challenges.items() if v[1] == kind), key=lambda c: self._challenges[c][0])
+            if len(same) > 200:  # (a flood of sign-in pages: forget the oldest of them, not a passkey being added)
+                for c in same[:-100]:
+                    del self._challenges[c]
             self._challenges[challenge] = (now + CHALLENGE_SECONDS, kind, rp_id)
         return challenge
 
@@ -263,8 +266,9 @@ class Passkeys:
             if any(c.get("id") == cred_id and _owner(c) != owner for c in items):
                 raise PasskeyError("that passkey is someone else's")
             items = [c for c in items if c.get("id") != cred_id]
-            if len(items) >= MAX_PASSKEYS:
-                raise PasskeyError(f"there are already {MAX_PASSKEYS} passkeys; remove one first")
+            limit = MAX_PASSKEYS if owner == "owner" else PERSON_PASSKEYS
+            if sum(_owner(c) == owner for c in items) >= limit:
+                raise PasskeyError(f"there are already {limit} passkeys; remove one first")
             items.append(item)
             self._write(items)
         return {k: item[k] for k in FIELDS}

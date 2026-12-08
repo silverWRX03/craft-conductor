@@ -30,7 +30,8 @@ from . import __version__, private, webpush
 log = logging.getLogger(__name__)
 
 FILE = "push.json"
-MAX_SUBSCRIPTIONS = 20
+MAX_SUBSCRIPTIONS = 20         # the owner's devices
+PERSON_SUBSCRIPTIONS = 5       # each invited person's (their own: they can't fill the owner's)
 SUBJECT = "https://github.com/silverWRX03/craft-conductor"
 TTL = 24 * 3600          # a phone that's off gets it when it's back on, within a day
 PUSH_HOSTS = re.compile(
@@ -184,8 +185,9 @@ class Push:
             data = self._load()
             self._key(data)
             subs = [s for s in data.get("subscriptions", []) if s["endpoint"] != endpoint]
-            if len(subs) >= MAX_SUBSCRIPTIONS:
-                raise PushError(f"up to {MAX_SUBSCRIPTIONS} devices can get notifications; turn one off first")
+            limit = MAX_SUBSCRIPTIONS if who == "owner" else PERSON_SUBSCRIPTIONS
+            if sum((s.get("who") or "owner") == who for s in subs) >= limit:
+                raise PushError(f"up to {limit} devices can get notifications; turn one off first")
             before = next((s for s in data.get("subscriptions", []) if s["endpoint"] == endpoint), None)
             sub = {"id": secrets.token_hex(6), "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "name": name,
                    "created": time.time(), "service": urlparse(endpoint).hostname,
