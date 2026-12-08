@@ -455,7 +455,7 @@ def _v6(m: re.Match) -> str:
 
 def _path_pattern(path: str) -> str:
     r"""A folder as it may be written in a line: either slash between its parts (Java often writes
-    C:/Users/..., #444), and not the start of a longer name (C:\Users\kyle isn't C:\Users\kyle2)."""
+    C:/Users/...), and not the start of a longer name (C:\Users\kyle isn't C:\Users\kyle2)."""
     parts = [x for x in re.split(r"[\\/]+", path) if x]
     lead = r"[\\/]" if path[:1] in ("\\", "/") else ""
     return lead + r"[\\/]+".join(map(re.escape, parts)) + r"(?![\w.-])"
