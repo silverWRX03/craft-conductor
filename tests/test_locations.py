@@ -369,6 +369,35 @@ def test_single_server_mode_keeps_its_own_folder(running):
     assert c.post("/api/hub/locations", {"backups": str(cfg.root.parent / "elsewhere"), "go": True})[0] == 400
 
 
+def test_moving_the_exports_leaves_your_own_files(hub_env, tmp_path):
+    """The exports folder was one of the person's own: changing it moved any folder in it that
+    held an export, their files next to it too (#443). Only exports move; a folder holding
+    nothing but exports moves whole."""
+    hub, c = hub_env
+    login(c)
+    docs, new = tmp_path / "Documents", tmp_path / "New exports"
+    places = hub.locations()
+    hub._save_locations({**places, "exports": docs})
+    (docs / "alpha").mkdir(parents=True)
+    (docs / "alpha" / "alpha 2026-12-08 1200.craft-conductor.zip").write_bytes(b"a")
+    (docs / "Trip").mkdir()
+    (docs / "Trip" / "beta 2026-12-08 1201.craft-conductor.zip").write_bytes(b"b")
+    (docs / "Trip" / "notes.txt").write_text("mine", encoding="utf-8")
+    (docs / "Taxes").mkdir()
+    (docs / "Taxes" / "2025.pdf").write_bytes(b"t")
+    status, r, _ = c.post("/api/hub/locations", {"exports": str(new), "go": True})
+    assert status == 200, r
+    r = moved(c)
+    assert r["move"]["ok"], r["move"]
+    assert (new / "alpha" / "alpha 2026-12-08 1200.craft-conductor.zip").read_bytes() == b"a"
+    assert not (docs / "alpha").exists()  # (nothing but exports: the folder went whole)
+    assert (new / "Trip" / "beta 2026-12-08 1201.craft-conductor.zip").read_bytes() == b"b"
+    assert not (docs / "Trip" / "beta 2026-12-08 1201.craft-conductor.zip").exists()
+    assert (docs / "Trip" / "notes.txt").read_text(encoding="utf-8") == "mine"  # (theirs stays)
+    assert not (new / "Trip" / "notes.txt").exists()
+    assert (docs / "Taxes" / "2025.pdf").exists() and not (new / "Taxes").exists()
+
+
 def test_docker_keeps_everything_in_its_volume(hub_env, monkeypatch, tmp_path):
     hub, c = hub_env
     login(c)

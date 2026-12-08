@@ -10225,5 +10225,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1177,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Exports folder set to Documents, with a folder of your own in it holding a notes file and an export: Settings → Where files are kept → change the exports folder to a new one. The export is in a folder of the same name in the new place, and the notes file is still in Documents. (#443)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

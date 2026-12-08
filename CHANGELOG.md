@@ -23,6 +23,7 @@ its fix will say which version it's in.
 - Deleting a server could go ahead while Craft Conductor was still busy in its folder; it says to try again in a minute now (#439).
 - Saving a server's Settings could lose a change saved at the same moment from another page; they're saved together, in one go, now (#440).
 - Now and then, reading a running server's latest console lines failed with "deque mutated during iteration" (#441).
+- With the exports folder in a folder of your own, changing where exports are kept moved any folder in it that held an export, with your own files in it; only the exports move now (#443).
 
 ## 0.31.2 (2026-12-07)
 
