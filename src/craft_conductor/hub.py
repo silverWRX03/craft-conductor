@@ -1662,6 +1662,10 @@ class Hub:
             t = self._threads.pop(sid, None)
             if t:
                 t.join(timeout=30)
+                if t.is_alive():  # (still busy: its folder is never deleted from under it)
+                    self._threads[sid] = t
+                    d.stop_requested.clear()  # (it carries on as before)
+                    raise RuntimeError("it's still finishing something: try again in a minute")
             self.daemons.pop(sid, None)
             # It no longer counts as using its Java; deleted, a shared Java only it used goes too.
             others = {dd.m.lock.java_major for dd in self.daemons.values()}
