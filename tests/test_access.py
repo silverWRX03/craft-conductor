@@ -212,7 +212,7 @@ def test_the_console_hides_addresses_and_folders_from_others(hub_env):
 def test_a_servers_problem_and_jobs_hide_folders_and_addresses_from_others(hub_env):
     """The console hid folders and addresses from invited people, but the problem it quotes, the
     last job's message and the exports folder didn't; nor folders written C:/..., or a server's
-    folder outside the home folder (#444)."""
+    folder outside the home folder."""
     from pathlib import Path
     hub, c = hub_env
     owner_ready(hub, c)
