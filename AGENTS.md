@@ -43,8 +43,11 @@ through `tests/webui_sources.py`, never `app.js` alone.
   bold name the app doesn't have.
 - **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
   keyed by the English text. New or changed words need an entry in every language file there.
-  Nothing checks that for you: `tests/test_i18n.py` only fails on translations whose English
-  text is no longer on any page.
+  `tests/test_i18n.py` fails on text passed to `t()` that a language hasn't got, on a word one
+  language has and another hasn't (a word that's the same in a language still gets an entry), and
+  on translations whose English text is no longer on any page. Text written straight into `h()`
+  that isn't translated yet is listed in `tests/i18n_untranslated.json`: the list may only get
+  shorter, so new text needs its translations (take a line off when you translate it).
 - **Tests:** a fix comes with a test that fails without it. `pytest -q` must pass (it also
   syntax-checks the web page scripts). The tests that drive the page in a browser (`test_ui_*` and a
   few others) skip themselves unless `CRAFT_UI_NODE` and `CRAFT_UI_PLAYWRIGHT` are set: run them

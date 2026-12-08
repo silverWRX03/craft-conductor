@@ -10249,5 +10249,37 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1180,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Pick Español (then one more language, Deutsch or 中文) in Craft Conductor settings → Appearance. On the People page: Invite someone, its link window, Edit and Remove for a person, and the server roles; leave a server's Settings with a change not saved (the prompt and Stay here); the bell's Messages; Start a server given more memory than is free (the warning). All of it is in that language, none in English. (#447)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1181,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Press Delete server… on a server while it's busy (just after Check now on its Updates page, during a backup, or while it stops): it refuses, saying to wait or to try again in a minute, and none of the server is deleted (its world and mods are all there). Once it's quiet, Delete server… works. (#439)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1182,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Open the same stopped server's Settings in two browser tabs. Change the message of the day in one and the max players in the other, then press Save in both within a second or two. Reload: both changes are there. (#440)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1183,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Run a server whose console is busy (pre-generate the world with Chunky, or several players joining), with its console open on this PC and on a phone for 10 minutes. The console keeps up on both, and Craft Conductor's log (.craft-conductor/logs) has no \"deque mutated during iteration\". (#441)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

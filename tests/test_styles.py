@@ -7,7 +7,7 @@ from pathlib import Path
 from craft_conductor import joinui
 from craft_conductor.web import FONTS, SECURITY_HEADERS, STATIC, static_file
 from test_web import running, login  # noqa: F401  (the fixture)
-from webui_sources import panel_js
+from webui_sources import panel_js, webui_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 WEBUI = ROOT / "src" / "craft_conductor" / "webui"
@@ -66,6 +66,11 @@ def test_every_colour_the_shared_rules_use_is_there_in_classic():
     defined = set(re.findall(r"(--[\w-]+)\s*:", shared))
     missing = sorted(set(re.findall(r"var\((--[\w-]+)\s*\)", shared)) - defined)
     assert missing == [], f"used without a fallback, and not defined for Classic: {missing}"
+    # and the styles the pages set themselves (style="…" in a script, or in index.html): Classic too
+    pages = "".join(webui_sources().values())
+    defined |= set(re.findall(r"""setProperty\(\s*["'](--[\w-]+)""", pages)) | set(re.findall(r"""["'{;\s](--[\w-]+)\s*:""", pages))
+    missing = sorted(set(re.findall(r"var\((--[\w-]+)\s*\)", pages)) - defined)
+    assert missing == [], f"the pages use these without a fallback, and Classic doesn't define them: {missing}"
 
 
 def test_every_modern_rule_is_only_for_modern():
