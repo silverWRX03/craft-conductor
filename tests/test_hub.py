@@ -517,3 +517,24 @@ def test_a_server_still_finishing_something_isnt_deleted_from_under_it(hub_env):
         stuck.join()
         if real is not None:
             hub._threads["alpha"] = real
+
+
+def test_saving_settings_writes_the_file_once_whole(hub_env, monkeypatch):
+    """Settings were written one at a time, and put back by writing the old file over it: a change made
+    meanwhile (a schedule saved at the same moment) was lost, and a failure halfway could leave half."""
+    import tomllib
+    from craft_conductor import config as configmod
+    hub, c = hub_env
+    login(c)
+    path = hub.get("alpha").m.config.path
+    writes = []
+    real = configmod.write_text
+    monkeypatch.setattr(configmod, "write_text", lambda p, t: (writes.append(p), real(p, t))[1])
+    assert c.post("/api/servers/alpha/settings", {"restart_on_crash": False, "find_lag": True})[0] == 200
+    assert writes == [path]
+    saved = tomllib.loads(configmod.read_text(path))["server"]
+    assert saved["restart_on_crash"] is False and saved["find_lag"] is True
+
+    before, writes[:] = path.read_bytes(), []
+    status, body, _ = c.post("/api/servers/alpha/settings", {"restart_on_crash": True, "cpu_cores": "many"})
+    assert status == 400 and writes == [] and path.read_bytes() == before, body
