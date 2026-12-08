@@ -137,6 +137,14 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
   assert.equal(await r3.locator('.player-actions').isVisible(), false);
   assert.equal(await page.evaluate(() => document.activeElement.classList.contains('prow-open')), true);
 
+  // #412: a player's ping shows its word on screen (good, fair, poor), in a colour told apart from the text
+  await step('ping-on');
+  const steveRow = card.locator('.prow').filter({ hasText: 'Steve' }).first();
+  await page.waitForFunction(() => [...document.querySelectorAll('.players-card .prow')].some((r) => /17 ms\s*good/.test(r.querySelector('.ping').innerText)), null, { timeout: 20000 });
+  assert.match(await card.locator('.prow').filter({ hasText: 'Alex' }).first().locator('.ping').innerText(), /150 ms\s*fair/);
+  const [pingColour, nameColour] = await steveRow.evaluate((r) => [getComputedStyle(r.querySelector('.ping')).color, getComputedStyle(r).color]);
+  assert.notEqual(pingColour, nameColour, 'the ping has a colour of its own');
+
   // Whitelist
   await card.getByRole('button', { name: 'Whitelist', exact: true }).click();
   const wl = card.locator('#pc-whitelist');

@@ -75,6 +75,31 @@ const path = require('node:path');
   assert.equal(await bar.count(), 0);
   assert.equal((await (await page.request.get(base + '/api/hub/guide', { headers: H })).json()).active, false);
 
+  // The setup tabs (#397): each controls the panel the form is in, and pressing one leaves focus on it.
+  const focused = () => page.evaluate(() => document.activeElement && document.activeElement.textContent);
+  const custom = page.getByRole('tab', { name: 'Custom setup' });
+  assert.equal(await custom.getAttribute('aria-controls'), 'setup-panel');
+  await custom.click();
+  await page.waitForFunction(() => document.querySelector('#setup-tab-custom[aria-selected="true"]'));
+  assert.equal(await focused(), 'Custom setup');
+  assert.equal(await page.locator('#setup-panel[role=tabpanel]').getAttribute('aria-labelledby'), 'setup-tab-custom');
+  await page.getByRole('tab', { name: 'Quick start' }).focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#setup-tab-quick[aria-selected="true"]'));
+  assert.equal(await focused(), 'Quick start');
+  assert.equal(await page.getByRole('tabpanel', { name: 'Quick start' }).count(), 1);
+
+  // The Start colour (#392): Start and Create my server only; not Send, a dialog's answer, a selected tab or card.
+  const colours = await page.evaluate(() => {
+    const bg = (e) => getComputedStyle(e).backgroundColor;
+    const made = (cls) => { const b = document.createElement('button'); b.className = cls; document.body.append(b); const c = bg(b); b.remove(); return c; };
+    return { start: bg(document.getElementById('btn-start')), create: made('btn primary big cta'), send: made('btn cc-send-btn'),
+      answer: made('btn small primary'), tab: bg(document.querySelector('.setup-tab[aria-selected="true"]')),
+      card: (() => { const c = document.createElement('button'); c.className = 'choice selected'; document.getElementById('main').append(c); const v = bg(c); c.remove(); return v; })() };
+  });
+  assert.equal(colours.create, colours.start);
+  for (const other of ['send', 'answer', 'tab', 'card']) assert.notEqual(colours[other], colours.start, `${other} has the Start colour`);
+
   // The guided server made: the Friends page's hints, Got it on each.
   await post('/api/hub/guide', { action: 'start' });
   await post('/api/hub/guide', { action: 'made' });

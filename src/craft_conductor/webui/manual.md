@@ -480,8 +480,8 @@ A backup on the same disk is lost if the disk breaks. Keep a second copy somewhe
 
 With a cloud connected:
 
-- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`.
-- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), or **Not copied** with the reason and **Try again**.
+- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`, with its details (its settings and mod list), so one brought back restores the same way as the original.
+- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), **Not kept there** (its copy there was deleted to keep **Copies to keep there**), or **Not copied** with the reason and **Try again**.
 - **Copy now** copies an older backup.
 - The **In** your cloud card lists the server's backups there. **Cloud only** ones have **Download**: it puts the backup back in the list, so you can **Restore…** it.
 - If the cloud sign-in stops working, backups are still made on this computer, the bell tells you, and the copies wait until you sign in again.
@@ -702,7 +702,7 @@ After that, double-clicking the file works.
 
 - **Already have Craft Conductor?** On the invite page, press **Open in Craft Conductor** (Windows and Linux). On a Mac, press **Copy the invite** and open Craft Conductor.
 - **Opening Craft Conductor without a link** starts at **Servers you've joined**. Once a server is set up, **← Servers you've joined** goes back to the list.
-- **Two servers with the same name** (two friends who both kept "A Minecraft Server"): the page asks you to name the new one, and suggests "A Minecraft Server (2)". Your launchers, the multiplayer list and **Servers you've joined** show that name, and updates keep it.
+- **Two servers with the same name** (two friends who both kept "A Minecraft Server"): the page asks you to name the new one, and suggests "A Minecraft Server (2)". Your launchers, the multiplayer list, **Servers you've joined** and the page itself (its heading and what to pick in your launcher) show that name, and updates keep it.
 - **The server has a whitelist?** The setup page shows **Ask to be let in**: type your Minecraft name and press it. The owner lets you in with one click.
 - **Closed the page by mistake?** Craft Conductor keeps going. Open it again (or press **Open in Craft Conductor** on the invite page) and the page comes back. While it's setting Minecraft up, your browser asks before closing the tab.
 - **Another language?** The invite page and the joining page follow your browser's language. Pick another at the bottom of either page.

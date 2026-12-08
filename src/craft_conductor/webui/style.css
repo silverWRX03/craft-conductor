@@ -248,9 +248,11 @@ button.prow-open[aria-expanded="true"] { background: var(--selected-bg); }
 .pdot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok-fg); flex: none; }
 .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ping { flex: none; font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 3.4em; text-align: end; }
-.ping.good { color: var(--ok-fg); }
-.ping.fair { color: var(--warn-fg); }
-.ping.poor { color: var(--bad-fg); }
+/* (#412: a colour of its own for each, told apart from the text beside it; the word says it too) */
+.ping.good { color: var(--ping-good, var(--ok-fg)); }
+.ping.fair { color: var(--ping-fair, var(--warn-fg)); }
+.ping.poor { color: var(--ping-poor, var(--bad-fg)); }
+.ping .ping-word { font-size: 12px; margin-inline-start: 4px; }
 .ping.none { color: var(--muted); }
 .ping-switch { margin-top: 8px; }   /* (Show players' ping…, or Stop showing ping, under the card's ping note) */
 .ping-switch:not(:has(> :not(.hidden))) { display: none; }
@@ -1120,6 +1122,9 @@ img.server-icon.small { width: 32px; height: 32px; }
 .sched-end { gap: 16px; align-items: center; padding-top: 14px; border-top: 1px solid var(--border); }
 .sched-end select { width: auto; margin-inline-start: 6px; }
 .sched-end .check-row span { white-space: nowrap; }
+/* The note beside Start with Windows: on a narrow screen they take a line each, never one over the other (#399). */
+.sched-note > .grow { flex: 1 1 16em; min-width: min(100%, 16em); }
+.sched-note > .check-row { flex: 0 1 auto; min-width: 0; }
 .keep-choice > .grow, .sched-day-row > .grow { flex: 1; }
 .sched-days { display: none; }
 .sched-day-row { display: flex; gap: 14px; align-items: center; width: 100%; min-height: 48px; margin-top: 8px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--panel-2); color: var(--text); font: 15px var(--sans); text-align: left; cursor: pointer; }

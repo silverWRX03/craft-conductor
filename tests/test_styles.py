@@ -287,7 +287,7 @@ def test_the_phone_menu_fits_above_the_browsers_own_bars():
 
 def test_only_cta_buttons_keep_the_filled_accent():
     """Ordinary primary buttons (Save, Copy, Back up now…) use the standard button style;
-    only Start, Create my server and dialog confirmations carry .cta for the accent fill."""
+    only Start and Create my server carry .cta for the accent fill (not a dialog's answer either, #392)."""
     theme = (WEBUI / "craft-conductor-theme.css").read_text(encoding="utf-8")
     modern = (WEBUI / "craft-conductor-modern.css").read_text(encoding="utf-8")
     assert ".btn.primary:not(.cta)" in theme
@@ -295,7 +295,7 @@ def test_only_cta_buttons_keep_the_filled_accent():
     index = (WEBUI / "index.html").read_text(encoding="utf-8")
     assert 'id="btn-start" class="btn primary cta"' in index
     app = (WEBUI / "app.js").read_text(encoding="utf-8")
-    assert '"btn primary big cta"' in app and 'primary cta' in app
+    assert '"btn primary big cta"' in app and app.count('primary cta') == 0 and app.count(' cta"') == 1
 
 
 def test_edge_shows_only_our_eye_on_password_fields():
