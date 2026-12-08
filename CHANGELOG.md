@@ -7,6 +7,9 @@ its fix will say which version it's in.
 ## 0.31.2 (not released yet)
 
 **Fixed**
+- Removing a mod from a modpack on the setup page that another of the pack's mods needs wasn't flagged before **Create my server**, so the server then failed to start; the setup page checks the pack whenever some of its mods were taken out (#393).
+- Opening the **Setup** page of a failed modpack setup again brought back the pack's mods you had removed (#395), and showed a script error (#396).
+- A server from a Modrinth modpack failed to set up when one of the pack's mods had been deleted from Modrinth, after searching every other Minecraft version; it uses the file the pack lists for that mod now (or goes on without it, saying which), and a modpack never looks for another Minecraft version (#411).
 - **Uninstall Craft Conductor…** left the Fabric (or other mod loader) version it had put in the Minecraft Launcher for a single-player game or a friend's server; it goes with its games now, when nothing else uses it (#401).
 - **Uninstall Craft Conductor…** deleted the shared Java of a server it kept because that server was still running, so the server couldn't start again; the Java stays with it now, and the report says why (#403).
 - **Uninstall Craft Conductor…** left the firewall rules Windows made itself for Craft Conductor and its Java; it removes them too now (#407).

@@ -207,7 +207,7 @@ After each change to the mods, Craft Conductor downloads them and looks inside e
 - While it checks, **Create my server** waits ("Checking that the mods start together…").
 - When something wouldn't start, **Manage Mods** glows and the page goes to it. The mod's row is red and says what's wrong, for example "Iris 1.11.4 needs Sodium any 0.9.x version, but Sodium 0.8.9 is the one there."
 - Fix it with the version that works when there is one (**Use Iris 1.10.9**), **Change version** or **Remove**.
-- A modpack's own mods aren't checked (its maker did that). Mods you add on top are.
+- A modpack's own mods aren't checked (its maker did that), unless you took some of them out: then the whole pack is checked, so a mod that needs one you took out is flagged before **Create my server**. Mods you add on top are always checked.
 
 #### When a mod can't be used
 
@@ -233,6 +233,8 @@ If neither site has one, **Manage Mods** glows orange, and the mod's row says **
 - **Manage Mods** lists the pack's mods, marked with its name. **Remove** leaves one out, with **Undo** for a few seconds. **‹ Back to setup** (or **Escape**) goes back.
 - **Mods only players run** stay off the server and go in friends' download. A Modrinth pack says which ones they are. For a CurseForge pack, Craft Conductor compares it with the pack's official server pack, or asks Modrinth about each mod.
 - A mod with only beta or alpha builds gets the same kind of build the pack uses.
+- **A pack mod that's gone from Modrinth** (its maker deleted it): the server gets the file the pack lists for it. If that file can't be downloaded either, the server is set up without that mod, and the activity log names it. A pack is always set up on its own Minecraft version: if it can't be, setup says why and doesn't look for another version.
+- **A failed setup opened again** keeps the pack's mods you removed.
 
 #### World generation & map preview
 

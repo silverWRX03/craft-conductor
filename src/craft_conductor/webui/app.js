@@ -10584,6 +10584,12 @@ async function loadSetupModpack(pack, loaded = null) {
   pack.pack_count = r.count || pack.mods.length;
   pack.client_only = r.client_only || 0;
   pack.removed = pack.removed instanceof Set ? pack.removed : new Set(pack.removed || []);
+  // A failed setup opened again: the pack's mods removed by hand then (remembered by their mod key) stay removed (#395).
+  if (Array.isArray(pack.removedKeys)) {
+    const keys = new Set(pack.removedKeys);
+    for (const m of pack.mods) if (m.path && m.project_id && keys.has(`${m.source === "curseforge" ? "curseforge" : "modrinth"}:${m.project_id}`)) pack.removed.add(m.path);
+    delete pack.removedKeys;
+  }
   // A CurseForge pack's mods that its server pack leaves out are for players: they go in the
   // friends' download (and leave it again with the pack).
   pack.friendKeys = [];
@@ -11245,7 +11251,9 @@ views.setup = () => {
 
   // A choice redraws the form: keyboard focus stays where it was (the same field, or the server type that was
   // picked, as after a Quick start card), not back at the top of the page.
+  let earlyError;  // (a failed setup's message that came before the page's choices had loaded, #396)
   const renderForm = (error) => {
+    if (!opts) { earlyError = error; return; }  // (drawn once they're loaded)
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
     drawForm(error);
@@ -11918,7 +11926,8 @@ views.setup = () => {
         st.filesSent = true;
       }
       if (c.modpack) {
-        const pack = { ...c.modpack, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
+        const { removed: removedKeys, ...rest } = c.modpack;
+        const pack = { ...rest, removedKeys: removedKeys || [], version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
         setupChoosePack(pack);
         loadSetupModpack(pack);
       }
@@ -11933,7 +11942,7 @@ views.setup = () => {
     if (st.network_access === null) st.network_access = opts.network_access;
     if (opts.versions_error) toast(opts.versions_error, true);
     const s = status || (server ? await api("/api/status").catch(() => ({})) : {});
-    if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(); }
+    if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(earlyError); }
   })();
 
   $("#main").replaceChildren(main);

@@ -131,3 +131,55 @@ def test_a_pack_mod_on_another_file_is_checked(make_config, http, modrinth):
 
 def test_pack_files_without_a_pack(tmp_path):
     assert packupdate.pack_files(tmp_path, [], tmp_path / "mods") == (set(), False)
+
+
+def test_a_pack_with_mods_taken_out_is_checked_at_setup(hub_env, http, modrinth):
+    """#393: removing a pack mod that another pack mod needs wasn't flagged before Create my server: the
+    pack-alone shortcut also skipped the check when pack mods were removed."""
+    hub, c = hub_env
+    login(c)
+    cut = build(http, modrinth, "CUTMODAA", "CUTV0001", "Cut Mod", FINE)
+    a_pack(http, modrinth, cut)
+    result = finished(c, c.post("/api/hub/mods/filecheck", {**BODY, "modpack_exclude": [cut["path"]]})[1])
+    assert not result.get("pack_only")
+    assert [p["mod"] for p in result["problems"]] == ["Pack Mod"]
+
+
+# ------------------------------------------------------------------ a pack mod gone from Modrinth (#411)
+def gone_line(http, pid: str, vid: str, name: str, content: bytes | None) -> dict:
+    """A pack's line for a mod whose Modrinth project was deleted; its file is still there when content is given."""
+    url = f"https://cdn.modrinth.com/data/{pid}/versions/{vid}/{name}.jar"
+    if content is not None:
+        http.files[url] = content
+    return {"path": f"mods/{name}.jar", "downloads": [url], "hashes": {"sha1": hashlib.sha1(content or b"-").hexdigest()},
+            "env": {"server": "required", "client": "required"}}
+
+
+def test_a_pack_mod_gone_from_modrinth_comes_from_the_packs_file_or_is_left_out(make_config, http, modrinth):
+    fine = build(http, modrinth, "FINEMODA", "FINEV001", "Fine Mod", FINE)
+    kept = gone_line(http, "GONEMODA", "GONEV001", "gone-but-kept", fabric("gonekept", "1.0", {}, "Gone Kept"))
+    lost = gone_line(http, "LOSTMODA", "LOSTV001", "gone-and-lost", None)
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [fine, kept, lost], {})
+    cfg = make_config()
+    r = modpack.apply(cfg.root, "PACKV001", http)
+    assert r["unavailable"] == ["gone-and-lost.jar"]
+    cfg = configmod.load(cfg.root)
+    assert {m.id for m in cfg.mods if m.pack} == {"FINEMODA"}   # (nothing asked of Modrinth for the gone ones)
+    assert (cfg.server.dir / "mods" / "gone-but-kept.jar").is_file()
+    assert not (cfg.server.dir / "mods" / "gone-and-lost.jar").exists()
+    m = manager(cfg, http, ["1.21.1"])
+    result = update(m)
+    assert result.ok, result.message
+
+
+def test_a_pack_setup_that_fails_looks_for_no_other_minecraft(make_config, http):
+    from craft_conductor import setup as setupmod
+    from craft_conductor.daemon import Daemon
+    m = manager(make_config(), http, ["1.21.1"])
+    looked = []
+    m.planner = lambda: looked.append("other Minecraft versions") or (_ for _ in ()).throw(RuntimeError("no"))
+    d = Daemon(m, autostart=False)
+    d.last_check = {"blocked": [{"minecraft": "1.20.1", "blockers": [{"dependency": False, "explain": "o7DitHWP: gone."}]}]}
+    spec = setupmod.SetupSpec.from_dict({"loader": "forge", "minecraft": "1.20.1", "modpack_version": "PACKV001", "accept_eula": True})
+    assert d._setup_conflict(spec).endswith("Your Minecraft version has not been changed.")
+    assert looked == []

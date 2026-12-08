@@ -186,7 +186,7 @@ def test_a_failed_setup_opened_again_shows_what_it_was_made_with(pending_daemon)
     configmod.set_value(cfg.path, "modpack", "name", '"Some Pack 1.0"')
     d.m.reload_config()
     assert c.get("/api/setup")[1]["current"]["modpack"] == {"source": "curseforge", "project": "925200",
-                                                          "name": "Some Pack 1.0", "version_id": "curseforge:6105456"}
+                                                          "name": "Some Pack 1.0", "removed": [], "version_id": "curseforge:6105456"}
 
 
 def test_a_second_setup_while_one_runs_changes_nothing(pending_daemon):

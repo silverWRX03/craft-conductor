@@ -238,8 +238,10 @@ def for_setup(hub, spec, progress=None) -> dict:
     from .manager import Manager
     if spec.loader not in modcheck.LOADERS:
         return {"ok": True, "problems": [], "unreadable": []}
-    if spec.modpack_version and not (spec.mods or spec.optional_mods) and _packs_own_players_mods(hub, spec):
-        # A modpack alone: its maker checked its mods (nothing is downloaded to check them again).
+    if (spec.modpack_version and not (spec.mods or spec.optional_mods) and not spec.modpack_exclude
+            and _packs_own_players_mods(hub, spec)):
+        # A modpack alone: its maker checked its mods (nothing is downloaded to check them again). Not with
+        # some of its mods taken out: another of its mods may need one of them (#393).
         return {"ok": True, "problems": [], "unreadable": [], "pack_only": True}
     pack_specs, pack_jars, pack_client, pack_pins = _pack_part(hub, spec)
     hub.state_dir.mkdir(parents=True, exist_ok=True)
