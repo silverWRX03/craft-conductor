@@ -471,6 +471,7 @@ def run(d, version: str) -> str:
 def _update(d, change: Change) -> str:
     from . import backup
     m, p = d.m, change.p
+    stopped = False  # (stopped to put its files back after a failed update: started again after)
     change.settings()
     try:
         decision, changes = m.check(p.minecraft, retry_failed=True)
@@ -485,12 +486,24 @@ def _update(d, change: Change) -> str:
                                + ", ".join(x.name for x in missing[:5]) + ". Download them (Mods page), then update the pack again.")
         if changes is None or changes.empty:  # (only its own files changed: backed up first all the same)
             cfg = m.config
-            archive = backup.create(m.server_dir, cfg.backups.dir, f"before-pack-{p.new.version}", cfg.backups.exclude)
+            proc = d.proc if d.proc and d.proc.running else None
+            try:  # (a running server's world: saving paused while it's copied, as for any backup)
+                if proc:
+                    proc.pause_saving()
+                archive = backup.create(m.server_dir, cfg.backups.dir, f"before-pack-{p.new.version}", cfg.backups.exclude)
+            finally:
+                if proc:
+                    proc.resume_saving()
             from . import snapshots
             snapshots.record(archive, m)  # (so Roll back to this puts the pack's version back too, #358)
             try:
                 change.write()
             except Exception:
+                # Never swapped in under a running server (its world would go on being written to the old
+                # folder, and be lost): stopped first, as Stop does, then put back as it was.
+                if d.proc and d.proc.running:
+                    d.stop_server()
+                    stopped = True
                 backup.restore(archive, m.server_dir)
                 raise
             running = bool(d.proc and d.proc.running)
@@ -505,6 +518,11 @@ def _update(d, change: Change) -> str:
             message = f"Updated the pack to {p.new.name}"
     except Exception:
         change.undo()
+        if stopped:
+            try:
+                d.start_server()
+            except Exception as e:
+                log.warning("couldn't start the server again after the failed pack update: %s", e)
         raise
     change.done()
     try:

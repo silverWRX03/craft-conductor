@@ -285,3 +285,44 @@ def test_rolling_back_to_before_a_pack_update_puts_the_packs_version_back(make_c
     assert "before-pack-PACKR003" in files_only.name and snapshots.load(files_only) is not None
     snapshots.roll_back(files_only, m)
     assert m.config.modpack.version == "PACKR001" and (m.server_dir / "config" / "a.txt").read_text() == "one"
+
+
+def test_a_pack_update_backs_up_a_running_server_safely_and_stops_it_to_put_files_back(make_config, http, modrinth, monkeypatch):
+    """An update that changes only the pack's own files, on a running server: its backup was made with the
+    world still being saved, and when putting the files in failed, the folder was swapped back under the
+    running server (whose world then went on being written to the old folder)."""
+    a1 = build(http, modrinth, "AMODAAAA", "AV000001", "A Mod")
+    publish(http, "PACKS001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [a1], {"overrides/config/a.txt": "one"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKS001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    publish(http, "PACKS002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [a1], {"overrides/config/a.txt": "two"})
+
+    said = []
+
+    class Proc:
+        running = True
+        def pause_saving(self): said.append("save-off")
+        def resume_saving(self): said.append("save-on")
+
+    d = SimpleNamespace(m=m, proc=Proc(), want_running=True, last_check=None)
+
+    def stop_server():
+        said.append("stopped")
+        d.proc.running = False
+    d.stop_server = stop_server
+    d.start_server = lambda: said.append("started")
+
+    from craft_conductor import backup
+    real_create, real_restore = backup.create, backup.restore
+    monkeypatch.setattr(backup, "create", lambda *a, **k: (said.append("backup"), real_create(*a, **k))[1])
+    monkeypatch.setattr(backup, "restore", lambda *a, **k: (said.append("restore"), real_restore(*a, **k))[1])
+
+    def broken(self):
+        raise OSError("disk full")
+    monkeypatch.setattr(packupdate.Change, "write", broken)
+    with pytest.raises(OSError):
+        packupdate.run(d, "PACKS002")
+    assert said == ["save-off", "backup", "save-on", "stopped", "restore", "started"]
+    assert m.config.modpack.version == "PACKS001"

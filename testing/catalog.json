@@ -10217,5 +10217,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1176,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Running modded server from a modpack: update the pack (Mods → Modpack) to a version that changes only its config files. Players stay on; the server log shows saving paused and back on for the backup. (#438)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

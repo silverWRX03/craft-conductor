@@ -19,6 +19,7 @@ its fix will say which version it's in.
 - `craft-conductor web-password` stopped with an error when the password is set in craft-conductor.toml; it says so now (#434).
 - In craft-conductor.toml, a word where true or false goes (`cloud = "yes"`) stopped Craft Conductor with "KeyError", and `true` where a number goes was taken as 1; both say what the setting must be now (#435).
 - When an update of Craft Conductor failed and putting the previous version back failed too, the copy of the previous version the message pointed to had been deleted; it's kept now (#436).
+- Updating a modpack while the server ran, to a version that changes only the pack's own files: its backup was made with the world still being saved, and if putting the files in failed, the world could lose play since the update. Saving pauses for the backup now, and the server is stopped to put things back, then started again (#438).
 
 ## 0.31.2 (2026-12-07)
 
