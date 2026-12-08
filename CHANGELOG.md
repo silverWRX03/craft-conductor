@@ -16,6 +16,9 @@ its fix will say which version it's in.
 - In the Classic style, the **Schedule** page's timeline had no lines or hour marks, and its backup marks didn't show (#431).
 - On the **Backups** page, the keyboard focus (on **Check** or **Restore…**, say) went back to the top of the page every two seconds; the list changes only when your backups do now (#432).
 - Inviting someone, pairing a phone, adding a passkey or turning notifications on at a moment when another program (an antivirus, say) held Craft Conductor's file of them could remove everyone else's; it gives an error to try again now, and nothing is lost (#433).
+- `craft-conductor web-password` stopped with an error when the password is set in craft-conductor.toml; it says so now (#434).
+- In craft-conductor.toml, a word where true or false goes (`cloud = "yes"`) stopped Craft Conductor with "KeyError", and `true` where a number goes was taken as 1; both say what the setting must be now (#435).
+- When an update of Craft Conductor failed and putting the previous version back failed too, the copy of the previous version the message pointed to had been deleted; it's kept now (#436).
 
 ## 0.31.2 (2026-12-07)
 

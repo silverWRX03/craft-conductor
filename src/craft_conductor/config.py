@@ -390,7 +390,7 @@ _KINDS = {
     ("backups", "cloud"): (bool,), ("backups", "cloud_keep"): (int,),
     ("downloads", "manual_dir"): (str,), ("web", "port"): (int,),
 }
-_KIND_WORDS = {str: "text in quotes", int: "a whole number", list: "a list in [ ]"}
+_KIND_WORDS = {str: "text in quotes", int: "a whole number", list: "a list in [ ]", bool: "true or false"}
 
 
 def _check_kinds(data: dict) -> None:
@@ -399,7 +399,8 @@ def _check_kinds(data: dict) -> None:
             raise ConfigError(f"[{table}] must be a section (a line [{table}] with settings under it)")
     for (table, key), kinds in _KINDS.items():
         value = data.get(table, {}).get(key)
-        if value is not None and not isinstance(value, kinds):
+        # (true and false are whole numbers to Python: never a port, a count or a timeout here)
+        if value is not None and (not isinstance(value, kinds) or (isinstance(value, bool) and bool not in kinds)):
             raise ConfigError(f"[{table}] {key} must be " + " or ".join(_KIND_WORDS[k] for k in kinds)
                               + f" (got {value!r})")
 
