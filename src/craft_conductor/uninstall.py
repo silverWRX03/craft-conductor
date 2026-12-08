@@ -51,6 +51,7 @@ import base64
 import json
 import os
 import platform
+import re
 import stat
 import subprocess
 import sys
@@ -103,6 +104,9 @@ class Runner(Protocol):
 
     * ``firewall_rules() -> list[str] | None``: the names of Craft Conductor's own Windows Firewall
       rules (None: they couldn't be read; without it, as None);
+    * ``program_rules(programs) -> list[str] | None``: the names of the other Windows Firewall rules for
+      exactly these program files, which Windows made itself (None: they couldn't be read; without it,
+      as none);
     * ``registry_has(key) -> bool``: an ``HKCU\\...`` key is there (without it: taken as there);
     * ``router_remove(ports) -> [(port, protocol, why)]``: take these port mappings back on the router
       (UPnP), returning the ones it refused; raises when no router answers (without it: the ports are
@@ -113,6 +117,8 @@ class Runner(Protocol):
       can't be told; without it, or None, it's taken as open, and its games are listed instead);
     * ``write_text(path, text)``: replace a launcher's file whole (a temporary file, then a swap), to
       take Craft Conductor's installations out of it (without it: listed for the person);
+    * ``tailscale_serving(exe) -> bool | None``: Tailscale Serve has something on HTTPS port 443 (None:
+      can't be told; without it, taken as on);
     * ``own_unit() -> str | None``: the systemd unit this process runs in ("craft_conductor.service"
       when the control panel runs as its background service; without it, None): that unit is
       disabled without being stopped, so the uninstall isn't stopped half-way (R15);
@@ -683,9 +689,12 @@ def _state_part(inv: Inventory) -> Part:
         what += ", " + ", ".join(extras)
     if inv.choices.keep_lockbox_key:
         what += " (not the backup lock key)"
+    java = state / "java"
     return Part(key="state", label="Settings and state", present=present,
                 action=f"deleted: {what}" if present else "nothing here",
-                paths=_carve([state], inv.keep, inv.user_home) if present else [], known=[state], user_home=inv.user_home)
+                paths=_carve([state], inv.keep, inv.user_home) if present else [], known=[state], user_home=inv.user_home,
+                # (#403: a server still running may be running on the shared Java: it stays with that server)
+                per_server={root: [java] for root in inv.servers.values()} if _plain_dir(java) else {})
 
 
 def _java_part(inv: Inventory) -> Part:
@@ -794,6 +803,8 @@ def _tailscale_part(inv: Inventory) -> Part:
     exe = tailscale.exe() if isinstance(saved, dict) else None
     if not exe:
         return _absent("tunnels", label, inv)  # (never set up, or Tailscale isn't installed any more)
+    if _ask(inv, "tailscale_serving", exe) is False:  # (#415: switched off already, e.g. `tailscale serve reset`)
+        return _absent("tunnels", label, inv)
     funnel = bool(saved.get("funnel"))
     *first, last = tailscale.unserve_commands(funnel)
     by_hand = "; ".join("tailscale " + " ".join(args) for args in (*first, last))
@@ -803,6 +814,8 @@ def _tailscale_part(inv: Inventory) -> Part:
         for args in first:
             runner.run([exe, *args])
         code = runner.run([exe, *last])
+        if code != 0 and _ask(dataclasses.replace(inv, runner=runner), "tailscale_serving", exe) is False:
+            return Outcome(removed=[f"{label}: it was already switched off"])  # (nothing to do)
         if code != 0:
             return Outcome(failed=[f"{label}: Tailscale didn't switch it off (error {code})"],
                            manual=[f"Switch off Tailscale Serve: {by_hand}"])
@@ -888,31 +901,67 @@ FIREWALL_BY_HAND = ("run `craft-conductor firewall remove` while Craft Conductor
                     "PowerShell as administrator: Remove-NetFirewallRule -Group 'Craft Conductor'")
 
 
+def _our_programs(inv: Inventory) -> list[str]:
+    """The program files the uninstall deletes that Windows may have made firewall rules for (#407): the
+    program itself (a Windows download) and the Java programs Craft Conductor downloaded."""
+    out = [str(Path(_executable()))] if _frozen() else []
+    stores = [inv.state_dir / "java"]
+    try:
+        from . import private
+        if me := private.account_sid():
+            stores.append(Path(_env(inv.env, "ProgramData") or PROGRAM_DATA) / f"craft-conductor-java-{me}")
+    except Exception:  # (this account can't be told: only the home's own Java)
+        pass
+    for store in stores:
+        if not _plain_dir(store):
+            continue
+        for top, dirs, files in os.walk(store):
+            dirs[:] = [d for d in dirs if not os.path.islink(os.path.join(top, d))]
+            out += [os.path.join(top, f) for f in files if f.lower() in ("java.exe", "javaw.exe")]
+    return out
+
+
 def _firewall_part(inv: Inventory) -> Part:
     from . import firewall
     label = "Windows Firewall rules"
     if _system() != "windows":
         return _absent("firewall", label, inv)
     rules = _ask(inv, "firewall_rules")
-    if isinstance(rules, list) and not rules:
+    programs = _our_programs(inv)
+    # (#407: the rules Windows made itself for Craft Conductor's program and its Java; a runner that can't
+    # be asked: taken as none)
+    theirs = _ask(inv, "program_rules", programs, default=[]) if programs else []
+    if isinstance(rules, list) and not rules and isinstance(theirs, list) and not theirs:
         return _absent("firewall", label, inv)
     names = [str(r) for r in rules] if isinstance(rules, list) else None
-    script = firewall.remove_script(names) if names else firewall.remove_group_script()
+    gone_with = programs if theirs is None or theirs else []
+    script = (firewall.remove_script(names, gone_with) if names is not None
+              else firewall.remove_group_script(gone_with))
     argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
-    what = ", ".join(names) if names else 'Craft Conductor\'s rules (the group "Craft Conductor"), if there are any'
+    what = ", ".join(names) if names else "" if names == [] else \
+        'Craft Conductor\'s rules (the group "Craft Conductor"), if there are any'
+    if theirs:
+        what += ("; and " if what else "") + ("the rules Windows made for Craft Conductor's program and its Java: "
+                                             + ", ".join(dict.fromkeys(str(t) for t in theirs)))
+    elif theirs is None:
+        what += "; and any rules Windows made for Craft Conductor's program and its Java"
+
+    by_hand = FIREWALL_BY_HAND + (
+        "; and in Windows Security, Firewall & network protection, Advanced settings, Inbound Rules, delete the "
+        "rules for java.exe and craft-conductor (Windows made them; they point at deleted programs)" if gone_with else "")
 
     def remove(runner: Runner) -> Outcome:
         try:
             code = runner.run(argv, elevated=True)
         except Exception as e:
-            return Outcome(failed=[f"{label}: {e}"], manual=[f"{label}: {FIREWALL_BY_HAND}"])
+            return Outcome(failed=[f"{label}: {e}"], manual=[f"{label}: {by_hand}"])
         if code == DECLINED:
             return Outcome(manual=[f"{label}: still there (Windows' administrator prompt was answered No): "
-                                   f"{FIREWALL_BY_HAND}"])
+                                   f"{by_hand}"])
         if code != 0:
             return Outcome(failed=[f"{label}: Windows couldn't remove them (error {code})"],
-                           manual=[f"{label}: {FIREWALL_BY_HAND}"])
+                           manual=[f"{label}: {by_hand}"])
         return Outcome(removed=[f"{label}: removed {what}"])
     return Part(key="firewall", label=label, present=True,
                 action=f"removed, with one Windows administrator prompt: {what}", user_home=inv.user_home, remove=remove)
@@ -1081,7 +1130,7 @@ def _invite_part(inv: Inventory) -> Part:
 # listed for the person, never guessed.
 GAME_PREFIX = "craft-conductor-"
 OLD_PREFIX = "mcsm-"  # (Craft Conductor's name before 2026-10-01: those setups aren't recorded the same way)
-GAME_NOTES = ("servers.json", "invites.json", "join-running.json", "extras", ".craft-conductor")
+GAME_NOTES = ("servers.json", "invites.json", "loaders.json", "join-running.json", "extras", ".craft-conductor")
 PROFILE_BACKUP = ".craft-conductor-backup"  # (join.write_profiles' copy of the launcher's file)
 LAUNCHER_PROCESSES = {  # (a launcher's program, as the process list names it, lower case; a wrong yes only lists)
     # (minecraft.exe: the Microsoft Store edition may run under that name; Bedrock's is Minecraft.Windows.exe)
@@ -1247,6 +1296,7 @@ def _minecraft_games(mc: Path) -> _Games:
                 found.listed.append(f"{e} is also used by the installation {_names(users)}, so it stays")
             continue
         found.paths.append(e)
+    _minecraft_loaders(found, mc, versions, staying_versions, unreadable)
     found.paths += found.backups
     if os.path.lexists(mc / "mcsm"):
         old.append(str(mc / "mcsm"))
@@ -1257,6 +1307,52 @@ def _minecraft_games(mc: Path) -> _Games:
     found.known = [ours, versions, *found.backups]
     _not_through_links(found)
     return found
+
+
+LOADER_VERSION = re.compile(r"(fabric-loader|quilt-loader)-.+|neoforge-.+|.+-forge-.+")  # (how loaders name theirs)
+
+
+def _inherits(folder: Path) -> str | None:
+    """The version a launcher version is built on (its json's ``inheritsFrom``)."""
+    try:
+        data = json.loads((folder / f"{folder.name}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    base = data.get("inheritsFrom") if isinstance(data, dict) else None
+    return base if isinstance(base, str) else None
+
+
+def _minecraft_loaders(found: _Games, mc: Path, versions: Path, staying_versions: dict[str, list[str]],
+                       unreadable: bool) -> None:
+    """The mod loader versions under Craft Conductor's games (#401): one it put in the launcher itself
+    (join.loaders_installed) goes with them when no installation or other version that stays uses it;
+    one it has no record of putting there is listed for the person (it may have been there before)."""
+    from .join import loaders_installed
+    recorded = set(loaders_installed(mc))
+    going = [p for p in found.paths if _same(p.parent, versions)]
+    bases = {p.name: _inherits(p) for p in going}
+    others: dict[str, list[str]] = {}  # loader version -> the versions that stay built on it
+    for e in _entries(versions):
+        if not any(_same(e, g) for g in going) and (base := _inherits(e)):
+            others.setdefault(base, []).append(e.name)
+    for vid in sorted({b for b in bases.values() if b} | recorded):
+        folder = versions / vid
+        if vid.startswith(GAME_PREFIX) or not _plain_dir(folder) or folder.name != vid:
+            continue
+        users = [*staying_versions.get(vid, []), *(f"versions/{n}" for n in others.get(vid, []))]
+        if vid not in recorded:
+            if LOADER_VERSION.fullmatch(vid) and vid in bases.values() and not users:
+                found.listed.append(f"{folder} is the mod loader Craft Conductor's games used. It has no record of putting it "
+                                    "there (it may have been there before), so it stays; delete it if nothing else uses it")
+            continue
+        if users or unreadable:
+            found.listed.append(f"{folder} (the mod loader Craft Conductor put there) is also used by "
+                                f"{_names(users) or 'installations it could not read'}, so it stays")
+            continue
+        found.paths.append(folder)
+        for key, base in bases.items():  # (it stays while a game built on it stays in the launcher)
+            if base == vid and key in found.held:
+                found.held[key].append(folder)
 
 
 def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) -> tuple[list[str], list[str], list[str], list[str]]:
@@ -1590,7 +1686,15 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
     return out
 
 
-Progress = Callable[[str, str, str], None]  # (part key, label, "working" | "done" | "failed" | "kept")
+Progress = Callable[[str, str, str], None]  # (part key, label, "working" | "done" | "failed" | "left" | "kept")
+
+
+def _status(out: Outcome) -> str:
+    """How a part ended, for the progress list: "failed" (something went wrong), "left" (nothing was
+    done and it's left for the person, such as an administrator prompt answered No: #408), "done"."""
+    if out.failed:
+        return "failed"
+    return "left" if out.manual and not out.removed else "done"
 
 
 StopServers = Callable[[], "Iterable[Path | str] | None"]
@@ -1657,7 +1761,7 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
         report.removed += out.removed
         report.failed += out.failed
         report.manual += out.manual + ([part.manual] if part.manual else [])
-        tell(part.key, part.label, "failed" if out.failed else "done")
+        tell(part.key, part.label, _status(Outcome(out.removed, out.failed, out.manual + ([part.manual] if part.manual else []))))
     return report
 
 
@@ -1854,6 +1958,15 @@ class SystemRunner:
         delete(sub.strip("\\"))
 
     # (the optional questions and jobs a Runner may have: see Runner)
+    def program_rules(self, programs: list[str]) -> list[str] | None:
+        """The names of the Windows Firewall rules outside Craft Conductor's group for exactly these programs
+        (Windows makes them itself: #407); None when they couldn't be read."""
+        from . import firewall
+        if not firewall.available():
+            return []
+        state = firewall.read()  # (firewall_rules read them just before: one PowerShell read for both)
+        return None if state is None else firewall.program_rules(state, programs)
+
     def firewall_rules(self) -> list[str] | None:
         """The names of Craft Conductor's own Windows Firewall rules (one PowerShell read, no
         administrator rights); None when they couldn't be read."""
@@ -1862,6 +1975,17 @@ class SystemRunner:
             return []
         state = firewall.read(fresh=True)
         return None if state is None else [r["name"] for r in firewall.own_rules(state)]
+
+    def tailscale_serving(self, exe: str) -> bool | None:
+        """Tailscale Serve has something on HTTPS port 443 (None: Tailscale couldn't say)."""
+        from . import tailscale
+        from .desktop import NO_WINDOW
+        try:
+            r = subprocess.run([exe, "serve", "status", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
+                               text=True, timeout=15, **NO_WINDOW)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return tailscale.serves_https(r.stdout) if r.returncode == 0 else None
 
     def registry_has(self, key: str) -> bool:
         """An ``HKCU\\...`` key of this account's is there."""

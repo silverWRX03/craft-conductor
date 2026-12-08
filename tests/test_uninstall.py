@@ -285,7 +285,7 @@ def test_a_failure_stopping_the_servers_is_reported_and_the_rest_goes_on(world):
         raise RuntimeError("alpha didn't stop")
     report = uninstall.run(uninstall.plan(world["home"], Choices(), env=world["env"]), runner=runner, stop_servers=stop)
     assert any("alpha didn't stop" in line for line in report.failed)
-    assert world["state"] in runner.deleted()
+    assert world["state"] / "hub.json" in runner.deleted()
 
 
 def test_progress_is_told_about_each_part(world):
@@ -567,8 +567,24 @@ def test_a_server_that_didnt_stop_is_kept_with_its_backups(world):
     report = uninstall.run(parts, runner=runner, stop_servers=lambda: [world["alpha"]])
     assert not _held(runner, world["alpha"])  # (its folder and its own backups in it)
     assert world["home"] / "servers" not in runner.deleted()
-    assert world["beta"] in runner.deleted() and world["state"] in runner.deleted()
+    assert world["beta"] in runner.deleted() and world["state"] / "hub.json" in runner.deleted()
     assert any(str(world["alpha"]) in line and "running" in line for line in report.failed + report.kept)
+
+
+def test_a_server_that_didnt_stop_keeps_the_shared_java(world):
+    """#403: the settings go, but not the shared Java a server still running may be running on."""
+    runner = FakeRunner()
+    report = uninstall.run(uninstall.plan(world["home"], Choices(), env=world["env"]), runner=runner,
+                           stop_servers=lambda: [world["alpha"]])
+    assert not _held(runner, world["state"] / "java")
+    assert world["state"] / "hub.json" in runner.deleted() and world["state"] / "tools" in runner.deleted()
+    assert any("java" in line and "may still be running" in line for line in report.kept)
+
+
+def test_the_shared_java_goes_when_every_server_stopped(world):
+    runner = FakeRunner()
+    uninstall.run(uninstall.plan(world["home"], Choices(), env=world["env"]), runner=runner, stop_servers=lambda: [])
+    assert world["state"] in runner.deleted()
 
 
 def test_a_server_that_didnt_stop_keeps_its_backups_kept_elsewhere(world, tmp_path):
@@ -593,7 +609,7 @@ def test_when_stopping_the_servers_fails_outright_every_server_is_kept(world):
     parts = uninstall.plan(world["home"], Choices(servers=True, backups=True, exports=True), env=world["env"])
     report = uninstall.run(parts, runner=runner, stop_servers=stop)
     assert not _held(runner, world["home"] / "servers")
-    assert world["home"] / "exports" in runner.deleted() and world["state"] in runner.deleted()
+    assert world["home"] / "exports" in runner.deleted() and world["state"] / "hub.json" in runner.deleted()
     assert any("couldn't reach the servers" in line for line in report.failed)
 
 
@@ -723,8 +739,11 @@ class SystemFake(FakeRunner):
     """A fake runner that also answers what only the computer can tell (firewall rules, the registry,
     the router, a running cloudflared). ``codes``: exit code by program name (or "elevated")."""
 
-    def __init__(self, *, rules=None, registry=(), router=(), processes=(), codes=None, raise_on=None):
+    def __init__(self, *, rules=None, registry=(), router=(), processes=(), codes=None, raise_on=None, serving=None,
+                 windows_rules=()):
         super().__init__()
+        self.serving = serving  # (Tailscale Serve on? None: Tailscale can't say)
+        self.windows_rules = list(windows_rules) if windows_rules is not None else None
         self.rules, self.registry, self.processes = rules, set(registry), set(processes)
         self.router = router  # None: no router answers; else the ports the router refuses to remove
         self.codes = codes or {}
@@ -741,6 +760,10 @@ class SystemFake(FakeRunner):
         self.calls.append(("firewall_rules",))
         return self.rules
 
+    def program_rules(self, programs):
+        self.calls.append(("program_rules", list(programs)))
+        return self.windows_rules
+
     def registry_has(self, key):
         self.calls.append(("registry_has", key))
         return key in self.registry
@@ -750,6 +773,10 @@ class SystemFake(FakeRunner):
         if self.router is None:
             raise upnp.UpnpError("no router answered")
         return [(port, proto, "the router said no") for port, proto in ports if (port, proto) in self.router]
+
+    def tailscale_serving(self, exe):
+        self.calls.append(("tailscale_serving", exe))
+        return self.serving() if callable(self.serving) else self.serving
 
     def stop_process(self, pid, exe):
         self.calls.append(("stop_process", pid, exe))
@@ -862,10 +889,82 @@ def test_the_firewall_prompt_answered_no_lists_the_command(world, monkeypatch):
     assert any("craft-conductor firewall remove" in line for line in report.manual)
 
 
+def test_the_progress_doesnt_tick_firewall_rules_left_by_a_no(world, monkeypatch):
+    """#408: the administrator prompt answered No: the progress list shows it wasn't done, not a tick."""
+    runner = SystemFake(rules=[FIREWALL_RULE], codes={"elevated": uninstall.DECLINED})
+    seen = []
+    uninstall.run([_one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")], runner=runner,
+                  progress=lambda key, label, status: seen.append((key, status)))
+    assert seen == [("firewall", "working"), ("firewall", "left")]
+
+
 def test_the_firewall_removal_failing_is_reported_with_the_command(world, monkeypatch):
     runner = SystemFake(rules=[FIREWALL_RULE], codes={"elevated": 1})
     report = uninstall.run([_one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")], runner=runner)
     assert report.failed and any("craft-conductor firewall remove" in line for line in report.manual)
+
+
+JAVA_RULE = r"TCP Query User{0A1B2C3D-0000-4000-8000-000000000001}C:\...\java.exe"
+
+
+def _java_exe(world) -> Path:
+    java = world["state"] / "java" / "21" / "jdk-21.0.5+11-jre" / "bin" / "java.exe"
+    java.parent.mkdir(parents=True)
+    java.write_bytes(b"MZ")
+    return java
+
+
+def test_windows_own_rules_for_the_program_and_its_java_are_removed_too(world, monkeypatch):
+    """#407: Windows' "Query User" rules for Craft Conductor's program and its Java go with them."""
+    java = _java_exe(world)
+    monkeypatch.setattr(uninstall, "_frozen", lambda: True)
+    exe = world["user"] / "Downloads" / "craft-conductor-windows-x64.exe"
+    monkeypatch.setattr(uninstall, "_executable", lambda: str(exe))
+    runner = SystemFake(rules=[FIREWALL_RULE], windows_rules=[JAVA_RULE])
+    fw = _one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")
+    [asked] = [c[1] for c in runner.calls if c[0] == "program_rules"]
+    assert str(exe) in asked and str(java) in asked
+    assert JAVA_RULE in fw.action
+    report = uninstall.run([fw], runner=runner)
+    [argv] = runner.ran()
+    script = _script(argv)
+    assert f"Get-NetFirewallApplicationFilter -Program '{java}'" in script and f"-Program '{exe}'" in script
+    assert FIREWALL_RULE in script and report.removed and not report.failed
+
+
+def test_windows_own_rules_alone_make_a_firewall_part(world, monkeypatch):
+    java = _java_exe(world)
+    runner = SystemFake(rules=[], windows_rules=[JAVA_RULE])
+    fw = _one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")
+    assert fw.present
+    uninstall.run([fw], runner=runner)
+    script = _script(runner.ran()[0])
+    assert f"-Program '{java}'" in script and "-DisplayName" not in script
+
+
+def test_windows_rules_that_cant_be_read_are_removed_by_program(world, monkeypatch):
+    java = _java_exe(world)
+    runner = SystemFake(rules=[], windows_rules=None)
+    fw = _one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")
+    assert fw.present
+    uninstall.run([fw], runner=runner)
+    assert f"-Program '{java}'" in _script(runner.ran()[0])
+
+
+def test_no_rules_for_its_java_means_its_java_isnt_touched(world, monkeypatch):
+    _java_exe(world)
+    runner = SystemFake(rules=[FIREWALL_RULE], windows_rules=[])
+    uninstall.run([_one(_system_parts(world, runner, monkeypatch=monkeypatch), "firewall")], runner=runner)
+    assert "Get-NetFirewallApplicationFilter" not in _script(runner.ran()[0])
+
+
+def test_the_windows_rules_for_a_program_are_found_by_its_path():
+    from craft_conductor import firewall
+    state = {"rules": [
+        {"name": "TCP Query User{1}", "group": "", "program": r"C:\Users\Me\Java\BIN\java.exe"},
+        {"name": "Theirs", "group": "", "program": r"C:\Other\java.exe"},
+        {"name": "Craft Conductor: a (TCP 25565)", "group": "Craft Conductor", "program": "Any"}]}
+    assert firewall.program_rules(state, [r"c:\users\me\java\bin\java.exe"]) == ["TCP Query User{1}"]
 
 
 def test_no_firewall_rules_means_no_prompt(world, monkeypatch):
@@ -935,6 +1034,37 @@ def test_tailscale_failing_to_switch_off_says_what_to_run(world, monkeypatch):
     report = uninstall.run([_one(_system_parts(world, runner, monkeypatch=monkeypatch), "tunnels", "tailscale")],
                            runner=runner)
     assert report.failed and any("tailscale serve --https=443 off" in line for line in report.manual)
+
+
+def test_tailscale_serve_already_off_is_nothing_to_do(world, monkeypatch):
+    """#415: Serve switched off by hand (`tailscale serve reset`): nothing here, no failure."""
+    _hub_data(world, {"tunnels": {"tailscale": {"port": 20001, "name": "pc.example.ts.net", "funnel": False}}})
+    monkeypatch.setattr(tailscale, "exe", lambda: TS)
+    runner = SystemFake(serving=False, codes={"tailscale.exe": 1})
+    part = _one(_system_parts(world, runner, monkeypatch=monkeypatch), "tunnels", "tailscale")
+    assert not part.present and part.action == "nothing here"
+    report = uninstall.run([part], runner=runner)
+    assert runner.ran() == [] and not report.failed and not report.manual
+
+
+def test_tailscale_serve_gone_off_by_the_time_its_switched_off_isnt_a_failure(world, monkeypatch):
+    _hub_data(world, {"tunnels": {"tailscale": {"port": 20001, "name": "pc.example.ts.net", "funnel": False}}})
+    monkeypatch.setattr(tailscale, "exe", lambda: TS)
+    answers = iter([True, False])  # (on when planned; off when the switch-off failed)
+    runner = SystemFake(serving=lambda: next(answers), codes={"tailscale.exe": 1})
+    part = _one(_system_parts(world, runner, monkeypatch=monkeypatch), "tunnels", "tailscale")
+    assert part.present
+    report = uninstall.run([part], runner=runner)
+    assert not report.failed and not report.manual
+    assert any("already switched off" in line for line in report.removed)
+
+
+@pytest.mark.parametrize("stdout, expected", [
+    ("", False), ("{}", False), ('{"TCP": {}, "Web": {}}', False),
+    ('{"TCP": {"443": {"HTTPS": true}}, "Web": {"pc.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:20001"}}}}}', True),
+    ("not json", None), ("[]", None)])
+def test_tailscale_serve_status_is_read(stdout, expected):
+    assert tailscale.serves_https(stdout) is expected
 
 
 def test_a_running_cloudflare_tunnel_is_stopped(world, monkeypatch):
@@ -1415,6 +1545,53 @@ def test_an_unrecorded_or_older_install_is_listed_never_guessed(games):
     assert "Modrinth App" in manual and "Sky" in manual  # (the app made that profile itself: no record)
 
 
+def _loader_game(games, vid="fabric-loader-0.20.1-26.3", recorded=True) -> Path:
+    """Sky's version built on a loader version (``recorded``: one Craft Conductor put there)."""
+    loader = _version(games["versions"], vid)
+    (games["versions"] / "craft-conductor-sky" / "craft-conductor-sky.json").write_text(
+        json.dumps({"id": "craft-conductor-sky", "inheritsFrom": vid}), encoding="utf-8")
+    if recorded:
+        joinmod._record_loader(games["mc"], vid)
+    return loader
+
+
+def test_a_loader_version_craft_conductor_installed_goes_with_its_games(games):
+    """#401: the Fabric version it put in the launcher for a single-player game goes with it."""
+    loader = _loader_game(games)
+    runner = GameRunner(games["user"], running=())
+    report = uninstall.run(_games_parts(games, games=True), runner=runner)
+    assert loader in runner.deleted()
+    assert any(str(loader) in line for line in report.removed)
+    assert games["versions"] / "fabric-loader-0.16.9-1.21.1" not in runner.deleted()  # (not recorded: someone else's)
+
+
+def test_a_loader_version_something_else_uses_stays(games):
+    loader = _loader_game(games)
+    mine = _version(games["versions"], "my-own-on-it")
+    (mine / "my-own-on-it.json").write_text(json.dumps({"id": "my-own-on-it", "inheritsFrom": loader.name}),
+                                            encoding="utf-8")
+    runner = GameRunner(games["user"], running=())
+    report = uninstall.run(_games_parts(games, games=True), runner=runner)
+    assert loader not in runner.deleted()
+    assert any(str(loader) in line and "my-own-on-it" in line for line in report.manual)
+
+
+def test_a_loader_version_without_a_record_is_listed_not_deleted(games):
+    loader = _loader_game(games, recorded=False)
+    runner = GameRunner(games["user"], running=())
+    report = uninstall.run(_games_parts(games, games=True), runner=runner)
+    assert loader not in runner.deleted()
+    assert any(str(loader) in line and "no record" in line for line in report.manual)
+
+
+def test_a_loader_version_stays_while_its_game_stays_in_the_launcher(games, monkeypatch):
+    loader = _loader_game(games)
+    monkeypatch.setattr(uninstall, "_drop_profiles", lambda f, keys, runner: ([], list(keys), ["it's locked"], []))
+    runner = GameRunner(games["user"], running=())
+    uninstall.run(_games_parts(games, games=True), runner=runner)
+    assert loader not in runner.deleted()
+
+
 def test_the_microsoft_store_launchers_file_is_cleaned_too(games):
     store = games["mc"] / "launcher_profiles_microsoft_store.json"
     store.write_text(json.dumps({"profiles": {
@@ -1670,7 +1847,7 @@ def test_a_running_server_that_matches_no_server_keeps_every_server(world, tmp_p
     parts = uninstall.plan(world["home"], Choices(servers=True, backups=True, exports=True), env=world["env"])
     report = uninstall.run(parts, runner=runner, stop_servers=lambda: [tmp_path / "somewhere-else"])
     assert not _held(runner, world["home"] / "servers")  # (which server it is can't be told: all kept)
-    assert world["home"] / "exports" in runner.deleted() and world["state"] in runner.deleted()
+    assert world["home"] / "exports" in runner.deleted() and world["state"] / "hub.json" in runner.deleted()
     assert any(str(world["alpha"]) in line and "running" in line for line in report.kept)
     assert any(str(world["beta"]) in line and "running" in line for line in report.kept)
 

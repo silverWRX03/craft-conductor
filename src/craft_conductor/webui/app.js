@@ -10151,7 +10151,7 @@ views["craft-conductor"] = () => {
 // has closed. The request carries only the tick boxes: every path comes from Craft Conductor itself.
 const UNINSTALL_BOXES = [["servers", "Delete my servers and worlds"], ["backups", "Delete my backups"],
   ["exports", "Delete my exports"], ["games", "Delete the games it set up in launchers"], ["keep_lockbox_key", "Keep the backup lock key"]];
-const UNINSTALL_MARK = { working: "› ", done: "✓ ", failed: "⚠ ", kept: "– " };
+const UNINSTALL_MARK = { working: "› ", done: "✓ ", failed: "⚠ ", left: "✗ ", kept: "– " };
 const howMany = (n, one, many) => (n === 1 ? t(one) : t(many)).replace("{n}", n);
 
 function openUninstall() {

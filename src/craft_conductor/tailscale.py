@@ -118,6 +118,24 @@ def unserve_commands(funnel: bool = False) -> list[list[str]]:
     return ([["funnel", "--https=443", "off"]] if funnel else []) + [["serve", "--https=443", "off"]]
 
 
+def serves_https(stdout: str) -> bool | None:
+    """Whether ``tailscale serve status --json``'s answer has anything served on HTTPS port 443 (what
+    :func:`serve` sets up and :func:`unserve_commands` switches off); None when it can't be read.
+    Tailscale answers nothing, or an empty object, when Serve is off."""
+    text = (stdout or "").strip()
+    if not text:
+        return False
+    try:
+        config = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(config, dict):
+        return None
+    web = config.get("Web") if isinstance(config.get("Web"), dict) else {}
+    tcp = config.get("TCP") if isinstance(config.get("TCP"), dict) else {}
+    return any(str(k).endswith(":443") for k in web) or "443" in {str(k) for k in tcp}
+
+
 def unserve(funnel: bool = False) -> bool:
     *first, last = unserve_commands(funnel)
     for args in first:

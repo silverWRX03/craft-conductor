@@ -7,6 +7,11 @@ its fix will say which version it's in.
 ## 0.31.2 (not released yet)
 
 **Fixed**
+- **Uninstall Craft Conductor…** left the Fabric (or other mod loader) version it had put in the Minecraft Launcher for a single-player game or a friend's server; it goes with its games now, when nothing else uses it (#401).
+- **Uninstall Craft Conductor…** deleted the shared Java of a server it kept because that server was still running, so the server couldn't start again; the Java stays with it now, and the report says why (#403).
+- **Uninstall Craft Conductor…** left the firewall rules Windows made itself for Craft Conductor and its Java; it removes them too now (#407).
+- The uninstall's progress ticked **Windows Firewall rules** when Windows' administrator prompt was answered No; it shows they weren't removed now (#408).
+- **Uninstall Craft Conductor…** reported a failure for **Tailscale Serve** when Serve had already been switched off (#415).
 - Connecting Google Drive for cloud backups failed with "decode simple map: illegal base64 data"; it connects now (#398).
 - `craft-conductor restore` said *stop the server first* when the server was stopped but the control panel was open; it says to restore it in the control panel (or quit it first) now (#391).
 - In the Backups list, a backup whose copy in the cloud was deleted to keep **Copies to keep there** still said it was in the cloud; it says **Not kept there** now (#404).
