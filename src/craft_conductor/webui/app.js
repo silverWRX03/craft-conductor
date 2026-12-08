@@ -121,7 +121,8 @@ function route() {
   document.body.classList.remove("setup-mode");
   renderNav();
   every(2000, refreshStatus);
-  current = views[view === "new" ? "setup" : view]();
+  const show = views[view === "new" ? "setup" : view];  // (a name from the lists above: the guard is for the scanner)
+  current = typeof show === "function" ? show() : views.servers();
   helpDrawerFollow();
   if (routed && !topDialog() && !(helpDrawer && helpDrawer.el.contains(document.activeElement))) $("#main").focus({ preventScroll: true });  // (not on the first page: the browser starts at the top)
   routed = true;
