@@ -194,22 +194,43 @@ def own_rules(state: dict | None, port: int | None = None) -> list[dict]:
     return out
 
 
-def remove_script(names: list[str]) -> str:
+def program_rules(state: dict | None, programs: list[str]) -> list[str]:
+    """The names of the rules outside Craft Conductor's group for exactly these programs (Windows makes
+    them itself when its "allow?" prompt is answered for a program that listens: #407), in what
+    :func:`read` returned."""
+    return list(dict.fromkeys(
+        str(r.get("name") or "") for r in _list((state or {}).get("rules"))
+        if str(r.get("group")) != GROUP and str(r.get("name") or "")
+        and any(_same_program(str(r.get("program") or ""), p) for p in programs)))
+
+
+def _program_lines(programs: list[str]) -> list[str]:
+    """Delete every rule for exactly these program files (Craft Conductor's own program and Java, which
+    the uninstall deletes): the rules are found by the program they're for, never by name."""
+    return [f"  Get-NetFirewallApplicationFilter -Program {_ps_string(p)} -ErrorAction SilentlyContinue | "
+            "Get-NetFirewallRule -ErrorAction SilentlyContinue | Remove-NetFirewallRule" for p in programs]
+
+
+def remove_script(names: list[str], programs: list[str] = ()) -> str:
     """The PowerShell run with administrator rights to delete Craft Conductor's rules with exactly these names
-    (in its group only: never another program's rule that happens to share a name)."""
+    (in its group only: never another program's rule that happens to share a name), and the rules for
+    exactly the program files ``programs``."""
     lines = ["$ErrorActionPreference = 'Stop'", "try {"]
     for name in names:
         lines.append(f"  Get-NetFirewallRule -DisplayName {_ps_string(name)} -ErrorAction SilentlyContinue | "
                      f"Where-Object {{ $_.Group -eq {_ps_string(GROUP)} }} | Remove-NetFirewallRule")
+    lines += _program_lines(list(programs))
     lines += ["  exit 0", "} catch { Write-Output $_.Exception.Message; exit 1 }"]
     return "\n".join(lines) + "\n"
 
 
-def remove_group_script() -> str:
+def remove_group_script(programs: list[str] = ()) -> str:
     """The PowerShell run with administrator rights to delete every rule in Craft Conductor's own group (the
-    uninstall's, when the rules couldn't be read first). Only that group: no other program's rule is in it."""
+    uninstall's, when the rules couldn't be read first; only that group: no other program's rule is in it),
+    and the rules for exactly the program files ``programs``."""
     lines = ["$ErrorActionPreference = 'Stop'", "try {",
              f"  Get-NetFirewallRule -Group {_ps_string(GROUP)} -ErrorAction SilentlyContinue | Remove-NetFirewallRule",
+             *_program_lines(list(programs)),
              "  exit 0", "} catch { Write-Output $_.Exception.Message; exit 1 }"]
     return "\n".join(lines) + "\n"
 

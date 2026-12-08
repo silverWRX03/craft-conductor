@@ -23,6 +23,9 @@ const path = require('node:path');
   // Start outside the hours: how long to keep it on (hours in three days' time, so never now).
   const day = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][(new Date().getDay() + 3) % 7];
   assert.equal((await page.request.post(base + '/api/servers/alpha/settings', { data: { hours_on: true, hours: [`${day} 01:00-02:00`] }, headers: H })).status(), 200);
+  // (Start Craft Conductor with Windows: offered, as on Windows, wherever the test runs)
+  await page.route(/\/api\/hub\/autostart(\?|$)/, (route) => route.request().method() === 'GET'
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ supported: true, on: false }) }) : route.continue());
   let sent = null;
   await page.route(/\/api\/servers\/alpha\/server\/start(\?|$)/, (route) => {
     sent = route.request().postDataJSON();
@@ -78,6 +81,12 @@ const path = require('node:path');
   assert.equal(await page.locator('.sched-timeline').isVisible(), false);
   assert.equal(await page.locator('.sched-day-row').count(), 7);
   assert.match(await page.locator('.sched-day-row').first().innerText(), /Mon\s+6:00 PM – 11:00 PM/);
+  // The note and the Start with Windows tick box: each readable, neither over the other (#399).
+  const note = await page.locator('.sched-note > .grow').boundingBox();
+  const tick = await page.locator('.sched-note > .check-row').boundingBox();
+  assert.ok(note.width >= 200, `the note is ${note.width}px wide`);
+  assert.ok(tick.y >= note.y + note.height - 1 || tick.x >= note.x + note.width - 1, 'the tick box covers the note');
+  if (shots) await page.locator('.sched-note').screenshot({ path: path.join(shots, 'schedule-phone-note.png') });
   if (shots) await page.screenshot({ path: path.join(shots, 'schedule-phone.png'), fullPage: true });
   await page.locator('.sched-day-row').nth(6).click();
   await page.getByRole('dialog', { name: 'Sunday' }).waitFor();

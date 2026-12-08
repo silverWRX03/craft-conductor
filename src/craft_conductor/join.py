@@ -211,6 +211,29 @@ def server_slug(mc: Path, pack: dict) -> str:
     return slug
 
 
+LOADERS_FILE = "loaders.json"  # in <.minecraft>/craft-conductor: the loader versions Craft Conductor put in the launcher
+_VERSION_ID = re.compile(r"[A-Za-z0-9._+-]{1,100}")
+
+
+def loaders_installed(mc: Path) -> list[str]:
+    """The mod loader versions (``versions/<id>``) Craft Conductor added to the launcher itself: the
+    uninstall takes them away with its games when nothing else uses them (#401). One that was there
+    before isn't in it."""
+    try:
+        data = json.loads((mc / "craft-conductor" / LOADERS_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    found = data.get("versions") if isinstance(data, dict) else None
+    return [v for v in dict.fromkeys(found) if isinstance(v, str) and _VERSION_ID.fullmatch(v)] if isinstance(found, list) else []
+
+
+def _record_loader(mc: Path, vid: str) -> None:
+    with _servers_lock:
+        known = loaders_installed(mc)
+        if vid not in known:
+            _write_json(mc / "craft-conductor" / LOADERS_FILE, {"versions": [*known, vid]})
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
@@ -344,9 +367,12 @@ class Joiner:
             meta = FABRIC_META if loader == "fabric" else QUILT_META
             profile = self.http.get_json(f"{meta}/versions/loader/{mc}/{lv}/profile/json")
             vid = str(profile.get("id", ""))
-            if not re.fullmatch(r"[A-Za-z0-9._+-]{1,100}", vid):
+            if not _VERSION_ID.fullmatch(vid):
                 raise JoinError(f"{loader} sent an unexpected version")
+            fresh = not (self.mc / "versions" / vid).exists()
             _write_json(self.mc / "versions" / vid / f"{vid}.json", profile)
+            if fresh:
+                _record_loader(self.mc, vid)
             return vid
         vid = f"neoforge-{lv}" if loader == "neoforge" else f"{mc}-forge-{lv}"
         if (self.mc / "versions" / vid / f"{vid}.json").exists():
@@ -366,6 +392,7 @@ class Joiner:
                 raise JoinError(f"the {loader} installer failed:\n{tail}")
         if not (self.mc / "versions" / vid / f"{vid}.json").exists():
             raise JoinError(f"the {loader} installer didn't create {vid}")
+        _record_loader(self.mc, vid)
         return vid
 
     def java(self, major: int) -> str:

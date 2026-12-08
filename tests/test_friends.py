@@ -179,6 +179,7 @@ def test_join_sets_up_the_launcher(launcher, http):
     ours = json.loads((launcher / "versions" / "craft-conductor-weekend-survival" / "craft-conductor-weekend-survival.json").read_text())
     # (no "jar": with one, the launcher played versions/1.21.1/1.21.1.jar without downloading it first)
     assert ours["inheritsFrom"] == "fabric-loader-0.16.5-1.21.1" and "jar" not in ours
+    assert join.loaders_installed(launcher) == ["fabric-loader-0.16.5-1.21.1"]  # (#401: the uninstall takes it away)
     assert ours["arguments"]["game"] == ["--quickPlayMultiplayer", "mc.example.com"]  # joins by itself
     assert nbt.loads((game / "servers.dat").read_bytes())["servers"][0]["ip"] == "mc.example.com"
     profiles = json.loads((launcher / "launcher_profiles.json").read_text())
@@ -228,6 +229,17 @@ def test_join_runs_the_neoforge_installer(launcher, http, monkeypatch):
     assert ran[0][0] == "java" and ran[0][-2:] == ["--installClient", str(launcher)]
     ours = json.loads((launcher / "versions" / "craft-conductor-weekend-survival" / "craft-conductor-weekend-survival.json").read_text())
     assert ours["inheritsFrom"] == "neoforge-21.1.1"
+    assert join.loaders_installed(launcher) == ["neoforge-21.1.1"]
+
+
+def test_a_loader_version_that_was_there_before_isnt_recorded_as_craft_conductors(launcher, http):
+    vid = "fabric-loader-0.16.5-1.21.1"
+    (launcher / "versions" / vid).mkdir(parents=True)
+    (launcher / "versions" / vid / f"{vid}.json").write_text("{}")
+    http.json[f"{FABRIC_META}/versions/loader/1.21.1/0.16.5/profile/json"] = {"id": vid, "inheritsFrom": "1.21.1"}
+    j = join.Joiner(join.Invite("mc.example.com", 8766, "A" * 24), mc_dir=launcher, http=http, say=lambda s: None)
+    j.run(pack(mods=[]), open_launcher=False)
+    assert join.loaders_installed(launcher) == []
 
 
 # ------------------------------------------------------- share server

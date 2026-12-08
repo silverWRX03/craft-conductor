@@ -1614,5 +1614,15 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "आप जिस पेज पर हैं उसके बारे में पढ़ने के लिए ऊपर सहायता या F1 दबाएँ। यह पेज के बगल में खुलती है।",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "हर पेज के ऊपर सहायता, या F1, उस पेज की सहायता उसके बगल में खोलता है। विषय सूची पुस्तिका का कोई भी दूसरा हिस्सा दिखाती है।",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "मेनू में सहायता और उपयोगकर्ता पुस्तिका आपके पेज के ऊपर खुलते हैं। सहायता बंद करें या Escape आपको वापस ले जाता है, आपका लिखा बना रहता है।",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor सेटिंग्स → कनेक्शन → दोस्तों के साथ साझा करना → राउटर → स्वचालित पोर्ट फ़ॉरवर्डिंग (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Craft Conductor सेटिंग्स → कनेक्शन → दोस्तों के साथ साझा करना → राउटर → स्वचालित पोर्ट फ़ॉरवर्डिंग (UPnP)",
+  "Not kept there": "वहाँ नहीं रखी गई",
+  "Only the newest {n} copies are kept in {cloud}": "{cloud} में केवल नवीनतम {n} कॉपियाँ रखी जाती हैं",
+  "good": "अच्छा",
+  "fair": "ठीक",
+  "poor": "कमज़ोर",
+  "Which launchers should have this game?": "किन लॉन्चरों में यह गेम होना चाहिए?",
+  "pick “{name}” in your launcher and press Play.": "अपने लॉन्चर में “{name}” चुनें और Play दबाएँ।",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "अपने लॉन्चर में “{name}” चुनें और Play दबाएँ। जब इसके मॉड अपडेट हों, तो Craft Conductor में इसके पेज पर Check for updates उन्हें ले आता है।",
+  "Then choose Multiplayer: {name} is in the list.": "फिर Multiplayer चुनें: {name} सूची में है।",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "अगर सर्वर बाद में अपडेट हो, तो Craft Conductor फिर से खोलें और अपने मॉड अपडेट करने के लिए उसे “Servers you've joined” में चुनें।"
 }

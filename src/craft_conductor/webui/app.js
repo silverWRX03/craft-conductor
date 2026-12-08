@@ -373,13 +373,13 @@ function ask(message, { id = null, ok = "OK", cancel = "Cancel", danger = false,
     };
     document.addEventListener("keydown", onKey, true);
     const [title, ...more] = String(message).split("\n\n").map(t);
-    const no = h("button", { class: `btn small ${safe ? "primary cta" : "ghost"}`, onclick: () => done(false) }, cancel);
+    const no = h("button", { class: `btn small ${safe ? "primary" : "ghost"}`, onclick: () => done(false) }, cancel);
     stickyToast(boxId, [
       h("strong", { class: "pre-line" }, title),
       more.map((t) => h("p", { class: "small pre-line" }, t)),
       again ? h("label", { class: "row small mt-s dont-ask" }, again, "Don't ask me again") : null,
       h("div", { class: "row mt-s" },
-        h("button", { class: `btn small${safe ? "" : danger ? " danger" : " primary cta"}`, onclick: () => done(true) }, ok), no)]);
+        h("button", { class: `btn small${safe ? "" : danger ? " danger" : " primary"}`, onclick: () => done(true) }, ok), no)]);
     if (safe) no.focus();  // (Enter keeps the careful answer)
   });
 }
@@ -395,7 +395,7 @@ function askText(message, { ok = "OK", cancel = "Cancel", maxLength = 256 } = {}
     document.addEventListener("keydown", onKey, true);
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(input.value); } });
     stickyToast(boxId, [h("strong", { class: "pre-line" }, t(String(message))), input,
-      h("div", { class: "row mt-s" }, h("button", { class: "btn small primary cta", onclick: () => done(input.value) }, ok),
+      h("div", { class: "row mt-s" }, h("button", { class: "btn small primary", onclick: () => done(input.value) }, ok),
         h("button", { class: "btn small ghost", onclick: () => done(null) }, cancel))]);
     input.focus();
   });
@@ -2335,6 +2335,7 @@ const OP_WORDS = { 1: "can ignore spawn protection", 2: "can use cheat commands 
   3: "can also kick, ban and op players", 4: "can use every command, including /stop" };
 const PING_MARK = { good: "●", fair: "◐", poor: "▲" };  // (a different shape for each, so colour is never the only sign)
 const PING_WORDS = { good: "good connection", fair: "fair connection", poor: "poor connection" };
+const PING_SHORT = { good: "good", fair: "fair", poor: "poor" };  // (on screen beside the number, #412)
 // The reasons the server fills in ("needs Minecraft 1.17", "doesn't run on … yet") are matched back to
 // their text with the {placeholder}, so they translate; every other reason is its own text.
 const PING_REASONS = [
@@ -2461,7 +2462,9 @@ function playersCard(con) {
       fill(row.ping, "—", h("span", { class: "sr-only" }, why ? t("Ping isn't available.") : t("Ping not read yet.")));
     } else {
       row.ping.title = t(PING_WORDS[p.ping_state]);
-      fill(row.ping, h("span", { "aria-hidden": "true" }, PING_MARK[p.ping_state] + " "), `${ms} ms`, h("span", { class: "sr-only" }, ", " + t(PING_WORDS[p.ping_state])));
+      fill(row.ping, h("span", { "aria-hidden": "true" }, PING_MARK[p.ping_state] + " "), `${ms} ms`,
+        h("span", { class: "ping-word", "aria-hidden": "true" }, t(PING_SHORT[p.ping_state])),
+        h("span", { class: "sr-only" }, ", " + t(PING_WORDS[p.ping_state])));
     }
   };
 
@@ -3985,6 +3988,10 @@ views.backups = () => {
         h("div", { class: "row" }, h("span", { class: "tag warn" }, ccSvg("warn", "cc-inline-icon"), "Not copied"),
           h("button", { type: "button", class: "link-btn small", onclick: () => copyNow(b) }, "Try again")),
         h("div", { class: "small muted cloud-why" }, st.error));
+      // (#404: its copy there was deleted to keep the number of copies, now or before: older than every copy there)
+      const oldest = inCloud.size ? [...inCloud].sort()[0] : null;
+      if ((st && st.state === "pruned") || (!inCloud.has(b.name) && oldest && b.name < oldest && inCloud.size >= (on.keep || Infinity)))
+        return h("span", { class: "cloud-st muted", title: t("Only the newest {n} copies are kept in {cloud}").replace("{n}", on.keep).replace("{cloud}", on.label) }, "Not kept there");
       if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
       return h("button", { type: "button", class: "link-btn small", title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
     };
@@ -10144,7 +10151,7 @@ views["craft-conductor"] = () => {
 // has closed. The request carries only the tick boxes: every path comes from Craft Conductor itself.
 const UNINSTALL_BOXES = [["servers", "Delete my servers and worlds"], ["backups", "Delete my backups"],
   ["exports", "Delete my exports"], ["games", "Delete the games it set up in launchers"], ["keep_lockbox_key", "Keep the backup lock key"]];
-const UNINSTALL_MARK = { working: "› ", done: "✓ ", failed: "⚠ ", kept: "– " };
+const UNINSTALL_MARK = { working: "› ", done: "✓ ", failed: "⚠ ", left: "✗ ", kept: "– " };
 const howMany = (n, one, many) => (n === 1 ? t(one) : t(many)).replace("{n}", n);
 
 function openUninstall() {
@@ -11250,6 +11257,14 @@ views.setup = () => {
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
     drawForm(error);
+    // The setup tabs' panel: everything after the tab list, named by the tab that's on (#397).
+    const list = main.querySelector(":scope > .setup-tabs");
+    if (list) {
+      const on = list.querySelector('[aria-selected="true"]');
+      const panel = h("div", { id: "setup-panel", role: "tabpanel", "aria-labelledby": on ? on.id : "" });
+      while (list.nextSibling) panel.append(list.nextSibling);
+      list.after(panel);
+    }
     if (!inside || was.isConnected) return;
     const label = was.getAttribute("aria-label");
     const again = (was.id && document.getElementById(was.id))
@@ -11278,7 +11293,7 @@ views.setup = () => {
     const guideLater = (title) => h("div", { class: "guide-later" }, t(title));
     const guideNav = (back, next) => h("div", { class: "row guide-nav" },
       h("button", { type: "button", class: "btn ghost", onclick: () => guideGo(back) }, "Back"), h("span", { class: "grow" }),
-      next ? h("button", { type: "button", class: "btn primary cta", onclick: () => guideGo(next) }, "Next →") : null);
+      next ? h("button", { type: "button", class: "btn primary", onclick: () => guideGo(next) }, "Next →") : null);
     const guideQuick = () => h("div", { class: "guide-quick" }, presetCards,
       h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn", onclick: () => { st.presetName = null; guideGo("type"); } }, "Custom setup →")));
     // Quick start, Custom setup, and Headless install tabs (for a new server; existing-server retries open straight in Custom setup).
@@ -11293,9 +11308,9 @@ views.setup = () => {
     };
     const setupTabs = isNew ? h("div", { class: "setup-tabs", role: "tablist", "aria-label": "Setup mode" },
       tabs.map(([id, label], idx) =>
-        h("button", { type: "button", class: "setup-tab", role: "tab", "data-tab": id,
-          "aria-selected": String(tab === id), tabindex: tab === id ? "0" : "-1",
-          onclick: () => setTab(id),
+        h("button", { type: "button", class: "setup-tab", role: "tab", "data-tab": id, id: `setup-tab-${id}`,
+          "aria-controls": "setup-panel", "aria-selected": String(tab === id), tabindex: tab === id ? "0" : "-1",
+          onclick: () => setTab(id, true),  // (focus stays on the tab pressed, not the form's first choice: #397)
           onkeydown: (e) => {
             if (e.key === "ArrowRight") { e.preventDefault(); setTab(tabs[(idx + 1) % tabs.length][0], true); }
             else if (e.key === "ArrowLeft") { e.preventDefault(); setTab(tabs[(idx - 1 + tabs.length) % tabs.length][0], true); }
