@@ -10233,5 +10233,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1178,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Invite someone to a server kept on another drive (not under your user folder), with the Manager preset. Make it stop with a problem (a broken mod). Signed in as them on another device: the problem box, the last job and the console show [server folder] or ~ instead of folders, and no addresses. (#444)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

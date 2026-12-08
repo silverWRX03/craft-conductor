@@ -453,33 +453,58 @@ def _v6(m: re.Match) -> str:
     return "[address hidden]"
 
 
-def redact(text: str, home: str | None = None) -> str:
-    """A console line for someone other than the owner: no IP addresses, no folders of this computer."""
+def _path_pattern(path: str) -> str:
+    r"""A folder as it may be written in a line: either slash between its parts (Java often writes
+    C:/Users/..., #444), and not the start of a longer name (C:\Users\kyle isn't C:\Users\kyle2)."""
+    parts = [x for x in re.split(r"[\\/]+", path) if x]
+    lead = r"[\\/]" if path[:1] in ("\\", "/") else ""
+    return lead + r"[\\/]+".join(map(re.escape, parts)) + r"(?![\w.-])"
+
+
+def redact(text: str, home: str | None = None, roots=()) -> str:
+    """A console line for someone other than the owner: no IP addresses, no folders of this computer
+    (its home folder, and ``roots``: the server's own folders, which may be on another drive)."""
     home = home if home is not None else str(Path.home())
+    for root in sorted({str(r) for r in roots if r and len(str(r)) > 3}, key=len, reverse=True):
+        text = re.sub(_path_pattern(root), lambda m: "[server folder]", text, flags=re.I)
     if home and len(home) > 3:
-        text = re.sub(re.escape(home), "~", text, flags=re.I)
+        text = re.sub(_path_pattern(home), lambda m: "~", text, flags=re.I)
     text = _IPV4.sub("[address hidden]", text)
     return _IPV6.sub(_v6, text)
 
 
+def _scrub(value, roots=()):
+    """``redact`` every piece of text in an answer (a problem, a job's message: they quote the console)."""
+    if isinstance(value, str):
+        return redact(value, roots=roots)
+    if isinstance(value, dict):
+        return {k: _scrub(v, roots) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_scrub(v, roots) for v in value]
+    return value
+
+
 STATUS_OWNER_ONLY = ("server_dir", "self_update", "update_channel")
+STATUS_SCRUBBED = ("job", "last_job", "problem")
 SETTINGS_OWNER_ONLY = tuple(k for k, need in SETTING_NEEDS.items() if OWNER in need)
 
 
-def server_answer(subject: Subject, sid: str, path: str, result):
-    """Cut a server route's answer down for an invited person."""
+def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
+    """Cut a server route's answer down for an invited person (``roots``: the server's folders)."""
     if subject.is_owner or not isinstance(result, dict):
         return result
     if path == "/api/status":
-        return {k: v for k, v in result.items() if k not in STATUS_OWNER_ONLY}
+        return {k: _scrub(v, roots) if k in STATUS_SCRUBBED else v for k, v in result.items() if k not in STATUS_OWNER_ONLY}
     if path == "/api/console":
-        return {**result, "lines": [{**x, "text": redact(str(x.get("text", "")))} for x in result.get("lines", [])]}
+        return {**result, "lines": [{**x, "text": redact(str(x.get("text", "")), roots=roots)} for x in result.get("lines", [])]}
     if path == "/api/events":
-        return {**result, "events": [{**e, **({"text": redact(str(e["text"]))} if "text" in e else {}),
-                                      **({"message": redact(str(e["message"]))} if "message" in e else {})}
+        return {**result, "events": [{**e, **({"text": redact(str(e["text"]), roots=roots)} if "text" in e else {}),
+                                      **({"message": redact(str(e["message"]), roots=roots)} if "message" in e else {})}
                                      for e in result.get("events", []) if isinstance(e, dict)]}
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
+    if path == "/api/export" and "folder" in result:
+        return {**result, "folder": redact(str(result["folder"]), roots=roots)}
     return result
 
 
@@ -494,7 +519,7 @@ def hub_answer(subject: Subject, result: dict) -> dict:
         return result
     answers = SERVER_ROUTES[("POST", "/api/join-requests/answer")]
     return {**{k: result.get(k) for k in HUB_KEEP},
-            "servers": [{**{k: s.get(k) for k in SERVER_KEEP},
+            "servers": [{**{k: _scrub(s.get(k), [s.get("folder")]) if k in ("job", "problem") else s.get(k) for k in SERVER_KEEP},
                          # (friends waiting to be let in: for those who may answer them, the dot on Players, #239)
                          **({"join_requests": s.get("join_requests") or 0} if subject.can(s.get("id"), answers) else {})}
                         for s in result.get("servers", []) if subject.sees(s.get("id"))],

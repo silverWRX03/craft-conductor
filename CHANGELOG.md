@@ -24,6 +24,7 @@ its fix will say which version it's in.
 - Saving a server's Settings could lose a change saved at the same moment from another page; they're saved together, in one go, now (#440).
 - Now and then, reading a running server's latest console lines failed with "deque mutated during iteration" (#441).
 - With the exports folder in a folder of your own, changing where exports are kept moved any folder in it that held an export, with your own files in it; only the exports move now (#443).
+- People you invited saw this computer's folders and addresses in a server's problem, its last job and the exports folder, and in console lines that wrote a folder with forward slashes or named a server kept on another drive; they see none of it now, as in the console (#444).
 
 ## 0.31.2 (2026-12-07)
 
