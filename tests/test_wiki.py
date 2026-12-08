@@ -4,6 +4,7 @@ import importlib.util
 import json
 import re
 from pathlib import Path
+from webui_sources import panel_js
 
 ROOT = Path(__file__).resolve().parent.parent
 spec = importlib.util.spec_from_file_location("wiki", ROOT / "packaging" / "wiki.py")
@@ -38,7 +39,7 @@ def test_every_screenshot_is_there():
 def test_the_app_and_the_wiki_show_the_same_screenshots():
     """The manual's "See this screen" in the app (MANUAL_PICTURES) and the wiki's pictures (IMAGES) match,
     and every picture that ships with craft-conductor is shown somewhere."""
-    app = (wiki.ROOT / "src" / "craft_conductor" / "webui" / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     block = app[app.index("const MANUAL_PICTURES = {") + len("const MANUAL_PICTURES = "):]
     block = block[:block.index("\n};") + 2]
     pictures = json.loads(re.sub(r",(\s*[}\]])", r"\1", block))

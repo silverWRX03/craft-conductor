@@ -8,6 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from webui_sources import panel_js, panel_scripts
 
 WEBUI = Path(__file__).resolve().parent.parent / "src" / "craft_conductor" / "webui"
 
@@ -17,7 +18,7 @@ def manual_sections() -> list[str]:
 
 
 def test_every_page_opens_a_section_the_manual_has():
-    app = (WEBUI / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     pages = re.search(r"const HELP_PAGE_SECTIONS = \{(.*?)\};", app, flags=re.S).group(1)
     named = re.findall(r':\s*"([^"]+)"', pages)
     assert named and set(named) <= set(manual_sections())
@@ -33,7 +34,7 @@ def test_the_manual_names_buttons_the_app_has():
     """What the manual tells you to press, tick or choose is named as the app shows it: a renamed button
     leaves the manual pointing at nothing. (Bold text that isn't after one of these verbs is emphasis.)"""
     root = WEBUI.parent.parent.parent
-    sources = [WEBUI / "app.js", WEBUI / "join.js", WEBUI / "pager.js", root / "site" / "join" / "join.js",
+    sources = [*panel_scripts(), WEBUI / "join.js", WEBUI / "pager.js", root / "site" / "join" / "join.js",
                root / "site" / "join" / "index.html", *sorted((WEBUI.parent).glob("*.py"))]
     app = "".join(f.read_text(encoding="utf-8") for f in sources).replace('\\"', '"')
     verbs = r"(?:press|click|tick|untick|choose|pick|switch on|switch off|select|open|turn on|turn off)"

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from craft_conductor import share
+from webui_sources import panel_js
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = ["Dockerfile", "docker-compose.yml", "docs/docker.md", "docs/headless.md",
@@ -17,5 +18,5 @@ def test_friends_downloads_port_is_the_same_everywhere():
         assert port in text, f"{name} doesn't name port {port}"
         assert not re.search(r"(?<!\d)87\d\d(?!\d)", text.replace(port, "").replace("8765", "")), \
             f"{name} names another port near {port}"
-    app = (ROOT / "src/craft_conductor/webui/app.js").read_text(encoding="utf-8")
+    app = panel_js()
     assert f"hubInfo.share.port) || {port})" in app

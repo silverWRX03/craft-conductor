@@ -7,6 +7,7 @@ from pathlib import Path
 from craft_conductor import joinui
 from craft_conductor.web import FONTS, SECURITY_HEADERS, STATIC, static_file
 from test_web import running, login  # noqa: F401  (the fixture)
+from webui_sources import panel_js
 
 ROOT = Path(__file__).resolve().parents[1]
 WEBUI = ROOT / "src" / "craft_conductor" / "webui"
@@ -90,7 +91,7 @@ def test_the_switch_is_two_labelled_choices_and_modern_is_the_default():
     assert "data-theme-toggle" not in topbar and "data-style-choice" not in topbar and 'id="bell"' in topbar
     assert "data-style-choice" not in page and "cc-theme-mobile" not in page
     assert page.count("data-theme-toggle") == 1 and "cc-login-theme" in page  # (the sign-in page keeps its Light / Dark)
-    app = (WEBUI / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     look = app.split("function lookCard() {", 1)[1].split("\n}\n", 1)[0]
     assert 'h("legend", { class: "sr-only" }, "Interface style")' in look
     assert 'STYLES.map((v) => h("label", {}, h("input", { type: "radio", name: "cc-style", value: v, "data-style-choice": true' in look
@@ -106,7 +107,7 @@ def test_the_switch_is_two_labelled_choices_and_modern_is_the_default():
 
 
 def test_the_style_is_kept_per_person_apart_from_day_and_night():
-    app = (WEBUI / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     boot = (WEBUI / "appearance.js").read_text(encoding="utf-8")
     assert 'const STYLE_KEY = "craft-conductor-style"' in app and '"craft-conductor-style"' in boot
     assert "`${STYLE_KEY}:${who}`" in app            # each person's own
@@ -260,7 +261,7 @@ def test_modern_high_contrast_is_aaa_too():
 
 def test_page_titles_are_the_one_h1():
     """The page's title is its main heading (h1), in both styles; cards and dialogs keep theirs below it."""
-    app = (WEBUI / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     page = (WEBUI / "index.html").read_text(encoding="utf-8")
     assert '<h1 id="page-title" class="page-title hidden"></h1>' in page
     assert 'h("h2", { class: "view-title' not in app and app.count('h("h1", { class: "view-title') >= 14
@@ -303,7 +304,7 @@ def test_only_cta_buttons_keep_the_filled_accent():
     assert ':root[data-style="modern"] .btn.primary:not(.cta)' in modern
     index = (WEBUI / "index.html").read_text(encoding="utf-8")
     assert 'id="btn-start" class="btn primary cta"' in index
-    app = (WEBUI / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     assert '"btn primary big cta"' in app and app.count('primary cta') == 0 and app.count(' cta"') == 1
 
 

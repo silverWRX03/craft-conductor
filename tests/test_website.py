@@ -22,6 +22,7 @@ sys.path.pop(0)
 sys.path.insert(0, str(ROOT / "src"))
 from craft_conductor import qr  # noqa: E402
 sys.path.pop(0)
+from webui_sources import panel_scripts  # noqa: E402
 
 
 class Tags(HTMLParser):
@@ -220,8 +221,10 @@ def test_the_demo_page_is_the_real_one_with_no_network(built):
         assert marker in page and marker in real
     scripts = re.findall(r'<script src="([^"]+)"', page)
     assert scripts[-1] == "sim/boot.js", "the simulation goes first; boot.js loads the real scripts"
-    assert re.search(r'data-app="assets/i18n\.js assets/rich\.js assets/pager\.js assets/app\.js"', page)
-    for name in ("app.js", "style.css", "craft-conductor-theme.css", "i18n.js"):
+    # (the panel's scripts in its own order, but appearance.js: the demo's website puts the look on)
+    panel = [p.name for p in panel_scripts() if p.name != "appearance.js"]
+    assert panel[-1] == "app.js" and f'data-app="{" ".join("assets/" + n for n in panel)}"' in page
+    for name in (*panel, "style.css", "craft-conductor-theme.css"):
         assert (out / "demo" / "app" / "assets" / name).read_bytes() == (ROOT / "src" / "craft_conductor" / "webui" / name).read_bytes(), \
             f"{name} is the real one, unchanged"
     manual = (out / "demo" / "app" / "files" / "manual.md.js").read_text(encoding="utf-8")

@@ -19,6 +19,7 @@ from craft_conductor.selfupdate import Updater
 from test_notice_update import fresh_user, publish_wheel, release, web_daemon  # noqa: F401  (fixtures and helpers)
 from test_hub import login as hub_login
 from test_web import login, wait_for
+from webui_sources import panel_js
 
 @pytest.fixture(autouse=True)
 def stand_in_install(monkeypatch):
@@ -371,7 +372,7 @@ def test_an_update_that_cannot_install_here_is_refused(web_daemon):
 def test_the_update_page_never_opens_a_tab():
     """The update only ever moves the tab that's open: no window.open, and a reload (not a same-address
     replace, which would only move to the #fragment) once the new version answers."""
-    app = (Path(__file__).resolve().parents[1] / "src" / "craft_conductor" / "webui" / "app.js").read_text(encoding="utf-8")
+    app = panel_js()
     block = app[app.index("// ------------------------------------------------------------ craft-conductor self-update"):
                 app.index("// Which versions Craft Conductor offers")]
     assert "window.open" not in block and "target: \"_blank\"" in block  # (only the release notes link)
