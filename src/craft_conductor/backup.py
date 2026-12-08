@@ -364,8 +364,7 @@ def restore(archive: Path, server_dir: Path) -> dict:
         if props.is_file() and parts.properties_without_secrets(props.read_bytes().decode("latin-1"))[1]:
             private.protect(props)  # (unpacked with the folder's permissions: its passwords are this account's only)
     except BaseException as e:
-        _put_back_kept(staging, server_dir)
-        rmtree(staging, ignore_errors=True)
+        _drop_staging(staging, server_dir)
         reason = _why(e, server_dir)
         if reason is None:
             raise
@@ -380,25 +379,22 @@ def restore(archive: Path, server_dir: Path) -> dict:
                 aside.rename(stray)
                 log.warning("couldn't delete %s (an earlier server folder): moved it to %s, to delete by hand", aside, stray)
             except OSError as e:
-                _put_back_kept(staging, server_dir)
-                rmtree(staging, ignore_errors=True)
+                _drop_staging(staging, server_dir)
                 raise RestoreError(f"an earlier copy of the server folder ({aside.name}) is in the way and couldn't be "
                                    f"removed ({e}). The server was left as it was") from e
     if server_dir.exists():
         try:
             removal.rename(server_dir, aside)  # (tried again for a few seconds while OneDrive holds a file, #290)
         except OSError as e:
-            _put_back_kept(staging, server_dir)
-            rmtree(staging, ignore_errors=True)
+            _drop_staging(staging, server_dir)
             raise RestoreError(f"the server folder couldn't be moved aside ({e}): is a program still using a "
                                "file in it? The server was left as it was") from e
     try:
         removal.rename(staging / "server", server_dir)
     except OSError:
         if aside.exists() and not server_dir.exists():
-            aside.rename(server_dir)  # put it back
-        _put_back_kept(staging, server_dir)
-        rmtree(staging, ignore_errors=True)
+            removal.rename(aside, server_dir)  # put it back (tried again while OneDrive or an antivirus holds a file)
+        _drop_staging(staging, server_dir)
         raise
     rmtree(staging, ignore_errors=True)
     rmtree(aside, ignore_errors=True)
@@ -464,12 +460,15 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
     return {"locked": sorted(locked), "opened": sorted(opened), "why": why, "kept": kept}
 
 
-def _put_back_kept(staging: Path, server_dir: Path) -> None:
-    """Move what a restore took from the server folder (``kept.json``) back into it."""
+def _put_back_kept(staging: Path, server_dir: Path) -> bool:
+    """Move what a restore took from the server folder (``kept.json``) back into it: whether all of it is."""
     try:
         kept = json.loads((staging / KEPT).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return True
     except (OSError, ValueError):
-        return
+        return False
+    left = []
     for rel in kept if isinstance(kept, list) else []:
         moved, home = staging / "server" / str(rel), server_dir / str(rel)
         try:
@@ -478,7 +477,21 @@ def _put_back_kept(staging: Path, server_dir: Path) -> None:
                 os.replace(moved, home)
         except OSError as e:
             log.error("couldn't put %s back into %s: it's in %s (%s)", rel, server_dir, moved, e)
+            left.append(rel)
+    if left:  # (kept.json stays, so recover() tries again when Craft Conductor next starts)
+        return False
     (staging / KEPT).unlink(missing_ok=True)
+    return True
+
+
+def _drop_staging(staging: Path, server_dir: Path) -> None:
+    """A restore that didn't go ahead: put back what it took from the server folder, then remove its
+    unpacked copy. Not while something of the server's couldn't be put back: it's still in there."""
+    if _put_back_kept(staging, server_dir):
+        rmtree(staging, ignore_errors=True)
+    else:
+        log.error("the restore's unpacked copy %s is kept: it holds the server's own files that couldn't be put "
+                  "back (they're put back when Craft Conductor next starts)", staging)
 
 
 def _in_use(e: OSError, server_dir: Path) -> str | None:

@@ -4,6 +4,9 @@ a backup that left something out."""
 import json
 import os
 import tarfile
+from pathlib import Path
+
+import pytest
 
 from craft_conductor import backup, parts
 from craft_conductor.properties import read_properties, write_properties
@@ -123,6 +126,36 @@ def test_an_interrupted_restore_puts_the_servers_own_files_back(tmp_path):
     assert backup.recover(sd)
     assert (sd / "world" / "level.dat").read_bytes() == b"level v1"
     assert not (staging / backup.KEPT).exists()
+
+
+def test_a_restore_that_cant_put_the_world_back_keeps_it_for_the_next_start(tmp_path, monkeypatch):
+    """The swap failed, and then the world (left out of the backup) couldn't be moved back either: it stays
+    in the unpacked copy, not deleted with it, and the next start puts it back."""
+    sd = a_server(tmp_path)
+    archive = backup.create(sd, tmp_path / "backups", "manual", [], ["mods", "configs", "players"])
+    staging = sd.with_name(sd.name + ".restoring")
+    real_rename, real_replace = backup.removal.rename, os.replace
+
+    def rename(src, dst, wait=60.0):
+        if Path(src) == staging / "server":
+            raise PermissionError(13, "in use", str(src))
+        real_rename(src, dst, wait=0)
+
+    def replace(src, dst):
+        if Path(src).is_relative_to(staging / "server") and Path(dst).is_relative_to(sd):  # (putting back)
+            raise PermissionError(13, "in use", str(src))
+        real_replace(src, dst)
+
+    monkeypatch.setattr(backup.removal, "rename", rename)
+    monkeypatch.setattr(os, "replace", replace)
+    with pytest.raises(OSError):
+        backup.restore(archive, sd)
+    assert (staging / "server" / "world" / "level.dat").read_bytes() == b"level v1"
+    assert (staging / backup.KEPT).is_file()
+
+    monkeypatch.setattr(os, "replace", real_replace)
+    assert backup.recover(sd)
+    assert (sd / "world" / "level.dat").read_bytes() == b"level v1"
 
 
 def test_backups_made_before_an_update_hold_everything_a_roll_back_needs(tmp_path):

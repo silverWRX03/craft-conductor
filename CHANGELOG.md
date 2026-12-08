@@ -9,6 +9,8 @@ its fix will say which version it's in.
 **Fixed**
 - Leaving out one of a modpack's mods on the setup page made **Create my server** fail half-way with a script error, unless it was the pack's last mod (#425).
 - After signing out while a server's page was open, signing in with a fingerprint or face, pairing a phone and opening an invite link failed with "login required" until the page was reloaded (#426).
+- With the exports folder in a folder of your own, **Uninstall Craft Conductor…** deleted any folder in it that held an export, with your own files in it; only the exports go now (#427).
+- When restoring a backup failed and the server's own world (left out of the backup) couldn't be moved back, it was deleted; it's kept and put back when Craft Conductor next starts (#428).
 
 ## 0.31.2 (2026-12-07)
 
