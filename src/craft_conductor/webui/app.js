@@ -3973,9 +3973,15 @@ views.backups = () => {
   };
   const label = h("input", { placeholder: "label (optional)", "aria-label": t("Backup label (optional)") });
   const settingsBody = h("div");
+  // Asked again when a job finished, when the server stopped or started (Restore… is for a stopped server), and
+  // while a copy goes to the cloud; not with every status: the list was rebuilt each time, and the keyboard
+  // focus (on Restore…, say) was lost every few seconds.
+  let shownState = null, copying = false, asked = 0;
   const load = async () => {
+    const mine = ++asked;  // (only the latest answer is shown: an older one arriving late doesn't undo it)
     const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
-    if (!r) return;
+    if (!r || mine !== asked || !list.isConnected) return;
+    copying = !!(c && Object.values(c.copies || {}).some((x) => x.state === "uploading" || x.state === "waiting"));
     const stopped = status && status.state === "stopped";
     const inCloud = new Set(Array.isArray(cloudList) ? cloudList.map((x) => x.name) : []);
     // (the Cloud column: for a server that copies there, or has copies there)
@@ -3988,14 +3994,14 @@ views.backups = () => {
       if (st && st.state === "waiting") return h("span", { class: "cloud-st muted" }, ccSvg("lag", "cc-inline-icon"), "Waiting");
       if (st && st.state === "failed") return h("div", { class: "cloud-st stack" },
         h("div", { class: "row" }, h("span", { class: "tag warn" }, ccSvg("warn", "cc-inline-icon"), "Not copied"),
-          h("button", { type: "button", class: "link-btn small", onclick: () => copyNow(b) }, "Try again")),
+          h("button", { type: "button", class: "link-btn small", "data-fkey": "copy:" + b.name, onclick: () => copyNow(b) }, "Try again")),
         h("div", { class: "small muted cloud-why" }, st.error));
       // (#404: its copy there was deleted to keep the number of copies, now or before: older than every copy there)
       const oldest = inCloud.size ? [...inCloud].sort()[0] : null;
       if ((st && st.state === "pruned") || (!inCloud.has(b.name) && oldest && b.name < oldest && inCloud.size >= (on.keep || Infinity)))
         return h("span", { class: "cloud-st muted", title: t("Only the newest {n} copies are kept in {cloud}").replace("{n}", on.keep).replace("{cloud}", on.label) }, "Not kept there");
       if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
-      return h("button", { type: "button", class: "link-btn small", title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
+      return h("button", { type: "button", class: "link-btn small", "data-fkey": "copy:" + b.name, title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
     };
     renderCloud(r.backups);
     const checked = (c) => !c ? h("span", { class: "muted small" }, "not checked")
@@ -4077,19 +4083,20 @@ views.backups = () => {
       if (b.changes && b.changes.length) parts.push(`${b.changes.length} change${b.changes.length === 1 ? "" : "s"}`);
       return h("div", { class: "small muted" },
         parts.length ? parts.join(" · ") + " · " : "",
-        h("button", { type: "button", class: "link-btn small", onclick: () => openBackupDetails(b) }, "What was backed up?"));
+        h("button", { type: "button", class: "link-btn small", "data-fkey": "details:" + b.name, onclick: () => openBackupDetails(b) }, "What was backed up?"));
     };
-    fill(list, r.backups.length ? h("table", { class: "backup-table" },
+    const key = JSON.stringify([r.backups, on && [on.label, on.keep, on.copies], [...inCloud], stopped, LANG]);
+    refill(list, key, r.backups.length ? h("table", { class: "backup-table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"),
         on ? h("th", {}, "Cloud") : null, h("th", {}))),
       h("tbody", {}, r.backups.map((b) => h("tr", {},
         h("td", {}, h("code", {}, b.name), rowMeta(b)),
         h("td", {}, fmtTime(b.time)), h("td", {}, fmtBytes(b.size)),
-        h("td", {}, checked(b.check), " ", h("button", { class: "link-btn small", title: "Read the whole backup to make sure it can be restored",
+        h("td", {}, checked(b.check), " ", h("button", { class: "link-btn small", "data-fkey": "check:" + b.name, title: "Read the whole backup to make sure it can be restored",
           onclick: () => act(() => api("/api/backups/check", { method: "POST", body: { name: b.name } }), "Checking the backup…") }, b.check ? "Check again" : "Check")),
         on ? h("td", {}, cloudCell(b)) : null,
         h("td", {}, h("button", {
-          class: "btn small", disabled: !stopped, title: stopped ? "" : "Stop the server first",
+          class: "btn small", disabled: !stopped, title: stopped ? "" : "Stop the server first", "data-fkey": "restore:" + b.name,
           onclick: () => openRestoreChoice(b),
         }, "Restore…")))))) : h("p", { class: "empty" }, "No backups yet."));
   };
@@ -4170,7 +4177,11 @@ views.backups = () => {
   );
   load();
   loadSettings();
-  return { onJobDone: load, onStatus: load };
+  const onStatus = (s) => {
+    const state = s ? s.state : null;
+    if (state !== shownState || copying) { shownState = state; load(); }
+  };
+  return { onJobDone: load, onStatus };
 };
 
 views.java = () => {
