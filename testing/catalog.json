@@ -10145,5 +10145,77 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1167,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "New server from a Modrinth modpack: untick the pack's first mod, then Create my server. The server is set up without that mod, no script error. (#425)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1168,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "With two servers: open one server's Dashboard, Sign out, then Sign in with a fingerprint or face (or pair a phone with a code). It works without reloading the page. (#426)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1169,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Exports folder set to Documents, with a folder of your own in it holding a notes file and an export: Uninstall with Exports ticked lists only the export, and the notes file is still there afterwards. (#427)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1170,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Docker with the repo's docker-compose.yml: make an invite link; a friend's PC downloads the pack through it (port 8766). (#429)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1171,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Docker guide's Updating steps on a running container: the servers stop cleanly (world saved) before the new container starts. (#430)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1172,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Classic style, Schedule page: each day has its timeline line and hour marks, and the green Backup mark shows in the key and on the timeline. (#431)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1173,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Backups page with the keyboard only: Tab to a backup's Check or Restore… and wait 10 seconds; the focus stays on it. (#432)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1174,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "In a server folder whose craft-conductor.toml sets [web] password, run craft-conductor web-password: it says where the password is set, no error. (#434)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1175,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Type cloud = \"yes\" under [backups] in a server's craft-conductor.toml: the server list shows a plain message that cloud must be true or false. (#435)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
