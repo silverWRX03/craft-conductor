@@ -11,6 +11,8 @@ its fix will say which version it's in.
 - After signing out while a server's page was open, signing in with a fingerprint or face, pairing a phone and opening an invite link failed with "login required" until the page was reloaded (#426).
 - With the exports folder in a folder of your own, **Uninstall Craft Conductor…** deleted any folder in it that held an export, with your own files in it; only the exports go now (#427).
 - When restoring a backup failed and the server's own world (left out of the backup) couldn't be moved back, it was deleted; it's kept and put back when Craft Conductor next starts (#428).
+- The Docker image, its compose file, the Docker and headless guides and the router picture in **Help** said friends' downloads use port 8798; they use 8766, so with Docker invite downloads couldn't be reached (#429).
+- The Docker guide's way to update stopped the container without letting the servers save their worlds, the headless guide's log and restart commands named the control panel's service wrongly, and two wiki links to the example service led nowhere (#430).
 
 ## 0.31.2 (2026-12-07)
 

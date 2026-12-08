@@ -13,7 +13,7 @@ the container is replaced). To keep backups elsewhere, mount another volume and 
 
 ```sh
 docker run -d --name craft-conductor --restart unless-stopped \
-  -p 127.0.0.1:8765:8765 -p 25565:25565 -p 8798:8798 \
+  -p 127.0.0.1:8765:8765 -p 25565:25565 -p 8766:8766 \
   -v craft-conductor-data:/data \
   -e CRAFT_CONDUCTOR_LAN_IP=192.168.1.20 \
   ghcr.io/silverwrx03/craft-conductor:latest
@@ -25,7 +25,7 @@ Or use [`docker-compose.yml`](../docker-compose.yml): `docker compose up -d`.
 |---|---|
 | 8765 | the control panel. Open `http://localhost:8765` on the Docker host. `127.0.0.1:` keeps it there; to open it from other devices on your network, publish it as `-p 8765:8765` instead. **Don't forward this one on your router.** |
 | 25565 | Minecraft. Each extra server needs its own port: map a range, e.g. `-p 25565-25570:25565-25570`. |
-| 8798 | friends' downloads (HTTPS; the invites), only needed if you use them |
+| 8766 | friends' downloads (HTTPS; the invites), only needed if you use them |
 
 `CRAFT_CONDUCTOR_LAN_IP` is the Docker host's address on your network. Inside a container Craft Conductor can't
 see it, and it goes into invite links and the phone-pairing QR code.
@@ -58,7 +58,8 @@ Give the container at least the memory your servers use, plus about 1 GB. With
 
 ```sh
 docker pull ghcr.io/silverwrx03/craft-conductor:latest
-docker rm -f craft-conductor && docker run ...   # same command as before; /data keeps everything
+docker stop -t 120 craft-conductor && docker rm craft-conductor   # lets every server save and stop first
+docker run ...   # same command as before; /data keeps everything
 ```
 
 Craft Conductor's own "update Craft Conductor" button doesn't apply to containers: update the image instead.

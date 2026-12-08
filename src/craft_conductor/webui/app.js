@@ -7445,7 +7445,7 @@ function changedProps(values, base) {
 // outside your home can only join once the router passes Minecraft's port to this computer).
 function routerHelp(opts = {}) {
   const mc = opts.port || 25565;
-  const share = opts.sharePort || ((hubInfo && hubInfo.share && hubInfo.share.port) || 8798);
+  const share = opts.sharePort || ((hubInfo && hubInfo.share && hubInfo.share.port) || 8766);
   const ip = opts.lanIp || (hubInfo && hubInfo.share && hubInfo.share.lan_ip) || "this computer's address";
   return h("div", { class: "help-router" },
     h("p", {}, "Friends on your home Wi-Fi can join straight away. Friends ", h("strong", {}, "anywhere else"),

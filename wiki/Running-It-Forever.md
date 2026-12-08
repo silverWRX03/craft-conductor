@@ -3,7 +3,7 @@
 ## The supervisor: `craft-conductor run`
 
 `craft-conductor run` is a foreground supervisor, so run it under systemd (see
-[`examples/craft_conductor.service`](https://github.com/silverWRX03/craft-conductor/blob/main/examples/craft_conductor.service)), tmux or screen. While it's running:
+[`examples/craft-conductor.service`](https://github.com/silverWRX03/craft-conductor/blob/main/examples/craft-conductor.service)), tmux or screen. While it's running:
 
 | Command | What it does |
 |---|---|
