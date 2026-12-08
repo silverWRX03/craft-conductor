@@ -169,11 +169,11 @@ class Passkeys:
         self._challenges: dict[str, tuple[float, str, str]] = {}   # challenge -> (expires, "create"/"get", rp id)
 
     def _read(self) -> list[dict]:
-        try:
-            data = json.loads(self.path.read_text())
-            return [c for c in data.get("passkeys", []) if isinstance(c, dict)] if isinstance(data, dict) else []
-        except (OSError, ValueError):
+        try:  # (no file: none yet; one that can't be read just now is an error, never "none": see users.py)
+            data = private.read_json(self.path)
+        except FileNotFoundError:
             return []
+        return [c for c in data.get("passkeys", []) if isinstance(c, dict)] if isinstance(data, dict) else []
 
     def _write(self, items: list[dict]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)

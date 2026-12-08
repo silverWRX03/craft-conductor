@@ -73,16 +73,18 @@ class Users:
     def _cached(self) -> list[dict]:
         """The people as last read (not to be changed). Read again only when the file changes,
         since every request from one of them looks them up here."""
+        # No file: nobody yet. A file that can't be read just now (another program has it open) is an
+        # error, never "nobody": the change being made would then be written over everyone.
         try:
             st = self.path.stat()
             stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
             if self._cache is None or self._cache[0] != stamp:
-                data = json.loads(self.path.read_text())
+                data = private.read_json(self.path)
                 found = data.get("users") if isinstance(data, dict) else None  # (a list, unless damaged)
                 users = [u for u in found if isinstance(u, dict) and u.get("id")] if isinstance(found, list) else []
                 self._cache = (stamp, users)
             return self._cache[1]
-        except (OSError, ValueError):
+        except FileNotFoundError:
             return []
 
     def _read(self) -> list[dict]:

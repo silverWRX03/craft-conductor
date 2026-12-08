@@ -15,6 +15,7 @@ its fix will say which version it's in.
 - The Docker guide's way to update stopped the container without letting the servers save their worlds, the headless guide's log and restart commands named the control panel's service wrongly, and two wiki links to the example service led nowhere (#430).
 - In the Classic style, the **Schedule** page's timeline had no lines or hour marks, and its backup marks didn't show (#431).
 - On the **Backups** page, the keyboard focus (on **Check** or **Restore…**, say) went back to the top of the page every two seconds; the list changes only when your backups do now (#432).
+- Inviting someone, pairing a phone, adding a passkey or turning notifications on at a moment when another program (an antivirus, say) held Craft Conductor's file of them could remove everyone else's; it gives an error to try again now, and nothing is lost (#433).
 
 ## 0.31.2 (2026-12-07)
 
