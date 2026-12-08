@@ -30,12 +30,16 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _NOT_ON_WINDOWS = re.compile(r'[<>"|?*]')
 # Shown escaped in logs: control characters, and the ones that reverse how text reads.
 _UNPRINTABLE = re.compile(r"[\x00-\x1f\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
-_isjunction = getattr(os.path, "isjunction", lambda path: False)  # (Python 3.12+; Windows only)
 
 
 def is_link(path: Path) -> bool:
-    """A symbolic link, or a Windows junction (a link to a folder)."""
-    return path.is_symlink() or _isjunction(path)
+    """A symbolic link, or a Windows junction (a link to a folder): on every Python (3.11 has no
+    os.path.isjunction)."""
+    from .folders import link_stat
+    try:
+        return link_stat(os.lstat(path))
+    except OSError:
+        return False
 
 
 class UnsafeName(ValueError):
