@@ -4,7 +4,7 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
-## 0.31.2 (not released yet)
+## 0.31.2 (2026-12-07)
 
 **Fixed**
 - Removing a mod from a modpack on the setup page that another of the pack's mods needs wasn't flagged before **Create my server**, so the server then failed to start; the setup page checks the pack whenever some of its mods were taken out (#393).
