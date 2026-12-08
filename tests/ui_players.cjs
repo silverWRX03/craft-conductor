@@ -37,7 +37,8 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
   const sc = card.locator('.player-scroll');
   assert.ok(await sc.evaluate((el) => el.scrollHeight > el.clientHeight + 50), 'the list scrolls inside the card');
   // (one 44-pixel target high: Modern's name button and Kick are big enough for a finger, and for a mouse)
-  assert.ok(await rows.first().evaluate((el) => el.getBoundingClientRect().height) <= 50, 'a row is compact');
+  const rowHeight = await rows.first().evaluate((el) => el.getBoundingClientRect().height);
+  assert.ok(rowHeight <= 50, 'a row is compact: ' + rowHeight);
 
   // each row: dot, head, name, role, ping, Kick; roles only from ops.json; ping a dash that says why
   await page.waitForFunction(() => document.querySelectorAll('.players-card .badge:not(.hidden)').length === 2);   // (the roles come with the first poll)
