@@ -4,6 +4,12 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.3 (not released yet)
+
+**Fixed**
+- Leaving out one of a modpack's mods on the setup page made **Create my server** fail half-way with a script error, unless it was the pack's last mod (#425).
+- After signing out while a server's page was open, signing in with a fingerprint or face, pairing a phone and opening an invite link failed with "login required" until the page was reloaded (#426).
+
 ## 0.31.2 (2026-12-07)
 
 **Fixed**

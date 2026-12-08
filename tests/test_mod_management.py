@@ -102,6 +102,21 @@ def test_modpack_can_exclude_one_mod_without_removing_the_pack(tmp_path, http):
     assert cfg.server.loader == "fabric"
 
 
+def test_modpack_can_exclude_a_mod_that_comes_before_others(tmp_path, http):
+    """Leaving out a mod listed before another of the pack's mods set the server up, not a
+    "'re.Match' is not iterable" error half-way through (the setup page's untick)."""
+    pack = tmp_path / "test.mrpack"
+    _pack(pack)
+    root = tmp_path / "server-root"
+    root.mkdir()
+    (root / configmod.CONFIG_NAME).write_text(configmod.render_template("fabric", "1.21.1"))
+
+    result = modpack.apply_file(root, pack, http, name="Test Pack", exclude=["mods/one.jar"])
+
+    assert result["removed"] == 1
+    assert [m.id for m in configmod.load(root).mods] == ["PROJ0002"]
+
+
 def test_setup_only_accepts_mod_file_paths_as_modpack_exclusions():
     good = setupmod.SetupSpec.from_dict({
         "loader": "fabric",

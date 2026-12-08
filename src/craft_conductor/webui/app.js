@@ -179,7 +179,8 @@ document.addEventListener("keydown", (e) => {
 document.getElementById("skip-link").addEventListener("click", () => document.getElementById("main").focus());
 
 // With several servers, a server's calls go to /api/servers/<id>/...; these are about Craft Conductor itself.
-const GLOBAL_API = /^\/api\/(login|logout|auth|notice|licenses|self-update|hub|servers)(\/|\?|$)/;
+// (and what the sign-in page asks before anyone is signed in: passkeys, pairing a phone, invites, one's account)
+const GLOBAL_API = /^\/api\/(login|logout|auth|notice|licenses|self-update|hub|servers|passkey|pair|invite|account)(\/|\?|$)/;
 let server = null;            // the server being looked at (null on the server list)
 const scoped = (path) => server && path.startsWith("/api/") && !GLOBAL_API.test(path)
   ? `/api/servers/${server}/${path.slice(5)}` : path;
@@ -951,6 +952,7 @@ async function showLogin() {
   // (a request answered "signed out" while a pairing link's page shows: that page stays, #356)
   if ($("#pairing") && linkCode("pair") !== null) return;
   clearTimers();
+  server = null; status = null; lastJobSeen = null;  // (signed out: no server is being looked at, its calls aren't the sign-in page's)
   hideGuide();
   bellSignedOut();
   styleSignedOut();
