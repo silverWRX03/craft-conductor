@@ -58,6 +58,15 @@ def contrast(a, b):
     return (hi + 0.05) / (lo + 0.05)
 
 
+def test_every_colour_the_shared_rules_use_is_there_in_classic():
+    """A colour only the Modern style defines, used without a fallback, is no colour at all in Classic: the
+    Schedule's timeline and its backup marks were invisible there."""
+    shared = (WEBUI / "style.css").read_text(encoding="utf-8") + (WEBUI / "craft-conductor-theme.css").read_text(encoding="utf-8")
+    defined = set(re.findall(r"(--[\w-]+)\s*:", shared))
+    missing = sorted(set(re.findall(r"var\((--[\w-]+)\s*\)", shared)) - defined)
+    assert missing == [], f"used without a fallback, and not defined for Classic: {missing}"
+
+
 def test_every_modern_rule_is_only_for_modern():
     """Nothing in craft-conductor-modern.css can change Classic."""
     rules = css_rules((WEBUI / "craft-conductor-modern.css").read_text(encoding="utf-8"))

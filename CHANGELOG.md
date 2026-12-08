@@ -13,6 +13,7 @@ its fix will say which version it's in.
 - When restoring a backup failed and the server's own world (left out of the backup) couldn't be moved back, it was deleted; it's kept and put back when Craft Conductor next starts (#428).
 - The Docker image, its compose file, the Docker and headless guides and the router picture in **Help** said friends' downloads use port 8798; they use 8766, so with Docker invite downloads couldn't be reached (#429).
 - The Docker guide's way to update stopped the container without letting the servers save their worlds, the headless guide's log and restart commands named the control panel's service wrongly, and two wiki links to the example service led nowhere (#430).
+- In the Classic style, the **Schedule** page's timeline had no lines or hour marks, and its backup marks didn't show (#431).
 
 ## 0.31.2 (2026-12-07)
 
