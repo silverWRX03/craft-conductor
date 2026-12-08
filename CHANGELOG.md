@@ -22,6 +22,7 @@ its fix will say which version it's in.
 - Updating a modpack while the server ran, to a version that changes only the pack's own files: its backup was made with the world still being saved, and if putting the files in failed, the world could lose play since the update. Saving pauses for the backup now, and the server is stopped to put things back, then started again (#438).
 - Deleting a server could go ahead while Craft Conductor was still busy in its folder; it says to try again in a minute now (#439).
 - Saving a server's Settings could lose a change saved at the same moment from another page; they're saved together, in one go, now (#440).
+- Now and then, reading a running server's latest console lines failed with "deque mutated during iteration" (#441).
 
 ## 0.31.2 (2026-12-07)
 
