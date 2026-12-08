@@ -350,6 +350,10 @@ def restore(archive: Path, server_dir: Path) -> dict:
     safearchive.ensure_space(staging, size, RestoreError, f"restoring {archive.name}")
     skipped = safearchive.Skipped(f"the backup {safearchive.printable(archive.name)}")
     staging.mkdir(parents=True)
+    if os.name != "nt":
+        # The backup's locked part (passwords, banned addresses) is opened in here: never readable by other
+        # accounts meanwhile. (On Windows the folder has the server folder's own access, beside it.)
+        os.chmod(staging, 0o700)
     result = {"locked": [], "opened": [], "why": None, "kept": []}
     try:
         with tarfile.open(archive, "r:gz") as tar:
