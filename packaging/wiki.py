@@ -44,7 +44,7 @@ TITLES = {"Friends: playing with friends": "Playing with friends",
           "For friends: joining a server": "Joining a friend's server",
           "What Craft Conductor can and can't do": "What it can and can't do"}
 # Screenshots under each section or sub-section, after its first paragraph: (file in SHOTS, caption).
-# The same as "See this screen" in the app's manual (MANUAL_PICTURES in app.js; test_wiki.py checks).
+# The same as "See this screen" in the app's manual (MANUAL_PICTURES in app-help.js; test_wiki.py checks).
 IMAGES = {
     "Getting started": [("sign-in.png", "Signing in the first time"), ("choose-password.png", "Choosing your own password"),
                         ("choose-folders.png", "Then, once: where to keep your servers, backups and exports")],

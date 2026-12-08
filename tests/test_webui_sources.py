@@ -47,3 +47,12 @@ def test_no_test_reads_app_js_by_name():
     found = [f"{p.name}:{n}" for p in sorted(ROOT.joinpath("tests").glob("*.py")) if p.name != Path(__file__).name
              for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if reads.search(line)]
     assert not found, "read the panel's code with webui_sources.panel_js(), not app.js alone: " + ", ".join(found)
+
+
+def test_every_panel_script_is_served_and_strict():
+    """Each of the panel's scripts is one the control panel serves (a missing one: a blank page), and
+    each says "use strict" (the release smoke tests check app.js for it; the others are the same code)."""
+    from craft_conductor import web
+    for p in panel_scripts():
+        assert web.STATIC.get(f"/{p.name}", (None,))[0] == p.name, f"{p.name} isn't served"
+        assert p.read_text(encoding="utf-8").startswith('"use strict";'), p.name
