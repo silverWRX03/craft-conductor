@@ -100,7 +100,8 @@ def test_router_on_or_a_public_address_makes_new_servers_closed_too(hub_env):
     sid = c.post("/api/hub/create", {"loader": "vanilla", "motd": "Router", "accept_eula": True, "reach": "home"})[1]["id"]
     assert props(hub.get(sid))["white-list"] == "true"
     upnp_on(hub, False)
-    hub._update_hub_file(lambda data: data.__setitem__("share", {"port": 8766, "address": "203.0.113.4"}))
+    port = hub.share_settings()["port"]  # (the test's own, conftest.py)
+    hub._update_hub_file(lambda data: data.__setitem__("share", {"port": port, "address": "203.0.113.4"}))
     sid = c.post("/api/hub/create", {"loader": "vanilla", "motd": "Public", "accept_eula": True})[1]["id"]
     assert props(hub.get(sid))["white-list"] == "true"
 

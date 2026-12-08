@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import socket
 import stat
 import sys
 import textwrap
@@ -367,6 +368,12 @@ def hub_env(tmp_path, http, modrinth, fake_template):
     hub = Hub(home, make_manager=lambda cfg: manager(cfg, http, ["1.21.1"]), http=http, tick=0.1)
     hub._save_locations(hub.locations())  # (the first-use folders page answered: tests of it ask again)
     hub.web.port = 0
+    # Friends' downloads on a port of the test's own: never the real one (8766), which Craft Conductor running
+    # on this computer has, and which tests run side by side would share.
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        share_port = s.getsockname()[1]
+    hub._update_hub_file(lambda data: data.__setitem__("share", {"port": share_port, "address": ""}))
     t = threading.Thread(target=hub.run, daemon=True)
     t.start()
     wait_for(lambda: hub.ui is not None and hub.ui.httpd is not None)
