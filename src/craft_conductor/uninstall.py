@@ -940,7 +940,8 @@ def _firewall_part(inv: Inventory) -> Part:
     gone_with = programs if theirs is None or theirs else []
     script = (firewall.remove_script(names, gone_with) if names is not None
               else firewall.remove_group_script(gone_with))
-    argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+    from .desktop import windows_powershell
+    argv = [windows_powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
     what = ", ".join(names) if names else "" if names == [] else \
         'Craft Conductor\'s rules (the group "Craft Conductor"), if there are any'

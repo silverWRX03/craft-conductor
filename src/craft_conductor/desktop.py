@@ -27,6 +27,12 @@ NO_WINDOW: dict = {"creationflags": 0x08000000} if os.name == "nt" else {}  # CR
 SECRET_ENV = ("CRAFT_CONDUCTOR_CURSEFORGE_API_KEY", "CRAFT_CONDUCTOR_INITIAL_PASSWORD")
 
 
+def windows_powershell() -> str:
+    """Windows' own PowerShell, by its full path: never a powershell.exe in the current folder, the
+    program's own folder or on PATH (someone could put one there, and some of it runs as administrator)."""
+    return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+
 def child_env() -> dict[str, str]:
     """The environment for a program Craft Conductor starts: its own, without the secrets."""
     env = {k: v for k, v in os.environ.items() if k.upper() not in SECRET_ENV}

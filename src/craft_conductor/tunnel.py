@@ -280,9 +280,8 @@ def check_signature(path, run=None, signer: str = SIGNER, whose: str = "playit.g
     from .firewall import _ps_string, UTF8_OUTPUT
     script = UTF8_OUTPUT + SIGNATURE_SCRIPT.format(path=_ps_string(str(path)))  # (a signer or folder with accents, #150)
     encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
-    # (Windows' own PowerShell by its full path: never one found in the current folder or on PATH)
-    powershell = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    args = [powershell, "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+    from .desktop import windows_powershell
+    args = [windows_powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
     try:
         if run is None:
             from .desktop import NO_WINDOW
