@@ -525,5 +525,5 @@ def test_the_page_words_match_the_reasons():
         value, name = wanted[template]
         assert slot == "{" + name + "}"
         shown = template.format(**{name: value})            # (what the server fills in)
-        match = re.fullmatch(pattern.replace("\S", r"\S"), shown)
+        match = re.fullmatch(pattern.replace("\\S", r"\S"), shown)
         assert match and match.group(1) == value, (pattern, shown)
