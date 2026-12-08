@@ -1224,6 +1224,8 @@ class Daemon:
             reasons.insert(0, (b.get("loader_reason") or f"{loader} has no build for Minecraft {minecraft} yet") + ".")
         text = f"Minecraft {minecraft} with {loader} doesn't work with these choices. " + " ".join(reasons)
         text += " Your Minecraft version has not been changed."
+        if spec.modpack_version:  # (a modpack is made for its own Minecraft: no other version is looked for, #411)
+            return text
         try:
             others = self.m.planner().alternatives(minecraft)
         except Exception as e:  # (only a suggestion)

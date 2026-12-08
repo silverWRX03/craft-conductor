@@ -207,7 +207,7 @@ After each change to the mods, Craft Conductor downloads them and looks inside e
 - While it checks, **Create my server** waits ("Checking that the mods start together…").
 - When something wouldn't start, **Manage Mods** glows and the page goes to it. The mod's row is red and says what's wrong, for example "Iris 1.11.4 needs Sodium any 0.9.x version, but Sodium 0.8.9 is the one there."
 - Fix it with the version that works when there is one (**Use Iris 1.10.9**), **Change version** or **Remove**.
-- A modpack's own mods aren't checked (its maker did that). Mods you add on top are.
+- A modpack's own mods aren't checked (its maker did that), unless you took some of them out: then the whole pack is checked, so a mod that needs one you took out is flagged before **Create my server**. Mods you add on top are always checked.
 
 #### When a mod can't be used
 
@@ -233,6 +233,8 @@ If neither site has one, **Manage Mods** glows orange, and the mod's row says **
 - **Manage Mods** lists the pack's mods, marked with its name. **Remove** leaves one out, with **Undo** for a few seconds. **‹ Back to setup** (or **Escape**) goes back.
 - **Mods only players run** stay off the server and go in friends' download. A Modrinth pack says which ones they are. For a CurseForge pack, Craft Conductor compares it with the pack's official server pack, or asks Modrinth about each mod.
 - A mod with only beta or alpha builds gets the same kind of build the pack uses.
+- **A pack mod that's gone from Modrinth** (its maker deleted it): the server gets the file the pack lists for it. If that file can't be downloaded either, the server is set up without that mod, and the activity log names it. A pack is always set up on its own Minecraft version: if it can't be, setup says why and doesn't look for another version.
+- **A failed setup opened again** keeps the pack's mods you removed.
 
 #### World generation & map preview
 
@@ -480,8 +482,8 @@ A backup on the same disk is lost if the disk breaks. Keep a second copy somewhe
 
 With a cloud connected:
 
-- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`.
-- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), or **Not copied** with the reason and **Try again**.
+- Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`, with its details (its settings and mod list), so one brought back restores the same way as the original.
+- The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), **Not kept there** (its copy there was deleted to keep **Copies to keep there**), or **Not copied** with the reason and **Try again**.
 - **Copy now** copies an older backup.
 - The **In** your cloud card lists the server's backups there. **Cloud only** ones have **Download**: it puts the backup back in the list, so you can **Restore…** it.
 - If the cloud sign-in stops working, backups are still made on this computer, the bell tells you, and the copies wait until you sign in again.
@@ -702,7 +704,7 @@ After that, double-clicking the file works.
 
 - **Already have Craft Conductor?** On the invite page, press **Open in Craft Conductor** (Windows and Linux). On a Mac, press **Copy the invite** and open Craft Conductor.
 - **Opening Craft Conductor without a link** starts at **Servers you've joined**. Once a server is set up, **← Servers you've joined** goes back to the list.
-- **Two servers with the same name** (two friends who both kept "A Minecraft Server"): the page asks you to name the new one, and suggests "A Minecraft Server (2)". Your launchers, the multiplayer list and **Servers you've joined** show that name, and updates keep it.
+- **Two servers with the same name** (two friends who both kept "A Minecraft Server"): the page asks you to name the new one, and suggests "A Minecraft Server (2)". Your launchers, the multiplayer list, **Servers you've joined** and the page itself (its heading and what to pick in your launcher) show that name, and updates keep it.
 - **The server has a whitelist?** The setup page shows **Ask to be let in**: type your Minecraft name and press it. The owner lets you in with one click.
 - **Closed the page by mistake?** Craft Conductor keeps going. Open it again (or press **Open in Craft Conductor** on the invite page) and the page comes back. While it's setting Minecraft up, your browser asks before closing the tab.
 - **Another language?** The invite page and the joining page follow your browser's language. Pick another at the bottom of either page.
@@ -879,14 +881,14 @@ Type your password (or PIN) again and press **Uninstall**. Each step shows as it
 **What goes, in this order** (one that fails doesn't stop the rest; it goes in the report):
 
 1. The running servers are stopped, including the ones another Craft Conductor looks after (`craft-conductor run`). A server that doesn't stop (or whose pid file can't be read) is kept with its backups, whatever you ticked; when it can't be told which server is still running, every server is kept.
-2. The control panel's Tailscale Serve address, when Craft Conductor set it up, is switched off, and a Cloudflare quick tunnel is stopped. The Tailscale and playit.gg apps stay: you installed them.
+2. The control panel's Tailscale Serve address, when Craft Conductor set it up, is switched off (when it's off already, there's nothing to do), and a Cloudflare quick tunnel is stopped. The Tailscale and playit.gg apps stay: you installed them.
 3. The ports Craft Conductor opened on your router (UPnP) are taken back. Ports the router doesn't answer for are listed, to remove in the router's settings.
-4. Its Windows Firewall rules, with one Windows administrator prompt. Answer No and they're listed, with the command to remove them later.
+4. Its Windows Firewall rules, with one Windows administrator prompt, and the rules Windows made itself for Craft Conductor's program and its Java (when its "allow?" prompt was answered). Answer No and they're listed, with the command to remove them later, and the step shows ✗ (not done).
 5. Its background services on Linux (systemd), and lingering unless other services of yours use it. A service set up for the whole computer needs root: run the command with `sudo`, or the report gives the commands.
 6. The invite link handler: `craft-conductor://` links stop opening Craft Conductor.
-7. If ticked, the games it set up: the Minecraft Launcher installations and Prism Launcher instances it made (Play on this computer, single-player games, friends' servers you joined), with their worlds. Only what Craft Conductor recorded making is removed, and nothing while that launcher is open (the report says to close it, and how to delete them yourself). The Modrinth App and CurseForge made their profiles themselves, so those are listed for you.
+7. If ticked, the games it set up: the Minecraft Launcher installations and Prism Launcher instances it made (Play on this computer, single-player games, friends' servers you joined), with their worlds, and a mod loader version (Fabric, say) it put in the Minecraft Launcher for them, when nothing else there uses it. Only what Craft Conductor recorded making is removed (a loader version it has no record of putting there is listed for you), and nothing while that launcher is open (the report says to close it, and how to delete them yourself). The Modrinth App and CurseForge made their profiles themselves, so those are listed for you.
 8. If ticked: the exports, the backups (with the copies in a backups copy folder), then the servers and their worlds. A server's folder in the servers folder goes whole, as when you **Delete** a server. From any other folder (one you added from elsewhere, or the Craft Conductor folder itself for a server kept there), only the server's own files go (its server folder, `craft-conductor.toml`, its lock file, manual downloads and state), and the folder itself only if nothing else is left in it. A server folder (`[server] dir`) outside the server's folder is never deleted: the report lists it for you. Likewise a backups folder you pointed a server at loses only its backups (the `.tar.gz` files, their notes and unfinished ones); your other files there stay.
-9. Its settings and state, the `.craft-conductor` folder: sign-in, people, paired phones and passkeys, logs, the shared Java, the downloaded cloudflared and the backup lock key. Then `craft-conductor` in your home folder, if nothing is left in it. On Windows, the shared Java in `C:\ProgramData\craft-conductor-java-<your account's id>` goes too, when Craft Conductor put it there for your account (another account's folder of that name is never touched); it's kept while a server that didn't stop may still use it.
+9. Its settings and state, the `.craft-conductor` folder: sign-in, people, paired phones and passkeys, logs, the shared Java, the downloaded cloudflared and the backup lock key. The shared Java stays while a server that didn't stop may still be running on it (the report says so). Then `craft-conductor` in your home folder, if nothing is left in it. On Windows, the shared Java in `C:\ProgramData\craft-conductor-java-<your account's id>` goes too, when Craft Conductor put it there for your account (another account's folder of that name is never touched); it's kept while a server that didn't stop may still use it.
 10. The program. On Windows the `.exe` is deleted once Craft Conductor has closed (it's tried for up to 10 minutes, with no windows popping up; the report says to delete it yourself if it's still there after that); on Linux and macOS at once. Installed with pip or pipx, or running in Docker, it can't remove itself: the report gives the command (`pipx uninstall craft-conductor`, `python -m pip uninstall craft-conductor`, or `docker rm` and `docker rmi`).
 
 Nothing outside what Craft Conductor made is deleted: every file and folder comes from its own list, a folder that may hold your own files loses only Craft Conductor's own files, nothing is deleted through a link or junction, and never your home folder, a drive or a system folder.

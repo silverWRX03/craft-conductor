@@ -190,7 +190,7 @@ def test_it_stops_the_servers_runs_the_plan_reports_and_the_hub_exits(uhub):
     # The steps, in order, each with its label (two parts may share a key: "tunnels").
     labels = [s["label"] for s in done["steps"]]
     assert labels[0] == "Stopping the servers" and "Settings and state" in labels
-    assert all(s["status"] in ("done", "failed", "kept") for s in done["steps"])
+    assert all(s["status"] in ("done", "failed", "left", "kept") for s in done["steps"])
     # Each server was stopped the usual way (its manager asked to stop), before anything was deleted.
     assert not hub._threads["alpha"].is_alive() and alpha.stop_requested.is_set()
     state = hub.home / ".craft-conductor"

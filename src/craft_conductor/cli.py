@@ -905,10 +905,32 @@ def cmd_backup(args) -> int:
     return 0
 
 
+PANEL_HAS_IT = ("the control panel is looking after this server: restore it there (the server's Backups page), "
+                "or quit Craft Conductor first")
+
+
+def _panel_pid(m, pid: int) -> bool:
+    """``pid`` (the one looking after the server, from its pid file) is the control panel's: the panel keeps
+    that file while it's open, whether or not the server runs (#391)."""
+    from . import hub as hubmod
+    root = Path(getattr(m.config, "root", m.server_dir))
+    for home in dict.fromkeys([default_home(), *root.resolve().parents]):
+        try:
+            if int(hubmod.hub_pid_path(home).read_text().strip()) == pid:
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def cmd_restore(args) -> int:
     m = _manager(args)
-    if running_pid(m) or _server_port_open(m):
+    pid = running_pid(m)
+    if _server_port_open(m) or (pid and not _panel_pid(m, pid)):
         print("stop the server first")
+        return 1
+    if pid:  # (the panel, with the server stopped: it could start it again in the middle of the restore)
+        print(PANEL_HAS_IT)
         return 1
     backups = backup.list_backups(m.config.backups.dir)
     archive = Path(args.archive) if args.archive else (backups[-1] if backups else None)

@@ -1609,5 +1609,15 @@
   "Press Help at the top, or F1, to read about the page you're on. It opens beside the page.": "Nhấn Trợ giúp ở trên cùng, hoặc F1, để đọc về trang bạn đang xem. Nó mở ra bên cạnh trang.",
   "Help at the top of every page, or F1, opens the help for that page beside it. Contents shows any other part of the manual.": "Trợ giúp ở đầu mỗi trang, hoặc F1, mở trợ giúp của trang đó ngay bên cạnh. Mục lục hiển thị bất kỳ phần nào khác của hướng dẫn.",
   "Help and User manual in the menu open over your page. Close Help or Escape takes you back, with what you typed still there.": "Trợ giúp và Hướng dẫn sử dụng trong menu mở đè lên trang của bạn. Đóng trợ giúp hoặc Escape đưa bạn quay lại, những gì đã nhập vẫn còn.",
-  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)"
+  "Craft Conductor settings → Connections → Sharing with friends → Router → Automatic port forwarding (UPnP)": "Cài đặt Craft Conductor → Kết nối → Chia sẻ với bạn bè → Bộ định tuyến → Tự động chuyển tiếp cổng (UPnP)",
+  "Not kept there": "Không được giữ ở đó",
+  "Only the newest {n} copies are kept in {cloud}": "Chỉ {n} bản sao mới nhất được giữ trên {cloud}",
+  "good": "tốt",
+  "fair": "khá",
+  "poor": "kém",
+  "Which launchers should have this game?": "Trình khởi chạy nào nên có trò chơi này?",
+  "pick “{name}” in your launcher and press Play.": "chọn “{name}” trong trình khởi chạy và bấm Chơi.",
+  "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "chọn “{name}” trong trình khởi chạy và bấm Chơi. Khi mod của nó cập nhật, Kiểm tra cập nhật trên trang của nó trong Craft Conductor sẽ đưa chúng vào.",
+  "Then choose Multiplayer: {name} is in the list.": "Rồi chọn Nhiều người chơi: {name} có trong danh sách.",
+  "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "Nếu máy chủ cập nhật sau này, hãy mở lại Craft Conductor và chọn nó trong “Máy chủ bạn đã tham gia” để cập nhật mod."
 }

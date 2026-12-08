@@ -41,7 +41,7 @@ For each user-visible feature: add at least one applicable real-world acceptance
 
 ```powershell
 python tools/real_world_tests.py add-test --section "Feature: Bedrock" --step "On a Paper server, enable Geyser and connect a Bedrock client" --tag minecraft-version
-python tools/real_world_tests.py new-run --run v0.29.0-win11 --version 0.29.0 --kind feature --os "Windows 11" --features 882 --fixes 877
+python tools/real_world_tests.py new-run --run v0.29.0-win11 --version 0.29.0 --kind feature --os "Windows 11" --features 882 --fixes 877 --ui-changes yes
 ```
 
 ## Tests that will not be run (N/A)
@@ -59,9 +59,11 @@ python tools/real_world_tests.py unhold --ids 31-49,781-801,821
 
 A `--kind minecraft` run includes the 20 existing release-gate tests plus tests tagged `minecraft-version`. A `--kind high-risk` run additionally includes `security`-tagged cases. A `--kind full` run selects all tests. The default `patch`/`feature` run selects the 20 existing release-gate cases plus `--features`, `--fixes` and `--extra` cases. Select other tests by risk, not only by category. No test automatically passes based on a prior version.
 
+`new-run` asks `--ui-changes yes` or `no`: does the release change the control panel's pages? The screen-reader check (818, marked `"when": "ui-changes"` in the catalog) joins the gate only with `yes`; a `--kind full` run always has it. Answer `yes` for any change to what the pages show or how they're used, unless a new test in the same run already checks the changed pages with a screen reader (feature tests check what a page does; 818 checks that it still reads well with Narrator and works from the keyboard).
+
 ## Release safety
 
-The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release. `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
+The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release (818 only when the release changes the pages: see `--ui-changes` above). `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
 
 To produce the **public** Pages data (without any notes, tester names, hardware, addresses or evidence):
 

@@ -305,9 +305,10 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
         server_dir.mkdir(parents=True, exist_ok=True)
         listed = {s.id for s in cfg.mods}
 
-        added, local, skipped, removed = [], [], 0, 0
+        added, local, skipped, removed, unavailable = [], [], 0, 0, []
         held, left_out, files = {}, [], {}  # (what's remembered for updating the pack: packupdate.py)
         excluded = set(exclude)
+        gone = _gone_projects(http, index)
         unsafe = safearchive.Skipped(f"the downloads listed by {what}")
         for f in index.get("files", []):
             if (f.get("env") or {}).get("server") == "unsupported":
@@ -327,7 +328,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                 continue
             urls = [u for u in f.get("downloads", []) if isinstance(u, str)]
             m = next((MODRINTH_FILE.match(u) for u in urls if MODRINTH_FILE.match(u)), None)
-            if m and path.startswith("mods/") and path.endswith(".jar"):
+            if m and path.startswith("mods/") and path.endswith(".jar") and m.group(1) not in gone:
                 pid = m.group(1)
                 if pid not in listed:
                     # Held at the version the pack lists (see curseforgepack.apply).
@@ -342,7 +343,19 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
             if not url or not (hashes.get("sha1") or hashes.get("sha512")):
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
-            http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
+            if m and m.group(1) in gone:
+                # A mod no longer on Modrinth (#411): the file the pack holds it at, as the pack lists it, or
+                # the pack goes on without it (and says so) rather than failing as a whole.
+                try:
+                    http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
+                except (HttpError, OSError) as e:
+                    log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s): the "
+                                "server is set up without it", target.name, e)
+                    unavailable.append(target.name)
+                    continue
+                log.info("%s isn't on Modrinth any more: using the file %s lists", target.name, what)
+            else:
+                http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
             local.append(path)
             if hashes.get("sha1"):
                 files["/".join(safearchive.parts(path))] = str(hashes["sha1"]).lower()
@@ -364,4 +377,21 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
     log.info("applied %s: Minecraft %s, %s, %d mods from Modrinth, %d other files, %d config files",
              title, minecraft, loader, len(added), len(local), copied)
     return {"name": title, "minecraft": minecraft, "loader": loader, "mods": len(added), "files": len(local),
-            "overrides": copied, "client_only": skipped, "removed": removed}
+            "overrides": copied, "client_only": skipped, "removed": removed, "unavailable": unavailable}
+
+
+def _gone_projects(http: HttpClient, index: dict) -> set[str]:
+    """The pack's Modrinth mods whose project is gone from Modrinth (#411), asked for in a few requests.
+    When Modrinth can't be asked, none are taken as gone (the install then says what's wrong)."""
+    pids = sorted({m.group(1) for f in index.get("files", []) if isinstance(f, dict)
+                   for u in f.get("downloads", []) if isinstance(u, str) and (m := MODRINTH_FILE.match(u))})
+    found: set[str] = set()
+    for i in range(0, len(pids), 300):
+        part = pids[i:i + 300]
+        try:
+            data = http.get_json(f"{MODRINTH}/projects", params={"ids": json.dumps(part)})
+        except (HttpError, OSError, ValueError) as e:
+            log.debug("couldn't check the modpack's mods are still on Modrinth: %s", e)
+            return set()
+        found |= {str(p.get("id")) for p in data if isinstance(p, dict)} if isinstance(data, list) else set(part)
+    return set(pids) - found

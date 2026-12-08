@@ -373,7 +373,7 @@ def test_a_server_that_wont_stop_is_kept_and_the_exit_code_says_so(home, monkeyp
     monkeypatch.setattr(cli, "UNINSTALL_STOP_UNANSWERED", 0.5)
     assert cli.main(["uninstall", "--yes", "--delete-servers", "--delete-backups"]) == 1
     assert not home.runner.gone(home.alpha / "server") and not home.runner.gone(home.alpha / "backups")
-    assert home.runner.gone(home.beta) and home.runner.gone(home.state)
+    assert home.runner.gone(home.beta) and home.runner.gone(home.state / "hub.json")
     out = capsys.readouterr().out
     assert f"the server in {home.alpha} is still running" in out
     assert not (home.alpha / ".craft-conductor" / "stop-requested").exists()  # (the unanswered request isn't left behind)
@@ -496,6 +496,38 @@ def test_restore_with_no_terminal_says_to_add_yes(tmp_path, monkeypatch, capsys)
     monkeypatch.setattr("builtins.input", lambda *a: (_ for _ in ()).throw(EOFError()))
     assert cli.cmd_restore(SimpleNamespace(archive=None, yes=False)) == 1
     assert "add -y" in capsys.readouterr().out and archive.exists()
+
+
+def _restore_setup(tmp_path, monkeypatch, pid):
+    from types import SimpleNamespace
+    home = tmp_path / "home"
+    server = home / "servers" / "alpha"
+    server.mkdir(parents=True)
+    (home / ".craft-conductor").mkdir()
+    m = SimpleNamespace(server_dir=server, config=SimpleNamespace(root=server, backups=SimpleNamespace(dir=tmp_path / "b")))
+    monkeypatch.setattr(cli, "_manager", lambda args: m)
+    monkeypatch.setattr(cli, "running_pid", lambda m: pid)
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)
+    monkeypatch.setenv("CRAFT_CONDUCTOR_HOME", str(tmp_path / "elsewhere"))
+    return home
+
+
+def test_restore_under_an_open_control_panel_says_so(tmp_path, monkeypatch, capsys):
+    """#391: the panel keeps the server's pid file while it's open, with the server stopped too."""
+    from types import SimpleNamespace
+    home = _restore_setup(tmp_path, monkeypatch, pid=4321)
+    (home / ".craft-conductor" / "hub.pid").write_text("4321")
+    assert cli.cmd_restore(SimpleNamespace(archive=None, yes=True)) == 1
+    out = capsys.readouterr().out
+    assert "control panel is looking after this server" in out and "stop the server first" not in out
+
+
+def test_restore_with_craft_conductor_run_still_running_says_stop_it(tmp_path, monkeypatch, capsys):
+    from types import SimpleNamespace
+    home = _restore_setup(tmp_path, monkeypatch, pid=4321)
+    (home / ".craft-conductor" / "hub.pid").write_text("999")  # (another panel's, not the one looking after it)
+    assert cli.cmd_restore(SimpleNamespace(archive=None, yes=True)) == 1
+    assert "stop the server first" in capsys.readouterr().out
 
 
 def test_a_file_where_the_home_folder_goes_is_named(tmp_path, monkeypatch, capsys):

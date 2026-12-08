@@ -50,7 +50,7 @@ h1,h2,h3,.view-title,.page-title,.brand { color:var(--bright); text-transform:up
 .btn,.cc-btn,input,select,textarea,.switch { border-color:var(--field-border); }
 .btn.primary { background:var(--accent); border-color:var(--accent); color:var(--on-accent); }
 .btn.primary:hover:not(:disabled) { background:var(--panel); color:var(--accent); border-color:var(--accent); }
-/* Only Start, Create my server and a question's answer (.cta) are filled with the accent; every other button is an ordinary one,
+/* Only Start and Create my server (.cta) are filled with the accent (#392); every other button is an ordinary one,
    and the accent marks what's chosen (the page in the sidebar, a picked card, the side of a switch on show). */
 .btn.primary:not(.cta) { background:var(--panel); background-image:none; border-color:var(--field-border); color:var(--bright); box-shadow:none; }
 .btn.primary:not(.cta):hover:not(:disabled) { background:var(--hover-bg); background-image:none; border-color:var(--hover-border); color:var(--bright); }

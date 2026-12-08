@@ -3779,6 +3779,10 @@ class Api:
         client_local = [p.name for p in local_jars(cfg)] if self.d.setup_pending else []
         motd = read_properties(self.m.server_dir / "server.properties").get("motd", "")
         rec = cfg.modpack
+        removed = []
+        if rec is not None and self.d.setup_pending:  # (the pack's mods removed by hand stay removed, #395)
+            from .packupdate import load_state
+            removed = load_state(cfg.root)["removed"][:5000]
         named = motd.strip().lower() not in ("", "a minecraft server")  # (Minecraft's own default isn't a name given)
         if not (mods or local or client_local or rec or named) and cfg.server.minecraft == "latest" and cfg.server.loader == "fabric":
             return None  # the untouched default
@@ -3787,7 +3791,7 @@ class Api:
                 "memory_gb": int(mem.group(1)) if mem and 1 <= int(mem.group(1)) <= 64 else None,
                 "local": local, "client_local": client_local, "motd": motd[:59] if named else "",
                 "modpack": None if rec is None else {
-                    "source": rec.source, "project": rec.project, "name": rec.name,
+                    "source": rec.source, "project": rec.project, "name": rec.name, "removed": removed,
                     "version_id": f"curseforge:{rec.version}" if rec.source == "curseforge" else rec.version}}
 
     def setup_apply(self, q, b) -> dict:

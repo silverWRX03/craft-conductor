@@ -316,6 +316,7 @@ def test_new_server_from_a_modpack_and_local_files(hub_env):
                        "hashes": {"sha1": "0" * 40}, "env": {"server": "required"}}],
                      overrides={"overrides/config/pack.txt": "from the pack"})
     hub.http.json[f"{API}/project/AAA00000"] = hub.http.json[f"{API}/project/AAA"] | {"id": "AAA00000"}
+    hub.http.json[f"{API}/projects"] = hub.http.json.get(f"{API}/projects", []) + [hub.http.json[f"{API}/project/AAA00000"]]  # (still on Modrinth, #411)
     hub.http.json[f"{API}/project/AAA00000/version?" + "loaders=%5B%22fabric%22%5D"] = \
         hub.http.json[f"{API}/project/AAA/version?" + "loaders=%5B%22fabric%22%5D"]
     hub.http.json[f"{API}/version/V1111111"] = hub.http.json[f"{API}/version/AAA-1.0"] | {"id": "V1111111", "project_id": "AAA00000"}  # (the pack's file)
