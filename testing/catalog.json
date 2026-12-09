@@ -10289,5 +10289,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1186,
+    "section": "0.31.3 open-issue fixes",
+    "step": "In Craft Conductor settings → Appearance, pick Deutsch, then open a server's Manage Mods, Friends and Remote access & phones pages and Help: every piece of text is in German (button names Craft Conductor shows in English, like Check for updates, can stay in English). Pick English again afterwards. (#448)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
