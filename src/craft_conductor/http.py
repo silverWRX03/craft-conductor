@@ -88,7 +88,16 @@ def _pinned_opener(fp: str) -> urllib.request.OpenerDirector:
         def https_open(self, req):
             return self.do_open(Connection, req)
 
-    return urllib.request.build_opener(Handler)
+    class NoRedirects(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args):  # (never on elsewhere: an answer to go to plain HTTP is an error)
+            return None
+
+    # Nothing but the pinned HTTPS (no plain HTTP, FTP or files, for anything it's sent on to).
+    opener = urllib.request.OpenerDirector()
+    for h in (urllib.request.ProxyHandler(), Handler(), NoRedirects(), urllib.request.HTTPDefaultErrorHandler(),
+              urllib.request.HTTPErrorProcessor(), urllib.request.UnknownHandler()):
+        opener.add_handler(h)
+    return opener
 
 
 _WINDOWS = sys.platform == "win32"

@@ -219,15 +219,16 @@ def test_check_my_setup_offers_to_remove_rules_for_ports_nothing_uses(hub_env, m
     hub, c = hub_env
     login(c)
     write_properties(hub.get("alpha").m.server_dir / "server.properties", {"server-port": "25599"})
+    share = hub.share_settings()["port"]  # (the friends' download port: the test's own, conftest.py)
     st = state([ours(25599), ours(25611, "Craft Conductor: Test World Spaces (Minecraft) (TCP 25611)"),
-                ours(8766, "Craft Conductor: friends downloads (TCP 8766)")])   # (8766 is the friends' download port)
+                ours(share, f"Craft Conductor: friends downloads (TCP {share})")])
     removed = []
     monkeypatch.setattr(firewall, "read", lambda timeout=30, fresh=False: st)
     monkeypatch.setattr(firewall, "available", lambda: True)
     monkeypatch.setattr(firewall, "remove", lambda names, timeout=300: removed.append(names))
     checks = {x["id"]: x for x in c.get("/api/servers/alpha/doctor")[1]["checks"]}
     old = checks["firewall-old"]
-    assert old["action"] == "firewall-clean" and "TCP 25611" in old["detail"] and "25599" not in old["detail"] and "8766" not in old["detail"]
+    assert old["action"] == "firewall-clean" and "TCP 25611" in old["detail"] and "25599" not in old["detail"] and str(share) not in old["detail"]
     away = {"X-Forwarded-For": "203.0.113.9"}
     assert c.post("/api/servers/alpha/doctor/fix", {"action": "firewall-clean"}, headers=away)[0] in (401, 403)
     assert not removed

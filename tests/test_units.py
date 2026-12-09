@@ -742,3 +742,20 @@ def test_colour_codes_in_the_server_output_are_left_out(tmp_path):
         proc.stop(10)
     assert list(proc.lines)[:2] == ["[12:00:00 INFO]: ℹ Server Plugins (2):", "[12:00:00 INFO]:  - Chunky, TAB"]
     assert seen[:2] == list(proc.lines)[:2]
+
+
+def test_the_servers_last_lines_are_read_while_none_are_added(tmp_path):
+    """tail() read the lines while the server wrote one: now and then "deque mutated during iteration"
+    (the Dashboard's console, a crash report)."""
+    import threading
+    from craft_conductor.process import ServerProcess
+    p = ServerProcess(["java"], tmp_path, echo=False)
+    p.lines.extend(["one", "two", "three"])
+    got = []
+    with p._line_cond:  # (as while the server's reader adds a line)
+        t = threading.Thread(target=lambda: got.append(p.tail(2)))
+        t.start()
+        t.join(0.3)
+        assert t.is_alive() and got == []  # (it waits for the line to be in)
+    t.join(5)
+    assert got == [["two", "three"]]

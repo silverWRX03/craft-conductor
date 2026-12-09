@@ -488,3 +488,53 @@ def test_a_server_installed_from_outside_while_listed_shows_its_minecraft(hub_en
     assert d.m.lock.minecraft == "1.21.1"
     login(c)
     wait_for(lambda: c.get("/api/servers/older-server/status")[1]["minecraft"] == "1.21.1", timeout=20)
+
+
+def test_a_server_still_finishing_something_isnt_deleted_from_under_it(hub_env):
+    """Delete waited 30 seconds for the server's own thread to stop, then deleted its folder anyway, with
+    the thread still running in it."""
+    import threading
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    busy = threading.Event()
+    stuck = threading.Thread(target=busy.wait, daemon=True)
+    stuck.start()
+    real = hub._threads.get("alpha")
+
+    class Quick:  # (Delete's 30 seconds, without waiting them)
+        def __init__(self, t): self.t = t
+        def join(self, timeout=None): return self.t.join(0.1)
+        def is_alive(self): return self.t.is_alive()
+    hub._threads["alpha"] = Quick(stuck)
+    try:
+        status, body, _ = c.post("/api/hub/delete", {"id": "alpha", "delete_files": True})
+        assert status == 400 and "try again" in body["error"], body
+        assert hub.get("alpha") is d and (d.m.config.root / "craft-conductor.toml").exists()
+        assert not d.stop_requested.is_set()  # (it goes on looking after the server)
+    finally:
+        busy.set()
+        stuck.join()
+        if real is not None:
+            hub._threads["alpha"] = real
+
+
+def test_saving_settings_writes_the_file_once_whole(hub_env, monkeypatch):
+    """Settings were written one at a time, and put back by writing the old file over it: a change made
+    meanwhile (a schedule saved at the same moment) was lost, and a failure halfway could leave half."""
+    import tomllib
+    from craft_conductor import config as configmod
+    hub, c = hub_env
+    login(c)
+    path = hub.get("alpha").m.config.path
+    writes = []
+    real = configmod.write_text
+    monkeypatch.setattr(configmod, "write_text", lambda p, t: (writes.append(p), real(p, t))[1])
+    assert c.post("/api/servers/alpha/settings", {"restart_on_crash": False, "find_lag": True})[0] == 200
+    assert writes == [path]
+    saved = tomllib.loads(configmod.read_text(path))["server"]
+    assert saved["restart_on_crash"] is False and saved["find_lag"] is True
+
+    before, writes[:] = path.read_bytes(), []
+    status, body, _ = c.post("/api/servers/alpha/settings", {"restart_on_crash": True, "cpu_cores": "many"})
+    assert status == 400 and writes == [] and path.read_bytes() == before, body

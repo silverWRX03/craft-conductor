@@ -274,7 +274,7 @@ def test_new_server_ids_keep_accented_letters():
     ("Rückkehr Café", "Rückkehr Café"),                 # (letters in any language are kept, #300)
     ("Rückéhr", "Rückéhr"),                        # (an accent typed as its own character stays on its letter)
     ("Ελληνικά 日本 сервер", "Ελληνικά 日本 сервер"),
-    ("a/b\c:d*e?f\"g<h>i|j", "abcdefghij"),             # (nothing a file name can't hold)
+    ("a/b\\c:d*e?f\"g<h>i|j", "abcdefghij"),             # (nothing a file name can't hold)
     ("evil‮gpj.exe\x07", "evilgpj.exe"),           # (no direction or control characters)
     ("...", "server"),
 ])

@@ -90,7 +90,8 @@ class ServerProcess:
         log.info("starting server: %s", " ".join(self.argv))
         self.ready.clear()
         self.stopping = False
-        self.lines.clear()
+        with self._line_cond:
+            self.lines.clear()
         from . import limits
         extra = limits.popen_options(self.cpu_cores, self.priority)
         options = {**NO_WINDOW, **extra}
@@ -249,4 +250,5 @@ class ServerProcess:
         return self.proc.returncode
 
     def tail(self, n: int = 30) -> list[str]:
-        return list(self.lines)[-n:]
+        with self._line_cond:  # (read while the server writes a line: "deque mutated during iteration")
+            return list(self.lines)[-n:]

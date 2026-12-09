@@ -128,10 +128,14 @@ def unlock_file(src: Path, dst: Path) -> None:
         if not hmac.compare_digest(mac.digest(), f.read(32)):
             raise ValueError("the locked part of the backup was changed or damaged")
         f.seek(len(header))
+        os.close(os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))  # (opened: this account's only)
+        private.protect(dst)
         with open(dst, "wb") as out:
             block, left = 0, body_size
             while left:
                 chunk = f.read(min(CHUNK, left))
+                if not chunk:  # (cut short since it was checked)
+                    raise ValueError("the locked part of the backup is cut short")
                 out.write(_xor(chunk, _keystream(enc_key, nonce, block, len(chunk))))
                 block += len(chunk) // 64
                 left -= len(chunk)

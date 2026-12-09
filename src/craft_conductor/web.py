@@ -6081,8 +6081,10 @@ class Api:
             if port in self.web.hub.reserved_ports():
                 raise ApiError(400, f"Craft Conductor itself uses port {port} (the control panel or friends' downloads); pick another")
         path = self.m.config.path
-        original = path.read_bytes()  # (put back exactly as it was if anything goes wrong)
-        try:
+        # All of them changed in memory and written once, whole, with no other change to the file between
+        # (one at a time per setting, a save at the same moment could be lost, or a failure leave half).
+        with configmod._edit_lock:
+            original = text = configmod.read_text(path)
             for key, value in b.items():
                 if key not in self.SETTINGS:
                     raise ApiError(400, f"unknown setting {key}")
@@ -6104,12 +6106,14 @@ class Api:
                     literal = json.dumps(str(value))
                 if literal is None:
                     raise ApiError(400, f"{key} must be true or false")
-                configmod.set_value(path, table, toml_key, literal)
-            configmod.parse(self.m.config.root, tomllib.loads(configmod.read_text(path)))  # validate
-            self.m.reload_config()
-        except Exception:
-            path.write_bytes(original)
-            raise
+                text = configmod.with_value(text, table, toml_key, literal)
+            configmod.parse(self.m.config.root, tomllib.loads(text))  # validate
+            configmod.write_text(path, text)
+            try:
+                self.m.reload_config()
+            except Exception:
+                configmod.write_text(path, original)
+                raise
         props = self.m.server_dir / "server.properties"
         existing = read_properties(props)
         changed = {k: v for k, v in advanced.items() if existing.get(k, serverprops.BY_KEY[k].default) != v}
