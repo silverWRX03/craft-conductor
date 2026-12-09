@@ -103,6 +103,10 @@ STATIC = {"/": ("index.html", "text/html; charset=utf-8"),
 SCREENSHOTS = sorted(f.name for f in resources.files("craft_conductor").joinpath("webui", "screenshots").iterdir()
                      if f.name.endswith(".png"))
 STATIC.update({f"/screenshots/{name}": (f"screenshots/{name}", "image/png") for name in SCREENSHOTS})
+# The control panel's scripts besides app.js (app-*.js, loaded by index.html before it): the package's own files.
+APP_SCRIPTS = sorted(f.name for f in resources.files("craft_conductor").joinpath("webui").iterdir()
+                     if f.name.startswith("app-") and f.name.endswith(".js"))
+STATIC.update({f"/{name}": (name, "text/javascript; charset=utf-8") for name in APP_SCRIPTS})
 # Roboto, the pages' font, with its license (webui/fonts): in pieces by alphabet, each fetched only by a page
 # that shows its letters. The names are the folder's own files, never taken from a request.
 FONTS = sorted(f.name for f in resources.files("craft_conductor").joinpath("webui", "fonts").iterdir() if f.name.endswith(".woff2"))

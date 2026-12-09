@@ -1,0 +1,902 @@
+"use strict";
+// The control panel: making a server: the choices. One of its scripts, loaded in index.html's order
+// (they share one scope: a top-level name in one is seen in all); app.js goes last.
+
+// ------------------------------------------------------------------- setup
+// Kept outside the view so choices survive re-renders and a failed attempt.
+// The setup form's choices. One form at a time: `target` is what it's filling in ("new", or a
+// server's id), and it starts fresh when that changes, so a new server never inherits the
+// choices of the last one set up.
+const freshSetup = () => ({ target: null, setupTab: "quick", presetName: null, friends: true, reach: "playit", loader: null, minecraft: "latest", mods: new Map(), motd: "A Minecraft server",
+  properties: null, advancedOpen: false, max_players: 20, difficulty: "normal", gamemode: "survival", port: 25565, portChosen: false, portTyped: false, memory_gb: null,
+  network_access: null, accept_eula: false, submitted: false, prefilled: false, modpack: null, localMods: [], world: null, showBetas: false,
+  aikar: false, clientMods: new Map(), clientMeta: new Map(), clientLocal: [], companionsSeen: new Set(),  // friends' download: slug -> name; staged files
+  hand: [], handKey: "", handError: "", handCheck: null, handGot: new Map(),  // mods to download by hand: the files; filename -> staging id
+  handPlaces: null, handOnce: null, handClicked: new Set(), handWrong: new Map(), handTold: new Set(), handAsk: false, handBusy: null, handShown: "",  // ...found where they were saved
+  pins: new Map(), fileCheck: null, fileCheckFor: "" });  // held versions (the mod's own key -> {version, number, minecraft}); the file check
+const setupState = freshSetup();
+function resetSetup() {
+  const keep = { friendsFor: setupState.friendsFor, remoteAfterCreate: setupState.remoteAfterCreate };
+  for (const k of Object.keys(setupState)) delete setupState[k];
+  Object.assign(setupState, freshSetup(), keep);
+}
+
+// A mod picked in setup brings the mods it needs along (marked "needed by ..."). Entries:
+// key -> { name, required, explicit (picked by you), by: Set(keys of mods that need it), bad }.
+// Removing a mod removes the dependencies nothing else needs; removing a dependency removes
+// the mods that need it (after asking).
+const setupModKey = (m) => (m.source === "curseforge" ? `curseforge:${m.id}` : m.slug || m.id);
+function setupChanged() { if (setupState.onChange) setupState.onChange(); setupScheduleCheck(); }
+const earlyChannels = () => Object.fromEntries([...setupState.mods].filter(([, m]) => m.channel).map(([k, m]) => [k, m.channel]));
+// The mods picked to use as their datapack build (in the world, not the mods folder).
+const setupDatapacks = () => [...setupState.mods].filter(([, m]) => m.explicit && m.datapack).map(([k]) => k);
+// A world from a newer Minecraft than the server's (#233): its version, or null. Releases only (26.2, 1.21.1).
+function setupWorldNewer() {
+  const st = setupState, world = st.world && st.world.version, server = setupModVersion();
+  const key = (v) => /^\d{1,3}(\.\d{1,3}){1,2}$/.test(v || "") ? v.split(".").map(Number) : null;
+  const a = key(world), b = key(server);
+  if (!a || !b) return null;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0) ? world : null;
+  }
+  return null;
+}
+function setupModVersion() {
+  const st = setupState;
+  return st.minecraft === "latest" ? (st.newest || "") : st.minecraft;
+}
+// The mods a world to import was played with (its level.dat's data packs, world.py) that this server won't
+// have: none at all on a server type without mods, else those not among the mods chosen (#234).
+function setupWorldModsMissing(hasMods) {
+  const st = setupState;
+  const worldMods = (st.world && st.world.mods) || [];
+  if (!worldMods.length) return [];
+  if (!hasMods) return worldMods;
+  const plain = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const have = new Set();
+  for (const [key, m] of st.mods) {
+    for (const x of [key.replace(/^curseforge:/, ""), m.name, m.slug]) if (x) have.add(plain(x));
+  }
+  if (have.has("fabricapi")) have.add("fabric");  // (Fabric API's own data is named "fabric")
+  // (a mod's parts are named after it: Fabric API's "fabric-convention-tags-v2")
+  return worldMods.filter((x) => !have.has(plain(x)) && ![...have].some((h) => h.length >= 4 && plain(x).startsWith(h)));
+}
+const LOADER_LABELS = { fabric: "Fabric", neoforge: "NeoForge", forge: "Forge", quilt: "Quilt", paper: "Paper", purpur: "Purpur", vanilla: "Vanilla" };
+const setupLoaderLabel = () => LOADER_LABELS[setupState.loader] || setupState.loader || "";
+// Mods with only alpha/beta builds for this version: shown on request, added after a warning.
+const EARLY_WARNING = "Early builds (alpha and beta) are unfinished: they can crash the server, break other mods " +
+  "or damage your world. Back up before you rely on them.";
+const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn", title: EARLY_WARNING }, `${c} only`) : null);
+// The mod browser's Add selected mods, for a server: the ones skipped because what they need only has
+// early builds are asked about once, then added with that channel (#133).
+async function addManyEarly(target, mods, r) {
+  const early = r.skipped.filter((x) => x.early);
+  if (!early.length || !(await ask(`${early.map((x) => x.reason).join(". ")}.\n\n${EARLY_WARNING}\n\n` +
+    `Add ${early.length === 1 ? "it" : "them"} anyway?`, { id: "early-builds", ok: "Add anyway" }))) return r;
+  const again = mods.map((m) => [m, early.find((x) => x.name === (m.name || m.id))]).filter(([, x]) => x)
+    .map(([m, x]) => ({ ...m, channel: x.early }));
+  const more = await api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods: again } })
+    .catch((e) => { toast(e.message, true); return null; });
+  if (!more) return r;
+  return { ...r, ...more, added: [...r.added, ...more.added], skipped: [...r.skipped.filter((x) => !x.early), ...more.skipped],
+    for_players: [...(r.for_players || []), ...(more.for_players || [])] };
+}
+async function confirmEarly(mods) {
+  const early = mods.filter((m) => m.channel && m.channel !== "release");
+  return !early.length || ask(`${early.map((m) => m.name).join(", ")} ${early.length === 1 ? "only has" : "only have"} ` +
+    `alpha or beta builds for this Minecraft version.\n\n${EARLY_WARNING}\n\nAdd ${early.length === 1 ? "it" : "them"} anyway?`, { id: "early-builds", ok: "Add anyway" });
+}
+async function setupAddMod(key, name, channel = null, quiet = false) {
+  const st = setupState;
+  const e = st.mods.get(key);
+  if (e) {
+    e.explicit = true;
+    if (channel && channel !== "release") e.channel = channel;
+    if (channel) e.resolvedChannel = channel;
+  } else st.mods.set(key, { name, required: true, explicit: true, by: new Set(), bad: "",
+    channel: channel && channel !== "release" ? channel : null, resolvedChannel: channel || null });
+  setupChanged();
+  return setupCheckMod(key, quiet);
+}
+// A mod picked for friends that runs on both sides is also one of the server's mods: the toast
+// (here and on the Friends page) says so, and what came along with it.
+const alsoOnServerMessage = (name, needs) =>
+  `${name} also runs on the server, so it was added there too` + (needs && needs.length ? `, with ${needs.join(", ")}` : "");
+function announceAlsoOnServer(r) {
+  for (const x of r.also_on_server || []) toast(alsoOnServerMessage(x.name, x.deps));
+  for (const x of r.server_skipped || []) toast(`${x.name} runs on the server too, but couldn't be added there: ${x.reason}`, true);
+}
+// And the other way: a mod picked for the server (mod browser, World step) that runs on both sides
+// goes in friends' mods too, with the mods it needs that also run on both sides. It's added even
+// while the friends' download is off, so it's there when that's switched on.
+const alsoForFriendsMessage = (name, needs, off) =>
+  `${name} also runs on players' computers, so it was added to your friends' mods too` +
+  (needs && needs.length ? `, with ${needs.join(", ")}` : "") + (off ? " (the friends' download is off)" : "");
+function announceForPlayers(r) {
+  for (const x of r.for_players || []) toast(alsoForFriendsMessage(x.name, x.deps, !r.friends_on));
+}
+function setupAlsoForFriends(key) {
+  const st = setupState;
+  const e = st.mods.get(key);
+  if (!e || !e.explicit || e.environment !== "both" || key.startsWith("curseforge:") || !st.loader || runsPlugins(st.loader)) return;
+  const put = (k, name, projectKey, channel) => {
+    if (st.clientMods.has(k)) return false;
+    st.clientMods.set(k, name);
+    st.clientMeta.set(k, { channel, environment: "both", projectKey });
+    return true;
+  };
+  const picked = put(key, e.name, e.projectKey, e.channel);
+  const needs = (e.bothDeps || []).filter((d) => put(d.slug || d.id, d.name, `modrinth:${d.id}`, null)).map((d) => d.name);
+  if (picked || needs.length) toast(alsoForFriendsMessage(e.name, needs, !st.friends));
+}
+// Mods from the mod browser's "Add selected": each checked (as it always is), then into friends'
+// mods too when it runs on both sides.
+function setupAddFromBrowser(mods) {
+  const st = setupState;
+  const players = mods.filter((m) => m.environment === "client" && m.source === "modrinth" && st.loader && !runsPlugins(st.loader));
+  for (const m of players) {
+    const key = m.slug || m.id;
+    st.clientMods.set(key, m.name);
+    st.clientMeta.set(key, { channel: m.channel, environment: "client" });
+    st.friends = true;
+  }
+  if (players.length) { toast(`${listNames(players.map((m) => m.name))}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`); setupChanged(); }
+  return Promise.all(mods.filter((m) => !players.includes(m)).map(async (m) => {
+    const key = setupModKey(m);
+    await setupAddMod(key, m.name, m.channel);
+    setupAlsoForFriends(key);
+  }));
+}
+// Taking a mod off the server (with the mods only it needed): any of them in friends' mods too are
+// asked about, in one question.
+async function setupRemoveServerMod(key) {
+  const st = setupState;
+  const before = [...st.mods.keys()];
+  await setupRemoveMod(key);
+  const gone = before.filter((k) => !st.mods.has(k) && st.clientMods.has(k));
+  if (!gone.length) return;
+  const names = gone.map((k) => st.clientMods.get(k));
+  const them = gone.length === 1 ? "it" : "them";
+  if (!(await ask(`${listNames(names)} ${gone.length === 1 ? "is" : "are"} also in your friends' mods. Remove ${them} from their download too?\n\nCancel keeps ${them} for friends.`,
+    { ok: "Remove from friends' mods" }))) return;
+  for (const k of gone) { st.clientMods.delete(k); st.clientMeta.delete(k); }
+  toast(`${listNames(names)} removed from your friends' mods`);
+  setupChanged();
+}
+const listNames = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+// Everything already on the new server or in friends' mods, for the mod browser to leave out.
+function setupAddedKeys() {
+  const st = setupState;
+  const out = new Set();
+  const add = (source, id) => { if (id) out.add(`${source}:${id}`); };
+  const addKey = (k) => { if (k.includes(":")) out.add(k); else { add("modrinth", k); add("hangar", k); } };
+  for (const [k, m] of st.mods) {
+    addKey(k);
+    if (m.projectKey) out.add(m.projectKey);
+    if (m.from) { add(m.from.source, m.from.id); add(m.from.source, m.from.slug); }
+  }
+  for (const meta of st.clientMeta.values()) if (meta.projectKey) out.add(meta.projectKey);
+  for (const k of [...st.clientMods.keys(), ...setupCompanions().keys()]) addKey(k);
+  const pack = st.modpack;
+  if (pack && Array.isArray(pack.mods)) {
+    const removed = pack.removed instanceof Set ? pack.removed : new Set();
+    for (const m of pack.mods) if (!removed.has(m.path)) { add(m.source, m.project_id); add(m.source, m.slug); }
+  }
+  return out;
+}
+const setupHasServerMod = (key) => { const e = setupState.mods.get(key); return !!(e && e.explicit); };
+async function setupAddAlsoOnServer(key, name, channel) {
+  const added = await setupAddMod(key, name, channel, true);  // (quietly: the one toast says what came along)
+  setupAnnounceCompanions();
+  return (added || []).map((d) => d.name);
+}
+async function setupCheckMod(key, quiet = false) {
+  const st = setupState;
+  const e = st.mods.get(key);
+  if (!e || !st.loader) return;
+  const v = setupModVersion();
+  const url = `/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
+    (v ? `&version=${encodeURIComponent(v)}` : "") + (e.datapack ? "&datapack=1" : "");
+  let r = await api(url + (e.channel ? `&channel=${e.channel}` : "")).catch((err) => {
+    e.bad = `Couldn't check required mods: ${err.message}`; setupChanged(); return null;
+  });
+  if (!r || st.mods.get(key) !== e) return;
+  if (!r.compatible && !quiet) {
+    for (const channel of ["beta", "alpha"].filter((c) => c !== e.channel)) {
+      const candidate = await api(url + `&channel=${channel}`).catch(() => null);
+      if (st.mods.get(key) !== e || setupModVersion() !== v) return;
+      if (!candidate || !candidate.compatible) continue;
+      const needed = candidate.deps.filter((d) => d.channel && d.channel !== "release");
+      if (await confirmEarly(needed.length ? needed : [{ name: e.name, channel }])) {
+        e.channel = channel; r = candidate;
+      }
+      break;
+    }
+  }
+  e.name = r.project.name;
+  e.projectKey = r.project.id ? `${key.startsWith("curseforge:") ? "curseforge" : "modrinth"}:${r.project.id}` : null;
+  e.resolvedChannel = r.channel || null;
+  e.bad = r.compatible ? "" : r.reason;
+  // What's missing for this Minecraft version and server type (which are left as they are), and
+  // the versions that appear to work instead: only offered, never switched to by itself.
+  e.conflict = r.compatible || !r.minecraft || !(r.chain && r.chain.length) ? null : { minecraft: r.minecraft, loader: r.loader,
+    chain: r.chain, checked: r.checked || [], suggestions: r.suggestions || [],
+    builds: r.builds || [], datapack: !!r.datapack };  // (the other server types with a build, and a datapack build)
+  e.from = r.from || null;  // (no build where it was picked: the same mod from the other site)
+  e.where = `${r.loader} ${r.minecraft || ""}`.trim();
+  e.needs = r.deps.map((d) => d.name);  // (what it needs here: "What changed" compares them)
+  // Where it runs, and the mods it needs that run on both sides: what goes in friends' mods with it.
+  e.environment = r.project.environment || "";
+  e.bothDeps = r.deps.filter((d) => d.source !== "curseforge" && d.environment === "both" && d.id);
+  e.companions = r.companions || [];  // what players need on their computers for it
+  if (!quiet) setupAnnounceCompanions();
+  const added = [];
+  for (const d of r.deps) {
+    const dk = d.source === "curseforge" ? `curseforge:${d.id}` : d.slug || d.id;
+    if (!st.mods.has(dk)) {
+      st.mods.set(dk, { name: d.name, required: e.required, explicit: false, by: new Set(), bad: "",
+        channel: e.channel, resolvedChannel: d.channel || null });
+      added.push(d);
+    }
+    const dep = st.mods.get(dk);
+    dep.by.add(key);
+    dep.projectKey = d.id ? `${d.source || "modrinth"}:${d.id}` : dep.projectKey || null;
+    dep.resolvedChannel = d.channel || null;
+    dep.bad = d.compatible ? "" : `No compatible release for Minecraft ${v}` + (d.checked && d.checked.length ? ` on ${d.checked.join(" or ")}` : "");
+    if (!dep.explicit) dep.channel = d.channel && d.channel !== "release" ? d.channel : e.channel;
+  }
+  if (added.length && !quiet) {
+    toast(`Added ${added.map((d) => d.name).join(", ")} because ${added.length === 1 ? "it's" : "they're"} needed by ` +
+      [...new Set(added.map((d) => d.needed_by))].join(" and ") + ".");
+  }
+  setupChanged();
+  return added;
+}
+// Mods the picked server mods need on players' computers: they go in the friends' download
+// by themselves. Each one is announced once.
+function setupCompanions() {
+  const out = new Map();
+  for (const m of setupState.mods.values()) for (const c of m.companions || []) {
+    const k = c.slug || c.id;
+    if (!out.has(k) && !setupState.mods.has(k)) out.set(k, { name: c.name, needed_by: c.needed_by, channel: c.channel || null });
+  }
+  return out;
+}
+// `loaded`: the pack's preview, when the mod browser already read it.
+async function loadSetupModpack(pack, loaded = null) {
+  const st = setupState;
+  if (!pack || pack.loading || Array.isArray(pack.mods)) return;
+  pack.loading = true;
+  pack.error = "";
+  if (st.rerender && !loaded) st.rerender();
+  const r = loaded || await api(`/api/hub/modpack/preview?version=${encodeURIComponent(pack.version_id)}`).catch((e) => {
+    if (st.modpack === pack) { pack.error = e.message; pack.loading = false; if (st.rerender) st.rerender(); }
+    return null;
+  });
+  if (!r || st.modpack !== pack) return;
+  pack.mods = r.mods || [];
+  pack.pack_count = r.count || pack.mods.length;
+  pack.client_only = r.client_only || 0;
+  pack.removed = pack.removed instanceof Set ? pack.removed : new Set(pack.removed || []);
+  // A failed setup opened again: the pack's mods removed by hand then (remembered by their mod key) stay removed (#395).
+  if (Array.isArray(pack.removedKeys)) {
+    const keys = new Set(pack.removedKeys);
+    for (const m of pack.mods) if (m.path && m.project_id && keys.has(`${m.source === "curseforge" ? "curseforge" : "modrinth"}:${m.project_id}`)) pack.removed.add(m.path);
+    delete pack.removedKeys;
+  }
+  // A CurseForge pack's mods that its server pack leaves out are for players: they go in the
+  // friends' download (and leave it again with the pack).
+  pack.friendKeys = [];
+  for (const m of pack.mods.filter((x) => x.for_friends)) {
+    const key = `curseforge:${m.project_id}`;
+    if (st.clientMods.has(key)) continue;
+    st.clientMods.set(key, m.name);
+    st.clientMeta.set(key, { fromPack: pack.name });
+    pack.friendKeys.push(key);
+  }
+  if (pack.friendKeys.length) {
+    st.friends = true;
+    toast(`${pack.friendKeys.length} of ${pack.name}'s mods are only for players: they're in your friends' download`);
+  }
+  pack.loading = false;
+  if (st.rerender) st.rerender();
+}
+// Mods whose authors don't let other apps download them (CurseForge's terms): found as soon as a
+// modpack or mods are chosen, so each can be downloaded from its CurseForge page and loaded here
+// before the server is created (handdownload.py). `hand` is null while it's being checked.
+function setupHandQuery() {
+  const st = setupState;
+  const pack = st.modpack && /^curseforge:/.test(st.modpack.version_id || "") && Array.isArray(st.modpack.mods) ? st.modpack : null;
+  const removed = pack && pack.removed instanceof Set ? pack.removed : new Set();
+  const packHas = pack && pack.mods.some((m) => m.manual && m.included_on_server !== false && !removed.has(m.path));
+  const mods = [...st.mods.entries()].filter(([k]) => k.startsWith("curseforge:"))
+    .map(([k, m]) => ({ id: k.slice("curseforge:".length), channel: m.channel || null }));
+  if (!packHas && !mods.length) return null;
+  return { loader: st.loader, minecraft: pack ? pack.minecraft || st.minecraft : setupModVersion(), mods,
+    modpack_version: packHas ? pack.version_id : "", modpack_exclude: packHas ? [...removed] : [] };
+}
+const setupHandMissing = () => (setupState.hand || []).filter((m) => !setupState.handGot.has(m.filename));
+function setupHandCheck(again = false) {
+  const st = setupState;
+  const body = setupHandQuery();
+  const key = body ? JSON.stringify(body) : "";
+  if (key === st.handKey) return;
+  st.handKey = key;
+  st.handError = "";
+  if (!body) { st.hand = []; st.handCheck = null; return; }
+  st.hand = null;
+  st.handCheck = api("/api/hub/manual/needed", { method: "POST", body }).then((r) => {
+    if (st.handKey !== key) return;
+    st.hand = r.mods || [];
+    const left = setupHandMissing().length;
+    if (left && !again) toast(`${left} mod(s) must be downloaded from CurseForge by hand: see Manage Mods`);
+    if (left) setupHandLook();  // (maybe they're in Downloads already)
+  }).catch((e) => {
+    if (st.handKey !== key || e instanceof Unauthorized) return;
+    st.hand = [];
+    st.handError = e.message;
+  }).finally(() => { if (st.handKey === key && st.onHand) st.onHand(); });
+}
+// While the page waits for them, Craft Conductor looks for them where the browser saved them
+// (every 5 s, and at once when the page is seen again, as after downloading one on CurseForge's
+// page): each one found is loaded as if it had been dropped here. `chosen`: a folder was just picked.
+function setupHandLook(chosen = false) {
+  const st = setupState;
+  if (st.handBusy) return chosen ? st.handBusy.then(() => setupHandLook(true)) : st.handBusy;
+  const missing = setupHandMissing().map((m) => m.filename);
+  if (!missing.length || st.submitted || !isOwner()) return Promise.resolve(null);
+  st.handBusy = api("/api/hub/manual/look", { method: "POST", body: { filenames: missing, ...(st.handOnce ? { folder: st.handOnce } : {}) } }).then((r) => {
+    for (const x of r.found) { st.handGot.set(x.filename, x.id); st.handWrong.delete(x.filename); }
+    // Craft Conductor was restarted since it said which files to download (#243): it's asked again, once.
+    if ((r.unknown || []).length && st.handAgain !== st.handKey) { st.handAgain = st.handKey; st.handKey = null; setupHandCheck(true); }
+    for (const w of r.wrong) st.handWrong.set(w.filename, w.where);
+    handWrongToasts(r.wrong, st.handTold);
+    handFoundToast(r.found, setupHandMissing().length);
+    st.handPlaces = { downloads: r.downloads, folders: r.folders };
+    st.handAsk = setupHandMissing().some((m) => st.handClicked.has(m.filename));
+    const shown = JSON.stringify([st.handPlaces, st.handAsk, [...st.handWrong]]);
+    if ((r.found.length || shown !== st.handShown) && st.onHand) st.onHand();  // (the warnings go once they're in)
+    st.handShown = shown;
+    return r;
+  }).catch((e) => { if (chosen && !(e instanceof Unauthorized)) toast(e.message, true); return null; })
+    .finally(() => { st.handBusy = null; });
+  return st.handBusy;
+}
+function setupChooseHandFolder() {
+  const st = setupState;
+  chooseHandFolder(st.handPlaces, {
+    once: (path) => { st.handOnce = path; setupHandLook(true).then((r) => handNoneIn(path, r)); },
+    always: (path, places) => { st.handPlaces = places; setupHandLook(true).then((r) => handNoneIn(path, r)); } });
+}
+// "Load downloaded mods": a file picker that opens on the Downloads folder (where the browser has
+// one that can), each file checked against CurseForge's checksum as it's loaded.
+async function setupLoadHand(files = null) {
+  const st = setupState;
+  if (!files && window.showOpenFilePicker) {
+    try {
+      const picked = await window.showOpenFilePicker({ startIn: "downloads", multiple: true,
+        types: [{ description: "Minecraft mods (.jar)", accept: { "application/java-archive": [".jar"] } }] });
+      files = await Promise.all(picked.map((x) => x.getFile()));
+    } catch (e) {
+      if (e.name === "AbortError") return;  // (closed without choosing)
+    }
+  }
+  if (!files) {
+    files = await new Promise((done) => {
+      const input = h("input", { type: "file", accept: ".jar", multiple: true, class: "hidden" });
+      input.addEventListener("change", () => { done([...input.files]); input.remove(); });
+      input.addEventListener("cancel", () => { done([]); input.remove(); });
+      document.body.append(input);
+      input.click();
+    });
+  }
+  for (const f of files) {
+    if (!/\.jar$/i.test(f.name)) { toast(`${f.name} isn't a mod (.jar) file`, true); continue; }
+    try {
+      const r = await api(`/api/hub/manual/stage?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f });
+      st.handGot.set(r.filename, r.id);
+      toast(`${r.name} is in`);
+    } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
+  }
+  if (st.onHand) st.onHand();
+}
+// Choose another modpack (or none): the old one's mods for players leave the friends' download.
+// As CLIENT_ONLY in explain.py: a mod that reached for parts of Minecraft only players' computers have.
+const CLIENT_ONLY_CRASH = /invalid dist DEDICATED_SERVER|in environment type SERVER|(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]|\bclient[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client/i;
+// Setup's test start failed on a mod that only runs on players' computers: the mod on this page it
+// names (one of the modpack's, or one you picked), so it can be moved to players' mods or left out.
+function setupPlayersOnlyMod(message) {
+  const st = setupState, text = String(message || "");
+  if (!CLIENT_ONLY_CRASH.test(text)) return null;
+  const named = (/this mod is the problem: ([^\n]+?) \(it /i.exec(text) || [])[1] || "";
+  const ids = [...text.matchAll(/ModID: ([\w.-]+)|\(([\w.-]+)\) has failed to load/gi)].map((m) => (m[1] || m[2]).toLowerCase());
+  const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const fits = (name, slug) => (!!slug && ids.includes(String(slug).toLowerCase()))
+    || (norm(name).length >= 3 && norm(named).startsWith(norm(name)));
+  if (st.modpack && Array.isArray(st.modpack.mods)) {
+    const m = st.modpack.mods.find((x) => x.included_on_server !== false && fits(x.name, x.slug));
+    if (m) return { name: m.name, pack: m, key: m.source === "curseforge" ? `curseforge:${m.project_id}` : (m.slug || m.project_id) };
+  }
+  for (const [key, m] of st.mods) if (m.explicit && fits(m.name, key.replace(/^(modrinth|curseforge):/, ""))) return { name: m.name || key, key };
+  return null;
+}
+function setupChoosePack(pack) {
+  const st = setupState;
+  for (const key of (st.modpack && st.modpack.friendKeys) || []) { st.clientMods.delete(key); st.clientMeta.delete(key); }
+  st.modpack = pack;
+  if (pack) { st.setupTab = "custom"; st.presetName = null; }
+}
+function setupServerModItems() {
+  const st = setupState;
+  const items = [];
+  const directAliases = new Set();
+  for (const [key] of st.mods) {
+    directAliases.add(key.replace(/^curseforge:/, ""));
+    directAliases.add(key.replace(/^modrinth:/, ""));
+  }
+  if (st.modpack && Array.isArray(st.modpack.mods)) {
+    const removed = st.modpack.removed instanceof Set ? st.modpack.removed : new Set();
+    for (const m of st.modpack.mods) {
+      // If the same project was also explicitly picked, craft-conductor.toml already owns it;
+      // modpack.apply deliberately doesn't add it twice.
+      if (m.project_id && (directAliases.has(m.project_id) || (m.slug && directAliases.has(m.slug)))) continue;
+      const onServer = m.included_on_server !== false;
+      items.push({
+        key: `pack:${m.path}`, name: m.name, version: m.version, minecraft: m.minecraft, loader: m.loaders,
+        source: m.source, channel: m.channel, origin: st.modpack.name + " modpack", removed: removed.has(m.path),
+        versions: onServer && m.project_id ? setupVersions(`pack:${m.path}`, `${m.source}:${m.project_id}`, m.source) : null,
+        held: m.project_id ? setupHeld(`${m.source}:${m.project_id}`) : null,
+        problems: m.project_id ? problemsFor(st.fileCheck && st.fileCheck.result, `${m.source}:${m.project_id}`, "server") : [],
+        excludedFromCount: !onServer, side: { value: onServer ? "both" : "players", guessed: onServer && m.source === "curseforge" },
+        tags: [...(m.manual ? ["manual download"] : [])],
+        detail: onServer ? "" : m.side_from === "modrinth"
+          ? "No server pack, and Modrinth says it runs only on players' computers: it goes in friends' download, not on the server."
+          : m.for_friends
+          ? "The pack's server pack leaves it out, so it goes in your friends' download instead of on the server."
+          : "This modpack marks it client-only, so Craft Conductor already leaves it off the server.",
+        // (no question: removing ten pack mods took ten pop-ups; an Undo bar shows instead, see undoToast)
+        undoNote: "The modpack stays selected, but leaving out one of its mods can change gameplay or break other pack mods. Craft Conductor still checks the final set before creating the server.",
+        remove: onServer ? async () => { removed.add(m.path); st.modpack.removed = removed; return true; } : null,
+        restore: onServer ? async () => { removed.delete(m.path); st.modpack.removed = removed; return true; } : null,
+      });
+    }
+  }
+  for (const m of st.localMods) items.push({
+    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"], side: { value: "server" },
+    remove: async () => { st.localMods = st.localMods.filter((x) => x !== m); return true; },
+  });
+  for (const [key, m] of st.mods) {
+    const needers = [...m.by].map((k) => (st.mods.get(k) || {}).name).filter(Boolean);
+    items.push({
+      key, name: m.name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth",
+      channel: m.resolvedChannel || "release", minecraft: setupModVersion(), loader: st.loader,
+      dependency: !m.explicit, neededBy: needers.join(", "), origin: m.explicit ? "selected by you" : "",
+      warning: m.bad && !(m.explicit && m.conflict) ? m.bad : "",
+      tags: [m.datapack ? "datapack" : null, m.from ? `from ${m.from.site}` : null].filter(Boolean),
+      side: m.datapack ? null : { value: m.environment === "server" ? "server" : "both", guessed: !m.environment && key.startsWith("curseforge:") },
+      versions: m.datapack ? null : setupVersions(key, m.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
+      held: setupHeld(m.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, m.projectKey, "server"),
+      detail: m.datapack ? "Its datapack build, in the world's datapacks folder: the world is made with it."
+        : m.from ? `${m.from.picked} has no build for ${m.where}, so it comes from ${m.from.site}.` : "",
+      content: () => m.explicit && m.bad && m.conflict ? setupConflict(key, m) : null,
+      controls: m.explicit ? () => h("label", { class: "row small", title: "Required mods hold back Minecraft upgrades until they support the new version." },
+        h("input", { type: "checkbox", checked: m.required, onchange: (e) => { m.required = e.target.checked; } }), "required") : null,
+      remove: async () => { const before = st.mods.has(key); await setupRemoveServerMod(key); return before && !st.mods.has(key); },
+    });
+  }
+  return items;
+}
+// One mod list: the server's mods and the ones only players get, each with where it goes.
+function setupAllModItems() {
+  const st = setupState;
+  if (!st.loader || runsPlugins(st.loader)) return setupServerModItems().map((m) => ({ ...m, side: null }));  // (plugins: the server only)
+  return [...setupServerModItems(), ...setupFriendModItems().filter((m) => !st.mods.has(m.key))];
+}
+function setupFriendModItems() {
+  const st = setupState;
+  const items = [];
+  for (const [key, name] of st.clientMods) {
+    const meta = st.clientMeta.get(key) || {};
+    items.push({
+      key, name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth", channel: meta.channel || "release",
+      minecraft: setupModVersion(), loader: st.loader,
+      origin: meta.fromPack ? `${meta.fromPack} modpack` : "selected by you", side: { value: st.mods.has(key) ? "both" : "players" },
+      warning: meta.bad || "",
+      versions: setupVersions(key, meta.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
+      held: setupHeld(meta.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, meta.projectKey, "client"),
+      remove: async () => {
+        st.clientMods.delete(key); st.clientMeta.delete(key);
+        // (and then about the mods only it needed that are in friends' mods too)
+        if (setupHasServerMod(key) && await ask(`${name} is also one of the server's mods. Remove it from the server too?\n\nCancel keeps it on the server.`, { ok: "Remove from the server" })) await setupRemoveServerMod(key);
+        return true;
+      },
+    });
+  }
+  for (const m of st.clientLocal) items.push({
+    key: `local:${m.id}`, name: m.name, source: "local", origin: "selected by you", tags: ["local file"], side: { value: "players" },
+    remove: async () => { st.clientLocal = st.clientLocal.filter((x) => x !== m); return true; },
+  });
+  for (const [key, c] of setupCompanions()) items.push({
+    key: `dependency:${key}`, name: c.name, source: "modrinth", dependency: true, neededBy: c.needed_by, side: { value: "players" },
+    channel: c.channel || "release", minecraft: setupModVersion(), loader: st.loader,
+    versions: c.id ? setupVersions(`dependency:${key}`, `modrinth:${c.id}`, "modrinth") : null,
+    held: c.id ? setupHeld(`modrinth:${c.id}`) : null,
+    problems: c.id ? problemsFor(st.fileCheck && st.fileCheck.result, `modrinth:${c.id}`, "client") : [],
+  });
+  return items;
+}
+
+function setupAnnounceCompanions() {
+  const st = setupState;
+  if (!st.friends) return;
+  const byMod = new Map();
+  for (const [k, c] of setupCompanions()) {
+    if (st.companionsSeen.has(k)) continue;
+    st.companionsSeen.add(k);
+    byMod.set(c.needed_by, [...(byMod.get(c.needed_by) || []), c.name]);
+  }
+  for (const [by, names] of byMod) toast(`Added ${names.join(", ")} to your friends' download, because ${by} needs ${names.length === 1 ? "it" : "them"} on players' computers.`);
+}
+async function setupRemoveMod(key) {
+  const st = setupState;
+  const e = st.mods.get(key);
+  if (!e) return;
+  const needers = [...e.by].filter((k) => st.mods.has(k));
+  if (needers.length && !(await ask(`${e.name} is needed by ${needers.map((k) => st.mods.get(k).name).join(", ")}. ` +
+    `Remove ${needers.length === 1 ? "that" : "those"} too?`, { id: "remove-needed-mods", ok: "Remove them" }))) return;
+  const stays = new Map();  // dependency name -> the mods that still need it
+  const drop = (k) => {
+    const x = st.mods.get(k);
+    if (!x) return;
+    st.mods.delete(k);
+    stays.delete(x.name);
+    for (const n of x.by) drop(n);  // what needs it goes with it
+    for (const [ok, o] of [...st.mods]) {
+      if (!o.by.delete(k)) continue;
+      if (!o.explicit && o.by.size === 0) drop(ok);  // nothing needs it any more
+      else if (!o.explicit) stays.set(o.name, [...o.by].map((b) => (st.mods.get(b) || {}).name).filter(Boolean));
+    }
+  };
+  drop(key);
+  for (const [name, needers] of stays) {
+    if (needers.length) toast(`${name} stays: ${needers.join(" and ")} ${needers.length === 1 ? "needs" : "need"} it too.`);
+  }
+  setupChanged();
+}
+// "Newest release" for the server type picked: the version a new server is made on (the mods are
+// checked against it, and never change it).
+async function setupFindNewest(loader, then) {
+  const st = setupState;
+  st.newestFor = loader;
+  const r = await api(`/api/hub/setup/newest?loader=${encodeURIComponent(loader)}`).catch(() => null);
+  if (!r || st.loader !== loader || r.minecraft === st.newest) return;
+  st.newest = r.minecraft;
+  if (st.minecraft === "latest") setupRecheckMods();
+  then();
+}
+// A picked mod that can't be used on the chosen Minecraft version and server type: what it needs,
+// where Craft Conductor looked, and what you can do. Changing the version is only ever your choice.
+function setupConflict(key, m) {
+  const st = setupState;
+  const c = m.conflict;
+  const versions = st.modpack ? [] : c.suggestions;  // (a modpack decides its own version)
+  const useVersion = async (v) => {
+    if (!(await ask(`Change the new server's Minecraft version from ${c.minecraft} to ${v}?\n\nYour other mods are checked again for Minecraft ${v}.`, { ok: "Change Minecraft version" }))) return;
+    st.minecraft = v;
+    setupRecheckMods();
+    if (st.rerender) st.rerender();
+  };
+  const chooseVersion = () => {
+    closeModManager(true);  // (this notice is in Manage Mods, over the page the version is on)
+    const select = document.getElementById("setup-version");
+    if (select) { select.scrollIntoView({ block: "center" }); select.focus(); }
+  };
+  // The mod itself has no build here: which server types have one, and its datapack build (no mods needed).
+  const own = c.chain.length === 1;
+  const loaders = own && !st.modpack ? c.builds.filter((l) => LOADER_LABELS[l]) : [];
+  const useLoader = async (l) => {
+    if (!(await ask(`Change the new server's type from ${c.loader} to ${LOADER_LABELS[l]}?\n\nYour mods are checked again for ${LOADER_LABELS[l]}.`, { ok: `Use ${LOADER_LABELS[l]}` }))) return;
+    st.loader = l;
+    setupRecheckMods(true);
+    if (st.rerender) st.rerender();
+  };
+  const useDatapack = async () => {
+    m.datapack = true;
+    await setupCheckMod(key, true);
+    const unneeded = (m.neededBefore || []).filter((d) => !(m.needs || []).includes(d));  // (e.g. Lithostitched, on Fabric)
+    st.modChanges = [...(st.modChanges || []).filter((x) => !x.includes(`${m.name} has no build for`)),
+      `${m.name} uses its datapack build on ${c.loader}, in the world's datapacks folder` + (unneeded.length ? `: it doesn't need ${unneeded.join(" or ")}.` : ".")];
+    setupChanged();
+  };
+  const exists = [loaders.length ? `It has ${loaders.map((l) => LOADER_LABELS[l]).join(" and ")} builds for Minecraft ${c.minecraft}` : "",
+    own && c.datapack ? `${loaders.length ? "and" : "It has"} a datapack build, which works on any server type and needs no other mods` : ""].filter(Boolean).join(" ");
+  return h("div", { class: "notice warn mt-s", role: "status" },
+    h("strong", {}, !own ? "Dependency unavailable" : `No ${c.loader} build for Minecraft ${c.minecraft}`),
+    own ? null : h("div", { class: "small" }, m.bad),  // (the heading says it for the mod itself)
+    exists ? h("div", { class: "small" }, exists + ".") : null,
+    h("div", { class: "small" }, "Craft Conductor will not change your server type or Minecraft version automatically."),
+    versions.length ? h("div", { class: "small" }, `${own ? `On ${c.loader}, it` : "It"} appears to work on Minecraft ${versions.join(", ")}.`) : null,
+    h("div", { class: "row mt-s" },
+      loaders.map((l) => h("button", { type: "button", class: "btn small", onclick: () => useLoader(l) }, `Use ${LOADER_LABELS[l]}`)),
+      own && c.datapack ? h("button", { type: "button", class: "btn small primary", onclick: useDatapack }, `Stay on ${c.loader}: use its datapack`) : null,
+      versions.map((v) => h("button", { type: "button", class: "btn small", onclick: () => useVersion(v) }, `Use Minecraft ${v}`)),
+      st.modpack ? null : h("button", { type: "button", class: "btn small", onclick: chooseVersion }, "Choose another Minecraft version"),
+      // (as the row's own Remove: asks about the ones also in friends' mods, #147)
+      h("button", { type: "button", class: "btn small danger", onclick: () => setupRemoveServerMod(key) }, `Remove ${m.name}`)));
+}
+// The Minecraft version or server type changed (`loaderChanged`: the server type): dependencies and
+// compatibility may differ. Once every mod is checked again, Manage Mods says what changed (the
+// mods that came or went, and why) and the mod managers that need you are pointed out.
+function setupRecheckMods(loaderChanged = false, point = true) {
+  const st = setupState;
+  // (a recheck still on its way, e.g. the server type's newest Minecraft just found: compared from before that one)
+  const before = st.recheckBefore = st.recheckBefore || new Map([...st.mods].filter(([, e]) => e.explicit).map(([k, e]) => [k, e.needs || []]));
+  for (const [k, e] of [...st.mods]) {
+    if (!e.explicit) st.mods.delete(k);
+    else {
+      e.by.clear();
+      if (loaderChanged) e.datapack = false;  // (a datapack build was picked for the other server type)
+      if ((before.get(k) || []).length) e.neededBefore = before.get(k);  // (for "it doesn't need …" with its datapack)
+    }
+  }
+  const gen = st.recheckGen = (st.recheckGen || 0) + 1;
+  Promise.all([...st.mods.keys()].map((k) => setupCheckMod(k, true)).concat(setupCheckFriendMods())).then(() => {
+    if (gen !== st.recheckGen) return;  // (changed again meanwhile)
+    st.recheckBefore = null;
+    st.modChanges = setupModChanges(before);
+    setupChanged();
+    if (st.rerender) st.rerender();  // (the players' mods card too)
+    if (point) setupAttention({ changed: true });
+  });
+}
+// "What changed" in Manage Mods: for each mod picked, the mods it brought that it no longer needs,
+// and the new ones it needs, here (e.g. "Lithostitched was removed: Terralith doesn't need it on Forge 1.21.11").
+function setupModChanges(before) {
+  const out = [];
+  for (const [k, was] of before) {
+    const e = setupState.mods.get(k);
+    if (!e) continue;
+    const now = e.needs || [];
+    const how = e.datapack ? `${e.name}'s datapack doesn't need it`
+      : e.bad && !now.length ? `${e.name} has no build for ${e.where}, so nothing needs it now`
+        : `${e.name} doesn't need it on ${e.where}`;
+    for (const d of was.filter((x) => !now.includes(x))) out.push(`${d} was removed: ${how}.`);
+    for (const d of now.filter((x) => !was.includes(x))) out.push(`${d} was added: ${e.name} needs it on ${e.where}.`);
+  }
+  return out;
+}
+// A mod picked for players: whether it has a build for this server type and Minecraft version (checked
+// again when either changes; a modpack's own mods for players come with the pack and aren't).
+function setupCheckFriendMods() {
+  const st = setupState;
+  const v = setupModVersion();
+  return Promise.all([...st.clientMods.keys()].filter((k) => !(st.clientMeta.get(k) || {}).fromPack).map(async (key) => {
+    const meta = st.clientMeta.get(key) || {};
+    st.clientMeta.set(key, meta);
+    const r = await api(`/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
+      (v ? `&version=${encodeURIComponent(v)}` : "") + (meta.channel && meta.channel !== "release" ? `&channel=${meta.channel}` : "")).catch(() => null);
+    if (r && st.clientMods.has(key)) {
+      meta.bad = r.compatible ? "" : r.reason;
+      meta.projectKey = r.project && r.project.id ? `${key.startsWith("curseforge:") ? "curseforge" : "modrinth"}:${r.project.id}` : null;
+    }
+  }));
+}
+// The mod managers that need you, and why ("" when nothing does): a mod that can't be used as it is
+// (no build for this server type and version, or what it needs has none), a mod to download by
+// hand; for players, one of their mods with no build. Its button glows while it does.
+function setupServerAttention() {
+  const st = setupState;
+  const bad = [...st.mods.values()].filter((m) => m.bad).length, hand = setupHandMissing().length;
+  return [bad ? `${bad} mod(s) can't be used as they are` : "", hand ? `${hand} mod(s) must be downloaded from CurseForge` : "",
+    fileCheckBad(st.fileCheck, "server") ? "the server wouldn't start with these mods" : "",
+    setupFriendsAttention()].filter(Boolean).join("; ");  // (one mod list: the players' mods are in it too)
+}
+function setupFriendsAttention() {
+  const st = setupState;
+  const bad = [...st.clientMods.keys()].filter((k) => (st.clientMeta.get(k) || {}).bad).length;
+  return [bad ? `${bad} of the players' mods can't be used as they are` : "",
+    fileCheckBad(st.fileCheck, "client") ? "players' Minecraft wouldn't start with these mods" : ""].filter(Boolean).join("; ");
+}
+// After a change of server type or version (`changed`), or when Manage Mods is closed: the page
+// scrolls to the mod manager that needs you, the server's first, then the players'.
+// Change version on the setup page: held versions are kept here (by the mod's own key) and go in
+// the new server's settings. `projectKey` is the mod's own key ("modrinth:<id>"), once looked up.
+function setupVersions(rowKey, projectKey, source) {
+  const st = setupState;
+  if (source !== "modrinth" && source !== "curseforge") return null;
+  let own = projectKey;
+  const pin = own ? st.pins.get(own) : null;
+  const lookup = projectKey || (source === "curseforge" || rowKey.startsWith("curseforge:") ? rowKey : `modrinth:${rowKey}`);
+  return {
+    key: projectKey, held: pin ? pin.version : projectKey ? null : undefined,
+    cacheKey: `${lookup}|${st.loader}|${setupModVersion() || ""}`,
+    load: async () => {
+      const d = await api(`/api/hub/mods/versions?key=${encodeURIComponent(lookup)}&loader=${encodeURIComponent(st.loader)}` +
+        (setupModVersion() ? `&minecraft=${encodeURIComponent(setupModVersion())}` : ""));
+      own = d.key;
+      const held = st.pins.get(d.key);
+      return { ...d, held: held ? held.version : null };
+    },
+    apply: async (version, label) => {
+      if (!own) return false;
+      if (version) st.pins.set(own, { version, number: label, minecraft: setupModVersion() || "" });
+      else st.pins.delete(own);
+      toast(version ? `Version ${label} picked: the server is made with it, and updates leave it there.` : "It follows the newest build again.");
+      setupChanged();
+      return true;
+    },
+  };
+}
+const setupHeld = (projectKey) => { const p = projectKey && setupState.pins.get(projectKey); return p ? p.number || "a picked version" : null; };
+const setupPins = () => Object.fromEntries([...setupState.pins].map(([k, p]) => [k, { version: p.version, minecraft: p.minecraft || "" }]));
+
+// Will the new server's mods start, and players' (the mod loader's own check, on the files): checked
+// again a moment after each change. Create my server waits for it; when something's wrong, the mod
+// manager that has it glows and the page goes there.
+// Creating a server, step by step (Daemon.run_setup's job.progress): what each step is called, and
+// how far along it is for the steps list and the progress bar.
+const SETUP_STEP_TEXT = {
+  pack: "Downloading the modpack", plan: "Choosing the mods' files", manual: "Waiting for mods you download by hand",
+  java: "Getting Java", mods: "Downloading the mods", runtime: "Downloading the Minecraft server",
+  boot: "Starting the server once to check it works",
+};
+function setupSteps(progress) {
+  const p = progress || {};
+  const steps = (Array.isArray(p.steps) ? p.steps : []).filter((s) => SETUP_STEP_TEXT[s]);
+  const at = steps.indexOf(p.step);
+  const items = steps.map((key, i) => ({ key, text: t(SETUP_STEP_TEXT[key]),
+    state: at < 0 || i > at ? "later" : i < at ? "done" : "now" }));
+  const counted = at >= 0 && p.total > 0;
+  const part = counted ? Math.min(1, Math.max(0, (Number(p.done) || 0) / p.total)) : 0;
+  return {
+    items,
+    value: steps.length && at >= 0 ? (at + part) / steps.length : 0,
+    label: at < 0 ? "" : items[at].text + (counted ? ": " + t("{0} of {1}").replace("{0}", Number(p.done) || 0).replace("{1}", p.total) : ""),
+  };
+}
+function drawSetupSteps(box, progress) {
+  const s = setupSteps(progress);
+  refill(box, JSON.stringify(s), s.items.length ? [
+    h("progress", { class: "setup-bar", max: "1", value: String(s.value), "aria-valuetext": s.label, "aria-label": t("Creating your server") }),
+    h("p", { class: "small", role: "status" }, s.label),
+    h("ol", { class: "setup-steps" }, s.items.map((x) => h("li", { class: x.state, ...(x.state === "now" ? { "aria-current": "step" } : {}) },
+      h("span", { class: "step-mark" }, x.state === "done" ? "✓" : ""), x.text))),
+  ] : null);
+}
+
+function setupCheckBody() {
+  const st = setupState;
+  const body = { loader: st.loader, minecraft: st.minecraft, friends: !!st.friends,
+    mods: [...st.mods].filter(([, m]) => m.explicit && m.required).map(([k]) => k),
+    optional_mods: [...st.mods].filter(([, m]) => m.explicit && !m.required).map(([k]) => k),
+    client_mods: st.friends ? [...st.clientMods.keys()] : [],
+    mod_channels: Object.fromEntries([...st.mods].filter(([, m]) => m.explicit && m.channel).map(([k, m]) => [k, m.channel])),
+    datapacks: setupDatapacks(), pins: setupPins() };
+  if (st.modpack) {
+    body.modpack_version = st.modpack.version_id;
+    body.modpack_exclude = [...(st.modpack.removed instanceof Set ? st.modpack.removed : [])];
+  }
+  return body;
+}
+let setupCheckTimer = null;
+function setupScheduleCheck() {
+  clearTimeout(setupCheckTimer);
+  setupCheckTimer = setTimeout(setupFileCheck, 900);
+}
+async function setupFileCheck() {
+  const st = setupState;
+  const body = setupCheckBody();
+  const moddable = st.loader && st.loader !== "vanilla" && !runsPlugins(st.loader);
+  if (!moddable || (!body.mods.length && !body.optional_mods.length && !body.client_mods.length && !body.modpack_version)) {
+    if (st.fileCheck) { st.fileCheck = null; st.fileCheckFor = ""; setupCheckShown(); }
+    return;
+  }
+  const sig = JSON.stringify(body);
+  if (sig === st.fileCheckFor) return;  // (each set of choices is checked once)
+  st.fileCheckFor = sig;
+  st.fileCheck = { running: true };
+  setupCheckShown();
+  let found;
+  try {
+    const result = await runFileCheck("setup", "/api/hub/mods/filecheck", body, (j) => {
+      if (st.fileCheck && st.fileCheck.running) {
+        st.fileCheck.progress = j.total ? `${j.done} of ${j.total}` : "";
+        refreshModManager("setup-server-mods"); refreshModManager("setup-friend-mods");
+      }
+    });
+    if (result === null || st.fileCheckFor !== sig) return;
+    found = { result };
+  } catch (e) {
+    if (st.fileCheckFor !== sig) return;
+    found = { error: e.message };
+  }
+  st.fileCheck = found;
+  setupCheckShown();
+  if (fileCheckBad(found)) setupAttention({ changed: true });
+}
+function setupCheckShown() {
+  const st = setupState;
+  const players = fileCheckBad(st.fileCheck, "client");
+  if (players !== !!st.playersShownBad && st.rerender) {  // (the friends' card, and its button, are drawn with the form)
+    st.playersShownBad = players;
+    st.rerender();
+  } else if (st.renderCreate) st.renderCreate();
+  if (st.onChange) st.onChange();
+  refreshModManager("setup-server-mods");
+}
+function setupAttention({ changed = false } = {}) {
+  const which = changed && setupServerAttention() ? "setup-manage-mods" : null;
+  if (!which) return;
+  requestAnimationFrame(() => {
+    const b = document.getElementById(which);
+    if (b && !browserOpen && !modManagerOpen) b.scrollIntoView({ block: "center", behavior: lessMotion() ? "auto" : "smooth" });
+  });
+}
+
+// A failed job's message, with where its details were written (and a button to open that folder).
+function failureText(message, sid) {
+  const [what, where] = String(message || "").split("\nThe details are in ");
+  if (!where) return what;
+  return h("span", {}, what, h("div", { class: "small mt-s" }, "The details are in ", h("code", { class: "path" }, where),
+    hubInfo && hubInfo.local && sid ? [" ", h("button", { type: "button", class: "link-btn", onclick: () =>
+      api(`/api/servers/${sid}/open`, { method: "POST", body: { what: "reports" } }).catch((e) => toast(e.message, true)) }, "Open the folder")] : null));
+}
+
+// Aikar's flags: tuned garbage collection so big heaps don't cause lag spikes. Offered when a
+// server gets more than 16 GB.
+const AIKAR_ABOVE_GB = 16;
+const memoryGb = (text) => { const m = /^(\d+)([MG])$/i.exec(String(text || "").trim()); return m ? Number(m[1]) / (m[2].toUpperCase() === "M" ? 1024 : 1) : 0; };
+function offerAikar(gb, accept, decline = () => {}) {
+  closeToast("aikar-offer");
+  if (skippedWarnings().includes("aikar")) { decline(); return; }  // "No thanks, don't ask again"
+  const again = h("input", { type: "checkbox" });
+  stickyToast("aikar-offer", [
+    h("strong", {}, `${gb} GB: use Aikar's flags?`),
+    h("span", { class: "small" }, "With this much memory, Java's default garbage collection can pause the server for long enough to cause lag spikes. " +
+      "Aikar's flags are widely used settings that keep those pauses short. Recommended."),
+    h("div", { class: "row mt-s" },
+      h("button", { class: "btn small primary", onclick: () => { closeToast("aikar-offer"); accept(); } }, "Use them"),
+      h("button", { class: "btn small ghost", onclick: () => { if (again.checked) skipWarning("aikar"); closeToast("aikar-offer"); decline(); } }, "No thanks"),
+      h("a", { class: "small", href: "https://docs.papermc.io/paper/aikars-flags", target: "_blank", rel: "noopener noreferrer" }, "What are they? ↗")),
+    h("label", { class: "row small mt-s dont-ask" }, again, "Don't ask me again (No thanks)")]);
+}
+
+// A new server is ready: its dashboard, or the friends' invite when it was made with friends.
+const SETUP_FOLLOWUP_KEY = "craft-conductor-setup-followup";
+let setupFollowup = (() => { try { return JSON.parse(sessionStorage.getItem(SETUP_FOLLOWUP_KEY)) || null; } catch (_) { return null; } })();
+function saveSetupFollowup(value) {
+  setupFollowup = value;
+  try { if (value) sessionStorage.setItem(SETUP_FOLLOWUP_KEY, JSON.stringify(value)); else sessionStorage.removeItem(SETUP_FOLLOWUP_KEY); } catch (_) { /* private mode */ }
+}
+let finishingSetup = false;
+async function setupFinished() {
+  if (!location.hash.endsWith("/setup")) return;  // already on its way (status and job-done both call this)
+  if (finishingSetup) return;
+  if (setupFollowup && setupFollowup.id === server && setupFollowup.remote) {
+    finishingSetup = true;
+    saveSetupFollowup({ ...setupFollowup, phase: "phones" });
+    await act(() => api("/api/hub/network/apply", { method: "POST" }));
+    location.hash = link("dashboard");
+    resumeSetupFollowup();
+    finishingSetup = false;
+    return;
+  }
+  if (setupFollowup && setupFollowup.id === server) {
+    setupState.friendsFor = setupFollowup.friends ? server : null;
+    saveSetupFollowup(null);
+  }
+  if (setupState.friendsFor !== server) { location.hash = link("dashboard"); return; }  // the job's toast says it's ready
+  setupState.friendsFor = null;
+  toast("Your server is ready. Here's your friends' invite.");
+  location.hash = link("friends");
+}
+function resumeSetupFollowup() {
+  const next = setupFollowup;
+  if (!next || next.phase !== "phones" || next.id !== server || PHONE) return;
+  openRemoteAccess({ setup: false, doneLabel: next.friends ? "Continue to Friends" : "Finish setup", onDone: () => {
+    saveSetupFollowup(null);
+    setupState.remoteAfterCreate = false;
+    setupState.friendsFor = null;
+    location.hash = `#s/${next.id}/${next.friends ? "friends" : "dashboard"}`;
+  } });
+}

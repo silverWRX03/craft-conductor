@@ -1,6 +1,6 @@
 """The "Before you update" note of a version, from CHANGELOG.md, for the top of its release notes.
 
-Craft Conductor's update prompt shows the first lines of the release notes (app.js releaseBlurb),
+Craft Conductor's update prompt shows the first lines of the release notes (app-self-update.js releaseBlurb),
 so a change people must know about before they update (one that stops something working) goes
 under its version in the changelog as a line starting with ``**Before you update:**``. The
 release workflow puts it first. Prints nothing when the version has none.
