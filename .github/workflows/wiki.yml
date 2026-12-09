@@ -35,8 +35,8 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git clone --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki-repo
-          # Pictures this used to publish and no longer does (friend-setup.png has the retired name).
-          rm -f wiki-repo/images/friend-setup.png wiki-repo/images/help-mobile.png wiki-repo/images/manual.png \
+          # Pictures this used to publish and no longer does.
+          rm -f wiki-repo/images/help-mobile.png wiki-repo/images/manual.png \
             wiki-repo/images/readiness-day.png wiki-repo/images/settings-day.png
           cp -r wiki-out/. wiki-repo/
           cd wiki-repo

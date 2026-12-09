@@ -1,5 +1,7 @@
 ## What changed
 
+Fixes #
+
 ## Checklist
 
 - [ ] User manual (`src/craft_conductor/webui/manual.md`), Help page, README and docs updated for this change

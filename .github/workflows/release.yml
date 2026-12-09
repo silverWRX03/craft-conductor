@@ -1,9 +1,9 @@
 # Builds the downloadable executables and publishes a GitHub release.
 #
-# To release: set __version__ in src/craft_conductor/__init__.py (e.g. "0.2.0") and merge it, then either
-#   - Actions -> release -> Run workflow, and enter the version (e.g. 0.2.0), or
-#   - git tag v0.2.0 && git push origin v0.2.0
-# The first creates the tag itself. Installed copies of craft-conductor find the release and offer to update.
+# To release: set __version__ in src/craft_conductor/__init__.py (e.g. "0.2.0") and merge it, then
+# Actions -> release -> Run workflow on main, and enter the version (e.g. 0.2.0). It creates the tag itself.
+# Only from main: a release is built from what main has, and the website it publishes (pages.yml) may
+# only deploy from main. Pushing a tag doesn't start a release. Installed copies find the release and offer to update.
 # A beta (a version like 0.3.0b1) is published as a GitHub pre-release: only copies set to the beta
 # channel are offered it, and the container image's :latest tag stays on the newest stable release.
 # Actions from outside GitHub are pinned to a commit, not a tag that can be moved: this workflow holds
@@ -11,8 +11,6 @@
 name: release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
@@ -22,8 +20,13 @@ on:
 permissions:
   contents: read
 
+# One release at a time; a second one waits for the first instead of racing it.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 env:
-  TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
+  TAG: v${{ inputs.version }}
 
 jobs:
   test:
@@ -34,6 +37,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::release runs only on main (this is $GITHUB_REF): Run workflow -> Use workflow from: main"; exit 1
       - name: Check the tag matches the version
         run: |
           version=$(python -c "import sys; sys.path.insert(0, 'src'); import craft_conductor; print(craft_conductor.__version__)")
@@ -127,6 +134,7 @@ jobs:
   publish:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -243,8 +251,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Image name
+        env:
+          REPO: ${{ github.repository }}
         run: |
-          image="ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')"
+          image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
           # :latest is the newest stable release; a beta moves :beta instead.
           if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "MOVING_TAG=$image:latest" >> "$GITHUB_ENV"

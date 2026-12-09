@@ -23,8 +23,8 @@ body:
     id: version
     attributes:
       label: craft-conductor version
-      description: Shown at the bottom of the control panel's menu, e.g. v0.9.0.
-      placeholder: v0.9.0
+      description: Shown at the bottom of the control panel's menu, e.g. v0.31.2.
+      placeholder: v0.31.2
     validations:
       required: true
   - type: dropdown

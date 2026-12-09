@@ -211,11 +211,12 @@ and by hand. It calls `website-build.yml`, which:
 
 1. checks the real-world testing records, the website, the release policy and the simulation
    against the real API (`tests/test_website*.py`, `tests/test_website_demo_contract.py`);
-2. runs the browser tests (Chromium, Firefox, WebKit) on this checkout's control panel;
+2. runs the browser tests (Chromium) on this checkout's control panel;
 3. picks the release (`tools/select_website_release.py`, the policy below), fetches its tag and
    extracts its `src/` exactly as tagged;
 4. checks the simulation answers every address that release's panel calls (`tools/check_demo_contract.py`);
-5. runs the browser tests again with that release's control panel;
+5. runs the browser tests again with that release's control panel, in Chromium, Firefox and WebKit,
+   each in its own job beside the build (`release-browsers`);
 6. builds `_site/` from it, checks every homepage download link is a file of that release, and
    uploads it (and the screenshots, as artifacts).
 
@@ -252,7 +253,7 @@ the build fails with "every release so far is a beta" and nothing is published (
 - **A release's panel calls something new before main's simulation knows it:** the Pages build stops
   at step 4 and the live site keeps the previous release's demo until the simulation catches up.
 - **The browser tests** (`tests/ui_website*.cjs`) go through the pages by their buttons; a renamed
-  button fails them with the step and a screenshot (artifact `website-screenshots`).
+  button fails them with the step and a screenshot (artifacts `website-screenshots*`).
 
 Run the tests locally (Node and Playwright, like the other UI tests):
 

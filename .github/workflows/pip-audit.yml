@@ -12,6 +12,11 @@ on:
     - cron: "23 6 * * *"
   workflow_dispatch:
 
+# A newer push to a pull request replaces its older run; main's and the daily runs always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 
@@ -26,10 +31,10 @@ jobs:
           python-version: "3.12"
       - name: Install the build and test tools, as the other workflows do
         # (keep the PyInstaller range the same as in test.yml, e2e.yml, release.yml and
-        # packaging/build_linux.sh)
+        # packaging/build_linux.sh, and the uv range the same as in packaging/build_linux.sh)
         run: |
           python -m venv "$RUNNER_TEMP/toolchain"
-          "$RUNNER_TEMP/toolchain/bin/pip" install --disable-pip-version-check -e ".[dev]" "pyinstaller>=6.9,<7" build uv
+          "$RUNNER_TEMP/toolchain/bin/pip" install --disable-pip-version-check -e ".[dev]" "pyinstaller>=6.9,<7" build "uv>=0.13,<0.14"
           "$RUNNER_TEMP/toolchain/bin/pip" freeze --exclude-editable > "$RUNNER_TEMP/toolchain.txt"
           cat "$RUNNER_TEMP/toolchain.txt"
       - run: pip install --disable-pip-version-check "pip-audit>=2.10,<3"

@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A newer push to a pull request replaces its older run. On main every merge is tested to the end:
+# cancelling one there (two merges close together) showed main as failed.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -15,7 +17,7 @@ permissions:
 jobs:
   pytest:
     runs-on: ${{ matrix.os }}
-    # Windows starts processes slowly: its run takes about 20 minutes (Linux: 2).
+    # About 13 minutes on Linux, 17 on Windows and macOS (Windows starts processes slowly).
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -55,9 +57,19 @@ jobs:
           pip install -e ".[dev]"
           mkdir -p ../playwright
           npm install --prefix ../playwright --no-save --no-audit --no-fund playwright@1.63.0
+      # Each test's name as it runs, and the stack of a test stuck for 10 minutes, so a hang shows where it is.
       - name: Every test that drives the control panel in a browser
         shell: bash
-        run: pytest -q $(grep -l CRAFT_UI_NODE tests/test_*.py | grep -v -e test_screenshots -e test_website)
+        run: |
+          pytest -v -o faulthandler_timeout=600 --junitxml=browser-results/results.xml             $(grep -l CRAFT_UI_NODE tests/test_*.py | grep -v -e test_screenshots -e test_website)
+      - name: The results, when a test failed (for review)
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-results
+          path: browser-results/
+          if-no-files-found: ignore
+          retention-days: 14
 
   # Catch packaging problems before release time: build the executable and run it.
   package:
@@ -117,6 +129,8 @@ jobs:
       - name: It starts and answers
         run: |
           docker run -d --name craft-conductor-ci -p 8765:8765 craft-conductor:ci
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/auth && break; sleep 1; done
+          ready=0
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/auth && { ready=1; break; }; sleep 1; done
+          [ "$ready" = 1 ] || { echo "::error::the control panel didn't answer within 30 seconds"; docker logs craft-conductor-ci; exit 1; }
           docker logs craft-conductor-ci 2>&1 | grep -q "one-time" || { docker logs craft-conductor-ci; exit 1; }
           docker stop craft-conductor-ci
