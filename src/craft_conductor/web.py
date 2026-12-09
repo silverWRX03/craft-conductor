@@ -1093,7 +1093,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 body = {**body, "__any_port": self.web.risk("any-port")}
             if who:
                 log.info("%s: %s", who, did(path, body))
-            return self._json(200, access.server_answer(subject, sid, path, handler(q, body)))
+            return self._json(200, access.server_answer(subject, sid, path, handler(q, body),
+                                                        roots=(api.m.config.root, api.m.server_dir)))
         except ApiError as e:
             self._fail(e.status, str(e), e.confirm)
         except HttpError as e:  # a website craft-conductor depends on didn't answer

@@ -1,10 +1,10 @@
-.git
-.github
+# Only what `pip install` needs: the rest of the repository (tests, docs, the website, the
+# wiki, packaging artwork, test records) never goes into the image.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!THIRD_PARTY_NOTICES.md
+!src
 **/__pycache__
-*.pyc
-dist
-build
-.build-venv
-tests
-docs
-examples
+**/*.pyc

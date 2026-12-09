@@ -12,6 +12,7 @@ from craft_conductor import config as configmod, modcheck, pinghelper
 from craft_conductor.config import ModSpec
 from craft_conductor.pinghelper import helper_jar, is_helper, unsupported_reason
 from test_manager import manager, update
+from webui_sources import panel_js
 
 VANILLA = "Minecraft doesn't share each player's ping without a mod or plugin, and plain Minecraft runs neither."
 
@@ -514,7 +515,7 @@ def test_the_page_words_match_the_reasons():
     """webui/app.js turns the card's reasons back into their translatable text (PING_REASONS); its patterns
     and templates must match what pinghelper says."""
     from pathlib import Path
-    js = (Path(pinghelper.__file__).parent / "webui" / "app.js").read_text(encoding="utf-8")
+    js = panel_js()
     block = js[js.index("const PING_REASONS = ["):]
     block = block[:block.index("];")]
     found = re.findall(r'\[/(.+?)/, "(.+?)", "(\{\w+\})"\]', block)

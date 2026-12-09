@@ -1321,12 +1321,23 @@ class Hub:
         return locmod.Plan("backups", old, new, items), ds, keeps
 
     def _exports_plan(self, old: Path, new: Path):
-        """Moving the exports: each server's exports folder, and exports kept at the top."""
+        """Moving the exports: each server's exports folder, and exports kept at the top. A folder
+        moves whole only when it holds nothing but exports; a folder of the person's own that an
+        export was put in keeps their files: only the exports in it move (#443, as uninstall: #427)."""
         from . import locations as locmod
+
+        def export(p: Path) -> bool:
+            return p.name.endswith(".craft-conductor.zip") and not p.is_dir()
         items = []
         if old.is_dir():
-            items = [locmod.Item(x, new / x.name) for x in sorted(old.iterdir())
-                     if (x.is_dir() and any(x.glob("*.craft-conductor.zip"))) or x.name.endswith(".craft-conductor.zip")]
+            for x in sorted(old.iterdir()):
+                if export(x):
+                    items.append(locmod.Item(x, new / x.name))
+                elif x.is_dir() and (zips := sorted(e for e in x.iterdir() if export(e))):
+                    if all(export(e) for e in x.iterdir()):
+                        items.append(locmod.Item(x, new / x.name))
+                    else:
+                        items += [locmod.Item(e, new / x.name / e.name) for e in zips]
         ds = {sid: d for sid, d in list(self.daemons.items()) if d.job and d.job.get("name") == "export"}
         return locmod.Plan("exports", old, new, items), ds
 

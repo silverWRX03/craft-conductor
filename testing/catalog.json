@@ -10225,5 +10225,29 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1177,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Exports folder set to Documents, with a folder of your own in it holding a notes file and an export: Settings → Where files are kept → change the exports folder to a new one. The export is in a folder of the same name in the new place, and the notes file is still in Documents. (#443)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1178,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Invite someone to a server kept on another drive (not under your user folder), with the Manager preset. Make it stop with a problem (a broken mod). Signed in as them on another device: the problem box, the last job and the console show [server folder] or ~ instead of folders, and no addresses.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1179,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Signed in as an invited person on a phone (Tailscale address): add fingerprint or face sign-in on 5 browsers/profiles; the 6th is refused with \"there are already 5 passkeys\". Then, as the owner, Add fingerprint or face sign-in still works.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

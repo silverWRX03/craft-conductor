@@ -14,6 +14,7 @@ from craft_conductor import config as configmod, reach, tunnel
 from craft_conductor.config import ModSpec
 from craft_conductor.properties import read_properties, write_properties
 from test_web import wait_for
+from webui_sources import panel_js
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -496,7 +497,7 @@ def test_the_installer_is_only_opened_from_this_computer():
 
 # ------------------------------------------------------------- the words
 def test_the_page_says_the_same_as_reach_py():
-    js = (ROOT / "src" / "craft_conductor" / "webui" / "app.js").read_text(encoding="utf-8")
+    js = panel_js()
     block = js[js.index("const REACH_TEXT = {"):js.index("};", js.index("const REACH_TEXT = {"))]
     texts = {k: "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', v)) for k, v in re.findall(r"(\w+): ((?:\"[^\n]*\"(?: \+)?\s*)+)", block)}
     assert texts == {"router": reach.ROUTER_RISKS, "playit": reach.PLAYIT_DOWNSIDES, "whitelist": reach.WHITELIST_OFF_WARNING}

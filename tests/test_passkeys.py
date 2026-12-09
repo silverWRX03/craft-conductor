@@ -158,3 +158,27 @@ def test_rsa_passkeys_are_checked_too():
     assert not passkeys.check_signature(stored, message + b"!", tlscert._sign(key, message))
     with pytest.raises(PasskeyError, match="isn't supported"):
         passkeys.public_key({1: 1, 3: -8})
+
+
+def test_an_invited_person_cant_fill_the_owners_passkeys(tmp_path):
+    """The 20 passkeys were for everyone together: an invited person could add them all and the
+    owner couldn't add one. Each invited person has 5 of their own now, and the owner 20."""
+    store = Passkeys(tmp_path)
+    for n in range(passkeys.PERSON_PASSKEYS):
+        client_data, attestation = Phone().create(store.creation_options(RP, owner="user:sam"))
+        store.add(RP, ORIGINS, client_data, attestation, f"Sam {n}", owner="user:sam")
+    client_data, attestation = Phone().create(store.creation_options(RP, owner="user:sam"))
+    with pytest.raises(PasskeyError, match="already 5"):
+        store.add(RP, ORIGINS, client_data, attestation, "one too many", owner="user:sam")
+    client_data, attestation = Phone().create(store.creation_options(RP))
+    assert store.add(RP, ORIGINS, client_data, attestation, "Owner's")["name"] == "Owner's"
+
+
+def test_a_flood_of_sign_in_pages_doesnt_end_a_passkey_being_added(tmp_path):
+    store = Passkeys(tmp_path)
+    phone = Phone()
+    options = store.creation_options(RP)            # (the owner adding one...)
+    for _ in range(300):                             # (...while sign-in pages are opened by the hundred)
+        store.request_options(RP)
+    client_data, attestation = phone.create(options)
+    assert store.add(RP, ORIGINS, client_data, attestation, "Phone")["name"] == "Phone"

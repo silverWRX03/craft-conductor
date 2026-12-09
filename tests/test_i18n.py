@@ -8,6 +8,7 @@ import pytest
 
 from craft_conductor import joinui, web
 from test_web import running  # noqa: F401  (the fixture)
+from webui_sources import webui_sources
 
 ROOT = Path(__file__).resolve().parents[1]
 WEBUI = ROOT / "src" / "craft_conductor" / "webui"
@@ -51,7 +52,7 @@ def test_translations_keep_their_symbols():
 
 def test_the_text_translated_is_on_the_pages():
     """Keys are text the pages actually show (a renamed button needs its translation renamed)."""
-    sources = "".join((WEBUI / n).read_text(encoding="utf-8") for n in ("app.js", "join.js", "pager.js", "index.html", "join.html"))
+    sources = "".join(webui_sources().values())
     # (and labels the server sends, like the server settings' names)
     sources += "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "craft_conductor").glob("*.py"))
     missing = [k for k in catalog("es") if k not in sources and k.replace('"', '\\"') not in sources]

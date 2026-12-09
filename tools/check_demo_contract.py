@@ -4,7 +4,7 @@
     python tools/check_demo_contract.py                                  # this checkout's panel
     python tools/check_demo_contract.py --app <release>/src/craft_conductor/webui/app.js
 
-Every /api/ address the panel's script names must have a route in site/demo/app/sim/routes-*.js (by
+Every /api/ address the panel's scripts name must have a route in site/demo/app/sim/routes-*.js (by
 any method). The Pages workflow runs it on the release the demo will show, before it's built: a
 release whose panel calls something new isn't published until the simulation answers it (the demo
 would show "isn't simulated" on that page). tests/test_website_demo_contract.py checks the answers'
@@ -59,11 +59,22 @@ def missing(app_js: str, sim: Path = SIM) -> list[str]:
                   and not any(k.startswith(p + "/") for k in known))
 
 
+def panel_text(app: Path) -> str:
+    """The control panel's code: every script its index.html (next to ``app``) loads, app.js last;
+    app.js alone for a release whose index.html isn't there. Read whole: when app.js is split into
+    more files, a check of app.js alone would miss the addresses that moved (CL-003)."""
+    index = app.with_name("index.html")
+    names = re.findall(r'<script src="/?([\w.-]+\.js)"></script>', index.read_text(encoding="utf-8")) if index.is_file() else []
+    files = [app.with_name(n) for n in names] if names and names[-1] == app.name else [app]
+    return "\n".join(f.read_text(encoding="utf-8") for f in files)
+
+
 def main() -> None:
     a = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    a.add_argument("--app", type=Path, default=APP, help="the control panel's app.js")
+    a.add_argument("--app", type=Path, default=APP,
+                   help="the control panel's app.js (the other scripts its index.html loads are read too)")
     args = a.parse_args()
-    text = args.app.read_text(encoding="utf-8")
+    text = panel_text(args.app)
     gaps = missing(text)
     if gaps:
         sys.exit("check_demo_contract: the website demo doesn't answer these addresses the control panel uses:\n  "
