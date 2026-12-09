@@ -9,6 +9,7 @@ from craft_conductor.config import ConfigError
 
 from test_hub import login
 from test_web import Client
+from webui_sources import panel_js
 
 STRONG = "Correct-Horse-9"
 AWAY = {"X-Forwarded-For": "203.0.113.9"}  # looks like a request from another device
@@ -364,7 +365,7 @@ def test_the_manual_covers_every_page():
     import re
     from pathlib import Path
     webui = Path(__file__).resolve().parents[1] / "src" / "craft_conductor" / "webui"
-    app, manual = (webui / "app.js").read_text(encoding="utf-8"), (webui / "manual.md").read_text(encoding="utf-8")
+    app, manual = panel_js(), (webui / "manual.md").read_text(encoding="utf-8")
     pages = re.findall(r'\["\w+", "([^"]+)"\]', re.search(r"const SERVER_VIEWS = \[(.*?)\];", app, re.S).group(1))
     headings = set(re.findall(r"^##+ (.+)$", manual, re.M))
     missing = [p for p in pages + ["Your servers", "Craft Conductor settings", "Remote access and phones"]

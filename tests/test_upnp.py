@@ -10,6 +10,7 @@ import pytest
 from craft_conductor import upnp
 
 from test_hub import login
+from webui_sources import panel_js
 
 
 def set_way(d, way):
@@ -286,7 +287,7 @@ def test_a_setting_saved_while_the_router_is_slow_stays_saved(tmp_path, monkeypa
 
 def test_the_page_shows_the_same_warning():
     from pathlib import Path
-    js = (Path(__file__).resolve().parents[1] / "src" / "craft_conductor" / "webui" / "app.js").read_text(encoding="utf-8")
+    js = panel_js()
     start = js.index("const UPNP_WARNING = ")
     text = "".join(re.findall(r'"((?:[^"\\]|\\.)*)"', js[start:js.index('";\n', start) + 1]))
     assert text == upnp.EXPOSURE_WARNING

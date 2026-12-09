@@ -30,6 +30,13 @@ pytestmark = pytest.mark.skipif(not HAVE, reason="optional browser verification"
 SCRIPTS = ["ui_website.cjs", "ui_website_demo.cjs", "ui_website_phone.cjs"]
 
 
+class PagesServer(ThreadingHTTPServer):
+    # (the demo fires off many requests at once; with the standard 5 waiting connections, Windows refused
+    # some, a demo script failed to load, and "the demo frame never showed the control panel": about 1 run
+    # in 6. The control panel's own server has 64 for the same reason: web._Server)
+    request_queue_size = 64
+
+
 class PagesHandler(SimpleHTTPRequestHandler):
     """Like GitHub Pages: the site under /craft-conductor/, every file readable from anywhere (CORS *)."""
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".webmanifest": "application/manifest+json",
@@ -59,7 +66,7 @@ def site(tmp_path_factory):
     r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_website.py"), "--output", str(out), "--source", str(source),
                         "--version", version, "--channel", channel], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(PagesHandler, directory=str(out)))
+    server = PagesServer(("127.0.0.1", 0), partial(PagesHandler, directory=str(out)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{server.server_port}/craft-conductor/", out

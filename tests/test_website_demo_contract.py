@@ -25,10 +25,10 @@ from test_web import Client
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import check_demo_contract as contract  # noqa: E402
 sys.path.pop(0)
+from webui_sources import panel_js  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = ROOT / "site" / "demo" / "app" / "sim"
-APP = ROOT / "src" / "craft_conductor" / "webui" / "app.js"
 NODE = os.environ.get("CRAFT_UI_NODE") or shutil.which("node")
 needs_node = pytest.mark.skipif(not NODE, reason="needs Node.js (the simulation is JavaScript)")
 # The example servers -> the demo's own.
@@ -126,9 +126,9 @@ def catalog(tmp_path_factory):
 
 
 def test_every_address_the_panel_calls_is_simulated():
-    """Each /api/ address in app.js has an answer in the simulation (by any method)."""
-    assert len(contract.app_paths(APP.read_text(encoding="utf-8"))) > 150
-    gaps = contract.missing(APP.read_text(encoding="utf-8"))
+    """Each /api/ address in the panel's scripts has an answer in the simulation (by any method)."""
+    assert len(contract.app_paths(panel_js())) > 150
+    gaps = contract.missing(panel_js())
     assert not gaps, "the website demo doesn't answer: " + ", ".join(gaps)
 
 

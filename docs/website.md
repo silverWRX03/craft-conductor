@@ -66,8 +66,8 @@ site is verified by `googlef2c4a8b5e575e76a.html`. A page added to the sitemap m
 
 ## The demo: the real control panel, with made-up data
 
-The demo is Craft Conductor's own control panel, **unchanged**: the release's `index.html`, `app.js`,
-`style.css`, `i18n.js`, `rich.js`, `pager.js`, translations, the user manual and its pictures. The build
+The demo is Craft Conductor's own control panel, **unchanged**: the release's `index.html`, `app.js` (and
+the `app-*.js` it loads before it), `style.css`, `i18n.js`, `rich.js`, `pager.js`, translations, the user manual and its pictures. The build
 only rewrites `index.html` so the files are found next to it, adds a Content-Security-Policy, drops the
 manifest (the phone demo is the installable one), adds a note on the sign-in page ("no password is
 needed"), and loads `site/demo/app/sim/` first. `sim/boot.js` then loads the panel's scripts.

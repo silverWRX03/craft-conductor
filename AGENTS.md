@@ -6,6 +6,12 @@ Edit the rules here.
 craft-conductor is a Minecraft server manager: Python 3.11+, standard library only at runtime, and a
 vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/webui/`).
 
+The control panel's code is plain scripts, one file per area (`webui/app-*.js`, then `app.js`: the
+router and the start, last). They share one scope and load in `index.html`'s order, so code that
+runs while the page loads (not inside a function) can only use what earlier files define. Put new
+code in its page's file, and a new file in `index.html` before `app.js`. Tests read the code
+through `tests/webui_sources.py`, never `app.js` alone.
+
 ## Naming
 
 - Use `craft-conductor` for the command, distribution, configuration files, service names,
@@ -24,11 +30,11 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   - the user manual, `src/craft_conductor/webui/manual.md` (shown in the app under Help → User manual).
     It's also the **wiki**: `packaging/wiki.py` makes a page of each `## ` section, with the
     screenshots in `src/craft_conductor/webui/screenshots` (see `IMAGES`, the same as
-    `MANUAL_PICTURES` in `app.js`), and `.github/workflows/wiki.yml` publishes it on every change
+    `MANUAL_PICTURES` in `app-help.js`), and `.github/workflows/wiki.yml` publishes it on every change
     to main. Don't edit the wiki on GitHub: edit `manual.md`, or the hand-written pages in `wiki/`
     (Home, the Power users pages). A new screen or a changed look needs its screenshot retaken:
     `tests/test_screenshots.py` takes them all, with example servers (see its docstring);
-  - the Help page (`HELP` in `src/craft_conductor/webui/app.js`) if it covers the feature;
+  - the Help page (`HELP` in `src/craft_conductor/webui/app-help.js`) if it covers the feature;
   - the README, only for what a newcomer needs (the details live in the wiki);
   - any `docs/*.md` page that describes it.
   Use the button and page names as they appear in the app. A test
@@ -37,8 +43,11 @@ vanilla-JS web UI under a strict Content-Security-Policy (`src/craft_conductor/w
   bold name the app doesn't have.
 - **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
   keyed by the English text. New or changed words need an entry in every language file there.
-  Nothing checks that for you: `tests/test_i18n.py` only fails on translations whose English
-  text is no longer on any page.
+  `tests/test_i18n.py` fails on text passed to `t()` that a language hasn't got, on a word one
+  language has and another hasn't (a word that's the same in a language still gets an entry), and
+  on translations whose English text is no longer on any page. Text written straight into `h()`
+  that isn't translated yet is listed in `tests/i18n_untranslated.json`: the list may only get
+  shorter, so new text needs its translations (take a line off when you translate it).
 - **Tests:** a fix comes with a test that fails without it. `pytest -q` must pass (it also
   syntax-checks the web page scripts). The tests that drive the page in a browser (`test_ui_*` and a
   few others) skip themselves unless `CRAFT_UI_NODE` and `CRAFT_UI_PLAYWRIGHT` are set: run them

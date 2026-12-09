@@ -84,6 +84,10 @@ def wait(what: str, fn, timeout: float, every: float = 2.0):
 
 
 def main() -> int:
+    # (what craft-conductor prints, mods' names and versions among it, can have any character: a Windows
+    # runner's console is cp1252, and printing "→" stopped the whole test with a UnicodeEncodeError)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("exe")
     ap.add_argument("--loader", required=True)

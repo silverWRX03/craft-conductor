@@ -10,8 +10,9 @@ FROM python:3.15-slim
 # craft-conductor needs nothing but Python: it downloads Java (Eclipse Temurin) for each Minecraft version itself.
 RUN useradd --create-home --uid 1000 craft-conductor && mkdir /data && chown craft-conductor:craft-conductor /data
 
-COPY --chown=craft-conductor:craft-conductor . /tmp/craft-conductor-src
-RUN pip install --no-cache-dir /tmp/craft-conductor-src && rm -rf /tmp/craft-conductor-src
+# (the source is mounted for the install, not copied: a copy would stay in the image's layers;
+# rw: setuptools writes its build folder next to it, and that's thrown away afterwards)
+RUN --mount=type=bind,target=/tmp/craft-conductor-src,rw pip install --no-cache-dir /tmp/craft-conductor-src
 
 USER craft-conductor
 ENV CRAFT_CONDUCTOR_HOME=/data \

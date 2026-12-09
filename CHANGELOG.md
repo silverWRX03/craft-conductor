@@ -23,6 +23,15 @@ its fix will say which version it's in.
 - Deleting a server could go ahead while Craft Conductor was still busy in its folder; it says to try again in a minute now (#439).
 - Saving a server's Settings could lose a change saved at the same moment from another page; they're saved together, in one go, now (#440).
 - Now and then, reading a running server's latest console lines failed with "deque mutated during iteration" (#441).
+- With the page in another language, some messages stayed in English: much of the **People** page (inviting someone, roles, sign-in links), the prompt about changes that aren't saved, **Messages**, the memory warning before **Start**, the password rules and the mod version picker; they're translated in all nine languages now (#447).
+- Commands sent to a running server at the same moment (from the console, a scheduled message and a backup, say) could reach it mixed together; a server that had frozen while asked something held up its console page; and one that stopped or crashed while asked to save its world before a backup was waited for a full minute. Commands go in one at a time now, and the wait ends as soon as the server exits (#449).
+- With the exports folder in a folder of your own, changing where exports are kept moved any folder in it that held an export, with your own files in it; only the exports move now (#443).
+- People you invited saw this computer's folders and addresses in a server's problem, its last job and the exports folder, and in console lines that wrote a folder with forward slashes or named a server kept on another drive; they see none of it now, as in the console.
+
+**Changed**
+- Each person you invited can have up to 5 passkeys and 5 devices with notifications of their own; the 20 of each are yours, so their passkeys and devices never stop you adding one.
+- On Linux, the control panel open in a browser on the same computer takes much less of the computer's time: telling that it's you at the computer took 10 ms or more for each of its updates, now a few.
+- The Docker image is 23 MB smaller: the source it's installed from no longer stays in it, and nor do the repository's tests, website and artwork.
 
 ## 0.31.2 (2026-12-07)
 

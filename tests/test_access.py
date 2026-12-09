@@ -7,6 +7,7 @@ device would: direct API calls, downloads, and requests for servers someone wasn
 
 from __future__ import annotations
 
+import json
 import time
 
 import pytest
@@ -206,6 +207,39 @@ def test_the_console_hides_addresses_and_folders_from_others(hub_env):
     assert not any("203.0.113.7" in x["text"] or str(Path.home()) in x["text"] for x in theirs)
     assert any("[address hidden]" in x["text"] for x in theirs)
     assert access.redact("v6 [2001:db8::1]:25565 at 12:00:00", home="") == "v6 [address hidden] at 12:00:00"
+
+
+def test_a_servers_problem_and_jobs_hide_folders_and_addresses_from_others(hub_env):
+    """The console hid folders and addresses from invited people, but the problem it quotes, the
+    last job's message and the exports folder didn't; nor folders written C:/..., or a server's
+    folder outside the home folder."""
+    from pathlib import Path
+    hub, c = hub_env
+    owner_ready(hub, c)
+    manager, _ = invite(hub, c, "Manny", {"alpha": sorted(access.PRESETS["manager"]) + ["server.export"]})
+    d = hub.get("alpha")
+    root = d.m.config.root
+    home_fwd = str(Path.home()).replace("\\", "/")
+    d.problem = {"kind": "crash", "title": "It stopped", "words": f"see {root}/logs",
+                 "evidence": f"Failed at {home_fwd}/x.jar from 203.0.113.7", "actions": []}
+    d.last_job = {"name": "backup", "ok": True, "message": f"saved in {root}\\backups"}
+    secrets = (str(root), str(root).replace("\\", "/"), home_fwd, str(Path.home()), "203.0.113.7")
+
+    def leaks(answer) -> list[str]:
+        text = json.dumps(answer).replace("\\\\", "\\")
+        return [x for x in secrets if x.lower() in text.lower()]
+    mine = c.get("/api/servers/alpha/status")[1]
+    assert leaks(mine["problem"]) and leaks(mine["last_job"])  # (the owner sees it all)
+    status = manager.get("/api/servers/alpha/status")[1]
+    assert not leaks(status), leaks(status)
+    assert "[server folder]" in status["last_job"]["message"] and "[address hidden]" in status["problem"]["evidence"]
+    assert status["problem"]["title"] == "It stopped"
+    theirs = next(s for s in manager.get("/api/hub")[1]["servers"] if s["id"] == "alpha")
+    assert not leaks(theirs), leaks(theirs)
+    exports = manager.get("/api/servers/alpha/export")[1]
+    assert str(Path.home()).lower() not in exports["folder"].lower()
+    assert access.redact(r"D:/mc/alpha/mods and D:\mc\alpha2", home="", roots=[r"D:\mc\alpha"]) == \
+        r"[server folder]/mods and D:\mc\alpha2"
 
 
 def test_version_numbers_in_paths_arent_taken_for_addresses():

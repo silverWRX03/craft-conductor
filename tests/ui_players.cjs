@@ -16,6 +16,9 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
     const ctx = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
+    // a page script that didn't arrive breaks the scripts after it ("t is not defined"): say which and why
+    page.on('requestfailed', (r) => { if (r.resourceType() === 'script') errors.push(`${r.url()} failed: ${r.failure() && r.failure().errorText}`); });
+    page.on('response', (r) => { if (r.request().resourceType() === 'script' && r.status() >= 400) errors.push(`${r.url()}: HTTP ${r.status()}`); });
     await ctx.addInitScript(() => { localStorage.setItem('craft-conductor-theme', 'night'); localStorage.setItem('craft-conductor-sounds', 'off'); });
     assert.equal((await ctx.request.post(base + '/api/login', { data: { password: pin ? '2468' : 'PASSWORD' }, headers: H })).status(), 200);
     if (!pin) assert.equal((await ctx.request.post(base + '/api/auth/change', { data: { mode: 'pin', secret: '2468' }, headers: H })).status(), 200);  // (the default password asks to be changed)
@@ -37,7 +40,9 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
   const sc = card.locator('.player-scroll');
   assert.ok(await sc.evaluate((el) => el.scrollHeight > el.clientHeight + 50), 'the list scrolls inside the card');
   // (one 44-pixel target high: Modern's name button and Kick are big enough for a finger, and for a mouse)
-  assert.ok(await rows.first().evaluate((el) => el.getBoundingClientRect().height) <= 50, 'a row is compact');
+  const rowHeight = await rows.first().evaluate((el) => el.getBoundingClientRect().height);
+  // (to the nearest pixel: Edge on Windows lays a 50-pixel row out as 50.00003)
+  assert.ok(Math.round(rowHeight) <= 50, 'a row is compact: ' + rowHeight);
 
   // each row: dot, head, name, role, ping, Kick; roles only from ops.json; ping a dash that says why
   await page.waitForFunction(() => document.querySelectorAll('.players-card .badge:not(.hidden)').length === 2);   // (the roles come with the first poll)

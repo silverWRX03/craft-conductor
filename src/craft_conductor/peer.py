@@ -207,8 +207,14 @@ def _linux(ip, port: int, server_port: int, proc: Path = Path("/proc")) -> Progr
     if uid != os.geteuid():
         return Program(None, other_account=True)
     target = f"socket:[{inode}]"
-    for entry in proc.iterdir():
-        if entry.name.isdigit() and _holds(entry, target):
+    # The processes that held the last connections first (the same browser polls the page every
+    # couple of seconds, a new connection each time): looking through every file of every process
+    # took 10 ms with 60 processes, far more on a desktop with a browser open (CC-018). The same
+    # check either way: only where it looks first changes.
+    recent = [proc / str(pid) for pid in list(_recent)]
+    for entry in [*recent, *(e for e in proc.iterdir() if e.name.isdigit() and e not in recent)]:
+        if _holds(entry, target):
+            _remember(int(entry.name))
             try:
                 return Program(int(entry.name), os.readlink(entry / "exe"))
             except OSError:
@@ -217,6 +223,14 @@ def _linux(ip, port: int, server_port: int, proc: Path = Path("/proc")) -> Progr
                 except OSError:
                     return None
     return None
+
+
+_recent: list[int] = []   # (the last few processes found holding a connection, newest first)
+
+
+def _remember(pid: int) -> None:
+    if _recent[:1] != [pid]:
+        _recent[:] = [pid, *(p for p in _recent if p != pid)][:4]
 
 
 def _holds(process: Path, target: str) -> bool:

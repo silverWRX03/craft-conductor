@@ -200,3 +200,15 @@ def test_a_device_another_person_signed_in_on_says_its_not_yours(hub_env):
     # Signing out: the page takes the device away from the person signing out.
     assert owner.post("/api/hub/phone/unsubscribe", {"endpoint": FCM})[1]["removed"] == 1
     assert hub.push.subscriptions() == []
+
+
+def test_an_invited_person_cant_fill_the_owners_devices(tmp_path):
+    """The 20 devices were for everyone together: an invited person could turn notifications on
+    for 20 and the owner then couldn't. Each invited person has 5 of their own now."""
+    p = push.Push(tmp_path)
+    _, key, auth = phone()
+    for n in range(push.PERSON_SUBSCRIPTIONS):
+        p.subscribe(f"{FCM}sam{n}", key, auth, "Sam's", who="user:sam")
+    with pytest.raises(push.PushError, match="up to 5"):
+        p.subscribe(f"{FCM}sam-more", key, auth, "Sam's", who="user:sam")
+    assert p.subscribe(f"{FCM}owner", key, auth, "Owner's")["name"] == "Owner's"

@@ -10225,5 +10225,69 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1177,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Exports folder set to Documents, with a folder of your own in it holding a notes file and an export: Settings → Where files are kept → change the exports folder to a new one. The export is in a folder of the same name in the new place, and the notes file is still in Documents. (#443)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1178,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Invite someone to a server kept on another drive (not under your user folder), with the Manager preset. Make it stop with a problem (a broken mod). Signed in as them on another device: the problem box, the last job and the console show [server folder] or ~ instead of folders, and no addresses.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1179,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Signed in as an invited person on a phone (Tailscale address): add fingerprint or face sign-in on 5 browsers/profiles; the 6th is refused with \"there are already 5 passkeys\". Then, as the owner, Add fingerprint or face sign-in still works.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1180,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Pick Español (then one more language, Deutsch or 中文) in Craft Conductor settings → Appearance. On the People page: Invite someone, its link window, Edit and Remove for a person, and the server roles; leave a server's Settings with a change not saved (the prompt and Stay here); the bell's Messages; Start a server given more memory than is free (the warning). All of it is in that language, none in English. (#447)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1181,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Press Delete server… on a server while it's busy (just after Check now on its Updates page, during a backup, or while it stops): it refuses, saying to wait or to try again in a minute, and none of the server is deleted (its world and mods are all there). Once it's quiet, Delete server… works. (#439)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1182,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Open the same stopped server's Settings in two browser tabs. Change the message of the day in one and the max players in the other, then press Save in both within a second or two. Reload: both changes are there. (#440)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1183,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "Run a server whose console is busy (pre-generate the world with Chunky, or several players joining), with its console open on this PC and on a phone for 10 minutes. The console keeps up on both, and Craft Conductor's log (.craft-conductor/logs) has no \"deque mutated during iteration\". (#441)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1184,
+    "section": "0.31.3 fixes from the code audit",
+    "step": "With a server running and a friend online: type a long command in its console (a /say of a few sentences) while pressing Back up now on its Backups page. The message arrives whole in the game, and the backup finishes. Then start a backup and, while it says it's saving the world, end the server's Java process in Task Manager: the backup goes on within a few seconds (not a minute). (#449)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

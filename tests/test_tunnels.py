@@ -132,6 +132,15 @@ def test_linux_connection_table_is_read(tmp_path, monkeypatch):
     assert found == peer.Program(77, "/usr/bin/firefox")
     other = peer._linux(ipaddress.ip_address("127.0.0.1"), 0xC739, 8765, proc=proc)
     assert other.other_account
+    # The browser polls with a new connection every couple of seconds: the process that held the
+    # last one is looked at first, not every file of every process again (CC-018).
+    for pid in range(10, 40):
+        (proc / str(pid) / "fd").mkdir(parents=True)
+    looked = []
+    holds = peer._holds
+    monkeypatch.setattr(peer, "_holds", lambda p, t: looked.append(p.name) or holds(p, t))
+    assert peer._linux(ipaddress.ip_address("127.0.0.1"), 0xC738, 8765, proc=proc) == peer.Program(77, "/usr/bin/firefox")
+    assert looked == ["77"]
 
 
 # ------------------------------------------- a tunnel that adds no header (playit.gg)
