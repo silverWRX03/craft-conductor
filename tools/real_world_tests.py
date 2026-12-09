@@ -21,7 +21,11 @@ STATUSES = ('pass', 'fail', 'blocked', 'na', 'not-tested')
 KINDS = ('patch', 'feature', 'minecraft', 'high-risk', 'full')
 # A gate test with `when: ui-changes` (818, the screen-reader check) joins a new run only when that release
 # changes the control panel's pages (new-run --ui-changes yes); --kind full takes it anyway.
-WHENS = ('ui-changes',)
+# The other `when`s are areas: a patch release runs the gate tests with no `when` (the core, which Claude runs
+# alone) and only those of the areas it changed (new-run --changes friends,phone… or none). Every other kind
+# of run has the whole gate.
+AREAS = ('friends', 'reach', 'phone', 'files', 'mod-sites', 'players', 'updates')
+WHENS = ('ui-changes', *AREAS)
 
 def read(path):
     with open(path, encoding='utf-8') as f: return json.load(f)
@@ -70,10 +74,16 @@ def ids(text):
         else:out.add(int(piece))
     return out
 
-def scope(kind, feature, fixes, extra, ui_changes=True):
+def gate_wanted(x, kind, ui_changes=True, changes=None):
+    """Whether gate test `x` is part of a new run (changes: the areas a patch release changed; None: all)."""
+    when=x.get('when')
+    if when=='ui-changes': return ui_changes or kind=='full'
+    if when in AREAS and kind=='patch' and changes is not None: return when in changes
+    return True
+
+def scope(kind, feature, fixes, extra, ui_changes=True, changes=None):
     rows=catalog()
-    selected={x['id'] for x in rows if x.get('type')=='Gate'
-              and (ui_changes or kind=='full' or x.get('when')!='ui-changes')}
+    selected={x['id'] for x in rows if x.get('type')=='Gate' and gate_wanted(x,kind,ui_changes,changes)}
     if kind in ('minecraft','high-risk','full'):
         selected.update(x['id'] for x in rows if kind=='full' or 'minecraft-version' in x.get('tags',[]))
     if kind in ('high-risk','full'):
@@ -94,10 +104,18 @@ def cmd_new(a):
     if a.kind!='full' and a.ui_changes is None:
         raise SystemExit("Pass --ui-changes yes or no: does this release change the control panel's pages? "
                          'With yes the screen-reader check (818) is part of the gate.')
-    chosen=scope(a.kind,ids(a.features),ids(a.fixes),ids(a.extra),ui_changes=a.ui_changes!='no')
+    changes=None
+    if a.kind=='patch':
+        if a.changes is None:
+            raise SystemExit('Pass --changes for a patch run: the areas this release changed, from '
+                             f"{', '.join(AREAS)} (comma-separated), or none. Their gate tests join the core gate.")
+        changes=set() if a.changes.strip()=='none' else {c.strip() for c in a.changes.split(',') if c.strip()}
+        unknown=changes-set(AREAS)
+        if unknown: raise SystemExit(f"Unknown area(s) {sorted(unknown)}: use {', '.join(AREAS)} or none")
+    chosen=scope(a.kind,ids(a.features),ids(a.fixes),ids(a.extra),ui_changes=a.ui_changes!='no',changes=changes)
     obj={'schema_version':1,'id':a.run,'cc_version':a.version,'minecraft_version':a.minecraft or '',
          'os':a.os or '', 'kind':a.kind,'created_at':utc(),'features':sorted(ids(a.features)),
-         'fixes':sorted(ids(a.fixes)),'required_ids':chosen,'results':{},'notes':a.notes or ''}
+         'fixes':sorted(ids(a.fixes)),**({'changes':sorted(changes)} if changes is not None else {}),'required_ids':chosen,'results':{},'notes':a.notes or ''}
     write(target,obj)
     print(f'Created {target.relative_to(ROOT)} with {len(chosen)} required tests; nothing is pre-passed.')
 
@@ -250,7 +268,7 @@ def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     z=sub.add_parser('summary');z.set_defaults(fn=cmd_summary)
     z=sub.add_parser('list');z.add_argument('--search');z.add_argument('--section');z.add_argument('--type',choices=['Core','Gate','Extra']);z.add_argument('--run');z.set_defaults(fn=cmd_list)
-    z=sub.add_parser('new-run');z.add_argument('--run',required=True);z.add_argument('--version',required=True);z.add_argument('--kind',choices=KINDS,required=True);z.add_argument('--minecraft');z.add_argument('--os');z.add_argument('--features',default='');z.add_argument('--fixes',default='');z.add_argument('--extra',default='');z.add_argument('--notes');z.add_argument('--confirm-no-changes',action='store_true');z.add_argument('--ui-changes',choices=['yes','no']);z.set_defaults(fn=cmd_new)
+    z=sub.add_parser('new-run');z.add_argument('--run',required=True);z.add_argument('--version',required=True);z.add_argument('--kind',choices=KINDS,required=True);z.add_argument('--minecraft');z.add_argument('--os');z.add_argument('--features',default='');z.add_argument('--fixes',default='');z.add_argument('--extra',default='');z.add_argument('--notes');z.add_argument('--confirm-no-changes',action='store_true');z.add_argument('--ui-changes',choices=['yes','no']);z.add_argument('--changes');z.set_defaults(fn=cmd_new)
     z=sub.add_parser('record');z.add_argument('--run',required=True);z.add_argument('--id',type=int,required=True);z.add_argument('--status',choices=STATUSES,required=True);z.add_argument('--tester');z.add_argument('--notes');z.add_argument('--evidence');z.add_argument('--date');z.add_argument('--replace',action='store_true');z.add_argument('--allow-extra',action='store_true');z.set_defaults(fn=cmd_record)
     z=sub.add_parser('add-test');z.add_argument('--id',type=int);z.add_argument('--section',required=True);z.add_argument('--step',required=True);z.add_argument('--type',choices=['Core','Gate','Extra'],default='Core');z.add_argument('--tag',action='append');z.set_defaults(fn=cmd_add)
     z=sub.add_parser('hold');z.add_argument('--ids',required=True);z.add_argument('--reason',required=True);z.set_defaults(fn=cmd_hold)
