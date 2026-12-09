@@ -1,4 +1,5 @@
 
+import time
 from pathlib import Path
 import pytest
 
@@ -759,3 +760,93 @@ def test_the_servers_last_lines_are_read_while_none_are_added(tmp_path):
         assert t.is_alive() and got == []  # (it waits for the line to be in)
     t.join(5)
     assert got == [["two", "three"]]
+
+
+class _Console:
+    """A running server's console input (stdin), as tests need it: slow writes, or stuck ones."""
+    def __init__(self, stuck=None):
+        self.text, self.stuck = [], stuck
+
+    def write(self, s):
+        if self.stuck is not None:
+            self.stuck.wait(10)  # (a server that isn't reading: its input is full)
+        half = len(s) // 2
+        self.text.append(s[:half])
+        time.sleep(0.002)  # (a long line goes in more than one piece)
+        self.text.append(s[half:])
+
+    def flush(self):
+        pass
+
+
+def _running_process(tmp_path, console):
+    from types import SimpleNamespace
+    from craft_conductor.process import ServerProcess
+    p = ServerProcess(["java"], tmp_path, echo=False)
+    p.proc = SimpleNamespace(poll=lambda: None, stdin=console)
+    return p
+
+
+def test_commands_sent_at_the_same_moment_dont_mix(tmp_path):
+    """The console, a scheduled message and a backup could send at once: their lines went into the
+    server's console mixed together (CC-019 of the Dec 2026 audit, #449)."""
+    import threading
+    console = _Console()
+    p = _running_process(tmp_path, console)
+    words = ["say " + w * 40 for w in "abcd"]
+    threads = [threading.Thread(target=lambda w=w: [p.send(w) for _ in range(10)]) for w in words]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10)
+    lines = "".join(console.text).splitlines()
+    assert len(lines) == 40 and set(lines) == set(words)
+
+
+def test_a_server_that_isnt_reading_its_console_doesnt_hold_up_its_lines(tmp_path):
+    """ask() waited to write while holding the server's lines: a server that had stopped reading its
+    console then held up the reader, the console page and every other question too."""
+    import threading
+    stuck = threading.Event()
+    p = _running_process(tmp_path, _Console(stuck))
+    p.lines.extend(["one", "two"])
+    t = threading.Thread(target=lambda: p.ask("list", lambda lines: None, timeout=5), daemon=True)
+    t.start()
+    time.sleep(0.2)  # (ask() is writing now)
+    got = []
+    reader = threading.Thread(target=lambda: got.append(p.tail(1)), daemon=True)
+    reader.start()
+    reader.join(2)
+    stuck.set()
+    assert got == [["two"]]
+
+
+QUITTER = """
+import sys
+sys.stdin.readline()
+sys.exit(1)
+"""
+
+
+def test_a_question_to_a_server_that_exits_isnt_waited_out(tmp_path):
+    """A server that stopped (or crashed) while asked something, like saving the world before a backup:
+    the question waited its whole time (a minute, for saving) for an answer that couldn't come."""
+    import sys
+    from craft_conductor.process import ServerProcess
+    proc = ServerProcess([sys.executable, "-c", QUITTER], tmp_path, echo=False)
+    proc.start()
+    try:
+        started = time.monotonic()
+        assert proc.save_all(timeout=20) is False
+        assert time.monotonic() - started < 5
+    finally:
+        proc.stop(5)
+
+
+def test_players_online_is_a_question_like_the_others(tmp_path):
+    """How many are online: asked with ask(), so it gets the same care (and none of its own copy)."""
+    p = _running_process(tmp_path, _Console())
+    asked = []
+    p.ask = lambda command, parse, timeout=5: asked.append(command) or parse(
+        ["[12:00:00] [Server thread/INFO]: There are 3 of a max of 20 players online: a, b, c"])
+    assert p.players_online() == 3 and asked == ["list"]

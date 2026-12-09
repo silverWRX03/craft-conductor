@@ -73,6 +73,7 @@ class ServerProcess:
         self.line_count = 0
         self.ready = threading.Event()
         self._line_cond = threading.Condition()
+        self._stdin_lock = threading.Lock()  # (one command at a time into the console)
         self._reader: threading.Thread | None = None
         self.stopping = False
 
@@ -143,8 +144,9 @@ class ServerProcess:
         if not self.running or not self.proc or not self.proc.stdin:
             raise RuntimeError("server is not running")
         check_command(command)
-        self.proc.stdin.write(command + "\n")
-        self.proc.stdin.flush()
+        with self._stdin_lock:  # (the console, a scheduled message and a backup can send at once: lines would mix)
+            self.proc.stdin.write(command + "\n")
+            self.proc.stdin.flush()
 
     def say(self, message: str) -> None:
         """Tell everyone on the server. Messages are often built from names Craft Conductor didn't
@@ -154,37 +156,42 @@ class ServerProcess:
 
     def players_online(self, timeout: float = 5) -> int | None:
         """Ask the server how many players are online (None if it doesn't answer)."""
-        if not self.running:
+        def parse(lines):
+            for line in lines:
+                if m := PLAYERS.search(line):
+                    return int(m.group(1))
             return None
-        with self._line_cond:
-            start = self.line_count
-            self.send("list")
-            deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
-                new = min(self.line_count - start, len(self.lines))
-                for line in list(self.lines)[len(self.lines) - new:]:
-                    if m := PLAYERS.search(line):
-                        return int(m.group(1))
-                self._line_cond.wait(timeout=0.5)
-        return None
+        return self.ask("list", parse, timeout=timeout)
 
     def ask(self, command: str, parse, timeout: float = 5):
         """Send a console command and return ``parse(lines)`` for the lines it printed, as soon
-        as that isn't None (None if the server doesn't answer in time)."""
+        as that isn't None (None if the server doesn't answer in time, or exits first)."""
         if not self.running:
             return None
         with self._line_cond:
             start = self.line_count
+        # Sent without holding the lines: a server that has stopped reading its console would keep
+        # the reader, the console page and every other question waiting on this one.
+        try:
             self.send(command)
-            deadline = time.monotonic() + timeout
-            while time.monotonic() < deadline:
+        except (RuntimeError, OSError):  # (it exited meanwhile)
+            return None
+        deadline = time.monotonic() + timeout
+        with self._line_cond:
+            while True:
                 new = min(self.line_count - start, len(self.lines))
                 if new:
                     result = parse(list(self.lines)[len(self.lines) - new:])
                     if result is not None:
                         return result
-                self._line_cond.wait(timeout=0.5)
-        return None
+                left = deadline - time.monotonic()
+                if left <= 0 or self._all_read():
+                    return None
+                self._line_cond.wait(timeout=min(0.5, left))
+
+    def _all_read(self) -> bool:
+        """The server has exited and everything it wrote is in ``lines``: no answer can come now."""
+        return not self.running and not (self._reader and self._reader.is_alive())
 
     def save_all(self, timeout: float | None = None) -> bool:
         """Have the server write the whole world to disk (``save-all flush``) and wait until it says
