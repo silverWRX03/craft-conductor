@@ -16,6 +16,9 @@ const step = async (name) => { console.log('STEP ' + name); await lines.next(); 
     const ctx = await browser.newContext({ viewport, reducedMotion: 'no-preference' });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
+    // a page script that didn't arrive breaks the scripts after it ("t is not defined"): say which and why
+    page.on('requestfailed', (r) => { if (r.resourceType() === 'script') errors.push(`${r.url()} failed: ${r.failure() && r.failure().errorText}`); });
+    page.on('response', (r) => { if (r.request().resourceType() === 'script' && r.status() >= 400) errors.push(`${r.url()}: HTTP ${r.status()}`); });
     await ctx.addInitScript(() => { localStorage.setItem('craft-conductor-theme', 'night'); localStorage.setItem('craft-conductor-sounds', 'off'); });
     assert.equal((await ctx.request.post(base + '/api/login', { data: { password: pin ? '2468' : 'PASSWORD' }, headers: H })).status(), 200);
     if (!pin) assert.equal((await ctx.request.post(base + '/api/auth/change', { data: { mode: 'pin', secret: '2468' }, headers: H })).status(), 200);  // (the default password asks to be changed)
