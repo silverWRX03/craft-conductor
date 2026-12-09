@@ -70,6 +70,11 @@ const assert = require('node:assert/strict');
   assert.match(await row.innerText(), /Craft Conductor's own: shows players' ping/);
   assert.equal(await row.getByRole('button').count(), 0, 'no Change version, no Remove');
   assert.equal(await drawer.locator('.mod-manager-row').filter({ hasText: 'craft_conductor_ping' }).count(), 1, 'not listed again as a file added by hand');
+  // ...and not counted as one of the server's mods: "N total" and the All tab leave it out (#413).
+  const mods = (await drawer.locator('.mod-manager-row').count()) - 1;
+  assert.match(await drawer.locator('.mod-manager-counts').innerText(), new RegExp(`^${mods} total`));
+  const all = drawer.locator('.side-pill', { hasText: 'All' });
+  if (await all.count()) assert.match(await all.innerText(), new RegExp(`\\b${mods}\\b`));
   assert.equal(errors.length, 0, errors.join('\n'));
   await browser.close();
   console.log('OK');

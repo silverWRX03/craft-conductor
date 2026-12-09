@@ -81,6 +81,10 @@ def test_the_browser_job_leaves_something_to_look_at():
     browser = jobs(flow("test.yml"))["browser"]
     assert "faulthandler_timeout=" in browser and "--junitxml=browser-results/" in browser
     assert "if: failure() || cancelled()" in browser and "path: browser-results/" in browser
+    # ...with a screenshot and the text of the pages of a test that failed (ui_on_failure.cjs, #451)
+    assert "CRAFT_UI_FAILURES: browser-results/" in browser
+    assert "NODE_OPTIONS: --require ${{ github.workspace }}/tests/ui_on_failure.cjs" in browser
+    assert (ROOT / "tests" / "ui_on_failure.cjs").is_file()
 
 
 def test_the_website_tries_the_release_in_three_browsers_side_by_side():

@@ -10289,5 +10289,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1185,
+    "section": "0.31.3 open-issue fixes",
+    "step": "With two servers (one running is fine: stop it when asked), open Craft Conductor settings -> Folders and move the Servers to a new folder on another drive or a USB stick, leaving this page open while it moves. When it says Saved., the Servers row shows the new folder at once, both servers are in the list and start, and a new server is made in the new folder; no restart of Craft Conductor needed. (#451)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -58,8 +58,12 @@ jobs:
           mkdir -p ../playwright
           npm install --prefix ../playwright --no-save --no-audit --no-fund playwright@1.63.0
       # Each test's name as it runs, and the stack of a test stuck for 10 minutes, so a hang shows where it is.
+      # A test that fails leaves a screenshot and the text of its pages in browser-results/pages (ui_on_failure.cjs).
       - name: Every test that drives the control panel in a browser
         shell: bash
+        env:
+          CRAFT_UI_FAILURES: browser-results/pages
+          NODE_OPTIONS: --require ${{ github.workspace }}/tests/ui_on_failure.cjs
         run: |
           pytest -v -o faulthandler_timeout=600 --junitxml=browser-results/results.xml             $(grep -l CRAFT_UI_NODE tests/test_*.py | grep -v -e test_screenshots -e test_website)
       - name: The results, when a test failed (for review)
