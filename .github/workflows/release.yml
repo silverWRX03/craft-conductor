@@ -70,9 +70,15 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # 3.14 (3.14.8 or later): its OpenSSL 3.5 brings post-quantum key exchange to the HTTPS the
+      # executable serves and makes (#416). The Linux build brings its own 3.14 (build_linux.sh).
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
+      - name: Its OpenSSL has post-quantum key exchange (3.5 or later)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: python packaging/check_openssl.py
       - name: Built-in CurseForge key (only if the CURSEFORGE_API_KEY secret is set)
         shell: bash
         env:

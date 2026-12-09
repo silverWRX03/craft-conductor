@@ -10291,9 +10291,25 @@
     "source": "added-in-git"
   },
   {
+    "id": 1185,
+    "section": "0.31.3 open-issue fixes",
+    "step": "With two servers (one running is fine: stop it when asked), open Craft Conductor settings -> Folders and move the Servers to a new folder on another drive or a USB stick, leaving this page open while it moves. When it says Saved., the Servers row shows the new folder at once, both servers are in the list and start, and a new server is made in the new folder; no restart of Craft Conductor needed. (#451)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1186,
     "section": "0.31.3 open-issue fixes",
     "step": "In Craft Conductor settings → Appearance, pick Deutsch, then open a server's Manage Mods, Friends and Remote access & phones pages and Help: every piece of text is in German (button names Craft Conductor shows in English, like Check for updates, can stay in English). Pick English again afterwards. (#448)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1187,
+    "section": "0.31.3 open-issue fixes",
+    "step": "On the release's download with the control panel's secure address turned on (Remote access & phones), run: openssl s_client -connect <this PC's address>:<panel port> -groups X25519MLKEM768 </dev/null 2>&1 | grep -i 'negotiated\\|Server Temp Key' (needs OpenSSL 3.5 or later, e.g. Git Bash's or WSL's). It shows X25519MLKEM768. (#416)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"

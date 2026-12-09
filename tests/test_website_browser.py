@@ -10,7 +10,7 @@ Pages workflow does (tools/build_website.py) and served the way GitHub Pages ser
 CRAFT_WEBSITE_SOURCE=<a release's src/> tests the demo made from that release's control panel (the
 Pages workflow does both). CRAFT_WEBSITE_REQUIRED=1 makes a missing Node or Playwright a failure
 instead of a skip (the website workflows set it: the site isn't published untested).
-CRAFT_UI_BROWSERS picks the browsers (default: chromium; the workflows run chromium, firefox and webkit, one job each).
+CRAFT_UI_BROWSERS picks the browsers (default: chromium; the workflows run chromium, firefox and webkit at a release, one job each).
 """
 import os
 import subprocess
