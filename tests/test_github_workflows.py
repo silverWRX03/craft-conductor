@@ -171,3 +171,12 @@ def test_the_openssl_check_stops_an_old_openssl(monkeypatch, capsys):
     assert check.main() == 1 and "::error::" in capsys.readouterr().out
     monkeypatch.setattr(check.ssl, "OPENSSL_VERSION_INFO", (3, 5, 4, 0, 15))
     assert check.main() == 0
+
+
+def test_end_to_end_servers_skip_page_only_changes_and_macos_waits_for_the_weekly_run():
+    e2e = flow("e2e.yml")
+    assert '- "src/craft_conductor/webui/**"' in trigger(e2e), "the page's words and look don't change what servers do"
+    every = jobs(e2e)
+    assert "macos" not in every["e2e"]
+    assert "if: github.event_name != 'pull_request'" in every["e2e-macos"] and "os: macos-latest" in every["e2e-macos"]
+    assert "schedule:" in trigger(e2e), "the weekly run keeps macOS tried"
