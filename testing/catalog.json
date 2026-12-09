@@ -10297,5 +10297,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1187,
+    "section": "0.31.3 open-issue fixes",
+    "step": "On the release's download with the control panel's secure address turned on (Remote access & phones), run: openssl s_client -connect <this PC's address>:<panel port> -groups X25519MLKEM768 </dev/null 2>&1 | grep -i 'negotiated\\|Server Temp Key' (needs OpenSSL 3.5 or later, e.g. Git Bash's or WSL's). It shows X25519MLKEM768. (#416)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

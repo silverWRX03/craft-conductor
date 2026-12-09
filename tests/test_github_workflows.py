@@ -89,7 +89,10 @@ def test_the_browser_job_leaves_something_to_look_at():
 
 def test_the_website_tries_the_release_in_three_browsers_side_by_side():
     site = jobs(flow("website-build.yml"))
-    assert "browser: [chromium, firefox, webkit]" in site["release-browsers"]
+    assert "browser: ${{ fromJSON(inputs.browsers) }}" in site["release-browsers"]
+    assert "default: '[\"chromium\"]'" in flow("website-build.yml"), "Chromium alone unless asked"
+    browsers = re.search(r"browsers: (.+)", jobs(flow("pages.yml"))["build"]).group(1)
+    assert "github.event_name == 'push'" in browsers and '["chromium", "firefox", "webkit"]' in browsers, "a release tries all three"
     assert "needs:" not in site["release-browsers"], "beside the build, not after it"
     assert "CRAFT_UI_BROWSERS: chromium\n" in site["build"]
     assert "needs: [build, release-browsers]" in site["summary"] and "exit 1" in site["summary"]
@@ -135,3 +138,61 @@ def test_python_minor_versions_wait_for_the_tests():
 def test_release_notes_leave_out_dependabot():
     notes = (ROOT / ".github" / "release.yml").read_text(encoding="utf-8")
     assert "exclude:" in notes and "dependabot" in notes
+
+
+def test_a_pull_request_runs_the_lean_set_and_main_runs_everything():
+    """GitHub's free minutes: a pull request runs what most often breaks, a merge to main runs the rest."""
+    test = flow("test.yml")
+    assert "workflow_dispatch:" in trigger(test), "the whole set can be run on a branch by hand"
+    pytest, package = jobs(test)["pytest"], jobs(test)["package"]
+    lean, full = re.search(r"python: \$\{\{ fromJSON\(github.event_name == 'pull_request' && '(.+?)' \|\| '(.+?)'\) \}\}", pytest).groups()
+    assert json.loads(lean) == ["3.12"], "pytest (ubuntu-latest, 3.12) is a required check of the main ruleset"
+    assert {"3.11", "3.12", "3.13"} <= set(json.loads(full))
+    lean, full = re.search(r"include: \$\{\{ fromJSON\(github.event_name == 'pull_request' && '(.+?)' \|\| '(.+?)'\) \}\}", pytest).groups()
+    assert [e["os"] for e in json.loads(lean)] == ["windows-latest"]
+    assert {e["os"] for e in json.loads(full)} == {"windows-latest", "macos-latest"}
+    lean, full = re.search(r"os: \$\{\{ fromJSON\(github.event_name == 'pull_request' && '(.+?)' \|\| '(.+?)'\) \}\}", package).groups()
+    assert json.loads(lean) == ["windows-latest"] and len(json.loads(full)) == 4
+    for job in ("browser", "docker"):
+        assert "if:" not in jobs(test)[job].split("steps:")[0], f"{job} runs on every pull request"
+
+
+def test_the_builds_use_a_python_whose_openssl_has_post_quantum_key_exchange():
+    """OpenSSL 3.5 (Python 3.14.8 and later) brings X25519MLKEM768 to the executable's HTTPS (#416)."""
+    for name, job in (("release.yml", "build"), ("test.yml", "package")):
+        body = jobs(flow(name))[job]
+        assert 'python-version: "3.14"' in body and "python packaging/check_openssl.py" in body, (name, job)
+    linux = (ROOT / "packaging" / "build_linux.sh").read_text(encoding="utf-8")
+    assert 'PYTHON_VERSION="${PYTHON_VERSION:-3.14}"' in linux and "bin/python packaging/check_openssl.py" in linux
+
+
+def test_the_openssl_check_stops_an_old_openssl(monkeypatch, capsys):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("check_openssl", ROOT / "packaging" / "check_openssl.py")
+    check = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(check)
+    monkeypatch.setattr(check.ssl, "OPENSSL_VERSION_INFO", (3, 0, 15, 0, 15))
+    assert check.main() == 1 and "::error::" in capsys.readouterr().out
+    monkeypatch.setattr(check.ssl, "OPENSSL_VERSION_INFO", (3, 5, 4, 0, 15))
+    assert check.main() == 0
+
+
+def test_end_to_end_servers_skip_page_only_changes_and_macos_waits_for_the_weekly_run():
+    e2e = flow("e2e.yml")
+    assert '- "src/craft_conductor/webui/**"' in trigger(e2e), "the page's words and look don't change what servers do"
+    every = jobs(e2e)
+    assert "macos" not in every["e2e"]
+    assert "if: github.event_name != 'pull_request'" in every["e2e-macos"] and "os: macos-latest" in every["e2e-macos"]
+    assert "schedule:" in trigger(e2e), "the weekly run keeps macOS tried"
+
+
+def test_expressions_in_plain_values_hold_no_colon_space():
+    """YAML ends a plain value at ": ", so `key: ${{ fromJSON('{"os": "x"}') }}` doesn't load: GitHub
+    then rejects the whole workflow and none of its jobs run (#464's first push)."""
+    bad = []
+    for path in sorted(FLOWS.glob("*.yml")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"^\s*(?:- )?[\w-]+: (\$\{\{.*)$", line)
+            if m and ": " in m.group(1):
+                bad.append(f"{path.name}:{n}")
+    assert not bad, bad

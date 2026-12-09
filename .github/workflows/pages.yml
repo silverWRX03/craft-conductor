@@ -46,6 +46,8 @@ jobs:
     uses: ./.github/workflows/website-build.yml
     with:
       pages-artifact: true
+      # All three for a release or a run by hand; Chromium alone for a change on main (testing records, say).
+      browsers: ${{ github.event_name == 'push' && '["chromium"]' || '["chromium", "firefox", "webkit"]' }}
 
   deploy:
     needs: build

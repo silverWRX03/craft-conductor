@@ -4,8 +4,9 @@ name: website-build
 # real-world testing dashboard and the interactive demo of the newest published release), for
 # website-preview-validation.yml (a candidate for review) and pages.yml (what gets published).
 # Every check must pass: a failure here means nothing is published and the live site stays as it is.
-# The site is built in one job while the three browsers each try the release's demo in their own job,
-# side by side (one after another they took about 11 minutes). See docs/website.md.
+# The site is built in one job while the browsers each try the release's demo in their own job,
+# side by side (one after another they took about 11 minutes): Chromium for a pull request or a change
+# on main, Chromium, Firefox and WebKit for a release or a run by hand (pages.yml). See docs/website.md.
 on:
   workflow_call:
     inputs:
@@ -13,6 +14,10 @@ on:
         description: "Also upload the site as the GitHub Pages artifact (pages.yml publishes it)"
         type: boolean
         default: false
+      browsers:
+        description: "The browsers that try the release's demo, as a JSON list"
+        type: string
+        default: '["chromium"]'
     outputs:
       version:
         description: "The release the demo shows"
@@ -119,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
+        browser: ${{ fromJSON(inputs.browsers) }}
     env:
       CRAFT_UI_NODE: node
       CRAFT_UI_PLAYWRIGHT: ${{ github.workspace }}/../playwright/node_modules/playwright

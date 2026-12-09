@@ -33,6 +33,7 @@ its fix will say which version it's in.
 - Each person you invited can have up to 5 passkeys and 5 devices with notifications of their own; the 20 of each are yours, so their passkeys and devices never stop you adding one.
 - On Linux, the control panel open in a browser on the same computer takes much less of the computer's time: telling that it's you at the computer took 10 ms or more for each of its updates, now a few.
 - The Docker image is 23 MB smaller: the source it's installed from no longer stays in it, and nor do the repository's tests, website and artwork.
+- The downloads' secure connections (the control panel's secure address, and Craft Conductor's own connections to mod sites, Discord and cloud backups) now use post-quantum key exchange when the other side offers it, so traffic recorded today can't be decrypted later by a quantum computer (#416).
 
 ## 0.31.2 (2026-12-07)
 
