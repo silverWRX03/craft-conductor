@@ -184,3 +184,15 @@ def test_end_to_end_servers_skip_page_only_changes_and_macos_waits_for_the_weekl
     assert "macos" not in every["e2e"]
     assert "if: github.event_name != 'pull_request'" in every["e2e-macos"] and "os: macos-latest" in every["e2e-macos"]
     assert "schedule:" in trigger(e2e), "the weekly run keeps macOS tried"
+
+
+def test_expressions_in_plain_values_hold_no_colon_space():
+    """YAML ends a plain value at ": ", so `key: ${{ fromJSON('{"os": "x"}') }}` doesn't load: GitHub
+    then rejects the whole workflow and none of its jobs run (#464's first push)."""
+    bad = []
+    for path in sorted(FLOWS.glob("*.yml")):
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.match(r"^\s*(?:- )?[\w-]+: (\$\{\{.*)$", line)
+            if m and ": " in m.group(1):
+                bad.append(f"{path.name}:{n}")
+    assert not bad, bad
