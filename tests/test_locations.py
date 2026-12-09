@@ -40,6 +40,25 @@ def test_the_first_use_choice_offers_todays_folders(hub_env):
     assert hub.discover()["alpha"] == home / "servers" / "alpha"  # (a README there isn't a server)
 
 
+def test_places_read_while_new_ones_are_saved_arent_kept(hub_env, tmp_path, monkeypatch):
+    """A page asking where files are while a move saves the new places read the old ones: what it
+    read mustn't be kept, or the page shows the old folder until the next save (#451)."""
+    hub, _ = hub_env
+    old = dict(hub.locations())
+    new = {**old, "servers": tmp_path / "Elsewhere" / "Servers"}
+    hub._forget_locations()
+    read = locmod.read
+
+    def slow_read(path, home):  # (the move's save lands between this read and keeping what it read)
+        before = read(path, home)
+        monkeypatch.setattr(locmod, "read", read)
+        hub._save_locations(new)
+        return before
+    monkeypatch.setattr(locmod, "read", slow_read)
+    assert hub.locations()["servers"] == old["servers"]  # (that one asker gets what it read...)
+    assert hub.locations()["servers"] == new["servers"]  # (...but the next one gets the new places)
+
+
 def test_servers_backups_and_exports_go_where_chosen(hub_env, tmp_path):
     """Choose three folders: the servers there move (asked first), and from then on new servers,
     their backups and exports go there; Import a server… lists the exports with no upload."""

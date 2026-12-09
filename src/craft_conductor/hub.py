@@ -1205,8 +1205,18 @@ class Hub:
         from . import locations as places
         cached = getattr(self, "_locations", None)
         if cached is None:
-            cached = self._locations = places.read(self._hub_file(), self.home)
+            # (read while a move saves the new places, what was read is the old places: kept only if
+            # nothing was saved meanwhile, or the page would show the old folder until the next save, #451)
+            seen = getattr(self, "_locations_saved", 0)
+            cached = places.read(self._hub_file(), self.home)
+            if seen == getattr(self, "_locations_saved", 0):
+                self._locations = cached
         return cached
+
+    def _forget_locations(self) -> None:
+        """The places changed on disk: read them again next time (and not keep one read before)."""
+        self._locations_saved = getattr(self, "_locations_saved", 0) + 1
+        self._locations = None
 
     @property
     def servers_dir(self) -> Path:
@@ -1226,7 +1236,7 @@ class Hub:
         def change(data: dict) -> None:
             data["locations"] = locmod.stored(places, chosen)
         self._update_hub_file(change)
-        self._locations = None
+        self._forget_locations()
 
     def _backups_literal(self, cfg) -> str | None:
         """What a server's craft-conductor.toml says for [backups] dir (None when it says nothing)."""
@@ -1455,7 +1465,7 @@ class Hub:
             log.warning("moving files stopped: %s; everything is where it was", e)
         finally:
             self._mover = None
-            self._locations = None
+            self._forget_locations()
 
     def _move_one(self, plan) -> list[str]:
         """Move one kind of files (servers, backups or exports), holding the servers concerned: the
@@ -1531,7 +1541,7 @@ class Hub:
         """A move cut off last time (the computer turned off): everything put back (locations.recover)."""
         from . import locations as locmod
         message = locmod.recover(self.state_dir, lambda extra: put_tomls(extra.get("tomls") or {}))
-        self._locations = None
+        self._forget_locations()
         if message:
             log.warning(message)
             self._move = {"running": False, "ok": False, "message": message[:1].upper() + message[1:] + ".", "kind": "",
