@@ -7087,7 +7087,8 @@
     "step": "Real friend installation passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "friends"
   },
   {
     "id": 806,
@@ -7095,7 +7096,8 @@
     "step": "External friend join passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "friends"
   },
   {
     "id": 807,
@@ -7105,7 +7107,8 @@
     "tags": [
       "security"
     ],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "reach"
   },
   {
     "id": 808,
@@ -7115,7 +7118,8 @@
     "tags": [
       "security"
     ],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "reach"
   },
   {
     "id": 809,
@@ -7123,7 +7127,8 @@
     "step": "Real phone/Tailscale test passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "phone"
   },
   {
     "id": 810,
@@ -7147,7 +7152,8 @@
     "step": "Full-disk behavior passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "files"
   },
   {
     "id": 813,
@@ -7155,7 +7161,8 @@
     "step": "OneDrive path passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "files"
   },
   {
     "id": 814,
@@ -7163,7 +7170,8 @@
     "step": "Unicode path passes.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "files"
   },
   {
     "id": 815,
@@ -7181,7 +7189,8 @@
     "tags": [
       "minecraft-version"
     ],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "mod-sites"
   },
   {
     "id": 817,
@@ -7189,7 +7198,8 @@
     "step": "Connected Players passes with real players.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "players"
   },
   {
     "id": 818,
@@ -7206,7 +7216,8 @@
     "step": "Update rehearsal result matches a real update.",
     "type": "Gate",
     "tags": [],
-    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx"
+    "source": "Craft_Conductor_Real_World_Test_Plan.handoff-tab.xlsx",
+    "when": "updates"
   },
   {
     "id": 820,

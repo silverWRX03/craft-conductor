@@ -26,7 +26,7 @@ Run these from the repository root in a VS Code terminal (Windows PowerShell is 
 ```powershell
 python tools/real_world_tests.py summary
 python tools/real_world_tests.py list --search Geyser
-python tools/real_world_tests.py new-run --run v0.28.1-win11 --version 0.28.1 --kind patch --os "Windows 11" --fixes 877
+python tools/real_world_tests.py new-run --run v0.28.1-win11 --version 0.28.1 --kind patch --os "Windows 11" --fixes 877 --ui-changes no --changes none
 python tools/real_world_tests.py list --run v0.28.1-win11
 python tools/real_world_tests.py record --run v0.28.1-win11 --id 877 --status pass --tester "local manual tester" --notes "Started real Forge 26.x and joined client"
 python tools/real_world_tests.py report --run v0.28.1-win11 --missing
@@ -57,13 +57,15 @@ python tools/real_world_tests.py hold --ids 31-49,781-801,821 --reason "Dad Test
 python tools/real_world_tests.py unhold --ids 31-49,781-801,821
 ```
 
-A `--kind minecraft` run includes the 20 existing release-gate tests plus tests tagged `minecraft-version`. A `--kind high-risk` run additionally includes `security`-tagged cases. A `--kind full` run selects all tests. The default `patch`/`feature` run selects the 20 existing release-gate cases plus `--features`, `--fixes` and `--extra` cases. Select other tests by risk, not only by category. No test automatically passes based on a prior version.
+A `--kind minecraft` run includes the 20 existing release-gate tests plus tests tagged `minecraft-version`. A `--kind high-risk` run additionally includes `security`-tagged cases. A `--kind full` run selects all tests. A `feature` run (a minor release, 0.x.0) selects the release-gate cases plus `--features`, `--fixes` and `--extra` cases. A `patch` run (0.x.y) selects the **core gate** plus those cases: the gate tests with no `when` in the catalog (clean install, real Fabric and modded servers, backup/restore, interrupted-update recovery, Defender, the 24-hour run), which Claude runs alone, and only the gate tests of the areas the release changed. Select other tests by risk, not only by category. No test automatically passes based on a prior version.
 
-`new-run` asks `--ui-changes yes` or `no`: does the release change the control panel's pages? The screen-reader check (818, marked `"when": "ui-changes"` in the catalog) joins the gate only with `yes`; a `--kind full` run always has it. Answer `yes` for any change to what the pages show or how they're used, unless a new test in the same run already checks the changed pages with a screen reader (feature tests check what a page does; 818 checks that it still reads well with Narrator and works from the keyboard).
+A patch run must say which areas it changed: `--changes` with a comma-separated list, or `none`. The areas, and their gate tests (`"when"` in the catalog): `friends` (805, 806: a friend's install and joining from outside), `reach` (807, 808: router/UPnP and a tunnel), `phone` (809: phone over Tailscale), `files` (812–814: full disk, OneDrive, Unicode folders), `mod-sites` (816: Modrinth/CurseForge), `players` (817: connected players), `updates` (819: update rehearsal). Name an area for any change to its code or what it depends on; when unsure, name it.
+
+`new-run` also asks `--ui-changes yes` or `no`: does the release change the control panel's pages? The screen-reader check (818, marked `"when": "ui-changes"` in the catalog) joins the gate only with `yes`; a `--kind full` run always has it. Answer `yes` for any change to what the pages show or how they're used, unless a new test in the same run already checks the changed pages with a screen reader (feature tests check what a page does; 818 checks that it still reads well with Narrator and works from the keyboard).
 
 ## Release safety
 
-The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release (818 only when the release changes the pages: see `--ui-changes` above). `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
+The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release: the whole gate for a minor release, the core gate and the changed areas' tests for a patch (818 only when the release changes the pages: see `--ui-changes` above). `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
 
 To produce the **public** Pages data (without any notes, tester names, hardware, addresses or evidence):
 

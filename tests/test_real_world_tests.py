@@ -49,7 +49,7 @@ def test_tests_on_hold_stay_out_of_public_data_and_new_runs(tmp_path):
     # (oldest version first: the dashboard's latest-result view relies on it)
     keys=[cli.version_key(r['cc_version']) for r in runs]
     assert keys==sorted(keys) and cli.version_key('0.27.0 (legacy workbook snapshot)')==(0,27,0)
-    held_fix=call('new-run','--run','x-on-hold','--version','9.9.9','--kind','patch','--fixes','821','--ui-changes','no')
+    held_fix=call('new-run','--run','x-on-hold','--version','9.9.9','--kind','patch','--fixes','821','--ui-changes','no','--changes','none')
     assert held_fix.returncode!=0 and 'on hold' in held_fix.stderr+held_fix.stdout
     assert not (ROOT/'testing/runs/x-on-hold.json').exists()
 
@@ -96,3 +96,22 @@ def test_screen_reader_check_only_when_the_pages_change():
     p=call('new-run','--run','x-ui-unsaid','--version','9.9.9','--kind','patch','--confirm-no-changes')
     assert p.returncode!=0 and '--ui-changes' in p.stderr+p.stdout
     assert not (ROOT/'testing/runs/x-ui-unsaid.json').exists()
+
+def test_a_patch_release_runs_the_core_gate_and_the_areas_it_changed():
+    """The core (no `when`: Claude runs these alone) on every release; a patch adds only the gate tests of
+    the areas it changed, so the owner's friend, router and phone tests come when that code changed."""
+    sys.path.insert(0,str(SCRIPT.parent))
+    import real_world_tests as cli
+    gate={t['id'] for t in cli.catalog() if t['type']=='Gate'}-cli.on_hold()
+    core={802,803,804,810,811,815,820}
+    assert {t for t in gate if not cli.index()[t].get('when')}==core
+    assert set(cli.scope('patch',set(),set(),set(),ui_changes=False,changes=set()))==core
+    assert set(cli.scope('patch',set(),set(),set(),ui_changes=False,changes={'friends','phone'}))==core|{805,806,809}
+    for kind in ('feature','minecraft','high-risk','full'):
+        assert set(cli.scope(kind,set(),set(),set(),ui_changes=True,changes=set()))>=gate, kind
+    # new-run must be told, and only known areas.
+    for args,word in ((('--confirm-no-changes','--ui-changes','no'),'--changes'),
+                      (('--confirm-no-changes','--ui-changes','no','--changes','router'),'Unknown area')):
+        p=call('new-run','--run','x-areas','--version','9.9.9','--kind','patch',*args)
+        assert p.returncode!=0 and word in p.stderr+p.stdout
+    assert not (ROOT/'testing/runs/x-areas.json').exists()
