@@ -12,7 +12,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
-python3 -m pip install --quiet --disable-pip-version-check uv
+# uv is pinned to a range so a new uv can't change a release build by surprise (same range in pip-audit.yml).
+python3 -m pip install --quiet --disable-pip-version-check "uv>=0.13,<0.14"
 uv python install --python-preference only-managed "$PYTHON_VERSION"
 rm -rf .build-venv
 uv venv --quiet --python-preference only-managed --python "$PYTHON_VERSION" .build-venv

@@ -20,9 +20,15 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
 
-  # The container image's base (Dockerfile).
+  # The container image's base (Dockerfile). Patch updates only: a new Python
+  # (3.15 -> 3.16) is a choice made together with test.yml's matrix, so the image never runs a
+  # Python the tests don't. (helpers/ping/'s Gradle builds aren't here on purpose: their versions are
+  # pinned to the Minecraft versions each helper targets, and the shipped jars must match the source.)
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]

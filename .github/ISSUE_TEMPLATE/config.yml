@@ -3,6 +3,9 @@ contact_links:
   - name: Report a security problem
     url: https://github.com/silverWRX03/craft-conductor/security/advisories/new
     about: Privately, please, not in an issue. See SECURITY.md.
+  - name: Ask a question or show your server
+    url: https://github.com/silverWRX03/craft-conductor/discussions
+    about: Setup and networking questions, ideas, and servers you've made.
   - name: User manual
     url: https://github.com/silverWRX03/craft-conductor/blob/main/src/craft_conductor/webui/manual.md
     about: How to do things in craft-conductor, and fixes for common problems (also in the app under User manual).

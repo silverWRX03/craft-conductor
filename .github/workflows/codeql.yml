@@ -32,6 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Not java-kotlin: helpers/ping/ is a small helper that only writes local ping files and parses
+        # nothing from the network, and scanning it would need a Gradle build here (helpers.yml builds it).
         language: [python, javascript-typescript, actions]
     steps:
       - uses: actions/checkout@v7

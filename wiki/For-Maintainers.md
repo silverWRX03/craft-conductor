@@ -36,9 +36,9 @@ The test suite runs the full install → upgrade → crash → rollback cycle ag
 ## Releasing
 
 1. Set `__version__` in `src/craft_conductor/__init__.py`, e.g. `"0.2.0"`, and merge it to `main`.
-2. Go to **Actions → release → Run workflow**, enter `0.2.0`, and run it. This creates
-   the `v0.2.0` tag for you. Pushing the tag yourself works too:
-   `git tag v0.2.0 && git push origin v0.2.0`.
+2. Go to **Actions → release → Run workflow**, keep **Use workflow from: main**, enter `0.2.0`,
+   and run it. This creates the `v0.2.0` tag for you. It runs only from `main`, and pushing a
+   tag yourself doesn't start a release.
 3. The [release workflow](https://github.com/silverWRX03/craft-conductor/blob/main/.github/workflows/release.yml) tests the code and builds the
    Windows, macOS and Linux executables with [PyInstaller](https://pyinstaller.org). It
    smoke-tests each one on its own OS, then publishes a GitHub release with the

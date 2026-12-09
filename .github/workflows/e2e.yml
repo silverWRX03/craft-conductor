@@ -6,6 +6,12 @@ name: e2e
 
 on:
   pull_request:
+    # Nothing here tests the docs: a pull request that only changes them skips these servers.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "wiki/**"
+      - "testing/**"
   workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1"   # Mondays

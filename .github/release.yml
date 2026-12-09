@@ -1,0 +1,10 @@
+# Release notes GitHub writes for each release (release.yml: generate_release_notes): the pull
+# requests since the last one, without Dependabot's version bumps, which say nothing to players.
+# What's new for people is in CHANGELOG.md, linked from every release.
+changelog:
+  exclude:
+    labels:
+      - dependencies
+    authors:
+      - dependabot
+      - dependabot[bot]
