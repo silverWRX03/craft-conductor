@@ -143,6 +143,36 @@ def test_linux_connection_table_is_read(tmp_path, monkeypatch):
     assert looked == ["77"]
 
 
+def test_linux_reads_the_connection_table_again_when_it_moved(tmp_path, monkeypatch, caplog):
+    """Linux's table is read a page at a time and can change between pages: a row missed or read
+    twice is read again, not taken as "not on this computer" (a 403 at sign-in, #466). When it's
+    still not there once, the log says what was seen."""
+    import ipaddress
+    import logging
+    import os
+    import sys
+    if sys.byteorder != "little" or not hasattr(os, "readlink"):
+        pytest.skip("written for a little-endian computer")
+    proc = tmp_path / "proc"
+    uid = os.geteuid() if hasattr(os, "geteuid") else 1000
+    monkeypatch.setattr(os, "geteuid", lambda: uid, raising=False)
+    row = f"   0: 0100007F:C738 0100007F:223D 01 00000000:00000000 00:00000000 00000000  {uid}        0 4242 1\n"
+    reads = iter(["header\n", "header\n" + row])  # (missed, then there)
+    monkeypatch.setattr(peer, "_holder", lambda target, proc: peer.Program(77, "/usr/bin/firefox") if target == "socket:[4242]" else None)
+    real = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: next(reads) if self.name == "tcp" else
+                        ("header\n" if self.name == "tcp6" else real(self, *a, **k)))
+    ip = ipaddress.ip_address("127.0.0.1")
+    assert peer._linux(ip, 0xC738, 8765, proc=proc) == peer.Program(77, "/usr/bin/firefox")
+    # (a row read twice in one go is one connection)
+    reads = iter(["header\n" + row + row])
+    assert peer._linux(ip, 0xC738, 8765, proc=proc) == peer.Program(77, "/usr/bin/firefox")
+    reads = iter(["header\n"] * 3)
+    with caplog.at_level(logging.INFO, logger="craft_conductor.peer"):
+        assert peer._linux(ip, 0xC738, 8765, proc=proc) is None
+    assert "found 0 times" in caplog.text
+
+
 # ------------------------------------------- a tunnel that adds no header (playit.gg)
 def test_a_tunnel_that_adds_no_header_isnt_this_computer(hub_env, monkeypatch):
     """playit.gg's tunnels pass the connection on as it is: it comes from 127.0.0.1, with a Host the

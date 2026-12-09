@@ -14,6 +14,7 @@ the account, then /proc/<pid>/fd the process; macOS: lsof.
 from __future__ import annotations
 
 import ipaddress
+import logging
 import os
 import re
 import socket
@@ -22,6 +23,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 # Programs that pass on connections from elsewhere (by their file name, without .exe).
 TUNNEL_PROGRAMS = frozenset({
@@ -187,6 +190,26 @@ TCP_ESTABLISHED = "01"
 
 
 def _linux(ip, port: int, server_port: int, proc: Path = Path("/proc")) -> Program | None:
+    # (read again when the connection isn't there exactly once: Linux's table is read a page at a
+    # time and can change between pages. The note says what was seen when it still isn't, #466.)
+    for _ in range(3):
+        found = _connections(ip, port, server_port, proc)
+        if len(found) == 1:
+            break
+    else:
+        log.info("this computer's connection from port %s to %s: found %d times, not once", port, server_port, len(found))
+        return None
+    uid, inode = found[0]
+    if uid != os.geteuid():
+        return Program(None, other_account=True)
+    program = _holder(f"socket:[{inode}]", proc)
+    if program is None:
+        log.info("this computer's connection from port %s to %s: no program holds it", port, server_port)
+    return program
+
+
+def _connections(ip, port: int, server_port: int, proc: Path) -> list[tuple[int, str]]:
+    """The live connections from `port` to `server_port`: their account and socket inode."""
     found = []
     for table in ("tcp", "tcp6"):
         try:
@@ -201,12 +224,10 @@ def _linux(ip, port: int, server_port: int, proc: Path = Path("/proc")) -> Progr
             local, remote = _proc_addr(f[1]), _proc_addr(f[2])
             if local[1] == port and remote[1] == server_port and _same(local[0], ip):
                 found.append((int(f[7]), f[9]))  # (the account, and the socket's inode)
-    if len(found) != 1:
-        return None
-    uid, inode = found[0]
-    if uid != os.geteuid():
-        return Program(None, other_account=True)
-    target = f"socket:[{inode}]"
+    return list(dict.fromkeys(found))  # (a row read twice, as the table moved, is still one connection)
+
+
+def _holder(target: str, proc: Path) -> Program | None:
     # The processes that held the last connections first (the same browser polls the page every
     # couple of seconds, a new connection each time): looking through every file of every process
     # took 10 ms with 60 processes, far more on a desktop with a browser open (CC-018). The same
