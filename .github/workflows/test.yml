@@ -4,7 +4,13 @@ on:
   push:
     branches: [main]
   pull_request:
+  # (Run workflow: the whole set below on any branch, as a merge to main would run it.)
+  workflow_dispatch:
 
+# A pull request runs what most often breaks: pytest on Linux (3.12, a required check) and Windows, the
+# browser tests, the container and the Windows build. The other Pythons, macOS (its runners are often
+# short) and the Linux and ARM builds run after the merge, on main. Windows and macOS use the Python the
+# release builds with (3.14: its OpenSSL 3.5 has post-quantum key exchange, #416).
 # A newer push to a pull request replaces its older run. On main every merge is tested to the end:
 # cancelling one there (two merges close together) showed main as failed.
 concurrency:
@@ -23,12 +29,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        python: ["3.11", "3.12", "3.13", "3.15"]  # (3.15: the Docker image's, Dockerfile)
-        include:
-          - os: windows-latest
-            python: "3.12"
-          - os: macos-latest
-            python: "3.12"
+        # (3.15: the Docker image's, Dockerfile)
+        python: ${{ fromJSON(github.event_name == 'pull_request' && '["3.12"]' || '["3.11", "3.12", "3.13", "3.15"]') }}
+        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"os": "windows-latest", "python": "3.14"}]' || '[{"os": "windows-latest", "python": "3.14"}, {"os": "macos-latest", "python": "3.14"}]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -50,7 +53,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"
       - name: Install pytest and Playwright
         shell: bash
         run: |
@@ -78,12 +81,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "macos-latest"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.14"  # as release.yml builds (the Linux build brings its own, build_linux.sh)
+      - name: Its OpenSSL has post-quantum key exchange (3.5 or later, #416)
+        if: runner.os != 'Linux'
+        run: python packaging/check_openssl.py
       - name: Build (Linux, portable)
         if: runner.os == 'Linux'
         run: packaging/build_linux.sh

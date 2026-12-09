@@ -215,8 +215,9 @@ and by hand. It calls `website-build.yml`, which:
 3. picks the release (`tools/select_website_release.py`, the policy below), fetches its tag and
    extracts its `src/` exactly as tagged;
 4. checks the simulation answers every address that release's panel calls (`tools/check_demo_contract.py`);
-5. runs the browser tests again with that release's control panel, in Chromium, Firefox and WebKit,
-   each in its own job beside the build (`release-browsers`);
+5. runs the browser tests again with that release's control panel, each browser in its own job beside
+   the build (`release-browsers`): Chromium, Firefox and WebKit for a release or a run by hand, Chromium
+   alone for a pull request or a change on main;
 6. builds `_site/` from it, checks every homepage download link is a file of that release, and
    uploads it (and the screenshots, as artifacts).
 

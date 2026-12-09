@@ -11,12 +11,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
+# 3.14, as the Windows and macOS builds: its OpenSSL 3.5 has post-quantum key exchange (#416).
+PYTHON_VERSION="${PYTHON_VERSION:-3.14}"
 # uv is pinned to a range so a new uv can't change a release build by surprise (same range in pip-audit.yml).
 python3 -m pip install --quiet --disable-pip-version-check "uv>=0.13,<0.14"
 uv python install --python-preference only-managed "$PYTHON_VERSION"
 rm -rf .build-venv
 uv venv --quiet --python-preference only-managed --python "$PYTHON_VERSION" .build-venv
+.build-venv/bin/python packaging/check_openssl.py
 uv pip install --quiet --python .build-venv/bin/python "pyinstaller>=6.9,<7"
 .build-venv/bin/pyinstaller --noconfirm packaging/craft-conductor.spec
 echo "built dist/craft-conductor"
