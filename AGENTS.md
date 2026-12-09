@@ -41,6 +41,9 @@ through `tests/webui_sources.py`, never `app.js` alone.
   (`test_the_manual_covers_every_page`) fails when a page in the app has no manual section, and
   `test_the_manual_names_buttons_the_app_has` when the manual says to press, tick or choose a
   bold name the app doesn't have.
+- **UI design & style rules:** before designing or editing any page in `src/craft_conductor/webui/`,
+  read `docs/ui-style-guide.md` (color tokens, calm tonal surface hierarchy, `>= 7:1` WCAG AAA contrast,
+  `44x44px` targets, `.cta` discipline, Modern/Classic isolation, and canonical component patterns).
 - **Translations:** the page's words are translated in `src/craft_conductor/webui/i18n/<language>.json`,
   keyed by the English text. New or changed words need an entry in every language file there.
   `tests/test_i18n.py` fails on text passed to `t()` that a language hasn't got, on a word one
