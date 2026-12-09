@@ -1106,7 +1106,7 @@ img.server-icon.small { width: 32px; height: 32px; }
 .sched-day { min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 600 15px var(--sans); text-align: left; cursor: pointer; }
 .sched-rail { position: relative; height: 44px; cursor: copy;
   background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 12.5%),
-    linear-gradient(var(--track), var(--track)) center / 100% 3px no-repeat; }
+    linear-gradient(var(--track, var(--border)), var(--track, var(--border))) center / 100% 3px no-repeat; }
 .sched-bar { position: absolute; top: 6px; bottom: 6px; min-width: 6px; padding: 0; border: 0; border-radius: 7px; background: var(--selected-bg); color: var(--text); cursor: pointer; }
 .sched-label { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 13px; font-weight: 600; white-space: nowrap; pointer-events: none; }
 .sched-grip { position: absolute; top: 0; bottom: 0; width: 14px; cursor: ew-resize; touch-action: none; }
@@ -1115,7 +1115,7 @@ img.server-icon.small { width: 32px; height: 32px; }
 .grip-end { right: -5px; } .grip-end::after { right: 5px; }
 .sched-pin { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 50%; transform: translate(-50%, -50%); z-index: 1; pointer-events: none; }
 .sched-pin.static { position: static; display: inline-block; transform: none; vertical-align: middle; }
-.pin-backup { background: var(--ok-dot); }
+.pin-backup { background: var(--ok-dot, var(--ok-fg)); }
 .pin-restart { background: var(--text); }
 .sched-legend { gap: 16px; align-items: center; margin-top: 10px; }
 .legend-bar { display: inline-block; width: 18px; height: 10px; border-radius: 3px; background: var(--selected-bg); border-inline: 3px solid var(--accent-bar, var(--accent)); vertical-align: middle; }

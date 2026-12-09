@@ -615,9 +615,12 @@ def _export_members(folder: Path) -> list[Path]:
     out = []
     for x in entries:
         try:
-            if (x.is_dir() and any(x.glob("*.craft-conductor.zip"))) or (
-                    x.name.endswith(".craft-conductor.zip") and not x.is_dir()):
+            if x.name.endswith(".craft-conductor.zip") and not x.is_dir():
                 out.append(x)
+            elif x.is_dir():
+                # A server's folder of exports goes whole; a folder of the person's own that an export was
+                # put in keeps their files: only the exports in it go.
+                out += _whole_or_each(x, sorted(e for e in x.glob("*.craft-conductor.zip") if not e.is_dir()))
         except OSError:
             continue
     return out
@@ -937,7 +940,8 @@ def _firewall_part(inv: Inventory) -> Part:
     gone_with = programs if theirs is None or theirs else []
     script = (firewall.remove_script(names, gone_with) if names is not None
               else firewall.remove_group_script(gone_with))
-    argv = ["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand",
+    from .desktop import windows_powershell
+    argv = [windows_powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
     what = ", ".join(names) if names else "" if names == [] else \
         'Craft Conductor\'s rules (the group "Craft Conductor"), if there are any'

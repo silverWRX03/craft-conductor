@@ -11,6 +11,7 @@ hashes besides (webauth).
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -76,6 +77,15 @@ def replace(src: Path, dest: Path) -> None:
             if os.name != "nt" or wait is None:
                 raise
             time.sleep(wait)
+
+
+def read_json(path: Path):
+    """A JSON file Craft Conductor keeps: its contents, or None when it's damaged (not JSON). Raises
+    FileNotFoundError when there's none, and OSError when it can't be read (after read_text's wait)."""
+    try:
+        return json.loads(read_text(path))
+    except ValueError:
+        return None
 
 
 def read_text(path: Path) -> str:

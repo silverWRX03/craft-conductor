@@ -355,3 +355,23 @@ def test_the_copy_that_failed_is_removed_at_the_next_start(tmp_path, monkeypatch
     monkeypatch.setattr(sys, "executable", str(exe))
     selfupdate.cleanup_after_update()
     assert exe.exists() and not failed.exists() and not old.exists()
+
+
+def test_a_failed_rollback_keeps_the_copy_it_points_to(tmp_path, monkeypatch):
+    """The update failed and putting the previous version back failed too: its message says where the
+    kept copy is, to put back by hand. That copy was deleted all the same."""
+    exe = tmp_path / "craft-conductor-linux-x64"
+    exe.write_bytes(b"old program")
+    backup = rollback.backup_dir(tmp_path / "state")
+    rollback.keep_previous(backup, True, exe, "0.24.0")
+
+    def broken(_):
+        raise rollback.RollbackError(f"couldn't put Craft Conductor 0.24.0 back (in use); the copy is in {backup}")
+    monkeypatch.setattr(rollback, "restore", broken)
+    u = Updater()
+    u._put_back(backup, RuntimeError("the new version didn't start"))
+    assert not u._reverted and (backup / "plan.json").exists()
+
+    monkeypatch.undo()
+    u._put_back(backup, RuntimeError("the new version didn't start"))
+    assert u._reverted and not backup.exists()

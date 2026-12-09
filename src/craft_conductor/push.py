@@ -105,9 +105,9 @@ class Push:
 
     # --------------------------------------------------------------- the file
     def _load(self) -> dict:
-        try:
-            data = json.loads(self.path.read_text())
-        except (OSError, ValueError):
+        try:  # (no file: none yet; one that can't be read just now is an error, never "none": a new key and
+            data = private.read_json(self.path)  # no devices would be written over it, see users.py)
+        except FileNotFoundError:
             return {}
         if not isinstance(data, dict):
             return {}
@@ -233,7 +233,10 @@ class Push:
                 message = self.queue.get(timeout=30)
             except queue.Empty:
                 return
-            self.send_now(message)
+            try:
+                self.send_now(message)
+            except OSError as e:  # (the file couldn't be read just now: this one isn't sent)
+                log.warning("couldn't send a phone notification: %s", e)
 
     def send_now(self, message: dict, only: str | None = None) -> list[dict]:
         """Send to every device (or the one with id ``only``); forget devices whose push service says

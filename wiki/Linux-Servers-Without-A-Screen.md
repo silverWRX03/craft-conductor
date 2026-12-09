@@ -27,7 +27,7 @@ doing it by hand.
   without anyone logged in (if that needs admin rights, Craft Conductor prints the
   `sudo loginctl enable-linger` command). As root it creates a system service. A good
   setup is a dedicated `minecraft` user: `sudo -u minecraft craft-conductor service install`.
-  [`examples/craft_conductor.service`](https://github.com/silverWRX03/craft-conductor/blob/main/examples/craft_conductor.service) shows a hand-written unit if you prefer.
+  [`examples/craft-conductor.service`](https://github.com/silverWRX03/craft-conductor/blob/main/examples/craft-conductor.service) shows a hand-written unit if you prefer.
 - **Firewall:** open the Minecraft port for players (`sudo ufw allow 25565/tcp`, or
   `sudo firewall-cmd --add-port=25565/tcp --permanent && sudo firewall-cmd --reload`),
   and port 8765 only if you use the control panel from other devices.

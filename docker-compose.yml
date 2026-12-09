@@ -10,7 +10,7 @@ services:
       # use "8765:8765" instead (never forward it on your router).
       - "127.0.0.1:8765:8765"
       - "25565-25570:25565-25570"  # Minecraft: one port per server
-      - "8798:8798"         # friends' downloads
+      - "8766:8766"         # friends' downloads
     environment:
       CRAFT_CONDUCTOR_LAN_IP: "192.168.1.20"                # this computer's address on your network
       # CRAFT_CONDUCTOR_INITIAL_PASSWORD: "Choose-A-Strong-1"  # optional; otherwise see `docker logs craft-conductor`

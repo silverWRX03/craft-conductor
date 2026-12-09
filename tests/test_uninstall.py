@@ -448,6 +448,22 @@ def test_a_chosen_exports_folder_keeps_the_persons_own_files(world):
     assert documents / "alpha" in runner.deleted()
 
 
+def test_a_folder_of_the_persons_own_with_an_export_in_it_keeps_their_files(world):
+    """An export put in a folder of one's own, in a chosen exports folder: only the export goes, not the folder."""
+    documents = world["user"] / "Documents"
+    mine = documents / "Minecraft things"
+    mine.mkdir(parents=True)
+    (mine / "notes.txt").write_text("mine", encoding="utf-8")
+    (mine / "alpha 2026-12-01 1200.craft-conductor.zip").write_bytes(b"zip")
+    _hub(world, exports=documents)
+    parts = _parts(world, exports=True)
+    assert parts["exports"].paths == [mine / "alpha 2026-12-01 1200.craft-conductor.zip"]
+    runner = FakeRunner()
+    uninstall.run(list(parts.values()), runner=runner)
+    assert not _held(runner, mine / "notes.txt")
+    assert mine / "alpha 2026-12-01 1200.craft-conductor.zip" in runner.deleted()
+
+
 def test_an_empty_chosen_exports_folder_isnt_deleted(world):
     documents = world["user"] / "Documents"
     documents.mkdir()
@@ -876,7 +892,7 @@ def test_the_firewall_rules_are_removed_with_one_administrator_prompt(world, mon
     report = uninstall.run([fw], runner=runner)
     [call] = [c for c in runner.calls if c[0] == "run"]
     _, argv, elevated, detached = call
-    assert elevated and not detached and argv[0].lower() == "powershell.exe"
+    assert elevated and not detached and argv[0].replace("\\", "/").lower().endswith("system32/windowspowershell/v1.0/powershell.exe")
     script = _script(argv)
     assert FIREWALL_RULE in script and "'Craft Conductor'" in script
     assert not report.failed and not report.manual and report.removed

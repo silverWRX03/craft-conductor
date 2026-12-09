@@ -94,7 +94,7 @@ def test_letting_through_asks_windows(monkeypatch):
 
     def fake(program, arguments, timeout):
         encoded = re.fullmatch(r"-NoProfile -NonInteractive -EncodedCommand ([A-Za-z0-9+/=]+)", arguments).group(1)
-        assert program == "powershell.exe"
+        assert program.replace("\\", "/").lower().endswith("system32/windowspowershell/v1.0/powershell.exe")
         seen.append(base64.b64decode(encoded).decode("utf-16-le"))
         return answers.pop(0)
     monkeypatch.setattr(firewall, "available", lambda: True)  # (not os.name: that breaks pathlib elsewhere)
@@ -278,3 +278,17 @@ def test_the_settings_page_offers_every_rule_removed(hub_env, monkeypatch):
     assert c.get("/api/hub/firewall-rules?available=1")[1] == {"available": True}
     got = c.get("/api/hub/firewall-rules?all=1")[1]
     assert got["available"] and [r["port"] for r in got["rules"]] == [25565, 9]
+
+
+def test_powershell_is_always_windows_own_by_its_full_path():
+    """A bare "powershell.exe" is looked for in the program's folder, the current folder and on PATH first:
+    one put there would run instead, as administrator for the firewall rules. Only desktop.windows_powershell()."""
+    import re
+    from pathlib import Path
+    from craft_conductor.desktop import windows_powershell
+    src = Path(firewall.__file__).parent
+    bare = [f"{p.name}:{n}" for p in src.rglob("*.py") if p.name != "desktop.py"
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+            if re.search(r"""["']powershell(\.exe)?["']""", line, re.I)]
+    assert bare == []
+    assert windows_powershell().replace("\\", "/").lower().endswith("system32/windowspowershell/v1.0/powershell.exe")

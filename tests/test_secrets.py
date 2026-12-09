@@ -214,3 +214,16 @@ def test_a_failed_discord_post_doesnt_show_the_webhook(hub_env, monkeypatch):
         daemonmod.set_current_server(None)
     events = str(c.get("/api/servers/alpha/events?since=0")[1])
     assert "discord notification failed" in events and "fake-hook-token" not in events
+
+
+def test_web_password_says_where_the_password_is_set_when_its_in_the_toml(tmp_path, capsys):
+    """`craft-conductor web-password` in a server folder whose craft-conductor.toml sets [web] password
+    stopped with "AttributeError: 'Namespace' object has no attribute 'none'"."""
+    from craft_conductor import cli
+    root = tmp_path / "server"
+    root.mkdir()
+    (root / configmod.CONFIG_NAME).write_text('[server]\nloader = "fabric"\n\n[web]\npassword = "Open#Sesame-42"\n',
+                                              encoding="utf-8")
+    assert cli.main(["-C", str(root), "web-password"]) == 0
+    assert "under [web] password" in capsys.readouterr().out
+    assert cli.main(["-C", str(root), "web-password", "--reset"]) == 1

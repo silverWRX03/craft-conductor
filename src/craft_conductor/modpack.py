@@ -317,9 +317,9 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
             path = str(f.get("path", ""))
             if path in excluded and path.startswith("mods/") and path.endswith(".jar"):
                 removed += 1
-                gone = next((MODRINTH_FILE.match(u) for u in f.get("downloads", []) if isinstance(u, str) and MODRINTH_FILE.match(u)), None)
-                if gone:
-                    left_out.append(f"modrinth:{gone.group(1)}")
+                left = next((MODRINTH_FILE.match(u) for u in f.get("downloads", []) if isinstance(u, str) and MODRINTH_FILE.match(u)), None)
+                if left:
+                    left_out.append(f"modrinth:{left.group(1)}")
                 continue
             try:
                 target = _safe_target(server_dir, path)

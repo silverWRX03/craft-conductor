@@ -588,9 +588,10 @@ class Updater:
             self._note(rollback.restore(backup))
             self._reverted = True
         except rollback.RollbackError as e:
+            # (kept: the message says where the copy is, to put back by hand)
             self._note(f"rollback failed: {e}")
-        finally:
-            rollback.forget(backup)
+            return
+        rollback.forget(backup)
 
     def fail(self, message: str, reverted: bool = False) -> None:
         """It didn't work: out of "under way", with the reason kept; the release stays available.

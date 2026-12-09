@@ -4,6 +4,22 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.3 (not released yet)
+
+**Fixed**
+- Leaving out one of a modpack's mods on the setup page made **Create my server** fail half-way with a script error, unless it was the pack's last mod (#425).
+- After signing out while a server's page was open, signing in with a fingerprint or face, pairing a phone and opening an invite link failed with "login required" until the page was reloaded (#426).
+- With the exports folder in a folder of your own, **Uninstall Craft Conductor…** deleted any folder in it that held an export, with your own files in it; only the exports go now (#427).
+- When restoring a backup failed and the server's own world (left out of the backup) couldn't be moved back, it was deleted; it's kept and put back when Craft Conductor next starts (#428).
+- The Docker image, its compose file, the Docker and headless guides and the router picture in **Help** said friends' downloads use port 8798; they use 8766, so with Docker invite downloads couldn't be reached (#429).
+- The Docker guide's way to update stopped the container without letting the servers save their worlds, the headless guide's log and restart commands named the control panel's service wrongly, and two wiki links to the example service led nowhere (#430).
+- In the Classic style, the **Schedule** page's timeline had no lines or hour marks, and its backup marks didn't show (#431).
+- On the **Backups** page, the keyboard focus (on **Check** or **Restore…**, say) went back to the top of the page every two seconds; the list changes only when your backups do now (#432).
+- Inviting someone, pairing a phone, adding a passkey or turning notifications on at a moment when another program (an antivirus, say) held Craft Conductor's file of them could remove everyone else's; it gives an error to try again now, and nothing is lost (#433).
+- `craft-conductor web-password` stopped with an error when the password is set in craft-conductor.toml; it says so now (#434).
+- In craft-conductor.toml, a word where true or false goes (`cloud = "yes"`) stopped Craft Conductor with "KeyError", and `true` where a number goes was taken as 1; both say what the setting must be now (#435).
+- When an update of Craft Conductor failed and putting the previous version back failed too, the copy of the previous version the message pointed to had been deleted; it's kept now (#436).
+
 ## 0.31.2 (2026-12-07)
 
 **Fixed**

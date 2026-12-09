@@ -274,16 +274,16 @@ class Devices:
     def _read(self) -> list[dict]:
         """The paired devices (copies: change them and _write). Read again only when the file
         changes, since a paired phone's every request looks itself up here."""
-        try:
+        try:  # (no file: none yet; one that can't be read just now is an error, never "none": see users.py)
             st = self.path.stat()
             stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
             if self._cache is None or self._cache[0] != stamp:
-                data = json.loads(self.path.read_text())
+                data = private.read_json(self.path)
                 found = data.get("devices") if isinstance(data, dict) else None  # (a list, unless damaged)
                 devices = [d for d in found if isinstance(d, dict)] if isinstance(found, list) else []
                 self._cache = (stamp, devices)
             return [dict(d) for d in self._cache[1]]
-        except (OSError, ValueError):
+        except FileNotFoundError:
             return []
 
     def _write(self, devices: list[dict]) -> None:

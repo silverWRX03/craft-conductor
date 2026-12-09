@@ -109,7 +109,8 @@ def _linux_tool() -> str | None:
 def available() -> bool:
     """Whether this computer has a folder picker Craft Conductor can open."""
     if os.name == "nt":
-        return bool(shutil.which("powershell"))
+        from .desktop import windows_powershell
+        return os.path.isfile(windows_powershell())
     if sys.platform == "darwin":
         return bool(shutil.which("osascript"))
     return _linux_tool() is not None
@@ -117,7 +118,8 @@ def available() -> bool:
 
 def _command(start: str) -> list[str]:
     if os.name == "nt":
-        return [shutil.which("powershell") or "powershell", "-NoProfile", "-NonInteractive", "-STA",
+        from .desktop import windows_powershell
+        return [windows_powershell(), "-NoProfile", "-NonInteractive", "-STA",
                 "-ExecutionPolicy", "Bypass", "-Command", _WINDOWS]
     if sys.platform == "darwin":
         return ["osascript", "-e", _MAC]

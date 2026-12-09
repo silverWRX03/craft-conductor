@@ -19,6 +19,8 @@ import base64
 import subprocess
 import time
 
+from .desktop import windows_powershell
+
 log = logging.getLogger(__name__)
 
 GROUP = "Craft Conductor"
@@ -60,8 +62,8 @@ def available() -> bool:
 
 
 def _powershell(script: list[str], timeout: float) -> subprocess.CompletedProcess:
-    from .desktop import NO_WINDOW
-    return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", *script], capture_output=True, text=True,
+    from .desktop import NO_WINDOW, windows_powershell
+    return subprocess.run([windows_powershell(), "-NoProfile", "-NonInteractive", *script], capture_output=True, text=True,
                           encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
 
 
@@ -241,7 +243,7 @@ def remove(names: list[str], timeout: float = 300) -> None:
     if not available():
         raise FirewallError("this is only for Windows")
     encoded = base64.b64encode(remove_script(names).encode("utf-16-le")).decode("ascii")
-    code = elevate("powershell.exe", f"-NoProfile -NonInteractive -EncodedCommand {encoded}", timeout)
+    code = elevate(windows_powershell(), f"-NoProfile -NonInteractive -EncodedCommand {encoded}", timeout)
     if code is None:
         raise FirewallError("Windows didn't get the go-ahead (its administrator prompt was answered No)")
     if code != 0:
@@ -259,7 +261,7 @@ def let_through(ports: list[dict], timeout: float = 300) -> None:
     # (passed inline, not as a file: nothing another program could change between here and
     # Windows running it with administrator rights)
     encoded = base64.b64encode(script(ports).encode("utf-16-le")).decode("ascii")
-    code = elevate("powershell.exe", f"-NoProfile -NonInteractive -EncodedCommand {encoded}", timeout)
+    code = elevate(windows_powershell(), f"-NoProfile -NonInteractive -EncodedCommand {encoded}", timeout)
     if code is None:
         raise FirewallError("Windows didn't get the go-ahead (its administrator prompt was answered No)")
     if code != 0:

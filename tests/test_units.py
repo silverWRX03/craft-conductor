@@ -107,6 +107,20 @@ def test_a_setting_of_the_wrong_kind_is_a_plain_error(tmp_path):
     (tmp_path / "craft-conductor.toml").write_text(template.replace("jvm_args = []", 'jvm_args = "-XX:+UseZGC -Xss2m"'), encoding="utf-8")
     assert configmod.load(tmp_path).server.jvm_args == ["-XX:+UseZGC", "-Xss2m"]
 
+def test_true_or_false_where_another_kind_goes_is_a_plain_error(tmp_path):
+    """[backups] cloud = "yes" stopped Craft Conductor with KeyError: <class 'bool'>, and remind_days = true
+    was taken as a number of days."""
+    template = configmod.render_template("fabric", "1.21.1")
+    for old, new, words in (("remind_days = 30", "remind_days = true", "remind_days must be a whole number"),
+                            ("[backups]", '[backups]\ncloud = "yes"', "cloud must be true or false")):
+        assert old in template
+        (tmp_path / "craft-conductor.toml").write_text(template.replace(old, new, 1), encoding="utf-8")
+        with pytest.raises(ConfigError, match=words):
+            configmod.load(tmp_path)
+    (tmp_path / "craft-conductor.toml").write_text(template.replace("[backups]", "[backups]\ncloud = true", 1), encoding="utf-8")
+    assert configmod.load(tmp_path).backups.cloud is True
+
+
 def test_java_version_parsing():
     assert parse_major('openjdk version "21.0.4" 2024-07-16') == 21
     assert parse_major('java version "1.8.0_392"') == 8
