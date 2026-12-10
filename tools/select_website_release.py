@@ -6,7 +6,8 @@ The policy is .github/demo-release-policy.json:
   "channel": "stable"           the newest stable release only: a beta never replaces it
 A release is a beta when GitHub marks it as a pre-release OR its title says "(beta)" (release.yml
 names every release "Craft Conductor vX.Y.Z (beta)" while Craft Conductor is in beta). Draft
-releases never count.
+releases never count, nor a release candidate (titled "(release candidate)": a pre-release still being
+tested, until release.yml promotes it).
 
     python tools/select_website_release.py                       # asks GitHub (GH_TOKEN, if set, is used)
     python tools/select_website_release.py --releases-file x.json --github-output "$GITHUB_OUTPUT"
@@ -40,6 +41,11 @@ def channel_of(release: dict) -> str:
     return "beta" if release.get("prerelease") or "(beta)" in str(release.get("name") or "").lower() else "stable"
 
 
+def candidate(release: dict) -> bool:
+    """A release candidate: published for its tests, not yet the release (release.yml promotes it)."""
+    return "(release candidate)" in str(release.get("name") or "").lower()
+
+
 def load_policy(path: Path = POLICY) -> str:
     policy = json.loads(path.read_text(encoding="utf-8"))
     channel = policy.get("channel")
@@ -51,7 +57,7 @@ def load_policy(path: Path = POLICY) -> str:
 def choose(releases: list[dict], channel: str) -> dict:
     if channel not in CHANNELS:
         raise PolicyError(f"unknown demo release channel {channel!r}")
-    allowed = [r for r in releases if not r.get("draft") and r.get("published_at")
+    allowed = [r for r in releases if not r.get("draft") and r.get("published_at") and not candidate(r)
                and (channel == "beta-and-stable" or channel_of(r) == "stable")]
     if not allowed:
         raise PolicyError("no published release fits the website's policy "

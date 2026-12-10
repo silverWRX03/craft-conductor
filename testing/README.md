@@ -65,7 +65,13 @@ A patch run must say which areas it changed: `--changes` with a comma-separated 
 
 ## Release safety
 
-The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically: the tests run on the released download, so they come after the release. The release-gate tests run on Windows for every release: the whole gate for a minor release, the core gate and the changed areas' tests for a patch (818 only when the release changes the pages: see `--ui-changes` above). `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
+The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically. The tests run on the **release candidate**: `release.yml` (stage candidate) publishes the release's files as a GitHub pre-release, not "latest", and only when every test passes does stage promote make those same files the release (see `AGENTS.md`, Releasing). The order:
+
+1. The fix and feature tests (`--fixes`, `--features`, `--extra`) first, on the candidate. Any fail: file the issue at once, fix it, publish a new candidate of the same version (stage candidate, **replace** ticked), and test again on the new files. A result belongs to the build it was tested on: tests done on a replaced candidate are retested.
+2. Only when they all pass and no issue blocks the release: the release-gate tests, once, on that same candidate. Don't start the gate (or its 24-hour run) on a candidate that has a failed test: it will be rebuilt.
+3. Promote: the release is the exact file the tests ran on.
+
+The release-gate tests run on Windows for every release: the whole gate for a minor release, the core gate and the changed areas' tests for a patch (818 only when the release changes the pages: see `--ui-changes` above). `summary` ends with a reminder for the version in `src/craft_conductor/__init__.py`: how many gate tests are left in its run(s), or that no run has been started yet. Linux and Docker get their own run only for a release that changes Linux or Docker code (see `AGENTS.md`).
 
 To produce the **public** Pages data (without any notes, tester names, hardware, addresses or evidence):
 

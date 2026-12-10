@@ -74,15 +74,26 @@ through `tests/webui_sources.py`, never `app.js` alone.
 1. In `CHANGELOG.md`, turn "(not released yet)" into the release date; bump
    `src/craft_conductor/__init__.py`.
 2. Merge the pull request with the expected head SHA, then run `release.yml` on `main` with
-   the new version. The release notes link the changelog. The release also publishes the invite page
-   (`site/join/`, GitHub Pages), after the downloads it links to exist.
-3. Comment on the issues fixed in it: "Fixed in <version>". Then check that each of them is
+   the new version, stage **candidate**. It publishes a **release candidate**: a GitHub
+   pre-release (not "latest"; only beta-channel copies are offered it), with the container image
+   under its version tag only. The release notes link the changelog.
+3. Start the release's real-world test run on the candidate's files
+   (`python tools/real_world_tests.py new-run`, see below), in this order:
+   - the fix and feature tests first. A failed test: file the issue, fix it, and publish a new
+     candidate of the same version (`release.yml`, stage candidate, **replace** ticked), then test
+     again on the new files;
+   - only when they all pass and no issue blocks the release: the release-gate tests, once, on
+     that same candidate. A gate test that fails means a fix, a new candidate, and the run again.
+4. When every test passes, run `release.yml` with stage **promote**. It builds nothing: that same
+   pre-release becomes the latest stable release (same files, same checksums), the image's
+   `:latest` moves to the tested image, and the website (with the invite page, `site/join/`) is
+   published.
+5. Comment on the issues fixed in it: "Fixed in <version>". Then check that each of them is
    closed: "Fixes #N" doesn't close an issue when the pull request was merged into another
    branch first, or its base was changed. Close any still open by hand.
-4. Start the release's real-world test run (`python tools/real_world_tests.py new-run`, see
-   below). The release-gate tests run on every release, on the released download;
-   `python tools/real_world_tests.py summary` shows what's left of the gate. It's a reminder:
-   nothing blocks a release.
+
+A beta version (0.3.0b1) needs no promotion: its candidate run publishes it as the beta release.
+`python tools/real_world_tests.py summary` shows what's left of the gate.
 
 The in-app manual ships inside the release, so updating craft-conductor updates its help too.
 
@@ -92,6 +103,6 @@ Before claims about feature status, regressions or release readiness, consult `t
 
 For each user-visible new feature or bug fix, add a stable-ID acceptance/regression test in `testing/catalog.json` using `python tools/real_world_tests.py add-test`; include its ID when creating that release's test run (`--features` or `--fixes`). Do not overwrite historical results or silently inherit passes between releases. Minecraft/loader changes call for a broader `--kind minecraft` run. Keep the default smoke gate and original automated tests.
 
-The release gate runs on Windows for every release. A minor release (0.x.0, `--kind feature`) runs the whole gate. A patch (0.x.y, `--kind patch`) runs the core gate, which Claude runs alone (clean install, real servers, backup/restore, update recovery, Defender, 24 hours), plus the gate tests of the areas it changed (`new-run --changes friends,reach,phone,files,mod-sites,players,updates` or `none`; see `testing/README.md`), so the owner's friend, router and phone tests come only when that code changed. The screen-reader check (818) runs only when the release changes the control panel's pages (`new-run --ui-changes yes`). Linux and Docker get their own run (`<version>-linux`: the Linux x64 tests 737–745, the Docker tests 754–761, and the gate where it applies) only for a release that changes Linux or Docker code: the service install, the Linux build or packaging, the Dockerfile or compose file. Otherwise they rely on CI's smoke tests.
+The release gate runs on Windows for every release, on its release candidate, after its fix and feature tests all pass (see Releasing). A minor release (0.x.0, `--kind feature`) runs the whole gate. A patch (0.x.y, `--kind patch`) runs the core gate, which Claude runs alone (clean install, real servers, backup/restore, update recovery, Defender, 24 hours), plus the gate tests of the areas it changed (`new-run --changes friends,reach,phone,files,mod-sites,players,updates` or `none`; see `testing/README.md`), so the owner's friend, router and phone tests come only when that code changed. The screen-reader check (818) runs only when the release changes the control panel's pages (`new-run --ui-changes yes`). Linux and Docker get their own run (`<version>-linux`: the Linux x64 tests 737–745, the Docker tests 754–761, and the gate where it applies) only for a release that changes Linux or Docker code: the service install, the Linux build or packaging, the Dockerfile or compose file. Otherwise they rely on CI's smoke tests.
 
 Claude Code in VS Code can use `python tools/real_world_tests.py` to list, record, report, validate and export sanitized public results. Only mark manual tests passed when a human or agent actually performed them. Seek approval before affecting non-disposable servers, routers, firewalls or personal devices. The repository is public: never commit private credentials, machine-specific logs, names, addresses or raw testing evidence.

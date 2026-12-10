@@ -37,14 +37,19 @@ The test suite runs the full install → upgrade → crash → rollback cycle ag
 
 1. Set `__version__` in `src/craft_conductor/__init__.py`, e.g. `"0.2.0"`, and merge it to `main`.
 2. Go to **Actions → release → Run workflow**, keep **Use workflow from: main**, enter `0.2.0`,
-   and run it. This creates the `v0.2.0` tag for you. It runs only from `main`, and pushing a
-   tag yourself doesn't start a release.
+   keep the stage **candidate**, and run it. This creates the `v0.2.0` tag for you. It runs only
+   from `main`, and pushing a tag yourself doesn't start a release.
 3. The [release workflow](https://github.com/silverWRX03/craft-conductor/blob/main/.github/workflows/release.yml) tests the code and builds the
    Windows, macOS and Linux executables with [PyInstaller](https://pyinstaller.org). It
-   smoke-tests each one on its own OS, then publishes a GitHub release with the
-   executables, the friends' `craft-conductor-join-...` copies of them, the Python wheel, and
-   `SHA256SUMS.txt`, then publishes the invite page (it links to those downloads).
-4. Running copies of craft-conductor notice the release within a day and offer to update.
+   smoke-tests each one on its own OS, then publishes a **release candidate**: a GitHub
+   pre-release with the executables, the friends' `craft-conductor-join-...` copies of them,
+   the Python wheel, and `SHA256SUMS.txt`.
+4. The real-world tests run on the candidate (`testing/README.md`, "Release safety"). A fix
+   means a new candidate: run the workflow again with **replace** ticked.
+5. When every test passes, run the workflow again with the stage **promote**. It builds nothing:
+   the tested candidate becomes the latest release, and the invite page is published (it links
+   to those downloads).
+6. Running copies of craft-conductor notice the release within a day and offer to update.
 
 To build an executable yourself:
 
