@@ -41,6 +41,15 @@ def test_drafts_never_count():
     assert mod.choose(RELEASES[:1] + RELEASES[2:], "beta-and-stable")["tag"] == "v0.28.0"
 
 
+def test_a_release_candidate_never_counts():
+    """A candidate is still being tested: the homepage keeps the release before it until it's promoted."""
+    candidate = release("v0.31.0", "2026-10-20T12:00:00Z", prerelease=True,
+                        name="Craft Conductor v0.31.0 (release candidate)", rid=6)
+    assert mod.choose(RELEASES + [candidate], "beta-and-stable")["tag"] == "v0.29.0b1"
+    promoted = dict(candidate, prerelease=False, name="Craft Conductor v0.31.0 (beta)")
+    assert mod.choose(RELEASES + [promoted], "beta-and-stable")["tag"] == "v0.31.0"
+
+
 def test_stable_only_waits_for_a_stable_release():
     with pytest.raises(mod.PolicyError, match="every release so far is a beta"):
         mod.choose(RELEASES, "stable")

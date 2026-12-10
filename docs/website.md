@@ -205,7 +205,8 @@ Before installing browser-test dependencies, the Ubuntu runner replaces its slow
 package mirror with Ubuntu's official HTTPS archive when the mirror-list file exists. Package
 signature verification and every website/browser test still run; no validation is skipped.
 
-`pages.yml` runs after each release (release.yml calls it once the downloads exist; a release
+`pages.yml` runs after each release (release.yml calls it once the downloads exist: after a beta's
+release, or a stable release's promotion, never for a release candidate, which the website skips; a release
 published by hand sends `release: published`), on main when the website or testing records change,
 and by hand. It calls `website-build.yml`, which:
 

@@ -59,10 +59,27 @@ def test_a_release_runs_only_from_main():
     release = flow("release.yml")
     on = trigger(release)
     assert "workflow_dispatch:" in on and "push:" not in on and "tags:" not in on, "a pushed tag doesn't start a release"
-    assert "if: github.ref != 'refs/heads/main'" in jobs(release)["test"], "the first job stops a run from another branch"
+    for first in ("test", "promote"):  # the first job of each stage stops a run from another branch
+        assert "if: github.ref != 'refs/heads/main'" in jobs(release)[first], first
     assert re.search(r"concurrency:\n  group: release\n  cancel-in-progress: false", release), "one release at a time, none dropped"
     maintainers = (ROOT / "wiki" / "For-Maintainers.md").read_text(encoding="utf-8")
     assert "git push origin v" not in maintainers and "git push origin v" not in release
+
+
+def test_a_release_is_its_tested_candidate():
+    """A stable version goes out as a pre-release candidate; promote publishes those same files."""
+    release = flow("release.yml")
+    job = jobs(release)
+    assert "options: [candidate, promote]" in release and "default: candidate" in release
+    assert "if: inputs.stage == 'candidate'" in job["test"], "promote builds nothing"
+    assert "prerelease: true" in job["publish"] and "make_latest: false" in job["publish"]
+    assert "--cleanup-tag" in job["publish"] and '"$REPLACE" != "true"' in job["publish"], "a candidate is replaced only when asked"
+    assert "already released" in job["publish"], "a published release is never replaced"
+    assert "if: inputs.stage == 'promote'" in job["promote"]
+    assert "--prerelease=false --latest" in job["promote"] and "checkout" not in job["promote"]
+    assert "needs: promote" in job["docker-promote"] and "imagetools create" in job["docker-promote"], "the tested image, not a rebuild"
+    assert "image:latest" not in job["docker"], "only promote moves :latest"
+    assert "needs.publish.outputs.candidate == 'false'" in job["invite-page"], "the website waits for the promotion"
 
 
 def test_no_workflow_value_is_pasted_into_release_shell_code():
@@ -113,9 +130,11 @@ def test_one_uv_range_for_the_builds_and_their_audit():
 def test_the_beta_title_ends_with_the_beta():
     """On the day the website's policy turns to stable, the releases stop calling themselves beta too."""
     policy = json.loads((ROOT / ".github" / "demo-release-policy.json").read_text(encoding="utf-8"))["channel"]
-    title = re.search(r"^ +name: Craft Conductor \$\{\{ env.TAG \}\}(.*)$", flow("release.yml"), re.M).group(1)
+    # The titles: a beta's, and a stable release's when its candidate is promoted.
+    titles = re.findall(r"Craft Conductor \$TAG( \([^)\"]*\))?", flow("release.yml"))
+    assert len(titles) >= 2, titles
     if policy == "stable":
-        assert "(beta)" not in title, "release.yml still titles every release (beta)"
+        assert " (beta)" not in titles, "release.yml still titles every release (beta)"
     else:
         assert policy == "beta-and-stable", policy
 

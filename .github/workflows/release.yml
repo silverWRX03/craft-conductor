@@ -2,6 +2,15 @@
 #
 # To release: set __version__ in src/craft_conductor/__init__.py (e.g. "0.2.0") and merge it, then
 # Actions -> release -> Run workflow on main, and enter the version (e.g. 0.2.0). It creates the tag itself.
+# A release goes out in two runs (testing/README.md, "Release safety"):
+#   1. stage "candidate": builds, and publishes the files as a GitHub pre-release (not "latest"), with
+#      the container image under its version tag only. The real-world tests run on these files.
+#      Only beta-channel copies are offered it. A failed test means a fix and a new candidate: run
+#      it again with "replace" ticked (same version), which deletes the old pre-release and its tag first.
+#   2. stage "promote", once every test passed: builds nothing. It makes that same pre-release the
+#      latest stable release (same files, same checksums), moves the image's :latest to the same image,
+#      and publishes the website.
+# A beta version (0.3.0b1) stays a pre-release: its "candidate" run is the whole release (as before).
 # Only from main: a release is built from what main has, and the website it publishes (pages.yml) may
 # only deploy from main. Pushing a tag doesn't start a release. Installed copies find the release and offer to update.
 # A beta (a version like 0.3.0b1) is published as a GitHub pre-release: only copies set to the beta
@@ -16,6 +25,15 @@ on:
       version:
         description: "Version to release, e.g. 0.2.0 (must match __version__ in src/craft_conductor/__init__.py)"
         required: true
+      stage:
+        description: "candidate: build and publish as a pre-release for testing. promote: make the tested candidate the release"
+        type: choice
+        options: [candidate, promote]
+        default: candidate
+      replace:
+        description: "candidate only: replace this version's earlier candidate (a fixed build after a failed test)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,9 +45,11 @@ concurrency:
 
 env:
   TAG: v${{ inputs.version }}
+  STAGE: ${{ inputs.stage }}
 
 jobs:
   test:
+    if: inputs.stage == 'candidate'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -143,6 +163,8 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: write
+    outputs:
+      candidate: ${{ steps.kind.outputs.candidate }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -173,9 +195,39 @@ jobs:
       - name: Stable or beta
         id: kind
         # Only a plain vX.Y.Z is a stable release; anything else (v0.3.0b1, v0.3.0rc1) is a beta.
+        # A stable version is published as a pre-release candidate first; "promote" makes it the release.
         run: |
-          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else echo "prerelease=true" >> "$GITHUB_OUTPUT"; fi
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            {
+              echo "candidate=true"
+              echo "name=Craft Conductor $TAG (release candidate)"
+              echo "note<<NOTE_END"
+              echo "<!-- candidate -->"
+              echo "> **Release candidate, being tested.** Not offered as an update yet (only to copies on the"
+              echo "> beta channel). Once its tests pass, this same release becomes the stable one."
+              echo "<!-- /candidate -->"
+              echo "NOTE_END"
+            } >> "$GITHUB_OUTPUT"
+          else
+            { echo "candidate=false"; echo "name=Craft Conductor $TAG (beta)"; echo "note="; } >> "$GITHUB_OUTPUT"
+          fi
+      - name: An earlier candidate of this version
+        # A published release is never replaced. An earlier candidate is, only when "replace" is ticked.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPLACE: ${{ inputs.replace }}
+        run: |
+          if ! pre=$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease 2>/dev/null); then
+            echo "No release $TAG yet."; exit 0
+          fi
+          if [ "$pre" != "true" ]; then
+            echo "::error::$TAG is already released (not a pre-release): bump the version for a new build"; exit 1
+          fi
+          if [ "$REPLACE" != "true" ]; then
+            echo "::error::$TAG already has a candidate: tick \"replace\" to publish a new one in its place"; exit 1
+          fi
+          gh release delete "$TAG" --yes --cleanup-tag
+          echo "Deleted the earlier candidate $TAG and its tag."
       - name: Before you update
         id: before
         # The changelog's "Before you update" note for this version goes first in the release notes:
@@ -191,12 +243,14 @@ jobs:
           # From "Run workflow" this also creates the tag, on the commit that was built.
           tag_name: ${{ env.TAG }}
           target_commitish: ${{ github.sha }}
-          name: Craft Conductor ${{ env.TAG }} (beta)
-          prerelease: ${{ steps.kind.outputs.prerelease }}
-          make_latest: ${{ steps.kind.outputs.prerelease == 'true' && 'false' || 'true' }}
+          name: ${{ steps.kind.outputs.name }}
+          prerelease: true
+          make_latest: false
           files: release/*
           generate_release_notes: true
+          # The candidate note (between the markers) is taken out when the release is promoted.
           body: |
+            ${{ steps.kind.outputs.note }}
             ${{ steps.before.outputs.text }}
 
             > **Craft Conductor is in beta.** It's used and tested, but it's still young: expect rough
@@ -220,12 +274,49 @@ jobs:
             No Python needed for the executables. See the README's "Download and run" section.
             `SHA256SUMS.txt` lets you verify your download; the built-in updater checks it automatically.
 
+  promote:
+    # The tested candidate becomes the release: the same files (nothing is built), now the latest stable.
+    if: inputs.stage == 'promote'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::release runs only on main (this is $GITHUB_REF): Run workflow -> Use workflow from: main"; exit 1
+      - name: Promote the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::only a stable version (like 0.2.0) is promoted; a beta stays a pre-release"; exit 1
+          fi
+          if ! pre=$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease); then
+            echo "::error::no candidate $TAG: run the candidate stage first"; exit 1
+          fi
+          if [ "$pre" != "true" ]; then
+            echo "::error::$TAG is already released"; exit 1
+          fi
+          # The release notes without the candidate note, and the release's usual name.
+          gh release view "$TAG" --json body --jq .body \
+            | sed '/^<!-- candidate -->$/,/^<!-- \/candidate -->$/d' > notes.md
+          gh release edit "$TAG" --prerelease=false --latest --title "Craft Conductor $TAG (beta)" --notes-file notes.md
+          gh release view "$TAG" --json isPrerelease,isLatest,assets \
+            --jq '"prerelease=\(.isPrerelease) files=\(.assets | length)"'
+
   invite-page:
     # The website (pages.yml): the invite page links to this release's downloads (the friends'
     # craft-conductor-join files), and the homepage's demo shows this release, so it's published once
-    # they exist. Nothing is published unless the website's checks pass (website-build.yml); when they
+    # they exist: after a beta's release, or a stable release's promotion (not its candidate).
+    # Nothing is published unless the website's checks pass (website-build.yml); when they
     # don't, pages.yml opens a "Website not published" issue (issues: write).
-    needs: publish
+    needs: [publish, promote]
+    if: >-
+      always() && (needs.promote.result == 'success' ||
+      (needs.publish.result == 'success' && needs.publish.outputs.candidate == 'false'))
     permissions:
       contents: read
       pages: write
@@ -262,14 +353,35 @@ jobs:
         run: |
           image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
-          # :latest is the newest stable release; a beta moves :beta instead.
-          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "MOVING_TAG=$image:latest" >> "$GITHUB_ENV"
-          else echo "MOVING_TAG=$image:beta" >> "$GITHUB_ENV"; fi
+          # A stable candidate gets its version tag only (promote moves :latest to it); a beta moves :beta.
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "TAGS=$image:$TAG" >> "$GITHUB_ENV"
+          else echo "TAGS=$image:$TAG,$image:beta" >> "$GITHUB_ENV"; fi
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ${{ env.IMAGE }}:${{ env.TAG }}
-            ${{ env.MOVING_TAG }}
+          tags: ${{ env.TAGS }}
+
+  docker-promote:
+    # :latest moves to the candidate's image: the one that was tested, not a rebuild.
+    needs: promote
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550  # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Move :latest to this version's image
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          image="ghcr.io/$(echo "$REPO" | tr '[:upper:]' '[:lower:]')"
+          docker buildx imagetools create --tag "$image:latest" "$image:$TAG"
+          docker buildx imagetools inspect "$image:latest"
