@@ -22,6 +22,13 @@ the priority.
 Nothing queued: 33 and 42 went out in 0.31.0. Next comes the 0.31.0 real-world test run;
 then pick from the parked items, or from what testing and issues bring up.
 
+### Planned (added 2026-12-10, order not decided)
+
+- **57** Modded servers offer updates instead of applying them (a two-option switch on New server).
+- **58** Inventory manager: see every inventory and container, find hidden stolen items, put
+  things back.
+- **59** New server: **Common choices** (keep inventory, sleeping, PvP, mob griefing...).
+
 ### Parked
 
 Not planned now; their plans are kept below.
@@ -113,4 +120,135 @@ before choosing an implementation. "To decide" marks details not settled yet: as
   that shows "starting, join again in a minute" in the server list, then hands the port over)?
   Look at how existing tools do it, the Minecraft status/handshake protocol, Bedrock, and the
   start time of big modpacks. Report before building.
+
+**57. Modded servers: offer updates, never apply them by themselves** — medium.
+- Today (read in the code 2026-12-10): **Auto-update** (`updates.auto_upgrade`) is on by
+  default for every server. A modded server made on **Newest release** (`strategy =
+  "latest-compatible"`) moves to a newer Minecraft by itself once the loader and every mod support
+  it, and moves its mods and its loader build to their newest builds. A server on a version the
+  person picked (`mods-only`) keeps its Minecraft, but its mods and loader build still update by
+  themselves. A modpack server holds its Minecraft, its loader build and the pack's own mods, but
+  mods added on top still update by themselves. Starting a stopped server by hand updates it
+  first (`daemon.py`, the `auto_upgrade` branch of start).
+- Decided: on every non-vanilla server (Fabric, Forge, NeoForge, Quilt, Paper/Purpur plugins, a
+  modpack), updates are **offered, never applied** unless the person chooses otherwise. Vanilla
+  stays as it is now (updates itself).
+- New server, step **2. Minecraft version**: under the version dropdown, a two-option switch that
+  looks like the Dashboard's **Activity / Console** switch (reuse `fieldset.cc-style-switch`
+  from `consolePanel` in `app-cards.js`: a pair of radios, keyboard and screen reader ready):
+  **Ask me first** (default, selected) | **Update by itself**. One short line under it says
+  what the choice does. Shown only for non-vanilla server types and modpacks; vanilla doesn't
+  show it. Fix the step's info tip ("Newest release moves up once every mod supports the next
+  version...") to match. The step's summary line (collapsed step) names the choice.
+- **Ask me first** writes `auto_upgrade = false`. The update check still runs every
+  `check_interval`, and an update found is offered: the bell (once per new set of changes, as
+  `daemon.check_for_updates` already does), the Dashboard's updates line, and the Updates page,
+  where **Update** applies it (backup, test start, roll back, as now). It covers Minecraft, the
+  loader build and every mod: nothing moves until **Update** is pressed. Check the start-by-hand
+  path and the scheduled restart don't apply anything either.
+- **Update by itself** writes `auto_upgrade = true`: today's behaviour.
+- The server's **Settings → Updates** gets the same switch in place of the **Auto-update**
+  checkbox (for modded servers; vanilla keeps the checkbox).
+- `craft-conductor setup` (CLI): the same default for modded servers, and a flag to choose.
+- To decide: existing modded servers that have **Auto-update** on. Recommended: don't flip them
+  silently; after the update that brings this, the bell says once "Modded servers now ask before
+  updating. This one still updates by itself." with **Ask me first**.
+- Tests: a modded setup writes `auto_upgrade = false` by default and `true` when chosen; vanilla
+  never shows the switch and keeps updating itself; with it off, no path applies an update
+  (timer, start by hand, scheduled restart); a browser test for the switch (keyboard, labels).
+- Manual (**Creating a server**, **Updates**), Help, translations, CHANGELOG, a screenshot of
+  step 2, real-world tests.
+
+**58. Inventory manager: see, search and put back players' things** — large, in three phases
+that ship separately.
+- Goal: let an owner see every player's inventory and every container, find where stolen items
+  were hidden, and put a player's or a container's things back after theft or griefing.
+- Decided (2026-12-10): **no client mod** (friends would have to install it, and nothing here
+  needs one). Phases 1 and 2 need **no mod at all**, so they work on every server type, vanilla
+  too. Phase 3 is optional.
+- Looked at: **ModPanel** (github.com/lighscent/ModPanel, GPL-3.0, early): a Paper/Spigot plugin
+  with a web page to see and drag items in a player's inventory; no containers, shulkers,
+  logging or roll back; it bundles Mojang's item pictures in its download (don't copy that).
+  **InvView** (Fabric, a NeoForge port) and **Inventory EX**: open players' inventories and ender
+  chests by command; no shulker contents. Loggers with roll back: **CoreProtect** (Paper plugin),
+  **CoreProtectNeo** and **NeoProtect** (NeoForge), **Ledger**, **ChestLogger**, **MineTracer**
+  (Fabric). Most are small or tied to one Minecraft version.
+- **Phase 1: see everything** (no mod).
+  - Read the world's own files with the standard library: players
+    (`playerdata/<uuid>.dat`: inventory, armour, off hand, ender chest) and region files
+    (containers: chests, barrels, shulker boxes, hoppers, dispensers, droppers, furnaces...;
+    entities that carry things: chest minecarts and boats, donkeys, mules, llamas, item frames)
+    in every dimension. Nested: shulker boxes and bundles held as items (the
+    `minecraft:container` / `bundle_contents` components from 1.20.5, `BlockEntityTag` before).
+    An NBT reader (gzip, zlib, struct) and an Anvil reader. Region files saved with LZ4 (the
+    `region-file-compression` setting) can't be read with the standard library: say so.
+  - A running server's files are behind what's in memory: `save-all flush` first (as backups do),
+    or read the newest backup. Index in the background and keep the index per region file until
+    that file changes; never read a whole big world per request.
+  - Page: a large Minecraft-style grid (rows of 9, hotbar, armour, off hand). Clicking a shulker
+    box or bundle opens it inside the grid. Hover or focus shows the name, count, custom name,
+    enchantments and damage. Lists: **Players**, **Containers** (by dimension and place).
+    Keyboard and screen reader: every slot is a button with its item as its label.
+  - Item pictures: from the Minecraft client file Mojang offers for that version, downloaded to
+    this computer and checked against the SHA-1 in Mojang's version manifest, and a modded item's
+    picture from its mod file on the server. Never bundled with Craft Conductor or sent anywhere.
+    Flat pictures first; blocks drawn in 3D later. An item without a picture shows its name.
+- **Phase 2: find hidden stashes and put things back** (no mod, backups as a time machine).
+  - **Search** every player, ender chest and container (shulkers inside them too) for an item,
+    a custom name or an enchantment, with counts and places.
+  - **What changed** between two backups, or a backup and now: per player and per container,
+    what's gone and what's new; containers placed since (far from anyone's builds, underground,
+    in the Nether, inside shulkers in ender chests); match what vanished from one place to what
+    turned up in another ("32 diamonds left this chest; 32 turned up in a new chest at ...").
+  - **Put back**: one container, or one player's inventory or ender chest, as it was in a
+    backup. Live, through the server's own commands (`/item replace`, `/data modify ... Items`),
+    with the item syntax of that Minecraft version (components from 1.20.5, NBT before).
+  - To decide: a player who's offline (write their file while they can't join, or wait until
+    they join and use commands) and a container in an unloaded chunk (`/forceload` for a moment,
+    or only while the server is stopped).
+  - Guard rails: the server's owner (and people allowed to manage the server) only; a backup
+    before every put-back; **Undo**; every look-up of a player and every change in **Activity**,
+    with who did it in the panel.
+- **Phase 3 (optional): who did it**. Offer a server-side logger that fits the server's loader
+  and Minecraft version (research which are kept up before building), read its SQLite database
+  read-only (`sqlite3` is in the standard library) and show its history on the grid ("Steve took
+  32 diamonds at 14:02"); roll back through the logger's own commands. Nothing on players'
+  computers.
+- Each phase: manual, Help, translations, CHANGELOG, screenshots, real-world tests (a real
+  theft and put-back on a test server, vanilla and modded).
+
+**59. New server: Common choices** — medium.
+- A **Common choices** card at the top of the **Settings** step on New server: the handful of
+  things most people change, as plain switches. Everything else stays in the full settings
+  list below it.
+- Recommended list (2026-12-10; the owner's research plus ours):
+  1. **Keep items when you die**: `keepInventory` / `keep_inventory`.
+  2. **One player can skip the night**: `playersSleepingPercentage` / `players_sleeping_percentage`,
+     on = 1, off = Minecraft's 100.
+  3. **Players can hurt each other (PvP)**: `pvp`.
+  4. **Creepers and endermen change blocks**: `mobGriefing` / `mob_griefing`.
+  5. **Fire spreads**: `doFireTick` before 1.21.11; from 1.21.11 there's no switch, only
+     `fire_spread_radius_around_player` (off = 0; check what Minecraft's default is).
+  6. **Phantoms** (players who don't sleep): `doInsomnia` / `spawn_phantoms`.
+  7. **Monsters** (without switching to Peaceful): `spawn-monsters` / `spawn_monsters`.
+  8. **Friends can build near spawn**: `spawn-protection` 0 (16 by default).
+  - Not on the card, but added to the game rules list (World tools) and the full settings:
+    **Raids** (`disableRaids` / `raids`) and **Wandering traders** (`doTraderSpawning` /
+    `spawn_wandering_traders`).
+- Game rules live in the world, not in `server.properties`: the setup spec gets `gamerules`,
+  set through the console during the first start that setup already does, with the version's
+  names (`worldtools.RENAMED`, `GONE`, `registry_names`). The result says if one couldn't be set.
+- An imported world keeps its own game rules: the card shows only the `server.properties` ones,
+  with a line saying the world keeps its rules and where to change them (World tools).
+- After the server is made, the same card at the top of the server's **Settings** page, reading
+  the live values while it runs.
+- To verify first (found while planning): since 1.21.9 Minecraft no longer reads `pvp`,
+  `allow-nether`, `spawn-monsters` and `enable-command-block` from `server.properties`; they're
+  game rules now (`pvp`, `allow_entering_nether_using_portals`, `spawn_monsters`,
+  `command_blocks_work`). `serverprops.PROPS` still writes them, so on 1.21.9 and later those four
+  settings may do nothing. Check on a real 26.x server; if confirmed, file a bug and fix it
+  before or with this (each setting goes to the right place for the server's version).
+- Tests: each choice lands in the right place for an old and a new Minecraft version; an imported
+  world's rules aren't touched; a browser test for the card. Manual, Help, translations,
+  CHANGELOG, screenshot, real-world tests.
 
