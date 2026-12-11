@@ -1,4 +1,4 @@
-﻿// Removing a pack mod on the setup page checks the pack again, with it left out (#471). argv[3]: the pack's
+// Removing a pack mod on the setup page checks the pack again, with it left out (#471). argv[3]: the pack's
 // source (modrinth or curseforge). Prints the /api/hub/mods/filecheck body that went out after the removal.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');

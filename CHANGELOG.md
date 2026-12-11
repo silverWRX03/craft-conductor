@@ -14,6 +14,7 @@ its fix will say which version it's in.
 - With the exports folder in a folder of your own, **Uninstall Craft Conductor…** deleted any folder in it that held an export, with your own files in it; only the exports go now (#427).
 - When restoring a backup failed and the server's own world (left out of the backup) couldn't be moved back, it was deleted; it's kept and put back when Craft Conductor next starts (#428).
 - The Docker image, its compose file, the Docker and headless guides and the router picture in **Help** said friends' downloads use port 8798; they use 8766, so with Docker invite downloads couldn't be reached (#429).
+- On the setup page, leaving out one of a modpack's mods (or putting it back with Undo) now checks the whole pack again, so a mod that needed it is flagged before **Create my server** (#471).
 - The Docker guide's way to update stopped the container without letting the servers save their worlds, the headless guide's log and restart commands named the control panel's service wrongly, and two wiki links to the example service led nowhere (#430).
 - In the Classic style, the **Schedule** page's timeline had no lines or hour marks, and its backup marks didn't show (#431).
 - On the **Backups** page, the keyboard focus (on **Check** or **Restore…**, say) went back to the top of the page every two seconds; the list changes only when your backups do now (#432).

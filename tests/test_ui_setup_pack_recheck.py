@@ -1,4 +1,4 @@
-﻿"""Removing a pack mod on the setup page, or taking its removal back with Undo, checks the pack again (#471),
+"""Removing a pack mod on the setup page, or taking its removal back with Undo, checks the pack again (#471),
 in a real browser (optional, like test_ui_browser.py).
 
     CRAFT_UI_NODE=node CRAFT_UI_PLAYWRIGHT=<path to the playwright package> pytest tests/test_ui_setup_pack_recheck.py
