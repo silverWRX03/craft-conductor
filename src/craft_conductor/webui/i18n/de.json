@@ -2051,5 +2051,10 @@
   "✓ Your password is strong enough for remote access.": "✓ Dein Passwort ist stark genug für den Fernzugriff.",
   "✗ The server didn't start. ": "✗ Der Server ist nicht gestartet. ",
   "⬇ Report for a bug report": "⬇ Bericht für eine Fehlermeldung",
-  "The newest Minecraft all of these mods support. It moves up once they support the next version.": "Die neueste Minecraft-Version, die alle diese Mods unterstützen. Sie steigt auf, sobald sie die nächste Version unterstützen."
+  "The newest Minecraft all of these mods support. It moves up once they support the next version.": "Die neueste Minecraft-Version, die alle diese Mods unterstützen. Sie steigt auf, sobald sie die nächste Version unterstützen.",
+  "Advanced: use my own Google client ID": "Erweitert: eigene Google-Client-ID verwenden",
+  "For when Google limits sign-ins through rclone's shared app (\"rate_limit_exceeded\"). Make a Desktop app client in Google Cloud: see the user manual.": "Für den Fall, dass Google Anmeldungen über die gemeinsame App von rclone begrenzt (\"rate_limit_exceeded\"). Lege in Google Cloud einen Client vom Typ Desktop-App an: siehe Benutzerhandbuch.",
+  "Client ID": "Client-ID",
+  "Client secret": "Clientschlüssel",
+  "Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).": "Google meldet \"rate_limit_exceeded\"? Zu viele Leute melden sich über die gemeinsame Google-App von rclone an: versuch es später noch einmal, oder brich ab und nutze deine eigene Google-Client-ID (Erweitert)."
 }

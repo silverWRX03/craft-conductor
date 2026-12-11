@@ -322,6 +322,55 @@ def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_ow
         c.start_signin("s3")
 
 
+def test_google_drive_through_your_own_client_id(tmp_path):
+    """rclone's shared Google app is limited for everyone at once (Error 403: rate_limit_exceeded, #473): your own
+    Google client signs in instead. Its secret goes to rclone in its environment, never on its command line, and
+    is kept with the sign-in (rclone renews it through the same client)."""
+    c, fake = make_cloud(tmp_path)
+    client_id, secret = "123456789012-abcdefgh1234.apps.googleusercontent.com", "test-client-secret"
+    for kw, words in ((dict(client_id="nope"), "isn't a Google client ID"),
+                      (dict(client_id=client_id, client_secret="x"), "isn't the client secret"),
+                      (dict(client_id=client_id, client_secret=secret, service="dropbox"), "Google Drive only")):
+        with pytest.raises(CloudError, match=words):
+            c.start_signin(kw.pop("service", "drive"), **kw)
+    assert not any(call[0] == "authorize" for call in fake.calls)
+    c.start_signin("drive", client_id, secret)
+    wait_for(lambda: c.info()["signin"]["link"])
+    authorize = next(call for call in fake.calls if call[0] == "authorize")
+    assert secret not in " ".join(authorize) and client_id not in " ".join(authorize)
+    env = fake.envs[-1]
+    assert env["RCLONE_DRIVE_CLIENT_ID"] == client_id and env["RCLONE_DRIVE_CLIENT_SECRET"] == secret
+    assert secret not in json.dumps(c.info())
+    c.finish_signin("http://127.0.0.1:53682/?state=abcDEF123&code=test-code")
+    wait_for(lambda: c.signin.state == "done" and c.connected())
+    conf = (c.dir / cloud.CONF).read_text()
+    assert f"client_id = {client_id}" in conf and f"client_secret = {secret}" in conf and "scope = drive.file" in conf
+    # without one, rclone's own environment (nothing of Craft Conductor's) as before
+    c2, fake2 = make_cloud(tmp_path / "two")
+    c2.start_signin("drive")
+    wait_for(lambda: c2.info()["signin"]["link"])
+    assert not any(k.startswith("RCLONE") for k in fake2.envs[-1])
+
+
+def test_google_limiting_sign_ins_is_said_plainly(tmp_path):
+    """Google's "rate_limit_exceeded" (#473): said in plain words, from a pasted address or when the sign-in
+    runs out of time (Google shows it on its own page and never comes back)."""
+    c, fake = make_cloud(tmp_path)
+    c.start_signin("drive")
+    wait_for(lambda: c.info()["signin"]["link"])
+    with pytest.raises(CloudError, match="Google is limiting sign-ins.*your own Google client ID"):
+        c.finish_signin("http://127.0.0.1:53682/?state=abcDEF123&error=rate_limit_exceeded")
+    c.signin.cancel(why="time")
+    error = c.info()["signin"]["error"]
+    assert error.startswith(f"the sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes") and "rate_limit_exceeded" in error
+    assert "your own Google client ID" in error
+    fake.link = "https://www.dropbox.com/oauth2/authorize?state=abcDEF123"
+    c.start_signin("dropbox")
+    wait_for(lambda: c.info()["signin"]["link"])
+    c.signin.cancel(why="time")
+    assert c.info()["signin"]["error"] == f"the sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes"
+
+
 def test_a_link_to_anywhere_else_isnt_given(tmp_path):
     c, fake = make_cloud(tmp_path)
     fake.link = "https://accounts.google.com.evil.example/o/oauth2/auth"
@@ -553,6 +602,8 @@ def test_the_routes(hub_env, monkeypatch, tmp_path):
     wait_for(lambda: (d.m.config.backups.dir / name).is_file())
     assert c.post("/api/hub/cloud/disconnect", {})[1]["connected"] is False
     # Signing in from this page on a phone: the link, then the address pasted back.
+    status, body, _ = c.post("/api/hub/cloud/signin", {"service": "drive", "client_id": "nope", "client_secret": "test-client-secret"})
+    assert status == 400 and "Google client ID" in body["error"]   # (your own client: checked, #473)
     assert c.post("/api/hub/cloud/signin", {"service": "drive"})[0] == 200
     wait_for(lambda: (c.get("/api/hub/cloud")[1]["signin"] or {}).get("link"))
     status, body, _ = c.post("/api/hub/cloud/signin/finish", {"url": "http://127.0.0.1:53682/?state=nope&code=x"})

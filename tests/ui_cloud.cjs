@@ -48,9 +48,17 @@ const path = require('node:path');
     await card.getByRole('button', { name: 'Change service' }).click();
     // Google Drive: the link (the service's own page), then the address from "another device".
     await card.getByRole('button', { name: 'Google Drive' }).click();
+    // Your own Google client (#473): checked before anything starts; left empty, rclone's own is used.
+    await card.getByText('Advanced: use my own Google client ID').click();
+    await card.getByRole('textbox', { name: 'Client ID' }).fill('nope');
+    await card.getByLabel('Client secret').first().fill('test-client-secret');
+    await card.getByRole('button', { name: 'Connect' }).click();
+    await card.getByRole('alert').filter({ hasText: "isn't a Google client ID" }).waitFor({ timeout: 10000 });
+    await card.getByRole('textbox', { name: 'Client ID' }).fill('');
     await card.getByRole('button', { name: 'Connect' }).click();
     const link = card.getByRole('link', { name: /Sign in to Google Drive/ });
     await link.waitFor({ timeout: 10000 });
+    assert.match(await card.innerText(), /rate_limit_exceeded[\s\S]*use your own Google client ID/);
     assert.match(await link.getAttribute('href'), /^https:\/\/accounts\.google\.com\//);
     assert.equal(await link.getAttribute('target'), '_blank');
     await shotOf(card, 'folders-signing-in');

@@ -2125,7 +2125,8 @@ class HubApi:
         if service not in SIGN_IN:
             raise ApiError(400, "choose Google Drive, Dropbox or OneDrive")
         try:
-            self.hub.cloud.start_signin(service)
+            self.hub.cloud.start_signin(service, str(b.get("client_id") or "").strip()[:200],
+                                        str(b.get("client_secret") or "").strip()[:200])
         except CloudError as e:
             raise ApiError(400, str(e)) from None
         except OSError as e:

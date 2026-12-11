@@ -70,6 +70,12 @@ OWNER = ".craft-conductor-server"      # in each server's folder there: whose it
 CONF = "rclone.conf"
 CONNECTION = "cloud.json"              # which cloud, and what the page shows of it (no secrets)
 SIGN_IN_MINUTES = 10
+# Your own Google client (a "Desktop app" OAuth client): Google signs in through it instead of rclone's shared
+# one, which Google limits for everyone at once ("Error 403: rate_limit_exceeded", #473).
+GOOGLE_CLIENT_ID = re.compile(r"[0-9]{5,30}-[a-z0-9]{8,64}\.apps\.googleusercontent\.com")
+GOOGLE_CLIENT_SECRET = re.compile(r"[A-Za-z0-9_-]{10,100}")
+RATE_LIMITED = ("Google is limiting sign-ins through rclone's shared Google app right now (rate_limit_exceeded). "
+                "Try again later, or use your own Google client ID (Advanced, under Connect).")
 BACKUP_NAME = re.compile(r"\d{8}-\d{6}(?:\.\d+)?-[A-Za-z0-9._-]+\.tar\.gz")
 NOTE_NAME = re.compile(BACKUP_NAME.pattern + r"\.json")  # (its details, beside it: snapshots.note_path)
 EXPIRED = re.compile(r"invalid_grant|token (?:has )?expired|unauthorized|401|re-?authori[sz]e|"
@@ -214,10 +220,12 @@ class Rclone:
             raise CloudError(why(err))
         return out
 
-    def popen(self, *args: str):
+    def popen(self, *args: str, env: dict[str, str] | None = None):
+        """``env``: settings for rclone only (a client secret goes this way, never on its command line)."""
         from .desktop import NO_WINDOW
         return self._popen(self.argv(*args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                           text=True, encoding="utf-8", errors="replace", env=child_env(), close_fds=True, **NO_WINDOW)
+                           text=True, encoding="utf-8", errors="replace", env={**child_env(), **(env or {})},
+                           close_fds=True, **NO_WINDOW)
 
 
 def why(err: str) -> str:
@@ -270,10 +278,14 @@ class SignIn:
     a phone or another device it ends on a page that won't load (127.0.0.1 is that device), whose
     address the owner pastes: finish() hands it to rclone here."""
 
-    def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES, get=None):
+    def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES, get=None,
+                 client: tuple[str, str] | None = None):
         if service not in SIGN_IN:
             raise CloudError("that service isn't signed in to in a browser")
+        if client is not None and service != "drive":
+            raise CloudError("your own client ID is for Google Drive only")
         self.service = service
+        self.client = client     # (your own Google client: kept with the sign-in, for rclone to renew it)
         self.state = "waiting"   # waiting, done, failed, cancelled
         self.url = ""            # rclone's own page here (http://127.0.0.1:<port>/auth?state=...)
         self.link = ""           # the service's sign-in page it sends to
@@ -286,7 +298,8 @@ class SignIn:
             # (unpadded, as rclone reads it: a trailing "=" made it fail with "illegal base64 data", #398)
             args.append(base64.urlsafe_b64encode(json.dumps({"scope": "drive.file"}).encode()).decode().rstrip("="))
         args.append("--auth-no-open-browser")  # (the page gives the link: the owner may be on a phone)
-        self.proc = rc.popen(*args)
+        env = {"RCLONE_DRIVE_CLIENT_ID": client[0], "RCLONE_DRIVE_CLIENT_SECRET": client[1]} if client else None
+        self.proc = rc.popen(*args, env=env)
         self._timer = threading.Timer(minutes * 60, self.cancel, kwargs={"why": "time"})
         self._timer.daemon = True
 
@@ -362,6 +375,8 @@ class SignIn:
         if (q.get("state") or [""])[0] != self._state():
             raise CloudError("that address is from another sign-in: sign in again with the link above")
         if q.get("error"):
+            if q["error"][0] == "rate_limit_exceeded" and self.service == "drive" and not self.client:
+                raise CloudError(RATE_LIMITED)
             raise CloudError(f"the sign-in was refused ({q['error'][0][:80]})")
         if not q.get("code"):
             raise CloudError("that address has no sign-in code in it: copy the whole address")
@@ -377,6 +392,10 @@ class SignIn:
             return
         self.state = "cancelled"
         self.error = f"the sign-in took longer than {SIGN_IN_MINUTES} minutes" if why == "time" else ""
+        if why == "time" and self.service == "drive" and not self.client:
+            # (Google shows its "Error 403: rate_limit_exceeded" on its own page and never comes back here)
+            self.error += (". If Google said \"rate_limit_exceeded\", it's limiting sign-ins through rclone's shared "
+                           "Google app right now: try again later, or use your own Google client ID (Advanced, under Connect).")
         try:
             self.proc.kill()
         except OSError:
@@ -485,7 +504,16 @@ class Cloud:
         threading.Thread(target=run, daemon=True, name="rclone-download").start()
 
     # ---------------------------------------------------------- connecting
-    def start_signin(self, service: str) -> dict:
+    def start_signin(self, service: str, client_id: str = "", client_secret: str = "") -> dict:
+        client = None
+        if client_id or client_secret:
+            if service != "drive":
+                raise CloudError("your own client ID is for Google Drive only")
+            if not GOOGLE_CLIENT_ID.fullmatch(client_id):
+                raise CloudError("that isn't a Google client ID (it ends in .apps.googleusercontent.com)")
+            if not GOOGLE_CLIENT_SECRET.fullmatch(client_secret):
+                raise CloudError("that isn't the client secret Google gave with that client ID")
+            client = (client_id, client_secret)
         with self.lock:
             if self.signin is not None and self.signin.state == "waiting":
                 self.signin.cancel()
@@ -493,7 +521,7 @@ class Cloud:
             private.own_folder(self.dir)
             # (rclone authorize doesn't read or write the settings: an empty file of its own)
             rc = Rclone(verify(self.tools()), self.dir / "authorize.conf", run=self._run, popen=self._popen)
-            self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get)
+            self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get, client=client)
             self.signin.start()
         return self.info()
 
@@ -504,6 +532,8 @@ class Cloud:
             section = {"type": s.service, "token": s.token}
             if s.service == "drive":
                 section["scope"] = "drive.file"
+                if s.client:  # (rclone renews the sign-in through the same client)
+                    section["client_id"], section["client_secret"] = s.client
             elif s.service == "onedrive":
                 section["drive_id"], section["drive_type"] = onedrive_drive(self.http, s.token)
             self._save(section, {"service": s.service})
