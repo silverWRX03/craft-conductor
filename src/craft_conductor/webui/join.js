@@ -265,6 +265,7 @@ function renderAskInvite(error) {
     autocomplete: "off", spellcheck: "false" });
   const use = async (code, btn) => {
     btn.disabled = true;
+    chosenName = "";  // (a name typed for another server isn't this one's, #476)
     try { info = await api("api/invite", { invite: code }); } catch (e) { btn.disabled = false; return renderAskInvite(e.message); }
     if (info.pack) extras = await api("api/extras").catch(() => extras);
     render();
@@ -345,8 +346,11 @@ function render() {
     return;
   }
   const p = info.pack;
+  // (an Update starts with the launchers this server was set up with; a new server, with the ones found)
+  const prior = info.setup_launchers || [];
+  const usePrior = prior.some((k) => info.launchers.some((l) => l.key === k));
   const boxes = info.launchers.map((l) => {
-    const box = h("input", { type: "checkbox", name: "launcher", value: l.key, checked: l.found });
+    const box = h("input", { type: "checkbox", name: "launcher", value: l.key, checked: usePrior ? prior.includes(l.key) : l.found });
     return h("label", { class: "choice launcher" + (l.found ? "" : " missing") }, box,
       h("span", { class: "grow" }, h("strong", {}, l.label), l.found ? h("span", { class: "tag ok" }, "found") : h("span", { class: "tag" }, "not found"),
         l.note ? h("span", { class: "small muted block" }, l.note) : null));
@@ -420,12 +424,14 @@ let setupRunning = false;
 let chosenName = "";  // (the name typed for this server on this computer, when another here has its name)
 // The name this server or game goes by on this computer: the one the friend gave it, else its own (#410).
 const nameHere = () => chosenName || (info.name_here && info.name_here.label) || info.pack.name;
+let runId = null;  // (which setup the Progress box shows: a new one starts it empty, #475)
 async function poll() {
   $("#progress").classList.remove("hidden");
-  const r = await api(`api/progress?since=${seen}`).catch(() => null);
+  const r = await api(`api/progress?since=${seen}&run=${runId === null ? -1 : runId}`).catch(() => null);
   if (r) {
     seen = r.next;
     const log = $("#log");
+    if (r.run !== runId) { log.textContent = ""; runId = r.run; }
     log.textContent += r.lines.map((x) => x + "\n").join("");
     log.scrollTop = log.scrollHeight;
     setupRunning = r.running;
@@ -456,6 +462,7 @@ function showResults(results) {
         " " + t("If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.")) : null,
     h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
       try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }
+      chosenName = "";  // (nothing of the server just set up carries over to the next one, #476)
       render();
     } }, "← Servers you've joined") : null, h("button", { class: "btn", onclick: async () => {
       await api("api/quit", {}).catch(() => null);

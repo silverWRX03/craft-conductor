@@ -134,9 +134,12 @@ def _same_server(x: dict, name: str, code: str, server_id: str | None) -> bool:
     return x["name"] == name and _host(x["code"]) == _host(code)
 
 
-def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: str | None = None) -> None:
+def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: str | None = None,
+             launchers_used: list[str] | None = None) -> None:
     items = [x for x in remembered(mc_dir) if not _same_server(x, name, code, server_id)]
     entry = {"name": name[:100], "code": code, "at": time.time(), "digest": digest}
+    if launchers_used:  # (the launchers it was set up with: an Update starts with those ticked, #476)
+        entry["launchers"] = [k for k in launchers_used if k in launchers.KEYS][:10]
     if isinstance(server_id, str) and server_id:
         entry["server_id"] = server_id[:100]
     items.insert(0, entry)
@@ -165,6 +168,7 @@ class JoinUI:
         self.token = secrets.token_urlsafe(18)
         self.results: list[dict] = []
         self.running = False
+        self.run_id = 0  # (counts the setups since this page opened: the Progress box shows only the current one, #475)
         self.done = threading.Event()
         self.last_seen = time.monotonic()
         self._lock = threading.Lock()
@@ -250,6 +254,7 @@ class JoinUI:
                 "whitelist": bool(p.get("whitelist")) and self.invite is not None},
             "error": self.pack_error,
             "name_here": self.name_here() if p is not None else None,
+            "setup_launchers": self.setup_launchers() if p is not None else [],
             "system_gb": _system_gb(),
             "launchers": [f.to_dict() for f in launchers.detect(self.joiner.mc, self.prism_dir)],
         }
@@ -286,6 +291,15 @@ class JoinUI:
         return {"adds": adds,
                 "changes": changes_for(data, self.pack, problems), "previous": data.get("minecraft"),
                 "minecraft": self.pack["minecraft"]}
+
+    def setup_launchers(self) -> list[str]:
+        """The launchers this server was set up with here before (empty: not known, so the usual default)."""
+        sid = self.pack.get("server_id") if self.pack else None
+        code = self.invite.code if self.invite else ""
+        mine = next((x for x in remembered(self.joiner.mc)
+                     if _same_server(x, self.pack["name"], code, sid if isinstance(sid, str) else None)), None)
+        used = mine.get("launchers") if mine else None
+        return [k for k in used if k in launchers.KEYS] if isinstance(used, list) else []
 
     def name_here(self) -> dict:
         """The name this server goes by on this computer: in the launchers, the multiplayer list and
@@ -342,6 +356,8 @@ class JoinUI:
                 raise RuntimeError("already setting things up")
             self.running = True
             self.results = []
+            self.lines = []     # (only this setup's lines: not the last server's, #475)
+            self.run_id += 1
 
         def work():
             try:
@@ -351,7 +367,7 @@ class JoinUI:
                 self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
                 if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
                     remember(self.joiner.mc, label, self.invite.code, pack_digest(self.pack),
-                             self.pack.get("server_id"))  # to update it next time
+                             self.pack.get("server_id"), targets)  # to update it next time
             except HttpError as e:
                 self._say(f"A download failed: {e}. Check your internet connection and try again.")
             except Exception as e:  # keep the page informed whatever happens
@@ -466,11 +482,18 @@ class JoinUI:
                 elif rest == "api/remembered/check":
                     self._json(200, {"servers": ui.check_remembered()})
                 elif rest == "api/progress":
-                    since = int((parse_qs(urlparse(self.path).query).get("since") or ["0"])[0] or 0)
+                    query = parse_qs(urlparse(self.path).query)
+                    try:
+                        since = max(0, int((query.get("since") or ["0"])[0] or 0))
+                        seen_run = int((query.get("run") or ["-1"])[0] or -1)
+                    except ValueError:
+                        self._json(400, {"error": "bad request"})
+                        return
                     with ui._lock:
-                        lines = ui.lines[since:]
+                        run = ui.run_id
+                        lines = ui.lines[since if seen_run == run else 0:]  # (another setup since: all of this one's)
                         n = len(ui.lines)
-                    self._json(200, {"lines": lines, "next": n, "running": ui.running, "results": ui.results,
+                    self._json(200, {"lines": lines, "next": n, "run": run, "running": ui.running, "results": ui.results,
                                           "joined_before": ui.joined_before()})
                 else:
                     self._json(404, {"error": "not found"})
@@ -574,6 +597,7 @@ class JoinUI:
             if self.running:
                 return False
             self.invite, self.pack, self.pack_error, self.results = None, None, "", []
+            self.lines = []
             self.joiner = self._joiner_for(None)
             self.wants_server = False
         return True
@@ -592,6 +616,7 @@ class JoinUI:
                 new = parse_invite(invite_text)
                 with self._lock:
                     self.invite, self.pack, self.pack_error, self.results = new, None, "", []
+                    self.lines = []
                     self.joiner = self._joiner_for(new)
             except JoinError as e:
                 log.debug("ignored an invite handed over: %s", e)
