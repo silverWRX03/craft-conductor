@@ -127,7 +127,8 @@ function openUninstall() {
     startButton.disabled = busy;
     startButton.textContent = t(busy ? "Uninstalling…" : "Uninstall");
     cancelButton.disabled = busy;
-  };  document.body.append(h("div", { class: "modal-backdrop", id: "uninstall", role: "dialog", "aria-modal": "true", "aria-labelledby": "uninstall-title" }, box));
+  };
+  document.body.append(h("div", { class: "modal-backdrop", id: "uninstall", role: "dialog", "aria-modal": "true", "aria-labelledby": "uninstall-title" }, box));
   render();
   load();
 }
