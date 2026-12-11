@@ -202,6 +202,9 @@ def test_colours_stay_readable():
         for fg in ("text", "muted", "accent", "info", "danger", "warn", "ok-fg", "warn-fg", "bad-fg"):
             for surface in ("bg", "nav", "panel", "panel-2", "hover-bg", "tonal-btn-bg"):
                 assert contrast(c[fg], c[surface]) >= 7, (name, fg, surface)
+        for fg in ("ping-good", "ping-fair", "ping-poor"):  # (the ping word on the Connected Players card, #472)
+            for surface in ("bg", "panel", "panel-2", "hover-bg"):
+                assert contrast(c[fg], c[surface]) >= 7, (name, fg, c[fg], surface)
         for fg, surface in (("ok-strong", "ok-bg"), ("warn-strong", "warn-bg"), ("bad-strong", "bad-bg"), ("bad-fg", "bad-bg"),
                             ("selected-fg", "selected-bg"), ("accent", "selected-bg"), ("text", "selected-bg"), ("muted", "selected-bg"),
                             ("tonal-btn-fg", "tonal-btn-bg"), ("metric-text", "panel"), ("metric-muted", "panel"),
@@ -258,7 +261,7 @@ def test_modern_high_contrast_is_aaa_too():
     night = tokens(modern, ':root[data-style="modern"][data-contrast="high"]:not(')
     day = tokens(modern, ':root[data-style="modern"][data-contrast="high"]:is(')
     for c, surfaces in ((night, ("#000000", "#0A0A0A", "#141414", "#1C1C1C", "#070707")), (day, ("#FFFFFF", "#F0F0F0", "#EAEAEA", "#FAFAFA"))):
-        for fg in ("accent", "info", "silver-basalt"):
+        for fg in ("accent", "info", "silver-basalt", "ping-good", "ping-fair", "ping-poor"):
             for surface in surfaces:
                 assert contrast(c[fg], surface) >= 7, (fg, c[fg], surface)
         assert contrast(c["on-accent"], c["accent"]) >= 7
