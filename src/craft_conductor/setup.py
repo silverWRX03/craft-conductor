@@ -100,6 +100,7 @@ def suggested_memory_gb(total: float | None = None) -> int:
 class SetupSpec:
     loader: str = "fabric"
     minecraft: str = "latest"
+    follow_newest: bool = False    # a quick start put on an older Minecraft for its mods: it still moves up (#465)
     mods: list[str] = field(default_factory=list)            # Modrinth slugs, required
     optional_mods: list[str] = field(default_factory=list)   # Modrinth slugs, optional
     memory_gb: int = 4
@@ -178,6 +179,7 @@ class SetupSpec:
         spec = cls(
             loader=str(d.get("loader", "fabric")),
             minecraft=str(d.get("minecraft", "latest")).strip() or "latest",
+            follow_newest=bool(d.get("follow_newest")),
             mods=slugs("mods"),
             optional_mods=slugs("optional_mods"),
             memory_gb=number("memory_gb", 1, 64, 4),
@@ -343,8 +345,9 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     configmod.set_value(path, "server", "memory", json.dumps(f"{spec.memory_gb}G"))
     if spec.aikar_flags:
         configmod.set_value(path, "server", "aikar_flags", "true")
-    if spec.minecraft != "latest":
-        # Choosing a specific version (e.g. for a modpack) means staying on it; mods still update.
+    if spec.minecraft != "latest" and not spec.follow_newest:
+        # Choosing a specific version (e.g. for a modpack) means staying on it; mods still update. (A quick
+        # start that began on an older version only because its mods weren't ready keeps moving up.)
         configmod.set_value(path, "updates", "strategy", '"mods-only"')
     if spec.network_access:
         configmod.set_value(path, "web", "host", '"0.0.0.0"')

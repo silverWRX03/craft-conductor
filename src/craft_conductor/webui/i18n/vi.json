@@ -2050,5 +2050,6 @@
   "✓ Your own key is saved.": "✓ Khóa riêng của bạn đã được lưu.",
   "✓ Your password is strong enough for remote access.": "✓ Mật khẩu của bạn đủ mạnh cho truy cập từ xa.",
   "✗ The server didn't start. ": "✗ Máy chủ không khởi động được. ",
-  "⬇ Report for a bug report": "⬇ Báo cáo để báo lỗi"
+  "⬇ Report for a bug report": "⬇ Báo cáo để báo lỗi",
+  "The newest Minecraft all of these mods support. It moves up once they support the next version.": "Phiên bản Minecraft mới nhất mà tất cả các mod này hỗ trợ. Nó sẽ được nâng lên khi các mod hỗ trợ phiên bản tiếp theo."
 }

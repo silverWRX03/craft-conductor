@@ -2050,5 +2050,6 @@
   "✓ Your own key is saved.": "✓ Votre propre clé est enregistrée.",
   "✓ Your password is strong enough for remote access.": "✓ Votre mot de passe est assez fort pour l'accès à distance.",
   "✗ The server didn't start. ": "✗ Le serveur n'a pas démarré. ",
-  "⬇ Report for a bug report": "⬇ Rapport pour un signalement de bug"
+  "⬇ Report for a bug report": "⬇ Rapport pour un signalement de bug",
+  "The newest Minecraft all of these mods support. It moves up once they support the next version.": "La version la plus récente de Minecraft prise en charge par tous ces mods. Elle passe à la suivante dès qu'ils la prennent en charge."
 }

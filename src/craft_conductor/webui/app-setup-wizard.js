@@ -455,7 +455,7 @@ views.setup = () => {
       const mods = [...st.mods].filter(([, m]) => m.explicit && m.required).map(([slug]) => slug);
       const optional = [...st.mods].filter(([, m]) => m.explicit && !m.required).map(([slug]) => slug);
       const sent = st.sent || { ids: new Set(), local: [], client: [], world: "" };  // (what a first try put in the server)
-      const body = { loader: st.loader, minecraft: st.minecraft, mods, optional_mods: optional, memory_gb: st.memory_gb,
+      const body = { loader: st.loader, minecraft: st.minecraft, follow_newest: !!st.followNewest && st.followNewest === st.minecraft, mods, optional_mods: optional, memory_gb: st.memory_gb,
         aikar_flags: !!st.aikar && st.memory_gb > AIKAR_ABOVE_GB,
         motd: st.motd, max_players: st.max_players, difficulty: st.difficulty, gamemode: st.gamemode, port: st.port,
         network_access: st.network_access, accept_eula: true, properties: changedProps(st.properties, propDefaults),
@@ -549,7 +549,8 @@ views.setup = () => {
       createBox));
 
     const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" moves up once every mod supports the next version. A version you pick stays (mods still update). Mods never change it.")], field("Version", version,
-          st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.` : null),
+          st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.`
+            : st.followNewest && st.followNewest === st.minecraft ? t("The newest Minecraft all of these mods support. It moves up once they support the next version.") : null),
           betaToggle, betaNote);
     const settingsCard = card(modsCard ? "5. Settings" : "4. Settings",
           h("div", { class: "grid" },
