@@ -1,4 +1,4 @@
-"""Several servers in one craft-conductor (`craft-conductor start`): listed in the web UI, and never started by themselves."""
+﻿"""Several servers in one craft-conductor (`craft-conductor start`): listed in the web UI, and never started by themselves."""
 
 import json
 from pathlib import Path
@@ -538,3 +538,43 @@ def test_saving_settings_writes_the_file_once_whole(hub_env, monkeypatch):
     before, writes[:] = path.read_bytes(), []
     status, body, _ = c.post("/api/servers/alpha/settings", {"restart_on_crash": True, "cpu_cores": "many"})
     assert status == 400 and writes == [] and path.read_bytes() == before, body
+
+
+def test_stop_signal_handler_never_takes_the_events_lock(tmp_path):
+    """A signal handler runs on the main thread: Event.set() in it self-deadlocks when the signal lands
+    while Event.wait() holds the Event's lock (#469). The handler only sets a flag now, and the loop's
+    own wait turns it into the stop within one tick."""
+    import threading
+    import time
+    from craft_conductor import daemon as daemonmod
+    from craft_conductor.manager import Manager
+
+    hub = Hub(tmp_path / "hub", tick=0.05)
+    d = daemonmod.Daemon.__new__(daemonmod.Daemon)
+    d.stop_requested, d._stop_signal, d.tick = threading.Event(), False, 0.05
+    for owner in (hub, d):
+        owner.stop_requested = threading.Event()
+        owner._stop_signal = False
+        done = threading.Event()
+
+        def fire(owner=owner, done=done):
+            with owner.stop_requested._cond:  # (the lock Event.wait/set take)
+                owner._on_stop_signal(15, None)
+            done.set()
+        threading.Thread(target=fire, daemon=True).start()
+        assert done.wait(2), "the signal handler blocked on the Event's lock"
+        assert not owner.stop_requested.is_set()
+        start = time.monotonic()
+        owner._wait_stop(5)  # (a flag already set: no waiting out the tick)
+        assert owner.stop_requested.is_set() and time.monotonic() - start < 1
+
+
+def test_sigusr1_dumps_the_stacks_on_unix(monkeypatch):
+    import faulthandler
+    import signal
+    from craft_conductor import daemon as daemonmod
+    seen = []
+    monkeypatch.setattr(signal, "SIGUSR1", 10, raising=False)
+    monkeypatch.setattr(faulthandler, "register", lambda sig, **kw: seen.append((sig, kw)), raising=False)
+    daemonmod.register_dump_signal()
+    assert seen == [(10, {"all_threads": True})]

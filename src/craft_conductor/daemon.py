@@ -9,6 +9,7 @@ UI stays responsive while it happens.
 
 from __future__ import annotations
 
+import faulthandler
 import logging
 import os
 import re
@@ -42,6 +43,17 @@ PID_FILE = "daemon.pid"
 # Which server the current thread is working for, so that with several servers in one
 # process (the hub) each one's activity feed only shows its own messages.
 _context = threading.local()
+
+
+def register_dump_signal() -> None:
+    """On Unix, let SIGUSR1 dump every thread's Python stack without needing gdb/py-spy (#469)."""
+    sig = getattr(signal, "SIGUSR1", None)
+    if sig is None:
+        return
+    try:
+        faulthandler.register(sig, all_threads=True)
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        pass
 
 
 def current_server() -> str | None:
@@ -195,6 +207,7 @@ class Daemon:
         self.hub_managed = hub_managed
         self.proc: ServerProcess | None = None
         self.stop_requested = threading.Event()
+        self._stop_signal = False
         #: set while a restart gives players their minute (#205): Stop sets it, and the server stops instead
         self.restart_warning: threading.Event | None = None
         self.exit_code = 0
@@ -612,6 +625,18 @@ class Daemon:
                 "kept": self.keep_on if isinstance(self.keep_on, (float, str)) else None}
 
     # -------------------------------------------------------- lifecycle
+    def _on_stop_signal(self, *_args) -> None:
+        # Never touch a threading lock in a signal handler: Python runs handlers on the main thread,
+        # so Event.set() self-deadlocks if the signal lands while Event.wait() holds its lock (#469).
+        self._stop_signal = True
+
+    def _wait_stop(self, timeout: float) -> bool:
+        if not self._stop_signal:
+            self.stop_requested.wait(timeout)
+        if self._stop_signal:
+            self.stop_requested.set()
+        return self.stop_requested.is_set()
+
     def run(self, web: bool = False) -> int:
         set_current_server(self.server_id)
         state = self.m.config.state_dir
@@ -628,7 +653,8 @@ class Daemon:
             craft_conductor_log.setLevel(logging.INFO)  # the activity feed needs INFO records
         if threading.current_thread() is threading.main_thread():
             for sig in (signal.SIGTERM, signal.SIGINT):
-                signal.signal(sig, lambda *_: self.stop_requested.set())
+                signal.signal(sig, self._on_stop_signal)
+            register_dump_signal()
         ui = None
         try:
             if web:
@@ -682,7 +708,7 @@ class Daemon:
         if not self._notice_accepted():
             log.info("waiting for the first-run notice to be accepted in the web UI")
             while not self._notice_accepted():
-                if self.stop_requested.wait(1) or stop_request_path(self.m).exists():
+                if self._wait_stop(1) or stop_request_path(self.m).exists():
                     stop_request_path(self.m).unlink(missing_ok=True)
                     return self.exit_code
             log.info("notice accepted")
@@ -697,6 +723,9 @@ class Daemon:
 
         last_error = None
         while not self.stop_requested.is_set():
+            if self._stop_signal:
+                self.stop_requested.set()
+                break
             try:  # (one step going wrong is logged, and the next tick tries again: never the server left without a manager)
                 if stop_request_path(self.m).exists():
                     self._take_stop_request()
@@ -710,7 +739,7 @@ class Daemon:
                 req = request_path(self.m)
                 requested = req.exists()
                 if self.setup_pending:  # nothing to check or restart until the server exists
-                    self.stop_requested.wait(self.tick)
+                    self._wait_stop(self.tick)
                     continue
                 if idle and (requested or time.monotonic() >= self.next_check):
                     target = (req.read_text().strip() or None) if requested else None
@@ -724,7 +753,7 @@ class Daemon:
                     self._watch_lag()
                 sreq = self_update_request_path(self.m)
                 if self.hub_managed:  # the hub checks for and installs craft-conductor updates
-                    self.stop_requested.wait(self.tick)
+                    self._wait_stop(self.tick)
                     continue
                 if idle and sreq.exists():
                     sreq.unlink(missing_ok=True)
@@ -739,7 +768,7 @@ class Daemon:
                 if str(e) != last_error:  # (once, not every tick)
                     log.exception("something went wrong looking after the server; carrying on")
                 last_error = str(e)
-            self.stop_requested.wait(self.tick)
+            self._wait_stop(self.tick)
         return self.exit_code
 
     def _take_stop_request(self) -> None:
@@ -754,7 +783,7 @@ class Daemon:
         words = "".join(c for c in words if c.isprintable()).strip()[:120]
         if words and self.proc and self.proc.running and self.players:
             self.proc.say(f"Server stopping in 1 minute: {words}")
-            self.stop_requested.wait(STOP_WARNING)
+            self._wait_stop(STOP_WARNING)
             if self.proc and self.proc.running:
                 self.proc.say("Stopping now!")
 
