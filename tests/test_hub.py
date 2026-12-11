@@ -1,4 +1,4 @@
-﻿"""Several servers in one craft-conductor (`craft-conductor start`): listed in the web UI, and never started by themselves."""
+"""Several servers in one craft-conductor (`craft-conductor start`): listed in the web UI, and never started by themselves."""
 
 import json
 from pathlib import Path
