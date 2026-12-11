@@ -237,6 +237,8 @@ function cloudCard() {
   const box = h("div", { class: "mb" });
   let info = null, pick = "drive", s3Form = false, then = null, error = "", timer = null, shown = false, pastedText = "";
   const s3 = { provider: "Cloudflare", endpoint: "", region: "", bucket: "", key_id: "" };
+  // Your own Google client: Google limits sign-ins through rclone's shared one for everyone at once (#473).
+  const own = { id: "", secret: "", open: false };
   const busy = () => info && ((info.download && info.download.state === "downloading") || (info.signin && info.signin.state === "waiting"));
   const show = (r) => {
     info = r;
@@ -260,7 +262,19 @@ function cloudCard() {
     then = next;
     return post("/api/hub/cloud/download");
   };
-  const signIn = (service) => withTool(() => post("/api/hub/cloud/signin", { service }));
+  const signIn = (service) => withTool(() => post("/api/hub/cloud/signin",
+    service === "drive" && own.id.trim() ? { service, client_id: own.id.trim(), client_secret: own.secret.trim() } : { service }));
+  const ownClient = () => {
+    const id = h("input", { class: "mono", value: own.id, autocomplete: "off", spellcheck: "false", placeholder: "…apps.googleusercontent.com", "data-fkey": "cloud-client-id" });
+    id.addEventListener("input", () => { own.id = id.value; });
+    const secret = h("input", { type: "password", value: own.secret, autocomplete: "new-password", "aria-label": t("Client secret") });
+    secret.addEventListener("input", () => { own.secret = secret.value; });
+    const box = h("details", { class: "small mt-s", open: own.open }, h("summary", {}, "Advanced: use my own Google client ID"),
+      h("p", { class: "muted small" }, "For when Google limits sign-ins through rclone's shared app (\"rate_limit_exceeded\"). Make a Desktop app client in Google Cloud: see the user manual."),
+      h("div", { class: "grid cloud-s3" }, h("label", {}, "Client ID", id), h("label", {}, "Client secret", pwField(secret))));
+    box.addEventListener("toggle", () => { own.open = box.open; });
+    return box;
+  };
   const title = (extra) => h("div", { class: "row cloud-head" }, h("h3", { class: "grow" }, "Cloud backups",
     infoTip("A copy of your backups in the cloud, safe if this computer breaks or is stolen. Connect here, then turn it on in each server's Backup settings.")), extra);
   const helper = () => {
@@ -281,6 +295,7 @@ function cloudCard() {
     h("div", { class: "cloud-services", role: "group", "aria-label": t("Cloud") }, Object.entries(info.services).map(([key, label]) =>
       h("button", { type: "button", class: "cloud-service", "aria-pressed": String(pick === key),
         onclick: () => { pick = key; error = ""; render(); } }, svcIcon(key), label))),
+    pick === "drive" ? ownClient() : null,
     helper(), errorLine(),
     h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn primary", disabled: !info.available || busy(),
       onclick: () => { if (pick === "s3") { s3Form = true; error = ""; render(); } else signIn(pick); } }, "Connect")),
@@ -306,6 +321,7 @@ function cloudCard() {
           h("p", { class: "small" }, "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here."),
           h("div", { class: "row cloud-paste" }, pasted, h("button", { type: "button", class: "btn", onclick: finish }, "Finish"))))),
       sg.error ? h("p", { class: "small bad-text", role: "alert" }, sg.error) : errorLine(),
+      sg.service === "drive" ? h("p", { class: "muted small" }, "Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).") : null,
       h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
         h("button", { type: "button", class: "btn ghost small", onclick: () => post("/api/hub/cloud/signin/cancel") }, "Cancel")),
     ];
