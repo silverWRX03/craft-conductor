@@ -240,7 +240,7 @@ views.setup = () => {
           fileCheckNotice(st.fileCheck, "server", "The server wouldn't start with these mods:"),
           st.fileCheck && st.fileCheck.result && fileCheckBad(st.fileCheck, "client") ? fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
           handSection()],
-        onChange: () => { renderSelected(); renderPackSummary(); },
+        onChange: () => { renderSelected(); renderPackSummary(); setupScheduleCheck(); },  // (a removed or restored pack mod: check again, #471)
       });
       // A file dropped beside the list mustn't make the browser open it instead of this page.
       const backdrop = modManagerOpen && modManagerOpen.backdrop;

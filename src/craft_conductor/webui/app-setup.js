@@ -456,8 +456,8 @@ function setupServerModItems() {
           : "This modpack marks it client-only, so Craft Conductor already leaves it off the server.",
         // (no question: removing ten pack mods took ten pop-ups; an Undo bar shows instead, see undoToast)
         undoNote: "The modpack stays selected, but leaving out one of its mods can change gameplay or break other pack mods. Craft Conductor still checks the final set before creating the server.",
-        remove: onServer ? async () => { removed.add(m.path); st.modpack.removed = removed; return true; } : null,
-        restore: onServer ? async () => { removed.delete(m.path); st.modpack.removed = removed; return true; } : null,
+        remove: onServer ? async () => { removed.add(m.path); st.modpack.removed = removed; setupScheduleCheck(); return true; } : null,  // (the pack is checked again without it, #471)
+        restore: onServer ? async () => { removed.delete(m.path); st.modpack.removed = removed; setupScheduleCheck(); return true; } : null,
       });
     }
   }
