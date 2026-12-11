@@ -43,6 +43,10 @@ def test_configure_writes_the_server(tmp_path):
     assert [(m.id, m.required) for m in cfg.mods] == [("create", True), ("jei", False)]
     assert cfg.web.host == "0.0.0.0"
     assert cfg.updates.strategy == "mods-only"  # a chosen version is kept
+    # a quick start put on an older Minecraft only because its mods weren't ready keeps moving up (#465)
+    moving = setupmod.configure(tmp_path / "quick", spec(loader="fabric", minecraft="1.21.1", follow_newest=True))
+    assert moving.server.minecraft == "1.21.1" and moving.updates.strategy == "latest-compatible"
+    assert spec(minecraft="1.21.1", follow_newest=True).follow_newest and not spec(minecraft="1.21.1").follow_newest
     latest = setupmod.configure(tmp_path / "srv2", spec(loader="fabric"))
     assert latest.updates.strategy == "latest-compatible"  # "newest": the forever server
     props = read_properties(cfg.server.dir / "server.properties")

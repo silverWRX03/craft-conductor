@@ -128,6 +128,8 @@ Pick a starting point. It fills in the server for you, and you can create it str
 
 Their mods run on the server only, so friends join with plain Minecraft. The memory is set to suit the server, within what this computer has.
 
+Right after a new Minecraft comes out, some of these mods may not have a version for it yet. The server then starts on the newest Minecraft they all support (step 2 says so), and moves up once they support the next one.
+
 #### Custom setup, step by step
 
 **1. Server type**

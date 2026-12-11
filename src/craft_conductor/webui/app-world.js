@@ -38,11 +38,20 @@ async function applyPreset(p, opts) {
   if (p.modpack) { openBrowser({ type: "modpack", target: "setup", loader: "" }); return; }
   const st = setupState;
   setupChoosePack(null);
-  Object.assign(st, { loader: p.loader, minecraft: "latest", localMods: [], friends: true, presetName: p.name });  // (friends' download: always)
+  Object.assign(st, { loader: p.loader, minecraft: "latest", followNewest: null, localMods: [], friends: true, presetName: p.name });  // (friends' download: always)
   st.mods.clear();
   const [lo, hi] = p.memory;
   st.memory_gb = Math.max(lo, Math.min(hi, opts.memory_gb || lo));
+  if (p.mods.length && st.newestFor !== p.loader) await setupFindNewest(p.loader, () => {});  // (the mods are checked on it)
   for (const [slug, name] of p.mods) await setupAddMod(slug, name);
+  // A quick start works on the first try: for the weeks after a Minecraft release, while its mods catch up,
+  // it starts on the newest Minecraft they all have a build for, and moves up once they're ready (#465).
+  const waiting = [...st.mods.values()].filter((m) => m.conflict && m.conflict.minecraft);
+  const works = waiting.length ? waiting.map((m) => m.conflict.suggestions || []).reduce((a, b) => a.filter((v) => b.includes(v))) : [];
+  if (st.presetName === p.name && works.length) {
+    Object.assign(st, { minecraft: works[0], followNewest: works[0] });  // (until another version is picked)
+    await setupRecheckMods();
+  }
   toast(`Starting point: ${p.name}.`);
   setupChanged();
   if (current && current.refresh) current.refresh();
