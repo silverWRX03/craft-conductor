@@ -23,13 +23,16 @@ views.backups = () => {
   // Asked again when a job finished, when the server stopped or started (Restore… is for a stopped server), and
   // while a copy goes to the cloud; not with every status: the list was rebuilt each time, and the keyboard
   // focus (on Restore…, say) was lost every few seconds.
-  let shownState = null, copying = false, asked = 0;
+  // (`shownStopped`: whether the list on screen was drawn for a stopped server; null until it's drawn. Only that
+  // matters to it, so starting → running, or the page's first status, rebuilds nothing, #474)
+  let shownStopped = null, copying = false, asked = 0;
   const load = async () => {
     const mine = ++asked;  // (only the latest answer is shown: an older one arriving late doesn't undo it)
     const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
     if (!r || mine !== asked || !list.isConnected) return;
     copying = !!(c && Object.values(c.copies || {}).some((x) => x.state === "uploading" || x.state === "waiting"));
-    const stopped = status && status.state === "stopped";
+    const stopped = !!(status && status.state === "stopped");
+    shownStopped = stopped;
     const inCloud = new Set(Array.isArray(cloudList) ? cloudList.map((x) => x.name) : []);
     // (the Cloud column: for a server that copies there, or has copies there)
     const on = c && c.connected && (c.on || inCloud.size || Object.keys(c.copies).length) ? c : null;
@@ -225,8 +228,8 @@ views.backups = () => {
   load();
   loadSettings();
   const onStatus = (s) => {
-    const state = s ? s.state : null;
-    if (state !== shownState || copying) { shownState = state; load(); }
+    const stopped = !!(s && s.state === "stopped");
+    if ((shownStopped !== null && stopped !== shownStopped) || copying) load();
   };
   return { onJobDone: load, onStatus };
 };

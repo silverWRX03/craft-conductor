@@ -16,10 +16,18 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
                                 reason="optional browser verification")
 
 
-def test_the_backups_page_keeps_the_keyboard_focus(hub_env):
+@pytest.mark.parametrize("state", ["stopped", "running"])
+def test_the_backups_page_keeps_the_keyboard_focus(hub_env, state):
     hub, client = hub_env
     d = hub.get("alpha")
+    if state == "running":  # (#474: the list was rebuilt with each status poll while the server ran)
+        from test_web import wait_for
+        assert client.post("/api/login", {"password": "PASSWORD"})[0] == 200
+        assert client.post("/api/servers/alpha/server/start")[0] == 200
+        wait_for(lambda: d.state == "running", timeout=30)
     backup.create(d.m.server_dir, d.m.config.backups.dir, "manual", [])
-    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_backups_focus.cjs")), client.base],
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_backups_focus.cjs")), client.base, state],
                             capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
