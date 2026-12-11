@@ -23,7 +23,7 @@ views.backups = () => {
   // Asked again when a job finished, when the server stopped or started (Restore… is for a stopped server), and
   // while a copy goes to the cloud; not with every status: the list was rebuilt each time, and the keyboard
   // focus (on Restore…, say) was lost every few seconds.
-  let shownState = null, copying = false, asked = 0;
+  let shownState = status ? status.state : null, copying = false, asked = 0;  // (what the first load sees: the first status update isn't a change, #474)
   const load = async () => {
     const mine = ++asked;  // (only the latest answer is shown: an older one arriving late doesn't undo it)
     const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
