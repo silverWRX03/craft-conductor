@@ -7,6 +7,7 @@ its fix will say which version it's in.
 ## 0.31.3 (not released yet)
 
 **Fixed**
+- On Linux, asking Craft Conductor to stop (`SIGTERM`, `systemctl stop`, or `craft-conductor stop`) could leave it hung and ignoring stop requests until force-killed (#469).
 - About 370 pieces of text (on the setup, mods, friends, remote access, people, updates and help pages, among others) showed in English with another language chosen; they are translated in all nine languages now (#448).
 - Leaving out one of a modpack's mods on the setup page made **Create my server** fail half-way with a script error, unless it was the pack's last mod (#425).
 - After signing out while a server's page was open, signing in with a fingerprint or face, pairing a phone and opening an invite link failed with "login required" until the page was reloaded (#426).

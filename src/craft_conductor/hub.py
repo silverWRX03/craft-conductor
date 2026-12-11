@@ -27,7 +27,8 @@ from typing import Callable
 
 from . import config as configmod, private, rollback, selfupdate, servericon, setup as setupmod
 from .config import ConfigError, WebConfig
-from .daemon import Daemon, SELF_CHECK_INTERVAL, current_server, pid_alive, running_pid, set_current_server
+from .daemon import (Daemon, SELF_CHECK_INTERVAL, current_server, pid_alive, register_dump_signal,
+                     running_pid, set_current_server)
 from .http import HttpClient
 from .clientpack import client_dir
 from .loaders import mods_folder
@@ -254,6 +255,7 @@ class Hub:
         self.notices: collections.deque[dict] = collections.deque(maxlen=NOTICES_KEPT)
         self._notice_lock = threading.Lock()  # (its own: _lock is held through a whole server create)
         self.stop_requested = threading.Event()
+        self._stop_signal = False
         self.restart_requested = False
         self.uninstalling = False  # (Uninstall Craft Conductor… under way: the loop does nothing more, web.py)
         self.updater = selfupdate.Updater()  # where this copy stands with its own update (one source for everything)
@@ -2124,6 +2126,17 @@ class Hub:
                 log.error("%s failed: %s", name, e)
         threading.Thread(target=runner, daemon=True, name=f"hub:{name}").start()
 
+    def _on_stop_signal(self, *_args) -> None:
+        # Never touch a threading lock in a signal handler: Python runs handlers on the main thread,
+        # so Event.set() self-deadlocks if the signal lands while Event.wait() holds its lock (#469).
+        self._stop_signal = True
+
+    def _wait_stop(self, timeout: float) -> None:
+        if not self._stop_signal:
+            self.stop_requested.wait(timeout)
+        if self._stop_signal:
+            self.stop_requested.set()
+
     # --------------------------------------------------------- lifecycle
     def run(self) -> int:
         """Serve the web UI and manage the servers until asked to stop."""
@@ -2142,7 +2155,8 @@ class Hub:
                          daemon=True, name="trials-clean").start()  # (a mod test cut off last time)
         if threading.current_thread() is threading.main_thread():
             for sig in (signal.SIGTERM, signal.SIGINT):
-                signal.signal(sig, lambda *_: self.stop_requested.set())
+                signal.signal(sig, self._on_stop_signal)
+            register_dump_signal()
         ui = None
         try:
             self.recover_move()
@@ -2162,12 +2176,15 @@ class Hub:
             next_health = time.monotonic() + 30
             after_update = START_AFTER_UPDATE in self._hub_file()  # (servers stopped for an update of Craft Conductor)
             while not self.stop_requested.is_set():
+                if self._stop_signal:
+                    self.stop_requested.set()
+                    break
                 if hub_stop_path(self.home).exists():
                     hub_stop_path(self.home).unlink(missing_ok=True)
                     log.info("stop requested")
                     break
                 if self.uninstalling:  # (Craft Conductor is being removed: nothing is started or written again)
-                    self.stop_requested.wait(self.tick)
+                    self._wait_stop(self.tick)
                     continue
                 try:  # (one step going wrong is logged, and the next go round tries again: never Craft Conductor stopping)
                     now = time.monotonic()
@@ -2196,7 +2213,7 @@ class Hub:
                         threading.Thread(target=self.sync_discord_bot, daemon=True, name="discord-whitelist-sync").start()
                 except Exception:
                     log.exception("something went wrong in Craft Conductor's own loop; carrying on")
-                self.stop_requested.wait(self.tick)
+                self._wait_stop(self.tick)
             return 0
         finally:
             if ui:
