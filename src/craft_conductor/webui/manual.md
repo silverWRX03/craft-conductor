@@ -697,6 +697,7 @@ After that, double-clicking the file works.
 #### When the server updates
 
 - Click the invite link again and press **Open in Craft Conductor**. Or open Craft Conductor and press **Update** next to the server under **Servers you've joined**.
+- **Update** starts with the launchers you set the server up in ticked.
 - Craft Conductor checks your servers when it opens, and marks the ones that **changed** (a new Minecraft or different mods), so you know when to update.
 - If some of your extras don't work on the new Minecraft yet, it tells you first. **Continue** removes those mods and switches those shaders or resource packs off (you can switch them back on, but the game may crash). **Cancel** keeps everything as it is, but you can't join the updated server until you continue.
 

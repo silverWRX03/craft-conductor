@@ -170,6 +170,8 @@ def test_friend_page(tmp_path, http, joiner, monkeypatch):
         assert "MaxMemAlloc=6144" in cfg
         progress = c.get("/api/progress?since=0")[1]
         assert [r["ok"] for r in progress["results"]] == [True, True] and "Finished." in progress["lines"]
+        assert c.get(f"/api/progress?since=0&run={progress['run']}")[1]["lines"] == progress["lines"]
+        assert c.get("/api/progress?since=x")[0] == 400 and c.get("/api/progress?run=x")[0] == 400
         assert (tmp_path / "prism" / "instances" / "craft-conductor-weekend-survival" / "mmc-pack.json").exists()
         assert c.post("/api/open", {"launcher": "prism"})[1]["ok"]
         assert c.post("/api/quit")[0] == 200 and ui.done.is_set()
