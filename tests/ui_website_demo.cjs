@@ -492,7 +492,7 @@ async function open(browser, scenario, problems, label, viewport = { width: 1440
       await f.locator('#uninstall').getByLabel('Keep the backup lock key').check();
       await until(async () => !/Without the backup lock key/.test(await text(f, '#uninstall')), 'ticking it updates the plan');
       const anyway = f.locator('#uninstall label', { hasText: 'Stop them anyway' }).locator('input');
-      if (await anyway.count()) await anyway.check();
+      if (await anyway.isVisible()) await anyway.check();  // (shown only when players are on: the row stays in the dialog, #477)
       await f.locator('#uninstall-password').fill('anything');
       await f.locator('#uninstall').getByRole('button', { name: 'Uninstall', exact: true }).click();
       await until(async () => /Craft Conductor has been removed from this computer/.test(await text(f, '#uninstall')), 'the made-up report');

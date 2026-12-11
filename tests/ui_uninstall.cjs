@@ -25,6 +25,13 @@ const assert = require('node:assert/strict');
   for (let i = 0; i < await boxes.count(); i++) assert.equal(await boxes.nth(i).isChecked(), false);
   assert.match(await dialog.innerText(), /Servers and worlds/);
 
+  // A refresh of the plan changes it in place: the Uninstall button and the password field stay the same
+  // nodes (a click on a replaced button was lost, #477).
+  const startButton = dialog.getByRole('button', { name: 'Uninstall', exact: true });
+  const passwordField = dialog.getByLabel('Type your PIN again');
+  await startButton.evaluate((b) => { b.dataset.same = '1'; });
+  await passwordField.evaluate((b) => { b.dataset.same = '1'; });
+  await passwordField.fill('9');
   // Deleting the servers asks again, naming how many.
   const servers = dialog.getByRole('checkbox', { name: 'Delete my servers and worlds' });
   await servers.click();
@@ -40,6 +47,8 @@ const assert = require('node:assert/strict');
   await page.waitForFunction(() => /Servers and worlds[\s\S]*deleted: 2 servers/.test(document.querySelector('#uninstall .uninstall-plan').textContent));
   assert.equal(await servers.isChecked(), true);
 
+  assert.equal(await startButton.evaluate((b) => b.dataset.same), '1', 'the Uninstall button was replaced by the refresh');
+  assert.equal(await passwordField.evaluate((b) => b.dataset.same + b.value), '19', 'the password field was replaced by the refresh');
   // The password again, then Uninstall: progress, then the report.
   await dialog.getByLabel('Type your PIN again').fill('1111');
   await dialog.getByRole('button', { name: 'Uninstall', exact: true }).click();
@@ -53,6 +62,10 @@ const assert = require('node:assert/strict');
   assert.match(text, /Settings and state/);
   assert.match(text, /Stopping the servers/);
   assert.match(text, /Left for you to do/);
+  // What was left for the person on purpose isn't marked as a failure (#477).
+  assert.ok(await report.locator('.uninstall-steps li.left').count() > 0, 'no step was left for the person');
+  assert.equal(await report.locator('.uninstall-steps li.left').first().innerText().then((s) => /^\u2717/.test(s)), false);
+  assert.ok(!/\u2717/.test(await report.locator('.uninstall-steps').innerText()), 'a red cross is shown');
 
   // Craft Conductor closes; the report stays.
   const url = page.url();
