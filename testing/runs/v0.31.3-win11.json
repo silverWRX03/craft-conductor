@@ -100,6 +100,70 @@
     1191,
     1192
   ],
-  "results": {},
+  "results": {
+    "1175": {
+      "status": "pass",
+      "tested_at": "2026-12-12T14:58:23+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe (sha256 8986a1a5..., matches SHA256SUMS.txt), isolated home, panel port 29985. Vanilla 26.4 server Test 1175: set cloud = \"yes\" under [backups] in its craft-conductor.toml. The server card on the list says: its craft-conductor.toml has a problem: [backups] cloud must be true or false (got 'yes'). Its earlier settings are used until the file is put right. No crash, the rest of the list works.",
+      "evidence": ""
+    },
+    "1174": {
+      "status": "pass",
+      "tested_at": "2026-12-12T14:58:38+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe, server folder Test 1175 with [web] password = \"<typed>\" in its craft-conductor.toml. craft-conductor web-password run in that folder: exit 0, says the web UI password is set in craft-conductor.toml under [web] password (kept there as its hash); to change it, type the new one there. No error/traceback. (The typed password was replaced by its pbkdf2 hash in the file; reset to empty afterwards.)",
+      "evidence": ""
+    },
+    "1172": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:01:40+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, Craft Conductor settings -> Look: Classic (light). Test 1175 with running hours (Mon 6p-11p, Fri 10a-12a), daily restart 4:00, backups every 6 hours. Schedule page: every day Mon-Sun has its timeline line and hour marks (12a/3a/.../12a gridlines), black Restart pins at 4a, green Backup pins at 12a/6a/12p/6p on every day, and the key shows Server on, Restart, Backup (green). Screenshot results/v0.31.3/shots/1172-classic-schedule.png (private).",
+      "evidence": ""
+    },
+    "1173": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:01:40+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, keyboard only. Test 1175 with 2 backups. Server stopped: Tab to the first backup's Check again, focus still there after 3/6/10/15 s; Restore... focused, still there after 11 s. Server RUNNING (the #474 case): Tab from the label box to Check again, focus still on it at 2,4,...,12 s; Tab on to What was backed up?, still there at 12 s. Focus never lost.",
+      "evidence": ""
+    },
+    "1182": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:04:47+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, Test 1175 stopped, Settings open in two tabs. The step's fields (message of the day, max players) are no longer on the Settings page, so used two Minecraft settings under Advanced server settings: View distance 10->9 in tab 1, Kick idle players 0->5 in tab 2, Save settings in both at the same moment: both said saved; after reload both changes kept (server.properties view-distance=9, player-idle-timeout=5). Fix #440 works. Separate finding filed as #490: Craft Conductor's own fields above (Memory in one tab, Check every in the other) are always sent whole by the page, so the later save puts back the other tab's old Memory (lost update; not the server-side write #440 fixed).",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490"
+    },
+    "1149": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:13:54+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. New server -> Browse modpacks -> Cobblemon Official Modpack [Fabric] 1.8.4 (MC 1.21.1) -> Use this modpack; Manage Mods: Remove Balm. Back on the setup page: 'Checking that the mods start together...' then after ~40 s 'These mods wouldn't start together. Fix them in Manage Mods (it glows), then create the server.' with Create my server disabled. Manage Mods marks Crafting Tweaks ('needs balm (any version), which is missing') and NetherPortalFix ('needs balm-fabric ..., which is missing'); Balm shows as manually removed with Restore. (#470's crash can't happen: Create is blocked until fixed.)",
+      "evidence": ""
+    },
+    "1167": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:18:57+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. New server -> Cobblemon Official Modpack [Fabric] 1.8.4 (Modrinth, MC 1.21.1) -> Use this modpack -> Manage Mods: Remove Krypton (the first pack mod with a Remove button; the rows above it are client-only, already left off). Setup check found no problem; Create my server (Test 1167): downloaded the pack, mods, server, test start, 'your server is ready (Minecraft 1.21.1)'. 33 mods installed, no Krypton jar in mods/, no 're.Match' or other error in the log.",
+      "evidence": ""
+    },
+    "1181": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:19:11+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. During a backup: Delete server... (Delete everything, name typed) pressed right after Back up now on Test 1181's Backups page -> refused: 'stop the server (and wait for anything it's doing to finish) first', nothing deleted. During Check now (Test 1167, Cobblemon pack; a vanilla check finishes before a click can land): delete refused with the same message while the 'update check' job ran. While it stops: vanilla stop took ~3 s, the dialog showed 'Stop the server first.' and nothing was deleted. Once quiet: Delete server... -> Delete everything worked (folder gone, log 'deleted server test-1181 and all of its files').",
+      "evidence": ""
+    },
+    "1176": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:30:05+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1176 made from Servidor Jornadas Cobblemon 1.8.30 (Modrinth, MC 1.21.1, 25 mods), running. Updates -> Modpack -> Look for a new version -> 1.8.31 (checked beforehand: same mod list, only the pack's own files change) -> See what changes: only 'Its config files are updated too...' -> Update the pack. Done in 35 s, server never stopped or restarted (no new Done line); console: 'Automatic saving is now disabled', 'Saved the game' at 09:29:31 (backup before-pack made then), 'Automatic saving is now enabled' at 09:29:46; job: 'Updated the pack to ... 1.8.31: its files (used from the server's next start)'. Players part: a test player (offline-mode bot) can't stay on this pack (server kicks clients without its Picasso mod), so 'players stay on' is shown only by the server staying up. Minor: right after, the log says craft-conductor.toml 'was changed by hand' although the pack update changed it.",
+      "evidence": ""
+    }
+  },
   "notes": ""
 }
