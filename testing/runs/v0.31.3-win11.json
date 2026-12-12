@@ -163,6 +163,48 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate. Test 1176 made from Servidor Jornadas Cobblemon 1.8.30 (Modrinth, MC 1.21.1, 25 mods), running. Updates -> Modpack -> Look for a new version -> 1.8.31 (checked beforehand: same mod list, only the pack's own files change) -> See what changes: only 'Its config files are updated too...' -> Update the pack. Done in 35 s, server never stopped or restarted (no new Done line); console: 'Automatic saving is now disabled', 'Saved the game' at 09:29:31 (backup before-pack made then), 'Automatic saving is now enabled' at 09:29:46; job: 'Updated the pack to ... 1.8.31: its files (used from the server's next start)'. Players part: a test player (offline-mode bot) can't stay on this pack (server kicks clients without its Picasso mod), so 'players stay on' is shown only by the server staying up. Minor: right after, the log says craft-conductor.toml 'was changed by hand' although the pack update changed it.",
       "evidence": ""
+    },
+    "1184": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:32:24+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1184 (vanilla 26.1, offline mode for a test player) running with test player Friend1184 online (mineflayer bot logging chat). Part 1: 4 times, /say of 3 sentences (173 chars; one try at 309 chars was refused by Minecraft's own 256-char limit, arriving whole) sent through the console API at the same moment as Back up now: the player got every message whole ('[Server] Run n: ... END-n'), every backup created and checked. Part 2: Java paused (so the backup waits at saving the world), Back up now, Java ended (TerminateProcess, like Task Manager End task) after 5 s: the backup job finished 2.7 s later ('created 20261212-093212-manual.tar.gz (checked)'), not after a minute. Minor wording: the log then says 'the server didn't say it had saved the world within 60 seconds; copying its files anyway' though it gave up as soon as Java ended.",
+      "evidence": ""
+    },
+    "1163": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:35:50+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. Test 1163 (Fabric 26.1, players' ping on: craft_conductor_ping helper added) with test player Pinger1163 online. Dashboard -> Connected Players shows '● 0 ms good' (word beside the number; title/sr 'good connection'). Contrast of the ping colour/word on its card, measured from computed colours with the cell switched to good/fair/poor: Modern light 10.02 / 9.31 / 9.35:1; Modern dark 9.95 / 10.38 / 10.26:1; High Contrast (prefers-contrast: more) light 10.02/9.31/9.35, dark 11.36/11.86/11.72 - all >= 7:1 (the #472 numbers were 5.0-6.4). Classic (style guide's 7:1 rule is for Modern): light 7.13/7.09/6.47, dark 8.22/9.77/6.77 - poor is AA but just under 7:1 in Classic.",
+      "evidence": ""
+    },
+    "1183": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:57:36+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1163 (Fabric 26.1): Settings -> Add Chunky -> Install now (restart), then pre-generate 3000 blocks (Chunky prints a progress line every second), plus 4 test players joining/leaving all the time (124 joins). Console page open for 10 min in headless Edge on desktop size and in a phone context (390x844, touch, mobile). Every 30 s compared each view's last line with the server's: both views always on the newest line or the one before it (about a second behind, the page's own refresh), never stalled; no page errors. Craft Conductor's log (panel output; per-server .craft-conductor/logs) has no 'deque mutated during iteration'. (Only noise: tracebacks for ConnectionAbortedError when the test browser closed connections.)",
+      "evidence": ""
+    },
+    "1187": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:58:36+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe (release download, Windows). Throwaway home, panel port 29986 on this PC, HTTPS set up through /api/hub/remote/tls with a self-signed P-256 certificate (the same save as Remote access & phones' secure address), Craft Conductor restarted: 'web UI at https://localhost:29986/'. Git Bash OpenSSL 3.5.8: openssl s_client -connect 127.0.0.1:29986 -groups X25519MLKEM768 -> 'Negotiated TLS1.3 group: X25519MLKEM768', TLSv1.3, TLS_AES_256_GCM_SHA384. Without -groups it also negotiates X25519MLKEM768. (Used 127.0.0.1 instead of the LAN address so the test panel isn't opened to the network; the TLS stack is the same.)",
+      "evidence": ""
+    },
+    "1186": {
+      "status": "fail",
+      "tested_at": "2026-12-12T16:01:03+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+    },
+    "1180": {
+      "status": "fail",
+      "tested_at": "2026-12-12T16:05:36+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
     }
   },
   "notes": ""
