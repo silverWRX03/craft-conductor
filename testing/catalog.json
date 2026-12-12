@@ -10324,5 +10324,47 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1188,
+    "section": "0.31.3 open-issue fixes",
+    "step": "Linux, Craft Conductor installed as a service with a server running: run systemctl stop craft-conductor; it stops within a few seconds, the server's world saved. Start it again and run craft-conductor stop: same, no force-kill needed. (#469)",
+    "type": "Extra",
+    "tags": [
+      "linux"
+    ],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1189,
+    "section": "0.31.3 open-issue fixes",
+    "step": "Join page (friend's PC): join one server and set it up, then join a second. The second's first setup shows only its own setup in the Progress box; after a reload the box still lists only the current setup. (#475)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1190,
+    "section": "0.31.3 open-issue fixes",
+    "step": "Join page (friend's PC): set up server A in the Minecraft Launcher only, then set up server B. Under Servers you've joined, press Update on A: the page is headed with A's name and only the Minecraft Launcher is ticked. (#476)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1191,
+    "section": "0.31.3 open-issue fixes",
+    "step": "Uninstall Craft Conductor… dialog: the things left for you to do show a plain info mark, not a red cross. Type the password, then click Uninstall once: the uninstall starts on that first click. (#477)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1192,
+    "section": "0.31.3 open-issue fixes",
+    "step": "New server → Quick start: set up Smooth survival, then New lands to explore. Each sets up and starts on the newest Minecraft all its mods support (the version it shows), with no error that a mod has no Fabric build. (#465)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
