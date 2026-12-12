@@ -4,7 +4,7 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
-## 0.31.3 (not released yet)
+## 0.31.3 (2026-12-11)
 
 **Fixed**
 - On Linux, asking Craft Conductor to stop (`SIGTERM`, `systemctl stop`, or `craft-conductor stop`) could leave it hung and ignoring stop requests until force-killed (#469).
