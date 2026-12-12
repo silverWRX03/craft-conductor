@@ -205,6 +205,34 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+    },
+    "1192": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:08:31+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, newest Minecraft is 26.4. Quick start Smooth survival (Test 1192a): no 'Create anyway' question, no 'no Fabric build' error; set up on Minecraft 26.3 with Fabric API 0.169.0+26.3, FerriteCore 9.0.0, Krypton 0.3.2, Lithium mc26.3-0.26.6; started and stopped fine. Then New lands to explore (Test 1192b): 26.3 with Fabric API, FerriteCore, Lithium, Lithostitched 2.0.8, Terralith 2.6.5; started and stopped fine. (#465 on 0.31.2 failed on 26.4.) Note: the Quick start page doesn't show which Minecraft version it will use; the version shows on the server once made (Minecraft 26.3).",
+      "evidence": ""
+    },
+    "1086": {
+      "status": "fail",
+      "tested_at": "2026-12-12T16:38:09+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7, MC 1.21.1, NeoForge, 467 pack mods): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~13 s (pass). Create my server (Test 1086): pack, mods, NeoForge installed and the test start worked, ready in ~7 min (pass). Remove Architectury API in Manage Mods: check ran ~30 s (CPU quiet), then nothing flagged and Create enabled again, although 20 pack mods require architectury in neoforge.mods.toml (Chisel, FTB Library/Quests/Teams/Chunks...) -> FAIL, filed #493. (Modrinth packs do flag it: 1149 passed.)",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/493"
+    },
+    "1189": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:38:55+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Friend side simulated on this PC: isolated APPDATA/LOCALAPPDATA/home (Minecraft Launcher profile file + Prism folder present), craft-conductor join started hidden, join page in headless Edge. Pasted Test 1175's invite -> Add to my launchers (MC Launcher + Prism) -> Progress lists Test 1175's setup, Finished. Then opened Test 1184's invite (craft-conductor join <link>, handed over to the running page): page headed Test 1184, Progress empty before Add; after Add it lists only 'Setting up Minecraft 26.1 for Test 1184' ... Finished, nothing of Test 1175. After a reload the box still lists only Test 1184's setup.",
+      "evidence": ""
+    },
+    "1190": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:40:20+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Fresh isolated friend side (MC Launcher profile + Prism folder), join page in headless Edge. Test 1175 (A) set up with only Minecraft Launcher ticked -> Finished. Test 1184 (B) opened by its invite (handed over to the page), Minecraft Launcher + Prism -> Finished. ← Servers you've joined lists Test 1184 and Test 1175 (both up to date); Update on Test 1175: page headed 'Test 1175' and only Minecraft Launcher ticked (not B's Prism choice).",
+      "evidence": ""
     }
   },
   "notes": ""
