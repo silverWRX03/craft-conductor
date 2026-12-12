@@ -233,6 +233,34 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate. Fresh isolated friend side (MC Launcher profile + Prism folder), join page in headless Edge. Test 1175 (A) set up with only Minecraft Launcher ticked -> Finished. Test 1184 (B) opened by its invite (handed over to the page), Minecraft Launcher + Prism -> Finished. ← Servers you've joined lists Test 1184 and Test 1175 (both up to date); Update on Test 1175: page headed 'Test 1175' and only Minecraft Launcher ticked (not B's Prism choice).",
       "evidence": ""
+    },
+    "1168": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:53:09+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge with a virtual platform authenticator (CDP WebAuthn, user verification on) standing in for fingerprint/face. Panel with 8 servers. Signed in with the password, Craft Conductor settings -> Sign-in & security -> Add fingerprint or face sign-in on this device: 1 passkey made. Opened Test 1175's Dashboard, Sign out: sign-in page shown at #s/test-1175/dashboard with 'Sign in with fingerprint or face'; pressed it: signed in at once, no reload, no 'login required' or other error, page 'Dashboard · Test 1175 · Craft Conductor', no page errors.",
+      "evidence": ""
+    },
+    "1185": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:00:08+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, panel with 8 servers (6.4 GB). Craft Conductor settings -> Folders -> Servers Change... -> a new empty folder on another drive (D:) -> Use this folder. First it said 'Stop these first: Test 1175 is running; Test 1184 is running'; stopped them, again: 'Move what's there now? Servers: 8 folders (6.4 GB), from ... to ...' -> Move, page left open. 'Saved.' after 217 s; the Servers row showed the new folder at once (no reload). Server list: all 8. Test 1175 and Test 1184 started from the new place; a new server (Test 1185 new) was made in the new folder. No restart of Craft Conductor.",
+      "evidence": ""
+    },
+    "1178": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:04:50+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Servers folder on another drive (D:, moved in 1185). Network access on; invited Helper1178 with the Manager preset on Test 1176 (Fabric 1.21.1 pack); accepted the invite in a separate browser over the LAN address. Broke the pack: first a corrupt jar (start failed, console shows 'Error analyzing [[server folder]\\mods\\...jar]', no problem box since it isn't recognised), then Architectury set aside: start failed with the problem box 'Cobblemon: Mega Showdown stopped the server'. As Helper1178: problem box (with What Minecraft said opened), last job and console show no folders (no drive paths, no user folder, no server_dir in the status) and no addresses; paths in the console appear as [server folder]. Side finding, filed separately: the explanation blames the mod that needs Architectury instead of naming the missing one.",
+      "evidence": ""
+    },
+    "1177": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:05:47+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Exports folder set to a Documents folder; added a folder of my own there (My notes\\notes.txt) and exported Test 1185 new (Documents\\test-1185-new\\<export>.zip). Craft Conductor settings -> Folders -> Exports Change... -> a new empty folder on D: -> Use this folder: 'Move what's there now? Exports: 1 folder (128.6 MB)' -> Move -> Saved. after 4 s. New place has test-1185-new\\<export>.zip; Documents still has My notes\\notes.txt. (Craft Conductor's README.txt stays in the old folder.)",
+      "evidence": ""
     }
   },
   "notes": ""
