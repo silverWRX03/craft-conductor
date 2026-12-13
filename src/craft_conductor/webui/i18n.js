@@ -191,6 +191,11 @@ function tFilled(text) {
     }
     if (out !== null) break;
   }
+  const nl = text.indexOf("\n");
+  if (out === null && nl > 0) {  // (a message with lines after it, like a crash's log lines: its first line, #497)
+    const first = text.slice(0, nl), done = t(first);
+    if (done !== first) out = done + text.slice(nl);
+  }
   if (I18N_FILLED.size > 5000) I18N_FILLED.clear();
   I18N_FILLED.set(text, out);
   return out;
