@@ -336,7 +336,7 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
             server_dir.mkdir(parents=True, exist_ok=True)
             listed = {(s.source, s.id) for s in cfg.mods}
             excluded = set(exclude)
-            added, friends, removed = [], [], 0
+            added, friends, removed, left_files = [], [], 0, {}
             held, players, left_out, files = {}, {}, [], {}  # (what's remembered for updating the pack: packupdate.py)
             for m in info["mods"]:
                 if not m["included_on_server"]:
@@ -350,6 +350,7 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
                 elif m["path"] in excluded:
                     removed += 1
                     left_out.append(f"curseforge:{m['project_id']}")
+                    left_files[f"curseforge:{m['project_id']}"] = str(m["version_id"])
                 elif ("curseforge", m["project_id"]) not in listed:
                     # A mod whose file in the pack is a beta or an alpha (many only have those for
                     # older Minecraft) accepts them, or setup finds "no build" for it.
@@ -377,4 +378,4 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
     log.info("applied %s: Minecraft %s, %s, %d mods from CurseForge, %d for players, %d config files",
              info["name"], minecraft, loader, len(added), len(friends), copied)
     return {"name": info["name"], "minecraft": minecraft, "loader": loader, "mods": len(added), "files": 0,
-            "overrides": copied, "client_only": len(friends), "removed": removed, "friends": friends}
+            "overrides": copied, "client_only": len(friends), "removed": removed, "friends": friends, "left_out": left_files}

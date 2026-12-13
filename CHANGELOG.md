@@ -7,6 +7,7 @@ its fix will say which version it's in.
 ## 0.31.3 (2026-12-11)
 
 **Fixed**
+- On the setup page, removing one of a CurseForge modpack's mods that other pack mods need (Architectury API from All the Mods 10, say) wasn't flagged before **Create my server**; those mods are flagged now (#493).
 - On Linux, asking Craft Conductor to stop (`SIGTERM`, `systemctl stop`, or `craft-conductor stop`) could leave it hung and ignoring stop requests until force-killed (#469).
 - Joining a second server, its first setup showed the other server's setup in the **Progress** box above its own, and after a reload the box listed every setup since Craft Conductor opened. It now shows only the current setup (#475).
 - Pressing **Update** on a server under **Servers you've joined**, right after setting up another, headed the page with the other server's name until a reload. And **Update** ticked the Minecraft Launcher and Prism even for a server set up in the Minecraft Launcher only: it now starts with the launchers the server was set up in (#476).

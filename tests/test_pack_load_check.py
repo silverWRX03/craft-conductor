@@ -145,6 +145,22 @@ def test_a_pack_with_mods_taken_out_is_checked_at_setup(hub_env, http, modrinth)
     assert [p["mod"] for p in result["problems"]] == ["Pack Mod"]
 
 
+def test_a_removed_pack_mod_is_missed_even_when_a_file_cant_be_read(hub_env, http, modrinth):
+    """#493: in a pack with a mod whose file couldn't be read (a CurseForge pack's mods to download by
+    hand: All the Mods 10), removing a library other pack mods need wasn't flagged: a missing mod might
+    have been in the unread file. The removed mod's own file says it isn't."""
+    hub, c = hub_env
+    login(c)
+    needer = build(http, modrinth, "NEEDERAA", "NEEDV001", "Needer", fabric("needer", "1.0", {"library": "*"}, "Needer"))
+    cut = build(http, modrinth, "LIBRARYA", "LIBV0001", "Library", fabric("library", "1.0", {}, "Library"))
+    unread = build(http, modrinth, "UNREADAA", "UNREADV1", "Unread", FINE)
+    a_pack(http, modrinth, needer, cut, unread)
+    del http.files[unread["downloads"][0]]   # (its file can't be had to look into)
+    result = finished(c, c.post("/api/hub/mods/filecheck", {**BODY, "modpack_exclude": [cut["path"]]})[1])
+    assert "Unread" in result["unreadable"]
+    assert [(p["mod"], p["needs"]) for p in result["problems"]] == [("Needer", "library")]   # (not Pack Mod's "missingthing")
+
+
 # ------------------------------------------------------------------ a pack mod gone from Modrinth (#411)
 def gone_line(http, pid: str, vid: str, name: str, content: bytes | None) -> dict:
     """A pack's line for a mod whose Modrinth project was deleted; its file is still there when content is given."""
