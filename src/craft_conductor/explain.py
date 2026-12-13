@@ -36,6 +36,8 @@ CAUSES = [
 # A mod that another mod needs is missing.
 MISSING = [
     re.compile(r"requires [^\n]*?of (?:mod )?'([^']+)' \(([\w.-]+)\)[^\n]*?(?:missing|isn't installed|is not installed)", re.I),
+    # Fabric Loader 0.19 names only the id: "requires version 13.0.8 or later of architectury, which is missing!" (#494)
+    re.compile(r"requires [^\n]*?\bof ([\w.-]+), which is missing", re.I),
     re.compile(r"Mod ID: '([\w.-]+)', Requested by: '[\w.-]+', Expected range: '[^']*', Actual version: '\[MISSING\]'"),
 ]
 SKIP = {"minecraft", "java", "fabricloader", "fabric", "forge", "neoforge", "quilt_loader"}
@@ -63,8 +65,7 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
         if m:
             return {**base, "cause": cause, "title": title, "words": words, "evidence": _line(text, m.start()), "actions": [action]}
     for pattern in MISSING:
-        m = pattern.search(text)
-        if m:
+        for m in pattern.finditer(text):
             name, mod_id = (m.group(1), m.group(2)) if pattern.groups == 2 else (m.group(1), m.group(1))
             if mod_id.lower() in SKIP:
                 continue

@@ -31,6 +31,12 @@ def test_a_missing_mod_is_offered():
     assert e["cause"] == "missing" and e["actions"] == [{"kind": "add-mod", "id": "architectury", "name": "Architectury", "label": "Add Architectury"}]
     neo = ["\tMod ID: 'flywheel', Requested by: 'create', Expected range: '[1.0,)', Actual version: '[MISSING]'"]
     assert explain.explain(neo)["actions"][0]["id"] == "flywheel"
+    # Fabric Loader 0.19 names only the missing mod's id, and may list Minecraft itself first (#494)
+    fabric19 = ["Incompatible mods found!",
+                " - Mod 'Cobblemon: Mega Showdown' (mega_showdown) 1.2.1+1.8.1+1.21.1-release requires version 1.21.2 or later of minecraft, which is missing!",
+                " - Mod 'Cobblemon: Mega Showdown' (mega_showdown) 1.2.1+1.8.1+1.21.1-release requires version 13.0.8 or later of architectury, which is missing!"]
+    e = explain.explain(fabric19, None, [SimpleNamespace(name="Cobblemon: Mega Showdown", filename="mega_showdown.jar")])
+    assert e["cause"] == "missing" and e["actions"] == [{"kind": "add-mod", "id": "architectury", "name": "architectury", "label": "Add architectury"}]
 
 
 def test_the_mod_to_blame_gets_a_button():
