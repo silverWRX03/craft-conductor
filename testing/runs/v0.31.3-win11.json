@@ -39,7 +39,8 @@
     1189,
     1190,
     1191,
-    1192
+    1192,
+    1193
   ],
   "changes": [
     "files",
@@ -98,7 +99,8 @@
     1189,
     1190,
     1191,
-    1192
+    1192,
+    1193
   ],
   "results": {
     "1175": {
@@ -131,10 +133,17 @@
     },
     "1182": {
       "status": "pass",
-      "tested_at": "2026-12-12T15:04:47+00:00",
+      "tested_at": "2026-12-13T05:21:11+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate, headless Edge, Test 1175 stopped, Settings open in two tabs. The step's fields (message of the day, max players) are no longer on the Settings page, so used two Minecraft settings under Advanced server settings: View distance 10->9 in tab 1, Kick idle players 0->5 in tab 2, Save settings in both at the same moment: both said saved; after reload both changes kept (server.properties view-distance=9, player-idle-timeout=5). Fix #440 works. Separate finding filed as #490: Craft Conductor's own fields above (Memory in one tab, Check every in the other) are always sent whole by the page, so the later save puts back the other tab's old Memory (lost update; not the server-side write #440 fixed).",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490"
+      "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Test 1175 stopped, Settings open in two tabs. Retest for #490: Memory 2G->5G and View distance 9->8 in tab 1, Check every 7h->8h and Kick idle players 5->6 in tab 2, Save settings in both at the same moment: both said saved; after reload all four kept (server.properties view-distance=8, player-idle-timeout=6). Memory put back to 2G after.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-12T15:04:47+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate, headless Edge, Test 1175 stopped, Settings open in two tabs. The step's fields (message of the day, max players) are no longer on the Settings page, so used two Minecraft settings under Advanced server settings: View distance 10->9 in tab 1, Kick idle players 0->5 in tab 2, Save settings in both at the same moment: both said saved; after reload both changes kept (server.properties view-distance=9, player-idle-timeout=5). Fix #440 works. Separate finding filed as #490: Craft Conductor's own fields above (Memory in one tab, Check every in the other) are always sent whole by the page, so the later save puts back the other tab's old Memory (lost update; not the server-side write #440 fixed).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490"
+      }
     },
     "1149": {
       "status": "pass",
@@ -194,17 +203,31 @@
     },
     "1186": {
       "status": "fail",
-      "tested_at": "2026-12-12T16:01:03+00:00",
+      "tested_at": "2026-12-13T05:29:33+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+      "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Deutsch. Manage Mods, Friends (Gleiches WLAN..., Läuft ab, Geteilt auf Port 8766, Minecraft 26.1 mit fabric...), Craft Conductor settings and Fernzugriff & Handys now all German; sidebar Abmelden/Beenden no longer break mid-word. One English word left: Help, Mods und Updates: '...; the Updates-Tab sagt, worauf es wartet' (the 'the ' fragment isn't translated). Connect with SSH stays English as in the app. Added to #497. Language set back to English.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-12T16:01:03+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+      }
     },
     "1180": {
       "status": "fail",
-      "tested_at": "2026-12-12T16:05:36+00:00",
+      "tested_at": "2026-12-13T05:27:34+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+      "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Español then 中文 (network access on for the invite). Now translated in both: People window, Invite someone (roles Espectador/Moderador/Operador/Gestor/Personalizado, 观察者/协管员/管理员/经理/自定义, permission lines), the invite link window, Edit, Remove and its question, the unsaved-Settings prompt (Guardar ajustes / Descartar cambios / Quedarme aquí; Stay here keeps the change), the memory warning on Start (30 GB vs 16.2 GB free). Still English: the bell's server event messages (Minecraft 26.4 is out; waiting on..., Modpack loaded, Starting point, Server crashed..., pack mod removed text) and 'they' inside a translated message. Filed #497. Test people removed; Test 1175 memory back to 2G after.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-12T16:05:36+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+      }
     },
     "1192": {
       "status": "pass",
@@ -215,10 +238,17 @@
     },
     "1086": {
       "status": "fail",
-      "tested_at": "2026-12-12T16:38:09+00:00",
+      "tested_at": "2026-12-13T05:34:46+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate, headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7, MC 1.21.1, NeoForge, 467 pack mods): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~13 s (pass). Create my server (Test 1086): pack, mods, NeoForge installed and the test start worked, ready in ~7 min (pass). Remove Architectury API in Manage Mods: check ran ~30 s (CPU quiet), then nothing flagged and Create enabled again, although 20 pack mods require architectury in neoforge.mods.toml (Chisel, FTB Library/Quests/Teams/Chunks...) -> FAIL, filed #493. (Modrinth packs do flag it: 1149 passed.)",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/493"
+      "notes": "0.31.3 candidate 2 (bbfde08), headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~8 s (pass). Removed Architectury API in Manage Mods: check ran ~196 s, then nothing flagged and Create enabled again (card: 1 manually removed) -> still FAIL after the #493 fix. Filed #498. (Create my server part passed on candidate 1.)",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/498",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-12T16:38:09+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate, headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7, MC 1.21.1, NeoForge, 467 pack mods): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~13 s (pass). Create my server (Test 1086): pack, mods, NeoForge installed and the test start worked, ready in ~7 min (pass). Remove Architectury API in Manage Mods: check ran ~30 s (CPU quiet), then nothing flagged and Create enabled again, although 20 pack mods require architectury in neoforge.mods.toml (Chisel, FTB Library/Quests/Teams/Chunks...) -> FAIL, filed #493. (Modrinth packs do flag it: 1149 passed.)",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/493"
+      }
     },
     "1189": {
       "status": "pass",
@@ -261,6 +291,13 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate. Exports folder set to a Documents folder; added a folder of my own there (My notes\\notes.txt) and exported Test 1185 new (Documents\\test-1185-new\\<export>.zip). Craft Conductor settings -> Folders -> Exports Change... -> a new empty folder on D: -> Use this folder: 'Move what's there now? Exports: 1 folder (128.6 MB)' -> Move -> Saved. after 4 s. New place has test-1185-new\\<export>.zip; Documents still has My notes\\notes.txt. (Craft Conductor's README.txt stays in the old folder.)",
       "evidence": ""
+    },
+    "1193": {
+      "status": "pass",
+      "tested_at": "2026-12-13T05:35:56+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 2 (bbfde08). Test 1176 (Fabric 1.21.1, Fabric Loader 0.19.5 pack, servers on D:): architectury-13.0.11-fabric.jar set aside, Start: the server didn't start, problem box 'A mod needs architectury, which isn't installed' with 'Add architectury (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.', evidence the loader's 'requires version 13.0.8 or later of architectury, which is missing!' line, buttons Add architectury and Dismiss. Jar put back after.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/494"
     }
   },
   "notes": ""

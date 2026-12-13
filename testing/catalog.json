@@ -10280,7 +10280,7 @@
   {
     "id": 1182,
     "section": "0.31.3 fixes from the code audit",
-    "step": "Open the same stopped server's Settings in two browser tabs. Change the message of the day in one and the max players in the other, then press Save in both within a second or two. Reload: both changes are there. (#440)",
+    "step": "Open the same stopped server's Settings in two browser tabs. In one change Memory and, under Advanced server settings, View distance; in the other change Check every and Kick idle players. Press Save settings in both within a second or two. Reload: all four changes are there. (#440, #490)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -10363,6 +10363,14 @@
     "id": 1192,
     "section": "0.31.3 open-issue fixes",
     "step": "New server → Quick start: set up Smooth survival, then New lands to explore. Each sets up and starts on the newest Minecraft all its mods support (the version it shows), with no error that a mod has no Fabric build. (#465)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1193,
+    "section": "0.31.3 candidate fixes",
+    "step": "A Fabric server on Fabric Loader 0.19 or newer with a mod that needs another one: set the needed mod's jar aside (e.g. Architectury) and press Start. The problem box says the needed mod isn't installed (names it, not the mod that needs it) and offers Add <that mod>. Put the jar back after. (#494)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
