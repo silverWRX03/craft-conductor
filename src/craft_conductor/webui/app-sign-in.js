@@ -216,7 +216,7 @@ function passkeyCard() {
     fill(box, card(["Fingerprint or face sign-in", infoTip("Works at the address it was added at (use your secure Tailscale address on phones). Changing your password removes passkeys.")],
       h("p", { class: "muted small" }, "Sign in with fingerprint, face, or screen lock instead of your password."),
       r.passkeys.length ? h("ul", { class: "list" }, r.passkeys.map((k) => h("li", {},
-        h("span", { class: "grow" }, k.name, h("span", { class: "muted small" }, ` · ${k.rp_id} · ${k.last_used ? `last used ${fmtTime(k.last_used)}` : `added ${fmtTime(k.created)}`}`)),
+        h("span", { class: "grow" }, k.name, h("span", { class: "muted small" }, ` · ${k.rp_id} · ${k.last_used ? t("last used {time}").replace("{time}", () => fmtTime(k.last_used)) : t("added {time}").replace("{time}", () => fmtTime(k.created))}`)),
         h("button", { class: "btn small ghost", onclick: async () => {
           const res = await act(() => api("/api/hub/passkeys/remove", { method: "POST", body: { id: k.id } }), "Removed");
           if (res) render({ ...r, passkeys: res.passkeys });

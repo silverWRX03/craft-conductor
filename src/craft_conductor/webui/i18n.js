@@ -176,28 +176,45 @@ function tPatterns() {
     I18N_PATTERNS.get(head).push([re, names, tr]);
   }
 }
-function tFilled(text) {
+function tFilled(text, later = false) {
   if (LANG === "en" || !text || !/[A-Za-z]/.test(text)) return null;
-  if (I18N_FILLED.has(text)) return I18N_FILLED.get(text);
+  const memo = (later ? "\u0000" : "") + text;
+  if (I18N_FILLED.has(memo)) return I18N_FILLED.get(memo);
   if (!I18N_PATTERNS) tPatterns();
   let out = null;
-  for (const head of new Set([text.slice(0, I18N_HEAD), ...[...Array(I18N_HEAD).keys()].map((n) => text.slice(0, n))])) {
+  // Messages put together from parts ("Removed Balm." and a note of two sentences): the first sentences that have
+  // a translation, and the rest that has one too (#500). Otherwise a blank could take in the next sentence.
+  const sentences = text.includes("\n") ? [] : text.split(/(?<=[.!?])\s+(?=\p{Lu})/u);
+  for (let i = 1; i < sentences.length && sentences.length <= 6 && out === null; i++) {
+    const first = sentences.slice(0, i).join(" "), rest = sentences.slice(i).join(" "), done = t(first);
+    if (done === first) continue;
+    const more = t(rest);
+    if (more !== rest) out = done + " " + more;
+  }
+  const nl = text.indexOf("\n");
+  if (nl > 0) {  // (a message with lines after it, like a crash's log lines or an update's changes: line by line, #497)
+    const first = text.slice(0, nl), done = t(first);
+    if (done !== first) out = done + text.slice(nl).split("\n").map((x) => {
+      const y = x.trim(), z = y && (I18N[y] || tFilled(y, true));
+      return z ? x.replace(y, () => z) : x;
+    }).join("\n");
+  }
+  const heads = new Set([text.slice(0, I18N_HEAD), ...[...Array(I18N_HEAD).keys()].map((n) => text.slice(0, n))]);
+  if (later) heads.delete("");  // (a message's later lines, like log lines: only entries that start with words)
+  for (const head of out === null ? heads : []) {
     for (const [re, names, tr] of I18N_PATTERNS.get(head) || []) {
       const m = re.exec(text);
       if (!m) continue;
-      const values = Object.fromEntries(names.map((n, i) => [n, m[i + 1]]));
+      // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
+      // one word alone isn't: it's more likely a name (a mod called Create).
+      const values = Object.fromEntries(names.map((n, i) => [n, /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
       out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
       break;
     }
     if (out !== null) break;
   }
-  const nl = text.indexOf("\n");
-  if (out === null && nl > 0) {  // (a message with lines after it, like a crash's log lines: its first line, #497)
-    const first = text.slice(0, nl), done = t(first);
-    if (done !== first) out = done + text.slice(nl);
-  }
   if (I18N_FILLED.size > 5000) I18N_FILLED.clear();
-  I18N_FILLED.set(text, out);
+  I18N_FILLED.set(memo, out);
   return out;
 }
 

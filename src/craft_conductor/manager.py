@@ -611,8 +611,9 @@ class Manager:
         if changes.empty:
             return Result(True, "already up to date", server)
         old_mc = self.lock.minecraft
-        title = (f"Minecraft {old_mc or '(new install)'} -> {plan.minecraft}" if changes.minecraft
-                 else f"mod updates for Minecraft {plan.minecraft}")
+        new_mc = plan.minecraft  # (each blank one word: the page translates the title, #500)
+        title = ((f"Minecraft {old_mc} -> {new_mc}" if old_mc else f"Minecraft (new install) -> {new_mc}") if changes.minecraft
+                 else f"mod updates for Minecraft {new_mc}")
         will_boot = restart or (self.config.updates.verify_boot if verify is None else verify)
         if will_boot and not self.eula_accepted():
             return Result(False, "the Minecraft EULA has not been accepted; run `craft-conductor init --accept-eula`", server)
