@@ -7,6 +7,7 @@ its fix will say which version it's in.
 ## 0.31.3 (2026-12-11)
 
 **Fixed**
+- A server's **Settings** saved from two tabs (or pages) at about the same time could undo a change: saving put back the **Memory**, **Check every** and other settings above **Advanced server settings** as that page showed them when it opened. A save changes only what was changed on that page now (#490).
 - When a server didn't start because a mod another mod needs was missing, newer Fabric Loaders' message made the Dashboard blame the mod that needs it, offering only to switch it off; it says which mod is missing and offers to add it now (#494).
 - On the setup page, removing one of a CurseForge modpack's mods that other pack mods need (Architectury API from All the Mods 10, say) wasn't flagged before **Create my server**; those mods are flagged now (#493).
 - On Linux, asking Craft Conductor to stop (`SIGTERM`, `systemctl stop`, or `craft-conductor stop`) could leave it hung and ignoring stop requests until force-killed (#469).
