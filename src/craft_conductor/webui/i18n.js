@@ -154,7 +154,46 @@ function t(text) {
   const hit = I18N[text];
   if (hit) return hit;
   const trimmed = text.trim();  // (text written with spaces around it, to sit next to other text)
-  return trimmed !== text && I18N[trimmed] ? text.replace(trimmed, () => I18N[trimmed]) : text;
+  if (trimmed !== text && I18N[trimmed]) return text.replace(trimmed, () => I18N[trimmed]);
+  const filled = tFilled(trimmed);
+  return filled === null ? text : trimmed !== text ? text.replace(trimmed, () => filled) : filled;
+}
+
+// Text with its blanks filled in ("Sharing on port 8766.", a server's "Server is up (Minecraft 26.1)") is
+// translated by the entry with the blanks ("Sharing on port {port}."), the values put in the translation (#491, #492).
+let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
+const I18N_FILLED = new Map();
+const I18N_HEAD = 4;
+function tPatterns() {
+  I18N_PATTERNS = new Map();
+  for (const [en, tr] of Object.entries(I18N)) {
+    const parts = en.split(/\{(\w+)\}/);
+    if (parts.length < 3 || !/[A-Za-z]{3}/.test(parts.filter((_, i) => !(i % 2)).join(""))) continue;  // (never a blank alone)
+    const names = parts.filter((_, i) => i % 2);
+    const re = new RegExp("^" + parts.map((x, i) => i % 2 ? "(.+?)" : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$", "s");
+    const head = parts[0].slice(0, I18N_HEAD);
+    if (!I18N_PATTERNS.has(head)) I18N_PATTERNS.set(head, []);
+    I18N_PATTERNS.get(head).push([re, names, tr]);
+  }
+}
+function tFilled(text) {
+  if (LANG === "en" || !text || !/[A-Za-z]/.test(text)) return null;
+  if (I18N_FILLED.has(text)) return I18N_FILLED.get(text);
+  if (!I18N_PATTERNS) tPatterns();
+  let out = null;
+  for (const head of new Set([text.slice(0, I18N_HEAD), ...[...Array(I18N_HEAD).keys()].map((n) => text.slice(0, n))])) {
+    for (const [re, names, tr] of I18N_PATTERNS.get(head) || []) {
+      const m = re.exec(text);
+      if (!m) continue;
+      const values = Object.fromEntries(names.map((n, i) => [n, m[i + 1]]));
+      out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
+      break;
+    }
+    if (out !== null) break;
+  }
+  if (I18N_FILLED.size > 5000) I18N_FILLED.clear();
+  I18N_FILLED.set(text, out);
+  return out;
 }
 
 // Translate what's already on the page (text and the attributes people read).
@@ -181,6 +220,7 @@ async function loadLanguage(base = "") {
     if (r.ok) I18N = await r.json();
   } catch (_) { /* stays in English */ }
   Object.assign(I18N, REVIEWED_I18N[LANG] || {});
+  I18N_PATTERNS = null; I18N_FILLED.clear();
   translateTree(document.body);
 }
 

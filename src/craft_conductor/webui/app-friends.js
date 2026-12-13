@@ -412,7 +412,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
         action ? h("button", { type: "button", class: "btn small" + (m.removed ? "" : " danger"), onclick: async () => {
           const changed = await action();
           if (changed === false) return;
-          if (!m.removed && m.undoNote && m.restore) undoToast(`Removed ${m.name}. ${m.undoNote}`, async () => {
+          if (!m.removed && m.undoNote && m.restore) undoToast(`${t("Removed {name}.").replace("{name}", m.name)} ${t(m.undoNote)}`, async () => {
             await m.restore();
             if (onChange) onChange();
             render();

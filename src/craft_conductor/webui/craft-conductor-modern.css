@@ -202,8 +202,8 @@
 :root[data-style="modern"] .nav-server { padding:14px 14px 6px; font-size:12.5px; font-weight:600; letter-spacing:.03em; color:var(--muted); }
 :root[data-style="modern"] .nav-sep { border-top:1px solid var(--border); margin:8px 12px; }
 :root[data-style="modern"] #nav .nav-sep { margin-top:auto; padding-top:0; border-top:1px solid var(--border); }
-:root[data-style="modern"] .sidebar-foot { margin-inline:0; border-top:0; padding:6px 2px 0; gap:2px; }
-:root[data-style="modern"] .sidebar-foot .btn.ghost.small { border-radius:10px; padding:0 10px; font-size:13px; color:var(--muted); }
+:root[data-style="modern"] .sidebar-foot { margin-inline:0; border-top:0; padding:6px 2px 0; gap:2px; flex-wrap:wrap; }
+:root[data-style="modern"] .sidebar-foot .btn.ghost.small { border-radius:10px; padding:0 10px; font-size:13px; color:var(--muted); white-space:nowrap; flex:none; }
 :root[data-style="modern"] .sidebar-foot #version { margin-inline-start:auto; padding-inline-end:10px; font-size:12.5px; }
 :root[data-style="modern"] .info-tip { width:20px; height:20px; border-radius:9999px; background:var(--panel-2); color:var(--metric-bar);
   border:1px solid transparent; vertical-align:-3px; transition:background-color 140ms ease, color 140ms ease; }

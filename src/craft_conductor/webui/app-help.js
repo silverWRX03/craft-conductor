@@ -379,7 +379,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     h("div", { class: "modal remote" },
       h("div", { class: "row modal-head" }, h("h2", { id: "remote-title", class: "grow" }, "Remote access & phones"), h("button", { class: "btn ghost small", onclick: close }, "Close")),
       body)));
-  const step = (n, title, ...kids) => h("section", { class: "remote-step" }, h("h3", {}, `${n}. ${title}`), ...kids);
+  const step = (n, title, ...kids) => h("section", { class: "remote-step" }, h("h3", {}, `${n}. ${t(title)}`), ...kids);
   const load = async () => {
     const r = await api("/api/hub/remote").catch((e) => { fill(body, h("div", { class: "notice bad" }, e.message)); return null; });
     if (!r) return;
@@ -424,7 +424,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     // HTTPS (optional)
     const cert = h("input", { value: r.tls_cert || "", placeholder: "Certificate file (.crt / .pem)", "aria-label": "Certificate file" });
     const key = h("input", { value: r.tls_key || "", placeholder: "Key file (.key / .pem)", "aria-label": "Key file" });
-    const https = h("details", { class: "mt-s" }, h("summary", {}, `HTTPS (encryption) ${r.tls ? "· on" : "· optional"}`),
+    const https = h("details", { class: "mt-s" }, h("summary", {}, r.tls ? "HTTPS (encryption) · on" : "HTTPS (encryption) · optional"),
       h("p", { class: "small muted" }, "Tailscale already encrypts everything between your devices. To also serve the panel over HTTPS, " +
         "give Craft Conductor a certificate: with Tailscale, run `tailscale cert <this computer's name>` and enter the two files it makes."),
       h("div", { class: "grid" }, cert, key),
