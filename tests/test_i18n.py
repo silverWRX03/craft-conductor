@@ -118,6 +118,7 @@ KEEP = {"Craft Conductor"}  # names that are the same in every language
 T_CALL = re.compile(r'\bt\(\s*("(?:[^"\\]|\\.)*")\s*\)')  # t("…")
 STR = r'("(?:[^"\\]|\\.)*")'
 T_PICK = re.compile(rf'\bt\([^()"]{{1,80}}\?\s*{STR}\s*:\s*{STR}\s*\)')  # t(on ? "…" : "…")
+TF_CALL = re.compile(rf'\btf\(\s*(?:[^()"]{{1,80}}\?\s*)?{STR}(?:\s*:\s*{STR})?\s*,')  # tf("…", {{…}}), tf(on ? "…" : "…", {{…}})
 H_TEXT = re.compile(r'\bh\(\s*"[\w.-]+"\s*,\s*(?:\{[^{}]*\}|null)\s*,\s*("(?:[^"\\]|\\.)*")\s*[,)]')  # h("p", {…}, "…")
 UNTRANSLATED = Path(__file__).with_name("i18n_untranslated.json")
 
@@ -140,7 +141,7 @@ def translations(code):
 
 
 def page_texts(pattern):
-    found = {json.loads(s) for m in pattern.finditer("".join(webui_sources().values())) for s in m.groups()}
+    found = {json.loads(s) for m in pattern.finditer("".join(webui_sources().values())) for s in m.groups() if s}
     return {s for s in found if re.search("[A-Za-z]{2}", s) and s.strip() not in KEEP}
 
 
@@ -152,8 +153,26 @@ def untranslated(texts):
 def test_every_language_translates_every_message_the_pages_ask_for():
     """Text a page passes to t() is shown in English when a language hasn't got it: 55 messages
     (People, unsaved changes, invites) were English in all nine."""
-    missing = untranslated(page_texts(T_CALL) | page_texts(T_PICK))
+    missing = untranslated(page_texts(T_CALL) | page_texts(T_PICK) | page_texts(TF_CALL))
     assert missing == [], f"{len(missing)} with no translation in some language: {missing[:10]}"
+
+
+def test_tf_calls_are_seen():
+    """The check above reads tf()'s text too, both sides of a pick (#502)."""
+    found = {m.group(1) or "" for m in TF_CALL.finditer("".join(webui_sources().values()))}
+    assert '"Delete {name}?"' in found
+    picks = {m.group(2) for m in TF_CALL.finditer("".join(webui_sources().values())) if m.group(2)}
+    assert '"Remove the Windows Firewall rules for {name}?"' in picks
+
+
+def test_the_delete_window_has_no_english_built_into_it():
+    """The delete-a-server window and its firewall question were English in every language: their text was
+    put together with the server's name (`Delete ${s.name}?`), which no translation matches (#502)."""
+    js = webui_sources()["app-servers.js"]
+    flow = js[js.index("async function offerRemoveFirewallRules"):js.index("// Where to enter again each secret")]
+    for lit in re.findall(r"`((?:[^`\\]|\\.)*)`", flow):
+        words = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "", lit)
+        assert lit.startswith("/api/") or not re.search(r"[A-Za-z]{3}", words), lit
 
 
 def test_text_on_the_pages_is_translated_or_listed():

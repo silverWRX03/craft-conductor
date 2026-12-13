@@ -2401,5 +2401,22 @@
   "last used {time}": "上次使用 {time}",
   "added {time}": "添加于 {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 白名单已开启：只有你添加的玩家可以加入。请在“玩家”页面添加你的朋友（和你自己）。",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ 白名单已关闭，且此服务器可从互联网访问：任何找到它的人都能加入。"
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ 白名单已关闭，且此服务器可从互联网访问：任何找到它的人都能加入。",
+  "Delete {name}?": "删除 {name}？",
+  "Take it off the list; the world and mods stay in {folder}.": "从列表中移除；世界和模组仍保留在 {folder}。",
+  "The world, mods, backups and settings are erased. This can't be undone.": "世界、模组、备份和设置都会被删除。此操作无法撤销。",
+  "Type {name} to confirm": "输入 {name} 以确认",
+  "Type the server's name, {name}, to delete everything.": "输入服务器名称 {name} 以全部删除。",
+  "It has a rule in Windows Firewall:": "它在 Windows 防火墙中有一条规则：",
+  "It has {n} rules in Windows Firewall:": "它在 Windows 防火墙中有 {n} 条规则：",
+  "After it's deleted you'll be asked whether to remove that rule too.": "删除后会询问你是否也移除该规则。",
+  "After it's deleted you'll be asked whether to remove them too.": "删除后会询问你是否也移除这些规则。",
+  "Remove the Windows Firewall rule for {name}?": "移除 {name} 的 Windows 防火墙规则？",
+  "Remove the Windows Firewall rules for {name}?": "移除 {name} 的这些 Windows 防火墙规则？",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor 创建了这条规则，让朋友能连到端口 {port}，现在这里已没有东西使用该端口：",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor 创建了这些规则，让朋友能连到端口 {port}，现在这里已没有东西使用该端口：",
+  "Windows asks for permission once.": "Windows 会请求一次权限。",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "移除 Craft Conductor 创建的这条 Windows 防火墙规则？",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "移除 Craft Conductor 创建的全部 {n} 条 Windows 防火墙规则？",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "仍在这里的服务器需要再次执行 检查我的设置 → Let them through Windows Firewall，朋友才能连上。Windows 会请求一次权限。"
 }

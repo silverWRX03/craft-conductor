@@ -2401,5 +2401,22 @@
   "last used {time}": "पिछली बार इस्तेमाल {time}",
   "added {time}": "जोड़ा गया {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 व्हाइटलिस्ट चालू है: सिर्फ़ आपके जोड़े खिलाड़ी जुड़ सकते हैं। खिलाड़ी पेज पर अपने दोस्तों (और खुद को) जोड़ें।",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ व्हाइटलिस्ट बंद है, और यह सर्वर इंटरनेट से पहुँचा जा सकता है: जो भी इसे ढूँढ ले, जुड़ सकता है।"
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ व्हाइटलिस्ट बंद है, और यह सर्वर इंटरनेट से पहुँचा जा सकता है: जो भी इसे ढूँढ ले, जुड़ सकता है।",
+  "Delete {name}?": "{name} हटाएँ?",
+  "Take it off the list; the world and mods stay in {folder}.": "इसे सूची से हटा दें; दुनिया और मॉड {folder} में रहते हैं।",
+  "The world, mods, backups and settings are erased. This can't be undone.": "दुनिया, मॉड, बैकअप और सेटिंग्स मिटा दिए जाते हैं। इसे वापस नहीं किया जा सकता।",
+  "Type {name} to confirm": "पुष्टि करने के लिए {name} लिखें",
+  "Type the server's name, {name}, to delete everything.": "सब कुछ हटाने के लिए सर्वर का नाम, {name}, लिखें।",
+  "It has a rule in Windows Firewall:": "Windows Firewall में इसका एक नियम है:",
+  "It has {n} rules in Windows Firewall:": "Windows Firewall में इसके {n} नियम हैं:",
+  "After it's deleted you'll be asked whether to remove that rule too.": "इसके हटने के बाद आपसे पूछा जाएगा कि क्या वह नियम भी हटाना है।",
+  "After it's deleted you'll be asked whether to remove them too.": "इसके हटने के बाद आपसे पूछा जाएगा कि क्या उन्हें भी हटाना है।",
+  "Remove the Windows Firewall rule for {name}?": "{name} का Windows Firewall नियम हटाएँ?",
+  "Remove the Windows Firewall rules for {name}?": "{name} के Windows Firewall नियम हटाएँ?",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor ने यह नियम इसलिए बनाया था कि दोस्त पोर्ट {port} तक पहुँच सकें, और अब यहाँ कुछ भी उस पोर्ट का उपयोग नहीं करता:",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor ने ये नियम इसलिए बनाए थे कि दोस्त पोर्ट {port} तक पहुँच सकें, और अब यहाँ कुछ भी उस पोर्ट का उपयोग नहीं करता:",
+  "Windows asks for permission once.": "Windows एक बार अनुमति माँगता है।",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "Craft Conductor का बनाया यह Windows Firewall नियम हटाएँ?",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Craft Conductor के बनाए सभी {n} Windows Firewall नियम हटाएँ?",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "जो सर्वर अभी यहाँ हैं, उन तक दोस्तों के पहुँचने के लिए फिर से मेरा सेटअप जाँचें → Let them through Windows Firewall करना होगा। Windows एक बार अनुमति माँगता है।"
 }

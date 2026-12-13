@@ -2401,5 +2401,22 @@
   "last used {time}": "마지막 사용 {time}",
   "added {time}": "추가됨 {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 화이트리스트가 켜져 있습니다: 추가한 플레이어만 접속할 수 있습니다. 플레이어 페이지에서 친구(와 자신)를 추가하세요.",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ 화이트리스트가 꺼져 있고 이 서버는 인터넷에서 접속할 수 있습니다: 찾는 사람은 누구나 들어올 수 있습니다."
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ 화이트리스트가 꺼져 있고 이 서버는 인터넷에서 접속할 수 있습니다: 찾는 사람은 누구나 들어올 수 있습니다.",
+  "Delete {name}?": "{name}을(를) 삭제할까요?",
+  "Take it off the list; the world and mods stay in {folder}.": "목록에서만 뺍니다. 월드와 모드는 {folder}에 남습니다.",
+  "The world, mods, backups and settings are erased. This can't be undone.": "월드, 모드, 백업과 설정이 지워집니다. 되돌릴 수 없습니다.",
+  "Type {name} to confirm": "확인하려면 {name}을(를) 입력하세요",
+  "Type the server's name, {name}, to delete everything.": "모두 삭제하려면 서버 이름 {name}을(를) 입력하세요.",
+  "It has a rule in Windows Firewall:": "Windows 방화벽에 규칙이 하나 있습니다:",
+  "It has {n} rules in Windows Firewall:": "Windows 방화벽에 규칙이 {n}개 있습니다:",
+  "After it's deleted you'll be asked whether to remove that rule too.": "삭제한 뒤 그 규칙도 제거할지 묻습니다.",
+  "After it's deleted you'll be asked whether to remove them too.": "삭제한 뒤 그 규칙들도 제거할지 묻습니다.",
+  "Remove the Windows Firewall rule for {name}?": "{name}의 Windows 방화벽 규칙을 제거할까요?",
+  "Remove the Windows Firewall rules for {name}?": "{name}의 Windows 방화벽 규칙들을 제거할까요?",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor가 친구들이 포트 {port}에 접속할 수 있도록 이 규칙을 만들었고, 이제 여기서 그 포트를 쓰는 것이 없습니다:",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor가 친구들이 포트 {port}에 접속할 수 있도록 이 규칙들을 만들었고, 이제 여기서 그 포트를 쓰는 것이 없습니다:",
+  "Windows asks for permission once.": "Windows가 한 번 권한을 요청합니다.",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "Craft Conductor가 만든 이 Windows 방화벽 규칙을 제거할까요?",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Craft Conductor가 만든 Windows 방화벽 규칙 {n}개를 모두 제거할까요?",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "아직 여기 있는 서버는 친구들이 접속하려면 내 설정 점검 → Let them through Windows Firewall을 다시 해야 합니다. Windows가 한 번 권한을 요청합니다."
 }

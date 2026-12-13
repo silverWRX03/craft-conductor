@@ -2401,5 +2401,22 @@
   "last used {time}": "zuletzt benutzt {time}",
   "added {time}": "hinzugefügt {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 Die Whitelist ist an: Nur Spieler, die du hinzufügst, können beitreten. Füge deine Freunde (und dich selbst) auf der Spieler-Seite hinzu.",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ Die Whitelist ist aus, und dieser Server ist aus dem Internet erreichbar: Jeder, der ihn findet, kann beitreten."
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ Die Whitelist ist aus, und dieser Server ist aus dem Internet erreichbar: Jeder, der ihn findet, kann beitreten.",
+  "Delete {name}?": "{name} löschen?",
+  "Take it off the list; the world and mods stay in {folder}.": "Von der Liste nehmen; die Welt und die Mods bleiben in {folder}.",
+  "The world, mods, backups and settings are erased. This can't be undone.": "Die Welt, die Mods, die Sicherungen und die Einstellungen werden gelöscht. Das lässt sich nicht rückgängig machen.",
+  "Type {name} to confirm": "Zum Bestätigen {name} eingeben",
+  "Type the server's name, {name}, to delete everything.": "Gib den Namen des Servers ein, {name}, um alles zu löschen.",
+  "It has a rule in Windows Firewall:": "Er hat eine Regel in der Windows-Firewall:",
+  "It has {n} rules in Windows Firewall:": "Er hat {n} Regeln in der Windows-Firewall:",
+  "After it's deleted you'll be asked whether to remove that rule too.": "Nach dem Löschen wirst du gefragt, ob diese Regel auch entfernt werden soll.",
+  "After it's deleted you'll be asked whether to remove them too.": "Nach dem Löschen wirst du gefragt, ob sie auch entfernt werden sollen.",
+  "Remove the Windows Firewall rule for {name}?": "Die Windows-Firewall-Regel für {name} entfernen?",
+  "Remove the Windows Firewall rules for {name}?": "Die Windows-Firewall-Regeln für {name} entfernen?",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor hat diese Regel angelegt, damit Freunde Port {port} erreichen, und hier nutzt nichts mehr diesen Port:",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor hat diese Regeln angelegt, damit Freunde Port {port} erreichen, und hier nutzt nichts mehr diesen Port:",
+  "Windows asks for permission once.": "Windows fragt einmal nach der Erlaubnis.",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "Diese Windows-Firewall-Regel entfernen, die Craft Conductor angelegt hat?",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Alle {n} Windows-Firewall-Regeln entfernen, die Craft Conductor angelegt hat?",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Server, die noch hier sind, brauchen dann wieder Einrichtung prüfen → Let them through Windows Firewall, damit Freunde sie erreichen. Windows fragt einmal nach der Erlaubnis."
 }
