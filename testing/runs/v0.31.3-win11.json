@@ -202,44 +202,58 @@
       "evidence": ""
     },
     "1186": {
-      "status": "fail",
-      "tested_at": "2026-12-13T16:33:32+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-13T18:33:03+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate 3 (267f124), headless Edge, Deutsch. Mods, Friends, Help (the 'the' fixed; only 'Connect with SSH' as in the app) and Fernzugriff & Handys all German. Every settings section read this time (candidate 2's scan only read Darstellung): English left in Darstellung ('Modern: ... Classic: ...'), Töne ('1 hidden warning in this browser.'), Anmeldung (passkey 'last used'/'added'), Verbindungen (whitelist lines, 'Post to Discord' in a German sentence). Filed #500.",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
+      "notes": "0.31.3 candidate 4 (bf4904e), headless Edge, Deutsch. Manage Mods, Friends, Help, Fernzugriff & Handys, and every Craft Conductor settings section read: all German (Modern/Klassisch note, '1 ausgeblendete Warnung', passkeys 'zuletzt benutzt'/'hinzugefügt', whitelist lines, 'In Discord posten' hint). Left in English as the app intends: 'Connect with SSH' (Help), the third-party license table under Info & Updates. Language set back to English.",
+      "evidence": "results/v0.31.3/shots/1186-de-remote.png",
       "supersedes": {
         "status": "fail",
-        "tested_at": "2026-12-13T05:29:33+00:00",
+        "tested_at": "2026-12-13T16:33:32+00:00",
         "tester": "Claude Code",
-        "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Deutsch. Manage Mods, Friends (Gleiches WLAN..., Läuft ab, Geteilt auf Port 8766, Minecraft 26.1 mit fabric...), Craft Conductor settings and Fernzugriff & Handys now all German; sidebar Abmelden/Beenden no longer break mid-word. One English word left: Help, Mods und Updates: '...; the Updates-Tab sagt, worauf es wartet' (the 'the ' fragment isn't translated). Connect with SSH stays English as in the app. Added to #497. Language set back to English.",
-        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+        "notes": "0.31.3 candidate 3 (267f124), headless Edge, Deutsch. Mods, Friends, Help (the 'the' fixed; only 'Connect with SSH' as in the app) and Fernzugriff & Handys all German. Every settings section read this time (candidate 2's scan only read Darstellung): English left in Darstellung ('Modern: ... Classic: ...'), Töne ('1 hidden warning in this browser.'), Anmeldung (passkey 'last used'/'added'), Verbindungen (whitelist lines, 'Post to Discord' in a German sentence). Filed #500.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
         "supersedes": {
           "status": "fail",
-          "tested_at": "2026-12-12T16:01:03+00:00",
+          "tested_at": "2026-12-13T05:29:33+00:00",
           "tester": "Claude Code",
-          "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
-          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+          "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Deutsch. Manage Mods, Friends (Gleiches WLAN..., Läuft ab, Geteilt auf Port 8766, Minecraft 26.1 mit fabric...), Craft Conductor settings and Fernzugriff & Handys now all German; sidebar Abmelden/Beenden no longer break mid-word. One English word left: Help, Mods und Updates: '...; the Updates-Tab sagt, worauf es wartet' (the 'the ' fragment isn't translated). Connect with SSH stays English as in the app. Added to #497. Language set back to English.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-12T16:01:03+00:00",
+            "tester": "Claude Code",
+            "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+          }
         }
       }
     },
     "1180": {
-      "status": "fail",
-      "tested_at": "2026-12-13T16:33:32+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-13T18:33:03+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate 3 (267f124), headless Edge, Español then 中文. Pass parts: People, Invite (roles, permissions), link window, Edit, Remove, unsaved prompt (Stay here / Discard), memory warning, and the #497 bell keys (Minecraft 26.4 is out, Modpack loaded, players-only mods, hand downloads count, crash first line). Still English in the bell: messages made of two sentences (Removed X. The modpack stays selected...), Found ... in your Downloads folder. All the mods ... are in, Updated: Minecraft (new install) -> ..., starting point name, 'exit code', 'Test 1181: deleted, with its world...', 'there's no server with that id'. Filed #500. Test people removed, Test 1175 memory back to 2G.",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
+      "notes": "0.31.3 candidate 4 (bf4904e), headless Edge, Español then 中文 (network access on for the invite). People, Invite someone (roles, permission lines), the link window, Edit, Remove and its question, the unsaved-Settings prompt (Stay here keeps the change, Discard leaves), the memory warning on Start (30 GB vs ~17 GB free) all translated. Bell: messages from earlier pages and from the servers now translated, including two-part ones (removed pack mod + its note, mods found in the Downloads folder), updates with their change lines ((nueva instalación), (ninguno), cargador), the crash's exit code, Minecraft 26.4 is out. A server deleted in Spanish: 'eliminado, con su mundo, sus mods y sus copias de seguridad'. (One old bell line saved in English before this build, 'Test 1181: deleted…', stays as it was saved.) The delete window itself is partly English: filed #502 (not one of this test's screens). Test people removed, Test 1175 memory back to 2G.",
+      "evidence": "results/v0.31.3/shots/1180e-es-deleted.png",
       "supersedes": {
         "status": "fail",
-        "tested_at": "2026-12-13T05:27:34+00:00",
+        "tested_at": "2026-12-13T16:33:32+00:00",
         "tester": "Claude Code",
-        "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Español then 中文 (network access on for the invite). Now translated in both: People window, Invite someone (roles Espectador/Moderador/Operador/Gestor/Personalizado, 观察者/协管员/管理员/经理/自定义, permission lines), the invite link window, Edit, Remove and its question, the unsaved-Settings prompt (Guardar ajustes / Descartar cambios / Quedarme aquí; Stay here keeps the change), the memory warning on Start (30 GB vs 16.2 GB free). Still English: the bell's server event messages (Minecraft 26.4 is out; waiting on..., Modpack loaded, Starting point, Server crashed..., pack mod removed text) and 'they' inside a translated message. Filed #497. Test people removed; Test 1175 memory back to 2G after.",
-        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+        "notes": "0.31.3 candidate 3 (267f124), headless Edge, Español then 中文. Pass parts: People, Invite (roles, permissions), link window, Edit, Remove, unsaved prompt (Stay here / Discard), memory warning, and the #497 bell keys (Minecraft 26.4 is out, Modpack loaded, players-only mods, hand downloads count, crash first line). Still English in the bell: messages made of two sentences (Removed X. The modpack stays selected...), Found ... in your Downloads folder. All the mods ... are in, Updated: Minecraft (new install) -> ..., starting point name, 'exit code', 'Test 1181: deleted, with its world...', 'there's no server with that id'. Filed #500. Test people removed, Test 1175 memory back to 2G.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
         "supersedes": {
           "status": "fail",
-          "tested_at": "2026-12-12T16:05:36+00:00",
+          "tested_at": "2026-12-13T05:27:34+00:00",
           "tester": "Claude Code",
-          "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
-          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+          "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Español then 中文 (network access on for the invite). Now translated in both: People window, Invite someone (roles Espectador/Moderador/Operador/Gestor/Personalizado, 观察者/协管员/管理员/经理/自定义, permission lines), the invite link window, Edit, Remove and its question, the unsaved-Settings prompt (Guardar ajustes / Descartar cambios / Quedarme aquí; Stay here keeps the change), the memory warning on Start (30 GB vs 16.2 GB free). Still English: the bell's server event messages (Minecraft 26.4 is out; waiting on..., Modpack loaded, Starting point, Server crashed..., pack mod removed text) and 'they' inside a translated message. Filed #497. Test people removed; Test 1175 memory back to 2G after.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-12T16:05:36+00:00",
+            "tester": "Claude Code",
+            "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+          }
         }
       }
     },
