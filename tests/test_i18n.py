@@ -200,7 +200,23 @@ FILLED = {  # text as the panel shows it, filled in -> what must survive into ev
     "Modpack loaded: All the Mods 10 - ATM10": "All the Mods 10 - ATM10",
     "4 mod(s) must be downloaded from CurseForge by hand: see Manage Mods": "4",
     "26 of All the Mods 10 - ATM10's mods are only for players: they're in your friends' download": "All the Mods 10 - ATM10",
-    "Starting point: New lands to explore.": "New lands to explore",
+    "Starting point: New lands to explore.": "",
+    # Messages made of parts, and the app's own words inside a blank (#500)
+    "Removed Balm. The modpack stays selected, but leaving out one of its mods can change gameplay or break other "
+    "pack mods. Craft Conductor still checks the final set before creating the server.": "Balm",
+    "Found Structory in your Downloads folder. All the mods to download by hand are in.": "Structory",
+    "Updated: Minecraft (new install) -> 1.21.1\nMinecraft (none) -> 1.21.1\nloader (none) -> 21.1.268\n+ Balm 1.0": "+ Balm 1.0",
+    "Updated: mod updates for Minecraft 26.1": "26.1",
+    "Server crashed (exit code 1); restarting.": "1",
+}
+GONE = {  # ... and English words that must not be left in them
+    "Removed Balm. The modpack stays selected, but leaving out one of its mods can change gameplay or break other "
+    "pack mods. Craft Conductor still checks the final set before creating the server.": "modpack stays",
+    "Found Structory in your Downloads folder. All the mods to download by hand are in.": "Downloads folder",
+    "Updated: Minecraft (new install) -> 1.21.1\nMinecraft (none) -> 1.21.1\nloader (none) -> 21.1.268\n+ Balm 1.0": "none",
+    "Updated: mod updates for Minecraft 26.1": "mod updates",
+    "Server crashed (exit code 1); restarting.": "exit code",
+    "Starting point: New lands to explore.": "New lands",
 }
 
 
@@ -216,6 +232,8 @@ def test_filled_in_text_is_translated():
     for code, got in json.loads(r.stdout).items():
         for text, keep in FILLED.items():
             assert got[text] != text and keep in got[text], (code, text, got[text])
+        for text, english in GONE.items():
+            assert english not in got[text], (code, text, got[text])
         assert got["Words no page has (42)"] == "Words no page has (42)", code
 
 

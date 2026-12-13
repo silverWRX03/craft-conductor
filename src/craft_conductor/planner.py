@@ -98,10 +98,12 @@ class Changes:
 
     def summary(self) -> list[str]:
         lines = []
-        if self.minecraft:
-            lines.append(f"Minecraft {self.minecraft[0] or '(none)'} -> {self.minecraft[1]}")
+        if self.minecraft:  # (each blank one word: the page translates these lines, #500)
+            old, new = self.minecraft
+            lines.append(f"Minecraft {old} -> {new}" if old else f"Minecraft (none) -> {new}")
         if self.loader:
-            lines.append(f"loader {self.loader[0] or '(none)'} -> {self.loader[1]}")
+            old, new = self.loader
+            lines.append(f"loader {old} -> {new}" if old else f"loader (none) -> {new}")
         lines += [f"+ {m.name} {m.version_number}" for m in self.added]
         lines += [f"~ {new.name} {old.version_number} -> {new.version_number}" for old, new in self.updated]
         lines += [f"- {m.name} {m.version_number}" for m in self.removed]

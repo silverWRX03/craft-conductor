@@ -43,7 +43,7 @@ function deleteServer(s, after) {
         const rules = await lookup;
         const r = await api("/api/hub/delete", { method: "POST", body: { id: s.id, delete_files: everything } });
         close();
-        toast(`${s.name}: ${r.message}`);
+        toast(`${s.name}: ${t(r.message)}`);
         if (after) after();
         if (rules.length) offerRemoveFirewallRules(s.name, rules);
       } catch (err) { if (!(err instanceof Unauthorized)) render(err.message); }
@@ -699,7 +699,7 @@ function warningsCard() {
   const render = () => {
     const n = skippedWarnings().length;
     fill(box, card("Warnings",
-      h("p", { class: "muted small" }, n ? `${n} hidden warning${n === 1 ? "" : "s"} in this browser.`
+      h("p", { class: "muted small" }, n ? (n === 1 ? t("1 hidden warning in this browser.") : t("{count} hidden warnings in this browser.").replace("{count}", n))
         : "No hidden warnings in this browser."),
       h("button", { class: "btn", disabled: !n, onclick: () => { showAllWarnings(); toast("You'll see every warning again"); render(); } }, "Show all warnings again")));
   };
