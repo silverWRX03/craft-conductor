@@ -2674,20 +2674,21 @@ class HubApi:
         person = self.web.users.get(str(b.get("user", "")))
         if person is None or not person.get("password"):
             raise ApiError(400, "pick the person whose phone this is (someone who has signed in with their invite)")
-        base, secure = self._link_base(str(b.get("host", "")), "the phone")
+        base, secure = self._link_base(str(b.get("host", "")), phone=True)
         code = self.web.devices.new_code(time.time(), person["id"])
         url = f"{base}#pair={code}"
         log.info("made a pairing code for a phone of %s (valid for five minutes)", person.get("name"))
         return {"url": url, "qr": qr.svg(url), "code": code, "secure": secure, "expires_in": webauth.PAIR_SECONDS}
 
-    def _link_base(self, host: str, who: str) -> tuple[str, bool]:
+    def _link_base(self, host: str, phone: bool = False) -> tuple[str, bool]:
         """This panel's address at ``host`` (one of those Remote access lists), for a link to open elsewhere."""
         addresses = {a["host"]: a for a in self._addresses()}
         if host not in addresses:
             raise ApiError(400, "pick one of the addresses listed")
         secure = addresses[host]["kind"] == "tailscale-https"  # (Tailscale passes it on: no network access needed)
         if not secure and (not self.web.remote_on() or self.web.host in ("127.0.0.1", "localhost", "::1")):
-            raise ApiError(400, f"turn on access from other devices first (and restart Craft Conductor), so {who} can reach this computer")
+            raise ApiError(400, "turn on access from other devices first (and restart Craft Conductor), so the phone can reach this computer"
+                           if phone else "turn on access from other devices first (and restart Craft Conductor), so they can reach this computer")
         port = self.web.httpd.server_address[1] if self.web.httpd else self.web.port
         shown = f"[{host}]" if ":" in host else host
         return (f"https://{host}/" if secure else f"{'https' if self.web.tls else 'http'}://{shown}:{port}/"), secure
@@ -2730,7 +2731,7 @@ class HubApi:
 
     def _invite_link(self, host: str, token: str) -> dict:
         from . import qr
-        base, secure = self._link_base(host, "they")
+        base, secure = self._link_base(host)
         url = f"{base}#invite={token}"
         return {"url": url, "qr": qr.svg(url), "secure": secure, "expires_in": usersmod.INVITE_SECONDS}
 
@@ -2743,7 +2744,7 @@ class HubApi:
         if not grants:
             raise ApiError(400, "pick at least one server for them")
         host = str(b.get("host", ""))
-        self._link_base(host, "they")  # (before making anyone: the link must be able to work)
+        self._link_base(host)  # (before making anyone: the link must be able to work)
         try:
             token, person = self.web.users.invite(b.get("name"), grants, time.time())
         except usersmod.UserError as e:
@@ -2776,7 +2777,7 @@ class HubApi:
         """A new one-time link (a forgotten password, or the first one expired): the old password,
         sessions and phones stop working now."""
         host = str(b.get("host", ""))
-        self._link_base(host, "they")
+        self._link_base(host)
         try:
             token = self.web.users.new_link(str(b.get("id", "")), time.time())
         except usersmod.UserError as e:

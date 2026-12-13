@@ -22,7 +22,7 @@ function openBrowser(params) {
       setupChoosePack(pack);
       Object.assign(setupState, { loader: pack.loader, minecraft: pack.minecraft });
       loadSetupModpack(pack, info);
-      toast(`Modpack loaded: ${pack.name}`);
+      toast(t("Modpack loaded: {name}").replace("{name}", () => pack.name));
       closeBrowser();
       if (currentName === "new" || currentName === "setup") refresh(); else location.hash = "#new";
     },

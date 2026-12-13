@@ -52,7 +52,7 @@ async function applyPreset(p, opts) {
     Object.assign(st, { minecraft: works[0], followNewest: works[0] });  // (until another version is picked)
     await setupRecheckMods();
   }
-  toast(`Starting point: ${p.name}.`);
+  toast(t("Starting point: {name}.").replace("{name}", () => p.name));
   setupChanged();
   if (current && current.refresh) current.refresh();
 }

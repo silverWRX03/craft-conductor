@@ -161,6 +161,22 @@ def test_a_removed_pack_mod_is_missed_even_when_a_file_cant_be_read(hub_env, htt
     assert [(p["mod"], p["needs"]) for p in result["problems"]] == [("Needer", "library")]   # (not Pack Mod's "missingthing")
 
 
+def test_a_removed_pack_mod_is_flagged_when_another_pack_mod_has_an_old_copy(hub_env, http, modrinth):
+    """#498: All the Mods 10 without Architectury API: Uranus (also in the pack) carries an older
+    architectury, so FTB Library's need was a "version" problem between two pack mods, and that was
+    left out as the pack maker's. A problem about a mod taken out is the person's, whatever its kind."""
+    hub, c = hub_env
+    login(c)
+    needer = build(http, modrinth, "NEEDERAA", "NEEDV001", "Needer", fabric("needer", "1.0", {"library": ">=1.0"}, "Needer"))
+    old = build(http, modrinth, "OLDCOPYA", "OLDV0001", "Old Copy", fabric("oldcopy", "0.5", {}, "Old Copy", provides=["library"]))
+    cut = build(http, modrinth, "LIBRARYA", "LIBV0001", "Library", fabric("library", "1.0", {}, "Library"))
+    a_pack(http, modrinth, needer, old, cut)
+    alone = finished(c, c.post("/api/hub/mods/filecheck", {**BODY, "modpack_exclude": [old["path"]]})[1])
+    assert [p for p in alone["problems"] if p["needs"] == "library"] == []   # (another mod taken out: the library's fine)
+    result = finished(c, c.post("/api/hub/mods/filecheck", {**BODY, "modpack_exclude": [cut["path"]]})[1])
+    assert [(p["mod"], p["needs"], p["kind"]) for p in result["problems"] if p["needs"] == "library"] == [("Needer", "library", "version")]
+
+
 # ------------------------------------------------------------------ a pack mod gone from Modrinth (#411)
 def gone_line(http, pid: str, vid: str, name: str, content: bytes | None) -> dict:
     """A pack's line for a mod whose Modrinth project was deleted; its file is still there when content is given."""

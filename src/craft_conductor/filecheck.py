@@ -226,6 +226,11 @@ def for_server(m, fixes: bool = True, progress=None, client_mods: list[str] | No
         for e in [e for e in entries if e.get("project") in gone]:
             entries.remove(e)
             missing.update(i for info in infos_of(e, loader, store_for(m)) or () for i in (info.id, *info.provides))
+    if ignore is not None and missing:
+        # A problem about a mod taken out is the person's, not the pack maker's, whatever its kind: another
+        # pack mod may carry an older copy of it (Uranus's architectury in All the Mods 10, #498).
+        pack_ignore = ignore
+        ignore = lambda p: p.get("needs") not in missing and pack_ignore(p)  # noqa: E731
     result = check(entries, loader=loader, minecraft=minecraft, loader_version=loader_version, java_major=java_major,
                    store=store_for(m), providers=m.providers, mod_loaders=m.loader.mod_loaders,
                    channel=cfg.updates.mod_channel, fixes=fixes, progress=progress, ignore=ignore,

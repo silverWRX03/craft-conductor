@@ -441,8 +441,8 @@ const handWhere = (where) => where === "Downloads" ? t("your Downloads folder") 
 function handFoundToast(found, left) {
   if (!found.length) return;
   const where = [...new Set(found.map((x) => handWhere(x.where)))].join(", ");
-  toast(`Found ${found.map((x) => x.name).join(", ")} in ${where}. ` +
-    (left ? `${left} still to download.` : t("All the mods to download by hand are in.")));
+  toast(t("Found {mods} in {where}.").replace("{mods}", () => found.map((x) => x.name).join(", ")).replace("{where}", () => where) + " " +
+    (left ? t("{count} still to download.").replace("{count}", left) : t("All the mods to download by hand are in.")));
 }
 function handWrongToasts(wrong, told) {  // (`told`: what was already said, once each)
   for (const w of wrong) {

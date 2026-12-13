@@ -296,7 +296,7 @@ async function loadSetupModpack(pack, loaded = null) {
   }
   if (pack.friendKeys.length) {
     st.friends = true;
-    toast(`${pack.friendKeys.length} of ${pack.name}'s mods are only for players: they're in your friends' download`);
+    toast(t("{count} of {pack}'s mods are only for players: they're in your friends' download").replace("{count}", pack.friendKeys.length).replace("{pack}", () => pack.name));
   }
   pack.loading = false;
   if (st.rerender) st.rerender();
@@ -329,7 +329,7 @@ function setupHandCheck(again = false) {
     if (st.handKey !== key) return;
     st.hand = r.mods || [];
     const left = setupHandMissing().length;
-    if (left && !again) toast(`${left} mod(s) must be downloaded from CurseForge by hand: see Manage Mods`);
+    if (left && !again) toast(t("{count} mod(s) must be downloaded from CurseForge by hand: see Manage Mods").replace("{count}", left));
     if (left) setupHandLook();  // (maybe they're in Downloads already)
   }).catch((e) => {
     if (st.handKey !== key || e instanceof Unauthorized) return;

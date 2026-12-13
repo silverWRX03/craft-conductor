@@ -111,8 +111,8 @@ const HELP = [
     h("p", {}, "Friends outside your home also need the router set up (below).")]],
   ["router", "Router setup (port forwarding)", () => [routerHelp()]],
   ["mods", "Mods and updates", () => [
-    h("p", {}, "Every mod you add is kept up to date. A new Minecraft version is only installed once every mod supports it; ",
-      "the ", h("strong", {}, "Updates"), " tab says what it's waiting for (", h("strong", {}, "Show why"), ")."),
+    h("p", {}, "Every mod you add is kept up to date. A new Minecraft version is only installed once every mod supports it; the ",
+      h("strong", {}, "Updates"), " tab says what it's waiting for (", h("strong", {}, "Show why"), ")."),
     screenshot("mods", "The Mods page: the mods you chose, and what's installed."),
     screenshot("update-readiness", "Show why: each mod in green (ready), yellow (only a beta build) or red (not yet)."),
     h("p", {}, "Before installing, use ", h("strong", {}, "🧪 Test these mods"), " to check that a set of mods works together."),

@@ -194,6 +194,13 @@ FILLED = {  # text as the panel shows it, filled in -> what must survive into ev
     "Same Wi-Fi or local network (192.168.1.20)": "192.168.1.20",
     "Mods on this server": "",
     "Show password": "",
+    # The bell's messages from the server and from earlier pages (#497)
+    "Minecraft 26.4 is out; waiting on: Terralith, FerriteCore": "Terralith, FerriteCore",
+    "Server crashed (exit code 1); restarting.\n[09:31:34] [Server thread/INFO]: All chunks are saved": "[09:31:34] [Server thread/INFO]",
+    "Modpack loaded: All the Mods 10 - ATM10": "All the Mods 10 - ATM10",
+    "4 mod(s) must be downloaded from CurseForge by hand: see Manage Mods": "4",
+    "26 of All the Mods 10 - ATM10's mods are only for players: they're in your friends' download": "All the Mods 10 - ATM10",
+    "Starting point: New lands to explore.": "New lands to explore",
 }
 
 
