@@ -162,7 +162,7 @@ function outsideChooser(strong, changed = null) {
           h("a", { href: r.enable_url, target: "_blank", rel: "noopener noreferrer" }, "switch it on ↗"), ", then press the button again.") : null));
       return;
     }
-    toast(funnel ? "The control panel is on the internet at " + r.url : "Ready: your devices can open " + r.url);
+    toast(funnel ? `The control panel is on the internet at ${r.url}` : `Ready: your devices can open ${r.url}`);
     (changed || load)();
   };
   const tailscaleStop = async () => { await act(() => api("/api/hub/phone/tailscale", { method: "POST", body: { on: false } }), "Stopped"); (changed || load)(); };
@@ -204,7 +204,7 @@ function outsideChooser(strong, changed = null) {
     fill(out, h("p", { class: "small muted" }, "Opening… (Cloudflare can take half a minute)"));
     const r = await api("/api/hub/cloudflare/start", { method: "POST", body: {} }).catch((e) => { toast(e.message, true); return null; });
     fill(out);
-    if (r && r.address) toast("The control panel is on the internet at " + r.address);
+    if (r && r.address) toast(`The control panel is on the internet at ${r.address}`);
     polls = 0;
     load();
   };
@@ -367,7 +367,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
           h("a", { href: r.enable_url, target: "_blank", rel: "noopener noreferrer" }, "switch it on ↗"), ", then press the button again.") : null));
       return;
     }
-    toast("Done: your phone can open " + r.url);
+    toast(`Done: your phone can open ${r.url}`);
     load(true);
   };
   const stopTailscale = async () => {

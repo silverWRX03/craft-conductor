@@ -305,7 +305,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
         server_dir.mkdir(parents=True, exist_ok=True)
         listed = {s.id for s in cfg.mods}
 
-        added, local, skipped, removed, unavailable = [], [], 0, 0, []
+        added, local, skipped, removed, unavailable, left_files = [], [], 0, 0, [], {}
         held, left_out, files = {}, [], {}  # (what's remembered for updating the pack: packupdate.py)
         excluded = set(exclude)
         gone = _gone_projects(http, index)
@@ -320,6 +320,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                 left = next((MODRINTH_FILE.match(u) for u in f.get("downloads", []) if isinstance(u, str) and MODRINTH_FILE.match(u)), None)
                 if left:
                     left_out.append(f"modrinth:{left.group(1)}")
+                    left_files[f"modrinth:{left.group(1)}"] = left.group(2)
                 continue
             try:
                 target = _safe_target(server_dir, path)
@@ -377,7 +378,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
     log.info("applied %s: Minecraft %s, %s, %d mods from Modrinth, %d other files, %d config files",
              title, minecraft, loader, len(added), len(local), copied)
     return {"name": title, "minecraft": minecraft, "loader": loader, "mods": len(added), "files": len(local),
-            "overrides": copied, "client_only": skipped, "removed": removed, "unavailable": unavailable}
+            "overrides": copied, "client_only": skipped, "removed": removed, "unavailable": unavailable, "left_out": left_files}
 
 
 def _gone_projects(http: HttpClient, index: dict) -> set[str]:

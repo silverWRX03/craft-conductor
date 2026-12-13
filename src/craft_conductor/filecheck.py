@@ -55,8 +55,9 @@ def infos_of(entry: dict, loader: str, store) -> list[modcheck.ModInfo] | None:
 class Files:
     """The entries being checked and what's in each one's file."""
 
-    def __init__(self, entries: list[dict], loader: str, store, progress=None):
+    def __init__(self, entries: list[dict], loader: str, store, progress=None, gone: frozenset[str] = frozenset()):
         self.loader = loader
+        self.gone = gone  # (mod ids known to be missing: modcheck.check)
         self.store = store
         self.entries = list(entries)
         self.infos: dict[int, list[modcheck.ModInfo] | None] = {}
@@ -76,7 +77,7 @@ class Files:
                 complete = False
             else:
                 mods += found
-        return modcheck.check(mods, loader=self.loader, side=side, complete=complete, **where)
+        return modcheck.check(mods, loader=self.loader, side=side, complete=complete, gone=self.gone, **where)
 
     def entry_of(self, problem: modcheck.Problem) -> dict | None:
         """The entry whose file has the mod that complains (itself, or bundled in it)."""
@@ -108,14 +109,16 @@ def _plain(problem: modcheck.Problem, side: str, files: Files) -> dict:
 
 def check(entries: list[dict], *, loader: str, minecraft: str, loader_version: str | None, java_major: int | None,
           store, providers: dict | None = None, mod_loaders: tuple[str, ...] = (), channel: str = "release",
-          sides: tuple[str, ...] = ("server", "client"), fixes: bool = True, progress=None, ignore=None) -> dict:
+          sides: tuple[str, ...] = ("server", "client"), fixes: bool = True, progress=None, ignore=None,
+          gone: frozenset[str] = frozenset()) -> dict:
     """Problems with ``entries`` on each side, each with the fixes found (when ``fixes`` and
     ``providers``): {"ok", "problems": [...], "unreadable": [names]}. A problem ``ignore`` says
-    isn't ours to judge (a modpack's own: ``pack_own``) is left out."""
+    isn't ours to judge (a modpack's own: ``pack_own``) is left out. ``gone``: mod ids known
+    to be missing, even with files that couldn't be read."""
     if loader not in modcheck.LOADERS:
         return {"ok": True, "problems": [], "unreadable": []}
     where = dict(minecraft=minecraft, loader_version=loader_version, java_major=java_major)
-    files = Files(entries, loader, store, progress)
+    files = Files(entries, loader, store, progress, gone)
     out = []
     for side in sides:
         for p in files.problems(side, **where):
@@ -177,9 +180,12 @@ def _fixes(problem: modcheck.Problem, side: str, files: Files, providers: dict, 
     return out
 
 
-def for_server(m, fixes: bool = True, progress=None, client_mods: list[str] | None = None, ignore=None) -> dict:
+def for_server(m, fixes: bool = True, progress=None, client_mods: list[str] | None = None, ignore=None,
+               gone: set[str] | frozenset[str] = frozenset()) -> dict:
     """The check of what this server's next update installs (its held versions included), on
-    the server and on players' computers: what Manage Mods shows (one mod list: the server's and players')."""
+    the server and on players' computers: what Manage Mods shows (one mod list: the server's and players').
+    ``gone``: the keys of a modpack's mods taken out on the setup page, listed in the settings only
+    to be looked into: their mods are known to be missing (#493)."""
     from .clientpack import _entry, players_mods
     lk, cfg = m.lock, m.config
     loader = m.loader.name
@@ -215,9 +221,15 @@ def for_server(m, fixes: bool = True, progress=None, client_mods: list[str] | No
     for name in m.unmanaged_jars():  # (your own files in the server's mods folder)
         entries.append({"name": name, "filename": name, "project": f"local:{name}", "side": "server",
                         "path": str(m.mods_dir / name)})
+    missing: set[str] = set()
+    if gone:
+        for e in [e for e in entries if e.get("project") in gone]:
+            entries.remove(e)
+            missing.update(i for info in infos_of(e, loader, store_for(m)) or () for i in (info.id, *info.provides))
     result = check(entries, loader=loader, minecraft=minecraft, loader_version=loader_version, java_major=java_major,
                    store=store_for(m), providers=m.providers, mod_loaders=m.loader.mod_loaders,
-                   channel=cfg.updates.mod_channel, fixes=fixes, progress=progress, ignore=ignore)
+                   channel=cfg.updates.mod_channel, fixes=fixes, progress=progress, ignore=ignore,
+                   gone=frozenset(missing))
     result["minecraft"] = minecraft
     return result
 
@@ -243,7 +255,7 @@ def for_setup(hub, spec, progress=None) -> dict:
         # A modpack alone: its maker checked its mods (nothing is downloaded to check them again). Not with
         # some of its mods taken out: another of its mods may need one of them (#393).
         return {"ok": True, "problems": [], "unreadable": [], "pack_only": True}
-    pack_specs, pack_jars, pack_client, pack_pins = _pack_part(hub, spec)
+    pack_specs, pack_jars, pack_client, pack_pins, pack_gone = _pack_part(hub, spec)
     hub.state_dir.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=hub.state_dir, prefix="setup-check-") as tmp:
         root = Path(tmp)
@@ -252,6 +264,10 @@ def for_setup(hub, spec, progress=None) -> dict:
         for x in pack_specs:
             configmod.append_mod(path, x)
         for key, pin in pack_pins.items():  # (the pack's files, as Create my server will hold them)
+            configmod.set_pin(path, key, pin)
+        for key, pin in pack_gone.items():  # (the mods taken out, only to see which mods they were: #493)
+            source, _, mod_id = key.partition(":")
+            configmod.append_mod(path, ModSpec(source, mod_id, required=False))
             configmod.set_pin(path, key, pin)
         if pack_client:
             import json
@@ -269,7 +285,7 @@ def for_setup(hub, spec, progress=None) -> dict:
         keys = {x.label for x in pack_specs} | {f"local:{jar.name}" for jar in pack_jars} | set(pack_client)
         excluded = bool(spec.modpack_exclude)
         return for_server(m, progress=progress, client_mods=cfg.client.mods,
-                          ignore=(lambda p: pack_own(p, keys, excluded)) if keys else None)
+                          ignore=(lambda p: pack_own(p, keys, excluded)) if keys else None, gone=set(pack_gone))
 
 
 def _packs_own_players_mods(hub, spec) -> bool:
@@ -309,15 +325,16 @@ def setup_fingerprint(spec) -> str:
     return hashlib.sha256(json.dumps(data).encode()).hexdigest()
 
 
-def _pack_part(hub, spec) -> tuple[list, list[Path], list[str], dict]:
+def _pack_part(hub, spec) -> tuple[list, list[Path], list[str], dict, dict]:
     """A modpack's own part of the setup: its mods (as setting it up lists them), its files that
-    aren't on a mod site, its mods for players, and the files the pack holds its mods at. Unpacked once per pack (and mods left out)."""
+    aren't on a mod site, its mods for players, the files the pack holds its mods at, and the files of
+    the mods taken out of it. Unpacked once per pack (and mods left out)."""
     import hashlib
     import json
     import shutil
     import time
     if not spec.modpack_version:
-        return [], [], [], {}
+        return [], [], [], {}, {}
     base = hub.state_dir / PACKS_DIR
     for old in base.glob("*") if base.is_dir() else ():  # (packs checked days ago)
         try:
@@ -325,7 +342,7 @@ def _pack_part(hub, spec) -> tuple[list, list[Path], list[str], dict]:
                 rmtree(old, ignore_errors=True)
         except OSError:
             pass
-    key = hashlib.sha256(json.dumps([3, spec.loader, spec.modpack_version, sorted(spec.modpack_exclude)]).encode()).hexdigest()[:20]
+    key = hashlib.sha256(json.dumps([4, spec.loader, spec.modpack_version, sorted(spec.modpack_exclude)]).encode()).hexdigest()[:20]
     folder = base / key
     done = folder / "pack.json"
     with _packs_lock:  # (two checks of the same pack unpack it once)
@@ -335,7 +352,8 @@ def _pack_part(hub, spec) -> tuple[list, list[Path], list[str], dict]:
     specs = [ModSpec(x["source"], str(x["id"]), required=bool(x["required"]), channel=x.get("channel"), pack=bool(x.get("pack")))
              for x in data["mods"]]
     return (specs, [folder / "jars" / n for n in data["jars"] if (folder / "jars" / n).is_file()], list(data["client"]),
-            {k: Pin(v[0], v[1]) for k, v in (data.get("pins") or {}).items()})
+            {k: Pin(v[0], v[1]) for k, v in (data.get("pins") or {}).items()},
+            {k: Pin(v[0], v[1]) for k, v in (data.get("gone") or {}).items()})
 
 
 _packs_lock = threading.Lock()
@@ -354,10 +372,10 @@ def _unpack(hub, spec, folder: Path) -> None:
     before = len(configmod.load(root).mods)
     if spec.modpack_version.startswith("curseforge:"):
         from . import curseforgepack
-        curseforgepack.apply(root, spec.modpack_version, hub.http, hub.curseforge_key(), exclude=spec.modpack_exclude)
+        applied = curseforgepack.apply(root, spec.modpack_version, hub.http, hub.curseforge_key(), exclude=spec.modpack_exclude)
     else:
         from . import modpack
-        modpack.apply(root, spec.modpack_version, hub.http, exclude=spec.modpack_exclude)
+        applied = modpack.apply(root, spec.modpack_version, hub.http, exclude=spec.modpack_exclude)
     cfg = configmod.load(root)
     mods_dir = cfg.server.dir / "mods"
     jars = sorted(p.name for p in mods_dir.glob("*.jar")) if mods_dir.is_dir() else []
@@ -369,4 +387,5 @@ def _unpack(hub, spec, folder: Path) -> None:
     done.write_text(json.dumps({"mods": [{"source": x.source, "id": x.id, "required": x.required, "channel": x.channel, "pack": x.pack}
                                          for x in cfg.mods[before:]],
                                 "pins": {k: [p.version, p.minecraft] for k, p in cfg.pins.items()},
-                                "jars": jars, "client": list(cfg.client.mods)}))
+                                "jars": jars, "client": list(cfg.client.mods),
+                                "gone": {k: [v, cfg.server.minecraft] for k, v in (applied.get("left_out") or {}).items()}}))

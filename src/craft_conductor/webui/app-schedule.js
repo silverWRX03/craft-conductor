@@ -706,22 +706,25 @@ views.settings = () => {
       if (l) l.classList.add("hidden");
     }
     form.onsubmit = (e) => { e.preventDefault(); save(); };
+    const fields = () => ({
+      strategy: f.strategy.value, mod_channel: f.mod_channel.value, check_interval: f.check_interval.value.trim(),
+      warn_minutes: f.warn_minutes.value.split(",").map((x) => x.trim()).filter(Boolean).map(Number),
+      auto_upgrade: f.auto_upgrade.checked, wait_for_empty: f.wait_for_empty.checked, verify_boot: f.verify_boot.checked,
+      rehearse: f.rehearse.checked, find_lag: f.find_lag.checked, memory: f.memory.value.trim(),
+      priority: f.priority.checked ? "low" : "normal", ...(f.cpu_cores ? { cpu_cores: Number(f.cpu_cores.value) } : {}), discord_webhook: f.discord_webhook.value.trim(),
+      port: Number(f.port.value),
+      restart_on_crash: f.restart_on_crash.checked, aikar_flags: f.aikar_flags.checked,
+      tunnel_address: f.tunnel_address.value.trim(),
+    });
+    // Only what was changed here is sent: the rest may have been saved from another page since this one opened (#490).
+    const opened = fields();
     save = async () => {
-      const body = {
-        strategy: f.strategy.value, mod_channel: f.mod_channel.value, check_interval: f.check_interval.value.trim(),
-        warn_minutes: f.warn_minutes.value.split(",").map((x) => x.trim()).filter(Boolean).map(Number),
-        auto_upgrade: f.auto_upgrade.checked, wait_for_empty: f.wait_for_empty.checked, verify_boot: f.verify_boot.checked,
-        rehearse: f.rehearse.checked, find_lag: f.find_lag.checked, memory: f.memory.value.trim(),
-        priority: f.priority.checked ? "low" : "normal", ...(f.cpu_cores ? { cpu_cores: Number(f.cpu_cores.value) } : {}), discord_webhook: f.discord_webhook.value.trim(),
-        port: Number(f.port.value),
-        restart_on_crash: f.restart_on_crash.checked, aikar_flags: f.aikar_flags.checked,
-
-        tunnel_address: f.tunnel_address.value.trim(),
-        properties: changedProps(advanced, s.properties),
-      };
+      const all = fields();
+      const body = Object.fromEntries(Object.entries(all).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(opened[k])));
+      body.properties = changedProps(advanced, s.properties);
       if (!isOwner()) for (const k of Object.keys(body)) if (k !== "properties" && !(k in s)) delete body[k];  // (the owner's settings)
-      const gb = memoryGb(body.memory);
-      if (gb > AIKAR_ABOVE_GB && !body.aikar_flags && can("runtime.configure")) {
+      const gb = memoryGb(all.memory);
+      if (gb > AIKAR_ABOVE_GB && !all.aikar_flags && can("runtime.configure")) {
         offerAikar(gb, () => { f.aikar_flags.checked = true; act(() => api("/api/settings", { method: "POST", body: { aikar_flags: true } }), "Aikar's flags on").then(load); });
       }
       const r = await act(async () => {  // ("Settings saved" only when they were: keeping the whitelist on saves nothing)

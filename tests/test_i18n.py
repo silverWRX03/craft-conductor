@@ -2,6 +2,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -50,12 +52,29 @@ def test_translations_keep_their_symbols():
             assert set(re.findall(r"\{\w+\}", en)) == set(re.findall(r"\{\w+\}", tr)), (code, en, tr)
 
 
+def blanked(text):
+    """Text with its filled-in parts as {}: `${r.url}` in a page and "{url}" in a key both match (#491)."""
+    text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "{}", text)
+    return re.sub(r"\{[^{}\s]+\}", "{}", text)
+
+
+def page_sources():
+    """The pages' scripts and the Python that sends labels, with "a " + "b" joined into one text."""
+    text = "".join(webui_sources().values())
+    text += "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "craft_conductor").glob("*.py"))
+    text = re.sub(r'"\s*\+\s*\n\s*"', "", text)  # "a " +\n "b"
+    return re.sub(r'"\s*\n\s*"', "", text)  # Python's "a "\n "b"
+
+
 def test_the_text_translated_is_on_the_pages():
     """Keys are text the pages actually show (a renamed button needs its translation renamed)."""
-    sources = "".join(webui_sources().values())
-    # (and labels the server sends, like the server settings' names)
-    sources += "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "craft_conductor").glob("*.py"))
-    missing = [k for k in catalog("es") if k not in sources and k.replace('"', '\\"') not in sources]
+    sources = page_sources()
+    blank = blanked(sources)
+
+    def written(k):  # as a page script writes it, with \" and \n
+        return {k, k.replace('"', '\\"'), json.dumps(k, ensure_ascii=False)[1:-1]}
+    missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
+               and not any(blanked(w) in blank for w in written(k))]
     assert not missing, missing[:10]
     site = (SITE / "join.js").read_text(encoding="utf-8")
     for code, cat in site_catalogs().items():
@@ -97,6 +116,8 @@ def test_catalogs_are_served(running):
 
 KEEP = {"Craft Conductor"}  # names that are the same in every language
 T_CALL = re.compile(r'\bt\(\s*("(?:[^"\\]|\\.)*")\s*\)')  # t("…")
+STR = r'("(?:[^"\\]|\\.)*")'
+T_PICK = re.compile(rf'\bt\([^()"]{{1,80}}\?\s*{STR}\s*:\s*{STR}\s*\)')  # t(on ? "…" : "…")
 H_TEXT = re.compile(r'\bh\(\s*"[\w.-]+"\s*,\s*(?:\{[^{}]*\}|null)\s*,\s*("(?:[^"\\]|\\.)*")\s*[,)]')  # h("p", {…}, "…")
 UNTRANSLATED = Path(__file__).with_name("i18n_untranslated.json")
 
@@ -119,7 +140,7 @@ def translations(code):
 
 
 def page_texts(pattern):
-    found = {json.loads(m.group(1)) for m in pattern.finditer("".join(webui_sources().values()))}
+    found = {json.loads(s) for m in pattern.finditer("".join(webui_sources().values())) for s in m.groups()}
     return {s for s in found if re.search("[A-Za-z]{2}", s) and s.strip() not in KEEP}
 
 
@@ -131,7 +152,7 @@ def untranslated(texts):
 def test_every_language_translates_every_message_the_pages_ask_for():
     """Text a page passes to t() is shown in English when a language hasn't got it: 55 messages
     (People, unsaved changes, invites) were English in all nine."""
-    missing = untranslated(page_texts(T_CALL))
+    missing = untranslated(page_texts(T_CALL) | page_texts(T_PICK))
     assert missing == [], f"{len(missing)} with no translation in some language: {missing[:10]}"
 
 
@@ -159,6 +180,45 @@ def test_reviewed_fixes_are_for_text_on_the_pages():
     assert set(fixes) <= set(web.LANGUAGES) and sum(map(len, fixes.values())) > 50
     stale = [(code, k) for code, cat in fixes.items() for k in cat if k not in sources and k.replace('"', '\\"') not in sources]
     assert not stale, stale[:10]
+
+
+FILLED = {  # text as the panel shows it, filled in -> what must survive into every translation
+    "Sharing on port 8766.": "8766",
+    "Server is up (Minecraft 26.1)": "26.1",
+    "Server crashed (out of memory); restarting.": "out of memory",
+    "Updated: Minecraft 26.1.1": "Minecraft 26.1.1",
+    "The control panel is on the internet at https://ab-cd.trycloudflare.com": "https://ab-cd.trycloudflare.com",
+    "Minecraft 1.21.1 with fabric 0.16.5, 4 GB of memory.": "fabric 0.16.5",
+    "This code works once, for 4:59 more.": "59",
+    "Removed Helper1179.": "Helper1179",
+    "Same Wi-Fi or local network (192.168.1.20)": "192.168.1.20",
+    "Mods on this server": "",
+    "Show password": "",
+}
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_filled_in_text_is_translated():
+    """Text with a value in it ("Sharing on port 8766.") was English in every language: the entry
+    with the blank ("Sharing on port {port}.") translates it, keeping the value (#491, #492)."""
+    texts = [*FILLED, "Words no page has (42)"]
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps(texts)],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    for code, got in json.loads(r.stdout).items():
+        for text, keep in FILLED.items():
+            assert got[text] != text and keep in got[text], (code, text, got[text])
+        assert got["Words no page has (42)"] == "Words no page has (42)", code
+
+
+def test_the_console_shows_lines_as_written():
+    """h() translates text, and text with a value in it is translated now: a player's chat line
+    like "5 players" would have been too. The console's lines go in as plain text."""
+    js = (WEBUI / "app-cards.js").read_text(encoding="utf-8")
+    line = js[js.index('h("div", { class: "cc-log-line "'):]
+    line = line[:line.index("out.append(frag)")]
+    assert "document.createTextNode(stamp ? l.text.slice(stamp[0].length) : l.text)" in line
 
 
 def test_the_panel_translations_keep_their_placeholders():

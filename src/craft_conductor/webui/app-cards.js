@@ -25,7 +25,8 @@ function consolePanel({ compact = false, tools = null, activity = null } = {}) {
       const stamp = l.text.match(/^\[[0-9: .-]+\]/);
       frag.append(h("div", { class: "cc-log-line " + cls(l) },
         stamp ? h("span", { class: "cc-log-timestamp" }, stamp[0]) : null,
-        stamp ? l.text.slice(stamp[0].length) : l.text));
+        // (as written: a player's chat that looks like the panel's text, "5 players", stays untranslated)
+        document.createTextNode(stamp ? l.text.slice(stamp[0].length) : l.text)));
     }
     out.append(frag);
     while (out.childElementCount > (compact ? 500 : 3000)) out.firstChild.remove();

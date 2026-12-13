@@ -527,10 +527,12 @@ def wanted(loader: str, ranges: list[str]) -> str:
 
 # ------------------------------------------------------------------ the check
 def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_version: str | None,
-          java_major: int | None = None, side: str = "client", complete: bool = True) -> list[Problem]:
+          java_major: int | None = None, side: str = "client", complete: bool = True,
+          gone: frozenset[str] | set[str] = frozenset()) -> list[Problem]:
     """What the loader would refuse, for the mods that load on ``side`` (client or server).
     ``complete`` is False when some files couldn't be read: a mod missing may be in one of
-    those, so only the problems with mods that are there are told."""
+    those, so only the problems with mods that are there are told; and those with the mods in
+    ``gone``, known to be missing: they were in a modpack's mod that was taken out (#493)."""
     if loader not in LOADERS:
         return []
     matches = fabric_matches if loader == "fabric" else maven_matches
@@ -565,7 +567,7 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
                 continue
             want = wanted(loader, dep.ranges)
             if not present:
-                if not complete:
+                if not complete and dep.id not in gone:
                     continue
                 p = Problem("missing", m.name, m.id, dep.id, f"{who} needs {dep.id} ({want}), which is missing.", m.file)
             else:
