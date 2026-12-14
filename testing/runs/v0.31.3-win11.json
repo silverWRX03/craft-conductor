@@ -347,6 +347,13 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate 4 (bf4904e), two throwaway copies. Typed the password and clicked Uninstall once: Uninstalling... after 1 s, both times (first run with the owner's Yes on the administrator prompt; second run had no firewall part). The plan's For you to do item and the report's Left for you step have a plain info mark in the muted colour (no red cross; red shows only for failed steps). Report: removed settings and state and the program (deleted itself after closing), kept servers, backups, exports, games as chosen. Uninstall code unchanged since candidate 4.",
       "evidence": "results/v0.31.3/shots/1191-report.png"
+    },
+    "1179": {
+      "status": "pass",
+      "tested_at": "2026-12-14T22:18:36+00:00",
+      "tester": "Claude Code + owner",
+      "notes": "0.31.3 candidate 4 (bf4904e), the panel's Tailscale address (Use Tailscale, tailnet only). Invited test person: old passkeys removed first; 4 added from 4 separate browsers (virtual authenticators, each its own profile), the 5th by the owner on an Android phone with a real fingerprint (worked); a 6th browser was refused with 'there are already 5 passkeys; remove one first', count stayed 5. Then as the owner, Add fingerprint or face sign-in on the Tailscale address still worked (that test passkey removed after). Sign-in code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3 (s1179c-f_0313.js logs)"
     }
   },
   "notes": ""
