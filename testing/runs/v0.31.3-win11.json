@@ -333,6 +333,20 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate 2 (bbfde08). Test 1176 (Fabric 1.21.1, Fabric Loader 0.19.5 pack, servers on D:): architectury-13.0.11-fabric.jar set aside, Start: the server didn't start, problem box 'A mod needs architectury, which isn't installed' with 'Add architectury (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.', evidence the loader's 'requires version 13.0.8 or later of architectury, which is missing!' line, buttons Add architectury and Dismiss. Jar put back after.",
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/494"
+    },
+    "1169": {
+      "status": "pass",
+      "tested_at": "2026-12-14T21:13:43+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), throwaway copy with its own program, home and Documents. Exports folder in Documents; a folder of my own there held a notes file and an export (.craft-conductor.zip). Uninstall with Delete my exports ticked listed only the zip (not the folder), deleted only it; the notes file and a second notes folder are still there. The one Windows administrator prompt (a rule Windows made for the copy's Java) was answered Yes by the owner; the report says that rule was removed. Uninstall code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3/1191-uninstall-report.txt"
+    },
+    "1191": {
+      "status": "pass",
+      "tested_at": "2026-12-14T21:13:43+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), two throwaway copies. Typed the password and clicked Uninstall once: Uninstalling... after 1 s, both times (first run with the owner's Yes on the administrator prompt; second run had no firewall part). The plan's For you to do item and the report's Left for you step have a plain info mark in the muted colour (no red cross; red shows only for failed steps). Report: removed settings and state and the program (deleted itself after closing), kept servers, backups, exports, games as chosen. Uninstall code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3/shots/1191-report.png"
     }
   },
   "notes": ""

@@ -10374,5 +10374,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1194,
+    "section": "0.31.3 candidate fixes",
+    "step": "Pick Español (then one more language) in Craft Conductor settings → Appearance. On Servers, press Delete for a server called A Minecraft server: the title, both choices, the Windows Firewall note (if it has a rule) and, with Delete everything, the line to type its name and the error for a wrong name are all in that language, the server's name kept as it is (not translated). Typing A Minecraft server deletes it; the question about removing its firewall rule is in that language too. (#502)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
