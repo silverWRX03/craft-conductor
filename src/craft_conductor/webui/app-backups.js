@@ -229,7 +229,8 @@ views.backups = () => {
   loadSettings();
   const onStatus = (s) => {
     const stopped = !!(s && s.state === "stopped");
-    if ((shownStopped !== null && stopped !== shownStopped) || copying) load();
+    // (wantList: a copy just finished, so the cloud's list is asked for once more, after the last copy too, #512)
+    if ((shownStopped !== null && stopped !== shownStopped) || copying || (wantList && cloud && cloud.connected)) load();
   };
   return { onJobDone: load, onStatus };
 };
