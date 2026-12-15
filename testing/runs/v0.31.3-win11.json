@@ -100,7 +100,8 @@
     1190,
     1191,
     1192,
-    1193
+    1193,
+    1194
   ],
   "results": {
     "1175": {
@@ -356,11 +357,53 @@
       "evidence": "results/v0.31.3 (s1179c-f_0313.js logs)"
     },
     "1131": {
-      "status": "fail",
-      "tested_at": "2026-12-15T18:37:25+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:01+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "0.31.3 candidate 4 (bf4904e), rclone v1.76.0. rclone's shared Google client still rate-limited (#473), so the owner's own Google client (Desktop app, drive.file, testing) was used through Advanced. Sign in to Google Drive on an Android phone through the Tailscale address: Google sign-in worked and ended on 127.0.0.1:53682 (can't be reached). Pasting the address the in-app browser shows (127.0.0.1:53682, no code) said 'from another sign-in' (#506); the whole address was accepted, but the card never said Connected: the sign-in failed with '<---End paste'. rclone answers with an encoded settings blob when given settings, which the app didn't read (#507).",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/507"
+      "notes": "Retest on 0.31.3 candidate 5 (b104017), rclone v1.76.0, owner's own Google client (Advanced). Sign in to Google Drive on the owner's Android phone through the Tailscale address; the whole 127.0.0.1:53682 address pasted, Finish: Connected (Google Drive, Craft Conductor backups). In Drive only a 'Craft Conductor backups' folder at the top (a test-1175 folder in it, its copies and details files). Candidate 4 failed (#507, #506), fixed in #508.",
+      "evidence": "",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-15T18:37:25+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "0.31.3 candidate 4 (bf4904e), rclone v1.76.0. rclone's shared Google client still rate-limited (#473), so the owner's own Google client (Desktop app, drive.file, testing) was used through Advanced. Sign in to Google Drive on an Android phone through the Tailscale address: Google sign-in worked and ended on 127.0.0.1:53682 (can't be reached). Pasting the address the in-app browser shows (127.0.0.1:53682, no code) said 'from another sign-in' (#506); the whole address was accepted, but the card never said Connected: the sign-in failed with '<---End paste'. rclone answers with an encoded settings blob when given settings, which the app didn't read (#507).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/507"
+      }
+    },
+    "1194": {
+      "status": "fail",
+      "tested_at": "2026-12-15T22:07:01+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5 (b104017). Server 'A Minecraft server' (vanilla 26.4, never started, so no firewall rule/note). German and Spanish: title, both choices, 'Type A Minecraft server to confirm' line and the wrong-name error all translated, name kept in them. Typing the name in Spanish deleted it (folder gone). FAIL: the name box's hint was translated ('Un servidor de Minecraft'), so it shows a name that doesn't delete it (#509). Also seen: the Servers page's closing-tab banner half English (#510).",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/509"
+    },
+    "1166": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:01+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "0.31.3 candidate 5: Google Drive (drive.file scope) sign-in link opened on the phone and the connection finished: no 'illegal base64 data' error, card Connected.",
+      "evidence": ""
+    },
+    "1157": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:02+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5, test-1175, Copies to keep there 2: after three backups the oldest of them (1132_note_1) and every older backup say 'Not kept there' in the Cloud column; the two newest say In Google Drive.",
+      "evidence": "results/v0.31.3/shots/1132-fresh.png"
+    },
+    "1158": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:02+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5: 1132_note_2 (archive and its details .json) moved out of the backups folder; its Cloud only row's Download brought both back: What was backed up? shows Minecraft 26.4, 0 mods, the Included list, 'Only the world changed since the previous backup', integrity checked. Restore offered Roll back the whole server; 'rolled back to 20261215-155942-1132_note_2.tar.gz: Minecraft 26.4, 0 mod(s).'",
+      "evidence": "results/v0.31.3/shots/1158-details.png"
+    },
+    "1132": {
+      "status": "fail",
+      "tested_at": "2026-12-15T22:18:02+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5, test-1175 (vanilla 26.4, 136 MB backups), Also copy to Google Drive, Copies to keep there 2. Back up now x3: each Cloud cell went to In Google Drive; the oldest was deleted there (state pruned). FAIL: the In Google Drive card kept listing note_1 + note_2 after note_3 finished, right only after a reload (#512). Download of a Cloud only row (note_2 deleted by hand) put it back and Restore (Roll back) worked.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/512"
     }
   },
   "notes": ""
