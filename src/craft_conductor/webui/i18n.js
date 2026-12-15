@@ -159,6 +159,12 @@ function t(text) {
   return filled === null ? text : trimmed !== text ? text.replace(trimmed, () => filled) : filled;
 }
 
+// A translated message with its blanks filled in by the page: tf("Delete {name}?", { name }). The values are put
+// in as they are (a server called "A Minecraft server" keeps its name), and the text h() gets is already translated (#502).
+function tf(text, values) {
+  return t(text).replace(/\{(\w+)\}/g, (all, n) => (n in values ? String(values[n]) : all));
+}
+
 // Text with its blanks filled in ("Sharing on port 8766.", a server's "Server is up (Minecraft 26.1)") is
 // translated by the entry with the blanks ("Sharing on port {port}."), the values put in the translation (#491, #492).
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])

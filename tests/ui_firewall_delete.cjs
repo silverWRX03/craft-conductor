@@ -4,14 +4,38 @@ const assert = require('node:assert/strict');
 (async () => {
   const channel = process.env.CRAFT_UI_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
   const browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const base = process.argv[2];
   const H = { 'X-CRAFT-CONDUCTOR': '1' };
   assert.equal((await page.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: H })).status(), 200);
   assert.equal((await page.request.post(base + '/api/auth/change', { data: { mode: 'pin', secret: '2468' }, headers: H })).status(), 200);
-  await page.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); });
+  await page.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); localStorage.setItem('craft-conductor-lang', 'en'); });
+
+  // In Spanish the whole window is Spanish, the server's name kept as it is (#502).
+  const es = await context.newPage();  // (signed in too)
+  es.on('pageerror', (e) => errors.push(e.message));
+  await es.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); localStorage.setItem('craft-conductor-lang', 'es'); });
+  await es.goto(base + '/#servers');
+  const esCard = es.locator('.server-card', { hasText: 'Alpha' });
+  await esCard.waitFor();
+  await esCard.locator('[data-act="delete"]').click();
+  const esBox = es.locator('#delete-server');
+  await esBox.getByText('Tiene una regla en el Firewall de Windows:').waitFor({ timeout: 20000 });
+  await esBox.getByText('Eliminar todo', { exact: true }).first().click();
+  await esBox.getByText('Escribe Alpha para confirmar').waitFor();
+  await esBox.locator('input').fill('Beta');
+  await esBox.locator('button[type="submit"]').click();
+  await esBox.getByText('Escribe el nombre del servidor, Alpha, para eliminarlo todo.').waitFor();
+  const esText = await esBox.innerText();
+  assert.match(esText, /¿Eliminar Alpha\?/);
+  assert.match(esText, /Después de eliminarlo se te preguntará si quieres quitar también esa regla\./);
+  assert.match(esText, /Se quita de la lista; el mundo y los mods se quedan en /);
+  assert.match(esText, /No se puede deshacer\./);
+  assert.doesNotMatch(esText, /Delete|Take it off|erased|undone|to confirm|It has|asked whether|server's name/);
+  await es.close();
 
   await page.goto(base + '/#servers');
   const card = page.locator('.server-card', { hasText: 'Alpha' });

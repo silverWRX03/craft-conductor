@@ -2401,5 +2401,22 @@
   "last used {time}": "آخر استخدام {time}",
   "added {time}": "أُضيف {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 القائمة البيضاء مفعّلة: يمكن فقط للاعبين الذين تضيفهم الانضمام. أضف أصدقاءك (ونفسك) في صفحة اللاعبين.",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ القائمة البيضاء معطّلة، ويمكن الوصول إلى هذا الخادم من الإنترنت: يمكن لأي شخص يجده الانضمام."
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ القائمة البيضاء معطّلة، ويمكن الوصول إلى هذا الخادم من الإنترنت: يمكن لأي شخص يجده الانضمام.",
+  "Delete {name}?": "حذف {name}؟",
+  "Take it off the list; the world and mods stay in {folder}.": "إزالته من القائمة؛ يبقى العالم والتعديلات في {folder}.",
+  "The world, mods, backups and settings are erased. This can't be undone.": "يُمسح العالم والتعديلات والنسخ الاحتياطية والإعدادات. لا يمكن التراجع عن هذا.",
+  "Type {name} to confirm": "اكتب {name} للتأكيد",
+  "Type the server's name, {name}, to delete everything.": "اكتب اسم الخادم، {name}، لحذف كل شيء.",
+  "It has a rule in Windows Firewall:": "له قاعدة في جدار حماية Windows:",
+  "It has {n} rules in Windows Firewall:": "له {n} قواعد في جدار حماية Windows:",
+  "After it's deleted you'll be asked whether to remove that rule too.": "بعد حذفه ستُسأل إن كنت تريد إزالة تلك القاعدة أيضًا.",
+  "After it's deleted you'll be asked whether to remove them too.": "بعد حذفه ستُسأل إن كنت تريد إزالتها أيضًا.",
+  "Remove the Windows Firewall rule for {name}?": "إزالة قاعدة جدار حماية Windows الخاصة بـ {name}؟",
+  "Remove the Windows Firewall rules for {name}?": "إزالة قواعد جدار حماية Windows الخاصة بـ {name}؟",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "أنشأ Craft Conductor هذه القاعدة ليصل الأصدقاء إلى المنفذ {port}، ولم يعد شيء هنا يستخدم هذا المنفذ:",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "أنشأ Craft Conductor هذه القواعد ليصل الأصدقاء إلى المنفذ {port}، ولم يعد شيء هنا يستخدم هذا المنفذ:",
+  "Windows asks for permission once.": "يطلب Windows الإذن مرة واحدة.",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "إزالة قاعدة جدار حماية Windows هذه التي أنشأها Craft Conductor؟",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "إزالة كل قواعد جدار حماية Windows التي أنشأها Craft Conductor وعددها {n}؟",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "ستحتاج الخوادم الباقية هنا إلى افحص إعدادي → Let them through Windows Firewall مرة أخرى ليصل إليها الأصدقاء. يطلب Windows الإذن مرة واحدة."
 }

@@ -7,10 +7,12 @@
 // asks for permission once). Keep leaves them.
 async function offerRemoveFirewallRules(what, rules) {
   const listed = rules.map((x) => x.name).join("\n");
-  const some = rules.length === 1 ? "this rule" : "these rules";
-  const question = what
-    ? `Remove the Windows Firewall ${rules.length === 1 ? "rule" : "rules"} for ${what}?\n\nCraft Conductor made ${some} to let friends reach port ${rules[0].port}, and nothing here uses that port any more:\n${listed}\n\nWindows asks for permission once.`
-    : `Remove ${rules.length === 1 ? "this Windows Firewall rule" : `all ${rules.length} Windows Firewall rules`} that Craft Conductor made?\n\n${listed}\n\nServers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.`;
+  const one = rules.length === 1;
+  const question = what  // (written in parts, each translated: a name or port inside isn't, #502)
+    ? `${tf(one ? "Remove the Windows Firewall rule for {name}?" : "Remove the Windows Firewall rules for {name}?", { name: what })}\n\n`
+      + `${tf(one ? "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:" : "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:", { port: rules[0].port })}\n${listed}\n\n${t("Windows asks for permission once.")}`
+    : `${one ? t("Remove this Windows Firewall rule that Craft Conductor made?") : tf("Remove all {n} Windows Firewall rules that Craft Conductor made?", { n: rules.length })}\n\n${listed}\n\n`
+      + t("Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.");
   if (!(await ask(question, { ok: "Remove", cancel: "Keep" }))) return;
   const r = await act(() => api("/api/hub/firewall/remove", { method: "POST", body: { names: rules.map((x) => x.name) } }), "Removing…");
   if (r) toast(r.message);
@@ -30,15 +32,15 @@ function deleteServer(s, after) {
     if (!rules.length) return;
     const one = rules.length === 1;
     fill(firewallNote, h("div", { class: "notice", role: "status" },
-      h("strong", {}, one ? "It has a rule in Windows Firewall: " : `It has ${rules.length} rules in Windows Firewall: `),
+      h("strong", {}, one ? "It has a rule in Windows Firewall: " : tf("It has {n} rules in Windows Firewall: ", { n: rules.length })),
       rules.map((x) => x.name).join(", "), ". ",
-      `After it's deleted you'll be asked whether to remove ${one ? "that rule" : "them"} too.`));
+      one ? t("After it's deleted you'll be asked whether to remove that rule too.") : t("After it's deleted you'll be asked whether to remove them too.")));
   });
   const render = (error) => {
     const typed = h("input", { autocomplete: "off", placeholder: s.name });
     const go = async (e) => {
       e.preventDefault();
-      if (everything && typed.value.trim() !== s.name) return render(`Type the server's name, ${s.name}, to delete everything.`);
+      if (everything && typed.value.trim() !== s.name) return render(tf("Type the server's name, {name}, to delete everything.", { name: s.name }));
       try {
         const rules = await lookup;
         const r = await api("/api/hub/delete", { method: "POST", body: { id: s.id, delete_files: everything } });
@@ -51,15 +53,15 @@ function deleteServer(s, after) {
     const choice = (value, title, desc) => h("button", { type: "button", class: "choice" + (everything === value ? " selected" : "") + (value ? " danger" : ""),
       onclick: () => { everything = value; render(); } }, h("strong", {}, title), h("span", { class: "small muted" }, desc));
     fill(box,
-      h("h2", { id: "delete-title" }, `Delete ${s.name}?`),
+      h("h2", { id: "delete-title" }, tf("Delete {name}?", { name: s.name })),
       s.state === "running" || s.state === "starting" ? h("div", { class: "notice warn" }, "Stop the server first.") : null,
       h("p", {}, "Would you also like to delete its world, mods and everything else that belongs to it?"),
       firewallNote,
       h("div", { class: "choices" },
-        choice(false, "Keep the files", `Take it off the list; the world and mods stay in ${s.folder}.`),
-        choice(true, "Delete everything", "The world, mods, backups and settings are erased. This can't be undone.")),
+        choice(false, "Keep the files", tf("Take it off the list; the world and mods stay in {folder}.", { folder: s.folder })),
+        choice(true, "Delete everything", t("The world, mods, backups and settings are erased. This can't be undone."))),
       h("form", { class: "mt", onsubmit: go },
-        everything ? h("label", {}, `Type ${s.name} to confirm`, typed) : null,
+        everything ? h("label", {}, tf("Type {name} to confirm", { name: s.name }), typed) : null,
         h("p", { class: "error" }, error || ""),
         h("div", { class: "row" },
           h("button", { class: "btn danger", type: "submit" }, everything ? "Delete everything" : "Remove from the list"),

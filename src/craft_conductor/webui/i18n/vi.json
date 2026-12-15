@@ -2401,5 +2401,22 @@
   "last used {time}": "dùng lần cuối {time}",
   "added {time}": "đã thêm {time}",
   "🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.": "🔒 Danh sách trắng đang bật: chỉ người chơi bạn thêm mới vào được. Thêm bạn bè (và chính bạn) ở trang Người chơi.",
-  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ Danh sách trắng đang tắt và máy chủ này có thể truy cập từ internet: ai tìm thấy cũng có thể vào."
+  "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.": "⚠ Danh sách trắng đang tắt và máy chủ này có thể truy cập từ internet: ai tìm thấy cũng có thể vào.",
+  "Delete {name}?": "Xóa {name}?",
+  "Take it off the list; the world and mods stay in {folder}.": "Gỡ khỏi danh sách; thế giới và các mod vẫn nằm trong {folder}.",
+  "The world, mods, backups and settings are erased. This can't be undone.": "Thế giới, các mod, bản sao lưu và cài đặt sẽ bị xóa. Không thể hoàn tác.",
+  "Type {name} to confirm": "Nhập {name} để xác nhận",
+  "Type the server's name, {name}, to delete everything.": "Nhập tên máy chủ, {name}, để xóa tất cả.",
+  "It has a rule in Windows Firewall:": "Nó có một quy tắc trong Tường lửa Windows:",
+  "It has {n} rules in Windows Firewall:": "Nó có {n} quy tắc trong Tường lửa Windows:",
+  "After it's deleted you'll be asked whether to remove that rule too.": "Sau khi xóa, bạn sẽ được hỏi có gỡ cả quy tắc đó không.",
+  "After it's deleted you'll be asked whether to remove them too.": "Sau khi xóa, bạn sẽ được hỏi có gỡ cả các quy tắc đó không.",
+  "Remove the Windows Firewall rule for {name}?": "Gỡ quy tắc Tường lửa Windows cho {name}?",
+  "Remove the Windows Firewall rules for {name}?": "Gỡ các quy tắc Tường lửa Windows cho {name}?",
+  "Craft Conductor made this rule to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor đã tạo quy tắc này để bạn bè vào được cổng {port}, và giờ không còn gì ở đây dùng cổng đó:",
+  "Craft Conductor made these rules to let friends reach port {port}, and nothing here uses that port any more:": "Craft Conductor đã tạo các quy tắc này để bạn bè vào được cổng {port}, và giờ không còn gì ở đây dùng cổng đó:",
+  "Windows asks for permission once.": "Windows hỏi quyền một lần.",
+  "Remove this Windows Firewall rule that Craft Conductor made?": "Gỡ quy tắc Tường lửa Windows này do Craft Conductor tạo?",
+  "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Gỡ cả {n} quy tắc Tường lửa Windows do Craft Conductor tạo?",
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Các máy chủ vẫn còn ở đây sẽ cần Kiểm tra thiết lập → Let them through Windows Firewall lại để bạn bè vào được. Windows hỏi quyền một lần."
 }
