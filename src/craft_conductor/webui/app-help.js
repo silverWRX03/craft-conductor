@@ -477,7 +477,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
         } }, "Cancel this code")));
     } }, "Show a pairing QR code");
     const devices = r.devices.length ? h("ul", { class: "list" }, r.devices.map((d) => h("li", {},
-      h("div", { class: "grow" }, h("strong", {}, d.name), " ", h("span", { class: "tag" }, (r.people.find((p) => p.id === d.user_id) || {}).name || "?"),
+      h("div", { class: "grow" }, h("strong", { translate: "no" }, d.name), " ", h("span", { class: "tag" }, (r.people.find((p) => p.id === d.user_id) || {}).name || "?"),
         h("div", { class: "muted small" }, `paired ${new Date(d.created * 1000).toLocaleDateString()} · last used ${ago(d.last_seen)}${d.last_ip ? " from " + d.last_ip : ""}`)),
       h("button", { class: "btn small danger", onclick: async () => (await ask(`Sign out ${d.name}? It will need to be paired again.`, { ok: "Sign out", danger: true })) &&
         act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), `${d.name} signed out`).then(load) }, "Sign out"))))

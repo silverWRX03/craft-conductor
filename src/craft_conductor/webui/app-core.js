@@ -18,6 +18,8 @@ const runsPlugins = (loader) => loader === "paper" || loader === "purpur";
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
+  // (translate: "no": a name, shown as it is: a server called "A Minecraft server" isn't translated, #509)
+  const keep = !!attrs && attrs.translate === "no";
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
     if ((k === "href" || k === "src") && !safeUrl(String(v), tag === "img")) continue;  // (links from mod sites: web addresses only)
@@ -31,11 +33,11 @@ function h(tag, attrs = {}, ...children) {
     }
     else if (k === "value") el.value = v;
     else if (k === "checked") el.checked = !!v;
-    else el.setAttribute(k, v === true ? "" : k === "placeholder" || k === "title" || k === "aria-label" ? t(String(v)) : v);
+    else el.setAttribute(k, v === true ? "" : !keep && (k === "placeholder" || k === "title" || k === "aria-label") ? t(String(v)) : v);
   }
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(typeof c === "string" ? t(c) : String(c)));  // (i18n.js)
+    el.append(c instanceof Node ? c : document.createTextNode(typeof c === "string" && !keep ? t(c) : String(c)));  // (i18n.js)
   }
   // A button showing only a symbol ("✕", "📂") is named by its tooltip for screen readers.
   if (tag === "button" && el.title && !el.hasAttribute("aria-label") && !/\p{L}/u.test(el.textContent)) el.setAttribute("aria-label", el.title);

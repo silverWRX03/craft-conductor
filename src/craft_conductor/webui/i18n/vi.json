@@ -2418,5 +2418,8 @@
   "Windows asks for permission once.": "Windows hỏi quyền một lần.",
   "Remove this Windows Firewall rule that Craft Conductor made?": "Gỡ quy tắc Tường lửa Windows này do Craft Conductor tạo?",
   "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Gỡ cả {n} quy tắc Tường lửa Windows do Craft Conductor tạo?",
-  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Các máy chủ vẫn còn ở đây sẽ cần Kiểm tra thiết lập → Let them through Windows Firewall lại để bạn bè vào được. Windows hỏi quyền một lần."
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Các máy chủ vẫn còn ở đây sẽ cần Kiểm tra thiết lập → Let them through Windows Firewall lại để bạn bè vào được. Windows hỏi quyền một lần.",
+  "Your servers keep running and anything Craft Conductor is doing carries on.": "Các máy chủ của bạn vẫn tiếp tục chạy và mọi việc Craft Conductor đang làm vẫn tiếp diễn.",
+  "Open Craft Conductor again from its icon to come back here;": "Mở lại Craft Conductor từ biểu tượng của nó để quay lại đây;",
+  "Open this page again to come back;": "Mở lại trang này để quay lại;"
 }

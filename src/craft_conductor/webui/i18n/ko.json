@@ -2418,5 +2418,8 @@
   "Windows asks for permission once.": "Windows가 한 번 권한을 요청합니다.",
   "Remove this Windows Firewall rule that Craft Conductor made?": "Craft Conductor가 만든 이 Windows 방화벽 규칙을 제거할까요?",
   "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Craft Conductor가 만든 Windows 방화벽 규칙 {n}개를 모두 제거할까요?",
-  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "아직 여기 있는 서버는 친구들이 접속하려면 내 설정 점검 → Let them through Windows Firewall을 다시 해야 합니다. Windows가 한 번 권한을 요청합니다."
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "아직 여기 있는 서버는 친구들이 접속하려면 내 설정 점검 → Let them through Windows Firewall을 다시 해야 합니다. Windows가 한 번 권한을 요청합니다.",
+  "Your servers keep running and anything Craft Conductor is doing carries on.": "서버는 계속 실행되고 Craft Conductor가 하던 일도 계속됩니다.",
+  "Open Craft Conductor again from its icon to come back here;": "여기로 돌아오려면 아이콘에서 Craft Conductor를 다시 여세요.",
+  "Open this page again to come back;": "돌아오려면 이 페이지를 다시 여세요."
 }

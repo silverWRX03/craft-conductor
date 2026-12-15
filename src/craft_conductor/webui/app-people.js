@@ -109,7 +109,7 @@ function grantRow(catalog, srv, start, onChange) {
     draw();
   });
   const el = h("div", { class: "grant-row" },
-    h("div", { class: "row" }, h("label", { class: "check-row grow" }, include, h("strong", {}, srv.name)), role),
+    h("div", { class: "row" }, h("label", { class: "check-row grow" }, include, h("strong", { translate: "no" }, srv.name)), role),
     summary, warnings, custom);
   draw();
   return { el, value: () => (st.on ? [...st.caps].sort() : null) };

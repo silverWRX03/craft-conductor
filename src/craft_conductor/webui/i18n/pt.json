@@ -2418,5 +2418,8 @@
   "Windows asks for permission once.": "O Windows pede permissão uma vez.",
   "Remove this Windows Firewall rule that Craft Conductor made?": "Remover esta regra do Firewall do Windows que o Craft Conductor criou?",
   "Remove all {n} Windows Firewall rules that Craft Conductor made?": "Remover todas as {n} regras do Firewall do Windows que o Craft Conductor criou?",
-  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Os servidores que continuam aqui vão precisar de Verificar minha configuração → Let them through Windows Firewall de novo para os amigos os alcançarem. O Windows pede permissão uma vez."
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "Os servidores que continuam aqui vão precisar de Verificar minha configuração → Let them through Windows Firewall de novo para os amigos os alcançarem. O Windows pede permissão uma vez.",
+  "Your servers keep running and anything Craft Conductor is doing carries on.": "Seus servidores continuam rodando e tudo o que o Craft Conductor estiver fazendo continua.",
+  "Open Craft Conductor again from its icon to come back here;": "Abra o Craft Conductor de novo pelo ícone dele para voltar aqui;",
+  "Open this page again to come back;": "Abra esta página de novo para voltar;"
 }

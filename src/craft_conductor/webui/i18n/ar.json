@@ -2418,5 +2418,8 @@
   "Windows asks for permission once.": "يطلب Windows الإذن مرة واحدة.",
   "Remove this Windows Firewall rule that Craft Conductor made?": "إزالة قاعدة جدار حماية Windows هذه التي أنشأها Craft Conductor؟",
   "Remove all {n} Windows Firewall rules that Craft Conductor made?": "إزالة كل قواعد جدار حماية Windows التي أنشأها Craft Conductor وعددها {n}؟",
-  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "ستحتاج الخوادم الباقية هنا إلى افحص إعدادي → Let them through Windows Firewall مرة أخرى ليصل إليها الأصدقاء. يطلب Windows الإذن مرة واحدة."
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "ستحتاج الخوادم الباقية هنا إلى افحص إعدادي → Let them through Windows Firewall مرة أخرى ليصل إليها الأصدقاء. يطلب Windows الإذن مرة واحدة.",
+  "Your servers keep running and anything Craft Conductor is doing carries on.": "تستمر خوادمك في العمل ويستمر كل ما يفعله Craft Conductor.",
+  "Open Craft Conductor again from its icon to come back here;": "افتح Craft Conductor مرة أخرى من أيقونته للعودة إلى هنا؛",
+  "Open this page again to come back;": "افتح هذه الصفحة مرة أخرى للعودة؛"
 }
