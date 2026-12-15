@@ -4,6 +4,7 @@ backup downloaded back. rclone itself is a fake here (FakeRclone): a cloud in a 
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import json
@@ -129,10 +130,16 @@ class FakeRclone:
         if cmd == "authorize":
             assert "--auth-no-open-browser" in args
             proc = FakeProc([])
+            given = [a for a in args[1:] if not a.startswith("--")]
+
+            def answer():  # (as rclone 1.76 prints it: given settings, it answers with them encoded, #507)
+                out = json.dumps(self.token)
+                if len(given) == 2:
+                    out = base64.b64encode(json.dumps({"token": out}).encode()).decode().rstrip("=")
+                return ["Paste the following into your remote machine --->", out, "<---End paste"]
             self.waiting = proc.stdout = Waiting(
                 ["NOTICE: Please go to the following link: http://127.0.0.1:53682/auth?state=abcDEF123",
-                 "NOTICE: Log in and authorize rclone for access", "NOTICE: Waiting for code..."],
-                lambda: ["Paste the following into your remote machine --->", json.dumps(self.token), "<---End paste"])
+                 "NOTICE: Log in and authorize rclone for access", "NOTICE: Waiting for code..."], answer)
             return proc
         if cmd == "copyto":
             if cmd in self.fail:
@@ -305,6 +312,7 @@ def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_ow
                        ("http://127.0.0.1:53682/?state=other&code=x", "another sign-in"),
                        ("http://127.0.0.1:53682/?state=abcDEF123&error=access_denied", "refused"),
                        ("http://127.0.0.1:53682/?state=abcDEF123", "no sign-in code"),
+                       ("http://127.0.0.1:53682/", "no sign-in code.*whole address"),   # (all a phone's page shows, #506)
                        ("not an address at all", "isn't the address")):
         with pytest.raises(CloudError, match=words):
             c.finish_signin(bad)
@@ -320,6 +328,22 @@ def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_ow
         c.finish_signin(good)
     with pytest.raises(CloudError):
         c.start_signin("s3")
+
+
+def test_rclones_answer_is_read_plain_or_encoded():
+    """rclone authorize prints the token's JSON, or, given settings (Drive's drive.file scope), the settings
+    encoded: unpadded base64 of {"token": "<the token's JSON>"} (#507: it never connected)."""
+    token = '{"access_token":"test-access","refresh_token":"test-refresh","expiry":"2026-12-15T13:00:00Z"}'
+    blob = base64.b64encode(json.dumps({"token": token}).encode()).decode().rstrip("=")
+    def pasted(answer):
+        return f"NOTICE: Got code\nPaste the following into your remote machine --->\n{answer}\n<---End paste\n"
+    for answer in (token, blob, blob[:40] + "\n" + blob[40:]):
+        assert cloud.answer_token(pasted(answer)) == token
+    for answer in ("", "not base64 at all!", base64.b64encode(b"[1]").decode(),
+                   base64.b64encode(json.dumps({"token": '{"error": "x"}'}).encode()).decode(),
+                   base64.b64encode(json.dumps({"token": 5}).encode()).decode()):
+        assert cloud.answer_token(pasted(answer)) == ""
+    assert cloud.answer_token("no answer at all") == ""
 
 
 def test_google_drive_through_your_own_client_id(tmp_path):

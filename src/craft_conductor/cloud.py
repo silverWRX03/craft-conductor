@@ -271,6 +271,23 @@ def _local_get(url: str) -> tuple[int, str]:
         return e.code, e.headers.get("Location", "")
 
 
+def answer_token(text: str) -> str:
+    """The token in ``rclone authorize``'s answer (between "--->" and "<---"): the token's JSON itself, or,
+    when it was given settings (Drive's drive.file scope), those settings encoded (unpadded base64 of
+    {"token": "<the token's JSON>"}, #507). "" when there's none."""
+    m = re.search(r"--->(.*?)<---", text, re.S)
+    out = m.group(1).strip() if m else ""
+    try:
+        if out and not out.startswith("{"):
+            out = "".join(out.split())
+            blob = json.loads(base64.b64decode(out + "=" * (-len(out) % 4)))
+            out = blob.get("token") if isinstance(blob, dict) else ""
+        data = json.loads(out) if isinstance(out, str) and out else None
+    except ValueError:  # (bad base64 or JSON)
+        return ""
+    return out if isinstance(data, dict) and data.get("access_token") else ""
+
+
 class SignIn:
     """``rclone authorize``: rclone waits on this computer (http://127.0.0.1:<port>/) for the service's
     answer and prints the token once the owner signed in. The owner signs in from any device, at
@@ -322,15 +339,12 @@ class SignIn:
         self.proc.wait()
         self._timer.cancel()
         text = "".join(out)
-        m = re.search(r"--->\s*(\{.*?\})\s*<---", text, re.S)
         if self.state == "waiting":
-            token = m.group(1) if m else ""
-            try:
-                ok = bool(token) and isinstance(json.loads(token), dict) and "access_token" in json.loads(token)
-            except ValueError:
-                ok = False
-            if ok and self.proc.returncode == 0:
+            token = answer_token(text)
+            if token and self.proc.returncode == 0:
                 self.token = token  # (still "waiting" while on_done keeps it: the page asks until it's connected)
+            elif "<---" in text and self.proc.returncode == 0:
+                self.state, self.error = "failed", "rclone's answer couldn't be read: cancel and try again"
             else:
                 self.state, self.error = "failed", why(last) if last else "the sign-in didn't finish"
         if self._on_done is not None:
@@ -372,6 +386,9 @@ class SignIn:
         if (u.scheme != "http" or u.hostname not in ("127.0.0.1", "localhost") or port != want or u.path not in ("", "/")
                 or u.username or u.password):
             raise CloudError(f"that isn't the address the browser ended on (it starts with http://127.0.0.1:{want}/)")
+        if not q:  # (a phone's page shows only "127.0.0.1:53682": not "from another sign-in", #506)
+            raise CloudError("that address has no sign-in code in it: copy the whole address, with everything after "
+                             "\"?\" (on a phone: ⋮ → Share → Copy)")
         if (q.get("state") or [""])[0] != self._state():
             raise CloudError("that address is from another sign-in: sign in again with the link above")
         if q.get("error"):
