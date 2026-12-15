@@ -19,9 +19,11 @@ const readline = require('node:readline');
   const inCloud = page.locator('.card', { has: page.locator('h3', { hasText: /^In / }) });
   await inCloud.getByText('No copies there yet.').waitFor({ timeout: 20000 });
   console.log('uploading');
-  await new Promise((done) => readline.createInterface({ input: process.stdin }).once('line', done));
+  const rl = readline.createInterface({ input: process.stdin });
+  await new Promise((done) => rl.once('line', done));
+  rl.close();
   // The page's status comes every few seconds: within a few of them the list has the copy, no reload.
-  await inCloud.getByText(name).waitFor({ timeout: 20000 });
+  await inCloud.getByText(name).waitFor({ timeout: 20000 }).catch(async (e) => { console.error('card:', await inCloud.innerText()); throw e; });
   assert.match(await inCloud.innerText(), /1 copy/);
   assert.deepEqual(errors, []);
   await browser.close();

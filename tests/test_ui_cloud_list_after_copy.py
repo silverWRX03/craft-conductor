@@ -36,10 +36,11 @@ def test_a_finished_copy_shows_in_the_cloud_list(hub_env, tmp_path):
         said = page.stdout.readline()
         assert said.strip() == "uploading", said + page.stdout.read()
         # The copy finishes: it's in the cloud now, and nothing is copying any more.
-        fake.files[f"{cloud.FOLDER}/{cloud.safe_name(d.m.config.root.name)}/{name}"] = (folder / name).read_bytes()
+        fake.files[f"my-bucket/{cloud.FOLDER}/{cloud.safe_name(d.m.config.root.name)}/{name}"] = (folder / name).read_bytes()
         c.status[key] = {"state": "done", "time": 0}
+        c._lists.pop(str(d.m.config.root), None)  # (as a finished copy does: the cloud's list is asked again)
         page.stdin.write("done\n")
-        page.stdin.flush()
+        page.stdin.close()
         out = page.stdout.read()
         assert page.wait(timeout=120) == 0, out
     finally:
