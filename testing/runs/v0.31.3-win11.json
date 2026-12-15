@@ -354,6 +354,13 @@
       "tester": "Claude Code + owner",
       "notes": "0.31.3 candidate 4 (bf4904e), the panel's Tailscale address (Use Tailscale, tailnet only). Invited test person: old passkeys removed first; 4 added from 4 separate browsers (virtual authenticators, each its own profile), the 5th by the owner on an Android phone with a real fingerprint (worked); a 6th browser was refused with 'there are already 5 passkeys; remove one first', count stayed 5. Then as the owner, Add fingerprint or face sign-in on the Tailscale address still worked (that test passkey removed after). Sign-in code unchanged since candidate 4.",
       "evidence": "results/v0.31.3 (s1179c-f_0313.js logs)"
+    },
+    "1131": {
+      "status": "fail",
+      "tested_at": "2026-12-15T18:37:25+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), rclone v1.76.0. rclone's shared Google client still rate-limited (#473), so the owner's own Google client (Desktop app, drive.file, testing) was used through Advanced. Sign in to Google Drive on an Android phone through the Tailscale address: Google sign-in worked and ended on 127.0.0.1:53682 (can't be reached). Pasting the address the in-app browser shows (127.0.0.1:53682, no code) said 'from another sign-in' (#506); the whole address was accepted, but the card never said Connected: the sign-in failed with '<---End paste'. rclone answers with an encoded settings blob when given settings, which the app didn't read (#507).",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/507"
     }
   },
   "notes": ""

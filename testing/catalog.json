@@ -10382,5 +10382,15 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1195,
+    "section": "Fix: Google Drive sign-in (#506, #507)",
+    "step": "Settings → Folders → Cloud backups → Google Drive → Connect, Sign in to Google Drive on a PHONE. First paste only http://127.0.0.1:53682/ (no ?code=…): it says the address has no sign-in code and to copy the whole address (not 'from another sign-in'). Then copy the whole address (⋮ → Share → Copy), paste, Finish: the card says Connected (no '<---End paste' failure).",
+    "type": "Core",
+    "tags": [
+      "backups"
+    ],
+    "source": "added-in-git"
   }
 ]
