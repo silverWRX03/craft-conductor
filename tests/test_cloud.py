@@ -369,6 +369,11 @@ def test_google_drive_through_your_own_client_id(tmp_path):
     wait_for(lambda: c.signin.state == "done" and c.connected())
     conf = (c.dir / cloud.CONF).read_text()
     assert f"client_id = {client_id}" in conf and f"client_secret = {secret}" in conf and "scope = drive.file" in conf
+    # Sign in again (the page gives no client): through the same client, not rclone's shared one (#515)
+    c.start_signin("drive")
+    wait_for(lambda: c.info()["signin"]["link"])
+    assert fake.envs[-1]["RCLONE_DRIVE_CLIENT_ID"] == client_id and fake.envs[-1]["RCLONE_DRIVE_CLIENT_SECRET"] == secret
+    c.signin.cancel()
     # without one, rclone's own environment (nothing of Craft Conductor's) as before
     c2, fake2 = make_cloud(tmp_path / "two")
     c2.start_signin("drive")

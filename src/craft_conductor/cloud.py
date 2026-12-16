@@ -534,6 +534,8 @@ class Cloud:
             if not GOOGLE_CLIENT_SECRET.fullmatch(client_secret):
                 raise CloudError("that isn't the client secret Google gave with that client ID")
             client = (client_id, client_secret)
+        elif service == "drive":  # (Sign in again: through your own Google client, if the sign-in has one, #515)
+            client = self._kept_client()
         with self.lock:
             if self.signin is not None and self.signin.state == "waiting":
                 self.signin.cancel()
@@ -544,6 +546,18 @@ class Cloud:
             self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get, client=client)
             self.signin.start()
         return self.info()
+
+    def _kept_client(self) -> tuple[str, str] | None:
+        """Your own Google client, kept with the Drive sign-in (for rclone's renewals): None for rclone's own."""
+        if self.connection().get("service") != "drive":
+            return None
+        try:
+            text = (self.dir / CONF).read_text(encoding="utf-8")
+        except OSError:
+            return None
+        kept = dict(re.findall(r"^(client_id|client_secret) = (.+)$", text, re.M))
+        client_id, secret = kept.get("client_id", "").strip(), kept.get("client_secret", "").strip()
+        return (client_id, secret) if GOOGLE_CLIENT_ID.fullmatch(client_id) and GOOGLE_CLIENT_SECRET.fullmatch(secret) else None
 
     def _signed_in(self, s: SignIn) -> None:
         if s.state != "waiting" or not s.token or s is not self.signin:
