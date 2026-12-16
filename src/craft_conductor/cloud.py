@@ -244,6 +244,9 @@ def why(err: str) -> str:
     return (text[:300] + "…") if len(text) > 300 else (text or "rclone stopped with an error")
 
 
+SIGNED_OUT = "the sign-in stopped working: sign in again, then Try again"
+
+
 def expired(error: str) -> bool:
     """Whether an error says the sign-in (or the keys) don't work any more."""
     return bool(EXPIRED.search(error or ""))
@@ -723,7 +726,8 @@ class Cloud:
             log.info("copied the backup %s to %s", archive.name, self.label())
         except CloudError as e:
             st.clear()
-            st.update(state="failed", error=str(e))
+            # (a sign-in that stopped working, in words: rclone's own says "couldn't fetch token: invalid_grant", #513)
+            st.update(state="failed", error=SIGNED_OUT if expired(str(e)) else str(e))
             log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e)
             self._failed(str(e))
 
