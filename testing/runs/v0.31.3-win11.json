@@ -406,11 +406,18 @@
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/512"
     },
     "1133": {
-      "status": "fail",
-      "tested_at": "2026-12-16T01:58:26+00:00",
+      "status": "blocked",
+      "tested_at": "2026-12-16T04:43:25+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Drive part. Candidate 5: owner removed the app's access in the Google account; Back up now: Not copied + Try again, bell 'Google Drive: the sign-in stopped working. Sign in again…', Folders Paused + Sign in again; the reason under Not copied was rclone's raw invalid_grant text (#513, fixed in candidate 6: now 'the sign-in stopped working: sign in again, then Try again', checked). Candidate 6 (3479ea6): Sign in again on the phone went through rclone's shared Google client and Google said rate limited (#515): the own client kept with the connection wasn't used. R2/B2 part blocked: the owner has no bucket.",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515"
+      "notes": "Drive part passes on candidate 7 (cf6c4d9): with Google's access removed, Back up now gave Not copied + 'the sign-in stopped working: sign in again, then Try again', the bell, Folders Paused; Sign in again on the phone went through the owner's own Google client (#515 fixed, no rate limit; saved client checked), Connected; the copy then went through. R2/B2 part not done: the owner has no bucket.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-16T01:58:26+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Drive part. Candidate 5: owner removed the app's access in the Google account; Back up now: Not copied + Try again, bell 'Google Drive: the sign-in stopped working. Sign in again…', Folders Paused + Sign in again; the reason under Not copied was rclone's raw invalid_grant text (#513, fixed in candidate 6: now 'the sign-in stopped working: sign in again, then Try again', checked). Candidate 6 (3479ea6): Sign in again on the phone went through rclone's shared Google client and Google said rate limited (#515): the own client kept with the connection wasn't used. R2/B2 part blocked: the owner has no bucket.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515"
+      }
     }
   },
   "notes": ""
