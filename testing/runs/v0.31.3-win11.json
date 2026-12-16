@@ -510,6 +510,13 @@
       "tester": "Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-16). No Defender detections in the last 3 days, covering every fix and gate test of this run (downloads, mods, modpacks, Java, backups, updates). Custom scans of the release folder (exe and checksums) and of the whole gate home (servers, mods, Java, backups) found nothing. The exe was not blocked or quarantined when it started.",
       "evidence": ""
+    },
+    "812": {
+      "status": "pass",
+      "tested_at": "2026-12-16T20:24:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). A 1 GB NTFS virtual disk (VHDX as drive S:, made with diskpart after the owner approved the admin prompt) with a fresh Craft Conductor home on it (panel 29987). Vanilla 26.3 server gate-812-small-disk made and running from it (Java 25 downloaded into the home on S:); one backup made (125.5 MB); then the disk filled to 30 MB free (helpers/t812_0313.py, t812b_0313.py). Check my setup: Disk space (bad) Only 30 MB free where the server is, with how to free space and a Delete old backups (keep the newest 3) button; the Dashboard's disk reading said 30 MB free; the strip at the top of the page said Only 30 MB of disk space left (it showed the earlier 702 MB reading until the next disk check, as before). A backup failed cleanly: Activity says couldn't make the backup ...-full.tar.gz: the disk is full (31 MB free). The unfinished file was removed; free some space, or keep fewer backups (the raw backup failed: [Errno 28] line and the details log follow it, as before); no half-made file in the backups folder, only the earlier backup listed. save-all still saved (Minecraft warns Low disk space!). Stop and Start worked with the disk full. After freeing space a backup worked again (created ...-after-free.tar.gz (checked)). Also: with 15 MB free, an update 26.3 -> 26.4 stopped at once (3 s, no countdown to players) with: there isn't room for the backup before it: it needs about 212 MB and the disk has 15 MB free ... Nothing was changed, and the server kept running (still on 26.3, uptime kept going).",
+      "evidence": ""
     }
   },
   "notes": ""
