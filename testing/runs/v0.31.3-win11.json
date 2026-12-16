@@ -468,6 +468,13 @@
       "tester": "Claude Code",
       "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). The Smooth survival server gate-803 (Fabric 0.20.1, Minecraft 26.4) with its Modrinth mods: the log says Loading 47 mods with fabric-api 0.169.4+26.4, ferritecore 9.0.0, krypton 0.3.3, lithium 0.27.0+mc26.4; 0 ERROR and 0 WARN lines, Done after the Restart; lithium.properties and ferritecore.mixin.properties written.",
       "evidence": ""
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:46:18+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), the new gate-home (panel 29986). The Fabric 26.4 server gate-803 running: forceload 0 0, a gold block at 0 100 0 (Test passed), Back up now while running: 20261216-094455-with-gold.tar.gz; removed the block (Test failed), stopped, Roll back: 'rolled back to 20261216-094455-with-gold.tar.gz: Minecraft 26.4, 4 mod(s).' in 9 s (first try, no Access is denied); started: the gold block is back (Test passed).",
+      "evidence": ""
     }
   },
   "notes": ""
