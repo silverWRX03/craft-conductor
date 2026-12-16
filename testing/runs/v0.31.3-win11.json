@@ -404,6 +404,13 @@
       "tester": "Claude Code",
       "notes": "0.31.3 candidate 5, test-1175 (vanilla 26.4, 136 MB backups), Also copy to Google Drive, Copies to keep there 2. Back up now x3: each Cloud cell went to In Google Drive; the oldest was deleted there (state pruned). FAIL: the In Google Drive card kept listing note_1 + note_2 after note_3 finished, right only after a reload (#512). Download of a Cloud only row (note_2 deleted by hand) put it back and Restore (Roll back) worked.",
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/512"
+    },
+    "1133": {
+      "status": "fail",
+      "tested_at": "2026-12-16T01:58:26+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Drive part. Candidate 5: owner removed the app's access in the Google account; Back up now: Not copied + Try again, bell 'Google Drive: the sign-in stopped working. Sign in again…', Folders Paused + Sign in again; the reason under Not copied was rclone's raw invalid_grant text (#513, fixed in candidate 6: now 'the sign-in stopped working: sign in again, then Try again', checked). Candidate 6 (3479ea6): Sign in again on the phone went through rclone's shared Google client and Google said rate limited (#515): the own client kept with the connection wasn't used. R2/B2 part blocked: the owner has no bucket.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515"
     }
   },
   "notes": ""
