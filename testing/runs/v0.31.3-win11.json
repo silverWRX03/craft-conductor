@@ -447,6 +447,27 @@
       "tester": "Owner + Claude Code",
       "notes": "Candidate 7 (cf6c4d9), phone: pasting only http://127.0.0.1:53682/ said the whole address is needed; the whole address (Share → Copy) signed in: Connected (#506/#507).",
       "evidence": ""
+    },
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:02+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). Started with no setup: the sign-in page said 'First time? The password is PASSWORD (in capitals). You'll choose your own next.' After signing in: the first-run notice (what it does and doesn't do) -> I understand and accept; Choose your own password (Password or PIN, the rules listed) -> saved; then the Servers page (v0.31.3 beta in the sidebar, the closing-tab tip) and the first-time guide on New server. Pictures: results/v0.31.3/shots/802-*.png.",
+      "evidence": ""
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). The first-time guide: Smooth survival quick start (Fabric, Newest release 26.4, 3 mods), named gate-803, EULA, Create my server (no Create anyway asked): Java 25 (jdk-25.0.5.1+2) downloaded, Fabric 0.20.1 on Minecraft 26.4, port 25565; set-up ended stopped and ready. Start: running in 18 s; Restart: running again; Stop: stopped. 0 warnings, 0 errors in its activity.",
+      "evidence": ""
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). The Smooth survival server gate-803 (Fabric 0.20.1, Minecraft 26.4) with its Modrinth mods: the log says Loading 47 mods with fabric-api 0.169.4+26.4, ferritecore 9.0.0, krypton 0.3.3, lithium 0.27.0+mc26.4; 0 ERROR and 0 WARN lines, Done after the Restart; lithium.properties and ferritecore.mixin.properties written.",
+      "evidence": ""
     }
   },
   "notes": ""
