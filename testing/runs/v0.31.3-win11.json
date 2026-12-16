@@ -489,6 +489,13 @@
       "tester": "Claude Code",
       "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), a separate fresh home (servers/v0.31.3-win11/h811), CLI server (create --loader fabric --minecraft 1.21.1 --mod fabric-api --mod lithium --rcon); check offered 1.21.1 -> 26.4 (Fabric API 0.116.19 -> 0.169.4, Lithium 0.15.4 -> 0.27.0). Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it downloaded Fabric API 0.169.4 (the pre-update backup half written by then), once while it made the pre-update backup. Each time the server's files were as before (same fingerprint of jars, mods and lock file) and the next check offered the same update; run then started Minecraft 1.21.1 with Fabric 0.20.1 (Done 14.3 s) and stop stopped it. A last update -y finished (Updated: Minecraft 1.21.1 -> 26.4). Left behind right after: the two half Java downloads (.download-*) and the half backups' .part files; by design they're removed once untouched for an hour (java.STALE_WORK, backup.STALE_PART), so a download still running is never deleted (helpers/t811w0313.py; an earlier try with the old release's folders didn't count).",
       "evidence": ""
+    },
+    "819": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:55:45+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), the gate-home panel (29986). Fabric 1.21.11 server gate-819-rehearsal (Fabric API 0.141.7, Lithium 0.21.4, Dynmap v3.8 optional), strategy latest, auto_upgrade off, wait_for_all_mods off. Offered: Minecraft 1.21.11 -> 26.4, Fabric API -> 0.169.4+26.4, Lithium -> mc26.4-0.27.0, - Dynmap (no fabric build for 26.4). Rehearse it on a copy first: copied (0.20 GB), installed those changes on the copy, it started (21.2 s with the install), watched 3 minutes: It worked (TPS 20, MSPT 0.2, 0 warnings, 0 errors, no lag). The real update made exactly those changes (updated: Minecraft 1.21.11 -> 26.4; installed after: Fabric API 0.169.4+26.4, Lithium 0.27.0+mc26.4, Dynmap gone), and the server started and stopped on 26.4. Note: the first real-update request, sent by the script right after the rehearsal ended, was refused with 'busy: update check is running'; sent again once idle, it went through.",
+      "evidence": ""
     }
   },
   "notes": ""
