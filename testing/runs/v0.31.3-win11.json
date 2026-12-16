@@ -101,7 +101,8 @@
     1191,
     1192,
     1193,
-    1194
+    1194,
+    1195
   ],
   "results": {
     "1175": {
@@ -418,6 +419,13 @@
         "notes": "Drive part. Candidate 5: owner removed the app's access in the Google account; Back up now: Not copied + Try again, bell 'Google Drive: the sign-in stopped working. Sign in again…', Folders Paused + Sign in again; the reason under Not copied was rclone's raw invalid_grant text (#513, fixed in candidate 6: now 'the sign-in stopped working: sign in again, then Try again', checked). Candidate 6 (3479ea6): Sign in again on the phone went through rclone's shared Google client and Google said rate limited (#515): the own client kept with the connection wasn't used. R2/B2 part blocked: the owner has no bucket.",
         "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515"
       }
+    },
+    "1195": {
+      "status": "pass",
+      "tested_at": "2026-12-16T04:43:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9), phone: pasting only http://127.0.0.1:53682/ said the whole address is needed; the whole address (Share → Copy) signed in: Connected (#506/#507).",
+      "evidence": ""
     }
   },
   "notes": ""
