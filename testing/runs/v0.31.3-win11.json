@@ -503,6 +503,13 @@
       "tester": "Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), fresh gate home, panel 29986. Modrinth mods: Fabric API, Lithium etc. added on gate-803 (test 804) and loaded. Modrinth modpack Adrenaline 26.6.0+mc26.4.fabric (gate-816-mr-pack): 107 mods, Done, 0 ERROR lines. CurseForge modpack Vanilla+ Lightweight (curseforge:9685972, Fabric 26.1.2, gate-816-cf-pack): the 3 hand-download mods were found in Downloads by the setup page, 230 mods, Done; 12 ERROR lines in the log, the same as the last release. CurseForge mod by name: WorldEdit 7.4.3 added, applied, in the lock file from curseforge, loaded (232 mods, 'WorldEdit for Fabric ... is loaded'). AppleSkin on Minecraft 26.4 was correctly refused with a plain explanation (no Fabric 26.4 build); Mouse Tweaks is client-only and was correctly not installed on the server.",
       "evidence": ""
+    },
+    "815": {
+      "status": "pass",
+      "tested_at": "2026-12-16T20:21:00+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-16). No Defender detections in the last 3 days, covering every fix and gate test of this run (downloads, mods, modpacks, Java, backups, updates). Custom scans of the release folder (exe and checksums) and of the whole gate home (servers, mods, Java, backups) found nothing. The exe was not blocked or quarantined when it started.",
+      "evidence": ""
     }
   },
   "notes": ""
