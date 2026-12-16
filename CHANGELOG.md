@@ -7,6 +7,7 @@ its fix will say which version it's in.
 ## 0.31.3 (2026-12-11)
 
 **Fixed**
+- With Google Drive connected through your own Google client ID, **Sign in again** (after the sign-in stopped working) went through rclone's shared Google app instead, which Google often refuses as rate-limited. It now uses your own client again (#515).
 - With another language chosen, a server called "A Minecraft server" showed a translated name on its card, and the delete window's name box suggested the translated name, which doesn't delete it. Server, mod and device names now always show as they are (#509). And the note that closing the tab doesn't stop Craft Conductor was half English (#510).
 - On a server's Backups page, the list of copies in the cloud (Google Drive, say) didn't change after the last copy finished: it kept showing the copies from before, with one the cloud no longer keeps, until the page was reloaded (#512).
 - When the cloud sign-in stopped working, each backup's **Not copied** showed a long technical message from the program that talks to the cloud. It now says the sign-in stopped working: sign in again, then **Try again** (#513).
