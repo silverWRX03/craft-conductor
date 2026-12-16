@@ -482,6 +482,13 @@
       "tester": "Claude Code",
       "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), English Windows 11. A fresh install whose Craft Conductor folder is named 'Сервер サーバー' with the server folder 'мир ワールド ☕' inside it (helpers/t814w0313.py). create --loader vanilla --minecraft 26.4: made it; Java can't run from a folder named with letters outside the code page, so Craft Conductor put Java 25 in C:/ProgramData/craft-conductor-java-<account id> (none in its own folder). run: Starting minecraft server version 26.4, Done (2.285 s). backup made 20261216-094819-manual.tar.gz in the server's own backups folder; stop stopped it.",
       "evidence": ""
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:52:39+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), a separate fresh home (servers/v0.31.3-win11/h811), CLI server (create --loader fabric --minecraft 1.21.1 --mod fabric-api --mod lithium --rcon); check offered 1.21.1 -> 26.4 (Fabric API 0.116.19 -> 0.169.4, Lithium 0.15.4 -> 0.27.0). Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it downloaded Fabric API 0.169.4 (the pre-update backup half written by then), once while it made the pre-update backup. Each time the server's files were as before (same fingerprint of jars, mods and lock file) and the next check offered the same update; run then started Minecraft 1.21.1 with Fabric 0.20.1 (Done 14.3 s) and stop stopped it. A last update -y finished (Updated: Minecraft 1.21.1 -> 26.4). Left behind right after: the two half Java downloads (.download-*) and the half backups' .part files; by design they're removed once untouched for an hour (java.STALE_WORK, backup.STALE_PART), so a download still running is never deleted (helpers/t811w0313.py; an earlier try with the old release's folders didn't count).",
+      "evidence": ""
     }
   },
   "notes": ""
