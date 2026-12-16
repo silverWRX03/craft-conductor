@@ -496,6 +496,13 @@
       "tester": "Claude Code",
       "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), the gate-home panel (29986). Fabric 1.21.11 server gate-819-rehearsal (Fabric API 0.141.7, Lithium 0.21.4, Dynmap v3.8 optional), strategy latest, auto_upgrade off, wait_for_all_mods off. Offered: Minecraft 1.21.11 -> 26.4, Fabric API -> 0.169.4+26.4, Lithium -> mc26.4-0.27.0, - Dynmap (no fabric build for 26.4). Rehearse it on a copy first: copied (0.20 GB), installed those changes on the copy, it started (21.2 s with the install), watched 3 minutes: It worked (TPS 20, MSPT 0.2, 0 warnings, 0 errors, no lag). The real update made exactly those changes (updated: Minecraft 1.21.11 -> 26.4; installed after: Fabric API 0.169.4+26.4, Lithium 0.27.0+mc26.4, Dynmap gone), and the server started and stopped on 26.4. Note: the first real-update request, sent by the script right after the rehearsal ended, was refused with 'busy: update check is running'; sent again once idle, it went through.",
       "evidence": ""
+    },
+    "816": {
+      "status": "pass",
+      "tested_at": "2026-12-16T18:55:50+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), fresh gate home, panel 29986. Modrinth mods: Fabric API, Lithium etc. added on gate-803 (test 804) and loaded. Modrinth modpack Adrenaline 26.6.0+mc26.4.fabric (gate-816-mr-pack): 107 mods, Done, 0 ERROR lines. CurseForge modpack Vanilla+ Lightweight (curseforge:9685972, Fabric 26.1.2, gate-816-cf-pack): the 3 hand-download mods were found in Downloads by the setup page, 230 mods, Done; 12 ERROR lines in the log, the same as the last release. CurseForge mod by name: WorldEdit 7.4.3 added, applied, in the lock file from curseforge, loaded (232 mods, 'WorldEdit for Fabric ... is loaded'). AppleSkin on Minecraft 26.4 was correctly refused with a plain explanation (no Fabric 26.4 build); Mouse Tweaks is client-only and was correctly not installed on the server.",
+      "evidence": ""
     }
   },
   "notes": ""
