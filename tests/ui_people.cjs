@@ -68,6 +68,8 @@ const assert = require('node:assert/strict');
   assert.equal(await riley.locator('#nav').getByText('New server').count(), 0);
   await card.getByRole('link', { name: 'Open Alpha' }).click();
   await riley.locator('#nav').getByText('Players', { exact: true }).waitFor();
+  // (at once, before the hub's next refresh: the header had Start, Restart and Stop until then, #514)
+  assert.ok(!(await riley.locator('.actions #btn-stop').isVisible()), 'Stop shown for a moderator on opening the server');
   const nav = await riley.locator('#nav').innerText();
   for (const page of ['Console', 'Mods', 'Backups', 'Java', 'Settings', 'Friends']) assert.ok(!nav.includes(page), page);
   assert.match(nav, /Riley/);
