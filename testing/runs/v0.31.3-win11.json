@@ -372,11 +372,18 @@
       }
     },
     "1194": {
-      "status": "fail",
-      "tested_at": "2026-12-15T22:07:01+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-16T05:26:01+00:00",
       "tester": "Claude Code",
-      "notes": "0.31.3 candidate 5 (b104017). Server 'A Minecraft server' (vanilla 26.4, never started, so no firewall rule/note). German and Spanish: title, both choices, 'Type A Minecraft server to confirm' line and the wrong-name error all translated, name kept in them. Typing the name in Spanish deleted it (folder gone). FAIL: the name box's hint was translated ('Un servidor de Minecraft'), so it shows a name that doesn't delete it (#509). Also seen: the Servers page's closing-tab banner half English (#510).",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/509"
+      "notes": "Retest on 0.31.3 candidate 7 (cf6c4d9), server 'A Minecraft server' (vanilla 26.4, never started). German and Spanish: the delete window's title, choices, confirm line and wrong-name error translated with the name kept; the name box's hint is 'A Minecraft server' in both (#509 fixed); the server card keeps its name; the Servers page's closing-tab banner is wholly German / Spanish (#510 fixed). Typing the name in Spanish deleted it.",
+      "evidence": "",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-15T22:07:01+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 5 (b104017). Server 'A Minecraft server' (vanilla 26.4, never started, so no firewall rule/note). German and Spanish: title, both choices, 'Type A Minecraft server to confirm' line and the wrong-name error all translated, name kept in them. Typing the name in Spanish deleted it (folder gone). FAIL: the name box's hint was translated ('Un servidor de Minecraft'), so it shows a name that doesn't delete it (#509). Also seen: the Servers page's closing-tab banner half English (#510).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/509"
+      }
     },
     "1166": {
       "status": "pass",
