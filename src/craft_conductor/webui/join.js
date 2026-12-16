@@ -56,7 +56,7 @@ function extrasCard() {
   const list = h("div", { id: "extras-list" });
   // What an extra brings along (Sodium for Iris, Iris for shaders…), listed under it.
   const broughtBy = (names, depth, shown) => (extras.deps || []).filter((d) => names.includes(d.needed_by) && !shown.has(d.name) && depth < 6)
-    .flatMap((d) => { shown.add(d.name); return [h("li", { class: "dep" }, h("span", { class: "grow" }, "↳ ", h("strong", {}, d.name),
+    .flatMap((d) => { shown.add(d.name); return [h("li", { class: "dep" }, h("span", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name),
       h("span", { class: "tag" }, `needed by ${d.needed_by}`))), ...broughtBy([d.name], depth + 1, shown)]; });
   const renderList = () => {
     const shown = new Set();

@@ -75,6 +75,8 @@ function renderNav() {
   const inServer = !!server;
   $(".server-id").classList.toggle("hidden", !inServer);
   $(".actions").classList.toggle("hidden", !inServer);
+  // (no Start, Stop or Restart without power over it, from the moment its page opens: not only at the hub's next refresh, #514)
+  document.body.classList.toggle("viewer", inServer && !can("server.power"));
   $("#page-title").classList.toggle("hidden", inServer);
   setText($("#page-title"), t({ servers: "Your servers", new: "New server", "craft-conductor": "Craft Conductor settings", help: "Help", manual: "User manual" }[currentName] || ""));
   // Your servers has no title of its own in the page; elsewhere the page's own <h1> is the main heading, so a

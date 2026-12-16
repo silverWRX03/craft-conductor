@@ -37,7 +37,7 @@ function deleteServer(s, after) {
       one ? t("After it's deleted you'll be asked whether to remove that rule too.") : t("After it's deleted you'll be asked whether to remove them too.")));
   });
   const render = (error) => {
-    const typed = h("input", { autocomplete: "off", placeholder: s.name });
+    const typed = h("input", { autocomplete: "off", translate: "no", placeholder: s.name });
     const go = async (e) => {
       e.preventDefault();
       if (everything && typed.value.trim() !== s.name) return render(tf("Type the server's name, {name}, to delete everything.", { name: s.name }));
@@ -117,7 +117,7 @@ views.servers = () => {
         h("div", { class: "row" },
           s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
           h("span", { class: "pill " + (s.setup_pending ? "pending" : s.state) }, label(s)),
-          h("strong", { class: "grow server-name" }, s.name),
+          h("strong", { class: "grow server-name", translate: "no" }, s.name),
           s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": `${s.name}: see who asks to be let in` }, joinDot(s.join_requests)) : null),
         s.problem && s.state !== "unavailable"  // (a mistake typed into its craft-conductor.toml: it still runs on its earlier settings, #283)
           ? h("div", { class: "notice warn small", role: "status" }, s.problem) : null,

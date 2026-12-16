@@ -362,7 +362,7 @@ views.mods = () => {
     };
     const needersOf = (depKey) => r.configured.filter((c) => c.deps.some((d) => d.key === depKey));
     fill(configured, r.configured.length ? h("ul", { class: "list" }, r.configured.flatMap((s) => [h("li", {},
-      h("div", { class: "grow" }, h("strong", {}, s.name), h("span", { class: "tag" }, s.source), channelTag(s.channel)),
+      h("div", { class: "grow" }, h("strong", { translate: "no" }, s.name), h("span", { class: "tag" }, s.source), channelTag(s.channel)),
       h("label", { class: "row", title: "Every mod holds back Minecraft upgrades until it supports the new version." },
         h("input", { type: "checkbox", checked: s.required, onchange: (e) => act(() => api("/api/mods/required", { method: "POST", body: { source: s.source, id: s.id, required: e.target.checked } })) }),
         "required"),
@@ -379,7 +379,7 @@ views.mods = () => {
         for (const [d, others] of shared) toast(`${d.name} wasn't removed: ${others.map((c) => c.name).join(" and ")} ${others.length === 1 ? "needs" : "need"} it too.`);
       } }, "Remove")),
       ...s.deps.map((d) => h("li", { class: "dep" },
-        h("div", { class: "grow" }, "↳ ", h("strong", {}, d.name), h("span", { class: "tag" }, `needed by ${needersOf(d.key).map((c) => c.name).join(", ")}`)),
+        h("div", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name), h("span", { class: "tag" }, `needed by ${needersOf(d.key).map((c) => c.name).join(", ")}`)),
         h("button", { class: "btn ghost small", onclick: async () => {
           const needers = needersOf(d.key);
           if (await ask(`${d.name} is needed by ${needers.map((c) => c.name).join(", ")}, so removing it removes ${needers.length === 1 ? "that mod" : "those mods"} too. Continue?`, { ok: "Remove", danger: true }))

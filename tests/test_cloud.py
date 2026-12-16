@@ -477,6 +477,8 @@ def test_a_copy_that_fails_says_why_and_an_expired_sign_in_tells_the_owner(tmp_p
     fake.fail["copyto"] = "oauth2: cannot fetch token: invalid_grant"
     c.upload(root, a_backup(root / "backups"), keep=5)
     assert "Sign in again" in c.problem and notes == [c.problem]
+    # (and the backup's Not copied says so in words, not rclone's "couldn't fetch token: invalid_grant", #513)
+    assert c.statuses(root)["20261130-100000-test.tar.gz"]["error"] == "the sign-in stopped working: sign in again, then Try again"
     c.upload(root, a_backup(root / "backups"), keep=5)
     assert len(notes) == 1   # (said once)
 

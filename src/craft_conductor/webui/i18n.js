@@ -230,8 +230,10 @@ function translateTree(root) {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   const nodes = [];
   while (walker.nextNode()) nodes.push(walker.currentNode);
-  for (const n of nodes) n.nodeValue = t(n.nodeValue);
+  const kept = (el) => el && el.closest('[translate="no"]');  // (names, as they are: #509)
+  for (const n of nodes) if (!kept(n.parentElement)) n.nodeValue = t(n.nodeValue);
   root.querySelectorAll("[placeholder],[title],[aria-label]").forEach((el) => {
+    if (kept(el)) return;
     for (const a of ["placeholder", "title", "aria-label"]) {
       const v = el.getAttribute(a);
       if (v) el.setAttribute(a, t(v));

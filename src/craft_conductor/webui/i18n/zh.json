@@ -2418,5 +2418,8 @@
   "Windows asks for permission once.": "Windows 会请求一次权限。",
   "Remove this Windows Firewall rule that Craft Conductor made?": "移除 Craft Conductor 创建的这条 Windows 防火墙规则？",
   "Remove all {n} Windows Firewall rules that Craft Conductor made?": "移除 Craft Conductor 创建的全部 {n} 条 Windows 防火墙规则？",
-  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "仍在这里的服务器需要再次执行 检查我的设置 → Let them through Windows Firewall，朋友才能连上。Windows 会请求一次权限。"
+  "Servers that are still here will need Check my setup → Let them through Windows Firewall again for friends to reach them. Windows asks for permission once.": "仍在这里的服务器需要再次执行 检查我的设置 → Let them through Windows Firewall，朋友才能连上。Windows 会请求一次权限。",
+  "Your servers keep running and anything Craft Conductor is doing carries on.": "你的服务器会继续运行，Craft Conductor 正在做的事情也会继续。",
+  "Open Craft Conductor again from its icon to come back here;": "从 Craft Conductor 的图标再次打开它即可回到这里；",
+  "Open this page again to come back;": "再次打开此页面即可回来；"
 }
