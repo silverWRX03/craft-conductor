@@ -1,0 +1,572 @@
+{
+  "schema_version": 1,
+  "id": "v0.31.3-win11",
+  "cc_version": "0.31.3",
+  "minecraft_version": "",
+  "os": "Windows 11",
+  "kind": "patch",
+  "created_at": "2026-12-12T04:28:38+00:00",
+  "features": [],
+  "fixes": [
+    1086,
+    1131,
+    1132,
+    1133,
+    1149,
+    1157,
+    1158,
+    1163,
+    1166,
+    1167,
+    1168,
+    1169,
+    1172,
+    1173,
+    1174,
+    1175,
+    1176,
+    1177,
+    1178,
+    1179,
+    1180,
+    1181,
+    1182,
+    1183,
+    1184,
+    1185,
+    1186,
+    1187,
+    1189,
+    1190,
+    1191,
+    1192,
+    1193
+  ],
+  "changes": [
+    "files",
+    "friends",
+    "mod-sites",
+    "phone",
+    "players",
+    "updates"
+  ],
+  "required_ids": [
+    802,
+    803,
+    804,
+    805,
+    806,
+    809,
+    810,
+    811,
+    812,
+    813,
+    814,
+    815,
+    816,
+    817,
+    818,
+    819,
+    820,
+    1086,
+    1131,
+    1132,
+    1133,
+    1149,
+    1157,
+    1158,
+    1163,
+    1166,
+    1167,
+    1168,
+    1169,
+    1172,
+    1173,
+    1174,
+    1175,
+    1176,
+    1177,
+    1178,
+    1179,
+    1180,
+    1181,
+    1182,
+    1183,
+    1184,
+    1185,
+    1186,
+    1187,
+    1189,
+    1190,
+    1191,
+    1192,
+    1193,
+    1194,
+    1195
+  ],
+  "results": {
+    "1175": {
+      "status": "pass",
+      "tested_at": "2026-12-12T14:58:23+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe (sha256 8986a1a5..., matches SHA256SUMS.txt), isolated home, panel port 29985. Vanilla 26.4 server Test 1175: set cloud = \"yes\" under [backups] in its craft-conductor.toml. The server card on the list says: its craft-conductor.toml has a problem: [backups] cloud must be true or false (got 'yes'). Its earlier settings are used until the file is put right. No crash, the rest of the list works.",
+      "evidence": ""
+    },
+    "1174": {
+      "status": "pass",
+      "tested_at": "2026-12-12T14:58:38+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe, server folder Test 1175 with [web] password = \"<typed>\" in its craft-conductor.toml. craft-conductor web-password run in that folder: exit 0, says the web UI password is set in craft-conductor.toml under [web] password (kept there as its hash); to change it, type the new one there. No error/traceback. (The typed password was replaced by its pbkdf2 hash in the file; reset to empty afterwards.)",
+      "evidence": ""
+    },
+    "1172": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:01:40+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, Craft Conductor settings -> Look: Classic (light). Test 1175 with running hours (Mon 6p-11p, Fri 10a-12a), daily restart 4:00, backups every 6 hours. Schedule page: every day Mon-Sun has its timeline line and hour marks (12a/3a/.../12a gridlines), black Restart pins at 4a, green Backup pins at 12a/6a/12p/6p on every day, and the key shows Server on, Restart, Backup (green). Screenshot results/v0.31.3/shots/1172-classic-schedule.png (private).",
+      "evidence": ""
+    },
+    "1173": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:01:40+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, keyboard only. Test 1175 with 2 backups. Server stopped: Tab to the first backup's Check again, focus still there after 3/6/10/15 s; Restore... focused, still there after 11 s. Server RUNNING (the #474 case): Tab from the label box to Check again, focus still on it at 2,4,...,12 s; Tab on to What was backed up?, still there at 12 s. Focus never lost.",
+      "evidence": ""
+    },
+    "1182": {
+      "status": "pass",
+      "tested_at": "2026-12-13T05:21:11+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Test 1175 stopped, Settings open in two tabs. Retest for #490: Memory 2G->5G and View distance 9->8 in tab 1, Check every 7h->8h and Kick idle players 5->6 in tab 2, Save settings in both at the same moment: both said saved; after reload all four kept (server.properties view-distance=8, player-idle-timeout=6). Memory put back to 2G after.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-12T15:04:47+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate, headless Edge, Test 1175 stopped, Settings open in two tabs. The step's fields (message of the day, max players) are no longer on the Settings page, so used two Minecraft settings under Advanced server settings: View distance 10->9 in tab 1, Kick idle players 0->5 in tab 2, Save settings in both at the same moment: both said saved; after reload both changes kept (server.properties view-distance=9, player-idle-timeout=5). Fix #440 works. Separate finding filed as #490: Craft Conductor's own fields above (Memory in one tab, Check every in the other) are always sent whole by the page, so the later save puts back the other tab's old Memory (lost update; not the server-side write #440 fixed).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/490"
+      }
+    },
+    "1149": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:13:54+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. New server -> Browse modpacks -> Cobblemon Official Modpack [Fabric] 1.8.4 (MC 1.21.1) -> Use this modpack; Manage Mods: Remove Balm. Back on the setup page: 'Checking that the mods start together...' then after ~40 s 'These mods wouldn't start together. Fix them in Manage Mods (it glows), then create the server.' with Create my server disabled. Manage Mods marks Crafting Tweaks ('needs balm (any version), which is missing') and NetherPortalFix ('needs balm-fabric ..., which is missing'); Balm shows as manually removed with Restore. (#470's crash can't happen: Create is blocked until fixed.)",
+      "evidence": ""
+    },
+    "1167": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:18:57+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. New server -> Cobblemon Official Modpack [Fabric] 1.8.4 (Modrinth, MC 1.21.1) -> Use this modpack -> Manage Mods: Remove Krypton (the first pack mod with a Remove button; the rows above it are client-only, already left off). Setup check found no problem; Create my server (Test 1167): downloaded the pack, mods, server, test start, 'your server is ready (Minecraft 1.21.1)'. 33 mods installed, no Krypton jar in mods/, no 're.Match' or other error in the log.",
+      "evidence": ""
+    },
+    "1181": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:19:11+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. During a backup: Delete server... (Delete everything, name typed) pressed right after Back up now on Test 1181's Backups page -> refused: 'stop the server (and wait for anything it's doing to finish) first', nothing deleted. During Check now (Test 1167, Cobblemon pack; a vanilla check finishes before a click can land): delete refused with the same message while the 'update check' job ran. While it stops: vanilla stop took ~3 s, the dialog showed 'Stop the server first.' and nothing was deleted. Once quiet: Delete server... -> Delete everything worked (folder gone, log 'deleted server test-1181 and all of its files').",
+      "evidence": ""
+    },
+    "1176": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:30:05+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1176 made from Servidor Jornadas Cobblemon 1.8.30 (Modrinth, MC 1.21.1, 25 mods), running. Updates -> Modpack -> Look for a new version -> 1.8.31 (checked beforehand: same mod list, only the pack's own files change) -> See what changes: only 'Its config files are updated too...' -> Update the pack. Done in 35 s, server never stopped or restarted (no new Done line); console: 'Automatic saving is now disabled', 'Saved the game' at 09:29:31 (backup before-pack made then), 'Automatic saving is now enabled' at 09:29:46; job: 'Updated the pack to ... 1.8.31: its files (used from the server's next start)'. Players part: a test player (offline-mode bot) can't stay on this pack (server kicks clients without its Picasso mod), so 'players stay on' is shown only by the server staying up. Minor: right after, the log says craft-conductor.toml 'was changed by hand' although the pack update changed it.",
+      "evidence": ""
+    },
+    "1184": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:32:24+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1184 (vanilla 26.1, offline mode for a test player) running with test player Friend1184 online (mineflayer bot logging chat). Part 1: 4 times, /say of 3 sentences (173 chars; one try at 309 chars was refused by Minecraft's own 256-char limit, arriving whole) sent through the console API at the same moment as Back up now: the player got every message whole ('[Server] Run n: ... END-n'), every backup created and checked. Part 2: Java paused (so the backup waits at saving the world), Back up now, Java ended (TerminateProcess, like Task Manager End task) after 5 s: the backup job finished 2.7 s later ('created 20261212-093212-manual.tar.gz (checked)'), not after a minute. Minor wording: the log then says 'the server didn't say it had saved the world within 60 seconds; copying its files anyway' though it gave up as soon as Java ended.",
+      "evidence": ""
+    },
+    "1163": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:35:50+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge. Test 1163 (Fabric 26.1, players' ping on: craft_conductor_ping helper added) with test player Pinger1163 online. Dashboard -> Connected Players shows '● 0 ms good' (word beside the number; title/sr 'good connection'). Contrast of the ping colour/word on its card, measured from computed colours with the cell switched to good/fair/poor: Modern light 10.02 / 9.31 / 9.35:1; Modern dark 9.95 / 10.38 / 10.26:1; High Contrast (prefers-contrast: more) light 10.02/9.31/9.35, dark 11.36/11.86/11.72 - all >= 7:1 (the #472 numbers were 5.0-6.4). Classic (style guide's 7:1 rule is for Modern): light 7.13/7.09/6.47, dark 8.22/9.77/6.77 - poor is AA but just under 7:1 in Classic.",
+      "evidence": ""
+    },
+    "1183": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:57:36+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Test 1163 (Fabric 26.1): Settings -> Add Chunky -> Install now (restart), then pre-generate 3000 blocks (Chunky prints a progress line every second), plus 4 test players joining/leaving all the time (124 joins). Console page open for 10 min in headless Edge on desktop size and in a phone context (390x844, touch, mobile). Every 30 s compared each view's last line with the server's: both views always on the newest line or the one before it (about a second behind, the page's own refresh), never stalled; no page errors. Craft Conductor's log (panel output; per-server .craft-conductor/logs) has no 'deque mutated during iteration'. (Only noise: tracebacks for ConnectionAbortedError when the test browser closed connections.)",
+      "evidence": ""
+    },
+    "1187": {
+      "status": "pass",
+      "tested_at": "2026-12-12T15:58:36+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate exe (release download, Windows). Throwaway home, panel port 29986 on this PC, HTTPS set up through /api/hub/remote/tls with a self-signed P-256 certificate (the same save as Remote access & phones' secure address), Craft Conductor restarted: 'web UI at https://localhost:29986/'. Git Bash OpenSSL 3.5.8: openssl s_client -connect 127.0.0.1:29986 -groups X25519MLKEM768 -> 'Negotiated TLS1.3 group: X25519MLKEM768', TLSv1.3, TLS_AES_256_GCM_SHA384. Without -groups it also negotiates X25519MLKEM768. (Used 127.0.0.1 instead of the LAN address so the test panel isn't opened to the network; the TLS stack is the same.)",
+      "evidence": ""
+    },
+    "1186": {
+      "status": "pass",
+      "tested_at": "2026-12-13T18:33:03+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), headless Edge, Deutsch. Manage Mods, Friends, Help, Fernzugriff & Handys, and every Craft Conductor settings section read: all German (Modern/Klassisch note, '1 ausgeblendete Warnung', passkeys 'zuletzt benutzt'/'hinzugefügt', whitelist lines, 'In Discord posten' hint). Left in English as the app intends: 'Connect with SSH' (Help), the third-party license table under Info & Updates. Language set back to English.",
+      "evidence": "results/v0.31.3/shots/1186-de-remote.png",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-13T16:33:32+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 3 (267f124), headless Edge, Deutsch. Mods, Friends, Help (the 'the' fixed; only 'Connect with SSH' as in the app) and Fernzugriff & Handys all German. Every settings section read this time (candidate 2's scan only read Darstellung): English left in Darstellung ('Modern: ... Classic: ...'), Töne ('1 hidden warning in this browser.'), Anmeldung (passkey 'last used'/'added'), Verbindungen (whitelist lines, 'Post to Discord' in a German sentence). Filed #500.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-13T05:29:33+00:00",
+          "tester": "Claude Code",
+          "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Deutsch. Manage Mods, Friends (Gleiches WLAN..., Läuft ab, Geteilt auf Port 8766, Minecraft 26.1 mit fabric...), Craft Conductor settings and Fernzugriff & Handys now all German; sidebar Abmelden/Beenden no longer break mid-word. One English word left: Help, Mods und Updates: '...; the Updates-Tab sagt, worauf es wartet' (the 'the ' fragment isn't translated). Connect with SSH stays English as in the app. Added to #497. Language set back to English.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-12T16:01:03+00:00",
+            "tester": "Claude Code",
+            "notes": "0.31.3 candidate, headless Edge, Deutsch picked. Visible text of Mods (Manage Mods), Friends, Help, Craft Conductor settings and the Remote access & phones window scanned for English: Help is mostly English (contents 'Finding your way', 'Letting other people help', many paragraphs, settings section names in English inside German text); Friends: 'Same Wi-Fi or local network', 'Expires <date>', 'Sharing on port 8766.', 'Minecraft 26.1 with fabric ..., 4 GB of memory.', advanced explanations; Remote access & phones: '3. Away from home', '4. People, and their phones', Tailscale text; Mods heading 'Mods on this server'; settings 'Sign-in & security'. Sidebar Abmelden/Beenden wrap mid-word. Filed #491. Language set back to English.",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/491"
+          }
+        }
+      }
+    },
+    "1180": {
+      "status": "pass",
+      "tested_at": "2026-12-13T18:33:03+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), headless Edge, Español then 中文 (network access on for the invite). People, Invite someone (roles, permission lines), the link window, Edit, Remove and its question, the unsaved-Settings prompt (Stay here keeps the change, Discard leaves), the memory warning on Start (30 GB vs ~17 GB free) all translated. Bell: messages from earlier pages and from the servers now translated, including two-part ones (removed pack mod + its note, mods found in the Downloads folder), updates with their change lines ((nueva instalación), (ninguno), cargador), the crash's exit code, Minecraft 26.4 is out. A server deleted in Spanish: 'eliminado, con su mundo, sus mods y sus copias de seguridad'. (One old bell line saved in English before this build, 'Test 1181: deleted…', stays as it was saved.) The delete window itself is partly English: filed #502 (not one of this test's screens). Test people removed, Test 1175 memory back to 2G.",
+      "evidence": "results/v0.31.3/shots/1180e-es-deleted.png",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-13T16:33:32+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 3 (267f124), headless Edge, Español then 中文. Pass parts: People, Invite (roles, permissions), link window, Edit, Remove, unsaved prompt (Stay here / Discard), memory warning, and the #497 bell keys (Minecraft 26.4 is out, Modpack loaded, players-only mods, hand downloads count, crash first line). Still English in the bell: messages made of two sentences (Removed X. The modpack stays selected...), Found ... in your Downloads folder. All the mods ... are in, Updated: Minecraft (new install) -> ..., starting point name, 'exit code', 'Test 1181: deleted, with its world...', 'there's no server with that id'. Filed #500. Test people removed, Test 1175 memory back to 2G.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/500",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-13T05:27:34+00:00",
+          "tester": "Claude Code",
+          "notes": "0.31.3 candidate 2 (bbfde08), headless Edge, Español then 中文 (network access on for the invite). Now translated in both: People window, Invite someone (roles Espectador/Moderador/Operador/Gestor/Personalizado, 观察者/协管员/管理员/经理/自定义, permission lines), the invite link window, Edit, Remove and its question, the unsaved-Settings prompt (Guardar ajustes / Descartar cambios / Quedarme aquí; Stay here keeps the change), the memory warning on Start (30 GB vs 16.2 GB free). Still English: the bell's server event messages (Minecraft 26.4 is out; waiting on..., Modpack loaded, Starting point, Server crashed..., pack mod removed text) and 'they' inside a translated message. Filed #497. Test people removed; Test 1175 memory back to 2G after.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/497",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-12T16:05:36+00:00",
+            "tester": "Claude Code",
+            "notes": "0.31.3 candidate, headless Edge, Español then 中文. English left: Invite someone window (roles Viewer/Moderator/Manager, Make the invite link, Customize permissions, 'Home network (...)', the role summary and every permission line), the unsaved-Settings prompt title 'You have changes that aren't saved.' and Settings hints, and the bell's messages (server events). Translated: People window, memory warning on Start ('Los servidores tendrían 42 GB...', '服务器将分配到 42 GB...'). Filed #492. Language set back to English; Test 1175 memory was raised to 30G for the warning (put back after).",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/492"
+          }
+        }
+      }
+    },
+    "1192": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:08:31+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge, newest Minecraft is 26.4. Quick start Smooth survival (Test 1192a): no 'Create anyway' question, no 'no Fabric build' error; set up on Minecraft 26.3 with Fabric API 0.169.0+26.3, FerriteCore 9.0.0, Krypton 0.3.2, Lithium mc26.3-0.26.6; started and stopped fine. Then New lands to explore (Test 1192b): 26.3 with Fabric API, FerriteCore, Lithium, Lithostitched 2.0.8, Terralith 2.6.5; started and stopped fine. (#465 on 0.31.2 failed on 26.4.) Note: the Quick start page doesn't show which Minecraft version it will use; the version shows on the server once made (Minecraft 26.3).",
+      "evidence": ""
+    },
+    "1086": {
+      "status": "pass",
+      "tested_at": "2026-12-13T16:33:32+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 3 (267f124), headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~8 s. Removed Architectury API in Manage Mods: after the check FTB Chunks, FTB Filter System, FTB Library and FTB Quests are flagged ('needs Architectury 13.0.11 or later, but Architectury 13.0.8 is there': Uranus's old copy) and Create my server stays disabled. Create my server install+start passed on candidate 1 (create path unchanged since).",
+      "evidence": "results/v0.31.3/shots/1086-0313-removed-lib.png",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-13T05:34:46+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 2 (bbfde08), headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~8 s (pass). Removed Architectury API in Manage Mods: check ran ~196 s, then nothing flagged and Create enabled again (card: 1 manually removed) -> still FAIL after the #493 fix. Filed #498. (Create my server part passed on candidate 1.)",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/498",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-12T16:38:09+00:00",
+          "tester": "Claude Code",
+          "notes": "0.31.3 candidate, headless Edge. CurseForge All the Mods 10 - ATM10 (10-8.7, MC 1.21.1, NeoForge, 467 pack mods): 'The modpack's own mods aren't checked: its maker did that.' and Create my server enabled after ~13 s (pass). Create my server (Test 1086): pack, mods, NeoForge installed and the test start worked, ready in ~7 min (pass). Remove Architectury API in Manage Mods: check ran ~30 s (CPU quiet), then nothing flagged and Create enabled again, although 20 pack mods require architectury in neoforge.mods.toml (Chisel, FTB Library/Quests/Teams/Chunks...) -> FAIL, filed #493. (Modrinth packs do flag it: 1149 passed.)",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/493"
+        }
+      }
+    },
+    "1189": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:38:55+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Friend side simulated on this PC: isolated APPDATA/LOCALAPPDATA/home (Minecraft Launcher profile file + Prism folder present), craft-conductor join started hidden, join page in headless Edge. Pasted Test 1175's invite -> Add to my launchers (MC Launcher + Prism) -> Progress lists Test 1175's setup, Finished. Then opened Test 1184's invite (craft-conductor join <link>, handed over to the running page): page headed Test 1184, Progress empty before Add; after Add it lists only 'Setting up Minecraft 26.1 for Test 1184' ... Finished, nothing of Test 1175. After a reload the box still lists only Test 1184's setup.",
+      "evidence": ""
+    },
+    "1190": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:40:20+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Fresh isolated friend side (MC Launcher profile + Prism folder), join page in headless Edge. Test 1175 (A) set up with only Minecraft Launcher ticked -> Finished. Test 1184 (B) opened by its invite (handed over to the page), Minecraft Launcher + Prism -> Finished. ← Servers you've joined lists Test 1184 and Test 1175 (both up to date); Update on Test 1175: page headed 'Test 1175' and only Minecraft Launcher ticked (not B's Prism choice).",
+      "evidence": ""
+    },
+    "1168": {
+      "status": "pass",
+      "tested_at": "2026-12-12T16:53:09+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, headless Edge with a virtual platform authenticator (CDP WebAuthn, user verification on) standing in for fingerprint/face. Panel with 8 servers. Signed in with the password, Craft Conductor settings -> Sign-in & security -> Add fingerprint or face sign-in on this device: 1 passkey made. Opened Test 1175's Dashboard, Sign out: sign-in page shown at #s/test-1175/dashboard with 'Sign in with fingerprint or face'; pressed it: signed in at once, no reload, no 'login required' or other error, page 'Dashboard · Test 1175 · Craft Conductor', no page errors.",
+      "evidence": ""
+    },
+    "1185": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:00:08+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate, panel with 8 servers (6.4 GB). Craft Conductor settings -> Folders -> Servers Change... -> a new empty folder on another drive (D:) -> Use this folder. First it said 'Stop these first: Test 1175 is running; Test 1184 is running'; stopped them, again: 'Move what's there now? Servers: 8 folders (6.4 GB), from ... to ...' -> Move, page left open. 'Saved.' after 217 s; the Servers row showed the new folder at once (no reload). Server list: all 8. Test 1175 and Test 1184 started from the new place; a new server (Test 1185 new) was made in the new folder. No restart of Craft Conductor.",
+      "evidence": ""
+    },
+    "1178": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:04:50+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Servers folder on another drive (D:, moved in 1185). Network access on; invited Helper1178 with the Manager preset on Test 1176 (Fabric 1.21.1 pack); accepted the invite in a separate browser over the LAN address. Broke the pack: first a corrupt jar (start failed, console shows 'Error analyzing [[server folder]\\mods\\...jar]', no problem box since it isn't recognised), then Architectury set aside: start failed with the problem box 'Cobblemon: Mega Showdown stopped the server'. As Helper1178: problem box (with What Minecraft said opened), last job and console show no folders (no drive paths, no user folder, no server_dir in the status) and no addresses; paths in the console appear as [server folder]. Side finding, filed separately: the explanation blames the mod that needs Architectury instead of naming the missing one.",
+      "evidence": ""
+    },
+    "1177": {
+      "status": "pass",
+      "tested_at": "2026-12-12T17:05:47+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate. Exports folder set to a Documents folder; added a folder of my own there (My notes\\notes.txt) and exported Test 1185 new (Documents\\test-1185-new\\<export>.zip). Craft Conductor settings -> Folders -> Exports Change... -> a new empty folder on D: -> Use this folder: 'Move what's there now? Exports: 1 folder (128.6 MB)' -> Move -> Saved. after 4 s. New place has test-1185-new\\<export>.zip; Documents still has My notes\\notes.txt. (Craft Conductor's README.txt stays in the old folder.)",
+      "evidence": ""
+    },
+    "1193": {
+      "status": "pass",
+      "tested_at": "2026-12-13T05:35:56+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 2 (bbfde08). Test 1176 (Fabric 1.21.1, Fabric Loader 0.19.5 pack, servers on D:): architectury-13.0.11-fabric.jar set aside, Start: the server didn't start, problem box 'A mod needs architectury, which isn't installed' with 'Add architectury (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.', evidence the loader's 'requires version 13.0.8 or later of architectury, which is missing!' line, buttons Add architectury and Dismiss. Jar put back after.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/494"
+    },
+    "1169": {
+      "status": "pass",
+      "tested_at": "2026-12-14T21:13:43+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), throwaway copy with its own program, home and Documents. Exports folder in Documents; a folder of my own there held a notes file and an export (.craft-conductor.zip). Uninstall with Delete my exports ticked listed only the zip (not the folder), deleted only it; the notes file and a second notes folder are still there. The one Windows administrator prompt (a rule Windows made for the copy's Java) was answered Yes by the owner; the report says that rule was removed. Uninstall code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3/1191-uninstall-report.txt"
+    },
+    "1191": {
+      "status": "pass",
+      "tested_at": "2026-12-14T21:13:43+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 4 (bf4904e), two throwaway copies. Typed the password and clicked Uninstall once: Uninstalling... after 1 s, both times (first run with the owner's Yes on the administrator prompt; second run had no firewall part). The plan's For you to do item and the report's Left for you step have a plain info mark in the muted colour (no red cross; red shows only for failed steps). Report: removed settings and state and the program (deleted itself after closing), kept servers, backups, exports, games as chosen. Uninstall code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3/shots/1191-report.png"
+    },
+    "1179": {
+      "status": "pass",
+      "tested_at": "2026-12-14T22:18:36+00:00",
+      "tester": "Claude Code + owner",
+      "notes": "0.31.3 candidate 4 (bf4904e), the panel's Tailscale address (Use Tailscale, tailnet only). Invited test person: old passkeys removed first; 4 added from 4 separate browsers (virtual authenticators, each its own profile), the 5th by the owner on an Android phone with a real fingerprint (worked); a 6th browser was refused with 'there are already 5 passkeys; remove one first', count stayed 5. Then as the owner, Add fingerprint or face sign-in on the Tailscale address still worked (that test passkey removed after). Sign-in code unchanged since candidate 4.",
+      "evidence": "results/v0.31.3 (s1179c-f_0313.js logs)"
+    },
+    "1131": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:01+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Retest on 0.31.3 candidate 5 (b104017), rclone v1.76.0, owner's own Google client (Advanced). Sign in to Google Drive on the owner's Android phone through the Tailscale address; the whole 127.0.0.1:53682 address pasted, Finish: Connected (Google Drive, Craft Conductor backups). In Drive only a 'Craft Conductor backups' folder at the top (a test-1175 folder in it, its copies and details files). Candidate 4 failed (#507, #506), fixed in #508.",
+      "evidence": "",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-15T18:37:25+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "0.31.3 candidate 4 (bf4904e), rclone v1.76.0. rclone's shared Google client still rate-limited (#473), so the owner's own Google client (Desktop app, drive.file, testing) was used through Advanced. Sign in to Google Drive on an Android phone through the Tailscale address: Google sign-in worked and ended on 127.0.0.1:53682 (can't be reached). Pasting the address the in-app browser shows (127.0.0.1:53682, no code) said 'from another sign-in' (#506); the whole address was accepted, but the card never said Connected: the sign-in failed with '<---End paste'. rclone answers with an encoded settings blob when given settings, which the app didn't read (#507).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/507"
+      }
+    },
+    "1194": {
+      "status": "pass",
+      "tested_at": "2026-12-16T05:26:01+00:00",
+      "tester": "Claude Code",
+      "notes": "Retest on 0.31.3 candidate 7 (cf6c4d9), server 'A Minecraft server' (vanilla 26.4, never started). German and Spanish: the delete window's title, choices, confirm line and wrong-name error translated with the name kept; the name box's hint is 'A Minecraft server' in both (#509 fixed); the server card keeps its name; the Servers page's closing-tab banner is wholly German / Spanish (#510 fixed). Typing the name in Spanish deleted it.",
+      "evidence": "",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-15T22:07:01+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 5 (b104017). Server 'A Minecraft server' (vanilla 26.4, never started, so no firewall rule/note). German and Spanish: title, both choices, 'Type A Minecraft server to confirm' line and the wrong-name error all translated, name kept in them. Typing the name in Spanish deleted it (folder gone). FAIL: the name box's hint was translated ('Un servidor de Minecraft'), so it shows a name that doesn't delete it (#509). Also seen: the Servers page's closing-tab banner half English (#510).",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/509"
+      }
+    },
+    "1166": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:01+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "0.31.3 candidate 5: Google Drive (drive.file scope) sign-in link opened on the phone and the connection finished: no 'illegal base64 data' error, card Connected.",
+      "evidence": ""
+    },
+    "1157": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:02+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5, test-1175, Copies to keep there 2: after three backups the oldest of them (1132_note_1) and every older backup say 'Not kept there' in the Cloud column; the two newest say In Google Drive.",
+      "evidence": "results/v0.31.3/shots/1132-fresh.png"
+    },
+    "1158": {
+      "status": "pass",
+      "tested_at": "2026-12-15T22:18:02+00:00",
+      "tester": "Claude Code",
+      "notes": "0.31.3 candidate 5: 1132_note_2 (archive and its details .json) moved out of the backups folder; its Cloud only row's Download brought both back: What was backed up? shows Minecraft 26.4, 0 mods, the Included list, 'Only the world changed since the previous backup', integrity checked. Restore offered Roll back the whole server; 'rolled back to 20261215-155942-1132_note_2.tar.gz: Minecraft 26.4, 0 mod(s).'",
+      "evidence": "results/v0.31.3/shots/1158-details.png"
+    },
+    "1132": {
+      "status": "pass",
+      "tested_at": "2026-12-16T05:18:18+00:00",
+      "tester": "Claude Code",
+      "notes": "Retest on 0.31.3 candidate 7 (cf6c4d9), test-1175, Also copy to Google Drive, keep 2. Back up now x3 more (note_1-3), then note_4 with the Backups page left open: the In Google Drive card went from note_2 + note_3 to note_3 + note_4 by itself once note_4's copy finished, no reload (#512 fixed); older copies pruned there. Download of a Cloud only row + Restore passed on candidate 5 (unchanged since).",
+      "evidence": "",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-15T22:18:02+00:00",
+        "tester": "Claude Code",
+        "notes": "0.31.3 candidate 5, test-1175 (vanilla 26.4, 136 MB backups), Also copy to Google Drive, Copies to keep there 2. Back up now x3: each Cloud cell went to In Google Drive; the oldest was deleted there (state pruned). FAIL: the In Google Drive card kept listing note_1 + note_2 after note_3 finished, right only after a reload (#512). Download of a Cloud only row (note_2 deleted by hand) put it back and Restore (Roll back) worked.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/512"
+      }
+    },
+    "1133": {
+      "status": "pass",
+      "tested_at": "2026-12-16T05:48:57+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9). DRIVE PART (owner, phone): with Google's access removed, Back up now gave Not copied + 'the sign-in stopped working: sign in again, then Try again', the bell, Folders Paused; Sign in again went through the owner's own Google client (#515 fixed, no rate limit), Connected; the failed copy then went through. S3 PART - METHOD NOT AS WRITTEN: no Cloudflare R2 or Backblaze B2 bucket was used (the owner has none). By the owner's choice it ran against a local S3-compatible server instead: SeaweedFS (Docker in WSL; MinIO was planned but its images are no longer published), bucket cc-1133, reached over real HTTPS through Tailscale serve (tailnet only), Storage type 'Backblaze B2 or another'. Folders: Disconnect Google Drive, S3-style storage; a wrong secret key: Not connected with the reason (rclone's own text: SignatureDoesNotMatch ... Check your key), nothing kept (still not connected); the right key: Connected; Back up now copied it there (In Backblaze B2 or another lists it). A real R2/B2 account was not tested.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515",
+      "supersedes": {
+        "status": "blocked",
+        "tested_at": "2026-12-16T04:43:25+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Drive part passes on candidate 7 (cf6c4d9): with Google's access removed, Back up now gave Not copied + 'the sign-in stopped working: sign in again, then Try again', the bell, Folders Paused; Sign in again on the phone went through the owner's own Google client (#515 fixed, no rate limit; saved client checked), Connected; the copy then went through. R2/B2 part not done: the owner has no bucket.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-16T01:58:26+00:00",
+          "tester": "Owner + Claude Code",
+          "notes": "Drive part. Candidate 5: owner removed the app's access in the Google account; Back up now: Not copied + Try again, bell 'Google Drive: the sign-in stopped working. Sign in again…', Folders Paused + Sign in again; the reason under Not copied was rclone's raw invalid_grant text (#513, fixed in candidate 6: now 'the sign-in stopped working: sign in again, then Try again', checked). Candidate 6 (3479ea6): Sign in again on the phone went through rclone's shared Google client and Google said rate limited (#515): the own client kept with the connection wasn't used. R2/B2 part blocked: the owner has no bucket.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/515"
+        }
+      }
+    },
+    "1195": {
+      "status": "pass",
+      "tested_at": "2026-12-16T04:43:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9), phone: pasting only http://127.0.0.1:53682/ said the whole address is needed; the whole address (Share → Copy) signed in: Connected (#506/#507).",
+      "evidence": ""
+    },
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:02+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). Started with no setup: the sign-in page said 'First time? The password is PASSWORD (in capitals). You'll choose your own next.' After signing in: the first-run notice (what it does and doesn't do) -> I understand and accept; Choose your own password (Password or PIN, the rules listed) -> saved; then the Servers page (v0.31.3 beta in the sidebar, the closing-tab tip) and the first-time guide on New server. Pictures: results/v0.31.3/shots/802-*.png.",
+      "evidence": ""
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). The first-time guide: Smooth survival quick start (Fabric, Newest release 26.4, 3 mods), named gate-803, EULA, Create my server (no Create anyway asked): Java 25 (jdk-25.0.5.1+2) downloaded, Fabric 0.20.1 on Minecraft 26.4, port 25565; set-up ended stopped and ready. Start: running in 18 s; Restart: running again; Stop: stopped. 0 warnings, 0 errors in its activity.",
+      "evidence": ""
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:44:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Chromium (Playwright). The Smooth survival server gate-803 (Fabric 0.20.1, Minecraft 26.4) with its Modrinth mods: the log says Loading 47 mods with fabric-api 0.169.4+26.4, ferritecore 9.0.0, krypton 0.3.3, lithium 0.27.0+mc26.4; 0 ERROR and 0 WARN lines, Done after the Restart; lithium.properties and ferritecore.mixin.properties written.",
+      "evidence": ""
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:46:18+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), the new gate-home (panel 29986). The Fabric 26.4 server gate-803 running: forceload 0 0, a gold block at 0 100 0 (Test passed), Back up now while running: 20261216-094455-with-gold.tar.gz; removed the block (Test failed), stopped, Roll back: 'rolled back to 20261216-094455-with-gold.tar.gz: Minecraft 26.4, 4 mod(s).' in 9 s (first try, no Access is denied); started: the gold block is back (Test passed).",
+      "evidence": ""
+    },
+    "814": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:48:53+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), English Windows 11. A fresh install whose Craft Conductor folder is named 'Сервер サーバー' with the server folder 'мир ワールド ☕' inside it (helpers/t814w0313.py). create --loader vanilla --minecraft 26.4: made it; Java can't run from a folder named with letters outside the code page, so Craft Conductor put Java 25 in C:/ProgramData/craft-conductor-java-<account id> (none in its own folder). run: Starting minecraft server version 26.4, Done (2.285 s). backup made 20261216-094819-manual.tar.gz in the server's own backups folder; stop stopped it.",
+      "evidence": ""
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:52:39+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), a separate fresh home (servers/v0.31.3-win11/h811), CLI server (create --loader fabric --minecraft 1.21.1 --mod fabric-api --mod lithium --rcon); check offered 1.21.1 -> 26.4 (Fabric API 0.116.19 -> 0.169.4, Lithium 0.15.4 -> 0.27.0). Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it downloaded Fabric API 0.169.4 (the pre-update backup half written by then), once while it made the pre-update backup. Each time the server's files were as before (same fingerprint of jars, mods and lock file) and the next check offered the same update; run then started Minecraft 1.21.1 with Fabric 0.20.1 (Done 14.3 s) and stop stopped it. A last update -y finished (Updated: Minecraft 1.21.1 -> 26.4). Left behind right after: the two half Java downloads (.download-*) and the half backups' .part files; by design they're removed once untouched for an hour (java.STALE_WORK, backup.STALE_PART), so a download still running is never deleted (helpers/t811w0313.py; an earlier try with the old release's folders didn't count).",
+      "evidence": ""
+    },
+    "819": {
+      "status": "pass",
+      "tested_at": "2026-12-16T15:55:45+00:00",
+      "tester": "Claude Code",
+      "notes": "Release candidate 7 exe v0.31.3 (cf6c4d9, sha256 d781d1c7…), the gate-home panel (29986). Fabric 1.21.11 server gate-819-rehearsal (Fabric API 0.141.7, Lithium 0.21.4, Dynmap v3.8 optional), strategy latest, auto_upgrade off, wait_for_all_mods off. Offered: Minecraft 1.21.11 -> 26.4, Fabric API -> 0.169.4+26.4, Lithium -> mc26.4-0.27.0, - Dynmap (no fabric build for 26.4). Rehearse it on a copy first: copied (0.20 GB), installed those changes on the copy, it started (21.2 s with the install), watched 3 minutes: It worked (TPS 20, MSPT 0.2, 0 warnings, 0 errors, no lag). The real update made exactly those changes (updated: Minecraft 1.21.11 -> 26.4; installed after: Fabric API 0.169.4+26.4, Lithium 0.27.0+mc26.4, Dynmap gone), and the server started and stopped on 26.4. Note: the first real-update request, sent by the script right after the rehearsal ended, was refused with 'busy: update check is running'; sent again once idle, it went through.",
+      "evidence": ""
+    },
+    "816": {
+      "status": "pass",
+      "tested_at": "2026-12-16T18:55:50+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), fresh gate home, panel 29986. Modrinth mods: Fabric API, Lithium etc. added on gate-803 (test 804) and loaded. Modrinth modpack Adrenaline 26.6.0+mc26.4.fabric (gate-816-mr-pack): 107 mods, Done, 0 ERROR lines. CurseForge modpack Vanilla+ Lightweight (curseforge:9685972, Fabric 26.1.2, gate-816-cf-pack): the 3 hand-download mods were found in Downloads by the setup page, 230 mods, Done; 12 ERROR lines in the log, the same as the last release. CurseForge mod by name: WorldEdit 7.4.3 added, applied, in the lock file from curseforge, loaded (232 mods, 'WorldEdit for Fabric ... is loaded'). AppleSkin on Minecraft 26.4 was correctly refused with a plain explanation (no Fabric 26.4 build); Mouse Tweaks is client-only and was correctly not installed on the server.",
+      "evidence": ""
+    },
+    "815": {
+      "status": "pass",
+      "tested_at": "2026-12-16T20:21:00+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-16). No Defender detections in the last 3 days, covering every fix and gate test of this run (downloads, mods, modpacks, Java, backups, updates). Custom scans of the release folder (exe and checksums) and of the whole gate home (servers, mods, Java, backups) found nothing. The exe was not blocked or quarantined when it started.",
+      "evidence": ""
+    },
+    "812": {
+      "status": "pass",
+      "tested_at": "2026-12-16T20:24:03+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). A 1 GB NTFS virtual disk (VHDX as drive S:, made with diskpart after the owner approved the admin prompt) with a fresh Craft Conductor home on it (panel 29987). Vanilla 26.3 server gate-812-small-disk made and running from it (Java 25 downloaded into the home on S:); one backup made (125.5 MB); then the disk filled to 30 MB free (helpers/t812_0313.py, t812b_0313.py). Check my setup: Disk space (bad) Only 30 MB free where the server is, with how to free space and a Delete old backups (keep the newest 3) button; the Dashboard's disk reading said 30 MB free; the strip at the top of the page said Only 30 MB of disk space left (it showed the earlier 702 MB reading until the next disk check, as before). A backup failed cleanly: Activity says couldn't make the backup ...-full.tar.gz: the disk is full (31 MB free). The unfinished file was removed; free some space, or keep fewer backups (the raw backup failed: [Errno 28] line and the details log follow it, as before); no half-made file in the backups folder, only the earlier backup listed. save-all still saved (Minecraft warns Low disk space!). Stop and Start worked with the disk full. After freeing space a backup worked again (created ...-after-free.tar.gz (checked)). Also: with 15 MB free, an update 26.3 -> 26.4 stopped at once (3 s, no countdown to players) with: there isn't room for the backup before it: it needs about 212 MB and the disk has 15 MB free ... Nothing was changed, and the server kept running (still on 26.3, uptime kept going).",
+      "evidence": ""
+    },
+    "813": {
+      "status": "pass",
+      "tested_at": "2026-12-16T20:27:32+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). A fresh home (panel 29988) whose Servers folder is D:/onedrive/cc-test-0313/Servers (OneDrive started with the owner's OK, signed in and syncing). helpers/onedrive_0313.py. Made vanilla 26.3 server gate-813-onedrive there: setup, Start, manual backup all fine. Update 26.3 -> 26.4, start, stop, then Roll back to the before-update backup right away: worked the first time in all 3 cycles (no .replaced/.restoring leftovers). Free up space (attrib +U -P) made all 4 backups online-only; restoring the online-only manual backup worked (OneDrive fetched it) and the server started after. Backup copies to D:/onedrive/cc-test-0313/backup-copies: copied. With OneDrive shut down a backup and its copy still worked; OneDrive started again. After restarting Craft Conductor the server was listed, stopped on 26.3 with no problem, and started. No leftovers at the end.",
+      "evidence": ""
+    },
+    "820": {
+      "status": "pass",
+      "tested_at": "2026-12-18T06:25:04+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985), vanilla 26.4 server gate-820-24h with its folder on D:. Schedules: a backup every hour (keep 10) and a daily restart at 03:30. Ran from 2026-12-16 09:40 to 2026-12-18 00:21 (38.7 h; samples every 10 min by helpers/monitor24_0313.py, results/v0.31.3/run24.csv, 233 samples). State running in every sample. The scheduled restart happened on time (uptime reset between 03:30 and 03:40 on 12-17, then Server is up (Minecraft 26.4)). Hourly backups all made; the count rose to 10 and stayed at 10 (older ones removed as set), no .part files left. Activity: 0 warnings, 0 errors (all info). Memory: the panel's working set stayed 36-96 MB with no upward drift; Java's working set went up and down with Windows trimming it (about 1.2 GB after a start, often trimmed to under 150 MB), with no steady growth. The server was stopped cleanly at the end.",
+      "evidence": ""
+    },
+    "818": {
+      "status": "pass",
+      "tested_at": "2026-12-18T17:24:48+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) in Chrome on this PC, Windows Narrator on. The owner went through it with the keyboard (Tab/Shift+Tab/Enter): Your servers, server gate-820-24h's Dashboard, Players and Backups (with the new In Google Drive card), and Craft Conductor settings -> Folders (cloud backups, incl. the S3-style storage form). The owner said nothing sounded wrong: controls read with sensible names, all reachable by keyboard, nothing repeated.",
+      "evidence": ""
+    },
+    "809": {
+      "status": "pass",
+      "tested_at": "2026-12-18T17:29:57+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) with a strong test password and access from other devices on; Use Tailscale for the phone app: https://<pc>.<tailnet>.ts.net (tailnet only), Tailscale on this PC and on the owner's Android phone (S23). The owner scanned a QR code shown on this PC's screen, signed in in Chrome on the phone, installed the app (Install app) and opened it from the home screen. Turn on notifications here: the phone is listed as Android phone (push sign-up 2026-12-18 11:27); Send a test arrived on the phone. gate-820-24h was started from the phone (Server is up (Minecraft 26.4)) and stopped (server stopped). Owner: everything worked without a hitch.",
+      "evidence": ""
+    },
+    "817": {
+      "status": "pass",
+      "tested_at": "2026-12-18T19:03:52+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985), vanilla 26.4 server Gate 805 friends (whitelist off), home network. Two real players with two real accounts on two real PCs: <first account> on the test laptop (joined through the friends app, test 805) and <second account> on a second PC on the LAN. The Connected Players card's list (/api/players/online) showed both at once. Actions from the panel (as the card sends them), checked in the server log and on the laptop's screen: private Message (You whisper to <first account>: Hi from test 817); Make op then De-op (Made ... a server operator / no longer a server operator); Kick (Kicked ...: Test 817 kick; the owner rejoined 7 s later); Ban (lost connection: You are banned from this server; a rejoin from the laptop was refused: Disconnecting ...: You are banned from this server.), then Pardon (Unbanned ...) and the laptop joined again; both online at the end. Ping column correctly says plain Minecraft doesn't share each player's ping.",
+      "evidence": ""
+    },
+    "805": {
+      "status": "pass",
+      "tested_at": "2026-12-18T19:12:09+00:00",
+      "tester": "Owner + Claude Code (test laptop session)",
+      "notes": "Candidate 7 (cf6c4d9). Host: main test panel (29985), vanilla 26.4 server Gate 805 friends (port 25645), friends download on (port 8768, HTTPS; 8766 was taken by the gate panel and the panel said so plainly: couldn't start sharing: port 8766 is busy ... pick another in Craft Conductor settings). Friend: the owner's test laptop (Windows 11) on the home network. Round 1: the invite link opened the GitHub Pages invite page (You're invited to play on Gate 805 friends; Windows download, Mac/Linux links, Open in Craft Conductor, Copy the invite). Its Windows button downloads releases/latest, which during candidate testing is 0.31.2 (expected: the invite page and latest move to 0.31.3 at promotion). That app (unsigned; Windows Open File security warning, Run) picked up the invite the page had copied, opened its join page (This server runs Minecraft 26.4 with no mod loader; Minecraft Launcher and Prism found; 4 GB suggested), added the server to both launchers, and Launch in Prism joined (server log: logged in from the laptop's LAN address). Round 2, the candidate's own friends app: downloaded from the v0.31.3 pre-release, 17,488,945 bytes, sha256 d781d1c7... (matches SHA256SUMS.txt), --version Craft Conductor 0.31.3. Opened by double-click: with round 1's 0.31.2 copy still running, it handed over to that old copy and exited (filed #517, not a blocker); with the old copy closed it opened its own page. It didn't find an invite by itself (expected: this download didn't go through the invite page's button, which copies it), so the whole invite link was pasted into its Invite box -> Continue: Gate 805 friends / <host LAN address>:25645, 26.4 no mod loader, launchers found, Add to my launchers -> Finished (the existing Prism instance reused, no second one), Launch in Prism joined in about 16 s with no clicks in Minecraft. Servers you've joined listed it as up to date. No errors.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/517"
+    },
+    "806": {
+      "status": "pass",
+      "tested_at": "2026-12-18T19:27:35+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9). Main test panel (29985), vanilla 26.4 server Gate 805 friends; home router Synology SRM with UPnP on. Friends outside your home -> Open a port on my router: Craft Conductor picked port 38864 (not 25565) and turned the whitelist on by itself (the owner's laptop account added). Automatic port forwarding (UPnP) switched on after the exposure warning (done by Claude through the panel at the owner's request): the router reported Synology SRM, mapped 38864 (Gate 805 friends) and 8768 (friends' downloads), both ok. Check my setup: router ok (Synology SRM forwards port 38864 to this computer), port ok, firewall ok (Windows Firewall lets 38864 and 8768 through; no prompt needed). External join: the owner's test laptop on the phone's hotspot (mobile network, outside the home) joined <public address>:38864 by Direct Connection; the server log shows it logged in from a mobile carrier address (not the LAN), and Connected Players listed it.",
+      "evidence": ""
+    }
+  },
+  "notes": ""
+}
