@@ -524,6 +524,13 @@
       "tester": "Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7). A fresh home (panel 29988) whose Servers folder is D:/onedrive/cc-test-0313/Servers (OneDrive started with the owner's OK, signed in and syncing). helpers/onedrive_0313.py. Made vanilla 26.3 server gate-813-onedrive there: setup, Start, manual backup all fine. Update 26.3 -> 26.4, start, stop, then Roll back to the before-update backup right away: worked the first time in all 3 cycles (no .replaced/.restoring leftovers). Free up space (attrib +U -P) made all 4 backups online-only; restoring the online-only manual backup worked (OneDrive fetched it) and the server started after. Backup copies to D:/onedrive/cc-test-0313/backup-copies: copied. With OneDrive shut down a backup and its copy still worked; OneDrive started again. After restarting Craft Conductor the server was listed, stopped on 26.3 with no problem, and started. No leftovers at the end.",
       "evidence": ""
+    },
+    "820": {
+      "status": "pass",
+      "tested_at": "2026-12-18T06:25:04+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985), vanilla 26.4 server gate-820-24h with its folder on D:. Schedules: a backup every hour (keep 10) and a daily restart at 03:30. Ran from 2026-12-16 09:40 to 2026-12-18 00:21 (38.7 h; samples every 10 min by helpers/monitor24_0313.py, results/v0.31.3/run24.csv, 233 samples). State running in every sample. The scheduled restart happened on time (uptime reset between 03:30 and 03:40 on 12-17, then Server is up (Minecraft 26.4)). Hourly backups all made; the count rose to 10 and stayed at 10 (older ones removed as set), no .part files left. Activity: 0 warnings, 0 errors (all info). Memory: the panel's working set stayed 36-96 MB with no upward drift; Java's working set went up and down with Windows trimming it (about 1.2 GB after a start, often trimmed to under 150 MB), with no steady growth. The server was stopped cleanly at the end.",
+      "evidence": ""
     }
   },
   "notes": ""
