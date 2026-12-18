@@ -531,6 +531,13 @@
       "tester": "Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985), vanilla 26.4 server gate-820-24h with its folder on D:. Schedules: a backup every hour (keep 10) and a daily restart at 03:30. Ran from 2026-12-16 09:40 to 2026-12-18 00:21 (38.7 h; samples every 10 min by helpers/monitor24_0313.py, results/v0.31.3/run24.csv, 233 samples). State running in every sample. The scheduled restart happened on time (uptime reset between 03:30 and 03:40 on 12-17, then Server is up (Minecraft 26.4)). Hourly backups all made; the count rose to 10 and stayed at 10 (older ones removed as set), no .part files left. Activity: 0 warnings, 0 errors (all info). Memory: the panel's working set stayed 36-96 MB with no upward drift; Java's working set went up and down with Windows trimming it (about 1.2 GB after a start, often trimmed to under 150 MB), with no steady growth. The server was stopped cleanly at the end.",
       "evidence": ""
+    },
+    "818": {
+      "status": "pass",
+      "tested_at": "2026-12-18T17:24:48+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) in Chrome on this PC, Windows Narrator on. The owner went through it with the keyboard (Tab/Shift+Tab/Enter): Your servers, server gate-820-24h's Dashboard, Players and Backups (with the new In Google Drive card), and Craft Conductor settings -> Folders (cloud backups, incl. the S3-style storage form). The owner said nothing sounded wrong: controls read with sensible names, all reachable by keyboard, nothing repeated.",
+      "evidence": ""
     }
   },
   "notes": ""
