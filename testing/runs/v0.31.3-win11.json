@@ -538,6 +538,13 @@
       "tester": "Owner + Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) in Chrome on this PC, Windows Narrator on. The owner went through it with the keyboard (Tab/Shift+Tab/Enter): Your servers, server gate-820-24h's Dashboard, Players and Backups (with the new In Google Drive card), and Craft Conductor settings -> Folders (cloud backups, incl. the S3-style storage form). The owner said nothing sounded wrong: controls read with sensible names, all reachable by keyboard, nothing repeated.",
       "evidence": ""
+    },
+    "809": {
+      "status": "pass",
+      "tested_at": "2026-12-18T17:29:57+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) with a strong test password and access from other devices on; Use Tailscale for the phone app: https://<pc>.<tailnet>.ts.net (tailnet only), Tailscale on this PC and on the owner's Android phone (S23). The owner scanned a QR code shown on this PC's screen, signed in in Chrome on the phone, installed the app (Install app) and opened it from the home screen. Turn on notifications here: the phone is listed as Android phone (push sign-up 2026-12-18 11:27); Send a test arrived on the phone. gate-820-24h was started from the phone (Server is up (Minecraft 26.4)) and stopped (server stopped). Owner: everything worked without a hitch.",
+      "evidence": ""
     }
   },
   "notes": ""
