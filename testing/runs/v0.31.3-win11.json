@@ -545,6 +545,13 @@
       "tester": "Owner + Claude Code",
       "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985) with a strong test password and access from other devices on; Use Tailscale for the phone app: https://<pc>.<tailnet>.ts.net (tailnet only), Tailscale on this PC and on the owner's Android phone (S23). The owner scanned a QR code shown on this PC's screen, signed in in Chrome on the phone, installed the app (Install app) and opened it from the home screen. Turn on notifications here: the phone is listed as Android phone (push sign-up 2026-12-18 11:27); Send a test arrived on the phone. gate-820-24h was started from the phone (Server is up (Minecraft 26.4)) and stopped (server stopped). Owner: everything worked without a hitch.",
       "evidence": ""
+    },
+    "817": {
+      "status": "pass",
+      "tested_at": "2026-12-18T19:03:52+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 7 (cf6c4d9, exe sha256 d781d1c7), main test panel (29985), vanilla 26.4 server Gate 805 friends (whitelist off), home network. Two real players with two real accounts on two real PCs: <first account> on the test laptop (joined through the friends app, test 805) and <second account> on a second PC on the LAN. The Connected Players card's list (/api/players/online) showed both at once. Actions from the panel (as the card sends them), checked in the server log and on the laptop's screen: private Message (You whisper to <first account>: Hi from test 817); Make op then De-op (Made ... a server operator / no longer a server operator); Kick (Kicked ...: Test 817 kick; the owner rejoined 7 s later); Ban (lost connection: You are banned from this server; a rejoin from the laptop was refused: Disconnecting ...: You are banned from this server.), then Pardon (Unbanned ...) and the laptop joined again; both online at the end. Ping column correctly says plain Minecraft doesn't share each player's ping.",
+      "evidence": ""
     }
   },
   "notes": ""
