@@ -298,14 +298,22 @@ jobs:
             echo "::error::no candidate $TAG: run the candidate stage first"; exit 1
           fi
           if [ "$pre" != "true" ]; then
+            # (gh release view can't say which release is the latest: the API can)
+            if [ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG" ]; then
+              # A promotion that stopped after this step: run again, it goes on with the website and the image.
+              echo "$TAG is already the latest release: going on with the website and the image"; exit 0
+            fi
             echo "::error::$TAG is already released"; exit 1
           fi
           # The release notes without the candidate note, and the release's usual name.
           gh release view "$TAG" --json body --jq .body \
             | sed '/^<!-- candidate -->$/,/^<!-- \/candidate -->$/d' > notes.md
           gh release edit "$TAG" --prerelease=false --latest --title "Craft Conductor $TAG (beta)" --notes-file notes.md
-          gh release view "$TAG" --json isPrerelease,isLatest,assets \
-            --jq '"prerelease=\(.isPrerelease) files=\(.assets | length)"'
+          gh release view "$TAG" --json isPrerelease,assets --jq '"prerelease=\(.isPrerelease) files=\(.assets | length)"'
+          latest=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)
+          if [ "$latest" != "$TAG" ]; then
+            echo "::error::the latest release is $latest, not $TAG"; exit 1
+          fi
 
   invite-page:
     # The website (pages.yml): the invite page links to this release's downloads (the friends'

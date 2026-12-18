@@ -77,6 +77,10 @@ def test_a_release_is_its_tested_candidate():
     assert "already released" in job["publish"], "a published release is never replaced"
     assert "if: inputs.stage == 'promote'" in job["promote"]
     assert "--prerelease=false --latest" in job["promote"] and "checkout" not in job["promote"]
+    # gh release view has no isLatest field (asking for it failed the 0.31.3 promotion after the release
+    # was made): the latest comes from the API, and a promotion run again goes on with the website and image.
+    assert "isLatest" not in job["promote"] and "releases/latest" in job["promote"]
+    assert "already the latest release: going on" in job["promote"]
     assert "needs: promote" in job["docker-promote"] and "imagetools create" in job["docker-promote"], "the tested image, not a rebuild"
     assert "image:latest" not in job["docker"], "only promote moves :latest"
     assert "needs.publish.outputs.candidate == 'false'" in job["invite-page"], "the website waits for the promotion"
