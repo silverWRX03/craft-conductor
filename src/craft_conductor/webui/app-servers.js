@@ -308,7 +308,7 @@ function openSpEditor(game, done) {
       resolved = null; renderPicked(); schedulePreview();
       return true;
     } } : null;
-  const spHeld = (m) => pins.has(m.project) ? (pins.get(m.project).version === m.version_id ? m.version : "a picked version") : null;
+  const spHeld = (m) => pins.has(m.project) ? (pins.get(m.project).version === m.version_id ? m.version : t("a picked version")) : null;
   const checkGame = async (body) => {
     spCheck = { running: true };
     refreshModManager("singleplayer-mods");

@@ -122,7 +122,7 @@ function openPicker(kind) {
   // What a ticked one brings along (shown before adding, like Craft Conductor's mod browser).
   const needs = async (m) => {
     if (m.deps) return;
-    if (kind !== "mod") { m.deps = kind === "shader" && !(extras.deps || []).some((d) => d.needed_by === "your shaders") ? ["a shader loader (Iris)"] : []; updateFooter(); return; }
+    if (kind !== "mod") { m.deps = kind === "shader" && !(extras.deps || []).some((d) => d.needed_by === "your shaders") ? [t("a shader loader (Iris)")] : []; updateFooter(); return; }
     const r = await api(`api/extras/requires?id=${encodeURIComponent(m.id)}`).catch(() => null);
     if (!r) return;
     m.deps = r.deps.concat(r.companions).map((d) => d.name);

@@ -48,9 +48,17 @@ def _skip_regex(src: str, i: int) -> int:
     return j
 
 
-def h_templates(src: str, spans: bool = False, every: bool = False) -> list[tuple]:
+def string_literals(src: str) -> list[tuple[int, int]]:
+    """Where each "…" and '…' string is in src, as (start, end): not in a comment or a regular expression (#527)."""
+    found: list[tuple[int, int]] = []
+    h_templates(src, every=True, literals=found)
+    return found
+
+
+def h_templates(src: str, spans: bool = False, every: bool = False, literals: list | None = None) -> list[tuple]:
     """[(line, the template's text, where)] for each template literal with a ${…} given straight to h() or a message
-    box (with spans: and where it starts and ends in src; with every: the others too, where = "")."""
+    box (with spans: and where it starts and ends in src; with every: the others too, where = ""). literals: a list
+    to put where each string is (see string_literals)."""
     out: list[tuple[int, str, str]] = []
     stack: list[list] = []  # [kind ( [ { ${ `, the called name before a "(", commas so far, start]
     last, word = "", ""  # (the last thing in the code: a regex can follow an operator, not a value)
@@ -81,7 +89,10 @@ def h_templates(src: str, spans: bool = False, every: bool = False) -> list[tupl
             j = src.find("*/", i + 2)
             i = n if j < 0 else j + 2
         elif c in "\"'":
-            i, last, word = _skip_string(src, i), "x", ""
+            j = _skip_string(src, i)
+            if literals is not None:
+                literals.append((i, j))
+            i, last, word = j, "x", ""
         elif c == "/" and (last == "" or last in "(,=:[!&|?{};+-*%<>~^" or word in _BEFORE_A_REGEX):
             i, last, word = _skip_regex(src, i), "x", ""
         elif c == "`":

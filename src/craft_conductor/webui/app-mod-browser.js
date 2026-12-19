@@ -35,7 +35,7 @@ function openBrowser(params) {
 // takes the screen: the mod browser, and the Updates tab's "Show why".
 // The "‹ Back to …" bar on the left of the mod picker, the map preview and Manage Mods (their only way back, with Escape).
 function backRail(onclick) {
-  const back = { setup: "setup", new: "setup", mods: "Mods", friends: "Friends", updates: "Updates" }[currentName] || "the page";
+  const back = t({ setup: "setup", new: "setup", mods: "Mods", friends: "Friends", updates: "Updates" }[currentName] || "the page");
   return h("button", { type: "button", class: "browse-rail", title: tf("Back to {back} (Esc)", { back }), "aria-label": tf("Back to {back}", { back }), onclick },
     h("span", { class: "rail-arrow" }, "‹"), h("span", { class: "rail-label" }, tf("Back to {back}", { back })));
 }

@@ -55,7 +55,7 @@ views.mods = () => {
       await load();
       return true;
     } } : null;
-  const heldLabel = (key) => held(key) ? held(key).number || "a picked version" : null;
+  const heldLabel = (key) => held(key) ? held(key).number || t("a picked version") : null;
   // Take one mod off the server. One not installed yet says which mods went in friends' mods with it
   // (the page doesn't know what it needs until it's installed: #142), for friendsToo to ask about.
   const removeOne = async (x) => {
