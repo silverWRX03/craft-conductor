@@ -235,7 +235,7 @@ function accountCard() {
     const p1 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "New password" });
     const p2 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat it" });
     const change = h("button", { class: "btn primary", onclick: async () => {
-      if (!strongPassword(p1.value)) { toast(`The password needs ${a.rules}.`, true); return; }
+      if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: a.rules }), true); return; }
       if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
       const ok = await act(() => api("/api/account/password", { method: "POST", body: { current: cur.value, new: p1.value } }), "Password changed; your other sign-ins were signed out");
       if (ok) { cur.value = p1.value = p2.value = ""; }
@@ -296,7 +296,7 @@ function openDiscord(links) {
       save.disabled = true;
       try {
         const r = await api("/api/hub/discord", { method: "POST", body: { token: input.value } });
-        toast(`Connected as ${r.bot.name}`);
+        toast(tf("Connected as {a}", { a: r.bot.name }));
         load();
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); save.disabled = false; }
     } }, "Connect");
@@ -350,7 +350,7 @@ function openDiscord(links) {
       post.disabled = true;
       try {
         await api("/api/client/discord", { method: "POST", body: { guild: guildSel.value, channel: chanSel.value, message: message.value, links: chosen } });
-        toast(`Posted to #${chanSel.selectedOptions[0].textContent.split("#").pop().replace(/ \(.*$/, "")}`);
+        toast(tf("Posted to #{channel}", { channel: chanSel.selectedOptions[0].textContent.split("#").pop().replace(/ \(.*$/, "") }));
         close();
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); post.disabled = false; }
     } }, "Post");
@@ -686,7 +686,7 @@ function openConfigEditor(title, files, first) {
   const save = async () => {
     if (!current || !dirty) return;
     const problem = checkJson();
-    if (problem && !(await ask(`${problem}\n\nSave anyway?`, { ok: "Save anyway", danger: true }))) return;
+    if (problem && !(await ask((problem) + "\n\n" + t("Save anyway?"), { ok: "Save anyway", danger: true }))) return;
     try {
       const r = await api("/api/configs/file", { method: "POST", body: { path: current.path, text: editor.value, modified: current.modified } });
       current = { ...current, text: editor.value, modified: r.modified };

@@ -201,7 +201,10 @@ function openPicker(kind) {
       } catch (err) { toast(`${m.name}: ${err.message}`, true); }
     }
     const adds = (extras.deps || []).filter((d) => !before.has(d.name));  // what came along this time
-    if (added.length) toast(`Added ${added.join(", ")}` + (adds.length ? `, with ${adds.map((a) => `${a.name} (needed by ${a.needed_by})`).join(", ")}` : ""));
+    if (added.length) {
+      toast(adds.length ? tf("Added {x}, with {deps}", { x: added.join(", "), deps: adds.map((a) => tf("{name} (needed by {by})", { name: a.name, by: a.needed_by })).join(", ") })
+        : tf("Added {x}", { x: added.join(", ") }));
+    }
     const picked = new Set(st.selected.keys());
     st.selected.clear();
     extrasCard.refresh && extrasCard.refresh();

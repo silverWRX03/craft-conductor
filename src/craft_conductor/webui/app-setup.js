@@ -71,8 +71,8 @@ const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn",
 // early builds are asked about once, then added with that channel (#133).
 async function addManyEarly(target, mods, r) {
   const early = r.skipped.filter((x) => x.early);
-  if (!early.length || !(await ask(`${early.map((x) => x.reason).join(". ")}.\n\n${EARLY_WARNING}\n\n` +
-    `Add ${early.length === 1 ? "it" : "them"} anyway?`, { id: "early-builds", ok: "Add anyway" }))) return r;
+  if (!early.length || !(await ask(`${early.map((x) => x.reason).join(". ")}.` + "\n\n" + EARLY_WARNING + "\n\n"
+    + t(early.length === 1 ? "Add it anyway?" : "Add them anyway?"), { id: "early-builds", ok: "Add anyway" }))) return r;
   const again = mods.map((m) => [m, early.find((x) => x.name === (m.name || m.id))]).filter(([, x]) => x)
     .map(([m, x]) => ({ ...m, channel: x.early }));
   const more = await api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods: again } })
@@ -83,8 +83,9 @@ async function addManyEarly(target, mods, r) {
 }
 async function confirmEarly(mods) {
   const early = mods.filter((m) => m.channel && m.channel !== "release");
-  return !early.length || ask(`${early.map((m) => m.name).join(", ")} ${early.length === 1 ? "only has" : "only have"} ` +
-    `alpha or beta builds for this Minecraft version.\n\n${EARLY_WARNING}\n\nAdd ${early.length === 1 ? "it" : "them"} anyway?`, { id: "early-builds", ok: "Add anyway" });
+  const one = early.length === 1;
+  return !early.length || ask(tf(one ? "{names} only has alpha or beta builds for this Minecraft version." : "{names} only have alpha or beta builds for this Minecraft version.",
+    { names: early.map((m) => m.name).join(", ") }) + "\n\n" + EARLY_WARNING + "\n\n" + t(one ? "Add it anyway?" : "Add them anyway?"), { id: "early-builds", ok: "Add anyway" });
 }
 async function setupAddMod(key, name, channel = null, quiet = false) {
   const st = setupState;
@@ -104,7 +105,7 @@ const alsoOnServerMessage = (name, needs) =>
   `${name} also runs on the server, so it was added there too` + (needs && needs.length ? `, with ${needs.join(", ")}` : "");
 function announceAlsoOnServer(r) {
   for (const x of r.also_on_server || []) toast(alsoOnServerMessage(x.name, x.deps));
-  for (const x of r.server_skipped || []) toast(`${x.name} runs on the server too, but couldn't be added there: ${x.reason}`, true);
+  for (const x of r.server_skipped || []) toast(tf("{name} runs on the server too, but couldn't be added there: {reason}", { name: x.name, reason: x.reason }), true);
 }
 // And the other way: a mod picked for the server (mod browser, World step) that runs on both sides
 // goes in friends' mods too, with the mods it needs that also run on both sides. It's added even
@@ -156,14 +157,20 @@ async function setupRemoveServerMod(key) {
   const gone = before.filter((k) => !st.mods.has(k) && st.clientMods.has(k));
   if (!gone.length) return;
   const names = gone.map((k) => st.clientMods.get(k));
-  const them = gone.length === 1 ? "it" : "them";
-  if (!(await ask(`${listNames(names)} ${gone.length === 1 ? "is" : "are"} also in your friends' mods. Remove ${them} from their download too?\n\nCancel keeps ${them} for friends.`,
+  const one = gone.length === 1;
+  if (!(await ask(tf(one ? "{names} is also in your friends' mods. Remove it from their download too?" : "{names} are also in your friends' mods. Remove them from their download too?",
+    { names: listNames(names) }) + "\n\n" + t(one ? "Cancel keeps it for friends." : "Cancel keeps them for friends."),
     { ok: "Remove from friends' mods" }))) return;
   for (const k of gone) { st.clientMods.delete(k); st.clientMeta.delete(k); }
-  toast(`${listNames(names)} removed from your friends' mods`);
+  toast(tf("{x} removed from your friends' mods", { x: listNames(names) }));
   setupChanged();
 }
-const listNames = (names) => names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+const listNames = (names) => names.length < 2 ? names.join("")
+  : LANG !== "en" && typeof Intl !== "undefined" && Intl.ListFormat ? new Intl.ListFormat(LANG, { type: "conjunction" }).format(names)
+  : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+// "A or B", in the language
+const listOr = (names) => LANG !== "en" && typeof Intl !== "undefined" && Intl.ListFormat
+  ? new Intl.ListFormat(LANG, { type: "disjunction" }).format(names) : names.join(" or ");
 // Everything already on the new server or in friends' mods, for the mod browser to leave out.
 function setupAddedKeys() {
   const st = setupState;
@@ -198,7 +205,7 @@ async function setupCheckMod(key, quiet = false) {
   const url = `/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
     (v ? `&version=${encodeURIComponent(v)}` : "") + (e.datapack ? "&datapack=1" : "");
   let r = await api(url + (e.channel ? `&channel=${e.channel}` : "")).catch((err) => {
-    e.bad = `Couldn't check required mods: ${err.message}`; setupChanged(); return null;
+    e.bad = tf("Couldn't check required mods: {error}", { error: err.message }); setupChanged(); return null;
   });
   if (!r || st.mods.get(key) !== e) return;
   if (!r.compatible && !quiet) {
@@ -242,12 +249,13 @@ async function setupCheckMod(key, quiet = false) {
     dep.by.add(key);
     dep.projectKey = d.id ? `${d.source || "modrinth"}:${d.id}` : dep.projectKey || null;
     dep.resolvedChannel = d.channel || null;
-    dep.bad = d.compatible ? "" : `No compatible release for Minecraft ${v}` + (d.checked && d.checked.length ? ` on ${d.checked.join(" or ")}` : "");
+    dep.bad = d.compatible ? "" : d.checked && d.checked.length ? tf("No compatible release for Minecraft {v} on {sites}", { v, sites: listOr(d.checked) })
+      : tf("No compatible release for Minecraft {v}", { v });
     if (!dep.explicit) dep.channel = d.channel && d.channel !== "release" ? d.channel : e.channel;
   }
   if (added.length && !quiet) {
-    toast(`Added ${added.map((d) => d.name).join(", ")} because ${added.length === 1 ? "it's" : "they're"} needed by ` +
-      [...new Set(added.map((d) => d.needed_by))].join(" and ") + ".");
+    toast(tf(added.length === 1 ? "Added {names} because it's needed by {by}." : "Added {names} because they're needed by {by}.",
+      { names: added.map((d) => d.name).join(", "), by: listNames([...new Set(added.map((d) => d.needed_by))]) }));
   }
   setupChanged();
   return added;
@@ -391,11 +399,11 @@ async function setupLoadHand(files = null) {
     });
   }
   for (const f of files) {
-    if (!/\.jar$/i.test(f.name)) { toast(`${f.name} isn't a mod (.jar) file`, true); continue; }
+    if (!/\.jar$/i.test(f.name)) { toast(tf("{name} isn't a mod (.jar) file", { name: f.name }), true); continue; }
     try {
       const r = await api(`/api/hub/manual/stage?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f });
       st.handGot.set(r.filename, r.id);
-      toast(`${r.name} is in`);
+      toast(tf("{name} is in", { name: r.name }));
     } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
   }
   if (st.onHand) st.onHand();
@@ -507,7 +515,7 @@ function setupFriendModItems() {
       remove: async () => {
         st.clientMods.delete(key); st.clientMeta.delete(key);
         // (and then about the mods only it needed that are in friends' mods too)
-        if (setupHasServerMod(key) && await ask(`${name} is also one of the server's mods. Remove it from the server too?\n\nCancel keeps it on the server.`, { ok: "Remove from the server" })) await setupRemoveServerMod(key);
+        if (setupHasServerMod(key) && await ask(tf("{name} is also one of the server's mods. Remove it from the server too?", { name }) + "\n\n" + t("Cancel keeps it on the server."), { ok: "Remove from the server" })) await setupRemoveServerMod(key);
         return true;
       },
     });
@@ -535,15 +543,18 @@ function setupAnnounceCompanions() {
     st.companionsSeen.add(k);
     byMod.set(c.needed_by, [...(byMod.get(c.needed_by) || []), c.name]);
   }
-  for (const [by, names] of byMod) toast(`Added ${names.join(", ")} to your friends' download, because ${by} needs ${names.length === 1 ? "it" : "them"} on players' computers.`);
+  for (const [by, names] of byMod) {
+    toast(tf(names.length === 1 ? "Added {names} to your friends' download, because {by} needs it on players' computers."
+      : "Added {names} to your friends' download, because {by} needs them on players' computers.", { names: names.join(", "), by }));
+  }
 }
 async function setupRemoveMod(key) {
   const st = setupState;
   const e = st.mods.get(key);
   if (!e) return;
   const needers = [...e.by].filter((k) => st.mods.has(k));
-  if (needers.length && !(await ask(`${e.name} is needed by ${needers.map((k) => st.mods.get(k).name).join(", ")}. ` +
-    `Remove ${needers.length === 1 ? "that" : "those"} too?`, { id: "remove-needed-mods", ok: "Remove them" }))) return;
+  if (needers.length && !(await ask(tf(needers.length === 1 ? "{name} is needed by {x}. Remove that too?" : "{name} is needed by {x}. Remove those too?",
+    { name: e.name, x: needers.map((k) => st.mods.get(k).name).join(", ") }), { id: "remove-needed-mods", ok: "Remove them" }))) return;
   const stays = new Map();  // dependency name -> the mods that still need it
   const drop = (k) => {
     const x = st.mods.get(k);
@@ -559,7 +570,7 @@ async function setupRemoveMod(key) {
   };
   drop(key);
   for (const [name, needers] of stays) {
-    if (needers.length) toast(`${name} stays: ${needers.join(" and ")} ${needers.length === 1 ? "needs" : "need"} it too.`);
+    if (needers.length) toast(tf(needers.length === 1 ? "{name} stays: {names} needs it too." : "{name} stays: {names} need it too.", { name, names: listNames(needers) }));
   }
   setupChanged();
 }
@@ -581,7 +592,7 @@ function setupConflict(key, m) {
   const c = m.conflict;
   const versions = st.modpack ? [] : c.suggestions;  // (a modpack decides its own version)
   const useVersion = async (v) => {
-    if (!(await ask(`Change the new server's Minecraft version from ${c.minecraft} to ${v}?\n\nYour other mods are checked again for Minecraft ${v}.`, { ok: "Change Minecraft version" }))) return;
+    if (!(await ask(tf("Change the new server's Minecraft version from {minecraft} to {v}?", { minecraft: c.minecraft, v }) + "\n\n" + tf("Your other mods are checked again for Minecraft {v}.", { v }), { ok: "Change Minecraft version" }))) return;
     st.minecraft = v;
     setupRecheckMods();
     if (st.rerender) st.rerender();
@@ -595,7 +606,7 @@ function setupConflict(key, m) {
   const own = c.chain.length === 1;
   const loaders = own && !st.modpack ? c.builds.filter((l) => LOADER_LABELS[l]) : [];
   const useLoader = async (l) => {
-    if (!(await ask(`Change the new server's type from ${c.loader} to ${LOADER_LABELS[l]}?\n\nYour mods are checked again for ${LOADER_LABELS[l]}.`, { ok: `Use ${LOADER_LABELS[l]}` }))) return;
+    if (!(await ask(tf("Change the new server's type from {loader} to {l}?", { loader: c.loader, l: LOADER_LABELS[l] }) + "\n\n" + tf("Your mods are checked again for {l}.", { l: LOADER_LABELS[l] }), { ok: `Use ${LOADER_LABELS[l]}` }))) return;
     st.loader = l;
     setupRecheckMods(true);
     if (st.rerender) st.rerender();
@@ -657,11 +668,11 @@ function setupModChanges(before) {
     const e = setupState.mods.get(k);
     if (!e) continue;
     const now = e.needs || [];
-    const how = e.datapack ? `${e.name}'s datapack doesn't need it`
-      : e.bad && !now.length ? `${e.name} has no build for ${e.where}, so nothing needs it now`
-        : `${e.name} doesn't need it on ${e.where}`;
-    for (const d of was.filter((x) => !now.includes(x))) out.push(`${d} was removed: ${how}.`);
-    for (const d of now.filter((x) => !was.includes(x))) out.push(`${d} was added: ${e.name} needs it on ${e.where}.`);
+    const how = e.datapack ? tf("{name}'s datapack doesn't need it", { name: e.name })
+      : e.bad && !now.length ? tf("{name} has no build for {where}, so nothing needs it now", { name: e.name, where: e.where })
+        : tf("{name} doesn't need it on {where}", { name: e.name, where: e.where });
+    for (const d of was.filter((x) => !now.includes(x))) out.push(tf("{mod} was removed: {why}.", { mod: d, why: how }));
+    for (const d of now.filter((x) => !was.includes(x))) out.push(tf("{mod} was added: {name} needs it on {where}.", { mod: d, name: e.name, where: e.where }));
   }
   return out;
 }
@@ -721,7 +732,7 @@ function setupVersions(rowKey, projectKey, source) {
       if (!own) return false;
       if (version) st.pins.set(own, { version, number: label, minecraft: setupModVersion() || "" });
       else st.pins.delete(own);
-      toast(version ? `Version ${label} picked: the server is made with it, and updates leave it there.` : "It follows the newest build again.");
+      toast(version ? tf("Version {label} picked: the server is made with it, and updates leave it there.", { label }) : "It follows the newest build again.");
       setupChanged();
       return true;
     },

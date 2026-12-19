@@ -402,7 +402,7 @@ function settleUpdateMark(hb) {
   if (!m || updateWatch || (hb.self_update && hb.self_update.in_progress)) return;
   setUpdateMark(null);
   if (m.failed) toast(updateFailedText(m), true);  // (m: {from, to, reverted}, like the result it came from)
-  else if (hb.version === m.to) toast(`Craft Conductor is updated to ${hb.version}`);
+  else if (hb.version === m.to) toast(tf("Craft Conductor is updated to {version}", { version: hb.version }));
 }
 
 // ------------------------------------------------------------------- status
@@ -512,7 +512,7 @@ $("#btn-start").addEventListener("click", pressOnce(async () => {
 async function confirmStop(players, name = null) {
   if (players === 0) return true;
   return ask(!name ? "Stop the server? Players will be disconnected."
-    : typeof players === "number" ? `Stop ${name}? ${players} player(s) will be disconnected.` : `Stop ${name}? Players will be disconnected.`,
+    : typeof players === "number" ? tf("Stop {name}? {players} player(s) will be disconnected.", { name, players }) : tf("Stop {name}? Players will be disconnected.", { name }),
   { id: "stop-server", ok: "Stop" });
 }
 $("#btn-stop").addEventListener("click", pressOnce(async () => {

@@ -282,7 +282,7 @@ $("#logout").addEventListener("click", async () => {
 // There's no command window to close, so Craft Conductor is quit from here.
 $("#quit").addEventListener("click", async () => {
   const running = ((hubInfo && hubInfo.servers) || []).filter((s) => s.state === "running" || s.state === "starting");
-  if (!(await ask(running.length ? `Quit Craft Conductor? ${running.map((s) => s.name).join(", ")} will be stopped (players get disconnected).`
+  if (!(await ask(running.length ? tf("Quit Craft Conductor? {x} will be stopped (players get disconnected).", { x: running.map((s) => s.name).join(", ") })
     : "Quit Craft Conductor? Open it again from its icon when you want it back.", { id: running.length ? "quit-running" : "quit", ok: "Quit" }))) return;
   try { await api("/api/hub/quit", { method: "POST", body: {} }); } catch (e) { if (!(e instanceof Unauthorized)) { toast(e.message, true); return; } }
   clearTimers();
@@ -364,17 +364,16 @@ async function showSecurity(firstTime = false) {
   const box = h("div", { class: "modal compact" });
   const render = (error) => {
     const pin = mode === "pin";
-    const kind = pin ? "PIN" : "password";
     const extra = pin ? { inputmode: "numeric", maxlength: 8, autocomplete: "off" } : { autocomplete: "new-password" };
     const secret = h("input", { type: "password", ...extra });
     const again = h("input", { type: "password", ...extra });
     const save = async (e) => {
       e.preventDefault();
-      if (secret.value !== again.value) return render(`The two ${kind}s don't match.`);
+      if (secret.value !== again.value) return render(t(pin ? "The two PINs don't match." : "The two passwords don't match."));
       try {
         await api("/api/auth/change", { method: "POST", body: { mode, secret: secret.value } });
         close();
-        toast(`Your new ${kind} is saved`);
+        toast(t(pin ? "Your new PIN is saved" : "Your new password is saved"));
         refreshStatus();
       } catch (err) { if (!(err instanceof Unauthorized)) render(err.message); }
     };

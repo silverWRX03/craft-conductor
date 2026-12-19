@@ -392,7 +392,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       const p1 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "New password" });
       const p2 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat it" });
       const save = h("button", { class: "btn primary", onclick: async () => {
-        if (!strongPassword(p1.value)) { toast(`The password needs ${r.rules}.`, true); return; }
+        if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: r.rules }), true); return; }
         if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
         const ok = await act(() => api("/api/auth/change", { method: "POST", body: { mode: "password", secret: p1.value } }), "Password changed");
         if (ok) load();
@@ -479,8 +479,8 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     const devices = r.devices.length ? h("ul", { class: "list" }, r.devices.map((d) => h("li", {},
       h("div", { class: "grow" }, h("strong", { translate: "no" }, d.name), " ", h("span", { class: "tag" }, (r.people.find((p) => p.id === d.user_id) || {}).name || "?"),
         h("div", { class: "muted small" }, tf(d.last_ip ? "paired {date} · last used {when} from {ip}" : "paired {date} · last used {when}", { date: new Date(d.created * 1000).toLocaleDateString(), when: ago(d.last_seen), ip: d.last_ip }))),
-      h("button", { class: "btn small danger", onclick: async () => (await ask(`Sign out ${d.name}? It will need to be paired again.`, { ok: "Sign out", danger: true })) &&
-        act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), `${d.name} signed out`).then(load) }, "Sign out"))))
+      h("button", { class: "btn small danger", onclick: async () => (await ask(tf("Sign out {a}? It will need to be paired again.", { a: d.name }), { ok: "Sign out", danger: true })) &&
+        act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), tf("{name} signed out", { name: d.name })).then(load) }, "Sign out"))))
       : h("p", { class: "empty" }, "No phones paired yet.");
     fill(body,
       step(1, "A strong password", pw),

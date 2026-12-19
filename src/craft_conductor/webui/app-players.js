@@ -213,7 +213,7 @@ function activityCard() {
 // Friends asking to be let in (their Craft Conductor sends their Minecraft name with the invite).
 function joinRequestsCard(after = () => {}) {
   const answer = (name, allow) => act(() => api("/api/join-requests/answer", { method: "POST", body: { name, allow } }),
-    allow ? `${name} can join now` : `Ignored ${name}`).then(() => { load(); after(); });
+    allow ? tf("{name} can join now", { name }) : tf("Ignored {name}", { name })).then(() => { load(); after(); });
   const el = delegate(h("div"), { allow: (b) => answer(b.dataset.name, true), ignore: (b) => answer(b.dataset.name, false) });
   const load = async () => {
     const r = await api("/api/join-requests").catch(() => null);

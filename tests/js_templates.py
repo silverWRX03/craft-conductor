@@ -1,10 +1,11 @@
-"""Template literals (`text ${value}`) given straight to h() in the panel's scripts (#504).
+"""Template literals (`text ${value}`) given straight to h(), or to a message box, in the panel's scripts (#504).
 
-h() translates the text it's given (t() in i18n.js), but text built with values matches no translation: it was
-English in every language, or a value got translated with the words around it ("A Minecraft server"). Such text
-is written with tf("text {value}", { value }) instead. This finds the template literals that are an argument
-of h() (its text: where = "text"), or the value of a title, aria-label or placeholder in its attributes (which
-h() translates too: where = that name).
+h() translates the text it's given (t() in i18n.js), and so do ask(), askText(), toast() and undoToast() with their
+message, but text built with values matches no translation: it was English in every language, or a value got
+translated with the words around it ("A Minecraft server"). Such text is written with tf("text {value}", { value })
+instead. This finds the template literals that are an argument of h() (its text: where = "text"), the value of a
+title, aria-label or placeholder in its attributes (which h() translates too: where = that name), or the message
+of one of those boxes (where = its name).
 
 A small reader of JavaScript, enough for these scripts: it knows strings, comments, regular expressions and
 templates (with templates inside their ${…}), and which call or bracket each template sits in.
@@ -14,6 +15,8 @@ from __future__ import annotations
 import re
 
 TRANSLATED = ("title", "aria-label", "placeholder")  # (the attributes h() translates)
+# (they translate their message: which argument it is)
+MESSAGES = {"ask": 0, "askText": 0, "toast": 0, "undoToast": 0, "act": 1}
 _BEFORE_A_REGEX = {"return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do", "yield", "await"}
 
 
@@ -44,8 +47,9 @@ def _skip_regex(src: str, i: int) -> int:
     return j
 
 
-def h_templates(src: str) -> list[tuple[int, str, str]]:
-    """[(line, the template's text, where)] for each template literal with a ${…} given straight to h()."""
+def h_templates(src: str, spans: bool = False) -> list[tuple]:
+    """[(line, the template's text, where)] for each template literal with a ${…} given straight to h() or a message
+    box (with spans: and where it starts and ends in src)."""
     out: list[tuple[int, str, str]] = []
     stack: list[list] = []  # [kind ( [ { ${ `, the called name before a "(", commas so far, start]
     last, word = "", ""  # (the last thing in the code: a regex can follow an operator, not a value)
@@ -60,7 +64,7 @@ def h_templates(src: str) -> list[tuple[int, str, str]]:
                 body = src[start + 1:i]
                 where = _where(src, stack, start)
                 if where and "${" in body:
-                    out.append((src.count("\n", 0, start) + 1, body, where))
+                    out.append((src.count("\n", 0, start) + 1, body, where) + ((start, i + 1) if spans else ()))
                 in_template = bool(stack) and stack[-1][0] == "`"
                 last, word, i = "x", "", i + 1
             elif src.startswith("${", i):
@@ -110,6 +114,8 @@ def _where(src: str, stack: list[list], start: int) -> str | None:
     outer = stack[-2] if len(stack) > 1 else None
     if inner[0] == "(" and inner[1] == "h" and inner[2] >= 2:
         return "text"  # h("p", {…}, …, `…`)
+    if inner[0] == "(" and MESSAGES.get(inner[1]) == inner[2]:
+        return inner[1]  # toast(`…`), ask(`…` + "…", {…}), act(() => …, `…`)
     if inner[0] == "[" and outer and outer[0] == "(" and outer[1] == "h" and outer[2] >= 2:
         return "text"  # h("p", {…}, [`…`, …])
     if inner[0] == "{" and outer and outer[0] == "(" and outer[1] == "h" and outer[2] == 1:

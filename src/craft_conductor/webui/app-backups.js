@@ -253,7 +253,7 @@ views.java = () => {
   const use = (b, okMessage = "Saved. Applies at the next start.") => act(() => api("/api/java/use", { method: "POST", body: b }), okMessage).then(load);
   // A newer Java than Minecraft asks for: used only when you say so (some loaders and older mods break on one).
   const useNewer = async (major, path) => {
-    if (await ask(`Use Java ${major} for this server?\n\nMinecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose "auto" again.`, { ok: `Use Java ${major}` }))
+    if (await ask(tf("Use Java {major} for this server?", { major }) + "\n\n" + t("Minecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose \"auto\" again."), { ok: `Use Java ${major}` }))
       use(path ? { version: String(major), path } : { version: String(major) });
   };
   async function load() {
@@ -293,7 +293,7 @@ views.java = () => {
       h("td", {}, j.bytes ? fmtBytes(j.bytes) : "—"),
       h("td", {}, j.newest ? (s.used_by.length ? names(s.used_by) : h("span", { class: "muted" }, "no server")) : ""),
       h("td", {}, j.newest && !s.used_by.length ? h("button", { class: "btn small ghost", onclick: async () => {
-        if (await ask(`Remove the shared Java ${s.major}?`, { ok: "Remove", danger: true })) act(() => api("/api/java/remove", { method: "POST", body: { major: s.major } }), "Removed").then(load);
+        if (await ask(tf("Remove the shared Java {major}?", { major: s.major }), { ok: "Remove", danger: true })) act(() => api("/api/java/remove", { method: "POST", body: { major: s.major } }), "Removed").then(load);
       } }, "Remove") : null))));
     const savedBytes = r.shared.reduce((sum, s) => sum + (s.releases[0].bytes || 0) * Math.max(0, s.used_by.length - 1), 0);
     const shared = card(["Shared Java", infoTip("One copy of each Java version for every server on this computer. A running server keeps its Java until it restarts; an older release is removed once no server runs on it.")],

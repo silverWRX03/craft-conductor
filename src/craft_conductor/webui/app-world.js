@@ -233,8 +233,8 @@ function mapExplorer(m, info, readout, poi) {
   const make = async (quiet = false) => {
     const r = visibleRadius();
     const secs = chunksFor(r) / (state.rate || 60);
-    if (!quiet && secs > 60 && !(await ask(`Make ${Math.round(r * 2)} × ${Math.round(r * 2)} blocks of this world? ` +
-      `It takes about ${estimate(r)}, and the computer works hard meanwhile (the fans may spin up).`, { id: "map-make-area", ok: "Make it" }))) return;
+    if (!quiet && secs > 60 && !(await ask(tf("Make {n} × {n} blocks of this world? ", { n: Math.round(r * 2) }) +
+      tf("It takes about {x}, and the computer works hard meanwhile (the fans may spin up).", { x: estimate(r) }), { id: "map-make-area", ok: "Make it" }))) return;
     const res = await api("/api/hub/map/explore", { method: "POST", body: { id, x: Math.round(view.x), z: Math.round(view.z), radius: r } })
       .catch((e) => { if (!quiet && !(e instanceof Unauthorized)) toast(e.message, true); return null; });
     if (res) { state = { ...state, job: res }; showStatus(); watch(); }
@@ -467,7 +467,7 @@ function worldPanel(host) {
         h("div", { class: "muted small" }, [t(typeName), m.mods.length ? tf("{n} mod(s)", { n: m.mods.length }) : t("no mods"), tf("{n} biome(s) in view", { n: biomes })].join(" · "))),
         same ? h("span", { class: "tag" }, "✓ The server's seed") : h("button", { type: "button", class: "btn primary", onclick: () => {
           seed.value = P["level-seed"] = m.seed; type.value = P["level-type"] = m.level_type;
-          host.changed(); toast(`The server will use seed ${m.seed}`); showMap(m);
+          host.changed(); toast(tf("The server will use seed {seed}", { seed: m.seed })); showMap(m);
         } }, "Use this seed")),
       frame, poi.controls, readout,
       h("p", { class: "muted small", id: "map-note" }, "North is up; one pixel is one block, around the spawn point (★)."),
@@ -534,7 +534,7 @@ function worldPanel(host) {
     const times = st.previews.map((m) => m.elapsed).filter((x) => x > 0);
     const each = times.length ? Math.max(30, times.reduce((a, b) => a + b, 0) / times.length) : 90;
     const mins = Math.max(5, Math.round(each * 10 / 60));
-    if (!(await ask(`Make maps of 10 random seeds? It takes about ${mins} minutes (each map is a fresh world), and the computer works hard the whole time: the fans may spin up and games may run slower. You can keep setting up the server meanwhile.`,
+    if (!(await ask(tf("Make maps of 10 random seeds? It takes about {mins} minutes (each map is a fresh world), and the computer works hard the whole time: the fans may spin up and games may run slower. You can keep setting up the server meanwhile.", { mins }),
       { id: "seed-gallery", ok: "Make 10 maps" }))) return;
     const body = { loader: st.loader, minecraft: st.minecraft, level_type: type.value, structures: true,
       radius: Number(size.value), mods: [...st.mods].filter(([, m]) => m.explicit).map(([k]) => k), channels: earlyChannels(), datapacks: setupDatapacks(), count: 10 };
@@ -581,7 +581,7 @@ function worldPanel(host) {
     const r = await act(() => api("/api/hub/preview", { method: "POST", body }), null);
     if (!r) return;
     st.previewJob = r.id;
-    if (!seed.value.trim()) toast(`A random seed: ${r.seed}`);
+    if (!seed.value.trim()) toast(tf("A random seed: {seed}", { seed: r.seed }));
     watch();
   }
   idle();
@@ -802,7 +802,7 @@ function browserPanel(params, host) {
       const v = p.versions.find((x) => x.id === versionSel.value);
       usePack.disabled = versionSel.disabled = true;
       usePack.textContent = t("Loading modpack…");
-      toast(`Loading ${p.name}: please wait until the modpack is loaded`);
+      toast(tf("Loading {name}: please wait until the modpack is loaded", { name: p.name }));
       const info = await api(`/api/hub/modpack/preview?version=${encodeURIComponent(v.id)}`).catch((err) => {
         if (!(err instanceof Unauthorized)) toast(err.message, true);
         return null;
@@ -853,7 +853,7 @@ function browserPanel(params, host) {
         setupState.clientMeta.set(key, { channel: m.channel, environment: m.environment });
       }
       setupState.friends = true;
-      toast(`Added ${mods.map((m) => m.name).join(", ")} to your friends' download`);
+      toast(tf("Added {x} to your friends' download", { x: mods.map((m) => m.name).join(", ") }));
       // The ones that also run on the server go in the server's mods too, with what they need.
       for (const m of mods.filter((x) => x.environment === "both" && !setupHasServerMod(setupModKey(x)))) {
         const needs = await setupAddAlsoOnServer(setupModKey(m), m.name, m.channel);
@@ -869,7 +869,7 @@ function browserPanel(params, host) {
         body: { mods: [...new Set([...cur.mods, ...mods.map((m) => m.slug || m.id)])],
           // (early builds agreed to here hold for the friends' download and the server's copy too, #165)
           channels: Object.fromEntries(mods.filter((m) => m.channel && m.channel !== "release").map((m) => [m.slug || m.id, m.channel])) } }),
-        `Added ${mods.map((m) => m.name).join(", ")} for players`);
+        tf("Added {x} for players", { x: mods.map((m) => m.name).join(", ") }));
       if (r) announceAlsoOnServer(r);
       if (r && host) host.changed();
       return;
@@ -883,7 +883,7 @@ function browserPanel(params, host) {
     let r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods } }));
     if (!r) return;
     r = await addManyEarly(target, mods, r);
-    toast(`Added ${r.added.length} mod(s)` + (r.skipped.length ? `; skipped ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""), r.skipped.length > 0);
+    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? `; skipped ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""), r.skipped.length > 0);
     if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
     const ticked = [...st.selected.entries()];

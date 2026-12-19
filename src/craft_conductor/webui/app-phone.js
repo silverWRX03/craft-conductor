@@ -162,7 +162,7 @@ function outsideChooser(strong, changed = null) {
           h("a", { href: r.enable_url, target: "_blank", rel: "noopener noreferrer" }, "switch it on ↗"), ", then press the button again.") : null));
       return;
     }
-    toast(funnel ? `The control panel is on the internet at ${r.url}` : `Ready: your devices can open ${r.url}`);
+    toast(funnel ? tf("The control panel is on the internet at {url}", { url: r.url }) : tf("Ready: your devices can open {url}", { url: r.url }));
     (changed || load)();
   };
   const tailscaleStop = async () => { await act(() => api("/api/hub/phone/tailscale", { method: "POST", body: { on: false } }), "Stopped"); (changed || load)(); };
@@ -199,12 +199,12 @@ function outsideChooser(strong, changed = null) {
     if (r) { polls = 0; load(); }
   };
   const cfStart = async () => {
-    if (!(await ask(`Open the control panel to the internet for ${cf.hours} hours?` + "\n\n" + cf.downsides.map((d) => "• " + t(d)).join("\n"),
+    if (!(await ask(tf("Open the control panel to the internet for {hours} hours?", { hours: cf.hours }) + "\n\n" + cf.downsides.map((d) => "• " + t(d)).join("\n"),
       { ok: "Open it", danger: true, safe: true }))) return;
     fill(out, h("p", { class: "small muted" }, "Opening… (Cloudflare can take half a minute)"));
     const r = await api("/api/hub/cloudflare/start", { method: "POST", body: {} }).catch((e) => { toast(e.message, true); return null; });
     fill(out);
-    if (r && r.address) toast(`The control panel is on the internet at ${r.address}`);
+    if (r && r.address) toast(tf("The control panel is on the internet at {url}", { url: r.address }));
     polls = 0;
     load();
   };
@@ -356,7 +356,8 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
     const sub = await subscription();
     if (!sub) return;
     const r = await api("/api/hub/phone/test", { method: "POST", body: { endpoint: sub.endpoint } }).catch((e) => { toast(e.message, true); return null; });
-    if (r) toast(r.ok ? "Sent: it should appear in a moment" : `It didn't go through: ${(r.results[0] || {}).error || "the push service said no"}`, !r.ok);
+    if (r) toast(r.ok ? "Sent: it should appear in a moment"
+      : tf("It didn't go through: {error}", { error: (r.results[0] || {}).error || t("the push service said no") }), !r.ok);
   };
   const useTailscale = async () => {
     const r = await api("/api/hub/phone/tailscale", { method: "POST", body: { on: true } }).catch((e) => { toast(e.message, true); return null; });
@@ -367,7 +368,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
           h("a", { href: r.enable_url, target: "_blank", rel: "noopener noreferrer" }, "switch it on ↗"), ", then press the button again.") : null));
       return;
     }
-    toast(`Done: your phone can open ${r.url}`);
+    toast(tf("Done: your phone can open {url}", { url: r.url }));
     load(true);
   };
   const stopTailscale = async () => {

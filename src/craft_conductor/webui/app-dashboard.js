@@ -153,11 +153,11 @@ function laggingNotice(lag, installed, always = false) {
     h("div", { class: "row" },
       removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), onclick: async () => {
         const names = removable.map((m) => m.name).join(", ");
-        if (!(await ask(`Remove ${names} from this server and update to Minecraft ${lag.version}?\n\n` +
-          "Their blocks and items disappear from the world. A backup is made first, and the update rolls back if the new version fails to start. " +
-          "You can add the mods back later, once they support the new version.", { ok: "Remove and update", danger: true }))) return;
+        if (!(await ask(tf("Remove {names} from this server and update to Minecraft {version}?", { names, version: lag.version }) + "\n\n" +
+          t("Their blocks and items disappear from the world. A backup is made first, and the update rolls back if the new version fails to start. You can add the mods back later, once they support the new version."),
+          { ok: "Remove and update", danger: true }))) return;
         act(() => api("/api/updates/remove-and-upgrade", { method: "POST", body: { version: lag.version, mods: removable.map((m) => m.config) } }),
-          `Removing ${removable.length} mod(s) and updating…`);
+          tf("Removing {n} mod(s) and updating…", { n: removable.length }));
       } }, tf(removable.length === 1 ? "Remove it and update to {version}" : "Remove them and update to {version}", { version: lag.version })) : null,
       lag.due && !always ? h("button", { class: "btn ghost", onclick: () => { try { localStorage.setItem(key, "1"); } catch (_) {} el.remove(); } }, "Keep waiting") : null));
   return el;
@@ -279,8 +279,8 @@ function rehearsalCard(c, applyNow, applyBtn) {
   };
   async function start() {
     const n = Number(minutes.value);
-    if (!(await ask(`Test the update to Minecraft ${c.target} on a copy? Copying the server takes a moment (longer for a big world), ` +
-      `then the copy runs for ${n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.`, { id: "rehearse-update", ok: "Test it" }))) return;
+    if (!(await ask(tf("Test the update to Minecraft {target} on a copy? Copying the server takes a moment (longer for a big world), then the copy runs for {n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.",
+      { target: c.target, n }), { id: "rehearse-update", ok: "Test it" }))) return;
     const r = await api("/api/updates/rehearsal", { method: "POST", body: { target: c.target, minutes: n } }).catch((e) => { toast(e.message, true); return null; });
     if (r) poll();
   }
@@ -312,7 +312,7 @@ function modpackCard() {
       ].filter(Boolean);
       fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, tf("Updating to {name}:", { name: x.name })), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
         can("updates.apply") ? h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: async () => {
-          if (!(await ask(`Update the pack to ${x.name}?\n\nA backup is made first; if the server doesn't start on the new version, everything is put back as it was.`, { ok: "Update the pack" }))) return;
+          if (!(await ask(tf("Update the pack to {name}?", { name: x.name }) + "\n\n" + t("A backup is made first; if the server doesn't start on the new version, everything is put back as it was."), { ok: "Update the pack" }))) return;
           act(() => api("/api/modpack/update", { method: "POST", body: { version: v.id } }), "Updating the pack…");
         } }, "Update the pack")) : null);
     };
@@ -360,7 +360,7 @@ views.updates = () => {
       fill(betaCard, card(["Test a beta version", infoTip("Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. Delete the copy when you're done.")],
         h("p", { class: "muted small" }, "Try snapshots on a separate copy of this server."),
         h("div", { class: "row" }, pick, h("button", { class: "btn", onclick: async () => {
-          if (!(await ask(`Make a copy of this server on Minecraft ${pick.value}? It appears in your server list as a separate server.`, { ok: "Make a copy" }))) return;
+          if (!(await ask(tf("Make a copy of this server on Minecraft {value}? It appears in your server list as a separate server.", { value: pick.value }), { ok: "Make a copy" }))) return;
           act(() => api("/api/beta/test", { method: "POST", body: { version: pick.value } }), "Copying the server…");
         } }, "Make a test copy"))));
     }).catch(() => {});
@@ -371,7 +371,7 @@ views.updates = () => {
     }
     const applyNow = async () => {
       const running = s.state === "running";
-      if (await ask(`Update to Minecraft ${c.target}?` + (running ? "\n\nPlayers get an in-game countdown, then the server restarts. A backup is made first and it rolls back automatically if the new version fails to start." : ""), { id: "update-minecraft", ok: "Update" }))
+      if (await ask(tf("Update to Minecraft {target}?", { target: c.target }) + (running ? "\n\n" + t("Players get an in-game countdown, then the server restarts. A backup is made first and it rolls back automatically if the new version fails to start.") : ""), { id: "update-minecraft", ok: "Update" }))
         act(() => api("/api/updates/apply", { method: "POST", body: { target: c.target } }), "Update started");
     };
     const applyBtn = h("button", {
@@ -405,7 +405,7 @@ views.updates = () => {
     if (c.manual.length && manualKey !== manualShown) { manualShown = manualKey; openManual(); }  // (slides open once per set)
     const manual = c.manual.length ? card("Manual downloads needed",
       h("p", { class: "muted" }, tf("{n} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ", { n: c.manual.length }) +
-        "Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder).",
+        t("Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder)."),
         isOwner() ? " " + t("While the panel is open, Craft Conductor also finds them in your Downloads folder.") : ""),
       h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", {}, m.name), " ", h("code", {}, m.filename)))),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: openManual }, "Download them by hand"),

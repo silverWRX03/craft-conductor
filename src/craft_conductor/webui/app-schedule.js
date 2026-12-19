@@ -489,7 +489,7 @@ function worldTools() {
     const r = await act(() => api("/api/mods/add", { method: "POST", body: { source: "modrinth", id: "chunky", required: false } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(`Chunky is added. Install it now?\n\nThe server updates its mods for Minecraft ${st.minecraft} and restarts (players get the countdown first).`, { ok: "Install now" }))
+    if (st.minecraft && await ask(t("Chunky is added. Install it now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
       await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), "Installing Chunky…");
     else toast("Chunky is added: it's installed with the next update.");
   };
@@ -500,7 +500,7 @@ function worldTools() {
     if (!r.running) { fill(body, h("p", { class: "muted small" }, "Start the server to change game rules, world border, or terrain pre-generation.")); return; }
     const rule = (x) => {
       const input = x.kind === "bool" ? h("input", { type: "checkbox", checked: x.value === "true" }) : h("input", { type: "number", value: x.value, class: "narrow" });
-      input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), `${x.id} changed`));
+      input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), tf("{id} changed", { id: x.id })));
       return h("label", { class: "row rule" }, input, h("span", { class: "grow" }, h("code", {}, x.id), " ", h("span", { class: "muted small" }, x.words)));
     };
     const otherName = h("input", { placeholder: "any game rule", class: "mono" }), otherValue = h("input", { placeholder: "true, false or a number", class: "mono" });
@@ -541,9 +541,9 @@ function webMapCard() {
     const r = await act(() => api("/api/webmap/add", { method: "POST", body: { kind } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(`${name} is added. Install it now?\n\nThe server updates its mods for Minecraft ${st.minecraft} and restarts (players get the countdown first).`, { ok: "Install now" }))
-      await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), `Installing ${name}…`);
-    else toast(`${name} is added: it's installed with the next update.`);
+    if (st.minecraft && await ask(tf("{name} is added. Install it now?", { name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
+      await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), tf("Installing {name}…", { name }));
+    else toast(tf("{name} is added: it's installed with the next update.", { name }));
     load();
   };
   const load = async () => {
@@ -768,7 +768,7 @@ views.settings = () => {
           h("td", {}, h("code", {}, x.name)), h("td", {}, fmtTime(x.created)), h("td", {}, fmtBytes(x.size)),
           h("td", { class: "row" },
             h("a", { class: "btn small", href: scoped(`/api/export/download?name=${encodeURIComponent(x.name)}`), download: x.name }, "Download"),
-            h("button", { class: "btn small danger", onclick: async () => (await ask(`Delete ${x.name}?`, { ok: "Delete", danger: true })) && act(() => api("/api/export/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(loadExports) }, "Delete"))))))
+            h("button", { class: "btn small danger", onclick: async () => (await ask(tf("Delete {name}?", { name: x.name }), { ok: "Delete", danger: true })) && act(() => api("/api/export/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(loadExports) }, "Delete"))))))
         : null,
       h("div", { class: "row mt-s" }, h("p", { class: "muted small grow" }, "Exports are kept in ", h("code", {}, r.folder)),
         folderBtn("exports", "Exports folder"), folderBtn("server", "Server folder")));
@@ -777,7 +777,7 @@ views.settings = () => {
     h("p", { class: "muted small" }, "Replace with a singleplayer world or a world .zip."),
     h("div", { class: "row" },
       h("button", { class: "btn", onclick: () => pickWorld(async (w) => {
-        if (!(await ask(`Replace this server's world with ${w.name}? The current world is backed up first.`, { ok: "Replace", danger: true }))) return;
+        if (!(await ask(tf("Replace this server's world with {name}? The current world is backed up first.", { name: w.name }), { ok: "Replace", danger: true }))) return;
         await act(() => api("/api/world/replace", { method: "POST", body: { world: w.world } }), "Replacing the world…");
       }) }, "Replace the world…"),
       folderBtn("world", "World folder")));

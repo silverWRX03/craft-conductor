@@ -25,7 +25,7 @@ function bedrockCard() {
         for (const mod of missing) {
           await api("/api/mods/add", { method: "POST", body: { ...mod, required: true } });
         }
-        if (await ask(`Geyser and Floodgate are added. Install them now?\n\nThe server updates its mods for Minecraft ${r.minecraft} and restarts (players get the countdown first). Otherwise they're installed with the next update.`, { ok: "Install now" })) {
+        if (await ask(t("Geyser and Floodgate are added. Install them now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first). Otherwise they're installed with the next update.", { minecraft: r.minecraft }), { ok: "Install now" })) {
           await act(() => api("/api/updates/apply", { method: "POST", body: { target: r.minecraft } }), "Installing Geyser and Floodgate…");
         } else toast("Added: they're installed with the next update.");
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
@@ -56,7 +56,7 @@ function linkLifetime(d, done) {
   const label = (n) => n === 1 ? "1 day" : n === 3 ? "3 days (a weekend)" : `${n} days`;
   const sel = h("select", { "aria-label": "How long invite links work", onchange: async () => {
     const r = await act(() => api("/api/client", { method: "POST", body: { link_days: Number(sel.value) } }),
-      `The links work for ${label(Number(sel.value))} from now`);
+      tf("The links work for {a} from now", { a: label(Number(sel.value)) }));
     if (r) done(r); else sel.value = String(d.link_days);
   } }, (d.link_day_choices || [1, 3, 7]).map((n) => h("option", { value: String(n) }, label(n))));
   sel.value = String(d.link_days);
@@ -113,7 +113,10 @@ views.friends = () => {
     if (!fresh.length) return;
     const byMod = new Map();
     for (const m of fresh) byMod.set(m.needed_by, [...(byMod.get(m.needed_by) || []), m.name]);
-    for (const [by, names] of byMod) toast(`Added ${names.join(", ")} for players, because ${by} needs ${names.length === 1 ? "it" : "them"} on their computers.`);
+    for (const [by, names] of byMod) {
+      toast(tf(names.length === 1 ? "Added {names} for players, because {by} needs it on their computers."
+        : "Added {names} for players, because {by} needs them on their computers.", { names: names.join(", "), by }));
+    }
     try { localStorage.setItem(key, JSON.stringify([...seen, ...fresh.map((m) => m.project)])); } catch (_) { /* private mode */ }
   };
 
@@ -132,15 +135,15 @@ views.friends = () => {
       const input = h("input", { readonly: true, value: url, class: "grow mono", "aria-label": label });
       return h("div", { class: "invite" }, h("strong", {}, label), h("div", { class: "muted small" }, hint),
         h("div", { class: "row" }, input, h("button", { class: "btn primary", onclick: async () => {
-          try { await navigator.clipboard.writeText(input.value); toast(`${label} copied`); }
-          catch (_) { input.select(); document.execCommand("copy"); toast(`${label} copied`); }
+          try { await navigator.clipboard.writeText(input.value); toast(tf("{label} copied", { label })); }
+          catch (_) { input.select(); document.execCommand("copy"); toast(tf("{label} copied", { label })); }
         } }, "Copy")));
     };
     const findIp = h("button", { class: "btn", onclick: async () => {
       findIp.disabled = true;
       const r = await act(() => api("/api/hub/share/public-ip", { method: "POST", body: {} }));
       findIp.disabled = false;
-      if (r) { toast(`Your public address is ${r.ip}`); data = await api("/api/client"); render(); }
+      if (r) { toast(tf("Your public address is {a}", { a: r.ip })); data = await api("/api/client"); render(); }
     } }, links.internet ? "Refresh public IP" : ccText("🌐 Use my public IP", "globe"));
     const pack = d.pack;
     fill(body,

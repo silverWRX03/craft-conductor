@@ -39,7 +39,7 @@ views.setup = () => {
     };
     return h("div", { class: "mt-s" },
       h("p", { class: "small" }, tf("{name} only runs on players' computers, so the server can't start with it. ", { name: c.name }) +
-        "Move it to players' mods (it goes in your friends' download instead), or leave it out, then try again."),
+        t("Move it to players' mods (it goes in your friends' download instead), or leave it out, then try again.")),
       h("div", { class: "row" },
         h("button", { type: "button", class: "btn small primary", onclick: () => apply(true) }, tf("Move {name} to players' mods", { name: c.name })),
         h("button", { type: "button", class: "btn small", onclick: () => apply(false) }, tf("Leave {name} out", { name: c.name }))));
@@ -211,8 +211,8 @@ views.setup = () => {
               h("div", { class: "mod-manager-name" }, h("strong", {}, m.name),
                 h("span", { class: "tag" + (got ? "" : wrong ? " bad" : " warn") }, got ? "✓ loaded" : wrong ? "wrong file" : "not downloaded yet")),
               h("div", { class: "muted small" }, [m.version, m.filename].filter(Boolean).join(" · ")),
-              wrong ? h("div", { class: "small bad-text" }, tf("The file in {place} is another one ", { place: handWhere(st.handWrong.get(m.filename)) }) +
-                "(another version, or a download that went wrong): download it again from its link.") : null),
+              wrong ? h("div", { class: "small bad-text" }, tf("The file in {place} is another one (another version, or a download that went wrong): download it again from its link.",
+                { place: handWhere(st.handWrong.get(m.filename)) })) : null),
             got ? null : h("a", { class: "btn small primary", href: m.url, target: "_blank", rel: "noopener noreferrer",
               onclick: () => st.handClicked.add(m.filename) }, "Download from CurseForge ↗"));
         })),
@@ -448,10 +448,12 @@ views.setup = () => {
       }
       // Only the mods you picked: their dependencies are installed with them (and go with them).
       const bad = [...st.mods.values()].filter((m) => m.bad);
-      if (bad.length && !(await ask(`${bad.map((m) => `${m.name}: ${m.bad}`).join("\n")}\n\nCraft Conductor won't change your Minecraft version to make ${bad.length === 1 ? "it" : "them"} work: ` +
-        "a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out.\n\nCreate the server anyway?", { ok: "Create anyway" }))) return;
+      if (bad.length && !(await ask(bad.map((m) => `${m.name}: ${m.bad}`).join("\n") + "\n\n"
+        + t(bad.length === 1 ? "Craft Conductor won't change your Minecraft version to make it work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out."
+          : "Craft Conductor won't change your Minecraft version to make them work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out.")
+        + "\n\n" + t("Create the server anyway?"), { ok: "Create anyway" }))) return;
       if (setupWorldNewer() && !st.world.olderOk) {
-        toast(`The world is from Minecraft ${setupWorldNewer()}, newer than this server: choose what to do on the World card first.`, true);
+        toast(tf("The world is from Minecraft {setupWorldNewer}, newer than this server: choose what to do on the World card first.", { setupWorldNewer: setupWorldNewer() }), true);
         return;
       }
       const mods = [...st.mods].filter(([, m]) => m.explicit && m.required).map(([slug]) => slug);
@@ -476,7 +478,7 @@ views.setup = () => {
         if (st.ownerName && !NAME_OK.test(st.ownerName)) { toast("Your Minecraft name is 1 to 16 letters, numbers or _.", true); return; }
         body.properties["white-list"] = st.properties["white-list"];
         if (st.properties["white-list"] === "false") {
-          if (!(await ask(`Make the server with the whitelist off?\n\n${REACH_TEXT.whitelist}`, { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true }))) {
+          if (!(await ask(t("Make the server with the whitelist off?") + "\n\n" + (REACH_TEXT.whitelist), { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true }))) {
             st.properties["white-list"] = "true";
             renderForm();
             return;

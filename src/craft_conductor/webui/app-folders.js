@@ -138,7 +138,7 @@ async function changePlaces(wanted, onMove) {
     if (!(e instanceof Unauthorized)) toast(e.message, true, 12000);
     return null;
   }
-  if (plan.busy.length) { toast(`Stop these first: ${plan.busy.join("; ")}. Then try again.`, true, 12000); return null; }
+  if (plan.busy.length) { toast(tf("Stop these first: {x}. Then try again.", { x: plan.busy.join("; ") }), true, 12000); return null; }
   const moves = plan.changes.filter((x) => x.count);
   if (moves.length || plan.warnings.length) {
     const lines = moves.map((x) => `${t(placeName(x.kind))}: ${x.count} ${x.count === 1 ? t("folder") : t("folders")} (${fmtBytes(x.size)}), ` +
@@ -160,7 +160,7 @@ async function changePlaces(wanted, onMove) {
     move = now ? now.move : move;
     if (now) r.locations = now;
   }
-  if (move && move.ok === false) { toast(`The files weren't moved: ${move.message} Everything is where it was.`, true, 15000); return null; }
+  if (move && move.ok === false) { toast(tf("The files weren't moved: {message} Everything is where it was.", { message: move.message }), true, 15000); return null; }
   toast(move && move.left && move.left.length ? t("Moved. Some old files were in use: they're still in their old place.") : t("Saved."));
   return r.locations;
 }
@@ -464,8 +464,8 @@ function handWrongToasts(wrong, told) {  // (`told`: what was already said, once
   for (const w of wrong) {
     if (told.has(`${w.filename}|${w.where}`)) continue;
     told.add(`${w.filename}|${w.where}`);
-    toast(`${w.filename} in ${handWhere(w.where)} isn't the file CurseForge lists (another version, or a download that ` +
-      "went wrong): download it again from its link.", true, 12000);
+    toast(tf("{filename} in {where} isn't the file CurseForge lists (another version, or a download that went wrong): download it again from its link.",
+      { filename: w.filename, where: handWhere(w.where) }), true, 12000);
   }
 }
 // Where Craft Conductor looks (the look's answer): Downloads, and the folders it always looks in, each with ✕.
@@ -506,7 +506,7 @@ function chooseHandFolder(places, { once, always }) {
 }
 // After a look in a folder that was just chosen: say so when none of the mods were there.
 function handNoneIn(path, r) {
-  if (r && !r.found.some((x) => x.where === path)) toast(`None of the mods Craft Conductor is waiting for are in ${path}.`, true);
+  if (r && !r.found.some((x) => x.where === path)) toast(tf("None of the mods Craft Conductor is waiting for are in {path}.", { path }), true);
 }
 
 // Mods whose authors don't let other apps download them (CurseForge): a panel slides in from the
@@ -532,12 +532,12 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
   const note = h("div", { class: "small mt-s", role: "status" });
   const take = async (files) => {
     for (const f of files) {
-      if (!/\.jar$/i.test(f.name)) { toast(`${f.name} isn't a mod (.jar) file`, true); continue; }
+      if (!/\.jar$/i.test(f.name)) { toast(tf("{name} isn't a mod (.jar) file", { name: f.name }), true); continue; }
       note.textContent = `Checking ${f.name}…`;
       try {
         const r = await api(`/api/manual/upload?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f });
         got.add(r.filename);
-        toast(`${r.name} is in`);
+        toast(tf("{name} is in", { name: r.name }));
         if (onArrived) onArrived(r);
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
     }

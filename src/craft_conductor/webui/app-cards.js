@@ -288,7 +288,7 @@ function reachCard(sid, { compact = false } = {}) {
   const render = (r) => {
     const pick = async (way) => {
       if (way === r.way) return;
-      if (way === "forward" && !(await ask(`Open a port on your router?\n\n${REACH_TEXT.router}`, { ok: "Pick a port", danger: true }))) return;
+      if (way === "forward" && !(await ask(t("Open a port on your router?") + "\n\n" + (REACH_TEXT.router), { ok: "Pick a port", danger: true }))) return;
       const res = await act(() => api(path, { method: "POST", body: { way } }));
       if (res) { toast(res.message); render(res); }
     };
@@ -467,11 +467,8 @@ function openDoctor() {
       body.accept = true;
     }
     if (c.action === "firewall-clean") {  // (another Craft Conductor on this computer may use those ports: say which rules)
-      if (!(await ask(`Remove the old Windows Firewall rules?
-
-${c.detail}
-
-Windows asks for permission once. If another Craft Conductor on this computer uses these ports, press Keep.`,
+      if (!(await ask(t("Remove the old Windows Firewall rules?") + "\n\n" + c.detail + "\n\n"
+        + t("Windows asks for permission once. If another Craft Conductor on this computer uses these ports, press Keep."),
         { ok: "Remove", cancel: "Keep" }))) return;
     }
     btn.disabled = true;
@@ -630,9 +627,9 @@ function playersCard(con) {
     if (r) { toast(r.message); setTimeout(poll, 800); }
   };
   const message = async (name) => {
-    const text = await askText(`Message to ${name}:`, { ok: "Send" });
+    const text = await askText(tf("Message to {name}:", { name }), { ok: "Send" });
     if (!text || !text.trim()) return;
-    await act(() => api("/api/command", { method: "POST", body: { command: `tell ${name} ${text.trim().replace(/\s+/g, " ")}` } }), `Sent to ${name}`);
+    await act(() => api("/api/command", { method: "POST", body: { command: `tell ${name} ${text.trim().replace(/\s+/g, " ")}` } }), tf("Sent to {name}", { name }));
     con.poll();
   };
 

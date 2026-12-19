@@ -97,7 +97,7 @@ views.servers = () => {
     if (!keep) return;
     busy.add(s.id);
     await act(() => api(`/api/servers/${s.id}/server/${action}`, { method: "POST", body: keep }),
-      action === "start" ? `Starting ${s.name}…` : `Stopping ${s.name}…`);
+      action === "start" ? tf("Starting {name}…", { name: s.name }) : tf("Stopping {name}…", { name: s.name }));
     busy.delete(s.id);
   };
   const memLine = h("p", { class: "muted small" });
@@ -187,7 +187,7 @@ views.servers = () => {
       }
       toast("Imported. Press Start when you're ready.");
       const missing = (r.left_out || []).map((k) => IMPORT_LEFT_OUT[k]).filter(Boolean);
-      if (missing.length) toast(`Exports leave secrets out. Enter them again: ${missing.join("; ")}.`, false, 15000);
+      if (missing.length) toast(tf("Exports leave secrets out. Enter them again: {x}.", { x: missing.join("; ") }), false, 15000);
       await refreshStatus();
       location.hash = `#s/${r.id}/dashboard`;
     } catch (e) {
@@ -263,7 +263,7 @@ function singleplayerCard() {
         h("button", { class: "btn primary", onclick: check }, inst ? "Check for updates" : "Install…"),
         h("button", { class: "btn", onclick: () => openSpEditor(g, load) }, "Edit"),
         h("button", { class: "btn ghost", onclick: async () => {
-          if (!(await ask(`Forget "${g.name}"? Craft Conductor stops keeping it up to date. The game and its worlds stay in your launcher; delete them there if you want them gone.`, { ok: "Forget it", danger: true }))) return;
+          if (!(await ask(tf("Forget \"{name}\"? Craft Conductor stops keeping it up to date. The game and its worlds stay in your launcher; delete them there if you want them gone.", { name: g.name }), { ok: "Forget it", danger: true }))) return;
           await act(() => api("/api/hub/singleplayer/delete", { method: "POST", body: { id: g.id } }), "Forgotten");
           load();
         } }, "Delete")),
@@ -304,7 +304,7 @@ function openSpEditor(game, done) {
     apply: async (version, label) => {
       if (version) pins.set(key, { version, minecraft: resolved ? resolved.minecraft : "" });
       else pins.delete(key);
-      toast(version ? `Version ${label} picked: the game gets it (save to keep it), and updates leave it there.` : "It follows the newest build again (save to keep it).");
+      toast(version ? tf("Version {label} picked: the game gets it (save to keep it), and updates leave it there.", { label }) : "It follows the newest build again (save to keep it).");
       resolved = null; renderPicked(); schedulePreview();
       return true;
     } } : null;
@@ -551,7 +551,7 @@ const UPNP_WARNING = "This makes your Minecraft server reachable from the whole 
   "Anyone can try to connect, and a weakness in Minecraft or in a mod could put this computer at risk. " +
   "Only the game ports and the friends' download port are opened; the control panel stays private. " +
   "Keep the whitelist on, and switch this off when you don't need it.";
-const confirmUpnp = () => ask(`Open the ports on your router?\n\n${UPNP_WARNING}\n\n${REACH_TEXT.router}`, { ok: "Open the ports", danger: true });
+const confirmUpnp = () => ask(t("Open the ports on your router?") + "\n\n" + (UPNP_WARNING) + "\n\n" + (REACH_TEXT.router), { ok: "Open the ports", danger: true });
 function routerBox() {
   const box = h("div", { class: "mt" });
   const render = (st, busy = "") => {

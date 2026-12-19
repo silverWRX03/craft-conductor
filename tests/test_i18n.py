@@ -191,10 +191,11 @@ SHOWN_AS_CODE = {  # template text that's code to copy, not words to translate
 
 
 def test_text_built_with_values_in_h_is_translated():
-    """Text built with values (`Java ${v} is already on this computer`) given straight to h() matched no
-    translation: it was English in every language, or a value with spaces was translated with it (#504). It's
-    written with tf("… {v} …", { v }), whose text the checks above read. Left as a template: names and numbers
-    only (`Minecraft ${v}`), with no English text in its ${…} either (`${g} GB${g === x ? " (suggested)" : ""}`)."""
+    """Text built with values (`Java ${v} is already on this computer`) given straight to h(), or as the message
+    of ask(), askText(), toast(), undoToast() or act(), matched no translation: it was English in every language, or
+    a value with spaces was translated with it (#504). It's written with tf("… {v} …", { v }), whose text the checks
+    above read. Left as a template: names and numbers only (`Minecraft ${v}`), with no English text in its ${…}
+    either (`${g} GB${g === x ? " (suggested)" : ""}`)."""
     from js_templates import h_templates
     found = []
     for name, src in webui_sources().items():
@@ -213,14 +214,18 @@ def test_text_built_with_values_in_h_is_translated():
 
 
 def test_text_built_with_values_is_found():
-    """(the check above finds text as h() is given it, and leaves the rest)"""
+    """(the check above finds text as h() or a message box is given it, and leaves the rest)"""
     from js_templates import h_templates
     src = ('h("p", {}, `Java ${v} is on`); h("p", { title: `Stop ${x}` }, [`${n} mods`]);\n'
            'const a = `not ${h} in h`; h("a", { href: `/api/${id}` }, f(`inside ${x} f`));\n'
-           'h("p", {}, x ? `a ${b ? `c ${d}` : "e"}` : null, 6 / 2 > 1 ? "x" : `y ${z} / 2`);')
+           'h("p", {}, x ? `a ${b ? `c ${d}` : "e"}` : null, 6 / 2 > 1 ? "x" : `y ${z} / 2`);\n'
+           'toast(`Removed ${n}.`, true); ask(`Stop ${s}?` + "\\n\\nSure?", { ok: `no ${z}` });\n'
+           'act(() => api(`/api/${id}`), `Starting ${s}…`); askText(`To ${p}:`); undoToast(x ? `Gone ${y}` : "z");')
     assert [(w, b) for _, b, w in h_templates(src)] == [
         ("text", "Java ${v} is on"), ("title", "Stop ${x}"), ("text", "${n} mods"),
-        ("text", 'a ${b ? `c ${d}` : "e"}'), ("text", "y ${z} / 2")]
+        ("text", 'a ${b ? `c ${d}` : "e"}'), ("text", "y ${z} / 2"),
+        ("toast", "Removed ${n}."), ("ask", "Stop ${s}?"), ("act", "Starting ${s}…"), ("askText", "To ${p}:"),
+        ("undoToast", "Gone ${y}")]
 
 
 def test_the_languages_have_the_same_words():

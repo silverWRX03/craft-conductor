@@ -14,7 +14,7 @@ function openBrowser(params) {
     close: () => closeBrowser(),
     addMods: (mods) => {
       setupAddFromBrowser(mods);
-      toast(`${mods.length} mod(s) added`);
+      toast(tf("{n} mod(s) added", { n: mods.length }));
       closeBrowser();
       refresh();
     },
