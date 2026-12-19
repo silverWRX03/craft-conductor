@@ -52,6 +52,21 @@
     1202,
     1203
   ],
-  "results": {},
+  "results": {
+    "1200": {
+      "status": "fail",
+      "tested_at": "2026-12-19T20:26:11+00:00",
+      "tester": "Claude",
+      "notes": "Candidate 1 (8c71c78), in Spanish: the Java page put 'a las' (a time) before the Java's folder and left '(shared)' and the Why note in English (#535); a starting server's card said 'start…' (#537); a mod's description in the mod browser came out half translated (#538); the name 'A Minecraft server' was translated on the Java page (#540). The remove questions and notes, and start/stop from the card, were otherwise in Spanish. Fixed in PR #541; retest on the next candidate.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/535 https://github.com/silverWRX03/craft-conductor/issues/537 https://github.com/silverWRX03/craft-conductor/issues/538 https://github.com/silverWRX03/craft-conductor/issues/540"
+    },
+    "1202": {
+      "status": "fail",
+      "tested_at": "2026-12-19T20:26:11+00:00",
+      "tester": "Claude",
+      "notes": "Candidate 1 (8c71c78), in Spanish: About & updates listed each part's use and the services in English (#533) and one half translated ('puerto Public IP lookups…', #534); Help had 'or' between names and three buttons in English (#536); the sign-in page's first-time help line was English (#539); Connections showed 'Un servidor de Minecraft' for a server named A Minecraft server (#540). The rest of the pages listed were in Spanish. Fixed in PR #541; retest on the next candidate.",
+      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
+    }
+  },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second."
 }
