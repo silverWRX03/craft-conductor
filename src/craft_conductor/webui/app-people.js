@@ -318,7 +318,7 @@ function openDiscord(links) {
     const addBot = h("p", { class: "small" }, ext(info.invite_url, `Add ${info.bot.name} to a Discord server ↗`),
       " (you need “Manage Server” there), then ", h("button", { class: "link-btn", onclick: load }, "refresh the list"), ".");
     if (!guilds.length) {
-      fill(body, h("div", { class: "notice" }, h("strong", {}, `${info.bot.name} isn't in any Discord server yet. `), "Add it to the one you want to post in:"), addBot);
+      fill(body, h("div", { class: "notice" }, h("strong", {}, tf("{name} isn't in any Discord server yet. ", { name: info.bot.name })), "Add it to the one you want to post in:"), addBot);
       return;
     }
     const guildSel = h("select", { "aria-label": "Discord server" }, guilds.map((g) => h("option", { value: g.id }, g.name)));
@@ -335,7 +335,7 @@ function openDiscord(links) {
     if (guilds.some((g) => g.id === info.guild)) guildSel.value = info.guild;
     const name = (hubInfo && hubInfo.servers && (hubInfo.servers.find((x) => x.id === server) || {}).name) || "our Minecraft server";
     const message = h("textarea", { rows: 3, maxlength: 1800, "aria-label": "Message" },
-      `${name} is up! Open the link, run the download, and it sets up Minecraft with everything you need to join.`);
+      tf("{name} is up! Open the link, run the download, and it sets up Minecraft with everything you need to join.", { name }));
     const useInternet = h("input", { type: "checkbox", checked: !!links.internet, disabled: !links.internet });
     const useLocal = h("input", { type: "checkbox", checked: !links.internet && !!links.local, disabled: !links.local });
     const bedrockEnabled = "bedrock_local" in links;
@@ -365,7 +365,7 @@ function openDiscord(links) {
           h("label", { class: "row check-row mt-s" }, useBedrockLocal, h("span", {}, "Bedrock local link (only works on this computer's network)")),
           h("p", { class: "muted small" }, "Bedrock links show the address and Geyser port. Install Geyser before players join; internet players need the Bedrock ports forwarded on your router (the Friends page lists them).")
         ] : null),
-      h("div", { class: "row mt" }, post, h("span", { class: "muted small grow" }, `Posting as ${info.bot.name}.`)),
+      h("div", { class: "row mt" }, post, h("span", { class: "muted small grow" }, tf("Posting as {name}.", { name: info.bot.name }))),
       addBot);
     loadChannels();
   };
@@ -483,7 +483,7 @@ function openTester(opts) {
     if (t.state === "cancelled") { fill(body, h("div", { class: "notice" }, "The test was stopped."), details); return; }
     if (res.ok) {
       fill(body, h("div", { class: "notice ok" }, h("strong", {}, "✓ It works. "),
-        `The server started with ${res.working.length ? "all these mods" : "these settings"}` + (res.minecraft ? ` on Minecraft ${res.minecraft}.` : ".")), details);
+        t(res.working.length ? "The server started with all these mods" : "The server started with these settings") + (res.minecraft ? ` on Minecraft ${res.minecraft}.` : ".")), details);
       return;
     }
     const diag = res.diagnosis && res.diagnosis.summary;
@@ -499,7 +499,7 @@ function openTester(opts) {
       return;
     }
     fill(body,
-      res.outliers.length ? h("div", { class: "notice warn" }, h("strong", {}, `${res.working.length} of ${res.working.length + res.outliers.length} mods work together. `),
+      res.outliers.length ? h("div", { class: "notice warn" }, h("strong", {}, tf("{working} of {total} mods work together. ", { working: res.working.length, total: res.working.length + res.outliers.length })),
         "These don't:") : h("div", { class: "notice bad" }, res.reason),
       res.outliers.length ? h("ul", { class: "list" }, res.outliers.map((o) => h("li", {},
         h("div", { class: "grow" }, h("strong", {}, o.id), h("div", { class: "small muted" }, o.reason))))) : null,
@@ -508,7 +508,7 @@ function openTester(opts) {
         h("strong", {}, "Known problems (from the mods' own information):"), h("ul", { class: "list" }, issues(quickResult))) : null,
       opts.keepWorking && res.outliers.length ? h("div", { class: "row mt" },
         h("button", { class: "btn primary", onclick: async () => { await opts.keepWorking(res); clearInterval(poll); $("#tester").remove(); } },
-          `Remove the ${res.outliers.length === 1 ? "mod that doesn't work" : `${res.outliers.length} mods that don't work`}`),
+          (res.outliers.length === 1 ? t("Remove the mod that doesn't work") : tf("Remove the {n} mods that don't work", { n: res.outliers.length }))),
         h("button", { class: "btn ghost", onclick: close }, "Keep them for now")) : null,
       details);
   };
@@ -538,7 +538,8 @@ function openTester(opts) {
     fill(body,
       found.length ? [h("div", { class: "notice warn" }, h("strong", {}, "Found problems before starting anything:")), h("ul", { class: "list" }, found)]
         : h("div", { class: "notice ok" }, h("strong", {}, "✓ No known problems. "),
-          `${r.mods.length} mod(s) have builds for ${r.minecraft ? `Minecraft ${r.minecraft}` : "this Minecraft"}, and none say they conflict with another.`),
+          r.minecraft ? tf("{n} mod(s) have builds for Minecraft {version}, and none say they conflict with another.", { n: r.mods.length, version: r.minecraft })
+          : tf("{n} mod(s) have builds for this Minecraft, and none say they conflict with another.", { n: r.mods.length })),
       opts.trial ? [
         h("p", { class: "mt" }, "To be sure, Craft Conductor can start a throwaway server with these mods and see if Minecraft loads. It takes a few minutes; your servers aren't touched."),
         h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => runTrial(false) }, "Start a test boot"))]
@@ -742,7 +743,7 @@ function pickWorld(onPick) {
     fill(list, r.worlds.length ? h("ul", { class: "list worlds" }, r.worlds.map((w) => h("li", {},
       w.icon ? h("img", { src: w.icon, alt: "" }) : h("div", { class: "noicon" }),
       h("div", { class: "grow" }, h("strong", {}, w.name), w.hardcore ? h("span", { class: "tag bad" }, "hardcore") : null,
-        h("div", { class: "small muted" }, [w.launcher, w.version ? `Minecraft ${w.version}` : null, `played ${fmtTime(w.played)}`].filter(Boolean).join(" · "))),
+        h("div", { class: "small muted" }, [w.launcher, w.version ? `Minecraft ${w.version}` : null, tf("played {time}", { time: fmtTime(w.played) })].filter(Boolean).join(" · "))),
       h("button", { class: "btn small primary", type: "button", onclick: () => choose({ world: "save:" + w.id, name: w.name, version: w.version, mods: w.mods || [] }) }, "Use"))))
       : h("p", { class: "empty" }, "No singleplayer worlds found. Upload one as a .zip instead."));
   }).catch((e) => fill(list, h("p", { class: "empty" }, e.message)));

@@ -66,7 +66,7 @@ const setupLoaderLabel = () => LOADER_LABELS[setupState.loader] || setupState.lo
 // Mods with only alpha/beta builds for this version: shown on request, added after a warning.
 const EARLY_WARNING = "Early builds (alpha and beta) are unfinished: they can crash the server, break other mods " +
   "or damage your world. Back up before you rely on them.";
-const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn", title: EARLY_WARNING }, `${c} only`) : null);
+const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn", title: EARLY_WARNING }, t(c === "alpha" ? "alpha only" : "beta only")) : null);
 // The mod browser's Add selected mods, for a server: the ones skipped because what they need only has
 // early builds are asked about once, then added with that channel (#133).
 async function addManyEarly(target, mods, r) {
@@ -611,18 +611,18 @@ function setupConflict(key, m) {
   const exists = [loaders.length ? `It has ${loaders.map((l) => LOADER_LABELS[l]).join(" and ")} builds for Minecraft ${c.minecraft}` : "",
     own && c.datapack ? `${loaders.length ? "and" : "It has"} a datapack build, which works on any server type and needs no other mods` : ""].filter(Boolean).join(" ");
   return h("div", { class: "notice warn mt-s", role: "status" },
-    h("strong", {}, !own ? "Dependency unavailable" : `No ${c.loader} build for Minecraft ${c.minecraft}`),
+    h("strong", {}, !own ? "Dependency unavailable" : tf("No {loader} build for Minecraft {minecraft}", { loader: c.loader, minecraft: c.minecraft })),
     own ? null : h("div", { class: "small" }, m.bad),  // (the heading says it for the mod itself)
     exists ? h("div", { class: "small" }, exists + ".") : null,
     h("div", { class: "small" }, "Craft Conductor will not change your server type or Minecraft version automatically."),
-    versions.length ? h("div", { class: "small" }, `${own ? `On ${c.loader}, it` : "It"} appears to work on Minecraft ${versions.join(", ")}.`) : null,
+    versions.length ? h("div", { class: "small" }, (own ? tf("On {loader}, it appears to work on Minecraft {versions}.", { loader: c.loader, versions: versions.join(", ") }) : tf("It appears to work on Minecraft {versions}.", { versions: versions.join(", ") }))) : null,
     h("div", { class: "row mt-s" },
-      loaders.map((l) => h("button", { type: "button", class: "btn small", onclick: () => useLoader(l) }, `Use ${LOADER_LABELS[l]}`)),
-      own && c.datapack ? h("button", { type: "button", class: "btn small primary", onclick: useDatapack }, `Stay on ${c.loader}: use its datapack`) : null,
-      versions.map((v) => h("button", { type: "button", class: "btn small", onclick: () => useVersion(v) }, `Use Minecraft ${v}`)),
+      loaders.map((l) => h("button", { type: "button", class: "btn small", onclick: () => useLoader(l) }, tf("Use {loader}", { loader: LOADER_LABELS[l] }))),
+      own && c.datapack ? h("button", { type: "button", class: "btn small primary", onclick: useDatapack }, tf("Stay on {loader}: use its datapack", { loader: c.loader })) : null,
+      versions.map((v) => h("button", { type: "button", class: "btn small", onclick: () => useVersion(v) }, tf("Use Minecraft {v}", { v }))),
       st.modpack ? null : h("button", { type: "button", class: "btn small", onclick: chooseVersion }, "Choose another Minecraft version"),
       // (as the row's own Remove: asks about the ones also in friends' mods, #147)
-      h("button", { type: "button", class: "btn small danger", onclick: () => setupRemoveServerMod(key) }, `Remove ${m.name}`)));
+      h("button", { type: "button", class: "btn small danger", onclick: () => setupRemoveServerMod(key) }, tf("Remove {name}", { name: m.name }))));
 }
 // The Minecraft version or server type changed (`loaderChanged`: the server type): dependencies and
 // compatibility may differ. Once every mod is checked again, Manage Mods says what changed (the
@@ -851,7 +851,7 @@ function offerAikar(gb, accept, decline = () => {}) {
   if (skippedWarnings().includes("aikar")) { decline(); return; }  // "No thanks, don't ask again"
   const again = h("input", { type: "checkbox" });
   stickyToast("aikar-offer", [
-    h("strong", {}, `${gb} GB: use Aikar's flags?`),
+    h("strong", {}, tf("{gb} GB: use Aikar's flags?", { gb })),
     h("span", { class: "small" }, "With this much memory, Java's default garbage collection can pause the server for long enough to cause lag spikes. " +
       "Aikar's flags are widely used settings that keep those pauses short. Recommended."),
     h("div", { class: "row mt-s" },

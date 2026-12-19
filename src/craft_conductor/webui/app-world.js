@@ -391,7 +391,7 @@ function worldPanel(host) {
     url: "/api/hub/browse/search",
     row: (m) => {
       const key = setupModKey(m);
-      const box = h("input", { type: "checkbox", checked: st.mods.has(key), "data-mod": key, "aria-label": `Use ${m.name}`, onchange: async (e) => {
+      const box = h("input", { type: "checkbox", checked: st.mods.has(key), "data-mod": key, "aria-label": tf("Use {name}", { name: m.name }), onchange: async (e) => {
         if (e.target.checked) {
           if (!(await confirmEarly([m]))) { e.target.checked = false; return; }
           await setupAddMod(key, m.name, m.channel && m.channel !== "release" ? m.channel : null);
@@ -431,7 +431,7 @@ function worldPanel(host) {
     h("button", { type: "button", class: "btn small", onclick: () => gallery(st.galleryDone) }, "← Back to the seeds compared"))
     : st.previews.length > 1 ? h("div", { class: "mt" }, h("h3", {}, "Earlier maps"),
     h("div", { class: "map-strip" }, st.previews.map((m) => h("button", { type: "button", class: "map-thumb" + (shown === m.id ? " selected" : ""),
-      title: `Seed ${m.seed}`, onclick: () => showMap(m) },
+      title: tf("Seed {seed}", { seed: m.seed }), onclick: () => showMap(m) },
       h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: "" }), h("span", { class: "small" }, m.seed))))) : null;
   const showMap = (m) => {
     shown = m.id;
@@ -463,8 +463,8 @@ function worldPanel(host) {
     const typeName = (WORLD_TYPES.find(([v]) => v === m.level_type) || [, m.level_type])[1];
     const biomes = meta.biomes.names.length;
     fill(right,
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("h2", {}, `Seed ${m.seed}`),
-        h("div", { class: "muted small" }, `${t(typeName)} · ${m.mods.length ? `${m.mods.length} mod(s)` : "no mods"} · ${biomes} biome(s) in view`)),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("h2", {}, tf("Seed {seed}", { seed: m.seed })),
+        h("div", { class: "muted small" }, [t(typeName), m.mods.length ? tf("{n} mod(s)", { n: m.mods.length }) : t("no mods"), tf("{n} biome(s) in view", { n: biomes })].join(" · "))),
         same ? h("span", { class: "tag" }, "✓ The server's seed") : h("button", { type: "button", class: "btn primary", onclick: () => {
           seed.value = P["level-seed"] = m.seed; type.value = P["level-type"] = m.level_type;
           host.changed(); toast(`The server will use seed ${m.seed}`); showMap(m);
@@ -484,7 +484,7 @@ function worldPanel(host) {
   const showJob = (job) => {
     const bar = h("div", { class: "bar" + (job.progress === null ? " indeterminate" : "") }, h("span", { class: "bar-fill" }));
     if (job.progress !== null) bar.firstChild.style.width = `${Math.round(job.progress * 100)}%`;
-    fill(right, h("h2", {}, `Seed ${job.seed}`),
+    fill(right, h("h2", {}, tf("Seed {seed}", { seed: job.seed })),
       h("div", { class: "row mt-s" }, h("span", { class: "grow" }, job.step, job.progress !== null ? ` ${Math.round(job.progress * 100)}%` : ""),
         h("span", { class: "muted small" }, `${Math.floor(job.elapsed / 60)}:${String(job.elapsed % 60).padStart(2, "0")}`)),
       bar, h("p", { class: "muted small" }, "You can close this and keep setting up the server: the map carries on, and it's here when you come back."),
@@ -494,10 +494,10 @@ function worldPanel(host) {
   let gpoll = null;
   const gallery = (g) => {
     const cur = g.current;
-    const tiles = g.maps.map((m) => h("button", { type: "button", class: "map-thumb gallery-thumb", title: `Seed ${m.seed}`, onclick: () => {
+    const tiles = g.maps.map((m) => h("button", { type: "button", class: "map-thumb gallery-thumb", title: tf("Seed {seed}", { seed: m.seed }), onclick: () => {
       st.previews = [m, ...st.previews.filter((x) => x.id !== m.id)].slice(0, 14); showMap(m); } },
       h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: `Map of seed ${m.seed}` }),
-      h("span", { class: "small" }, m.seed), h("span", { class: "muted small" }, `${m.map.biomes.names.length} biome(s)`)));
+      h("span", { class: "small" }, m.seed), h("span", { class: "muted small" }, tf("{n} biome(s)", { n: m.map.biomes.names.length }))));
     for (let i = g.maps.length + (cur ? 1 : 0); i < (g.state === "running" ? g.count : 0); i++) tiles.push(h("div", { class: "gallery-wait" }, "…"));
     if (cur) tiles.splice(g.maps.length, 0, h("div", { class: "gallery-wait" }, h("span", { class: "spinner" }),
       h("span", { class: "small" }, `${t(cur.step)}${cur.progress !== null ? ` ${Math.round(cur.progress * 100)}%` : ""}`)));
@@ -508,7 +508,7 @@ function worldPanel(host) {
         : g.state === "failed" ? h("div", { class: "notice bad" }, h("strong", {}, "The maps couldn't be made"), h("div", {}, g.error))
           : h("p", { class: "muted small" }, g.maps.length ? "Press a map to look closer and use its seed." : "Stopped before the first map."),
       h("div", { class: "gallery-grid" }, tiles),
-      g.failed ? h("p", { class: "muted small" }, `${g.failed} map(s) couldn't be made and were skipped.`) : null);
+      g.failed ? h("p", { class: "muted small" }, tf("{failed} map(s) couldn't be made and were skipped.", { failed: g.failed })) : null);
   };
   const watchGallery = () => {
     clearInterval(gpoll);
@@ -618,6 +618,7 @@ function browserPanel(params, host) {
   const target = params.get("target") || "setup";
   const loader = params.get("loader") || "";
   const noun = runsPlugins(loader) ? "plugin" : kind;
+  const byNoun = (mod, modpack, plugin) => ({ mod, modpack, plugin })[noun];  // (whole sentences: a word put into one doesn't translate)
   const forPlayers = params.get("side") === "client";  // the Friends page: mods for players' computers
   // One mod list: every mod in one search, each saying where it goes (Server, Players, Both).
   const anySide = kind === "mod" && !forPlayers;
@@ -637,11 +638,11 @@ function browserPanel(params, host) {
   const earlyRow = kind === "mod" && !forPlayers ? h("label", { class: "row small early-opt", title: EARLY_WARNING }, earlyBox,
     h("span", {}, "Also show mods with only alpha/beta builds (less stable)")) : null;
   const list = h("div", { class: "browse-results" });
-  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, `Pick a ${noun} on the left to read about it here.`));
+  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, byNoun(t("Pick a mod on the left to read about it here."), t("Pick a modpack on the left to read about it here."), t("Pick a plugin on the left to read about it here."))));
   const count = h("span", { class: "grow muted small" });
-  const addBtn = h("button", { class: "btn primary" + (kind === "modpack" ? " hidden" : ""), disabled: true }, `Add selected ${noun}s`);
+  const addBtn = h("button", { class: "btn primary" + (kind === "modpack" ? " hidden" : ""), disabled: true }, byNoun(t("Add selected mods"), t("Add selected modpacks"), t("Add selected plugins")));
   guardLeave(addBtn, () => st.selected.size > 0);  // picked, not added yet
-  const q = h("input", { type: "search", placeholder: `Search ${noun}s…`, "aria-label": "Search" });
+  const q = h("input", { type: "search", placeholder: byNoun(t("Search mods…"), t("Search modpacks…"), t("Search plugins…")), "aria-label": "Search" });
   const sort = h("select", { "aria-label": "Sort by" }, [["relevance", "Best match"], ["downloads", "Most downloaded"],
     ["follows", "Most followed"], ["newest", "Newest"], ["updated", "Recently updated"]].map(([v, l]) => h("option", { value: v }, l)));
   const source = h("select", { "aria-label": "Source" }, h("option", { value: "modrinth" }, "Modrinth"),
@@ -749,14 +750,14 @@ function browserPanel(params, host) {
     const where = `${loader ? loader + " " : ""}Minecraft ${st.version}`;
     const builds = st.version && (st.hidden || st.earlyHidden);
     pager.head.replaceChildren(...(builds || st.addedHidden ? [h("p", { class: "muted small hidden-note" },
-      st.addedHidden ? `${st.addedHidden} already added, hidden. ` : "",
-      builds && st.hidden ? `${st.hidden} result(s) hidden: no build for ${where}. ` : "",
-      builds && st.earlyHidden ? [`${st.earlyHidden} only ${st.earlyHidden === 1 ? "has" : "have"} alpha/beta builds. `,
+      st.addedHidden ? tf("{addedHidden} already added, hidden. ", { addedHidden: st.addedHidden }) : "",
+      builds && st.hidden ? tf("{hidden} result(s) hidden: no build for {where}. ", { hidden: st.hidden, where }) : "",
+      builds && st.earlyHidden ? [tf(st.earlyHidden === 1 ? "{n} only has alpha/beta builds. " : "{n} only have alpha/beta builds. ", { n: st.earlyHidden }),
         h("button", { class: "link-btn", onclick: () => { earlyBox.checked = st.early = true; search(); } }, "Show them")] : null)] : []));
   };
   const resultRow = (m) => {
     const key = `${m.source}:${m.id}`;
-    const box = kind === "mod" ? h("input", { type: "checkbox", checked: st.selected.has(key), "aria-label": `Select ${m.name}`,
+    const box = kind === "mod" ? h("input", { type: "checkbox", checked: st.selected.has(key), "aria-label": tf("Select {name}", { name: m.name }),
       onclick: (e) => e.stopPropagation(),
       onchange: (e) => { if (e.target.checked) { st.selected.set(key, m); needs(m); } else st.selected.delete(key); updateFooter(); } }) : null;
     return h("div", { class: "result" + (st.active === key ? " active" : ""), tabindex: "0", role: "button",
@@ -764,10 +765,10 @@ function browserPanel(params, host) {
       box || h("span"),
       m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
       h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, ` by ${m.author}`) : null, " ", channelTag(m.channel), " ", envTag(m)),
+        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, " ", channelTag(m.channel), " ", envTag(m)),
         h("div", { class: "desc" }, m.summary),
         h("div", { class: "muted small" }, `⬇ ${fmtNum(m.downloads)}`, m.follows ? ` · ♥ ${fmtNum(m.follows)}` : "",
-          m.updated ? ` · updated ${new Date(m.updated).toLocaleDateString()}` : "")));
+          m.updated ? tf(" · updated {date}", { date: new Date(m.updated).toLocaleDateString() }) : "")));
   };
   // A row's tick and highlight, changed in place (the list isn't drawn again).
   const tick = (key) => {
@@ -782,7 +783,7 @@ function browserPanel(params, host) {
     st.active = `${m.source}:${m.id}`;
     highlight(st.active);
     el.classList.add("showing");  // (a phone: the mod's page over the list)
-    fill(details, toList(), h("p", { class: "empty" }, `Loading ${m.name}…`));
+    fill(details, toList(), h("p", { class: "empty" }, tf("Loading {name}…", { name: m.name })));
     const p = await api(`${base}/project?source=${m.source}&id=${encodeURIComponent(m.id)}`).catch((e) => { toast(e.message, true); return null; });
     if (!p || st.active !== `${m.source}:${m.id}`) return;
     const key = `${p.source}:${p.id}`;
@@ -825,9 +826,9 @@ function browserPanel(params, host) {
         p.icon ? h("img", { src: p.icon, alt: "", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
         h("div", { class: "grow" }, h("h2", {}, p.name), h("div", { class: "muted" }, p.summary),
           h("div", { class: "muted small" }, `⬇ ${fmtNum(p.downloads)}`, p.follows ? ` · ♥ ${fmtNum(p.follows)}` : "",
-            p.license ? ` · ${p.license}` : "", p.updated ? ` · updated ${new Date(p.updated).toLocaleDateString()}` : "")),
+            p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick,
-          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, `Open on ${p.source === "curseforge" ? "CurseForge" : "Modrinth"} ↗`))),
+          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, tf("Open on {site} ↗", { site: p.source === "curseforge" ? "CurseForge" : "Modrinth" })))),
       kind === "modpack" ? h("div", { class: "card mt-s" }, h("label", {}, "Version", versionSel || h("p", { class: "empty" }, "No versions.")),
         h("p", { class: "muted small" }, "The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version." +
           (p.source === "curseforge" ? " CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead." : "")),

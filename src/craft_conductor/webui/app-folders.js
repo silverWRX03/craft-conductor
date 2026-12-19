@@ -165,7 +165,7 @@ async function changePlaces(wanted, onMove) {
   return r.locations;
 }
 const moveLine = (move) => h("div", { class: "notice mt-s", role: "status" }, h("span", { class: "spinner" }), " ",
-  `Moving the ${t(placeName(move.kind)).toLowerCase()}… ${Math.round((move.progress || 0) * 100)}%`);
+  tf("Moving the {place}… {n}%", { place: t(placeName(move.kind)).toLowerCase(), n: Math.round((move.progress || 0) * 100) }));
 // The three places, each with Change… (`onPick(kind, path)`), and for backups, back to each server's folder.
 function placeRows(places, onPick, { fixed = false } = {}) {
   return h("div", { class: "place-rows" }, PLACES.map(([kind, label, what]) => h("div", { class: "place-row" },
@@ -481,7 +481,7 @@ function handPlaces(places, onChange) {
       : h("div", {}, "Craft Conductor can't see a Downloads folder on this computer. Press Choose the folder… to say where you saved them."),
     places.folders.length ? h("div", { class: "row mt-s" }, h("span", {}, "It always looks in:"),
       places.folders.map((p) => h("span", { class: "tag" }, h("code", {}, p),
-        h("button", { type: "button", class: "btn ghost small", title: `Stop looking in ${p}`, onclick: () => forget(p) }, "✕")))) : null);
+        h("button", { type: "button", class: "btn ghost small", title: tf("Stop looking in {p}", { p }), onclick: () => forget(p) }, "✕")))) : null);
 }
 // On another device (a phone, say), what's downloaded is saved there: the parts about the computer's
 // Downloads folder and its folders don't apply, so they're left out there (#361).

@@ -22,7 +22,7 @@ function routerHelp(opts = {}) {
     h("img", { class: "help-img", src: "/help-network.svg", alt: "A friend on the internet connects to your router, which forwards port " + mc + " to this computer." }),
     h("ol", { class: "steps" },
       h("li", {}, "Give this computer a fixed address on your network, so the rule keeps working: in the router's ", h("strong", {}, "LAN / DHCP"),
-        " settings, look for ", h("em", {}, "address reservation"), " or ", h("em", {}, "static lease"), ` and reserve ${ip} for it.`),
+        " settings, look for ", h("em", {}, "address reservation"), " or ", h("em", {}, "static lease"), tf(" and reserve {ip} for it.", { ip })),
       h("li", {}, "Open your router's page in a browser. It's usually ", h("code", {}, "http://192.168.0.1"), " or ", h("code", {}, "http://192.168.1.1"),
         ", and the address and admin password are often on a sticker on the router."),
       h("li", {}, "Find ", h("strong", {}, "Port Forwarding"), ". Routers also call it Virtual Server, NAT, Port Mapping, or Applications & Gaming."),
@@ -36,7 +36,7 @@ function routerHelp(opts = {}) {
       "The menus and names above are typical, not exact. If you can't find the setting, check your router's manual or its maker's support site ",
       "(search for your router's model and “port forwarding”), or ask your internet provider. Some providers share one public address between ",
       "customers (called CGNAT); port forwarding can't work then, and they may give you your own address if you ask."),
-    h("p", { class: "muted small" }, `Only forward the ports above. Never forward the control panel's port (${location.port || (location.protocol === "https:" ? 443 : 80)}): to manage Craft Conductor from elsewhere, use `,
+    h("p", { class: "muted small" }, tf("Only forward the ports above. Never forward the control panel's port ({port}): to manage Craft Conductor from elsewhere, use ", { port: location.port || (location.protocol === "https:" ? 443 : 80) }),
       h("button", { type: "button", class: "link-btn", onclick: openRemoteAccess }, "Remote access & phones"), " instead."));
 }
 
@@ -241,7 +241,7 @@ views.manual = (target = $("#main")) => {
       manualJump = null;
       if (jump) jump.scrollIntoView();  // (from the help drawer's Open the full manual)
     })
-    .catch((e) => fill(body, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}). It's also on `,
+    .catch((e) => fill(body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({a}). It's also on ", { a: e.message }),
       h("a", { href: MANUAL_ON_GITHUB, target: "_blank", rel: "noopener noreferrer" }, "GitHub ↗"), ".")));
   return {};
 };
@@ -478,7 +478,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     } }, "Show a pairing QR code");
     const devices = r.devices.length ? h("ul", { class: "list" }, r.devices.map((d) => h("li", {},
       h("div", { class: "grow" }, h("strong", { translate: "no" }, d.name), " ", h("span", { class: "tag" }, (r.people.find((p) => p.id === d.user_id) || {}).name || "?"),
-        h("div", { class: "muted small" }, `paired ${new Date(d.created * 1000).toLocaleDateString()} · last used ${ago(d.last_seen)}${d.last_ip ? " from " + d.last_ip : ""}`)),
+        h("div", { class: "muted small" }, tf(d.last_ip ? "paired {date} · last used {when} from {ip}" : "paired {date} · last used {when}", { date: new Date(d.created * 1000).toLocaleDateString(), when: ago(d.last_seen), ip: d.last_ip }))),
       h("button", { class: "btn small danger", onclick: async () => (await ask(`Sign out ${d.name}? It will need to be paired again.`, { ok: "Sign out", danger: true })) &&
         act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), `${d.name} signed out`).then(load) }, "Sign out"))))
       : h("p", { class: "empty" }, "No phones paired yet.");

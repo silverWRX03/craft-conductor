@@ -57,7 +57,7 @@ function extrasCard() {
   // What an extra brings along (Sodium for Iris, Iris for shaders…), listed under it.
   const broughtBy = (names, depth, shown) => (extras.deps || []).filter((d) => names.includes(d.needed_by) && !shown.has(d.name) && depth < 6)
     .flatMap((d) => { shown.add(d.name); return [h("li", { class: "dep" }, h("span", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name),
-      h("span", { class: "tag" }, `needed by ${d.needed_by}`))), ...broughtBy([d.name], depth + 1, shown)]; });
+      h("span", { class: "tag" }, (d.needed_by === "your shaders" ? t("needed by your shaders") : tf("needed by {names}", { names: d.needed_by }))))), ...broughtBy([d.name], depth + 1, shown)]; });
   const renderList = () => {
     const shown = new Set();
     let firstShader = true;
@@ -94,16 +94,17 @@ function extrasCard() {
 function openPicker(kind) {
   closePicker();
   const [label, , noun] = KIND[kind];
-  const one = noun.replace(/s$/, "");
+  const byKind = (shader, resourcepack, mod) => ({ shader, resourcepack, mod })[kind];  // (whole sentences: a word put into one doesn't translate)
   const st = { q: "", sort: "", category: "", selected: new Map(), active: null };
-  const q = h("input", { type: "search", placeholder: `Search ${noun}…`, "aria-label": `Search ${noun}` });
+  const q = h("input", { type: "search", placeholder: byKind(t("Search shaders…"), t("Search resource packs…"), t("Search mods…")),
+    "aria-label": byKind(t("Search shaders"), t("Search resource packs"), t("Search mods")) });
   const sort = h("select", { "aria-label": "Sort by" }, [["", "Best match"], ["downloads", "Most downloaded"],
     ["follows", "Most followed"], ["newest", "Newest"], ["updated", "Recently updated"]].map(([v, l]) => h("option", { value: v }, l)));
   const category = h("select", { "aria-label": "Category" }, h("option", { value: "" }, "All categories"));
   const list = h("div", { class: "browse-results" }, h("p", { class: "muted" }, "Loading…"));
-  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, `Pick a ${one} on the left to read about it here.`));
+  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, byKind(t("Pick a shader on the left to read about it here."), t("Pick a resource pack on the left to read about it here."), t("Pick a mod on the left to read about it here."))));
   const count = h("span", { class: "grow muted small" });
-  const addBtn = h("button", { class: "btn primary", disabled: true }, `Add selected ${noun}`);
+  const addBtn = h("button", { class: "btn primary", disabled: true }, byKind(t("Add selected shaders"), t("Add selected resource packs"), t("Add selected mods")));
   let timer;
   const fmt = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? Math.round(n / 1e3) + "k" : String(n);
   const icon = (src, cls) => src ? h("img", { src, alt: "", loading: "lazy", referrerpolicy: "no-referrer", class: cls })
@@ -131,14 +132,14 @@ function openPicker(kind) {
   const resultRow = (m) => {
     const added = extras.items.some((i) => i.id === m.id);
     const box = added ? h("span", { class: "tag ok", title: "Already added" }, "✓")
-      : h("input", { type: "checkbox", checked: st.selected.has(m.id), "aria-label": `Select ${m.name}`,
+      : h("input", { type: "checkbox", checked: st.selected.has(m.id), "aria-label": tf("Select {name}", { name: m.name }),
         onclick: (e) => e.stopPropagation(),
         onchange: (e) => { if (e.target.checked) { st.selected.set(m.id, m); needs(m); } else st.selected.delete(m.id); updateFooter(); } });
     return h("div", { class: "result" + (st.active === m.id ? " active" : ""), tabindex: "0", role: "button",
       onclick: () => showDetails(m), onkeydown: (e) => { if (e.key === "Enter") showDetails(m); } },
       box, icon(m.icon),
       h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, ` by ${m.author}`) : null, added ? h("span", { class: "tag ok" }, "added") : null),
+        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, added ? h("span", { class: "tag ok" }, "added") : null),
         h("div", { class: "desc" }, m.summary),
         h("div", { class: "muted small" }, `⬇ ${fmt(m.downloads || 0)}`, m.follows ? ` · ♥ ${fmt(m.follows)}` : "")));
   };
@@ -148,7 +149,7 @@ function openPicker(kind) {
     url: "api/extras/search",
     key: (m) => m.id,
     row: resultRow,
-    empty: () => h("p", { class: "muted" }, `No ${noun} found for Minecraft ${info.pack.minecraft}.`),
+    empty: () => h("p", { class: "muted" }, byKind(tf("No shaders found for Minecraft {minecraft}.", info.pack), tf("No resource packs found for Minecraft {minecraft}.", info.pack), tf("No mods found for Minecraft {minecraft}.", info.pack))),
     onPage: () => updateFooter(),
   });
   const search = () => {
@@ -165,7 +166,7 @@ function openPicker(kind) {
     st.active = m.id;
     list.querySelectorAll(".result.active").forEach((el) => el.classList.remove("active"));
     if (pager.el(m.id)) pager.el(m.id).classList.add("active");
-    details.replaceChildren(h("p", { class: "muted" }, `Loading ${m.name}…`));
+    details.replaceChildren(h("p", { class: "muted" }, tf("Loading {name}…", { name: m.name })));
     let p;
     try { p = await api(`api/extras/project?id=${encodeURIComponent(m.id)}`); }
     catch (e) { details.replaceChildren(h("div", { class: "notice bad" }, e.message)); return; }
@@ -181,7 +182,7 @@ function openPicker(kind) {
       h("div", { class: "browse-head" }, icon(p.icon),
         h("div", { class: "grow" }, h("h2", {}, p.name), h("div", { class: "muted" }, p.summary),
           h("div", { class: "muted small" }, `⬇ ${fmt(p.downloads)}`, p.follows ? ` · ♥ ${fmt(p.follows)}` : "",
-            p.license ? ` · ${p.license}` : "", p.updated ? ` · updated ${new Date(p.updated).toLocaleDateString()}` : "")),
+            p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick, h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Modrinth ↗"))),
       p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag" }, c))) : null,
       p.gallery.length ? h("div", { class: "gallery mt" }, p.gallery.map((g) => h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" },
@@ -217,7 +218,7 @@ function openPicker(kind) {
     h("div", { class: "browse" },
       h("div", { class: "browse-left" },
         h("div", { class: "browse-filters" },
-          h("div", { class: "row" }, h("strong", { class: "grow" }, `${label} for Minecraft ${info.pack.minecraft}`),
+          h("div", { class: "row" }, h("strong", { class: "grow" }, byKind(tf("Shaders for Minecraft {minecraft}", info.pack), tf("Resource packs for Minecraft {minecraft}", info.pack), tf("More mods for Minecraft {minecraft}", info.pack))),
             h("button", { class: "btn ghost small", onclick: closePicker }, "Done")),
           kind === "shader" ? h("p", { class: "muted small" }, "Shaders need a shader loader (Iris, or Oculus on Forge); it's added for you. They need a good graphics card.") : null,
           kind === "mod" ? h("p", { class: "muted small" }, "Only mods that run on your computer alone are listed: the server's own mods come with the download already.") : null,
@@ -245,7 +246,7 @@ function confirmChanges(changes) {
   return new Promise((resolve) => {
     const done = (v) => { back.remove(); resolve(v); };
     const back = h("div", { class: "modal-backdrop", role: "dialog", "aria-modal": "true" }, h("div", { class: "modal" },
-      h("h2", {}, `The server now runs Minecraft ${info.pack.minecraft}`),
+      h("h2", {}, tf("The server now runs Minecraft {minecraft}", { minecraft: info.pack.minecraft })),
       h("p", {}, "Some of your extras don't have a version for it yet:"),
       h("ul", { class: "list" }, changes.map((c) => h("li", {}, h("span", { class: "grow" }, h("strong", {}, c.name),
         h("div", { class: "small muted" }, c.reason)), h("span", { class: "tag " + (c.action === "removed" ? "bad" : "warn") }, c.action)))),
@@ -287,7 +288,7 @@ function renderAskInvite(error) {
         const state = h("span", { class: "small muted", "data-code": r.code }, "checking…");
         // (two servers with the same name, from two people: told apart by whose computer it is, #305)
         const twin = r.host && info.remembered.some((o) => o !== r && o.name === r.name);
-        return h("li", {}, h("div", { class: "grow" }, h("strong", {}, r.name), twin ? h("span", { class: "small muted" }, ` (at ${r.host})`) : null,
+        return h("li", {}, h("div", { class: "grow" }, h("strong", {}, r.name), twin ? h("span", { class: "small muted" }, tf(" (at {host})", { host: r.host })) : null,
           " ", state), b);
       }))) : null,
     h("div", { class: "card" }, h("h2", {}, "Or run a Minecraft server of your own"),
@@ -362,7 +363,7 @@ function render() {
   const choices = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 32].filter((g) => !sys || g <= Math.max(2, sys - 2) || g === p.memory_gb);
   if (!choices.includes(p.memory_gb)) choices.push(p.memory_gb);
   const memory = h("select", { name: "memory", "aria-label": "Memory for Minecraft" },
-    choices.sort((a, b) => a - b).map((g) => h("option", { value: String(g) }, `${g} GB${g === p.memory_gb ? " (suggested by the server)" : ""}`)));
+    choices.sort((a, b) => a - b).map((g) => h("option", { value: String(g) }, g === p.memory_gb ? tf("{gb} GB (suggested by the server)", { gb: g }) : `${g} GB`)));
   memory.value = String(p.memory_gb);
   const memHint = h("span", { class: "small muted block" });
   const updateHint = () => {
@@ -382,7 +383,8 @@ function render() {
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
       h("div", {}, h("h1", {}, nameHere()), h("div", { class: "muted" }, p.address || t("Single-player game")))),
     h("div", { class: "card" },
-      h("p", {}, `${p.address ? "This server runs" : "This game is"} Minecraft ${p.minecraft} with ${LOADERS[p.loader] || p.loader}` +
+      h("p", {}, (p.loader === "vanilla" ? tf(p.address ? "This server runs Minecraft {version} with no mod loader" : "This game is Minecraft {version} with no mod loader", { version: p.minecraft })
+      : tf(p.address ? "This server runs Minecraft {version} with {loader}" : "This game is Minecraft {version} with {loader}", { version: p.minecraft, loader: LOADERS[p.loader] || p.loader })) +
         (p.loader_version && p.loader !== "vanilla" ? ` ${p.loader_version}` : "") +
         (p.mods.length ? ` and ${p.mods.length} mod${p.mods.length === 1 ? "" : "s"} you need too.` : ".")),
       p.mods.length ? h("details", {}, h("summary", {}, "Show the mods"), h("ul", { class: "small" }, p.mods.map((m) => h("li", {}, m)))) : null,

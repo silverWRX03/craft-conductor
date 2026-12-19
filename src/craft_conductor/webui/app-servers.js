@@ -118,12 +118,12 @@ views.servers = () => {
           s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
           h("span", { class: "pill " + (s.setup_pending ? "pending" : s.state) }, label(s)),
           h("strong", { class: "grow server-name", translate: "no" }, s.name),
-          s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": `${s.name}: see who asks to be let in` }, joinDot(s.join_requests)) : null),
+          s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": tf("{name}: see who asks to be let in", { name: s.name }) }, joinDot(s.join_requests)) : null),
         s.problem && s.state !== "unavailable"  // (a mistake typed into its craft-conductor.toml: it still runs on its earlier settings, #283)
           ? h("div", { class: "notice warn small", role: "status" }, s.problem) : null,
         h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · not installed yet`)),
         s.state === "unavailable" || s.setup_pending ? null
-          : h("div", { class: "muted small" }, `${s.players} / ${s.max_players} players` + (s.port ? ` · port ${s.port}` : ""), s.update ? " · update ready" : ""),
+          : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? ` · port ${s.port}` : ""), s.update ? " · update ready" : ""),
         s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), `${s.job.name}…`) : null,
         s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
           ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", `${s.name}'s folder`); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
@@ -133,11 +133,11 @@ views.servers = () => {
             : !can("server.power", s.id) ? null
             : s.state === "stopped"
               // (each button names its server for a screen reader: "Start Alpha", not "Start" again and again, #217)
-              ? h("button", { class: "btn primary", disabled: !!s.job || busy.has(s.id), "data-act": "start", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": `Start ${s.name}` }, "Start")
-              : h("button", { class: "btn danger", disabled: busy.has(s.id), "data-act": "stop", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": `Stop ${s.name}` }, "Stop"),
-          s.setup_pending ? null : h("a", { class: "btn", href: `#s/${s.id}/dashboard`, "data-fkey": `${s.id}:open`, "aria-label": `Open ${s.name}` }, "Open"),
+              ? h("button", { class: "btn primary", disabled: !!s.job || busy.has(s.id), "data-act": "start", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": tf("Start {name}", { name: s.name }) }, "Start")
+              : h("button", { class: "btn danger", disabled: busy.has(s.id), "data-act": "stop", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": tf("Stop {name}", { name: s.name }) }, "Stop"),
+          s.setup_pending ? null : h("a", { class: "btn", href: `#s/${s.id}/dashboard`, "data-fkey": `${s.id}:open`, "aria-label": tf("Open {name}", { name: s.name }) }, "Open"),
           isOwner() ? ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", `${s.name}'s folder`); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id)) : null,
-          !hb.single && !s.job && can("server.delete", s.id) ? h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": `Delete ${s.name}` }, "Delete") : null))),
+          !hb.single && !s.job && can("server.delete", s.id) ? h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": tf("Delete {name}", { name: s.name }) }, "Delete") : null))),
       hb.single || !isOwner() ? null : h("a", { class: "card server-card new", href: "#new", "data-fkey": "new" },
         h("strong", {}, "+ New server"), h("span", { class: "muted small" }, "Quick start, custom, or SSH")));
   };
@@ -247,7 +247,7 @@ function singleplayerCard() {
         h("ul", { class: "list" }, r.changes.map((c) => h("li", { class: c.startsWith("+") ? "change-add" : c.startsWith("−") ? "change-rm" : "" }, c))),
         r.skipped.length ? h("div", { class: "muted" }, t("Left out (no build for this Minecraft yet):") + " " + r.skipped.map((x) => x.name).join(", ")) : null,
         h("button", { class: "btn primary small mt-s", onclick: () => install() }, inst ? "Update it in my launcher" : "Put it in my launcher"))
-        : h("div", { class: "notice ok small" }, `Up to date: Minecraft ${r.minecraft} and every mod are the newest that work together.`));
+        : h("div", { class: "notice ok small" }, tf("Up to date: Minecraft {minecraft} and every mod are the newest that work together.", { minecraft: r.minecraft })));
     };
     const install = async () => {
       const r = await api("/api/hub/singleplayer/install", { method: "POST", body: { id: g.id } }).catch((e) => { toast(e.message, true); return null; });
@@ -256,7 +256,8 @@ function singleplayerCard() {
     return h("div", { class: "card server-card" },
       h("div", { class: "row" }, h("span", { class: "pill " + (inst ? "running" : "pending") }, inst ? "installed" : "not installed"),
         h("strong", { class: "grow server-name" }, g.name)),
-      h("div", { class: "muted" }, `${(SP_LOADERS.find(([v]) => v === g.loader) || [, g.loader])[1]} · Minecraft ${inst ? inst.minecraft : g.minecraft === "latest" ? t("newest the mods support") : g.minecraft} · ${g.mods.length} mod(s)`),
+      h("div", { class: "muted" }, [(SP_LOADERS.find(([v]) => v === g.loader) || [, g.loader])[1], `Minecraft ${inst ? inst.minecraft : g.minecraft === "latest" ? t("newest the mods support") : g.minecraft}`,
+        tf("{n} mod(s)", { n: g.mods.length })].join(" · ")),
       inst ? h("div", { class: "muted small" }, t("In:") + " " + (g.launchers || []).map((x) => LAUNCHER[x] || x).join(", ") + ` · ${ago(inst.at)}`) : null,
       h("div", { class: "row mt-s" },
         h("button", { class: "btn primary", onclick: check }, inst ? "Check for updates" : "Install…"),
@@ -361,7 +362,7 @@ function openSpEditor(game, done) {
       noun: "mods", manage: "Manage Mods", open: openSingleMods,
       alert: fileCheckBad(spCheck) ? "Minecraft wouldn't start with these mods: open Manage Mods to fix it" : "",
       extra: previewError ? h("div", { class: "small warn-text" }, "Compatibility preview needs attention.") :
-        resolved && chosen.size ? h("div", { class: "muted small" }, `Resolved for Minecraft ${resolved.minecraft} with ${resolved.loader} ${resolved.loader_version}.`) : null,
+        resolved && chosen.size ? h("div", { class: "muted small" }, tf("Resolved for Minecraft {minecraft} with {loader} {loader_version}.", { minecraft: resolved.minecraft, loader: resolved.loader, loader_version: resolved.loader_version })) : null,
     }));
     refreshModManager("singleplayer-mods");
   };
@@ -428,7 +429,7 @@ function openSpEditor(game, done) {
   openSidePane(h("form", { class: "browse sp-editor", onsubmit: save },
     h("div", { class: "browse-left" },
       h("div", { class: "browse-filters" },
-        h("div", { class: "row" }, h("strong", { class: "grow" }, game ? `Edit ${game.name}` : "New single-player game"),
+        h("div", { class: "row" }, h("strong", { class: "grow" }, game ? tf("Edit {name}", { name: game.name }) : "New single-player game"),
           h("button", { type: "button", class: "btn ghost small", onclick: () => closeBrowser() }, "Close")),
         h("label", {}, "Name", name),
         h("div", { class: "grid" }, h("label", {}, "Mod loader", loader), h("label", {}, "Memory for the game", memory)),

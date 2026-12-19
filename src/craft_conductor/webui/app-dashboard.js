@@ -144,9 +144,9 @@ function laggingNotice(lag, installed, always = false) {
   if (!always && (!lag.due || hidden)) return null;
   const removable = lag.mods.filter((m) => m.config);
   const el = h("div", { class: "notice " + (lag.due ? "warn" : "") + " lagging" },
-    h("strong", {}, lag.due ? `Minecraft ${lag.version} came out ${lag.days} days ago, and ${lag.mods.length === 1 ? "a mod hasn't" : `${lag.mods.length} mods haven't`} caught up`
-      : `Minecraft ${lag.version} is out; waiting for ${lag.mods.length === 1 ? "a mod" : `${lag.mods.length} mods`} to support it`),
-    h("p", { class: "small" }, `The server stays on Minecraft ${installed} until every mod supports ${lag.version}, so nothing breaks. ` +
+    h("strong", {}, lag.due ? tf(lag.mods.length === 1 ? "Minecraft {version} came out {days} days ago, and a mod hasn't caught up" : "Minecraft {version} came out {days} days ago, and {n} mods haven't caught up", { version: lag.version, days: lag.days, n: lag.mods.length })
+      : tf(lag.mods.length === 1 ? "Minecraft {version} is out; waiting for a mod to support it" : "Minecraft {version} is out; waiting for {n} mods to support it", { version: lag.version, n: lag.mods.length })),
+    h("p", { class: "small" }, tf("The server stays on Minecraft {installed} until every mod supports {version}, so nothing breaks. ", { installed, version: lag.version }) +
       (lag.due ? "You can wait longer, or remove these mods and update now:" : `Craft Conductor reminds you ${lag.remind_days} days after the release if they still haven't. These are:`)),
     h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", {}, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
       h("span", { class: "muted" }, ` — ${m.reason}`)))),
@@ -158,7 +158,7 @@ function laggingNotice(lag, installed, always = false) {
           "You can add the mods back later, once they support the new version.", { ok: "Remove and update", danger: true }))) return;
         act(() => api("/api/updates/remove-and-upgrade", { method: "POST", body: { version: lag.version, mods: removable.map((m) => m.config) } }),
           `Removing ${removable.length} mod(s) and updating…`);
-      } }, `Remove ${removable.length === 1 ? "it" : "them"} and update to ${lag.version}`) : null,
+      } }, tf(removable.length === 1 ? "Remove it and update to {version}" : "Remove them and update to {version}", { version: lag.version })) : null,
       lag.due && !always ? h("button", { class: "btn ghost", onclick: () => { try { localStorage.setItem(key, "1"); } catch (_) {} el.remove(); } }, "Keep waiting") : null));
   return el;
 }
@@ -173,7 +173,7 @@ function openReadiness(versions, installed) {
     h("span", { class: "dotc red" }), "no build yet",
     h("span", { class: "dotc unknown" }), "can't tell");
   const load = async () => {
-    fill(body, h("p", { class: "muted" }, `Checking each mod for Minecraft ${pick.value}…`));
+    fill(body, h("p", { class: "muted" }, tf("Checking each mod for Minecraft {version}…", { version: pick.value })));
     const r = await api(`/api/updates/readiness?version=${encodeURIComponent(pick.value)}`).catch((e) => { fill(body, h("div", { class: "notice bad" }, e.message)); return null; });
     if (!r || r.minecraft !== pick.value) return;
     const row = (state, name, detail, extra) => h("li", { class: "ready-row " + state }, h("span", { class: "dotc " + state, title: state }),
@@ -190,21 +190,21 @@ function openReadiness(versions, installed) {
       h("button", { class: "btn", onclick: async () => {
         const result = await act(() => api("/api/updates/check", { method: "POST", body: { target: r.minecraft } }), "Checking selected version…");
         if (result) closeBrowser();
-      } }, `Check Minecraft ${r.minecraft}`),
+      } }, tf("Check Minecraft {minecraft}", { minecraft: r.minecraft })),
       h("ul", { class: "list mt-s" },
         row(r.loader.state, `${r.loader.name[0].toUpperCase()}${r.loader.name.slice(1)} (server type)`,
           r.loader.state === "green" ? `ready (${r.loader.version})` : r.loader.state === "red" ? `no ${r.loader.name} build for Minecraft ${r.minecraft} yet` : "couldn't check it right now"),
         r.mods.map((m) => row(m.state, m.name,
           { green: "has a release build", yellow: `only ${m.channel} builds so far`, red: `no build for Minecraft ${r.minecraft} yet`, unknown: "can't tell (your own file, or the lookup failed)" }[m.state] +
             (m.installed === false ? " · added, installed with the next update" : ` · installed ${m.version}`),
-          [m.needed_by ? h("span", { class: "tag" }, `needed by ${m.needed_by}`) : null, m.required ? null : h("span", { class: "tag" }, "optional")]))),
+          [m.needed_by ? h("span", { class: "tag" }, tf("needed by {names}", { names: m.needed_by })) : null, m.required ? null : h("span", { class: "tag" }, "optional")]))),
       r.mods.length ? null : h("p", { class: "empty" }, "No mods installed."));
   };
   pick.addEventListener("change", load);
   openSidePane(h("div", { class: "readiness" },
     h("div", { class: "row" }, h("h2", { class: "grow" }, "Why it's waiting"), pick,
       h("button", { class: "btn ghost small", onclick: () => closeBrowser() }, "Close")),
-    h("p", { class: "muted small" }, `This server is on Minecraft ${installed || "(not installed yet)"}. Each installed mod, checked for the version above:`),
+    h("p", { class: "muted small" }, installed ? tf("This server is on Minecraft {installed}. Each installed mod, checked for the version above:", { installed }) : t("This server isn't installed yet. Each installed mod, checked for the version above:")),
     legend, body), "Update readiness");
   load();
 }
@@ -225,7 +225,7 @@ function rehearsalCard(c, applyNow, applyBtn) {
     const cls = { good: "ok", warn: "warn", bad: "bad" }[r.verdict] || "bad";
     return h("div", {},
       h("div", { class: "notice " + cls }, h("strong", {}, { good: "✓ ", warn: "⚠ ", bad: "✗ " }[r.verdict] || ""), t(r.summary || r.error || "")),
-      h("p", { class: "muted small" }, `Minecraft ${r.from || "?"} → ${r.to || "?"}, tried ${ago(r.finished)}` +
+      h("p", { class: "muted small" }, tf("Minecraft {from} → {to}, tried {when}", { from: r.from || "?", to: r.to || "?", when: ago(r.finished) }) +
         (cur ? "." : ". That was for an earlier version of this update: test again to try this one.")),
       r.started ? h("div", { class: "rehearsal-stats" },
         stat("Started in", `${r.start_seconds} s`),
@@ -235,11 +235,11 @@ function rehearsalCard(c, applyNow, applyBtn) {
       cm.mods.length ? h("div", { class: "mt-s" }, h("strong", {}, "Mods that complained in the log"),
         h("ul", { class: "list" }, cm.mods.map((m) => h("li", {}, h("details", { class: "grow" },
           h("summary", {}, h("strong", {}, m.name), " ",
-            m.errors ? h("span", { class: "tag bad" }, `${m.errors} error(s)`) : null, " ",
-            m.warnings ? h("span", { class: "tag" }, `${m.warnings} warning(s)`) : null),
+            m.errors ? h("span", { class: "tag bad" }, tf("{errors} error(s)", { errors: m.errors })) : null, " ",
+            m.warnings ? h("span", { class: "tag" }, tf("{warnings} warning(s)", { warnings: m.warnings })) : null),
           h("pre", { class: "rehearsal-lines" }, m.examples.join("\n"))))))) : null,
       cm.other.warnings + cm.other.errors ? h("details", { class: "mt-s" },
-        h("summary", { class: "muted small" }, `${cm.other.warnings + cm.other.errors} other warning(s) not about a particular mod`),
+        h("summary", { class: "muted small" }, tf("{n} other warning(s) not about a particular mod", { n: cm.other.warnings + cm.other.errors })),
         h("pre", { class: "rehearsal-lines" }, cm.other.examples.join("\n"))) : null,
       r.diagnosis && r.diagnosis.suspects && r.diagnosis.suspects.length ? h("p", { class: "small" }, t("Suspects:") + " " + r.diagnosis.suspects.map((x) => x.name).join(", ")) : null,
       r.last_lines ? h("details", { class: "mt-s" }, h("summary", { class: "muted small" }, "The copy's last lines"),
@@ -310,7 +310,7 @@ function modpackCard() {
             x.friends_updated ? `${x.friends_updated} mod(s) move to the pack's new files` : null].filter(Boolean).join(", ")}.` : null,
         "Its config files are updated too, except the ones you changed since (they're kept).",
       ].filter(Boolean);
-      fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, `Updating to ${x.name}:`), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
+      fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, tf("Updating to {name}:", { name: x.name })), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
         can("updates.apply") ? h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: async () => {
           if (!(await ask(`Update the pack to ${x.name}?\n\nA backup is made first; if the server doesn't start on the new version, everything is put back as it was.`, { ok: "Update the pack" }))) return;
           act(() => api("/api/modpack/update", { method: "POST", body: { version: v.id } }), "Updating the pack…");
@@ -321,9 +321,9 @@ function modpackCard() {
       const v = await api("/api/modpack/check", { method: "POST", body: {} }).catch((e) => { fill(out, h("div", { class: "notice warn small" }, e.message)); return null; });
       if (!v) return;
       // (versions only for an older Minecraft aren't offered: the world can be damaged going back, #329)
-      const older = v.older ? h("p", { class: "muted small mt-s" }, `${v.older} newer version${v.older === 1 ? "" : "s"} of the pack for an older Minecraft than this server's ` +
-        `${v.world} ${v.older === 1 ? "isn't" : "aren't"} offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it.`) : null;
-      if (!v.newer.length) { fill(out, h("p", { class: "ok-text small" }, `✓ ${v.current ? v.current.name : r.pack.name} is the newest version of the pack for this server's Minecraft.`), older); return; }
+      const older = v.older ? h("p", { class: "muted small mt-s" }, tf(v.older === 1 ? "{n} newer version of the pack for an older Minecraft than this server's {world} isn't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it."
+          : "{n} newer versions of the pack for an older Minecraft than this server's {world} aren't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it.", { n: v.older, world: v.world })) : null;
+      if (!v.newer.length) { fill(out, h("p", { class: "ok-text small" }, tf("✓ {name} is the newest version of the pack for this server's Minecraft.", { name: v.current ? v.current.name : r.pack.name })), older); return; }
       const pick = h("select", { "aria-label": "Version of the pack" }, v.newer.map((x) => h("option", { value: x.id },
         `${x.name}${x.minecraft.length ? ` (Minecraft ${x.minecraft[x.minecraft.length - 1]})` : ""}${x.channel !== "release" ? ` · ${x.channel}` : ""}`)));
       const see = async () => {
@@ -335,9 +335,10 @@ function modpackCard() {
       const more = h("div");
       fill(out, h("div", { class: "row wrap" }, pick, h("button", { class: "btn", onclick: see }, "See what changes")), older, more);
     };
-    const loader = r.pack.loader_version ? ` and ${LOADER_LABELS[r.pack.loader] || r.pack.loader} at ${r.pack.loader_version}` : "";
-    fill(box, card("Modpack", h("p", { class: "muted small" }, `This server was made from ${r.pack.name || "a modpack"}. Its mods are held at the pack's files${loader}, ` +
-      "so players on the pack can join; a new version of the pack is what moves them on."),
+    const pack = { pack: r.pack.name || t("a modpack"), loader: LOADER_LABELS[r.pack.loader] || r.pack.loader, version: r.pack.loader_version };
+    fill(box, card("Modpack", h("p", { class: "muted small" }, r.pack.loader_version
+      ? tf("This server was made from {pack}. Its mods are held at the pack's files and {loader} at {version}, so players on the pack can join; a new version of the pack is what moves them on.", pack)
+      : tf("This server was made from {pack}. Its mods are held at the pack's files, so players on the pack can join; a new version of the pack is what moves them on.", pack)),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: look }, "Look for a new version of the pack")), out));
   }).catch(() => {});
   return box;
@@ -383,19 +384,19 @@ views.updates = () => {
     const newer = [...new Set([c.latest, ...c.blocked.map((b) => b.minecraft)].filter((v) => v && v !== c.installed))];
     const summary = c.up_to_date
       ? h("div", { class: c.latest === c.installed ? "notice ok" : "notice warn" },
-          c.latest === c.installed ? `Up to date on the latest release, Minecraft ${c.installed}.`
+          c.latest === c.installed ? tf("Up to date on the latest release, Minecraft {installed}.", { installed: c.installed })
             : [s.strategy === "mods-only"
-              ? `Up to date on Minecraft ${c.installed} (pinned to this version; checking mod updates only). `
+              ? tf("Up to date on Minecraft {installed} (pinned to this version; checking mod updates only). ", { installed: c.installed })
               : s.mods === 0
                 // (no mods hold it back: it only means the last check, made before this release or without it, didn't find it)
-                ? `Up to date on Minecraft ${c.installed} (${ago(c.checked_at)}). Minecraft ${c.latest} is out. `
-                : `Up to date on Minecraft ${c.installed} (newest version your mods support; ${c.latest} waiting). `,
+                ? tf("Up to date on Minecraft {installed} ({when}). Minecraft {latest} is out. ", { installed: c.installed, when: ago(c.checked_at), latest: c.latest })
+                : tf("Up to date on Minecraft {installed} (newest version your mods support; {latest} waiting). ", { installed: c.installed, latest: c.latest }),
               s.mods === 0 ? h("button", { class: "btn small primary", onclick: () => act(() => api("/api/updates/check", { method: "POST", body: {} }), "Checking…") }, "Check now") : null,
               h("button", { class: "btn small", onclick: () => openReadiness(newer, c.installed) }, "Show why")])
       : c.target
-        ? h("div", { class: "notice warn" }, h("strong", {}, c.installed === c.target ? `Ready: mod updates for Minecraft ${c.target}`
-            : `Ready: Minecraft ${c.installed || "(new install)"} → ${c.target}`),
-            c.loader_version ? h("span", { class: "muted" }, `  (loader ${c.loader_version})`) : null)
+        ? h("div", { class: "notice warn" }, h("strong", {}, c.installed === c.target ? tf("Ready: mod updates for Minecraft {target}", { target: c.target })
+            : c.installed ? tf("Ready: Minecraft {installed} → {target}", { installed: c.installed, target: c.target }) : tf("Ready: Minecraft (new install) → {target}", { target: c.target })),
+            c.loader_version ? h("span", { class: "muted" }, tf("  (loader {loader_version})", { loader_version: c.loader_version })) : null)
         : h("div", { class: "notice bad" }, "No installable combination of Minecraft, loader and required mods was found.");
 
     const openManual = () => openManualDownloads({ items: c.manual,
@@ -403,7 +404,7 @@ views.updates = () => {
     const manualKey = c.manual.map((m) => m.filename).join("|");
     if (c.manual.length && manualKey !== manualShown) { manualShown = manualKey; openManual(); }  // (slides open once per set)
     const manual = c.manual.length ? card("Manual downloads needed",
-      h("p", { class: "muted" }, `${c.manual.length} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ` +
+      h("p", { class: "muted" }, tf("{n} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ", { n: c.manual.length }) +
         "Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder).",
         isOwner() ? " " + t("While the panel is open, Craft Conductor also finds them in your Downloads folder.") : ""),
       h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", {}, m.name), " ", h("code", {}, m.filename)))),
@@ -431,7 +432,7 @@ views.updates = () => {
     fill(body, 
       summary,
       laggingNotice(c.lagging, c.installed, true),
-      h("div", { class: "row mb mt-s" }, applyBtn, checkBtn, h("span", { class: "muted small" }, `Last checked ${ago(c.checked_at)}`)),
+      h("div", { class: "row mb mt-s" }, applyBtn, checkBtn, h("span", { class: "muted small" }, tf("Last checked {when}", { when: ago(c.checked_at) }))),
       manual, rehearseCard, changes, blocked, dropped, packCard, h("div", { class: "mt" }, betaCard));
   };
   fill($("#main"), h("h1", { class: "view-title" }, "Updates"), body);

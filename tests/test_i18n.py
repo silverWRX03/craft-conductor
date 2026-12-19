@@ -184,6 +184,45 @@ def test_text_on_the_pages_is_translated_or_listed():
     assert not sorted(known - missing), f"translated (or gone): take off i18n_untranslated.json: {sorted(known - missing)[:10]}"
 
 
+NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth")
+SHOWN_AS_CODE = {  # template text that's code to copy, not words to translate
+    "minecraft://?addExternalServer=Server|<address>:{}",
+}
+
+
+def test_text_built_with_values_in_h_is_translated():
+    """Text built with values (`Java ${v} is already on this computer`) given straight to h() matched no
+    translation: it was English in every language, or a value with spaces was translated with it (#504). It's
+    written with tf("… {v} …", { v }), whose text the checks above read. Left as a template: names and numbers
+    only (`Minecraft ${v}`), with no English text in its ${…} either (`${g} GB${g === x ? " (suggested)" : ""}`)."""
+    from js_templates import h_templates
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for line, body, where in h_templates(src):
+            text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "{}", body)
+            values = " ".join(re.findall(r"\$\{((?:[^{}]|\{[^{}]*\})*)\}", body))
+            values = re.sub(r'\btf?\((?:[^()"]|"(?:[^"\\]|\\.)*")*\)', "", values)  # (already translated)
+            # Text shown as it is: a string that's an expression's value (`x ? "a mod" : …`, `… || "none"`), not
+            # one compared with (`=== "vanilla"`) or given to a function (`weekdayName(d, "long")`).
+            english = [s for s in re.findall(r'(?:^|[?:+|&]\s*)"((?:[^"\\]|\\.)*)"', values) if re.search(r"[A-Za-z]{2}", s)]
+            if (re.search(r"[A-Za-z]{2}", NAMES_ONLY.sub("", text)) and text not in SHOWN_AS_CODE) or english:
+                found.append(f"{name}:{line} ({where}) `{body[:80]}`")
+    assert not found, f"{len(found)} built with values, not translated: " + "; ".join(found[:8])
+
+
+def test_text_built_with_values_is_found():
+    """(the check above finds text as h() is given it, and leaves the rest)"""
+    from js_templates import h_templates
+    src = ('h("p", {}, `Java ${v} is on`); h("p", { title: `Stop ${x}` }, [`${n} mods`]);\n'
+           'const a = `not ${h} in h`; h("a", { href: `/api/${id}` }, f(`inside ${x} f`));\n'
+           'h("p", {}, x ? `a ${b ? `c ${d}` : "e"}` : null, 6 / 2 > 1 ? "x" : `y ${z} / 2`);')
+    assert [(w, b) for _, b, w in h_templates(src)] == [
+        ("text", "Java ${v} is on"), ("title", "Stop ${x}"), ("text", "${n} mods"),
+        ("text", 'a ${b ? `c ${d}` : "e"}'), ("text", "y ${z} / 2")]
+
+
 def test_the_languages_have_the_same_words():
     """A word one language has and another hasn't is English in that one."""
     keys = {code: set(catalog(code)) for code in web.LANGUAGES}

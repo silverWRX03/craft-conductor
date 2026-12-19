@@ -10424,5 +10424,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1200,
+    "section": "0.31.4 open-issue fixes",
+    "step": "Switch Craft Conductor's language to Español (or another language) and open the Servers page, a server's Dashboard (its update and modpack notes), Mods (Browse: the mod picker) and Backups (Java). Check that messages with a number or a name in them (\"Java 21 is already on this computer\", \"Checking each mod for Minecraft …\", \"3 mod(s)\") are in that language, and that a server named A Minecraft server keeps its name as typed. Then, on a test server with two mods: remove one (the question and the note after it), stop and start the server from the Servers page (\"Starting …\"), and on Mods remove a mod another one needs: each question and note is in that language, with the names as typed. Switch back to English after.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

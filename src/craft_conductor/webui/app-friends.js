@@ -182,7 +182,7 @@ views.friends = () => {
           h("p", { class: "muted" }, "For ", h("code", {}, "craft-conductor join <code>"), " or pasting into Craft Conductor:"),
           [["Local", links.local], ["Internet", links.internet]].filter(([, l]) => l).map(([label, l]) =>
             h("div", { class: "row mt-s" }, h("span", { class: "tag" }, label),
-              h("input", { readonly: true, value: l.split("#")[1].split("/")[0], class: "grow mono", "aria-label": `${label} invite code` })))) : null,
+              h("input", { readonly: true, value: l.split("#")[1].split("/")[0], class: "grow mono", "aria-label": t(label === "Local" ? "Local invite code" : "Internet invite code") })))) : null,
         (() => {
           const why = infoTip("For the internet link, friends' Craft Conductor downloads the setup from this computer: forward TCP port ", h("strong", {}, String(s.port)),
             " on your router to this computer (Craft Conductor settings → Router can do it, and takes it back once no link works). ",
@@ -190,12 +190,13 @@ views.friends = () => {
             "Your public address can change; press the button again if friends can't connect. You can also type an address (e.g. a domain) under ",
             h("a", { href: "#craft-conductor" }, "Craft Conductor settings → Connections → Sharing with friends"), ".");
           return s.error ? h("div", { class: "notice bad mt-s" }, s.error, why)
-            : h("p", { class: "muted small" }, d.expired ? "" : s.running ? `Sharing on port ${s.port}.` : "Sharing starts in a few seconds.", why);
+            : h("p", { class: "muted small" }, d.expired ? "" : s.running ? tf("Sharing on port {port}.", { port: s.port }) : "Sharing starts in a few seconds.", why);
         })()),
       h("div", { class: "mt" }, card("What friends get",
         d.pack_error ? h("div", { class: "notice warn" }, d.pack_error)
           : !pack ? h("p", { class: "empty" }, "Install the server first; the mod summary appears once it's set up.")
-          : [h("p", {}, `Minecraft ${pack.minecraft} with ${pack.loader === "vanilla" ? "no mod loader" : pack.loader + " " + pack.loader_version}, ${pack.memory_gb} GB of memory.`),
+          : [h("p", {}, pack.loader === "vanilla" ? tf("Minecraft {mc} with no mod loader, {gb} GB of memory.", { mc: pack.minecraft, gb: pack.memory_gb })
+            : tf("Minecraft {mc} with {loader}, {gb} GB of memory.", { mc: pack.minecraft, loader: pack.loader + " " + pack.loader_version, gb: pack.memory_gb })),
              // One mod list: the mods are chosen (and their side) on the Mods page.
              d.loader === "vanilla" || runsPlugins(d.loader) ? null : (() => {
                const all = [...(pack.mods || []), ...(pack.manual || [])];
@@ -206,8 +207,8 @@ views.friends = () => {
                  h("a", { class: "btn ghost small", href: `#s/${server}/mods` }, "Edit on Mods page →"));
              })(),
              friendProblems(pack, "mt-s"),
-             pack.manual.length ? h("div", { class: "notice warn mt-s" }, `${pack.manual.length} mod(s) require a manual download. Open Manage Mods on the Mods page for details.`) : null,
-             pack.skipped.length ? h("div", { class: "notice warn mt-s" }, `${pack.skipped.length} mod(s) are currently left out. Open Manage Mods on the Mods page for details.`) : null],
+             pack.manual.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) require a manual download. Open Manage Mods on the Mods page for details.", { n: pack.manual.length })) : null,
+             pack.skipped.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) are currently left out. Open Manage Mods on the Mods page for details.", { n: pack.skipped.length })) : null],
         h("label", { class: "mt" }, "Memory for friends' Minecraft",
           (() => { const sel = h("select", { onchange: (e) => save({ memory_gb: Number(e.target.value) }, "Saved") },
             [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32].map((g) => h("option", { value: String(g) }, `${g} GB`))); sel.value = String(d.memory_gb); return sel; })()))),
@@ -263,7 +264,7 @@ function modSummary(items, { noun = "mods", manage = "Manage Mods", open, extra 
   }
   return h("div", { class: "mod-summary", "data-mod-summary": noun },
     h("div", { class: "mod-summary-stats" },
-      h("div", {}, h("strong", {}, n.total), ` ${noun} added`),
+      h("div", {}, h("strong", {}, n.total), t(noun === "plugins" ? " plugins added" : " mods added")),
       h("div", {}, h("strong", {}, n.dependencies), " added automatically as dependencies"),
       h("div", {}, h("strong", {}, n.early), " are Beta or Alpha releases"),
       n.removed ? h("div", { class: "warn-text" }, h("strong", {}, n.removed), " manually removed") : null),
@@ -368,7 +369,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
       ].filter(Boolean);
       const tags = [
         m.removed ? h("span", { class: "tag warn" }, "manually removed") : null,
-        m.dependency ? h("span", { class: "tag" }, m.neededBy ? `dependency · needed by ${m.neededBy}` : "dependency") : null,
+        m.dependency ? h("span", { class: "tag" }, m.neededBy ? tf("dependency · needed by {neededBy}", { neededBy: m.neededBy }) : "dependency") : null,
         !m.dependency && m.origin && !(m.side && m.origin === "selected by you") ? h("span", { class: "tag" }, m.origin) : null,
         m.channel === "beta" || m.channel === "alpha" ? h("span", { class: "tag warn" }, m.channel) : null,
         ...(m.tags || []).map((x) => h("span", { class: "tag" }, x)),
@@ -390,7 +391,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
       return h("div", { class: "mod-manager-row" + (m.removed ? " removed" : "") + (problems.length ? " has-problem" : ""), "data-key": m.key },
         h("div", { class: "grow" },
           h("div", { class: "mod-manager-name" }, h("strong", {}, m.name || m.key || "Mod"), tags,
-            m.held ? h("span", { class: "tag warn", title: t("Updates leave it at this version until you pick Newest again (Change version).") }, `held at ${m.held}`) : null,
+            m.held ? h("span", { class: "tag warn", title: t("Updates leave it at this version until you pick Newest again (Change version).") }, tf("held at {held}", { held: m.held })) : null,
             meta.length ? h("span", { class: "muted small" }, meta.join(" · ")) : null),
           m.warning ? h("div", { class: "small bad-text mt-s" }, m.warning) : null,
           problems.map((x) => h("div", { class: "small bad-text mt-s", role: "status" }, "⛔ ", x.text)),
@@ -425,7 +426,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
       getHeader ? getHeader(counts) : null,
       filterRow,
       !showCounts ? null : h("div", { class: "mod-manager-counts muted small" },
-        `${counts.total} total · ${counts.dependencies} dependencies · ${counts.early} Beta/Alpha` +
+        tf("{total} total · {dependencies} dependencies · {early} Beta/Alpha", { total: counts.total, dependencies: counts.dependencies, early: counts.early }) +
         (counts.removed ? ` · ${counts.removed} manually removed` : "")),
       h("div", { class: "mod-manager-list" }, rows));
   };
@@ -454,7 +455,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
 // newest, its version number) }.
 const versionLists = new Map();  // mod key -> its builds, while the page is open
 function versionPanel(m, close, applied) {
-  const box = h("div", { class: "version-picker mt-s", role: "group", "aria-label": `Versions of ${m.name}` },
+  const box = h("div", { class: "version-picker mt-s", role: "group", "aria-label": tf("Versions of {name}", { name: m.name }) },
     h("div", { class: "row small" }, h("span", { class: "spinner" }), t("Loading versions…")));
   const shown = { beta: false, alpha: false };
   const CHANNEL = { release: "Release", beta: "Beta", alpha: "Alpha" };
@@ -463,7 +464,7 @@ function versionPanel(m, close, applied) {
     const held = data.versions.find((v) => v.id === data.held);
     if (held && held.channel !== "release") shown[held.channel] = true;  // (what it's held at is always listed)
     const builds = data.versions.filter((v) => v.channel === "release" || shown[v.channel]);
-    const select = h("select", { "aria-label": `Version of ${m.name}` },
+    const select = h("select", { "aria-label": tf("Version of {name}", { name: m.name }) },
       h("option", { value: "" }, t("Newest (updates by itself)")),
       builds.map((v) => h("option", { value: v.id },
         `${v.number} · ${CHANNEL[v.channel] || v.channel} · ${day(v.date)}` +
@@ -529,8 +530,8 @@ const problemsFor = (result, key, side = null) => ((result && result.problems) |
 function fileCheckNotice(check, side, what) {
   if (!check) return null;
   if (check.running) return h("div", { class: "notice mb small row", role: "status" }, h("span", { class: "spinner" }),
-    check.progress ? `Checking that the mods start together… (${check.progress})` : t("Checking that the mods start together…"));
-  if (check.error) return h("div", { class: "notice warn mb small" }, `Couldn't check that the mods start together: ${check.error}`);
+    check.progress ? tf("Checking that the mods start together… ({progress})", { progress: check.progress }) : t("Checking that the mods start together…"));
+  if (check.error) return h("div", { class: "notice warn mb small" }, tf("Couldn't check that the mods start together: {error}", { error: check.error }));
   const found = ((check.result && check.result.problems) || []).filter((p) => !side || p.side === side);
   return found.length ? h("div", { class: "notice bad mb", role: "alert" },
     h("strong", {}, what),

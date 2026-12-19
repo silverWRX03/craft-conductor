@@ -95,7 +95,7 @@ views.players = () => {
       h("div", { class: "grid mt" },
         card(`Online now (${countLabel(online.length, r.online.length)})`, playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
         card(`Operators (${countLabel(opList.length, r.ops.length)})`, opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
-          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, `level ${o.level}`)), btn("De-op", "deop", o.name, "", "ops"))))
+          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },
         card("Whitelist",
@@ -105,13 +105,13 @@ views.players = () => {
             h("button", { class: "btn small", "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
           wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody whitelisted"),
-          r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, `Bedrock players: type ${r.bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.`) : null),
+          r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, tf("Bedrock players: type {bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.", { bedrock_prefix: r.bedrock_prefix })) : null),
         card("Banned",
           banList.length || ipBanList.length ? h("ul", { class: "list" },
             banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, b.name),
-              h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
+              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
             ipBanList.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
-              h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
+              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody banned"))),
       h("div", { class: "mt" }, card("Players who have joined before", playerList(known, "Nobody else has joined yet", "known"))),
     );

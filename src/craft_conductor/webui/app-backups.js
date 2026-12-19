@@ -126,7 +126,7 @@ views.backups = () => {
             h("h2", { id: "backup-details-title", class: "grow" }, "What was backed up?"),
             h("button", { type: "button", class: "btn ghost small", onclick: close }, "Close")),
           h("p", { class: "muted small" }, h("code", {}, b.name), ` · ${fmtTime(b.time)} · ${fmtBytes(b.size)}`,
-            b.snapshot ? ` · Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)` : ""),
+            b.snapshot ? tf(" · Minecraft {version} · {n} mod(s)", { version: b.minecraft || "—", n: b.mods }) : ""),
           h("h4", { class: "mt" }, "Included"),
           includedList,
           changesBlock,
@@ -266,23 +266,23 @@ views.java = () => {
     const major = h("input", { type: "number", min: 8, max: 99, value: r.required || 21, class: "narrow", "aria-label": "Java version to install" });
     const others = c && c.also && c.also.length ? h("span", { class: "muted" }, " · also used by ", names(c.also)) : null;
     const using = !c ? "—"
-      : c.source === "shared" ? h("span", {}, h("strong", {}, `Shared Java ${c.major}`), " ", h("span", { class: "tag" }, c.release), others || h("span", { class: "muted" }, " · only this server uses it"))
+      : c.source === "shared" ? h("span", {}, h("strong", {}, tf("Shared Java {major}", { major: c.major })), " ", h("span", { class: "tag" }, c.release), others || h("span", { class: "muted" }, " · only this server uses it"))
       : c.source === "configured" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), others)
       : c.source === "found" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), h("span", { class: "muted" }, " · found on this computer; used from the next start"))
       : c.source === "default" ? h("span", {}, h("strong", {}, "This computer's Java"), " ", h("code", {}, c.binary), others)
-      : c.source === "download" ? h("span", {}, h("strong", {}, "Nothing yet:"), ` Java ${c.wanted} will be downloaded (Eclipse Temurin) into the shared Java folder at the next start.`)
+      : c.source === "download" ? h("span", {}, h("strong", {}, "Nothing yet:"), tf(" Java {wanted} will be downloaded (Eclipse Temurin) into the shared Java folder at the next start.", { wanted: c.wanted }))
       : h("span", { class: "bad" }, c.note);
     const newer = c && c.newer && c.newer.length ? h("div", { class: "notice small mt-s" },
       c.newer.map((n) => h("div", { class: "row" },
-        h("span", { class: "grow" }, `Java ${n.major} is already on this computer`, n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
-          `. Minecraft asks for Java ${c.wanted}: a newer Java works for most servers, but some server types and older mods break on one.`),
-        h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, `Use Java ${n.major}`)))) : null;
+        h("span", { class: "grow" }, tf("Java {major} is already on this computer", { major: n.major }), n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
+          tf(". Minecraft asks for Java {wanted}: a newer Java works for most servers, but some server types and older mods break on one.", { wanted: c.wanted })),
+        h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, tf("Use Java {major}", { major: n.major }))))) : null;
     const runtime = card("This server's Java", h("dl", { class: "kv" },
-      h("dt", {}, "Needs"), h("dd", {}, r.required ? `Java ${r.required}` : "—", r.forced ? h("span", { class: "muted" }, ` (set to Java ${r.forced})`) : null),
+      h("dt", {}, "Needs"), h("dd", {}, r.required ? `Java ${r.required}` : "—", r.forced ? h("span", { class: "muted" }, tf(" (set to Java {forced})", { forced: r.forced })) : null),
       h("dt", {}, "Uses"), h("dd", {}, using),
       c && c.note && !["missing", "shared", "download"].includes(c.source) ? [h("dt", {}, "Why"), h("dd", { class: "small muted" }, c.note)] : null,
       h("dt", {}, "Auto-install"), h("dd", {}, r.auto_install ? "on" : "off")),
-      c && c.source === "download" ? h("div", { class: "row mt-s" }, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: c.wanted } }), "Downloading…") }, `Download Java ${c.wanted} now`)) : null,
+      c && c.source === "download" ? h("div", { class: "row mt-s" }, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: c.wanted } }), "Downloading…") }, tf("Download Java {wanted} now", { wanted: c.wanted }))) : null,
       c && (c.source === "configured" || c.source === "found") ? h("div", { class: "row mt-s" }, h("button", { class: "btn small ghost", onclick: () => use({ version: "shared" }) }, "Use the shared Java instead")) : null,
       newer,
       h("label", { class: "mt-s" }, "Run the server on",
@@ -301,7 +301,7 @@ views.java = () => {
       r.shared.length ? h("table", {},
         h("thead", {}, h("tr", {}, h("th", {}, "Java"), h("th", {}, "Release"), h("th", {}, "Size"), h("th", {}, "Used by"), h("th", {}, ""))),
         h("tbody", {}, releases)) : h("p", { class: "muted" }, "Nothing downloaded yet."),
-      savedBytes ? h("p", { class: "small" }, `Shared instead of one copy per server: ${fmtBytes(savedBytes)} saved.`) : null,
+      savedBytes ? h("p", { class: "small" }, tf("Shared instead of one copy per server: {size} saved.", { size: fmtBytes(savedBytes) })) : null,
       h("div", { class: "row mt-s" },
         h("button", { class: "btn small", onclick: () => act(() => api("/api/java/update", { method: "POST" }), "Checking for new Java releases…") }, "Update shared Java"),
         major, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: Number(major.value) } }), "Downloading…") }, "Install")));
@@ -313,11 +313,11 @@ views.java = () => {
           h("td", {}, f.major ? String(f.major) : "?"),
           h("td", {}, [f.arch, f.vendor].filter(Boolean).join(" · ") || "—"),
           h("td", {}, h("code", {}, f.path), f.problem ? h("div", { class: "small muted" }, f.problem) : null),
-          h("td", {}, usable(f) ? h("button", { class: "btn small ghost", onclick: () => f.major === r.required ? use({ version: "auto", path: f.path }) : useNewer(f.major, f.path) }, f.major === r.required ? "Use this one" : `Use Java ${f.major}`) : null))))) : h("p", { class: "muted" }, "None found."),
+          h("td", {}, usable(f) ? h("button", { class: "btn small ghost", onclick: () => f.major === r.required ? use({ version: "auto", path: f.path }) : useNewer(f.major, f.path) }, f.major === r.required ? "Use this one" : tf("Use Java {major}", { major: f.major })) : null))))) : h("p", { class: "muted" }, "None found."),
       h("div", { class: "row mt-s" }, h("button", { class: "btn small ghost", onclick: () => act(() => api("/api/java/scan", { method: "POST" })).then(load) }, "Look again")));
     const old = r.old_folder ? h("div", { class: "notice small" },
       h("strong", {}, "An old Java folder: "), "before version 0.23 this server kept its own copy of Java in ", h("code", {}, r.old_folder),
-      ` (${fmtBytes(r.old_bytes)}). It isn't used any more: delete that folder by hand to free the space. `, folderBtn("old-java", "Open it")) : null;
+      tf(" ({size}). It isn't used any more: delete that folder by hand to free the space. ", { size: fmtBytes(r.old_bytes) }), folderBtn("old-java", "Open it")) : null;
     fill(body, old, h("div", { class: "grid" }, runtime, shared), found);
   }
   fill($("#main"), h("h1", { class: "view-title" }, "Java"), body);

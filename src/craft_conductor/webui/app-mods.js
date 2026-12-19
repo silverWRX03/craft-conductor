@@ -19,7 +19,7 @@ views.mods = () => {
     const group = installed && cfgInfo ? (cfgInfo.mods || []).find((g) => g.jar === installed.filename) : null;
     return group ? h("button", { class: "btn small", title: group.files.join("\n"),
       onclick: () => openConfigEditor(`${group.name} config`, group.files) },
-      `⚙ Config${group.files.length > 1 ? ` (${group.files.length})` : ""}`) : null;
+      (group.files.length > 1 ? tf("⚙ Config ({n})", { n: group.files.length }) : t("⚙ Config"))) : null;
   };
   // Will what the next update installs start, here and on players' computers (filecheck.py): after
   // every change. Its problems are on the mods' rows, with the fixes it found.
@@ -344,13 +344,13 @@ views.mods = () => {
     const groupByJar = new Map(((cfg && cfg.mods) || []).map((g) => [g.jar, g]));
     const groupFor = (key) => { const x = r.installed.find((m) => m.key === key); return x ? groupByJar.get(x.filename) : null; };
     const cfgBtn = (g) => g ? h("button", { class: "btn small", title: g.files.join("\n"), onclick: () => openConfigEditor(`${g.name} config`, g.files) },
-      `⚙ Config${g.files.length > 1 ? ` (${g.files.length})` : ""}`) : null;
+      (g.files.length > 1 ? tf("⚙ Config ({n})", { n: g.files.length }) : t("⚙ Config"))) : null;
     fill(configsCard, cfg && (cfg.mods.length || cfg.other.length) ? card(["Mod config files",
       infoTip("Change how mods behave. Most changes apply when the server restarts; the previous version of a file is kept each time you save.")],
       h("ul", { class: "list" }, cfg.mods.map((g) => h("li", {},
         h("div", { class: "grow" }, h("strong", {}, g.name), h("div", { class: "small muted" }, g.files.join(", "))), cfgBtn(g))),
         cfg.other.length ? h("li", {}, h("div", { class: "grow" }, h("strong", {}, "Other config files"),
-          h("div", { class: "small muted" }, `${cfg.other.length} file(s) not matched to an installed mod`)),
+          h("div", { class: "small muted" }, tf("{n} file(s) not matched to an installed mod", { n: cfg.other.length }))),
           h("button", { class: "btn small", onclick: () => openConfigEditor("Other config files", cfg.other) }, "⚙ Open")) : null))
       : null);
     // Each mod you added, with the mods installed because it needs them: they go together.
@@ -379,17 +379,21 @@ views.mods = () => {
         for (const [d, others] of shared) toast(`${d.name} wasn't removed: ${others.map((c) => c.name).join(" and ")} ${others.length === 1 ? "needs" : "need"} it too.`);
       } }, "Remove")),
       ...s.deps.map((d) => h("li", { class: "dep" },
-        h("div", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name), h("span", { class: "tag" }, `needed by ${needersOf(d.key).map((c) => c.name).join(", ")}`)),
+        h("div", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name), h("span", { class: "tag" }, tf("needed by {names}", { names: needersOf(d.key).map((c) => c.name).join(", ") }))),
         h("button", { class: "btn ghost small", onclick: async () => {
           const needers = needersOf(d.key);
           if (await ask(`${d.name} is needed by ${needers.map((c) => c.name).join(", ")}, so removing it removes ${needers.length === 1 ? "that mod" : "those mods"} too. Continue?`, { ok: "Remove", danger: true }))
             removeMods(needers, needers.map((c) => c.name).join(", "));
         } }, "Remove")))])) : h("p", { class: "empty" }, "No mods configured."));
 
+    const neededBy = (key) => {
+      const by = (r.installed.find((x) => x.key === key) || {}).name;
+      return by ? tf("needed by {names}", { names: by }) : t("needed by another mod");
+    };
     fill(installed, 
       r.installed.length ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Mod"), h("th", {}, "Version"), h("th", {}, "File"))),
         h("tbody", {}, r.installed.map((m) => h("tr", {},
-          h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, `needed by ${(r.installed.find((x) => x.key === m.dependency_of) || {}).name || "another mod"}`) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
+          h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, neededBy(m.dependency_of)) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
           h("td", {}, m.version), h("td", {}, h("code", {}, m.filename)))))) : h("p", { class: "empty" }, "Nothing installed yet."),
       (r.known_conflicts || []).length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Other people found these don't work together: "),
         r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`)
@@ -455,7 +459,7 @@ function modSetsCard(after) {
     if (!r) return;
     fill(list, r.sets.length ? h("ul", { class: "list" }, r.sets.map((x) => h("li", {},
       h("div", { class: "grow" }, h("strong", {}, x.name),
-        h("div", { class: "muted small" }, `${x.mods.length} mod${x.mods.length === 1 ? "" : "s"}` + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
+        h("div", { class: "muted small" }, tf(x.mods.length === 1 ? "{n} mod" : "{n} mods", { n: x.mods.length }) + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
           (x.saved ? ` · saved ${ago(x.saved)}` : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
       h("button", { class: "btn small", onclick: async () => {
         if (!(await ask(`Switch to "${x.name}"?\n\nThe mods you have now are saved first as "Before ${x.name}", so you can switch back. The new list is installed with the next update.`, { ok: "Switch" }))) return;

@@ -389,7 +389,7 @@ async function showSecurity(firstTime = false) {
       }, h("strong", {}, label), h("span", { class: "small muted" }, m === "pin" && strongRequired ? "Not with remote access on."
         : m === "pin" && !local ? "Only available on the server's own computer." : m === "password" && strongRequired ? "A strong one: see below." : desc)))),
       h("form", { class: "mt", onsubmit: save },
-        h("div", { class: "grid" }, h("label", {}, `New ${kind}`, pwField(secret)), h("label", {}, `Type it again`, pwField(again))),
+        h("div", { class: "grid" }, h("label", {}, t(pin ? "New PIN" : "New password"), pwField(secret)), h("label", {}, `Type it again`, pwField(again))),
         requirements(pin, strongRequired, secret, again),
         h("p", { class: "error" }, error || ""),
         h("div", { class: "row" },

@@ -189,7 +189,7 @@ function outsideChooser(strong, changed = null) {
         h("button", { class: "btn small ghost", onclick: tailscaleStop }, "Stop using Tailscale for this")),
       people, out);
     return h("div", {},
-      h("p", { class: "small" }, `Tailscale is on (${ts.name}). Craft Conductor can give this computer a secure address there.`),
+      h("p", { class: "small" }, tf("Tailscale is on ({a}). Craft Conductor can give this computer a secure address there.", { a: ts.name })),
       h("div", { class: "row wrap" }, h("button", { class: "btn primary small", disabled: !strong, onclick: () => tailscaleUse(false) }, "Use Tailscale"),
         funnelAllowed ? h("button", { class: "btn small danger", disabled: !strong, onclick: () => tailscaleUse(true) }, "Use it with Funnel (on the internet)") : null),
       people, out);
@@ -236,8 +236,8 @@ function outsideChooser(strong, changed = null) {
     } else {
       const closed = cf.closed ? new Date(cf.closed * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
       action = h("div", {}, cf.error ? h("div", { class: "notice bad small" }, cf.error) : null,
-        closed ? h("div", { class: "notice small", role: "status" }, `Closed at ${closed} after ${cf.hours} hours: the control panel is off the internet again.`) : null,
-        h("button", { class: "btn primary small", disabled: !strong, onclick: cfStart }, `Open to the internet for ${cf.hours} hours`));
+        closed ? h("div", { class: "notice small", role: "status" }, tf("Closed at {a} after {b} hours: the control panel is off the internet again.", { a: closed, b: cf.hours })) : null,
+        h("button", { class: "btn primary small", disabled: !strong, onclick: cfStart }, tf("Open to the internet for {a} hours", { a: cf.hours })));
     }
     return h("div", {}, h("p", { class: "small" }, "Downsides:"), downsides, about, action, out);
   };
@@ -387,7 +387,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
         ". Sign in with your password, or pair the phone under Remote access & phones and pick the \"Tailscale, secure\" address."),
       h("button", { class: "btn small ghost mt-s", onclick: stopTailscale }, "Stop using Tailscale for this"));
     return h("div", {},
-      h("p", { class: "small" }, `Tailscale is on (${ts.name}). Craft Conductor can use it to give this computer a secure address that only your own devices can reach.`),
+      h("p", { class: "small" }, tf("Tailscale is on ({a}). Craft Conductor can use it to give this computer a secure address that only your own devices can reach.", { a: ts.name })),
       h("button", { class: "btn primary small", onclick: useTailscale }, "Use Tailscale for the phone app"), tsOut);
   };
   const render = () => {
@@ -411,7 +411,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
       deviceOnly ? [here, choices()] : h("p", { class: "small" }, t("To get notifications on a phone, turn them on in the app itself: Craft Conductor settings → Sounds & notifications → Notifications.")),
       installPrompt && !standalone ? h("button", { class: "btn small mt-s", onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, "Install the app") : null,
       info.devices.length && !deviceOnly ? h("div", { class: "mt-s" }, h("h4", {}, "Devices with notifications on"),
-        h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow" }, d.name, h("span", { class: "muted small" }, ` · since ${fmtTime(d.created)}`)),
+        h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow" }, d.name, h("span", { class: "muted small" }, tf(" · since {time}", { time: fmtTime(d.created) }))),
           h("button", { class: "btn small ghost", onclick: async () => { await act(() => api("/api/hub/phone/remove", { method: "POST", body: { id: d.id } }), "Removed"); load(); } }, "Remove"))))) : null,
       deviceOnly ? null : [h("h4", { class: "mt" }, "Secure address (HTTPS)"),
       h("p", { class: "muted small" }, "Required for phone install and notifications. Tailscale is the easiest free option."),
@@ -451,7 +451,7 @@ views["craft-conductor"] = () => {
     if (sharingDrawn) return;  // don't wipe what's being typed on every refresh
     sharingDrawn = true;
     const s = hb.share;
-    const address = h("input", { value: s.address, placeholder: s.lan_ip ? `automatic (${s.lan_ip} on your network)` : "automatic" });
+    const address = h("input", { value: s.address, placeholder: s.lan_ip ? tf("automatic ({ip} on your network)", { ip: s.lan_ip }) : "automatic" });
     const port = h("input", { type: "number", min: 1024, max: 65535, value: s.port });
     fill(sharing, card("Sharing with friends",
       h("p", { class: "muted small" }, "Settings for friend invite downloads."),
@@ -463,7 +463,7 @@ views["craft-conductor"] = () => {
         const r = await act(() => api("/api/hub/share", { method: "POST", body: { address: address.value.trim(), port: Number(port.value) } }), "Saved");
         if (r && r.share.error) toast(r.share.error, true);
       } }, "Save"),
-      h("span", { class: "muted small" }, s.running ? `Sharing is on (port ${s.port}).` : s.error || "Sharing is off: no server has a friend download switched on.")),
+      h("span", { class: "muted small" }, s.running ? tf("Sharing is on (port {port}).", { port: s.port }) : s.error || "Sharing is off: no server has a friend download switched on.")),
       h("h3", { class: "mt-l" }, "Friends outside your home"),
       h("p", { class: "muted small" }, "Remote play method per server."),
       (hb.servers || []).filter((sv) => !sv.setup_pending).map((sv) => h("details", { class: "mt-s reach-server" },
@@ -483,7 +483,7 @@ views["craft-conductor"] = () => {
         ? "Remote devices and paired phones can connect."
         : "Local only. Enable to manage from a phone or another PC."),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: openRemoteAccess }, ccText("🔒 Remote access & phones…", "lock"))),
-      h("p", { class: "muted small" }, `Servers folder: ${hb.home}`)));
+      h("p", { class: "muted small" }, tf("Servers folder: {path}", { path: hb.home }))));
   };
   // Windows: take every rule Craft Conductor made out of Windows Firewall (before deleting Craft Conductor, say).
   const firewallCard = h("div", { class: "mb" });
@@ -508,12 +508,12 @@ views["craft-conductor"] = () => {
     fill(updateStatus, u
       ? h("div", { class: "row" },
         updateDot(),
-        h("span", { class: "grow" }, `Craft Conductor ${u.version}${u.prerelease ? " (beta)" : ""} is available (you have ${u.current}). `,
+        h("span", { class: "grow" }, tf(u.prerelease ? "Craft Conductor {version} (beta) is available (you have {current}). " : "Craft Conductor {version} is available (you have {current}). ", { version: u.version, current: u.current }),
           u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null,
           u.can_install ? null : h("span", { class: "muted" }, ` ${u.reason}`)),
         u.can_install ? h("button", { class: "btn primary small", disabled: busy, onclick: () => startSelfUpdate(u) }, busy ? "Updating…" : "Update now") : null)
       : h("p", { class: "muted small" }, "No newer version is known. Check to look again."),
-      u && u.failure && !busy ? h("p", { class: "small bad-text" }, `The last update attempt failed: ${u.failure.message}`) : null);
+      u && u.failure && !busy ? h("p", { class: "small bad-text" }, tf("The last update attempt failed: {a}", { a: u.failure.message })) : null);
   };
   const loadAbout = async () => {
     const [n, lic] = await Promise.all([api("/api/notice").catch(() => null), api("/api/licenses").catch(() => null)]);
@@ -580,7 +580,7 @@ views["craft-conductor"] = () => {
     if (!r) return;
     fill(dc, card("Discord",
       h("p", { class: "muted small" }, "Post invite links to Discord, and let players ask to join with /whitelist."),
-      r.set ? h("div", { class: "row" }, h("span", { class: "grow small ok-text" }, `✓ Connected as ${r.bot ? r.bot.name : "your bot"}.`),
+      r.set ? h("div", { class: "row" }, h("span", { class: "grow small ok-text" }, (r.bot ? tf("✓ Connected as {a}.", { a: r.bot.name }) : t("✓ Connected as your bot."))),
         r.invite_url ? h("a", { class: "btn small", href: r.invite_url, target: "_blank", rel: "noopener noreferrer" }, "Add it to another Discord server ↗") : null,
         h("button", { class: "btn ghost small", onclick: async () => (await ask("Disconnect the Discord bot? (It stays in your Discord servers until you remove it there.)", { ok: "Disconnect", danger: true })) &&
           act(() => api("/api/hub/discord", { method: "POST", body: { token: "" } }), "Discord bot disconnected").then(renderDc) }, "Disconnect"))

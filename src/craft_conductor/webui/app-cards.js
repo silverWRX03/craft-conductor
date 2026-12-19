@@ -156,7 +156,7 @@ function tunnelCard() {
         h("span", { class: "doctor-icon", "aria-hidden": "true" }, TUNNEL_ICON[st.status] || "•"),
         h("div", { class: "grow" }, h("strong", {}, r.address), h("div", { class: "small" }, st.words),
           r.agent === false ? h("div", { class: "small bad-text" }, "The playit program isn't running on this computer: start it, and the tunnel comes back.") : null,
-          st.checked ? h("div", { class: "muted small" }, `Checked ${ago(st.checked)}`) : null),
+          st.checked ? h("div", { class: "muted small" }, tf("Checked {when}", { when: ago(st.checked) })) : null),
         h("button", { class: "btn small", onclick: () => load(true) }, "Check now")),
       st.status === "down" || st.status === "wrong" ? h("p", { class: "small mt-s" }, "Is it playit.gg? See ",
         h("a", { href: r.status_page, target: "_blank", rel: "noopener noreferrer" }, "their status page ↗"),
@@ -208,9 +208,9 @@ function bedrockPortsText(ports, port) {
 // The ports to forward and why opening one is risky, next to the port-forwarding choice.
 function forwardDetails(port, bedrock, lanIp, bedrockPorts) {
   return [h("div", { class: "notice warn small mt-s", role: "note" }, "⚠ ", REACH_SHORT.router, infoTip(REACH_TEXT.router)),
-    h("p", { class: "small mt-s" }, "Forward ", h("strong", {}, `TCP port ${port}`),
+    h("p", { class: "small mt-s" }, "Forward ", h("strong", {}, tf("TCP port {port}", { port })),
       bedrock ? [" (and ", h("strong", {}, bedrockPortsText(bedrockPorts, bedrock)), " for Bedrock players)"] : null,
-      ` on your router to this computer${lanIp ? ` (${lanIp})` : ""}.`,
+      lanIp ? tf(" on your router to this computer ({ip}).", { ip: lanIp }) : t(" on your router to this computer."),
       infoTip(`Craft Conductor picked ${bedrock ? "these ports" : "this port"}: not Minecraft's usual 25565, which bots try first, and not one another server or Craft Conductor uses. ` +
         "Craft Conductor can ask your router to do it (Craft Conductor settings → Router), and let it through Windows Firewall (Check my setup). By hand: Help → Router setup."))];
 }
@@ -239,8 +239,8 @@ function playitSetup(port, bedrock, address, saveAddress) {
         h("a", { href: st.download_page, target: "_blank", rel: "noopener noreferrer" }, "playit.gg/download ↗"), ".")
       : infoTip("It's a separate program that keeps running by itself.");
     const get = st.platform === "windows" ? [
-      inst.state === "downloading" ? h("p", { class: "small" }, inst.size ? `Downloading… ${Math.round(100 * inst.got / inst.size)}%` : "Downloading…")
-        : inst.state === "opened" ? h("p", { class: "small ok-text" }, `playit.gg's installer ${inst.version} passed the checks and is open: follow its steps (Windows asks for permission).`)
+      inst.state === "downloading" ? h("p", { class: "small" }, inst.size ? tf("Downloading… {n}%", { n: Math.round(100 * inst.got / inst.size) }) : "Downloading…")
+        : inst.state === "opened" ? h("p", { class: "small ok-text" }, tf("playit.gg's installer {version} passed the checks and is open: follow its steps (Windows asks for permission).", { version: inst.version }))
         : inst.state === "error" ? h("div", { class: "notice bad small" }, inst.error) : null,
       hubInfo && hubInfo.local ? h("button", { class: "btn primary", disabled: inst.state === "downloading", onclick: async () => {
         const r = await act(() => api("/api/hub/playit/install", { method: "POST", body: {} }));
@@ -265,9 +265,9 @@ function playitSetup(port, bedrock, address, saveAddress) {
           running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : st.installed ? stopped : get),
         h("li", {}, h("strong", {}, "Connect it to a playit.gg account."),
           infoTip("playit.gg's program shows a link to claim it: open it, and sign in or make a free account (you need to be 13 or older). Craft Conductor never sees your playit.gg account or its key.")),
-        h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), ` tunnel to this computer's port ${port}`,
-          bedrock ? [", and a ", h("strong", {}, "Minecraft Bedrock"), ` tunnel to UDP port ${bedrock}`] : null, ". ",
-          h("strong", {}, "Never"), ` point a tunnel at the control panel's port (${location.port || (location.protocol === "https:" ? 443 : 80)}): anyone on the internet could then reach it.`),
+        h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), tf(" tunnel to this computer's port {port}", { port }),
+          bedrock ? [", and a ", h("strong", {}, "Minecraft Bedrock"), tf(" tunnel to UDP port {bedrock}", { bedrock })] : null, ". ",
+          h("strong", {}, "Never"), tf(" point a tunnel at the control panel's port ({port}): anyone on the internet could then reach it.", { port: location.port || (location.protocol === "https:" ? 443 : 80) })),
         h("li", {}, h("strong", {}, "Paste the address playit.gg gives it: "),
           infoTip("Craft Conductor then checks that friends reach this server through it, and shows it on the Dashboard."),
           h("div", { class: "row mt-s" }, tunnelIn, h("button", { class: "btn", onclick: () => saveAddress(tunnelIn.value.trim()) }, "Save")))),
