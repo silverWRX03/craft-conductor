@@ -140,8 +140,29 @@ def translations(code):
     return {**catalog(code), **reviewed().get(code, {})}
 
 
+LITERAL = r'"(?:[^"\\\n]|\\.)*"'
+PIECES = re.compile(rf"{LITERAL}(?:\s*\+\s*{LITERAL})+")  # "a " + "b": one text at run time
+
+
+def pieces_text(chain: str) -> str | None:
+    """The one text "a " + "b" is (None: a piece with an escape JSON hasn't got, such as \\')."""
+    try:
+        return "".join(json.loads(p) for p in re.findall(LITERAL, chain))
+    except ValueError:
+        return None
+
+
+def joined(src: str) -> str:
+    """Scripts with each "a " + "b" written as the one text it is: the page translates the whole, so the checks
+    read the whole (h("p", {}, "Sign in there… " +\n "Keep that address…") was never checked, #504)."""
+    def one(m):
+        text = pieces_text(m.group(0))
+        return m.group(0) if text is None else json.dumps(text, ensure_ascii=False)
+    return PIECES.sub(one, src)
+
+
 def page_texts(pattern):
-    found = {json.loads(s) for m in pattern.finditer("".join(webui_sources().values())) for s in m.groups() if s}
+    found = {json.loads(s) for m in pattern.finditer(joined("".join(webui_sources().values()))) for s in m.groups() if s}
     return {s for s in found if re.search("[A-Za-z]{2}", s) and s.strip() not in KEEP}
 
 
@@ -182,6 +203,21 @@ def test_text_on_the_pages_is_translated_or_listed():
     known = set(json.loads(UNTRANSLATED.read_text(encoding="utf-8")))
     assert not sorted(missing - known), f"new text with no translation: {sorted(missing - known)[:10]}"
     assert not sorted(known - missing), f"translated (or gone): take off i18n_untranslated.json: {sorted(known - missing)[:10]}"
+
+
+def test_text_written_in_pieces_is_translated():
+    """A text written in pieces ("a " +\n "b": a warning kept in a constant, a question's paragraphs, a
+    paragraph given to h()) is shown whole, so it needs a translation of the whole: 16 had none, the router's
+    exposure warning and the EULA question among them (#504). A question's paragraphs are translated one by one."""
+    texts = set()
+    for src in webui_sources().values():
+        for m in PIECES.finditer(src):
+            text = pieces_text(m.group(0))
+            assert text is not None, f"can't read {m.group(0)[:80]}: write ' instead of \\'"
+            if re.search(r"[A-Za-z]{3,} [A-Za-z]{2,}", NAMES_ONLY.sub("", text)):
+                texts |= {p for p in text.split("\n\n") if p.strip()}
+    missing = untranslated(texts)
+    assert texts and not missing, f"{len(missing)} written in pieces, with no translation: {missing[:6]}"
 
 
 NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth|\b(?:TPS|ms|OP|MB)\b")  # (and units)
