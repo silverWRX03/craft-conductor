@@ -4,7 +4,7 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
-## 0.31.4 (not released yet)
+## 0.31.4 (2026-12-19)
 
 **Fixed**
 - A friend who still had an older Craft Conductor for friends open, then opened a newer one, got the older one's page back, and the newer one closed without a word. The older one now closes and the newer one opens its own page. If the older one is setting Minecraft up right then, its page still comes back so the setup isn't cut off; the next time the newer one is opened, it takes over (#517).
