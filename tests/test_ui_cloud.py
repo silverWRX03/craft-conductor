@@ -35,6 +35,9 @@ def test_cloud_backups_in_the_browser(hub_env, tmp_path):
     # Connecting: Google Drive, signed in from "another device" (the address pasted back).
     browse(client, "connect")
     assert c.connected() and c.label() == "Google Drive" and c.signin.token == ""
+    # The page the browser ends on is Craft Conductor's, in the page's language, with a button back to it (#530)
+    page = (c.dir / cloud.END_PAGE).read_text(encoding="utf-8")
+    assert 'lang="en"' in page and f'<a id="back" href="{client.base.rstrip("/")}/">' in page
 
     # A server copying there: four backups here, each copy in another state, and two only in the cloud.
     d = hub.get("alpha")

@@ -72,6 +72,7 @@ class FakeRclone:
         self.link = self.LINK
         self.asked: list[str] = []         # the pages of rclone's asked for
         self.waiting: Waiting | None = None
+        self.refusal: list[str] = []       # what rclone authorize prints when the service refused (no code)
 
     def get(self, url):
         self.asked.append(url)
@@ -140,6 +141,9 @@ class FakeRclone:
             given = [a for a in args[1:] if not a.startswith("--")]
 
             def answer():  # (as rclone 1.76 prints it: given settings, it answers with them encoded, #507)
+                if self.refusal:  # (the browser came back with the service's error instead of a code)
+                    proc.code = 1
+                    return self.refusal
                 out = json.dumps(self.token)
                 if len(given) == 2:
                     out = base64.b64encode(json.dumps({"token": out}).encode()).decode().rstrip("=")
@@ -317,7 +321,8 @@ def test_a_sign_in_from_another_device_keeps_the_token_and_asks_drive_for_its_ow
                        ("http://127.0.0.1:53682/admin?state=abcDEF123&code=x", "isn't the address"),
                        ("http://user:pw@127.0.0.1:53682/?state=abcDEF123&code=x", "isn't the address"),
                        ("http://127.0.0.1:53682/?state=other&code=x", "another sign-in"),
-                       ("http://127.0.0.1:53682/?state=abcDEF123&error=access_denied", "refused"),
+                       ("http://127.0.0.1:53682/?state=abcDEF123&error=access_denied", "Google Drive wasn't allowed access"),
+                       ("http://127.0.0.1:53682/?state=abcDEF123&error=server_error", r"refused \(server_error\)"),
                        ("http://127.0.0.1:53682/?state=abcDEF123", "no sign-in code"),
                        ("http://127.0.0.1:53682/", "no sign-in code.*whole address"),   # (all a phone's page shows, #506)
                        ("not an address at all", "isn't the address")):
@@ -429,6 +434,64 @@ def test_google_drive_through_craft_conductors_own_client(tmp_path, monkeypatch)
     assert cloud.builtin_google_client() is None and c.info()["google_app"] == "rclone"
 
 
+END_PAGE_ACTIONS = {"{{ if .OK }}", "{{ else }}", "{{ end }}", '{{ if eq .Name "Auth Error" }}', "{{ .Description }}"}
+
+
+def test_a_sign_in_ends_on_craft_conductors_own_page(tmp_path):
+    """The browser came back to rclone's own page: "Success! All done. Please go back to rclone." (#530). It comes back
+    to Craft Conductor's, in the control panel's language, which closes itself once the service has answered (the
+    control panel's tab says when it's connected), with a button back to the control panel on this computer."""
+    for service in ("drive", "dropbox"):
+        c, fake = make_cloud(tmp_path / service)
+        c.start_signin(service, lang="de", back="http://localhost:8765")   # (rclone started as it returns)
+        page = c.dir / cloud.END_PAGE
+        assert f"--template={page}" in next(call for call in fake.calls if call[0] == "authorize")
+        text = page.read_text(encoding="utf-8")
+        assert "rclone" not in text.lower() and 'lang="de"' in text and 'dir="ltr"' in text
+        for words in cloud.END_PAGE_WORDS:
+            assert __import__("html").escape(cloud.page_words("de")[words]) in text
+        assert '<a id="back" href="http://localhost:8765/">Zurück zu Craft Conductor</a>' in text
+        c.signin.cancel()
+    # rclone fills it in (Go's html/template): gone through, it closes itself; not, the service's reason (escaped by
+    # rclone), and Craft Conductor's own words for anything else (rclone's "Auth state doesn't match: Expecting …").
+    ok, failed = text.split("{{ else }}", 1)
+    assert "{{ if .OK }}window.close();{{ end }}" in text and "window.close();" not in text.replace(
+        "{{ if .OK }}window.close();{{ end }}", "").replace('addEventListener("click", () => window.close())', "")
+    assert "{{ .Description }}" in failed and "{{ .Description }}" not in ok
+    assert set(re.findall(r"\{\{.*?\}\}", text)) == END_PAGE_ACTIONS
+
+
+def test_the_end_page_is_in_every_language_and_its_words_cant_change_it(monkeypatch):
+    from craft_conductor import web
+    english = cloud.end_page("en")
+    assert 'lang="en"' in english and all(__import__("html").escape(w) in english for w in cloud.END_PAGE_WORDS[:-1])
+    assert 'id="back"' not in english   # (no address of this computer's given: no button)
+    for code in web.LANGUAGES:
+        page = cloud.end_page(code)
+        words = cloud.page_words(code)
+        assert all(words.get(w) for w in cloud.END_PAGE_WORDS), code
+        assert not any(__import__("html").escape(w) in page for w in cloud.END_PAGE_WORDS), code   # (no English left)
+        assert f'lang="{code}"' in page and ('dir="rtl"' in page) == (code == "ar")
+        assert set(re.findall(r"\{\{.*?\}\}", page)) == END_PAGE_ACTIONS, code
+    for lang in ("xx", "../../etc", "EN", "", "es/../de"):   # (an unknown language: English)
+        assert cloud.end_page(lang) == english
+    # A translation that looked like an action or markup stays text.
+    monkeypatch.setattr(cloud, "page_words", lambda lang: {"You can close this tab": '{{ template "x" }} <script>alert(1)</script>'})
+    page = cloud.end_page("es")
+    assert "{{ template" not in page and "<script>alert" not in page and "&#123;&#123; template" in page
+
+
+def test_the_end_pages_button_goes_back_only_to_this_computer():
+    assert cloud.back_address("http://localhost:29990") == "http://localhost:29990/"
+    assert cloud.back_address("http://127.0.0.1:8765/") == "http://127.0.0.1:8765/"
+    assert cloud.back_address("https://[::1]:8443") == "https://[::1]:8443/"
+    for other in ("https://pc.tailnet.ts.net", "http://192.168.1.20:29990", "http://localhost.example.test:80",
+                  "javascript:alert(1)", "http://user@localhost:1", "http://localhost:1/admin", "http://localhost:1/?x",
+                  "http://localhost:99999", "", "localhost:29990"):
+        assert cloud.back_address(other) == "", other
+    assert 'id="back"' not in cloud.end_page("en", "https://pc.tailnet.ts.net")   # (a phone's page doesn't load anyway)
+
+
 def test_google_limiting_sign_ins_is_said_plainly(tmp_path):
     """Google's "rate_limit_exceeded" (#473): said in plain words, from a pasted address or when the sign-in
     runs out of time (Google shows it on its own page and never comes back)."""
@@ -471,6 +534,31 @@ def test_onedrive_is_told_which_drive(tmp_path):
     wait_for(c.connected)
     conf = (c.dir / cloud.CONF).read_text()
     assert "drive_id = b!abc123" in conf and "drive_type = personal" in conf
+
+
+# rclone 1.76's output, word for word, when the browser came back without a code (Cancel on Google's page)
+RCLONE_REFUSED = ['NOTICE: Fatal error: config failed to refresh token: Error: Auth Error', 'Code: ""',
+                  "Description: No code returned by remote server: access_denied", "Help:"]
+
+
+def test_a_refused_sign_in_says_so(tmp_path):
+    """Cancel on Google's page, on this computer: rclone's error ends with an empty "Help:", which was all the sign-in
+    box said (#531). It says what happened, in the same words as a refusal pasted back from a phone."""
+    for error, said in (("access_denied", "Google Drive wasn't allowed access on its page: Connect again, and allow it there"),
+                        ("server_error", "the sign-in was refused (server_error)")):
+        c, fake = make_cloud(tmp_path / error)
+        fake.refusal = [line.replace("access_denied", error) for line in RCLONE_REFUSED]
+        c.start_signin("drive")
+        wait_for(lambda: c.info()["signin"]["link"])
+        fake.waiting.answered.set()   # (the browser on this computer came back to rclone)
+        wait_for(lambda: c.signin.state == "failed")
+        assert c.info()["signin"]["error"] == said and not c.connected()
+        c.start_signin("drive")
+        wait_for(lambda: c.info()["signin"]["link"])
+        with pytest.raises(CloudError) as refused:
+            c.finish_signin(f"http://127.0.0.1:53682/?state=abcDEF123&error={error}")
+        assert str(refused.value) == said
+        c.signin.cancel()
 
 
 def test_a_sign_in_that_doesnt_finish_isnt_kept(tmp_path):
@@ -683,6 +771,12 @@ def test_the_routes(hub_env, monkeypatch, tmp_path):
     # Signing in from this page on a phone: the link, then the address pasted back.
     status, body, _ = c.post("/api/hub/cloud/signin", {"service": "drive", "client_id": "nope", "client_secret": "test-client-secret"})
     assert status == 400 and "Google client ID" in body["error"]   # (your own client: checked, #473)
+    # The page the browser ends on: in the panel's language (only one it has), with a button back to it (#530)
+    assert c.post("/api/hub/cloud/signin", {"service": "drive", "lang": "es", "back": "http://127.0.0.1:8765"})[0] == 200
+    page = (hub._cloud.dir / cloud.END_PAGE).read_text(encoding="utf-8")
+    assert 'lang="es"' in page and "Puedes cerrar esta pestaña" in page and 'href="http://127.0.0.1:8765/"' in page
+    assert c.post("/api/hub/cloud/signin", {"service": "drive", "lang": "../i18n/es"})[0] == 200
+    assert 'lang="en"' in (hub._cloud.dir / cloud.END_PAGE).read_text(encoding="utf-8")
     assert c.post("/api/hub/cloud/signin", {"service": "drive"})[0] == 200
     wait_for(lambda: (c.get("/api/hub/cloud")[1]["signin"] or {}).get("link"))
     status, body, _ = c.post("/api/hub/cloud/signin/finish", {"url": "http://127.0.0.1:53682/?state=nope&code=x"})
