@@ -49,7 +49,7 @@ def built(tmp_path_factory):
 
 def test_the_pages_that_must_stay():
     for path in ("index.html", "website.js", "nav.js", "css/website.css", "sitemap.xml", "join/index.html", "join/join.js",
-                 "testing/index.html", "testing/app.js", "testing/testing.css", "googlef2c4a8b5e575e76a.html", "demo/index.html", "demo/host.js", "demo/sw.js",
+                 "testing/index.html", "testing/app.js", "testing/testing.css", "privacy/index.html", "googlef2c4a8b5e575e76a.html", "demo/index.html", "demo/host.js", "demo/sw.js",
                  "demo/manifest.webmanifest", "demo/app/sim/boot.js"):
         assert (SITE / path).is_file(), path
     assert not (SITE / "preview").exists(), "the old hand-made dashboard imitation is gone"
@@ -57,7 +57,7 @@ def test_the_pages_that_must_stay():
 
 def test_pages_load_only_their_own_scripts_and_styles():
     """No script or style written into the pages (their CSP allows none), nothing from other sites."""
-    for page in ("index.html", "testing/index.html", "demo/index.html"):
+    for page in ("index.html", "testing/index.html", "privacy/index.html", "demo/index.html"):
         text = (SITE / page).read_text(encoding="utf-8")
         assert 'http-equiv="Content-Security-Policy"' in text, page
         csp = re.search(r'Content-Security-Policy" content="([^"]+)"', text).group(1)
@@ -104,7 +104,7 @@ def test_the_homepage_links():
     page = tags(SITE / "index.html")
     links = [a["href"] for t, a in page if t == "a" and "href" in a]
     for href in links:
-        assert href.startswith(("#", "https://github.com/silverWRX03/craft-conductor", "testing/", "demo/")) or href == "https://youtu.be/7facGOmax5M", href
+        assert href.startswith(("#", "https://github.com/silverWRX03/craft-conductor", "testing/", "demo/", "privacy/")) or href == "https://youtu.be/7facGOmax5M", href
     assert "testing/" in links, "the real-world testing dashboard is linked"
     downloads = [h for h in links if "/releases/latest/download/" in h]
     names = [h.rsplit("/", 1)[1] for h in downloads]
@@ -157,13 +157,31 @@ def test_the_testing_page_has_the_homepages_sidebar():
     assert '<script src="../nav.js" defer></script>' in text and 'href="../css/website.css"' in text
 
 
+def test_the_privacy_page():
+    """Google's consent screen for Craft Conductor's own Google app links it (#473): what Drive access is for, where
+    the sign-in is kept, and Google's Limited Use words. The same sidebar as the homepage, one folder down; every
+    page's footer links it."""
+    home, privacy = sidebar("index.html"), sidebar("privacy/index.html")
+    assert [w for _, w in privacy] == [w for _, w in home]
+    for (h, _), (p, words) in zip(home, privacy):
+        assert p == (h if h.startswith("https://") else "../" + h), f"{words}: {p}"
+    text = (SITE / "privacy" / "index.html").read_text(encoding="utf-8")
+    for words in ("drive.file", "Craft Conductor backups", "on your computer only", "Disconnect",
+                  "will adhere to the <a href=\"https://developers.google.com/terms/api-services-user-data-policy\">"
+                  "Google API Services User Data Policy</a>, including the Limited Use requirements"):
+        assert words in text, words
+    assert '<script src="../nav.js" defer></script>' in text and text.count("<script") == 1
+    assert '<a href="privacy/">Privacy</a>' in (SITE / "index.html").read_text(encoding="utf-8")
+    assert '<a href="../privacy/">Privacy</a>' in (SITE / "testing" / "index.html").read_text(encoding="utf-8")
+
+
 def test_the_sitemap():
     """Every page search engines are told about exists, isn't marked noindex, and is on this site; the invite page
     and the demo are kept out of search."""
     import xml.etree.ElementTree as ET
     ns = {"s": "http://www.sitemaps.org/schemas/sitemap/0.9"}
     urls = [u.text for u in ET.parse(SITE / "sitemap.xml").getroot().findall("s:url/s:loc", ns)]
-    assert urls == [build_website.SITE_URL, build_website.SITE_URL + "testing/"]
+    assert urls == [build_website.SITE_URL, build_website.SITE_URL + "testing/", build_website.SITE_URL + "privacy/"]
     for url in urls:
         page = SITE / url.removeprefix(build_website.SITE_URL) / "index.html"
         assert page.is_file(), url

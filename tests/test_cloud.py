@@ -9,6 +9,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 import threading
 import zipfile
 from pathlib import Path
@@ -20,6 +21,12 @@ from craft_conductor import backup, cloud
 from craft_conductor.cloud import CloudError
 
 from test_web import wait_for
+
+
+@pytest.fixture(autouse=True)
+def no_built_in_google_client(monkeypatch):
+    """(as when run from the source: no Google client baked in, whatever this computer's build left behind)"""
+    monkeypatch.setitem(sys.modules, "craft_conductor._buildkeys", SimpleNamespace())
 
 
 # ------------------------------------------------------------------ a fake rclone
@@ -379,6 +386,47 @@ def test_google_drive_through_your_own_client_id(tmp_path):
     c2.start_signin("drive")
     wait_for(lambda: c2.info()["signin"]["link"])
     assert not any(k.startswith("RCLONE") for k in fake2.envs[-1])
+
+
+def test_google_drive_through_craft_conductors_own_client(tmp_path, monkeypatch):
+    """A release build has Craft Conductor's own Google client baked in (#473): Drive signs in through it, not
+    rclone's shared one that Google limits for everyone at once. It's kept with the sign-in (rclone renews it through
+    the same client), your own client wins over it, and other services never get it."""
+    ours = ("123456789012-craftconductor0.apps.googleusercontent.com", "test-not-a-secret")
+    monkeypatch.setitem(sys.modules, "craft_conductor._buildkeys",
+                        SimpleNamespace(GOOGLE_CLIENT_ID=ours[0], GOOGLE_CLIENT_SECRET=ours[1]))
+    assert cloud.builtin_google_client() == ours
+    c, fake = make_cloud(tmp_path)
+    assert c.info()["google_app"] == "craft-conductor"
+    c.start_signin("drive")
+    wait_for(lambda: c.info()["signin"]["link"])
+    env = fake.envs[-1]
+    assert env["RCLONE_DRIVE_CLIENT_ID"] == ours[0] and env["RCLONE_DRIVE_CLIENT_SECRET"] == ours[1]
+    assert ours[1] not in json.dumps(c.info())
+    # Google limiting this one is said as this one's
+    with pytest.raises(CloudError, match="Craft Conductor's Google app.*your own Google client ID"):
+        c.finish_signin("http://127.0.0.1:53682/?state=abcDEF123&error=rate_limit_exceeded")
+    c.finish_signin("http://127.0.0.1:53682/?state=abcDEF123&code=test-code")
+    wait_for(lambda: c.signin.state == "done" and c.connected())
+    conf = (c.dir / cloud.CONF).read_text()
+    assert f"client_id = {ours[0]}" in conf and f"client_secret = {ours[1]}" in conf
+    # your own client wins
+    mine = ("123456789012-abcdefgh1234.apps.googleusercontent.com", "test-client-secret")
+    c.start_signin("drive", *mine)
+    wait_for(lambda: c.info()["signin"]["link"])
+    assert fake.envs[-1]["RCLONE_DRIVE_CLIENT_ID"] == mine[0] and c.signin.limited == ""
+    c.signin.cancel(why="time")
+    assert "rate_limit_exceeded" not in c.info()["signin"]["error"]  # (yours: no one else's limit)
+    # other services: rclone's own environment
+    fake.link = "https://www.dropbox.com/oauth2/authorize?state=abcDEF123"
+    c.start_signin("dropbox")
+    wait_for(lambda: c.info()["signin"]["link"])
+    assert not any(k.startswith("RCLONE") for k in fake.envs[-1])
+    c.signin.cancel()
+    # a baked-in client that isn't one is never used
+    monkeypatch.setitem(sys.modules, "craft_conductor._buildkeys",
+                        SimpleNamespace(GOOGLE_CLIENT_ID="nope", GOOGLE_CLIENT_SECRET=ours[1]))
+    assert cloud.builtin_google_client() is None and c.info()["google_app"] == "rclone"
 
 
 def test_google_limiting_sign_ins_is_said_plainly(tmp_path):

@@ -10,8 +10,9 @@
 | `/demo/app/` | the real control panel of a release, with the simulation in front of it | built from the release's `src/craft_conductor/webui/` + `site/demo/app/sim/` |
 | `/join/` | the friends' invite page (kept out of search: `noindex`) | `site/join/` |
 | `/testing/` | the real-world testing dashboard, with the homepage's sidebar and look, and its data | `site/testing/` (+ `site/nav.js`, `site/css/website.css`) + `tools/real_world_tests.py publish` |
+| `/privacy/` | the privacy policy (Google's consent screen for Craft Conductor's Google app links it), with the homepage's sidebar | `site/privacy/` |
 | `/googlef2c4a8b5e575e76a.html` | Google's site verification (unchanged) | `site/` |
-| `/sitemap.xml` | the pages for search engines: the homepage and the testing dashboard | `site/sitemap.xml` |
+| `/sitemap.xml` | the pages for search engines: the homepage, the testing dashboard and the privacy policy | `site/sitemap.xml` |
 
 `tools/build_website.py` puts it all together (`_site/`); `tests/test_website.py` checks the result.
 
@@ -57,8 +58,8 @@ When creating the next release's manual test run, include the website redesign a
 with `--features 953,954`; automated browser checks and real-device/screen-reader results remain
 separate. Record manual results only after performing the cases.
 
-**Search engines:** `sitemap.xml` lists the pages worth finding (the homepage and the testing
-dashboard). The demo and the invite page are `noindex`: the invite page is only useful from an invite link. A site
+**Search engines:** `sitemap.xml` lists the pages worth finding (the homepage, the testing
+dashboard and the privacy policy). The demo and the invite page are `noindex`: the invite page is only useful from an invite link. A site
 under `/craft-conductor/` can't have the `robots.txt` that would point to it (that would be
 `silverwrx03.github.io/robots.txt`), so it's submitted in Google Search Console (Sitemaps), where the
 site is verified by `googlef2c4a8b5e575e76a.html`. A page added to the sitemap must exist and not be
