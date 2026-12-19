@@ -37,7 +37,7 @@ views.dashboard = () => {
     players.set(s.max_players ? 100 * s.players.length / s.max_players : 0, `${s.players.length} / ${s.max_players}`, "Connected players");
     disk.set(s.disk && s.disk.total_bytes ? 100 * s.disk.used_bytes / s.disk.total_bytes : null,
       s.disk ? `${gb(s.disk.used_bytes)} / ${gb(s.disk.total_bytes)}` : "—",
-      s.disk ? `used / total on this drive (${gb(s.disk.free_bytes)} free)` : "Disk usage unavailable");
+      s.disk ? tf("used / total on this drive ({free} free)", { free: gb(s.disk.free_bytes) }) : "Disk usage unavailable");
     const r = s.resources;
     if (!r) {
       const idle = s.state === "starting" ? "starting…" : "server stopped";
@@ -45,9 +45,9 @@ views.dashboard = () => {
       return;
     }
     cpu.set(r.cpu_percent, r.cpu_percent === null ? "…" : `${Math.round(r.cpu_percent)}%`,
-      `of ${r.cpus} CPU core${r.cpus === 1 ? "" : "s"}`);
+      tf(r.cpus === 1 ? "of {n} CPU core" : "of {n} CPU cores", { n: r.cpus }));
     mem.set(100 * r.memory_bytes / r.memory_max_bytes, `${gb(r.memory_bytes)} / ${gb(r.memory_max_bytes)}`,
-      "used / allowed" + (r.system_memory_bytes ? ` · this computer has ${gb(r.system_memory_bytes)}` : ""));
+      t("used / allowed") + (r.system_memory_bytes ? " · " + tf("this computer has {size}", { size: gb(r.system_memory_bytes) }) : ""));
   };
 
   // What went wrong (a crash or a failed start), in plain words with the fixes Craft Conductor can do.
@@ -87,7 +87,7 @@ views.dashboard = () => {
       kv("Uptime", s.uptime ? fmtDuration(s.uptime) : "—"),
       kv("Minecraft", s.minecraft || "not installed"),
       kv("Loader", `${s.loader} ${s.loader_version || ""}`),
-      kv("Java", s.java_major ? `Java ${s.java_major}${s.java_forced ? ` (forced ${s.java_forced})` : ""}` : "—"),
+      kv("Java", s.java_major ? `Java ${s.java_major}` + (s.java_forced ? " " + tf("(forced {version})", { version: s.java_forced }) : "") : "—"),
       kv("Mods", String(s.mods)),
       kv("Port", s.port),
     );
@@ -144,21 +144,21 @@ function laggingNotice(lag, installed, always = false) {
   if (!always && (!lag.due || hidden)) return null;
   const removable = lag.mods.filter((m) => m.config);
   const el = h("div", { class: "notice " + (lag.due ? "warn" : "") + " lagging" },
-    h("strong", {}, lag.due ? `Minecraft ${lag.version} came out ${lag.days} days ago, and ${lag.mods.length === 1 ? "a mod hasn't" : `${lag.mods.length} mods haven't`} caught up`
-      : `Minecraft ${lag.version} is out; waiting for ${lag.mods.length === 1 ? "a mod" : `${lag.mods.length} mods`} to support it`),
-    h("p", { class: "small" }, `The server stays on Minecraft ${installed} until every mod supports ${lag.version}, so nothing breaks. ` +
-      (lag.due ? "You can wait longer, or remove these mods and update now:" : `Craft Conductor reminds you ${lag.remind_days} days after the release if they still haven't. These are:`)),
+    h("strong", {}, lag.due ? tf(lag.mods.length === 1 ? "Minecraft {version} came out {days} days ago, and a mod hasn't caught up" : "Minecraft {version} came out {days} days ago, and {n} mods haven't caught up", { version: lag.version, days: lag.days, n: lag.mods.length })
+      : tf(lag.mods.length === 1 ? "Minecraft {version} is out; waiting for a mod to support it" : "Minecraft {version} is out; waiting for {n} mods to support it", { version: lag.version, n: lag.mods.length })),
+    h("p", { class: "small" }, tf("The server stays on Minecraft {installed} until every mod supports {version}, so nothing breaks. ", { installed, version: lag.version }) +
+      (lag.due ? t("You can wait longer, or remove these mods and update now:") : tf("Craft Conductor reminds you {days} days after the release if they still haven't. These are:", { days: lag.remind_days }))),
     h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", {}, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
       h("span", { class: "muted" }, ` — ${m.reason}`)))),
     h("div", { class: "row" },
       removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), onclick: async () => {
         const names = removable.map((m) => m.name).join(", ");
-        if (!(await ask(`Remove ${names} from this server and update to Minecraft ${lag.version}?\n\n` +
-          "Their blocks and items disappear from the world. A backup is made first, and the update rolls back if the new version fails to start. " +
-          "You can add the mods back later, once they support the new version.", { ok: "Remove and update", danger: true }))) return;
+        if (!(await ask(tf("Remove {names} from this server and update to Minecraft {version}?", { names, version: lag.version }) + "\n\n" +
+          t("Their blocks and items disappear from the world. A backup is made first, and the update rolls back if the new version fails to start. You can add the mods back later, once they support the new version."),
+          { ok: "Remove and update", danger: true }))) return;
         act(() => api("/api/updates/remove-and-upgrade", { method: "POST", body: { version: lag.version, mods: removable.map((m) => m.config) } }),
-          `Removing ${removable.length} mod(s) and updating…`);
-      } }, `Remove ${removable.length === 1 ? "it" : "them"} and update to ${lag.version}`) : null,
+          tf("Removing {n} mod(s) and updating…", { n: removable.length }));
+      } }, tf(removable.length === 1 ? "Remove it and update to {version}" : "Remove them and update to {version}", { version: lag.version })) : null,
       lag.due && !always ? h("button", { class: "btn ghost", onclick: () => { try { localStorage.setItem(key, "1"); } catch (_) {} el.remove(); } }, "Keep waiting") : null));
   return el;
 }
@@ -173,38 +173,41 @@ function openReadiness(versions, installed) {
     h("span", { class: "dotc red" }), "no build yet",
     h("span", { class: "dotc unknown" }), "can't tell");
   const load = async () => {
-    fill(body, h("p", { class: "muted" }, `Checking each mod for Minecraft ${pick.value}…`));
+    fill(body, h("p", { class: "muted" }, tf("Checking each mod for Minecraft {version}…", { version: pick.value })));
     const r = await api(`/api/updates/readiness?version=${encodeURIComponent(pick.value)}`).catch((e) => { fill(body, h("div", { class: "notice bad" }, e.message)); return null; });
     if (!r || r.minecraft !== pick.value) return;
     const row = (state, name, detail, extra) => h("li", { class: "ready-row " + state }, h("span", { class: "dotc " + state, title: state }),
       h("div", { class: "grow" }, h("strong", {}, name), extra || null, h("div", { class: "muted small" }, detail)));
     const n = r.counts;
-    const verdict = r.loader.state === "red" ? `${r.loader.name} doesn't support Minecraft ${r.minecraft} yet, so nothing can move until it does.`
-      : n.red ? `${n.red} mod${n.red === 1 ? " has" : "s have"} no build for Minecraft ${r.minecraft} yet.`
+    const verdict = r.loader.state === "red" ? tf("{loader} doesn't support Minecraft {minecraft} yet, so nothing can move until it does.", { loader: r.loader.name, minecraft: r.minecraft })
+      : n.red ? tf(n.red === 1 ? "{n} mod has no build for Minecraft {minecraft} yet." : "{n} mods have no build for Minecraft {minecraft} yet.", { n: n.red, minecraft: r.minecraft })
         : n.unknown || r.loader.state === "unknown" ? "Compatibility could not be confirmed for every file. Check local files on Mods and retry any failed lookups before upgrading."
-        : n.yellow ? `Every mod has a build, but ${n.yellow} only ${n.yellow === 1 ? "has" : "have"} alpha/beta builds. Craft Conductor waits for releases unless you allow early builds.`
-          : `Every installed mod has a release build for Minecraft ${r.minecraft}. Check this version to prepare an update and verify required dependencies.`;
+        : n.yellow ? tf(n.yellow === 1 ? "Every mod has a build, but {n} only has alpha/beta builds. Craft Conductor waits for releases unless you allow early builds."
+          : "Every mod has a build, but {n} only have alpha/beta builds. Craft Conductor waits for releases unless you allow early builds.", { n: n.yellow })
+          : tf("Every installed mod has a release build for Minecraft {minecraft}. Check this version to prepare an update and verify required dependencies.", { minecraft: r.minecraft });
     fill(body,
       h("div", { class: "notice " + (r.loader.state === "red" || n.red ? "bad" : n.yellow || n.unknown || r.loader.state === "unknown" ? "warn" : "ok") }, verdict),
       r.strategy === "mods-only" ? h("p", { class: "muted small" }, "This server is set to stay on its current Minecraft version. Check now only checks mod updates for that version. You can check this version explicitly below, or change Minecraft version in Settings.") : null,
       h("button", { class: "btn", onclick: async () => {
         const result = await act(() => api("/api/updates/check", { method: "POST", body: { target: r.minecraft } }), "Checking selected version…");
         if (result) closeBrowser();
-      } }, `Check Minecraft ${r.minecraft}`),
+      } }, tf("Check Minecraft {minecraft}", { minecraft: r.minecraft })),
       h("ul", { class: "list mt-s" },
-        row(r.loader.state, `${r.loader.name[0].toUpperCase()}${r.loader.name.slice(1)} (server type)`,
-          r.loader.state === "green" ? `ready (${r.loader.version})` : r.loader.state === "red" ? `no ${r.loader.name} build for Minecraft ${r.minecraft} yet` : "couldn't check it right now"),
+        row(r.loader.state, tf("{loader} (server type)", { loader: r.loader.name[0].toUpperCase() + r.loader.name.slice(1) }),
+          r.loader.state === "green" ? tf("ready ({version})", { version: r.loader.version }) : r.loader.state === "red"
+            ? tf("no {loader} build for Minecraft {minecraft} yet", { loader: r.loader.name, minecraft: r.minecraft }) : "couldn't check it right now"),
         r.mods.map((m) => row(m.state, m.name,
-          { green: "has a release build", yellow: `only ${m.channel} builds so far`, red: `no build for Minecraft ${r.minecraft} yet`, unknown: "can't tell (your own file, or the lookup failed)" }[m.state] +
-            (m.installed === false ? " · added, installed with the next update" : ` · installed ${m.version}`),
-          [m.needed_by ? h("span", { class: "tag" }, `needed by ${m.needed_by}`) : null, m.required ? null : h("span", { class: "tag" }, "optional")]))),
+          { green: t("has a release build"), yellow: tf("only {channel} builds so far", { channel: m.channel }), red: tf("no build for Minecraft {minecraft} yet", { minecraft: r.minecraft }),
+            unknown: t("can't tell (your own file, or the lookup failed)") }[m.state] +
+            " · " + (m.installed === false ? t("added, installed with the next update") : tf("installed {version}", { version: m.version })),
+          [m.needed_by ? h("span", { class: "tag" }, tf("needed by {names}", { names: m.needed_by })) : null, m.required ? null : h("span", { class: "tag" }, "optional")]))),
       r.mods.length ? null : h("p", { class: "empty" }, "No mods installed."));
   };
   pick.addEventListener("change", load);
   openSidePane(h("div", { class: "readiness" },
     h("div", { class: "row" }, h("h2", { class: "grow" }, "Why it's waiting"), pick,
       h("button", { class: "btn ghost small", onclick: () => closeBrowser() }, "Close")),
-    h("p", { class: "muted small" }, `This server is on Minecraft ${installed || "(not installed yet)"}. Each installed mod, checked for the version above:`),
+    h("p", { class: "muted small" }, installed ? tf("This server is on Minecraft {installed}. Each installed mod, checked for the version above:", { installed }) : t("This server isn't installed yet. Each installed mod, checked for the version above:")),
     legend, body), "Update readiness");
   load();
 }
@@ -221,25 +224,25 @@ function rehearsalCard(c, applyNow, applyBtn) {
     const cur = r.fingerprint === c.fingerprint;
     const cm = r.complaints || { mods: [], other: { warnings: 0, errors: 0, examples: [] }, lag: { count: 0, worst_ms: 0 } };
     const tps = r.tps_avg === null || r.tps_avg === undefined ? "not measured"
-      : `${r.tps_avg} TPS` + (r.tps_min !== null && r.tps_min < r.tps_avg ? ` (lowest ${r.tps_min})` : "");
+      : `${r.tps_avg} TPS` + (r.tps_min !== null && r.tps_min < r.tps_avg ? " " + tf("(lowest {tps})", { tps: r.tps_min }) : "");
     const cls = { good: "ok", warn: "warn", bad: "bad" }[r.verdict] || "bad";
     return h("div", {},
       h("div", { class: "notice " + cls }, h("strong", {}, { good: "✓ ", warn: "⚠ ", bad: "✗ " }[r.verdict] || ""), t(r.summary || r.error || "")),
-      h("p", { class: "muted small" }, `Minecraft ${r.from || "?"} → ${r.to || "?"}, tried ${ago(r.finished)}` +
-        (cur ? "." : ". That was for an earlier version of this update: test again to try this one.")),
+      h("p", { class: "muted small" }, tf("Minecraft {from} → {to}, tried {when}", { from: r.from || "?", to: r.to || "?", when: ago(r.finished) }) +
+        (cur ? "." : ". " + t("That was for an earlier version of this update: test again to try this one."))),
       r.started ? h("div", { class: "rehearsal-stats" },
         stat("Started in", `${r.start_seconds} s`),
         stat("Kept up", tps, r.tps_avg !== null && r.tps_avg < 18 ? "bad-text" : ""),
-        stat("Fell behind", cm.lag.count ? `${cm.lag.count} time(s), worst ${Math.round(cm.lag.worst_ms / 50)} ticks` : "never", cm.lag.count >= 3 ? "bad-text" : ""),
-        stat("Ran for", `${r.minutes} min`)) : null,
+        stat("Fell behind", cm.lag.count ? tf("{n} time(s), worst {ticks} ticks", { n: cm.lag.count, ticks: Math.round(cm.lag.worst_ms / 50) }) : "never", cm.lag.count >= 3 ? "bad-text" : ""),
+        stat("Ran for", tf("{n} min", { n: r.minutes }))) : null,
       cm.mods.length ? h("div", { class: "mt-s" }, h("strong", {}, "Mods that complained in the log"),
         h("ul", { class: "list" }, cm.mods.map((m) => h("li", {}, h("details", { class: "grow" },
           h("summary", {}, h("strong", {}, m.name), " ",
-            m.errors ? h("span", { class: "tag bad" }, `${m.errors} error(s)`) : null, " ",
-            m.warnings ? h("span", { class: "tag" }, `${m.warnings} warning(s)`) : null),
+            m.errors ? h("span", { class: "tag bad" }, tf("{errors} error(s)", { errors: m.errors })) : null, " ",
+            m.warnings ? h("span", { class: "tag" }, tf("{warnings} warning(s)", { warnings: m.warnings })) : null),
           h("pre", { class: "rehearsal-lines" }, m.examples.join("\n"))))))) : null,
       cm.other.warnings + cm.other.errors ? h("details", { class: "mt-s" },
-        h("summary", { class: "muted small" }, `${cm.other.warnings + cm.other.errors} other warning(s) not about a particular mod`),
+        h("summary", { class: "muted small" }, tf("{n} other warning(s) not about a particular mod", { n: cm.other.warnings + cm.other.errors })),
         h("pre", { class: "rehearsal-lines" }, cm.other.examples.join("\n"))) : null,
       r.diagnosis && r.diagnosis.suspects && r.diagnosis.suspects.length ? h("p", { class: "small" }, t("Suspects:") + " " + r.diagnosis.suspects.map((x) => x.name).join(", ")) : null,
       r.last_lines ? h("details", { class: "mt-s" }, h("summary", { class: "muted small" }, "The copy's last lines"),
@@ -279,8 +282,8 @@ function rehearsalCard(c, applyNow, applyBtn) {
   };
   async function start() {
     const n = Number(minutes.value);
-    if (!(await ask(`Test the update to Minecraft ${c.target} on a copy? Copying the server takes a moment (longer for a big world), ` +
-      `then the copy runs for ${n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.`, { id: "rehearse-update", ok: "Test it" }))) return;
+    if (!(await ask(tf("Test the update to Minecraft {target} on a copy? Copying the server takes a moment (longer for a big world), then the copy runs for {n} minute(s). The computer works harder meanwhile, and it needs free disk space for the copy.",
+      { target: c.target, n }), { id: "rehearse-update", ok: "Test it" }))) return;
     const r = await api("/api/updates/rehearsal", { method: "POST", body: { target: c.target, minutes: n } }).catch((e) => { toast(e.message, true); return null; });
     if (r) poll();
   }
@@ -295,24 +298,24 @@ function modpackCard() {
   api("/api/modpack").then((r) => {
     if (!r.pack) return;
     const out = h("div", { class: "mt-s", "aria-live": "polite" });
-    const names = (list) => list.length > 6 ? `${listNames(list.slice(0, 6))} and ${list.length - 6} more` : listNames(list);
+    const names = (list) => listNames(list.length > 6 ? [...list.slice(0, 6), tf("{n} more", { n: list.length - 6 })] : list);
     const changes = (v, x, where) => {
       const lines = [
-        x.minecraft ? `Minecraft moves to ${x.minecraft} (the world is upgraded; a backup is made first).` : null,
-        x.loader_version ? `${LOADER_LABELS[x.loader] || x.loader} moves to ${x.loader_version}, the pack's build.` : null,
-        x.added.length ? `Adds ${names(x.added)}.` : null,
-        x.removed.length ? `Takes off ${names(x.removed)}.` : null,
-        x.updated ? `${x.updated} mod(s) move to the pack's new files.` : null,
-        x.kept_removed.length ? `${names(x.kept_removed)} stay${x.kept_removed.length === 1 ? "s" : ""} left out, as you chose.` : null,
-        x.kept_held.length ? `${names(x.kept_held)} stay${x.kept_held.length === 1 ? "s" : ""} at the version you picked.` : null,
-        x.friends_added.length || x.friends_removed.length || x.friends_updated
-          ? `Friends' download: ${[x.friends_added.length ? `adds ${names(x.friends_added)}` : null, x.friends_removed.length ? `takes off ${names(x.friends_removed)}` : null,
-            x.friends_updated ? `${x.friends_updated} mod(s) move to the pack's new files` : null].filter(Boolean).join(", ")}.` : null,
-        "Its config files are updated too, except the ones you changed since (they're kept).",
+        x.minecraft ? tf("Minecraft moves to {version} (the world is upgraded; a backup is made first).", { version: x.minecraft }) : null,
+        x.loader_version ? tf("{loader} moves to {version}, the pack's build.", { loader: LOADER_LABELS[x.loader] || x.loader, version: x.loader_version }) : null,
+        x.added.length ? tf("Adds {names}.", { names: names(x.added) }) : null,
+        x.removed.length ? tf("Takes off {names}.", { names: names(x.removed) }) : null,
+        x.updated ? tf("{n} mod(s) move to the pack's new files.", { n: x.updated }) : null,
+        x.kept_removed.length ? tf(x.kept_removed.length === 1 ? "{names} stays left out, as you chose." : "{names} stay left out, as you chose.", { names: names(x.kept_removed) }) : null,
+        x.kept_held.length ? tf(x.kept_held.length === 1 ? "{names} stays at the version you picked." : "{names} stay at the version you picked.", { names: names(x.kept_held) }) : null,
+        x.friends_added.length ? tf("Friends' download: adds {names}.", { names: names(x.friends_added) }) : null,
+        x.friends_removed.length ? tf("Friends' download: takes off {names}.", { names: names(x.friends_removed) }) : null,
+        x.friends_updated ? tf("Friends' download: {n} mod(s) move to the pack's new files.", { n: x.friends_updated }) : null,
+        t("Its config files are updated too, except the ones you changed since (they're kept)."),
       ].filter(Boolean);
-      fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, `Updating to ${x.name}:`), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
+      fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, tf("Updating to {name}:", { name: x.name })), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
         can("updates.apply") ? h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: async () => {
-          if (!(await ask(`Update the pack to ${x.name}?\n\nA backup is made first; if the server doesn't start on the new version, everything is put back as it was.`, { ok: "Update the pack" }))) return;
+          if (!(await ask(tf("Update the pack to {name}?", { name: x.name }) + "\n\n" + t("A backup is made first; if the server doesn't start on the new version, everything is put back as it was."), { ok: "Update the pack" }))) return;
           act(() => api("/api/modpack/update", { method: "POST", body: { version: v.id } }), "Updating the pack…");
         } }, "Update the pack")) : null);
     };
@@ -321,9 +324,9 @@ function modpackCard() {
       const v = await api("/api/modpack/check", { method: "POST", body: {} }).catch((e) => { fill(out, h("div", { class: "notice warn small" }, e.message)); return null; });
       if (!v) return;
       // (versions only for an older Minecraft aren't offered: the world can be damaged going back, #329)
-      const older = v.older ? h("p", { class: "muted small mt-s" }, `${v.older} newer version${v.older === 1 ? "" : "s"} of the pack for an older Minecraft than this server's ` +
-        `${v.world} ${v.older === 1 ? "isn't" : "aren't"} offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it.`) : null;
-      if (!v.newer.length) { fill(out, h("p", { class: "ok-text small" }, `✓ ${v.current ? v.current.name : r.pack.name} is the newest version of the pack for this server's Minecraft.`), older); return; }
+      const older = v.older ? h("p", { class: "muted small mt-s" }, tf(v.older === 1 ? "{n} newer version of the pack for an older Minecraft than this server's {world} isn't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it."
+          : "{n} newer versions of the pack for an older Minecraft than this server's {world} aren't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it.", { n: v.older, world: v.world })) : null;
+      if (!v.newer.length) { fill(out, h("p", { class: "ok-text small" }, tf("✓ {name} is the newest version of the pack for this server's Minecraft.", { name: v.current ? v.current.name : r.pack.name })), older); return; }
       const pick = h("select", { "aria-label": "Version of the pack" }, v.newer.map((x) => h("option", { value: x.id },
         `${x.name}${x.minecraft.length ? ` (Minecraft ${x.minecraft[x.minecraft.length - 1]})` : ""}${x.channel !== "release" ? ` · ${x.channel}` : ""}`)));
       const see = async () => {
@@ -335,9 +338,10 @@ function modpackCard() {
       const more = h("div");
       fill(out, h("div", { class: "row wrap" }, pick, h("button", { class: "btn", onclick: see }, "See what changes")), older, more);
     };
-    const loader = r.pack.loader_version ? ` and ${LOADER_LABELS[r.pack.loader] || r.pack.loader} at ${r.pack.loader_version}` : "";
-    fill(box, card("Modpack", h("p", { class: "muted small" }, `This server was made from ${r.pack.name || "a modpack"}. Its mods are held at the pack's files${loader}, ` +
-      "so players on the pack can join; a new version of the pack is what moves them on."),
+    const pack = { pack: r.pack.name || t("a modpack"), loader: LOADER_LABELS[r.pack.loader] || r.pack.loader, version: r.pack.loader_version };
+    fill(box, card("Modpack", h("p", { class: "muted small" }, r.pack.loader_version
+      ? tf("This server was made from {pack}. Its mods are held at the pack's files and {loader} at {version}, so players on the pack can join; a new version of the pack is what moves them on.", pack)
+      : tf("This server was made from {pack}. Its mods are held at the pack's files, so players on the pack can join; a new version of the pack is what moves them on.", pack)),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: look }, "Look for a new version of the pack")), out));
   }).catch(() => {});
   return box;
@@ -359,7 +363,7 @@ views.updates = () => {
       fill(betaCard, card(["Test a beta version", infoTip("Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. Delete the copy when you're done.")],
         h("p", { class: "muted small" }, "Try snapshots on a separate copy of this server."),
         h("div", { class: "row" }, pick, h("button", { class: "btn", onclick: async () => {
-          if (!(await ask(`Make a copy of this server on Minecraft ${pick.value}? It appears in your server list as a separate server.`, { ok: "Make a copy" }))) return;
+          if (!(await ask(tf("Make a copy of this server on Minecraft {value}? It appears in your server list as a separate server.", { value: pick.value }), { ok: "Make a copy" }))) return;
           act(() => api("/api/beta/test", { method: "POST", body: { version: pick.value } }), "Copying the server…");
         } }, "Make a test copy"))));
     }).catch(() => {});
@@ -370,7 +374,7 @@ views.updates = () => {
     }
     const applyNow = async () => {
       const running = s.state === "running";
-      if (await ask(`Update to Minecraft ${c.target}?` + (running ? "\n\nPlayers get an in-game countdown, then the server restarts. A backup is made first and it rolls back automatically if the new version fails to start." : ""), { id: "update-minecraft", ok: "Update" }))
+      if (await ask(tf("Update to Minecraft {target}?", { target: c.target }) + (running ? "\n\n" + t("Players get an in-game countdown, then the server restarts. A backup is made first and it rolls back automatically if the new version fails to start.") : ""), { id: "update-minecraft", ok: "Update" }))
         act(() => api("/api/updates/apply", { method: "POST", body: { target: c.target } }), "Update started");
     };
     const applyBtn = h("button", {
@@ -383,19 +387,19 @@ views.updates = () => {
     const newer = [...new Set([c.latest, ...c.blocked.map((b) => b.minecraft)].filter((v) => v && v !== c.installed))];
     const summary = c.up_to_date
       ? h("div", { class: c.latest === c.installed ? "notice ok" : "notice warn" },
-          c.latest === c.installed ? `Up to date on the latest release, Minecraft ${c.installed}.`
+          c.latest === c.installed ? tf("Up to date on the latest release, Minecraft {installed}.", { installed: c.installed })
             : [s.strategy === "mods-only"
-              ? `Up to date on Minecraft ${c.installed} (pinned to this version; checking mod updates only). `
+              ? tf("Up to date on Minecraft {installed} (pinned to this version; checking mod updates only). ", { installed: c.installed })
               : s.mods === 0
                 // (no mods hold it back: it only means the last check, made before this release or without it, didn't find it)
-                ? `Up to date on Minecraft ${c.installed} (${ago(c.checked_at)}). Minecraft ${c.latest} is out. `
-                : `Up to date on Minecraft ${c.installed} (newest version your mods support; ${c.latest} waiting). `,
+                ? tf("Up to date on Minecraft {installed} ({when}). Minecraft {latest} is out. ", { installed: c.installed, when: ago(c.checked_at), latest: c.latest })
+                : tf("Up to date on Minecraft {installed} (newest version your mods support; {latest} waiting). ", { installed: c.installed, latest: c.latest }),
               s.mods === 0 ? h("button", { class: "btn small primary", onclick: () => act(() => api("/api/updates/check", { method: "POST", body: {} }), "Checking…") }, "Check now") : null,
               h("button", { class: "btn small", onclick: () => openReadiness(newer, c.installed) }, "Show why")])
       : c.target
-        ? h("div", { class: "notice warn" }, h("strong", {}, c.installed === c.target ? `Ready: mod updates for Minecraft ${c.target}`
-            : `Ready: Minecraft ${c.installed || "(new install)"} → ${c.target}`),
-            c.loader_version ? h("span", { class: "muted" }, `  (loader ${c.loader_version})`) : null)
+        ? h("div", { class: "notice warn" }, h("strong", {}, c.installed === c.target ? tf("Ready: mod updates for Minecraft {target}", { target: c.target })
+            : c.installed ? tf("Ready: Minecraft {installed} → {target}", { installed: c.installed, target: c.target }) : tf("Ready: Minecraft (new install) → {target}", { target: c.target })),
+            c.loader_version ? h("span", { class: "muted" }, tf("  (loader {loader_version})", { loader_version: c.loader_version })) : null)
         : h("div", { class: "notice bad" }, "No installable combination of Minecraft, loader and required mods was found.");
 
     const openManual = () => openManualDownloads({ items: c.manual,
@@ -403,8 +407,8 @@ views.updates = () => {
     const manualKey = c.manual.map((m) => m.filename).join("|");
     if (c.manual.length && manualKey !== manualShown) { manualShown = manualKey; openManual(); }  // (slides open once per set)
     const manual = c.manual.length ? card("Manual downloads needed",
-      h("p", { class: "muted" }, `${c.manual.length} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ` +
-        "Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder).",
+      h("p", { class: "muted" }, tf("{n} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ", { n: c.manual.length }) +
+        t("Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder)."),
         isOwner() ? " " + t("While the panel is open, Craft Conductor also finds them in your Downloads folder.") : ""),
       h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", {}, m.name), " ", h("code", {}, m.filename)))),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: openManual }, "Download them by hand"),
@@ -431,7 +435,7 @@ views.updates = () => {
     fill(body, 
       summary,
       laggingNotice(c.lagging, c.installed, true),
-      h("div", { class: "row mb mt-s" }, applyBtn, checkBtn, h("span", { class: "muted small" }, `Last checked ${ago(c.checked_at)}`)),
+      h("div", { class: "row mb mt-s" }, applyBtn, checkBtn, h("span", { class: "muted small" }, tf("Last checked {when}", { when: ago(c.checked_at) }))),
       manual, rehearseCard, changes, blocked, dropped, packCard, h("div", { class: "mt" }, betaCard));
   };
   fill($("#main"), h("h1", { class: "view-title" }, "Updates"), body);

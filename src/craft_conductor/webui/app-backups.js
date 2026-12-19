@@ -69,9 +69,10 @@ views.backups = () => {
       const c = await api(`/api/backups/changes?name=${encodeURIComponent(b.name)}`).catch(() => null);
       const undo = c && c.undo;
       const msg = !c || !c.snapshot
-        ? `Replace the server's files with ${b.name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)`
-        : undo.length ? `Roll the whole server back to ${fmtTime(b.time)}? This undoes:\n\n${undo.slice(0, 12).map((x) => "• " + x).join("\n")}${undo.length > 12 ? `\n• …and ${undo.length - 12} more` : ""}\n\nWorld changes since then are lost too.`
-          : `Roll the whole server back to ${fmtTime(b.time)}? Nothing but the world has changed since then; world changes since then are lost.`;
+        ? tf("Replace the server's files with {name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)", { name: b.name })
+        : undo.length ? tf("Roll the whole server back to {time}? This undoes:", { time: fmtTime(b.time) }) + "\n\n" + undo.slice(0, 12).map((x) => "• " + x).join("\n")
+          + (undo.length > 12 ? "\n• " + tf("…and {n} more", { n: undo.length - 12 }) : "") + "\n\n" + t("World changes since then are lost too.")
+          : tf("Roll the whole server back to {time}? Nothing but the world has changed since then; world changes since then are lost.", { time: fmtTime(b.time) });
       if (!can("backups.restore")) { toast("Restoring backups is the owner's (or someone they gave it to).", true); return; }
       if (await ask(msg, { ok: c && c.snapshot ? "Roll back" : "Restore", danger: true }))
         act(() => api("/api/backups/restore", { method: "POST", body: { name: b.name } }), "Rolling back…");
@@ -126,7 +127,7 @@ views.backups = () => {
             h("h2", { id: "backup-details-title", class: "grow" }, "What was backed up?"),
             h("button", { type: "button", class: "btn ghost small", onclick: close }, "Close")),
           h("p", { class: "muted small" }, h("code", {}, b.name), ` · ${fmtTime(b.time)} · ${fmtBytes(b.size)}`,
-            b.snapshot ? ` · Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)` : ""),
+            b.snapshot ? tf(" · Minecraft {version} · {n} mod(s)", { version: b.minecraft || "—", n: b.mods }) : ""),
           h("h4", { class: "mt" }, "Included"),
           includedList,
           changesBlock,
@@ -137,8 +138,8 @@ views.backups = () => {
     };
     const rowMeta = (b) => {
       const parts = [];
-      if (b.snapshot) parts.push(`Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)`);
-      if (b.changes && b.changes.length) parts.push(`${b.changes.length} change${b.changes.length === 1 ? "" : "s"}`);
+      if (b.snapshot) parts.push(`Minecraft ${b.minecraft || "—"} · ${tf("{n} mod(s)", { n: b.mods })}`);
+      if (b.changes && b.changes.length) parts.push(tf(b.changes.length === 1 ? "{n} change" : "{n} changes", { n: b.changes.length }));
       return h("div", { class: "small muted" },
         parts.length ? parts.join(" · ") + " · " : "",
         h("button", { type: "button", class: "link-btn small", "data-fkey": "details:" + b.name, onclick: () => openBackupDetails(b) }, "What was backed up?"));
@@ -249,11 +250,11 @@ views.backups = () => {
 
 views.java = () => {
   const body = h("div");
-  const names = (list) => list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list.join("");
+  const names = (list) => listNames(list);
   const use = (b, okMessage = "Saved. Applies at the next start.") => act(() => api("/api/java/use", { method: "POST", body: b }), okMessage).then(load);
   // A newer Java than Minecraft asks for: used only when you say so (some loaders and older mods break on one).
   const useNewer = async (major, path) => {
-    if (await ask(`Use Java ${major} for this server?\n\nMinecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose "auto" again.`, { ok: `Use Java ${major}` }))
+    if (await ask(tf("Use Java {major} for this server?", { major }) + "\n\n" + t("Minecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose \"auto\" again."), { ok: tf("Use Java {major}", { major }) }))
       use(path ? { version: String(major), path } : { version: String(major) });
   };
   async function load() {
@@ -266,23 +267,23 @@ views.java = () => {
     const major = h("input", { type: "number", min: 8, max: 99, value: r.required || 21, class: "narrow", "aria-label": "Java version to install" });
     const others = c && c.also && c.also.length ? h("span", { class: "muted" }, " · also used by ", names(c.also)) : null;
     const using = !c ? "—"
-      : c.source === "shared" ? h("span", {}, h("strong", {}, `Shared Java ${c.major}`), " ", h("span", { class: "tag" }, c.release), others || h("span", { class: "muted" }, " · only this server uses it"))
+      : c.source === "shared" ? h("span", {}, h("strong", {}, tf("Shared Java {major}", { major: c.major })), " ", h("span", { class: "tag" }, c.release), others || h("span", { class: "muted" }, " · only this server uses it"))
       : c.source === "configured" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), others)
       : c.source === "found" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), h("span", { class: "muted" }, " · found on this computer; used from the next start"))
       : c.source === "default" ? h("span", {}, h("strong", {}, "This computer's Java"), " ", h("code", {}, c.binary), others)
-      : c.source === "download" ? h("span", {}, h("strong", {}, "Nothing yet:"), ` Java ${c.wanted} will be downloaded (Eclipse Temurin) into the shared Java folder at the next start.`)
+      : c.source === "download" ? h("span", {}, h("strong", {}, "Nothing yet:"), tf(" Java {wanted} will be downloaded (Eclipse Temurin) into the shared Java folder at the next start.", { wanted: c.wanted }))
       : h("span", { class: "bad" }, c.note);
     const newer = c && c.newer && c.newer.length ? h("div", { class: "notice small mt-s" },
       c.newer.map((n) => h("div", { class: "row" },
-        h("span", { class: "grow" }, `Java ${n.major} is already on this computer`, n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
-          `. Minecraft asks for Java ${c.wanted}: a newer Java works for most servers, but some server types and older mods break on one.`),
-        h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, `Use Java ${n.major}`)))) : null;
+        h("span", { class: "grow" }, tf("Java {major} is already on this computer", { major: n.major }), n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
+          tf(". Minecraft asks for Java {wanted}: a newer Java works for most servers, but some server types and older mods break on one.", { wanted: c.wanted })),
+        h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, tf("Use Java {major}", { major: n.major }))))) : null;
     const runtime = card("This server's Java", h("dl", { class: "kv" },
-      h("dt", {}, "Needs"), h("dd", {}, r.required ? `Java ${r.required}` : "—", r.forced ? h("span", { class: "muted" }, ` (set to Java ${r.forced})`) : null),
+      h("dt", {}, "Needs"), h("dd", {}, r.required ? `Java ${r.required}` : "—", r.forced ? h("span", { class: "muted" }, tf(" (set to Java {forced})", { forced: r.forced })) : null),
       h("dt", {}, "Uses"), h("dd", {}, using),
       c && c.note && !["missing", "shared", "download"].includes(c.source) ? [h("dt", {}, "Why"), h("dd", { class: "small muted" }, c.note)] : null,
       h("dt", {}, "Auto-install"), h("dd", {}, r.auto_install ? "on" : "off")),
-      c && c.source === "download" ? h("div", { class: "row mt-s" }, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: c.wanted } }), "Downloading…") }, `Download Java ${c.wanted} now`)) : null,
+      c && c.source === "download" ? h("div", { class: "row mt-s" }, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: c.wanted } }), "Downloading…") }, tf("Download Java {wanted} now", { wanted: c.wanted }))) : null,
       c && (c.source === "configured" || c.source === "found") ? h("div", { class: "row mt-s" }, h("button", { class: "btn small ghost", onclick: () => use({ version: "shared" }) }, "Use the shared Java instead")) : null,
       newer,
       h("label", { class: "mt-s" }, "Run the server on",
@@ -293,7 +294,7 @@ views.java = () => {
       h("td", {}, j.bytes ? fmtBytes(j.bytes) : "—"),
       h("td", {}, j.newest ? (s.used_by.length ? names(s.used_by) : h("span", { class: "muted" }, "no server")) : ""),
       h("td", {}, j.newest && !s.used_by.length ? h("button", { class: "btn small ghost", onclick: async () => {
-        if (await ask(`Remove the shared Java ${s.major}?`, { ok: "Remove", danger: true })) act(() => api("/api/java/remove", { method: "POST", body: { major: s.major } }), "Removed").then(load);
+        if (await ask(tf("Remove the shared Java {major}?", { major: s.major }), { ok: "Remove", danger: true })) act(() => api("/api/java/remove", { method: "POST", body: { major: s.major } }), "Removed").then(load);
       } }, "Remove") : null))));
     const savedBytes = r.shared.reduce((sum, s) => sum + (s.releases[0].bytes || 0) * Math.max(0, s.used_by.length - 1), 0);
     const shared = card(["Shared Java", infoTip("One copy of each Java version for every server on this computer. A running server keeps its Java until it restarts; an older release is removed once no server runs on it.")],
@@ -301,7 +302,7 @@ views.java = () => {
       r.shared.length ? h("table", {},
         h("thead", {}, h("tr", {}, h("th", {}, "Java"), h("th", {}, "Release"), h("th", {}, "Size"), h("th", {}, "Used by"), h("th", {}, ""))),
         h("tbody", {}, releases)) : h("p", { class: "muted" }, "Nothing downloaded yet."),
-      savedBytes ? h("p", { class: "small" }, `Shared instead of one copy per server: ${fmtBytes(savedBytes)} saved.`) : null,
+      savedBytes ? h("p", { class: "small" }, tf("Shared instead of one copy per server: {size} saved.", { size: fmtBytes(savedBytes) })) : null,
       h("div", { class: "row mt-s" },
         h("button", { class: "btn small", onclick: () => act(() => api("/api/java/update", { method: "POST" }), "Checking for new Java releases…") }, "Update shared Java"),
         major, h("button", { class: "btn small", onclick: () => act(() => api("/api/java/install", { method: "POST", body: { major: Number(major.value) } }), "Downloading…") }, "Install")));
@@ -313,11 +314,11 @@ views.java = () => {
           h("td", {}, f.major ? String(f.major) : "?"),
           h("td", {}, [f.arch, f.vendor].filter(Boolean).join(" · ") || "—"),
           h("td", {}, h("code", {}, f.path), f.problem ? h("div", { class: "small muted" }, f.problem) : null),
-          h("td", {}, usable(f) ? h("button", { class: "btn small ghost", onclick: () => f.major === r.required ? use({ version: "auto", path: f.path }) : useNewer(f.major, f.path) }, f.major === r.required ? "Use this one" : `Use Java ${f.major}`) : null))))) : h("p", { class: "muted" }, "None found."),
+          h("td", {}, usable(f) ? h("button", { class: "btn small ghost", onclick: () => f.major === r.required ? use({ version: "auto", path: f.path }) : useNewer(f.major, f.path) }, f.major === r.required ? "Use this one" : tf("Use Java {major}", { major: f.major })) : null))))) : h("p", { class: "muted" }, "None found."),
       h("div", { class: "row mt-s" }, h("button", { class: "btn small ghost", onclick: () => act(() => api("/api/java/scan", { method: "POST" })).then(load) }, "Look again")));
     const old = r.old_folder ? h("div", { class: "notice small" },
       h("strong", {}, "An old Java folder: "), "before version 0.23 this server kept its own copy of Java in ", h("code", {}, r.old_folder),
-      ` (${fmtBytes(r.old_bytes)}). It isn't used any more: delete that folder by hand to free the space. `, folderBtn("old-java", "Open it")) : null;
+      tf(" ({size}). It isn't used any more: delete that folder by hand to free the space. ", { size: fmtBytes(r.old_bytes) }), folderBtn("old-java", "Open it")) : null;
     fill(body, old, h("div", { class: "grid" }, runtime, shared), found);
   }
   fill($("#main"), h("h1", { class: "view-title" }, "Java"), body);

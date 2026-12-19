@@ -97,7 +97,7 @@ views.servers = () => {
     if (!keep) return;
     busy.add(s.id);
     await act(() => api(`/api/servers/${s.id}/server/${action}`, { method: "POST", body: keep }),
-      action === "start" ? `Starting ${s.name}…` : `Stopping ${s.name}…`);
+      action === "start" ? tf("Starting {name}…", { name: s.name }) : tf("Stopping {name}…", { name: s.name }));
     busy.delete(s.id);
   };
   const memLine = h("p", { class: "muted small" });
@@ -118,26 +118,26 @@ views.servers = () => {
           s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
           h("span", { class: "pill " + (s.setup_pending ? "pending" : s.state) }, label(s)),
           h("strong", { class: "grow server-name", translate: "no" }, s.name),
-          s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": `${s.name}: see who asks to be let in` }, joinDot(s.join_requests)) : null),
+          s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": tf("{name}: see who asks to be let in", { name: s.name }) }, joinDot(s.join_requests)) : null),
         s.problem && s.state !== "unavailable"  // (a mistake typed into its craft-conductor.toml: it still runs on its earlier settings, #283)
           ? h("div", { class: "notice warn small", role: "status" }, s.problem) : null,
-        h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · not installed yet`)),
+        h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · ${t("not installed yet")}`)),
         s.state === "unavailable" || s.setup_pending ? null
-          : h("div", { class: "muted small" }, `${s.players} / ${s.max_players} players` + (s.port ? ` · port ${s.port}` : ""), s.update ? " · update ready" : ""),
+          : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? " · " + tf("port {port}", { port: s.port }) : ""), s.update ? " · update ready" : ""),
         s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), `${s.job.name}…`) : null,
         s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
-          ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", `${s.name}'s folder`); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
+          ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
           : h("div", { class: "row mt-s wrap" },
           s.setup_pending ? (can("runtime.configure", s.id) ? h("a", { class: "btn primary", href: `#s/${s.id}/setup`, "data-fkey": `${s.id}:power` }, s.job ? "See progress" : "Finish setup")
             : s.job && can("mods.manage", s.id) ? h("a", { class: "btn primary", href: `#s/${s.id}/setup`, "data-fkey": `${s.id}:power` }, "See progress") : null)
             : !can("server.power", s.id) ? null
             : s.state === "stopped"
               // (each button names its server for a screen reader: "Start Alpha", not "Start" again and again, #217)
-              ? h("button", { class: "btn primary", disabled: !!s.job || busy.has(s.id), "data-act": "start", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": `Start ${s.name}` }, "Start")
-              : h("button", { class: "btn danger", disabled: busy.has(s.id), "data-act": "stop", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": `Stop ${s.name}` }, "Stop"),
-          s.setup_pending ? null : h("a", { class: "btn", href: `#s/${s.id}/dashboard`, "data-fkey": `${s.id}:open`, "aria-label": `Open ${s.name}` }, "Open"),
-          isOwner() ? ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", `${s.name}'s folder`); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id)) : null,
-          !hb.single && !s.job && can("server.delete", s.id) ? h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": `Delete ${s.name}` }, "Delete") : null))),
+              ? h("button", { class: "btn primary", disabled: !!s.job || busy.has(s.id), "data-act": "start", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": tf("Start {name}", { name: s.name }) }, "Start")
+              : h("button", { class: "btn danger", disabled: busy.has(s.id), "data-act": "stop", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": tf("Stop {name}", { name: s.name }) }, "Stop"),
+          s.setup_pending ? null : h("a", { class: "btn", href: `#s/${s.id}/dashboard`, "data-fkey": `${s.id}:open`, "aria-label": tf("Open {name}", { name: s.name }) }, "Open"),
+          isOwner() ? ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id)) : null,
+          !hb.single && !s.job && can("server.delete", s.id) ? h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": tf("Delete {name}", { name: s.name }) }, "Delete") : null))),
       hb.single || !isOwner() ? null : h("a", { class: "card server-card new", href: "#new", "data-fkey": "new" },
         h("strong", {}, "+ New server"), h("span", { class: "muted small" }, "Quick start, custom, or SSH")));
   };
@@ -162,7 +162,7 @@ views.servers = () => {
     if (!f) return;
     doImport(f.name, async () => {
       const staged = await upload(`/api/hub/stage?filename=${encodeURIComponent(f.name.replace(/[^A-Za-z0-9 ()\[\]+_.,'-]/g, "_"))}`, f,
-        (done) => { importNote.textContent = `Uploading ${f.name}: ${Math.round(done * 100)}%`; });
+        (done) => { importNote.textContent = tf("Uploading {name}: {pct}%", { name: f.name, pct: Math.round(done * 100) }); });
       return { id: staged.id };
     });
   });
@@ -187,7 +187,7 @@ views.servers = () => {
       }
       toast("Imported. Press Start when you're ready.");
       const missing = (r.left_out || []).map((k) => IMPORT_LEFT_OUT[k]).filter(Boolean);
-      if (missing.length) toast(`Exports leave secrets out. Enter them again: ${missing.join("; ")}.`, false, 15000);
+      if (missing.length) toast(tf("Exports leave secrets out. Enter them again: {x}.", { x: missing.join("; ") }), false, 15000);
       await refreshStatus();
       location.hash = `#s/${r.id}/dashboard`;
     } catch (e) {
@@ -247,7 +247,7 @@ function singleplayerCard() {
         h("ul", { class: "list" }, r.changes.map((c) => h("li", { class: c.startsWith("+") ? "change-add" : c.startsWith("−") ? "change-rm" : "" }, c))),
         r.skipped.length ? h("div", { class: "muted" }, t("Left out (no build for this Minecraft yet):") + " " + r.skipped.map((x) => x.name).join(", ")) : null,
         h("button", { class: "btn primary small mt-s", onclick: () => install() }, inst ? "Update it in my launcher" : "Put it in my launcher"))
-        : h("div", { class: "notice ok small" }, `Up to date: Minecraft ${r.minecraft} and every mod are the newest that work together.`));
+        : h("div", { class: "notice ok small" }, tf("Up to date: Minecraft {minecraft} and every mod are the newest that work together.", { minecraft: r.minecraft })));
     };
     const install = async () => {
       const r = await api("/api/hub/singleplayer/install", { method: "POST", body: { id: g.id } }).catch((e) => { toast(e.message, true); return null; });
@@ -256,13 +256,14 @@ function singleplayerCard() {
     return h("div", { class: "card server-card" },
       h("div", { class: "row" }, h("span", { class: "pill " + (inst ? "running" : "pending") }, inst ? "installed" : "not installed"),
         h("strong", { class: "grow server-name" }, g.name)),
-      h("div", { class: "muted" }, `${(SP_LOADERS.find(([v]) => v === g.loader) || [, g.loader])[1]} · Minecraft ${inst ? inst.minecraft : g.minecraft === "latest" ? t("newest the mods support") : g.minecraft} · ${g.mods.length} mod(s)`),
+      h("div", { class: "muted" }, [(SP_LOADERS.find(([v]) => v === g.loader) || [, g.loader])[1], `Minecraft ${inst ? inst.minecraft : g.minecraft === "latest" ? t("newest the mods support") : g.minecraft}`,
+        tf("{n} mod(s)", { n: g.mods.length })].join(" · ")),
       inst ? h("div", { class: "muted small" }, t("In:") + " " + (g.launchers || []).map((x) => LAUNCHER[x] || x).join(", ") + ` · ${ago(inst.at)}`) : null,
       h("div", { class: "row mt-s" },
         h("button", { class: "btn primary", onclick: check }, inst ? "Check for updates" : "Install…"),
         h("button", { class: "btn", onclick: () => openSpEditor(g, load) }, "Edit"),
         h("button", { class: "btn ghost", onclick: async () => {
-          if (!(await ask(`Forget "${g.name}"? Craft Conductor stops keeping it up to date. The game and its worlds stay in your launcher; delete them there if you want them gone.`, { ok: "Forget it", danger: true }))) return;
+          if (!(await ask(tf("Forget \"{name}\"? Craft Conductor stops keeping it up to date. The game and its worlds stay in your launcher; delete them there if you want them gone.", { name: g.name }), { ok: "Forget it", danger: true }))) return;
           await act(() => api("/api/hub/singleplayer/delete", { method: "POST", body: { id: g.id } }), "Forgotten");
           load();
         } }, "Delete")),
@@ -303,7 +304,7 @@ function openSpEditor(game, done) {
     apply: async (version, label) => {
       if (version) pins.set(key, { version, minecraft: resolved ? resolved.minecraft : "" });
       else pins.delete(key);
-      toast(version ? `Version ${label} picked: the game gets it (save to keep it), and updates leave it there.` : "It follows the newest build again (save to keep it).");
+      toast(version ? tf("Version {label} picked: the game gets it (save to keep it), and updates leave it there.", { label }) : "It follows the newest build again (save to keep it).");
       resolved = null; renderPicked(); schedulePreview();
       return true;
     } } : null;
@@ -313,7 +314,7 @@ function openSpEditor(game, done) {
     refreshModManager("singleplayer-mods");
     try {
       const result = await runFileCheck("singleplayer", "/api/hub/singleplayer/filecheck", body, (j) => {
-        if (spCheck && spCheck.running) { spCheck.progress = j.total ? `${j.done} of ${j.total}` : ""; refreshModManager("singleplayer-mods"); }
+        if (spCheck && spCheck.running) { spCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : ""; refreshModManager("singleplayer-mods"); }
       });
       if (result === null) return;
       spCheck = { result: { problems: result.problems.map((p) => ({ ...p, side: "client" })) } };
@@ -361,7 +362,7 @@ function openSpEditor(game, done) {
       noun: "mods", manage: "Manage Mods", open: openSingleMods,
       alert: fileCheckBad(spCheck) ? "Minecraft wouldn't start with these mods: open Manage Mods to fix it" : "",
       extra: previewError ? h("div", { class: "small warn-text" }, "Compatibility preview needs attention.") :
-        resolved && chosen.size ? h("div", { class: "muted small" }, `Resolved for Minecraft ${resolved.minecraft} with ${resolved.loader} ${resolved.loader_version}.`) : null,
+        resolved && chosen.size ? h("div", { class: "muted small" }, tf("Resolved for Minecraft {minecraft} with {loader} {loader_version}.", { minecraft: resolved.minecraft, loader: resolved.loader, loader_version: resolved.loader_version })) : null,
     }));
     refreshModManager("singleplayer-mods");
   };
@@ -428,7 +429,7 @@ function openSpEditor(game, done) {
   openSidePane(h("form", { class: "browse sp-editor", onsubmit: save },
     h("div", { class: "browse-left" },
       h("div", { class: "browse-filters" },
-        h("div", { class: "row" }, h("strong", { class: "grow" }, game ? `Edit ${game.name}` : "New single-player game"),
+        h("div", { class: "row" }, h("strong", { class: "grow" }, game ? tf("Edit {name}", { name: game.name }) : "New single-player game"),
           h("button", { type: "button", class: "btn ghost small", onclick: () => closeBrowser() }, "Close")),
         h("label", {}, "Name", name),
         h("div", { class: "grid" }, h("label", {}, "Mod loader", loader), h("label", {}, "Memory for the game", memory)),
@@ -491,12 +492,12 @@ async function notifyWatch() {
     for (const [id, s] of now) {
       const before = notifySeen.get(id);
       if (!before) continue;
-      if (prefs.crash && s.crashed_at && s.crashed_at !== before.crashed_at) say(`${s.name} stopped unexpectedly`, "Craft Conductor restarts it if it can. Open Craft Conductor to see why.", id);
-      if (prefs.update && s.update && !before.update) say(`Update ready for ${s.name}`, "Open Craft Conductor's Updates page to see it.", id);
-      if (prefs.join && s.players > before.players) say(`Someone joined ${s.name}`, `${s.players} online now.`, id);
-      if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(`A friend asks to join ${s.name}`, "Allow them on the Players page.", id);
+      if (prefs.crash && s.crashed_at && s.crashed_at !== before.crashed_at) say(tf("{name} stopped unexpectedly", { name: s.name }), t("Craft Conductor restarts it if it can. Open Craft Conductor to see why."), id);
+      if (prefs.update && s.update && !before.update) say(tf("Update ready for {name}", { name: s.name }), t("Open Craft Conductor's Updates page to see it."), id);
+      if (prefs.join && s.players > before.players) say(tf("Someone joined {name}", { name: s.name }), tf("{n} online now.", { n: s.players }), id);
+      if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(tf("A friend asks to join {name}", { name: s.name }), t("Allow them on the Players page."), id);
       const j = s.last_job, bj = before.last_job;
-      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(`${s.name}: ${j.name} failed`, j.message || "", id);
+      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: j.name }), j.message || "", id);
     }
   }
   notifySeen = now;
@@ -550,7 +551,7 @@ const UPNP_WARNING = "This makes your Minecraft server reachable from the whole 
   "Anyone can try to connect, and a weakness in Minecraft or in a mod could put this computer at risk. " +
   "Only the game ports and the friends' download port are opened; the control panel stays private. " +
   "Keep the whitelist on, and switch this off when you don't need it.";
-const confirmUpnp = () => ask(`Open the ports on your router?\n\n${UPNP_WARNING}\n\n${REACH_TEXT.router}`, { ok: "Open the ports", danger: true });
+const confirmUpnp = () => ask(t("Open the ports on your router?") + "\n\n" + (UPNP_WARNING) + "\n\n" + (REACH_TEXT.router), { ok: "Open the ports", danger: true });
 function routerBox() {
   const box = h("div", { class: "mt" });
   const render = (st, busy = "") => {
@@ -569,11 +570,10 @@ function routerBox() {
       h("label", { class: "row check-row" }, on, h("span", {}, "Automatic port forwarding (UPnP)")),
       busy ? h("p", { class: "small" }, busy) : null,
       !busy && opened ? h("div", { class: "notice warn", role: "status" }, h("strong", {}, "Your server is open to the internet. "), risk) : null,
-      !busy && st.enabled && !opened ? h("p", { class: "muted small", role: "status" }, "Nothing is open on your router now. If it works, " +
-        risk[0].toLowerCase() + risk.slice(1)) : null,
+      !busy && st.enabled && !opened ? h("p", { class: "muted small", role: "status" }, "Nothing is open on your router now. When it works: ", risk) : null,
       !busy && st.enabled && st.error ? h("div", { class: "notice warn" }, h("strong", {}, "It didn't work: "), st.error, ".") : null,
       !busy && st.enabled && !st.error && st.router ? h("p", { class: "small ok-text" },
-        `${st.router}${st.external_ip ? ` (internet address ${st.external_ip})` : ""}`) : null,
+        st.router + (st.external_ip ? " " + tf("(internet address {ip})", { ip: st.external_ip }) : "")) : null,
       !busy && st.warning ? h("div", { class: "notice warn" }, st.warning[0].toUpperCase() + st.warning.slice(1) + ".") : null,
       !busy && ports.length ? h("ul", { class: "list small" }, ports) : null,
       !busy && st.enabled ? h("button", { class: "btn small", onclick: async () => {

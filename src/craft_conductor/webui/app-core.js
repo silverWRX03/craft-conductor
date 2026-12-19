@@ -222,7 +222,7 @@ async function whitelistOffAsked(send) {
   try { return await send({}); }
   catch (e) {
     if (e.confirm !== "whitelist-off") throw e;
-    if (!(await ask(`Turn the whitelist off?\n\n${e.message}`, { ok: "Turn it off anyway", cancel: "Keep it on", danger: true, safe: true }))) return null;
+    if (!(await ask(t("Turn the whitelist off?") + "\n\n" + (e.message), { ok: "Turn it off anyway", cancel: "Keep it on", danger: true, safe: true }))) return null;
     return send({ whitelist_off_ok: true });
   }
 }

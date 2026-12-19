@@ -235,7 +235,7 @@ function accountCard() {
     const p1 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "New password" });
     const p2 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat it" });
     const change = h("button", { class: "btn primary", onclick: async () => {
-      if (!strongPassword(p1.value)) { toast(`The password needs ${a.rules}.`, true); return; }
+      if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: a.rules }), true); return; }
       if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
       const ok = await act(() => api("/api/account/password", { method: "POST", body: { current: cur.value, new: p1.value } }), "Password changed; your other sign-ins were signed out");
       if (ok) { cur.value = p1.value = p2.value = ""; }
@@ -296,7 +296,7 @@ function openDiscord(links) {
       save.disabled = true;
       try {
         const r = await api("/api/hub/discord", { method: "POST", body: { token: input.value } });
-        toast(`Connected as ${r.bot.name}`);
+        toast(tf("Connected as {a}", { a: r.bot.name }));
         load();
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); save.disabled = false; }
     } }, "Connect");
@@ -315,10 +315,10 @@ function openDiscord(links) {
     let guilds;
     try { guilds = (await api("/api/hub/discord/guilds")).guilds; }
     catch (e) { fill(body, h("div", { class: "notice bad" }, e.message), h("button", { class: "btn mt-s", onclick: () => askToken(info) }, "Use another bot token")); return; }
-    const addBot = h("p", { class: "small" }, ext(info.invite_url, `Add ${info.bot.name} to a Discord server ↗`),
+    const addBot = h("p", { class: "small" }, ext(info.invite_url, tf("Add {bot} to a Discord server ↗", { bot: info.bot.name })),
       " (you need “Manage Server” there), then ", h("button", { class: "link-btn", onclick: load }, "refresh the list"), ".");
     if (!guilds.length) {
-      fill(body, h("div", { class: "notice" }, h("strong", {}, `${info.bot.name} isn't in any Discord server yet. `), "Add it to the one you want to post in:"), addBot);
+      fill(body, h("div", { class: "notice" }, h("strong", {}, tf("{name} isn't in any Discord server yet. ", { name: info.bot.name })), "Add it to the one you want to post in:"), addBot);
       return;
     }
     const guildSel = h("select", { "aria-label": "Discord server" }, guilds.map((g) => h("option", { value: g.id }, g.name)));
@@ -335,11 +335,11 @@ function openDiscord(links) {
     if (guilds.some((g) => g.id === info.guild)) guildSel.value = info.guild;
     const name = (hubInfo && hubInfo.servers && (hubInfo.servers.find((x) => x.id === server) || {}).name) || "our Minecraft server";
     const message = h("textarea", { rows: 3, maxlength: 1800, "aria-label": "Message" },
-      `${name} is up! Open the link, run the download, and it sets up Minecraft with everything you need to join.`);
+      tf("{name} is up! Open the link, run the download, and it sets up Minecraft with everything you need to join.", { name }));
     const useInternet = h("input", { type: "checkbox", checked: !!links.internet, disabled: !links.internet });
     const useLocal = h("input", { type: "checkbox", checked: !links.internet && !!links.local, disabled: !links.local });
     const bedrockEnabled = "bedrock_local" in links;
-    if (bedrockEnabled) message.value = `${name} is up! Open the link for your Minecraft edition to join.`;
+    if (bedrockEnabled) message.value = tf("{name} is up! Open the link for your Minecraft edition to join.", { name });
     const useBedrockInternet = h("input", { type: "checkbox", disabled: !links.bedrock_internet });
     const useBedrockLocal = h("input", { type: "checkbox", disabled: !links.bedrock_local });
     const post = h("button", { class: "btn primary", onclick: async () => {
@@ -350,7 +350,7 @@ function openDiscord(links) {
       post.disabled = true;
       try {
         await api("/api/client/discord", { method: "POST", body: { guild: guildSel.value, channel: chanSel.value, message: message.value, links: chosen } });
-        toast(`Posted to #${chanSel.selectedOptions[0].textContent.split("#").pop().replace(/ \(.*$/, "")}`);
+        toast(tf("Posted to #{channel}", { channel: chanSel.selectedOptions[0].textContent.split("#").pop().replace(/ \(.*$/, "") }));
         close();
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); post.disabled = false; }
     } }, "Post");
@@ -365,7 +365,7 @@ function openDiscord(links) {
           h("label", { class: "row check-row mt-s" }, useBedrockLocal, h("span", {}, "Bedrock local link (only works on this computer's network)")),
           h("p", { class: "muted small" }, "Bedrock links show the address and Geyser port. Install Geyser before players join; internet players need the Bedrock ports forwarded on your router (the Friends page lists them).")
         ] : null),
-      h("div", { class: "row mt" }, post, h("span", { class: "muted small grow" }, `Posting as ${info.bot.name}.`)),
+      h("div", { class: "row mt" }, post, h("span", { class: "muted small grow" }, tf("Posting as {name}.", { name: info.bot.name }))),
       addBot);
     loadChannels();
   };
@@ -465,7 +465,7 @@ function openTester(opts) {
       log.scrollTop = log.scrollHeight;
       box.querySelector(".tester-time").textContent = clock(t.elapsed);
       const last = t.log.filter((x) => x.startsWith("Test ")).pop();
-      if (last) setStep(last + (bisect ? ` (${t.tests} test${t.tests === 1 ? "" : "s"} so far)` : ""));
+      if (last) setStep(last + (bisect ? " " + tf(t.tests === 1 ? "({n} test so far)" : "({n} tests so far)", { n: t.tests }) : ""));
       if (t.state === "running") return;
       clearInterval(poll);
       running = null;
@@ -473,17 +473,19 @@ function openTester(opts) {
       report(t, log.textContent);
       const res = t.result || {};
       finished(t.state === "cancelled" ? "The test was stopped." : res.ok ? "✓ The server started with these mods."
-        : res.bisected ? `${(res.outliers || []).length} mod(s) don't work.` : "✗ The server didn't start.");
+        : res.bisected ? tf("{n} mod(s) don't work.", { n: (res.outliers || []).length }) : "✗ The server didn't start.");
     }), 1500);
   };
 
-  const report = (t, logText) => {
-    const res = t.result || {};
+  const report = (trial, logText) => {  // (not t: that's the translator)
+    const res = trial.result || {};
     const details = h("details", { class: "mt-s" }, h("summary", {}, "What was tested"), h("pre", { class: "log" }, logText));
-    if (t.state === "cancelled") { fill(body, h("div", { class: "notice" }, "The test was stopped."), details); return; }
+    if (trial.state === "cancelled") { fill(body, h("div", { class: "notice" }, "The test was stopped."), details); return; }
     if (res.ok) {
       fill(body, h("div", { class: "notice ok" }, h("strong", {}, "✓ It works. "),
-        `The server started with ${res.working.length ? "all these mods" : "these settings"}` + (res.minecraft ? ` on Minecraft ${res.minecraft}.` : ".")), details);
+        !res.minecraft ? t(res.working.length ? "The server started with all these mods." : "The server started with these settings.")
+          : res.working.length ? tf("The server started with all these mods on Minecraft {minecraft}.", { minecraft: res.minecraft })
+            : tf("The server started with these settings on Minecraft {minecraft}.", { minecraft: res.minecraft })), details);
       return;
     }
     const diag = res.diagnosis && res.diagnosis.summary;
@@ -499,7 +501,7 @@ function openTester(opts) {
       return;
     }
     fill(body,
-      res.outliers.length ? h("div", { class: "notice warn" }, h("strong", {}, `${res.working.length} of ${res.working.length + res.outliers.length} mods work together. `),
+      res.outliers.length ? h("div", { class: "notice warn" }, h("strong", {}, tf("{working} of {total} mods work together. ", { working: res.working.length, total: res.working.length + res.outliers.length })),
         "These don't:") : h("div", { class: "notice bad" }, res.reason),
       res.outliers.length ? h("ul", { class: "list" }, res.outliers.map((o) => h("li", {},
         h("div", { class: "grow" }, h("strong", {}, o.id), h("div", { class: "small muted" }, o.reason))))) : null,
@@ -508,7 +510,7 @@ function openTester(opts) {
         h("strong", {}, "Known problems (from the mods' own information):"), h("ul", { class: "list" }, issues(quickResult))) : null,
       opts.keepWorking && res.outliers.length ? h("div", { class: "row mt" },
         h("button", { class: "btn primary", onclick: async () => { await opts.keepWorking(res); clearInterval(poll); $("#tester").remove(); } },
-          `Remove the ${res.outliers.length === 1 ? "mod that doesn't work" : `${res.outliers.length} mods that don't work`}`),
+          (res.outliers.length === 1 ? t("Remove the mod that doesn't work") : tf("Remove the {n} mods that don't work", { n: res.outliers.length }))),
         h("button", { class: "btn ghost", onclick: close }, "Keep them for now")) : null,
       details);
   };
@@ -523,7 +525,7 @@ function openTester(opts) {
       if (!$("#tester")) throw new Error("closed");
       const j = await api(`/api/hub/mods/check?id=${started.id}`);
       box.querySelector(".tester-time").textContent = clock(j.elapsed);
-      if (j.total) setStep(`Checked ${j.current} (${j.done} of ${j.total})`, j.done / j.total);
+      if (j.total) setStep(tf("Checked {name} ({done} of {total})", { name: j.current, done: j.done, total: j.total }), j.done / j.total);
       if (j.state === "done") return j.result;
       if (j.state === "failed") throw new Error(j.error || "the check failed");
     }
@@ -538,14 +540,15 @@ function openTester(opts) {
     fill(body,
       found.length ? [h("div", { class: "notice warn" }, h("strong", {}, "Found problems before starting anything:")), h("ul", { class: "list" }, found)]
         : h("div", { class: "notice ok" }, h("strong", {}, "✓ No known problems. "),
-          `${r.mods.length} mod(s) have builds for ${r.minecraft ? `Minecraft ${r.minecraft}` : "this Minecraft"}, and none say they conflict with another.`),
+          r.minecraft ? tf("{n} mod(s) have builds for Minecraft {version}, and none say they conflict with another.", { n: r.mods.length, version: r.minecraft })
+          : tf("{n} mod(s) have builds for this Minecraft, and none say they conflict with another.", { n: r.mods.length })),
       opts.trial ? [
         h("p", { class: "mt" }, "To be sure, Craft Conductor can start a throwaway server with these mods and see if Minecraft loads. It takes a few minutes; your servers aren't touched."),
         h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => runTrial(false) }, "Start a test boot"))]
         : h("p", { class: "muted small mt" }, "These mods run on players' computers, and a game can't be started here to try them, so this checks versions and known conflicts. " +
           "The server's own mods can be test-booted on its Mods page."));
-    const summary = found.length ? `Found ${found.length} problem(s).` : "✓ No known problems.";
-    if (opts.trial) setStep(`${summary} Next: a test boot, which takes a few minutes.`, 1);  // the toast stays till you're done
+    const summary = found.length ? tf("Found {n} problem(s).", { n: found.length }) : t("✓ No known problems.");
+    if (opts.trial) setStep(summary + " " + t("Next: a test boot, which takes a few minutes."), 1);  // the toast stays till you're done
     else finished(summary);
   })();
 }
@@ -655,15 +658,15 @@ function openConfigEditor(title, files, first) {
   };
   const checkJson = () => {
     if (!current || !current.path.endsWith(".json")) return "";
-    try { JSON.parse(editor.value); return ""; } catch (e) { return `JSON problem: ${e.message}`; }
+    try { JSON.parse(editor.value); return ""; } catch (e) { return tf("JSON problem: {error}", { error: e.message }); }
   };
   const showPos = () => {
     if (!editor) return;
     const upto = editor.input.value.slice(0, editor.input.selectionStart).split("\n");
     const problem = checkJson();
     status.className = "small grow " + (problem ? "bad-text" : "muted");
-    status.textContent = problem || `Line ${upto.length}, column ${upto[upto.length - 1].length + 1} · ${current.format.toUpperCase()}` +
-      (dirty ? " · unsaved changes" : "");
+    status.textContent = problem || tf("Line {line}, column {column}", { line: upto.length, column: upto[upto.length - 1].length + 1 }) + ` · ${current.format.toUpperCase()}` +
+      (dirty ? " · " + t("unsaved changes") : "");
   };
   const renderList = () => fill(list, files.map((path) => h("li", {},
     h("button", { type: "button", class: current && current.path === path ? "active" : null, title: path, onclick: () => load(path) },
@@ -685,7 +688,7 @@ function openConfigEditor(title, files, first) {
   const save = async () => {
     if (!current || !dirty) return;
     const problem = checkJson();
-    if (problem && !(await ask(`${problem}\n\nSave anyway?`, { ok: "Save anyway", danger: true }))) return;
+    if (problem && !(await ask((problem) + "\n\n" + t("Save anyway?"), { ok: "Save anyway", danger: true }))) return;
     try {
       const r = await api("/api/configs/file", { method: "POST", body: { path: current.path, text: editor.value, modified: current.modified } });
       current = { ...current, text: editor.value, modified: r.modified };
@@ -725,7 +728,7 @@ function pickWorld(onPick) {
     if (!f) return;
     try {
       const r = await upload(`/api/hub/stage?filename=${encodeURIComponent(f.name.replace(/[^A-Za-z0-9 ()\[\]+_.,'-]/g, "_"))}`, f,
-        (done) => { note.textContent = `Uploading ${f.name}: ${Math.round(done * 100)}%`; });
+        (done) => { note.textContent = tf("Uploading {name}: {pct}%", { name: f.name, pct: Math.round(done * 100) }); });
       choose({ world: r.id, name: f.name.replace(/\.zip$/i, ""), version: r.world ? r.world.version : null, mods: r.world ? r.world.mods || [] : [] });
     } catch (e) { if (!(e instanceof Unauthorized)) { note.textContent = ""; toast(e.message, true); } }
   });
@@ -742,7 +745,7 @@ function pickWorld(onPick) {
     fill(list, r.worlds.length ? h("ul", { class: "list worlds" }, r.worlds.map((w) => h("li", {},
       w.icon ? h("img", { src: w.icon, alt: "" }) : h("div", { class: "noicon" }),
       h("div", { class: "grow" }, h("strong", {}, w.name), w.hardcore ? h("span", { class: "tag bad" }, "hardcore") : null,
-        h("div", { class: "small muted" }, [w.launcher, w.version ? `Minecraft ${w.version}` : null, `played ${fmtTime(w.played)}`].filter(Boolean).join(" · "))),
+        h("div", { class: "small muted" }, [w.launcher, w.version ? `Minecraft ${w.version}` : null, tf("played {time}", { time: fmtTime(w.played) })].filter(Boolean).join(" · "))),
       h("button", { class: "btn small primary", type: "button", onclick: () => choose({ world: "save:" + w.id, name: w.name, version: w.version, mods: w.mods || [] }) }, "Use"))))
       : h("p", { class: "empty" }, "No singleplayer worlds found. Upload one as a .zip instead."));
   }).catch((e) => fill(list, h("p", { class: "empty" }, e.message)));

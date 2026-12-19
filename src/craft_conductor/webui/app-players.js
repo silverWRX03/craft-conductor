@@ -12,9 +12,9 @@ views.players = () => {
   let expanded = null;  // `${where}:${name.toLowerCase()}` of the open player row
 
   const CONFIRM = {
-    kick: (n) => `Kick ${n}?`, ban: (n) => `Ban ${n}? They won't be able to join until pardoned.`,
-    "ban-ip": (n) => `Ban the IP address of ${n}? Everyone on that connection will be blocked.`,
-    op: (n) => `Make ${n} an operator? Operators can run any command, including /stop and /op.`,
+    kick: (n) => tf("Kick {name}?", { name: n }), ban: (n) => tf("Ban {name}? They won't be able to join until pardoned.", { name: n }),
+    "ban-ip": (n) => tf("Ban the IP address of {name}? Everyone on that connection will be blocked.", { name: n }),
+    op: (n) => tf("Make {name} an operator? Operators can run any command, including /stop and /op.", { name: n }),
   };
   const run = async (action, target, why) => {
     if (CONFIRM[action] && !(await ask(CONFIRM[action](target), { id: action === "kick" ? "kick" : null, ok: action === "op" ? "Make operator" : action === "kick" ? "Kick" : "Ban", danger: action !== "op" }))) return;
@@ -87,15 +87,15 @@ views.players = () => {
       ...ipBanList.map((b) => (b.ip || "").toLowerCase()),
       ...known.map((n) => n.toLowerCase()),
     ]).size;
-    searchStatus.textContent = term ? `${totalMatches} matching` : "";
+    searchStatus.textContent = term ? tf("{n} matching", { n: totalMatches }) : "";
 
     refill(body, JSON.stringify([r, term, expanded]),   // (rebuilt when the lists, filter, or expanded row changed: see refill)
       r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
       !r.online_mode ? dismissible("offline-mode", h("div", { class: "notice warn" }, "online-mode is off: anyone can join with any name, so bans and the whitelist only match names, not accounts.")) : null,
       h("div", { class: "grid mt" },
-        card(`Online now (${countLabel(online.length, r.online.length)})`, playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
-        card(`Operators (${countLabel(opList.length, r.ops.length)})`, opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
-          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, `level ${o.level}`)), btn("De-op", "deop", o.name, "", "ops"))))
+        card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
+        card(tf("Operators ({count})", { count: countLabel(opList.length, r.ops.length) }), opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
+          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },
         card("Whitelist",
@@ -105,13 +105,13 @@ views.players = () => {
             h("button", { class: "btn small", "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
           wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody whitelisted"),
-          r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, `Bedrock players: type ${r.bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.`) : null),
+          r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, tf("Bedrock players: type {bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.", { bedrock_prefix: r.bedrock_prefix })) : null),
         card("Banned",
           banList.length || ipBanList.length ? h("ul", { class: "list" },
             banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, b.name),
-              h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
+              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
             ipBanList.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
-              h("div", { class: "muted small" }, [b.reason, b.created && `since ${b.created}`].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
+              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody banned"))),
       h("div", { class: "mt" }, card("Players who have joined before", playerList(known, "Nobody else has joined yet", "known"))),
     );
@@ -213,7 +213,7 @@ function activityCard() {
 // Friends asking to be let in (their Craft Conductor sends their Minecraft name with the invite).
 function joinRequestsCard(after = () => {}) {
   const answer = (name, allow) => act(() => api("/api/join-requests/answer", { method: "POST", body: { name, allow } }),
-    allow ? `${name} can join now` : `Ignored ${name}`).then(() => { load(); after(); });
+    allow ? tf("{name} can join now", { name }) : tf("Ignored {name}", { name })).then(() => { load(); after(); });
   const el = delegate(h("div"), { allow: (b) => answer(b.dataset.name, true), ignore: (b) => answer(b.dataset.name, false) });
   const load = async () => {
     const r = await api("/api/join-requests").catch(() => null);

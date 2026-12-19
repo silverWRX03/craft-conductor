@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
   const text = await card.innerText();
   console.log(JSON.stringify({
     open: text.includes('Your server is open to the internet'),
-    nothing: text.includes('Nothing is open on your router now. If it works, this makes your Minecraft server reachable'),
+    nothing: text.includes('Nothing is open on your router now. When it works: This makes your Minecraft server reachable'),
     text,
   }));
   assert.deepEqual(errors, []);

@@ -14,7 +14,7 @@ function openBrowser(params) {
     close: () => closeBrowser(),
     addMods: (mods) => {
       setupAddFromBrowser(mods);
-      toast(`${mods.length} mod(s) added`);
+      toast(tf("{n} mod(s) added", { n: mods.length }));
       closeBrowser();
       refresh();
     },
@@ -36,8 +36,8 @@ function openBrowser(params) {
 // The "‹ Back to …" bar on the left of the mod picker, the map preview and Manage Mods (their only way back, with Escape).
 function backRail(onclick) {
   const back = { setup: "setup", new: "setup", mods: "Mods", friends: "Friends", updates: "Updates" }[currentName] || "the page";
-  return h("button", { type: "button", class: "browse-rail", title: `Back to ${back} (Esc)`, "aria-label": `Back to ${back}`, onclick },
-    h("span", { class: "rail-arrow" }, "‹"), h("span", { class: "rail-label" }, `Back to ${back}`));
+  return h("button", { type: "button", class: "browse-rail", title: tf("Back to {back} (Esc)", { back }), "aria-label": tf("Back to {back}", { back }), onclick },
+    h("span", { class: "rail-arrow" }, "‹"), h("span", { class: "rail-label" }, tf("Back to {back}", { back })));
 }
 function openSidePane(el, label, onClose = null) {
   closeBrowser(true);
@@ -186,7 +186,7 @@ async function showHelpSection(title, { focus = false } = {}) {
   if (focus) d.title.focus({ preventScroll: true });
   let sections;
   try { sections = await manualSections(); } catch (e) {
-    if (helpDrawer === d && d.section === title) fill(d.body, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}).`));
+    if (helpDrawer === d && d.section === title) fill(d.body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: e.message })));
     return;
   }
   if (helpDrawer !== d || d.section !== title) return;  // (another section was asked for meanwhile)
@@ -234,7 +234,7 @@ function toggleHelpMenu() {
   helpContentsMenu().then(() => {
     const at = d.menu.querySelector(".help-menu-item.current") || d.menu.querySelector(".help-menu-item");
     if (at && !d.menu.hidden) { at.focus(); at.scrollIntoView({ block: "nearest" }); }
-  }).catch((e) => fill(d.menu, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}).`)));
+  }).catch((e) => fill(d.menu, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: e.message }))));
 }
 function openHelpDrawer(section = helpPageSection()) {
   if (helpDrawer) {  // (already there: unfold it, on this section)

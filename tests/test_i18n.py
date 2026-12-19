@@ -140,8 +140,29 @@ def translations(code):
     return {**catalog(code), **reviewed().get(code, {})}
 
 
+LITERAL = r'"(?:[^"\\\n]|\\.)*"'
+PIECES = re.compile(rf"{LITERAL}(?:\s*\+\s*{LITERAL})+")  # "a " + "b": one text at run time
+
+
+def pieces_text(chain: str) -> str | None:
+    """The one text "a " + "b" is (None: a piece with an escape JSON hasn't got, such as \\')."""
+    try:
+        return "".join(json.loads(p) for p in re.findall(LITERAL, chain))
+    except ValueError:
+        return None
+
+
+def joined(src: str) -> str:
+    """Scripts with each "a " + "b" written as the one text it is: the page translates the whole, so the checks
+    read the whole (h("p", {}, "Sign in there… " +\n "Keep that address…") was never checked, #504)."""
+    def one(m):
+        text = pieces_text(m.group(0))
+        return m.group(0) if text is None else json.dumps(text, ensure_ascii=False)
+    return PIECES.sub(one, src)
+
+
 def page_texts(pattern):
-    found = {json.loads(s) for m in pattern.finditer("".join(webui_sources().values())) for s in m.groups() if s}
+    found = {json.loads(s) for m in pattern.finditer(joined("".join(webui_sources().values()))) for s in m.groups() if s}
     return {s for s in found if re.search("[A-Za-z]{2}", s) and s.strip() not in KEEP}
 
 
@@ -182,6 +203,234 @@ def test_text_on_the_pages_is_translated_or_listed():
     known = set(json.loads(UNTRANSLATED.read_text(encoding="utf-8")))
     assert not sorted(missing - known), f"new text with no translation: {sorted(missing - known)[:10]}"
     assert not sorted(known - missing), f"translated (or gone): take off i18n_untranslated.json: {sorted(known - missing)[:10]}"
+
+
+def test_text_written_in_pieces_is_translated():
+    """A text written in pieces ("a " +\n "b": a warning kept in a constant, a question's paragraphs, a
+    paragraph given to h()) is shown whole, so it needs a translation of the whole: 16 had none, the router's
+    exposure warning and the EULA question among them (#504). A question's paragraphs are translated one by one."""
+    texts = set()
+    for src in webui_sources().values():
+        for m in PIECES.finditer(src):
+            text = pieces_text(m.group(0))
+            assert text is not None, f"can't read {m.group(0)[:80]}: write ' instead of \\'"
+            if re.search(r"[A-Za-z]{3,} [A-Za-z]{2,}", NAMES_ONLY.sub("", text)):
+                texts |= {p for p in text.split("\n\n") if p.strip()}
+    missing = untranslated(texts)
+    assert texts and not missing, f"{len(missing)} written in pieces, with no translation: {missing[:6]}"
+
+
+NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth|\b(?:TPS|ms|OP|MB)\b")  # (and units)
+SHOWN_AS_CODE = {  # template text that's code to copy, not words to translate
+    "minecraft://?addExternalServer=Server|<address>:{}",
+    "tell {} {}",  # (a Minecraft command)
+}
+
+
+def test_text_built_with_values_in_h_is_translated():
+    """Text built with values (`Java ${v} is already on this computer`) given straight to h(), or as the message
+    of ask(), askText(), toast(), undoToast() or act(), matched no translation: it was English in every language, or
+    a value with spaces was translated with it (#504). It's written with tf("… {v} …", { v }), whose text the checks
+    above read. Left as a template: names and numbers only (`Minecraft ${v}`), with no English text in its ${…}
+    either (`${g} GB${g === x ? " (suggested)" : ""}`)."""
+    from js_templates import h_templates
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for line, body, where in h_templates(src):
+            text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "{}", body)
+            values = " ".join(re.findall(r"\$\{((?:[^{}]|\{[^{}]*\})*)\}", body))
+            values = re.sub(r'\btf?\((?:[^()"]|"(?:[^"\\]|\\.)*")*\)', "", values)  # (already translated)
+            # Text shown as it is: a string that's an expression's value (`x ? "a mod" : …`, `… || "none"`), not
+            # one compared with (`=== "vanilla"`) or given to a function (`weekdayName(d, "long")`).
+            english = [s for s in re.findall(r'(?:^|[?:+|&]\s*)"((?:[^"\\]|\\.)*)"', values) if re.search(r"[A-Za-z]{2}", s)]
+            if (re.search(r"[A-Za-z]{2}", NAMES_ONLY.sub("", text)) and text not in SHOWN_AS_CODE) or english:
+                found.append(f"{name}:{line} ({where}) `{body[:80]}`")
+    assert not found, f"{len(found)} built with values, not translated: " + "; ".join(found[:8])
+
+
+def _is_code(text: str, classes: set[str]) -> bool:
+    """Template text (each ${…} as X) that's code, not words: an id, key, path or selector (no spaces), a CSS value,
+    HTML tags, or a list of the stylesheets' classes ("btn small X")."""
+    if not re.search(r"\s", text.strip()) or re.search(r"</?[a-z]+>|\[data-|\b(?:hsl|rgb|url)\(|\dpx\b|Xpx\b|sans-serif", text):
+        return True
+    def a_class(tok: str) -> bool:  # ("side-X", "lvlX": a class name ending in a value, as side-left or lvl3)
+        if not tok.endswith("X"):
+            return tok in classes
+        stem = tok[:-1]
+        return any(c.startswith(stem) and (stem.endswith("-") or c[len(stem):].isdigit()) for c in classes)
+    return any(all(tok == "X" or re.fullmatch(r"[a-z][a-z0-9-]*X?", tok) and a_class(tok) for tok in x.split())
+               for x in (text, text.replace("X", " X")))  # ("btn smallX": a value " danger" added)
+
+
+def test_no_template_has_english_words():
+    """Text built with values reaches the page in many ways besides h() and the message boxes: kept in a variable or
+    a list first, returned, put in a notification… Wherever it goes, words in a template stay English (#504). Text
+    with values is tf("… {v} …", { v }), so a template has no words of its own: names and numbers only
+    (`${name} (Minecraft ${v})`), or code (classes, selectors, paths)."""
+    from js_templates import h_templates
+    classes = {c for f in WEBUI.glob("*.css") for c in re.findall(r"\.([a-z][a-z0-9_-]*)", f.read_text(encoding="utf-8"))}
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for line, body, where in h_templates(src, every=True):
+            text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "X", body)
+            if _is_code(text, classes) or text.replace("X", "{}") in SHOWN_AS_CODE:
+                continue
+            if re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text.replace("X", " "))):
+                found.append(f"{name}:{line} `{body[:70]}`")
+    assert not found, f"{len(found)} templates with English words: " + "; ".join(found[:10])
+
+
+def test_no_english_is_joined_to_a_value():
+    """English joined with + to something that isn't more of the same text (a value, a t() call, a choice) is never
+    translated: the whole is looked up, and matches nothing ("The server stays on Minecraft 1.21. " + "You can wait
+    longer…"). Each piece is t() or tf(), or the sentence is whole."""
+    string = re.compile(r'"((?:[^"\\]|\\.)*)"')
+    code = re.compile(r"^[\w./:#?&=%,;()\[\]'+-]*$|^\s*[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*\s*$|^data:")
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for m in string.finditer(src):
+            text = m.group(1)
+            if not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text)) or code.match(text):
+                continue
+            before, after = src[max(0, m.start() - 200):m.start()].rstrip(), src[m.end():m.end() + 200].lstrip()
+            if before.endswith(("t(", "tf(", "? ", "?")) and re.search(r"\b(?:t|tf)\([^()\"]{0,80}\?\s*$", before):
+                continue  # t(on ? "…" : "…"): a whole text picked, then translated
+            joined = (after.startswith("+") and not after.startswith("++") and not after[1:].lstrip().startswith('"')) or \
+                (before.endswith("+") and not before.endswith("++") and not before[:-1].rstrip().endswith('"')) or \
+                bool(re.search(r"\+\s*\([^()\"]{0,120}\?\s*(?:\"(?:[^\"\\]|\\.)*\"\s*:\s*)?$", before))
+            if joined:
+                found.append(f"{name}:{src.count(chr(10), 0, m.start()) + 1} {text[:50]!r}")
+    assert not found, f"{len(found)} English texts joined to a value: " + "; ".join(found[:8])
+
+
+def _block_end(src: str, i: int, enclosing: bool = False) -> int:
+    """Where the function body starting at i ends: its { block, or an arrow's expression (to a , ; or closing
+    bracket at its own depth). enclosing: where the block that i is in ends."""
+    while i < len(src) and src[i].isspace():
+        i += 1
+    block, depth, quote = src[i:i + 1] == "{" and not enclosing, 0, None
+    while i < len(src):
+        c = src[i]
+        if quote:
+            i += 2 if c == "\\" else 1
+            quote = None if c == quote else quote
+            continue
+        if c in "\"'`":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+            if depth <= 0 and (block or depth < 0):
+                return i
+        elif c in ",;" and depth == 0 and not block and not enclosing:
+            return i
+        i += 1
+    return i
+
+
+def test_t_is_the_translator_where_it_is_called():
+    """A function whose parameter is named t (a test run, a time), or a block with a const or let named t, can't call
+    t() inside: it calls that value, and the page stops with "t is not a function". The tester's result did that once,
+    while being translated (#504)."""
+    fn = re.compile(r"function\s*[\w$]*\s*\(([^()]*)\)\s*(?=\{)|\(([^()]*)\)\s*=>|(?<![\w$.])([\w$]+)\s*=>")
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for m in fn.finditer(src):
+            params = next(g for g in m.groups() if g is not None)
+            if "t" not in {p.split("=")[0].strip().lstrip(".") for p in params.split(",")}:
+                continue
+            body = src[m.end():_block_end(src, m.end())]
+            for c in re.finditer(r"(?<![\w$.])t\(", body):
+                found.append(f"{name}:{src.count(chr(10), 0, m.end() + c.start()) + 1}")
+        for m in re.finditer(r"\b(?:const|let|var)\s+t\s*=", src):  # (to the end of the block it's in)
+            body = src[m.end():_block_end(src, m.end(), enclosing=True)]
+            for c in re.finditer(r"(?<![\w$.])t\(", body):
+                found.append(f"{name}:{src.count(chr(10), 0, m.end() + c.start()) + 1}")
+    assert not found, "t() called where t is a parameter or a local: " + ", ".join(found)
+
+
+def _top_level_keys(obj: str) -> set[str] | None:
+    """The keys of an object literal's text ({ name, n: x.length } -> {"name", "n"}; None: one can't be read)."""
+    keys, depth, quote, part = set(), 0, None, ""
+    for c in obj + ",":
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "\"'`":
+            quote = c
+        elif c in "{([":
+            depth += 1
+        elif c in "})]":
+            depth -= 1
+        if c == "," and depth == 0 and not quote:
+            part = part.strip()
+            m = re.match(r'"?([\w$]+)"?\s*(?::|$)', part)
+            if part and not m:
+                return None  # (...spread)
+            if m:
+                keys.add(m.group(1))
+            part = ""
+        else:
+            part += c
+    return keys
+
+
+def test_tf_has_a_value_for_every_blank():
+    """tf("Remove {name}?", { name }) leaves a blank with no value as it is: "Remove {name}?" on the page. Each
+    tf() with its text written out (or picked: one ? "…" : "…") has a value for every blank, and none left over."""
+    string = r'"((?:[^"\\]|\\.)*)"'
+    call = re.compile(r"\btf\(\s*(?:[^\"(),]{1,80}\?\s*" + string + r"\s*:\s*)?" + string + r"\s*,\s*\{")
+    found, checked = [], 0
+    for name, src in webui_sources().items():
+        for m in call.finditer(src):
+            depth, j, quote = 0, m.end() - 1, None
+            while j < len(src):  # (to the object's closing brace)
+                c = src[j]
+                if quote:
+                    j += 2 if c == "\\" else 1
+                    quote = None if c == quote else quote
+                    continue
+                quote = c if c in "\"'`" else None
+                depth += c in "{([" and 1 or -(c in "})]")
+                if depth == 0:
+                    break
+                j += 1
+            keys = _top_level_keys(src[m.end():j])
+            if keys is None:
+                continue
+            checked += 1
+            texts = [x for x in m.groups() if x is not None]
+            blanks = [set(re.findall(r"\{(\w+)\}", x)) for x in texts]
+            if any(b - keys for b in blanks) or keys - set().union(*blanks):
+                found.append(f"{name}:{src.count(chr(10), 0, m.start()) + 1} {texts[-1][:50]!r} has {sorted(keys)}")
+    assert checked > 250, checked
+    assert not found, f"{len(found)} tf() with blanks and values that differ: " + "; ".join(found[:8])
+
+
+def test_text_built_with_values_is_found():
+    """(the check above finds text as h() or a message box is given it, and leaves the rest)"""
+    from js_templates import h_templates
+    src = ('h("p", {}, `Java ${v} is on`); h("p", { title: `Stop ${x}` }, [`${n} mods`]);\n'
+           'const a = `not ${h} in h`; h("a", { href: `/api/${id}` }, f(`inside ${x} f`));\n'
+           'h("p", {}, x ? `a ${b ? `c ${d}` : "e"}` : null, 6 / 2 > 1 ? "x" : `y ${z} / 2`);\n'
+           'toast(`Removed ${n}.`, true); ask(`Stop ${s}?` + "\\n\\nSure?", { ok: `no ${z}` });\n'
+           'act(() => api(`/api/${id}`), `Starting ${s}…`); askText(`To ${p}:`); undoToast(x ? `Gone ${y}` : "z");\n'
+           'note.textContent = `Port ${p} is free.`; el.title = `About ${y}`; b.setAttribute("aria-label", `${n}\'s folder`);\n'
+           'b.setAttribute("data-fkey", `${id}:folder`); el.href = `/x/${id}`;')
+    assert [(w, b) for _, b, w in h_templates(src)] == [
+        ("text", "Java ${v} is on"), ("title", "Stop ${x}"), ("text", "${n} mods"),
+        ("text", 'a ${b ? `c ${d}` : "e"}'), ("text", "y ${z} / 2"),
+        ("toast", "Removed ${n}."), ("ask", "Stop ${s}?"), ("act", "Starting ${s}…"), ("askText", "To ${p}:"),
+        ("undoToast", "Gone ${y}"), ("textContent", "Port ${p} is free."), ("title", "About ${y}"),
+        ("aria-label", "${n}'s folder")]
 
 
 def test_the_languages_have_the_same_words():

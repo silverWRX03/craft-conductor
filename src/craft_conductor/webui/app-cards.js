@@ -156,7 +156,7 @@ function tunnelCard() {
         h("span", { class: "doctor-icon", "aria-hidden": "true" }, TUNNEL_ICON[st.status] || "•"),
         h("div", { class: "grow" }, h("strong", {}, r.address), h("div", { class: "small" }, st.words),
           r.agent === false ? h("div", { class: "small bad-text" }, "The playit program isn't running on this computer: start it, and the tunnel comes back.") : null,
-          st.checked ? h("div", { class: "muted small" }, `Checked ${ago(st.checked)}`) : null),
+          st.checked ? h("div", { class: "muted small" }, tf("Checked {when}", { when: ago(st.checked) })) : null),
         h("button", { class: "btn small", onclick: () => load(true) }, "Check now")),
       st.status === "down" || st.status === "wrong" ? h("p", { class: "small mt-s" }, "Is it playit.gg? See ",
         h("a", { href: r.status_page, target: "_blank", rel: "noopener noreferrer" }, "their status page ↗"),
@@ -203,16 +203,17 @@ function bedrockPortsText(ports, port) {
   const list = ports && ports.length ? ports : [{ port, protocol: "UDP" }];
   const byPort = new Map();
   list.forEach((p) => byPort.set(p.port, [...(byPort.get(p.port) || []), p.protocol]));
-  return [...byPort].map(([p, protos]) => `${protos.join(" and ")} port ${p}`).join(", and ");
+  return listNames([...byPort].map(([p, protos]) => tf("{protocols} port {port}", { protocols: listNames(protos), port: p })));
 }
 // The ports to forward and why opening one is risky, next to the port-forwarding choice.
 function forwardDetails(port, bedrock, lanIp, bedrockPorts) {
   return [h("div", { class: "notice warn small mt-s", role: "note" }, "⚠ ", REACH_SHORT.router, infoTip(REACH_TEXT.router)),
-    h("p", { class: "small mt-s" }, "Forward ", h("strong", {}, `TCP port ${port}`),
+    h("p", { class: "small mt-s" }, "Forward ", h("strong", {}, tf("TCP port {port}", { port })),
       bedrock ? [" (and ", h("strong", {}, bedrockPortsText(bedrockPorts, bedrock)), " for Bedrock players)"] : null,
-      ` on your router to this computer${lanIp ? ` (${lanIp})` : ""}.`,
-      infoTip(`Craft Conductor picked ${bedrock ? "these ports" : "this port"}: not Minecraft's usual 25565, which bots try first, and not one another server or Craft Conductor uses. ` +
-        "Craft Conductor can ask your router to do it (Craft Conductor settings → Router), and let it through Windows Firewall (Check my setup). By hand: Help → Router setup."))];
+      lanIp ? tf(" on your router to this computer ({ip}).", { ip: lanIp }) : t(" on your router to this computer."),
+      infoTip(t(bedrock ? "Craft Conductor picked these ports: not Minecraft's usual 25565, which bots try first, and not one another server or Craft Conductor uses."
+        : "Craft Conductor picked this port: not Minecraft's usual 25565, which bots try first, and not one another server or Craft Conductor uses.") + " " +
+        t("Craft Conductor can ask your router to do it (Craft Conductor settings → Router), and let it through Windows Firewall (Check my setup). By hand: Help → Router setup.")))];
 }
 // The forwarded port chosen by hand (only when the owner switched that safety rule off: Advanced).
 function ownPort(r, save) {
@@ -233,14 +234,14 @@ function playitSetup(port, bedrock, address, saveAddress) {
   const render = (st) => {
     const inst = st.install || { state: "idle" };
     const running = st.agent === true;
-    const about = st.platform === "windows" ? infoTip("playit.gg's program is made by playit.gg's company, ", h("strong", {}, st.signer), ". Craft Conductor downloads its installer from playit.gg's GitHub release, " +
+    const about = st.platform === "windows" ? infoTip("playit.gg's program is made by playit.gg's company, ", h("strong", {}, st.signer), ". ", "Craft Conductor downloads its installer from playit.gg's GitHub release, " +
         "checks it (the SHA-256 GitHub lists for it, and the company's signature) and only then opens it. It's a separate program: it keeps running by itself, also when Craft Conductor is closed.")
       : st.platform === "linux" ? infoTip("From playit.gg's own package repository, signed with playit.gg's key. It's a separate program that keeps running by itself. Other Linux: ",
         h("a", { href: st.download_page, target: "_blank", rel: "noopener noreferrer" }, "playit.gg/download ↗"), ".")
       : infoTip("It's a separate program that keeps running by itself.");
     const get = st.platform === "windows" ? [
-      inst.state === "downloading" ? h("p", { class: "small" }, inst.size ? `Downloading… ${Math.round(100 * inst.got / inst.size)}%` : "Downloading…")
-        : inst.state === "opened" ? h("p", { class: "small ok-text" }, `playit.gg's installer ${inst.version} passed the checks and is open: follow its steps (Windows asks for permission).`)
+      inst.state === "downloading" ? h("p", { class: "small" }, inst.size ? tf("Downloading… {n}%", { n: Math.round(100 * inst.got / inst.size) }) : "Downloading…")
+        : inst.state === "opened" ? h("p", { class: "small ok-text" }, tf("playit.gg's installer {version} passed the checks and is open: follow its steps (Windows asks for permission).", { version: inst.version }))
         : inst.state === "error" ? h("div", { class: "notice bad small" }, inst.error) : null,
       hubInfo && hubInfo.local ? h("button", { class: "btn primary", disabled: inst.state === "downloading", onclick: async () => {
         const r = await act(() => api("/api/hub/playit/install", { method: "POST", body: {} }));
@@ -265,9 +266,9 @@ function playitSetup(port, bedrock, address, saveAddress) {
           running ? h("span", { class: "ok-text" }, "✓ It's running on this computer.") : st.installed ? stopped : get),
         h("li", {}, h("strong", {}, "Connect it to a playit.gg account."),
           infoTip("playit.gg's program shows a link to claim it: open it, and sign in or make a free account (you need to be 13 or older). Craft Conductor never sees your playit.gg account or its key.")),
-        h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), ` tunnel to this computer's port ${port}`,
-          bedrock ? [", and a ", h("strong", {}, "Minecraft Bedrock"), ` tunnel to UDP port ${bedrock}`] : null, ". ",
-          h("strong", {}, "Never"), ` point a tunnel at the control panel's port (${location.port || (location.protocol === "https:" ? 443 : 80)}): anyone on the internet could then reach it.`),
+        h("li", {}, h("strong", {}, "Add a tunnel. "), "On playit.gg, add a ", h("strong", {}, "Minecraft Java"), tf(" tunnel to this computer's port {port}", { port }),
+          bedrock ? [", and a ", h("strong", {}, "Minecraft Bedrock"), tf(" tunnel to UDP port {bedrock}", { bedrock })] : null, ". ",
+          h("strong", {}, "Never"), tf(" point a tunnel at the control panel's port ({port}): anyone on the internet could then reach it.", { port: location.port || (location.protocol === "https:" ? 443 : 80) })),
         h("li", {}, h("strong", {}, "Paste the address playit.gg gives it: "),
           infoTip("Craft Conductor then checks that friends reach this server through it, and shows it on the Dashboard."),
           h("div", { class: "row mt-s" }, tunnelIn, h("button", { class: "btn", onclick: () => saveAddress(tunnelIn.value.trim()) }, "Save")))),
@@ -288,7 +289,7 @@ function reachCard(sid, { compact = false } = {}) {
   const render = (r) => {
     const pick = async (way) => {
       if (way === r.way) return;
-      if (way === "forward" && !(await ask(`Open a port on your router?\n\n${REACH_TEXT.router}`, { ok: "Pick a port", danger: true }))) return;
+      if (way === "forward" && !(await ask(t("Open a port on your router?") + "\n\n" + (REACH_TEXT.router), { ok: "Pick a port", danger: true }))) return;
       const res = await act(() => api(path, { method: "POST", body: { way } }));
       if (res) { toast(res.message); render(res); }
     };
@@ -311,8 +312,9 @@ function reachCard(sid, { compact = false } = {}) {
         const res = await act(() => api(path, { method: "POST", body: { way: "forward", port } }));
         if (res) { toast(res.message); render(res); }
       }) : null,
-      r.way === "home" ? h("p", { class: "small mt-s" }, "Friends outside your home can't join. Friends on your network use this computer's address" +
-        (r.lan_ip ? ` (${r.lan_ip}:${r.port})` : "") + ".") : null,
+      r.way === "home" ? h("p", { class: "small mt-s" }, r.lan_ip
+        ? tf("Friends outside your home can't join. Friends on your network use this computer's address ({address}).", { address: `${r.lan_ip}:${r.port}` })
+        : t("Friends outside your home can't join. Friends on your network use this computer's address.")) : null,
       r.reachable.length ? h("p", { class: "small mt-s " + (r.whitelist_on ? "ok-text" : "bad-text") },
         r.whitelist_on ? ccText("🔒 The whitelist is on: only players you add can join. Add your friends (and yourself) on the Players page.", "lock", { inline: true })
           : "⚠ The whitelist is off, and this server can be reached from the internet: anyone who finds it can join.") : null);
@@ -432,7 +434,7 @@ function perfMeter() {
     if (!r.supported) { say("—", "This Minecraft version can't report its speed (it needs Minecraft 1.20.3 or newer, or Paper, Purpur, Forge or NeoForge)."); fill(graph); return r; }
     if (!r.running) { say("—", "Start the server to see how well it keeps up."); fill(graph); return r; }
     const c = r.current;
-    say(c ? `${c.tps.toFixed(1)} TPS` : "…", r.words + (c && c.mspt !== null ? ` · ${c.mspt.toFixed(1)} ms per tick (under 50 keeps up)` : ""), r.status);
+    say(c ? `${c.tps.toFixed(1)} TPS` : "…", t(r.words) + (c && c.mspt !== null ? " · " + tf("{ms} ms per tick (under 50 keeps up)", { ms: c.mspt.toFixed(1) }) : ""), r.status);
     fill(graph, tpsGraph(r.samples));
     return r;
   };
@@ -467,11 +469,8 @@ function openDoctor() {
       body.accept = true;
     }
     if (c.action === "firewall-clean") {  // (another Craft Conductor on this computer may use those ports: say which rules)
-      if (!(await ask(`Remove the old Windows Firewall rules?
-
-${c.detail}
-
-Windows asks for permission once. If another Craft Conductor on this computer uses these ports, press Keep.`,
+      if (!(await ask(t("Remove the old Windows Firewall rules?") + "\n\n" + c.detail + "\n\n"
+        + t("Windows asks for permission once. If another Craft Conductor on this computer uses these ports, press Keep."),
         { ok: "Remove", cancel: "Keep" }))) return;
     }
     btn.disabled = true;
@@ -534,13 +533,14 @@ async function playHere(btn) {
     const heavy = i.mods >= 100;  // (20 players is Minecraft's default, so the player limit is said, not flagged)
     const text = [
       "Play on this computer too?",
-      `${short ? "⚠ " : ""}Resource heavy: running both the game and the server takes a lot of memory (RAM) and CPU. ` +
-        (i.system_gb ? `This computer has ${i.system_gb} GB: the server uses ${i.server_gb} GB, Minecraft about ${i.game_gb} GB, and the system and your other programs about 3 GB. ` : "") +
-        (short ? "That's more than this computer has, so both the game and the server will lag, or crash. Give the server less memory (Settings), choose less for Minecraft, or play on another computer."
+      (short ? "⚠ " : "") + t("Resource heavy: running both the game and the server takes a lot of memory (RAM) and CPU.") + " " +
+        (i.system_gb ? tf("This computer has {system} GB: the server uses {server} GB, Minecraft about {game} GB, and the system and your other programs about 3 GB.",
+          { system: i.system_gb, server: i.server_gb, game: i.game_gb }) + " " : "") +
+        t(short ? "That's more than this computer has, so both the game and the server will lag, or crash. Give the server less memory (Settings), choose less for Minecraft, or play on another computer."
           : "If memory runs out, both the game and the server lag."),
       "Lag spikes: when players join or the server loads new terrain while you're in an intense moment, you may get severe frame drops in the game, or tick (TPS) lag on the server.",
-      `${heavy ? "⚠ " : ""}Heavy modpacks: a heavy modpack or a large public server (15+ players) strains a personal computer heavily and is generally not recommended.` +
-        ` This server has ${i.mods} mod${i.mods === 1 ? "" : "s"} and allows ${i.max_players} players at once.`,
+      (heavy ? "⚠ " : "") + t("Heavy modpacks: a heavy modpack or a large public server (15+ players) strains a personal computer heavily and is generally not recommended.") + " " +
+        tf(i.mods === 1 ? "This server has {n} mod and allows {players} players at once." : "This server has {n} mods and allows {players} players at once.", { n: i.mods, players: i.max_players }),
     ].join("\n\n");
     // The general warning can be hidden; a problem with this computer or server is always said.
     if (!(await ask(text, { id: short || heavy ? null : "play-here", ok: "Set up Minecraft here" }))) return;
@@ -623,16 +623,16 @@ function playersCard(con) {
   }).catch(() => null);
 
   const run = async (action, name) => {
-    const CONFIRM = { kick: `Kick ${name}?`, ban: `Ban ${name}? They won't be able to join until pardoned.`,
-      op: `Make ${name} an operator? Operators can run any command, including /stop and /op.` };
+    const CONFIRM = { kick: tf("Kick {name}?", { name }), ban: tf("Ban {name}? They won't be able to join until pardoned.", { name }),
+      op: tf("Make {name} an operator? Operators can run any command, including /stop and /op.", { name }) };
     if (CONFIRM[action] && !(await ask(CONFIRM[action], { id: action === "kick" ? "kick" : null, ok: action === "op" ? "Make operator" : action === "kick" ? "Kick" : "Ban", danger: action !== "op" }))) return;
     const r = await act(() => api("/api/players/action", { method: "POST", body: { action, name } }));
     if (r) { toast(r.message); setTimeout(poll, 800); }
   };
   const message = async (name) => {
-    const text = await askText(`Message to ${name}:`, { ok: "Send" });
+    const text = await askText(tf("Message to {name}:", { name }), { ok: "Send" });
     if (!text || !text.trim()) return;
-    await act(() => api("/api/command", { method: "POST", body: { command: `tell ${name} ${text.trim().replace(/\s+/g, " ")}` } }), `Sent to ${name}`);
+    await act(() => api("/api/command", { method: "POST", body: { command: `tell ${name} ${text.trim().replace(/\s+/g, " ")}` } }), tf("Sent to {name}", { name }));
     con.poll();
   };
 

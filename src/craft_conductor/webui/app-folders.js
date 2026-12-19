@@ -120,12 +120,13 @@ const PLACES = [
   ["exports", "Exports", "Servers packed to move to another computer."],
 ];
 const placeName = (kind) => (PLACES.find((p) => p[0] === kind) || [kind, kind])[1];
+const placeWord = (kind) => midSentence(t(placeName(kind)));  // (in a sentence: "Where should Craft Conductor keep backups?")
 // Where a place is, shown in a row: `places` as GET /api/hub/locations says them.
 const placeText = (places, kind) => kind === "backups" && !places.backups ? t("In each server's own folder") : places[kind];
 // Change… for one place: the folder browser, where a new folder can be made too.
 function choosePlace(kind, places, pick) {
   const parent = (p) => p && p.replace(/[\\/][^\\/]+[\\/]?$/, "");
-  openFolderBrowser({ title: `Where should Craft Conductor keep ${t(placeName(kind)).toLowerCase()}?`, newFolder: true,
+  openFolderBrowser({ title: tf("Where should Craft Conductor keep {place}?", { place: placeWord(kind) }), newFolder: true,
     start: (kind === "backups" && !places.backups ? parent(places.servers) : places[kind]) || "",
     intro: "Open the folder, or make a new one with New folder…, then press Use this folder. It must be new or empty if there's something to move into it.",
     actions: [{ label: "Use this folder", primary: true, pick }] });
@@ -138,11 +139,11 @@ async function changePlaces(wanted, onMove) {
     if (!(e instanceof Unauthorized)) toast(e.message, true, 12000);
     return null;
   }
-  if (plan.busy.length) { toast(`Stop these first: ${plan.busy.join("; ")}. Then try again.`, true, 12000); return null; }
+  if (plan.busy.length) { toast(tf("Stop these first: {x}. Then try again.", { x: plan.busy.join("; ") }), true, 12000); return null; }
   const moves = plan.changes.filter((x) => x.count);
   if (moves.length || plan.warnings.length) {
-    const lines = moves.map((x) => `${t(placeName(x.kind))}: ${x.count} ${x.count === 1 ? t("folder") : t("folders")} (${fmtBytes(x.size)}), ` +
-      `from ${x.from || t("each server's own folder")} to ${x.to || t("each server's own folder")}.`);
+    const lines = moves.map((x) => `${t(placeName(x.kind))}: ` + tf(x.count === 1 ? "{n} folder ({size}), from {from} to {to}." : "{n} folders ({size}), from {from} to {to}.",
+      { n: x.count, size: fmtBytes(x.size), from: x.from || t("each server's own folder"), to: x.to || t("each server's own folder") }));
     if (!(await ask([moves.length ? t("Move what's there now?") : t("Use this folder?"), ...lines, ...plan.warnings, ...plan.keeps,
       ...(moves.length ? [t("Each file is copied and checked before the old one is deleted. The servers concerned can't start until it's done.")] : [])].join("\n\n"),
       { ok: moves.length ? "Move" : "Use it anyway" }))) return null;
@@ -160,12 +161,12 @@ async function changePlaces(wanted, onMove) {
     move = now ? now.move : move;
     if (now) r.locations = now;
   }
-  if (move && move.ok === false) { toast(`The files weren't moved: ${move.message} Everything is where it was.`, true, 15000); return null; }
+  if (move && move.ok === false) { toast(tf("The files weren't moved: {message} Everything is where it was.", { message: move.message }), true, 15000); return null; }
   toast(move && move.left && move.left.length ? t("Moved. Some old files were in use: they're still in their old place.") : t("Saved."));
   return r.locations;
 }
 const moveLine = (move) => h("div", { class: "notice mt-s", role: "status" }, h("span", { class: "spinner" }), " ",
-  `Moving the ${t(placeName(move.kind)).toLowerCase()}… ${Math.round((move.progress || 0) * 100)}%`);
+  tf("Moving the {place}… {n}%", { place: placeWord(move.kind), n: Math.round((move.progress || 0) * 100) }));
 // The three places, each with Change… (`onPick(kind, path)`), and for backups, back to each server's folder.
 function placeRows(places, onPick, { fixed = false } = {}) {
   return h("div", { class: "place-rows" }, PLACES.map(([kind, label, what]) => h("div", { class: "place-row" },
@@ -258,7 +259,7 @@ function cloudCard() {
   const busy = () => info && ((info.download && info.download.state === "downloading") || (info.signin && info.signin.state === "waiting"));
   const show = (r) => {
     info = r;
-    if (info.download && info.download.state === "error") { error = `rclone wasn't downloaded: ${info.download.error}`; then = null; }
+    if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: info.download.error }); then = null; }
     if (then && info.installed) { const next = then; then = null; next(); }
     if (info.signin && info.signin.state === "failed" && !info.connected) error = info.signin.error || "The sign-in didn't work.";
     if (info.connected) s3Form = false;
@@ -464,8 +465,8 @@ function handWrongToasts(wrong, told) {  // (`told`: what was already said, once
   for (const w of wrong) {
     if (told.has(`${w.filename}|${w.where}`)) continue;
     told.add(`${w.filename}|${w.where}`);
-    toast(`${w.filename} in ${handWhere(w.where)} isn't the file CurseForge lists (another version, or a download that ` +
-      "went wrong): download it again from its link.", true, 12000);
+    toast(tf("{filename} in {where} isn't the file CurseForge lists (another version, or a download that went wrong): download it again from its link.",
+      { filename: w.filename, where: handWhere(w.where) }), true, 12000);
   }
 }
 // Where Craft Conductor looks (the look's answer): Downloads, and the folders it always looks in, each with ✕.
@@ -481,7 +482,7 @@ function handPlaces(places, onChange) {
       : h("div", {}, "Craft Conductor can't see a Downloads folder on this computer. Press Choose the folder… to say where you saved them."),
     places.folders.length ? h("div", { class: "row mt-s" }, h("span", {}, "It always looks in:"),
       places.folders.map((p) => h("span", { class: "tag" }, h("code", {}, p),
-        h("button", { type: "button", class: "btn ghost small", title: `Stop looking in ${p}`, onclick: () => forget(p) }, "✕")))) : null);
+        h("button", { type: "button", class: "btn ghost small", title: tf("Stop looking in {p}", { p }), onclick: () => forget(p) }, "✕")))) : null);
 }
 // On another device (a phone, say), what's downloaded is saved there: the parts about the computer's
 // Downloads folder and its folders don't apply, so they're left out there (#361).
@@ -506,7 +507,7 @@ function chooseHandFolder(places, { once, always }) {
 }
 // After a look in a folder that was just chosen: say so when none of the mods were there.
 function handNoneIn(path, r) {
-  if (r && !r.found.some((x) => x.where === path)) toast(`None of the mods Craft Conductor is waiting for are in ${path}.`, true);
+  if (r && !r.found.some((x) => x.where === path)) toast(tf("None of the mods Craft Conductor is waiting for are in {path}.", { path }), true);
 }
 
 // Mods whose authors don't let other apps download them (CurseForge): a panel slides in from the
@@ -532,16 +533,16 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
   const note = h("div", { class: "small mt-s", role: "status" });
   const take = async (files) => {
     for (const f of files) {
-      if (!/\.jar$/i.test(f.name)) { toast(`${f.name} isn't a mod (.jar) file`, true); continue; }
-      note.textContent = `Checking ${f.name}…`;
+      if (!/\.jar$/i.test(f.name)) { toast(tf("{name} isn't a mod (.jar) file", { name: f.name }), true); continue; }
+      note.textContent = tf("Checking {name}…", { name: f.name });
       try {
         const r = await api(`/api/manual/upload?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f });
         got.add(r.filename);
-        toast(`${r.name} is in`);
+        toast(tf("{name} is in", { name: r.name }));
         if (onArrived) onArrived(r);
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
     }
-    note.textContent = left() ? `${left()} still to go.` : "All the mods are in.";
+    note.textContent = left() ? tf("{n} still to go.", { n: left() }) : t("All the mods are in.");
     refreshModManager("manual-downloads");
     renderLook();
   };
@@ -585,7 +586,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
       look.places = { downloads: r.downloads, folders: r.folders };
       look.ask = items.some((m) => !got.has(m.filename) && look.clicked.has(m.filename));
       if (r.found.length) {
-        note.textContent = left() ? `${left()} still to go.` : "All the mods are in.";
+        note.textContent = left() ? tf("{n} still to go.", { n: left() }) : t("All the mods are in.");
         if (onArrived) onArrived({ ...r.found[r.found.length - 1], left: r.left });
       }
       renderLook();

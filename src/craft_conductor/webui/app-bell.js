@@ -301,7 +301,7 @@ function chimeFor(servers) {
       const asked = (s.join_requests || 0) > (before.join_requests || 0);
       if ((s.state === "running" && before.state !== "running") || asked) chime = true;
       // A moderator's bell (the owner's already has the server's own message, #241): someone is waiting (#239)
-      if (asked && !isOwner()) bellNote(`A friend asks to join ${s.name}: allow them on the Players page.`, { sid: id, from: "server" });
+      if (asked && !isOwner()) bellNote(tf("A friend asks to join {name}: allow them on the Players page.", { name: s.name }), { sid: id, from: "server" });
     }
     if (chime) playSound("chime");
   }
@@ -309,7 +309,7 @@ function chimeFor(servers) {
 }
 // How many friends are waiting to be let in (Players in the sidebar, the server's card): answered, it goes (#239).
 function joinDot(n) {
-  const words = `${n} friend${n === 1 ? " asks" : "s ask"} to be let in`;
+  const words = tf(n === 1 ? "{n} friend asks to be let in" : "{n} friends ask to be let in", { n });
   return h("span", { class: "count-dot", role: "img", "aria-label": words, title: words }, String(n > 99 ? "99+" : n));
 }
 
@@ -334,7 +334,7 @@ function fmtDuration(s) {
 }
 function ago(t) {
   const s = Date.now() / 1000 - t;
-  return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : fmtTime(t);
+  return s < 60 ? "just now" : s < 3600 ? tf("{n} min ago", { n: Math.floor(s / 60) }) : s < 86400 ? tf("{n} h ago", { n: Math.floor(s / 3600) }) : fmtTime(t);
 }
 // Like el.replaceChildren(), but skips null/false (which would otherwise render as "null").
 function fill(el, ...children) {

@@ -19,10 +19,10 @@ function routerHelp(opts = {}) {
     h("div", { class: "notice warn small" }, h("strong", {}, "Before you open a port: "), REACH_TEXT.router,
       " Can't, or would rather not? Choose playit.gg under Friends outside your home, on the server's Friends page."),
     h("p", { class: "small muted" }, "Choosing Open a port on my router there makes Craft Conductor pick the port (not 25565, which bots try first) and say which one to forward. Never forward the control panel's port."),
-    h("img", { class: "help-img", src: "/help-network.svg", alt: "A friend on the internet connects to your router, which forwards port " + mc + " to this computer." }),
+    h("img", { class: "help-img", src: "/help-network.svg", alt: tf("A friend on the internet connects to your router, which forwards port {port} to this computer.", { port: mc }) }),
     h("ol", { class: "steps" },
       h("li", {}, "Give this computer a fixed address on your network, so the rule keeps working: in the router's ", h("strong", {}, "LAN / DHCP"),
-        " settings, look for ", h("em", {}, "address reservation"), " or ", h("em", {}, "static lease"), ` and reserve ${ip} for it.`),
+        " settings, look for ", h("em", {}, "address reservation"), " or ", h("em", {}, "static lease"), tf(" and reserve {ip} for it.", { ip })),
       h("li", {}, "Open your router's page in a browser. It's usually ", h("code", {}, "http://192.168.0.1"), " or ", h("code", {}, "http://192.168.1.1"),
         ", and the address and admin password are often on a sticker on the router."),
       h("li", {}, "Find ", h("strong", {}, "Port Forwarding"), ". Routers also call it Virtual Server, NAT, Port Mapping, or Applications & Gaming."),
@@ -31,12 +31,12 @@ function routerHelp(opts = {}) {
       h("li", {}, "If friends download their setup from you over the internet, add a second rule for port ", h("strong", {}, String(share)),
         " the same way. Craft Conductor only answers on it while an invite link works (a week at most)."),
       h("li", {}, "Save, then test: ask a friend (or use your phone with Wi-Fi off) to connect.")),
-    h("img", { class: "help-img", src: "/help-router.svg", alt: "An example port forwarding rule: Minecraft, TCP, port " + mc + ", to this computer's address." }),
+    h("img", { class: "help-img", src: "/help-router.svg", alt: tf("An example port forwarding rule: Minecraft, TCP, port {port}, to this computer's address.", { port: mc }) }),
     h("div", { class: "notice warn" }, h("strong", {}, "Every router is different. "),
       "The menus and names above are typical, not exact. If you can't find the setting, check your router's manual or its maker's support site ",
       "(search for your router's model and “port forwarding”), or ask your internet provider. Some providers share one public address between ",
       "customers (called CGNAT); port forwarding can't work then, and they may give you your own address if you ask."),
-    h("p", { class: "muted small" }, `Only forward the ports above. Never forward the control panel's port (${location.port || (location.protocol === "https:" ? 443 : 80)}): to manage Craft Conductor from elsewhere, use `,
+    h("p", { class: "muted small" }, tf("Only forward the ports above. Never forward the control panel's port ({port}): to manage Craft Conductor from elsewhere, use ", { port: location.port || (location.protocol === "https:" ? 443 : 80) }),
       h("button", { type: "button", class: "link-btn", onclick: openRemoteAccess }, "Remote access & phones"), " instead."));
 }
 
@@ -241,7 +241,7 @@ views.manual = (target = $("#main")) => {
       manualJump = null;
       if (jump) jump.scrollIntoView();  // (from the help drawer's Open the full manual)
     })
-    .catch((e) => fill(body, h("div", { class: "notice bad" }, `Couldn't load the manual (${e.message}). It's also on `,
+    .catch((e) => fill(body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({a}). It's also on ", { a: e.message }),
       h("a", { href: MANUAL_ON_GITHUB, target: "_blank", rel: "noopener noreferrer" }, "GitHub ↗"), ".")));
   return {};
 };
@@ -392,7 +392,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       const p1 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "New password" });
       const p2 = h("input", { type: "password", autocomplete: "new-password", "aria-label": "Repeat it" });
       const save = h("button", { class: "btn primary", onclick: async () => {
-        if (!strongPassword(p1.value)) { toast(`The password needs ${r.rules}.`, true); return; }
+        if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: r.rules }), true); return; }
         if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
         const ok = await act(() => api("/api/auth/change", { method: "POST", body: { mode: "password", secret: p1.value } }), "Password changed");
         if (ok) load();
@@ -461,7 +461,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       if (!p) return;
       let left = p.expires_in;
       const clock = h("span", { class: "muted small" });
-      const tick = () => { left -= 1; clock.textContent = left > 0 ? `This code works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} more.` : "This code has expired; make a new one."; if (left <= 0) { clearInterval(timer); pairBox.querySelector("img").classList.add("expired"); } };
+      const tick = () => { left -= 1; clock.textContent = left > 0 ? tf("This code works once, for {time} more.", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : t("This code has expired; make a new one."); if (left <= 0) { clearInterval(timer); pairBox.querySelector("img").classList.add("expired"); } };
       clearInterval(timer);
       timer = setInterval(tick, 1000);
       tick();
@@ -478,9 +478,9 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     } }, "Show a pairing QR code");
     const devices = r.devices.length ? h("ul", { class: "list" }, r.devices.map((d) => h("li", {},
       h("div", { class: "grow" }, h("strong", { translate: "no" }, d.name), " ", h("span", { class: "tag" }, (r.people.find((p) => p.id === d.user_id) || {}).name || "?"),
-        h("div", { class: "muted small" }, `paired ${new Date(d.created * 1000).toLocaleDateString()} · last used ${ago(d.last_seen)}${d.last_ip ? " from " + d.last_ip : ""}`)),
-      h("button", { class: "btn small danger", onclick: async () => (await ask(`Sign out ${d.name}? It will need to be paired again.`, { ok: "Sign out", danger: true })) &&
-        act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), `${d.name} signed out`).then(load) }, "Sign out"))))
+        h("div", { class: "muted small" }, tf(d.last_ip ? "paired {date} · last used {when} from {ip}" : "paired {date} · last used {when}", { date: new Date(d.created * 1000).toLocaleDateString(), when: ago(d.last_seen), ip: d.last_ip }))),
+      h("button", { class: "btn small danger", onclick: async () => (await ask(tf("Sign out {a}? It will need to be paired again.", { a: d.name }), { ok: "Sign out", danger: true })) &&
+        act(() => api("/api/hub/devices/remove", { method: "POST", body: { id: d.id } }), tf("{name} signed out", { name: d.name })).then(load) }, "Sign out"))))
       : h("p", { class: "empty" }, "No phones paired yet.");
     fill(body,
       step(1, "A strong password", pw),

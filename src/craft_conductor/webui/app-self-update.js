@@ -48,14 +48,14 @@ function offerSelfUpdate(u, manual = false) {
   if (updateWatch) return;
   if (!manual && (u.phase !== "available" || u.deferred)) return;
   const blurb = releaseBlurb(u);
-  if (!document.getElementById("self-update")) bellNote(`Craft Conductor ${u.version}${u.prerelease ? " (beta)" : ""} is available`, { sid: null, key: `self-update:${u.version}` });
+  if (!document.getElementById("self-update")) bellNote(tf(u.prerelease ? "Craft Conductor {version} (beta) is available" : "Craft Conductor {version} is available", { version: u.version }), { sid: null, key: `self-update:${u.version}` });
   stickyToast("self-update", [
-    h("strong", {}, `Craft Conductor ${u.version}${u.prerelease ? " (beta)" : ""} is available`),
-    h("div", { class: "small muted" }, `You have ${u.current}. `, u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null),
+    h("strong", {}, tf(u.prerelease ? "Craft Conductor {version} (beta) is available" : "Craft Conductor {version} is available", { version: u.version })),
+    h("div", { class: "small muted" }, tf("You have {current}. ", { current: u.current }), u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null),
     blurb ? h("div", { class: "small mt-s" }, blurb) : null,
     u.can_install ? h("p", { class: "small" }, "Craft Conductor installs the update, stops your Minecraft servers cleanly (with a 1-minute warning if players are online) and restarts on the new version. This page reconnects by itself; you'll need to sign in again.") : null,
     u.can_install ? null : h("div", { class: "small" }, u.reason),
-    u.failure ? h("div", { class: "small bad-text" }, `The last attempt failed: ${u.failure.message}`) : null,
+    u.failure ? h("div", { class: "small bad-text" }, tf("The last attempt failed: {message}", { message: u.failure.message })) : null,
     h("div", { class: "row mt-s" },
       u.can_install ? h("button", { class: "btn primary small", onclick: () => startSelfUpdate(u) }, "Update now") : null,
       h("button", { class: "btn small", onclick: () => deferSelfUpdate(u) }, "Later")),
@@ -76,7 +76,7 @@ async function deferSelfUpdate(u) {
 // service restarts), and offer the new version when it's running (see noteServer).
 function updateElsewhere(u) {
   const label = (UPDATE_STAGES.find(([k]) => k === u.stage) || UPDATE_STAGES[0])[1];
-  const text = `Craft Conductor is being updated from another device (${label.toLowerCase()}…). This page offers the new version when it's ready.`;
+  const text = tf("Craft Conductor is being updated from another device ({stage}…). This page offers the new version when it's ready.", { stage: midSentence(t(label)) });
   const box = document.getElementById("update-elsewhere");
   if (box) { box.querySelector("span").textContent = t(text); return; }
   bellNote("Craft Conductor is being updated from another device.", { sid: null, key: `update-elsewhere:${u.version}` });
@@ -109,20 +109,21 @@ function osNotify(title, body, tag, key = tag) {  // (a notification from the br
   } catch (_) { /* not allowed */ }
 }
 function offerLaunch(version) {
-  osNotify("Craft Conductor has been updated", "Click to launch the new version.", "cc-updated", `cc-updated:${version}`);
-  bellNote(`Craft Conductor has been updated to ${version}`, { sid: null, key: `self-updated:${version}` });
+  osNotify(t("Craft Conductor has been updated"), t("Click to launch the new version."), "cc-updated", `cc-updated:${version}`);
+  bellNote(tf("Craft Conductor has been updated to {version}", { version }), { sid: null, key: `self-updated:${version}` });
   stickyToast("self-updated", [
-    h("strong", {}, `Craft Conductor has been updated to ${version}`),
+    h("strong", {}, tf("Craft Conductor has been updated to {version}", { version })),
     h("p", { class: "small" }, "Launch the new version to keep using Craft Conductor. This page reloads, and you may need to sign in again."),
     h("div", { class: "row mt-s" }, h("button", { class: "btn primary small", onclick: () => location.reload() }, "Launch the new version")),
   ]);
 }
 function updateFailedText(last) {
-  return `The update to Craft Conductor ${last.to} didn't work` + (last.reverted ? `, so Craft Conductor ${last.from} is back.` : ".");
+  return last.reverted ? tf("The update to Craft Conductor {to} didn't work, so Craft Conductor {from} is back.", { to: last.to, from: last.from })
+    : tf("The update to Craft Conductor {to} didn't work.", { to: last.to });
 }
 function announceUpdateFailed(last) {
   toast(updateFailedText(last), true);
-  osNotify("The Craft Conductor update didn't work", updateFailedText(last), "cc-update-failed");
+  osNotify(t("The Craft Conductor update didn't work"), updateFailedText(last), "cc-update-failed");
 }
 async function versionWatch() {  // (also while signed out: this is public and small)
   if (updateWatch || uninstalling) return;
@@ -197,7 +198,8 @@ function paintRestarting(w, waitedSeconds) {
     h("p", { class: "small muted" }, `${w.from} → ${w.expected}`),
     h("p", { id: "self-updating-stage", role: "status", "aria-live": "polite" }, "Waiting for the new version to start…"),
     h("progress", { "aria-label": "Restarting Craft Conductor" }),
-    h("p", { class: "small muted" }, `Your servers are stopped first, which can take a minute. This page reconnects by itself${waitedSeconds > 20 ? ` (waiting ${waitedSeconds} s)` : ""}.`));
+    h("p", { class: "small muted" }, (waitedSeconds > 20 ? tf("Your servers are stopped first, which can take a minute. This page reconnects by itself (waiting {s} s).", { s: waitedSeconds })
+        : t("Your servers are stopped first, which can take a minute. This page reconnects by itself."))));
 }
 
 // The update didn't work. `log`: lines Craft Conductor kept (null: only what this page saw).
@@ -206,7 +208,7 @@ function updateFailed(w, message, log, restart = false, reverted = false) {
   if (w.closed) return;
   clearTimeout(w.timer);
   w.view = "failed";
-  stepNote(w, `Failed: ${message}`);
+  stepNote(w, tf("Failed: {message}", { message }));
   const lines = log && log.length ? log : w.steps.map((x) => `${x.at.toLocaleTimeString()} ${x.text}`);
   const how = h("div", { class: "hidden small", id: "update-manual" },
     h("p", {}, "Close any Craft Conductor window that's still open, then start Craft Conductor again the way you usually do (the shortcut or program you opened it with, or ",
@@ -216,7 +218,7 @@ function updateFailed(w, message, log, restart = false, reverted = false) {
   fill(w.box,
     h("h2", { id: "self-updating-title" }, restart ? "Craft Conductor could not restart after the update." : "The update didn't finish."),
     h("p", {}, message),
-    restart ? null : h("p", { class: "small muted" }, `Craft Conductor ${w.from} ${reverted ? "was put back and " : ""}is still running. You can try again, or keep using it.`),
+    restart ? null : h("p", { class: "small muted" }, tf(reverted ? "Craft Conductor {from} was put back and is still running. You can try again, or keep using it." : "Craft Conductor {from} is still running. You can try again, or keep using it.", { from: w.from })),
     h("div", { class: "row mt-s" },
       restart
         ? h("button", { class: "btn primary small", onclick: () => retryConnection(w) }, "Retry connection")
@@ -286,7 +288,7 @@ async function updateTick(w) {
   } else if (w.down && last && last.ok === false && (last.at || 0) > w.resultBefore) {
     finishReverted(w, last);  // the new version didn't come up, and the old one was put back
   } else if (w.down) {  // it came back, but not as the new version
-    updateFailed(w, `Craft Conductor started again, but it's still version ${version}, not ${w.expected}.`, null, true);
+    updateFailed(w, tf("Craft Conductor started again, but it's still version {version}, not {expected}.", { version, expected: w.expected }), null, true);
   } else if (state) {   // answering, nothing under way, no failure: it ended without installing
     updateFailed(w, "The update stopped before it was installed.", null, false);
   } else {              // (signed out, or nothing to say yet: keep looking)
@@ -299,14 +301,14 @@ function finishReverted(w, last) {
   w.closed = true;
   setUpdateMark({ failed: true, from: last.from, to: last.to, reverted: !!last.reverted });
   fill(w.box, h("h2", { id: "self-updating-title" }, "The update didn't work"),
-    h("p", { role: "status" }, `Craft Conductor ${last.from} is back. Opening it…`));
+    h("p", { role: "status" }, tf("Craft Conductor {from} is back. Opening it…", { from: last.from })));
   location.reload();
 }
 
 // The new version is answering: this same tab goes to it (no new tab, no new history entry).
 function finishUpdate(w) {
   w.closed = true;
-  fill(w.box, h("h2", { id: "self-updating-title" }, "Craft Conductor is updated"), h("p", { role: "status" }, `Opening version ${w.expected}…`));
+  fill(w.box, h("h2", { id: "self-updating-title" }, "Craft Conductor is updated"), h("p", { role: "status" }, tf("Opening version {expected}…", { expected: w.expected })));
   location.reload();  // (this tab, not a new one; location.replace of the same address would only move to its #fragment)
 }
 
@@ -401,7 +403,7 @@ function settleUpdateMark(hb) {
   if (!m || updateWatch || (hb.self_update && hb.self_update.in_progress)) return;
   setUpdateMark(null);
   if (m.failed) toast(updateFailedText(m), true);  // (m: {from, to, reverted}, like the result it came from)
-  else if (hb.version === m.to) toast(`Craft Conductor is updated to ${hb.version}`);
+  else if (hb.version === m.to) toast(tf("Craft Conductor is updated to {version}", { version: hb.version }));
 }
 
 // ------------------------------------------------------------------- status
@@ -511,7 +513,7 @@ $("#btn-start").addEventListener("click", pressOnce(async () => {
 async function confirmStop(players, name = null) {
   if (players === 0) return true;
   return ask(!name ? "Stop the server? Players will be disconnected."
-    : typeof players === "number" ? `Stop ${name}? ${players} player(s) will be disconnected.` : `Stop ${name}? Players will be disconnected.`,
+    : typeof players === "number" ? tf("Stop {name}? {players} player(s) will be disconnected.", { name, players }) : tf("Stop {name}? Players will be disconnected.", { name }),
   { id: "stop-server", ok: "Stop" });
 }
 $("#btn-stop").addEventListener("click", pressOnce(async () => {

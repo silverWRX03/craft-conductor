@@ -18,8 +18,8 @@ views.mods = () => {
     const installed = (info.installed || []).find((m) => m.key === key);
     const group = installed && cfgInfo ? (cfgInfo.mods || []).find((g) => g.jar === installed.filename) : null;
     return group ? h("button", { class: "btn small", title: group.files.join("\n"),
-      onclick: () => openConfigEditor(`${group.name} config`, group.files) },
-      `⚙ Config${group.files.length > 1 ? ` (${group.files.length})` : ""}`) : null;
+      onclick: () => openConfigEditor(tf("{name} config", { name: group.name }), group.files) },
+      (group.files.length > 1 ? tf("⚙ Config ({n})", { n: group.files.length }) : t("⚙ Config"))) : null;
   };
   // Will what the next update installs start, here and on players' computers (filecheck.py): after
   // every change. Its problems are on the mods' rows, with the fixes it found.
@@ -33,7 +33,7 @@ views.mods = () => {
     renderServerOverview(); refreshModManager("server-mods");
     try {
       const result = await runFileCheck(`mods:${server}`, "/api/mods/filecheck", {}, (j) => {
-        modCheck.progress = j.total ? `${j.done} of ${j.total}` : ""; refreshModManager("server-mods");
+        modCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : ""; refreshModManager("server-mods");
       });
       if (result === null) return;  // (a newer check took over)
       modCheck = { result };
@@ -49,7 +49,7 @@ views.mods = () => {
     apply: async (version, label) => {
       const res = await act(() => api("/api/mods/pin", { method: "POST", body: { key, version } }));
       if (!res) return false;
-      toast(version ? `Version ${label} picked: it's installed with the next update, and updates leave it there.`
+      toast(version ? tf("Version {label} picked: it's installed with the next update, and updates leave it there.", { label })
         : "It follows the newest build again, from the next update.");
       versionLists.delete(key);
       await load();
@@ -75,11 +75,12 @@ views.mods = () => {
     }
     if (!entries.size) return;
     const names = listNames([...entries.values()]);
-    const them = entries.size === 1 ? "it" : "them";
-    if (!(await ask(`${names} ${entries.size === 1 ? "is" : "are"} also in your friends' mods. Remove ${them} from their download too?\n\nCancel keeps ${them} for friends.`,
+    const one = entries.size === 1;
+    if (!(await ask(tf(one ? "{names} is also in your friends' mods. Remove it from their download too?" : "{names} are also in your friends' mods. Remove them from their download too?", { names })
+      + "\n\n" + t(one ? "Cancel keeps it for friends." : "Cancel keeps them for friends."),
       { ok: "Remove from friends' mods" }))) return;
     await act(() => api("/api/client", { method: "POST", body: { mods: (info.players_mods || []).filter((x) => !entries.has(x)) } }),
-      `${names} removed from your friends' mods`);
+      tf("{names} removed from your friends' mods", { names }));
   };
   const serverModItems = () => {
     const r = info || {};
@@ -123,7 +124,8 @@ views.mods = () => {
     const depsOf = (spec) => (spec.deps || []).filter((d) => !picked.has(d.key));
     const removeSpecs = async (specs, what) => {
       for (const x of specs) await removeOne(x);
-      toast(`Removed ${what}. ${specs.length === 1 ? "It's" : "They're"} uninstalled at the next update, with dependencies nothing else needs.`);
+      toast(tf(specs.length === 1 ? "Removed {what}. It's uninstalled at the next update, with dependencies nothing else needs."
+        : "Removed {what}. They're uninstalled at the next update, with dependencies nothing else needs.", { what }));
       await load();
       return true;
     };
@@ -137,8 +139,8 @@ views.mods = () => {
         origin: "selected by you",
         side: inst && inst.datapack ? null : sideFor(spec.key), moved: movedNote(spec.key),
         tags: [spec.required ? null : "optional", inst && inst.datapack ? "datapack" : null,
-          others.length ? `also needed by ${others.map((c) => c.name).join(", ")}` : null,
-          inst && spec.source && inst.source !== spec.source ? `from ${inst.source === "curseforge" ? "CurseForge" : "Modrinth"}` : null].filter(Boolean),
+          others.length ? tf("also needed by {names}", { names: listNames(others.map((c) => c.name)) }) : null,
+          inst && spec.source && inst.source !== spec.source ? tf("from {site}", { site: inst.source === "curseforge" ? "CurseForge" : "Modrinth" }) : null].filter(Boolean),
         warning: skipped.get(spec.key) || "",
         versions: inst && inst.datapack ? null : versionsFor(spec.key, (inst || spec).source), held: heldLabel(spec.key),
         problems: problemsFor(modCheck && modCheck.result, spec.key),
@@ -154,12 +156,14 @@ views.mods = () => {
         remove: async () => {
           const shared = depsOf(spec).map((d) => [d, needersOf(d.key).filter((c) => c.key !== spec.key)]).filter(([, others]) => others.length);
           const going = depsOf(spec).filter((d) => !shared.some(([x]) => x.key === d.key));
-          if (!(await ask(`Remove ${spec.name}?` +
-            (going.length ? ` The mods it needs (${going.map((d) => d.name).join(", ")}) go too.` : "") +
-            (shared.length ? ` ${shared.map(([d]) => d.name).join(", ")} ${shared.length === 1 ? "stays" : "stay"}, because other mods need ${shared.length === 1 ? "it" : "them"}.` : "") +
-            " It's uninstalled at the next update.", { ok: "Remove", danger: true }))) return false;
+          if (!(await ask(tf("Remove {name}?", { name: spec.name }) +
+            (going.length ? " " + tf("The mods it needs ({names}) go too.", { names: going.map((d) => d.name).join(", ") }) : "") +
+            (shared.length ? " " + tf(shared.length === 1 ? "{names} stays, because other mods need it." : "{names} stay, because other mods need them.",
+              { names: listNames(shared.map(([d]) => d.name)) }) : "") +
+            " " + t("It's uninstalled at the next update."), { ok: "Remove", danger: true }))) return false;
           const changed = await removeSpecs([spec], spec.name);
-          for (const [d, others] of shared) toast(`${d.name} wasn't removed: ${others.map((c) => c.name).join(" and ")} ${others.length === 1 ? "needs" : "need"} it too.`);
+          for (const [d, others] of shared) toast(tf(others.length === 1 ? "{name} wasn't removed: {names} needs it too." : "{name} wasn't removed: {names} need it too.",
+            { name: d.name, names: listNames(others.map((c) => c.name)) }));
           await friendsToo([spec]);
           return changed;
         },
@@ -183,7 +187,8 @@ views.mods = () => {
         controls: () => serverConfigButton(key),
         remove: async () => {
           const needers = needersOf(key);
-          if (!(await ask(`${dep.name} is needed by ${needers.map((c) => c.name).join(", ")}, so removing it removes ${needers.length === 1 ? "that mod" : "those mods"} too. Continue?`,
+          if (!(await ask(tf(needers.length === 1 ? "{name} is needed by {names}, so removing it removes that mod too. Continue?"
+            : "{name} is needed by {names}, so removing it removes those mods too. Continue?", { name: dep.name, names: needers.map((c) => c.name).join(", ") }),
             { ok: "Remove", danger: true }))) return false;
           const changed = await removeSpecs(needers, needers.map((c) => c.name).join(", "));
           await friendsToo(needers);
@@ -221,7 +226,7 @@ views.mods = () => {
           if (res) { toast(res.message); await load(); }
         } }, on ? "Switch off" : "Switch on"),
         remove: async () => {
-          if (!(await ask(`Remove ${name}? The file is deleted.`, { ok: "Remove", danger: true }))) return false;
+          if (!(await ask(tf("Remove {name}? The file is deleted.", { name }), { ok: "Remove", danger: true }))) return false;
           const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, action: "remove" } }));
           if (!res) return false;
           toast(res.message); await load(); return true;
@@ -256,8 +261,8 @@ views.mods = () => {
       await load();
     };
     const removeExtra = (slug, name) => async () => {
-      if (!(await ask(`Remove ${name} from friends' download?`, { ok: "Remove", danger: true }))) return false;
-      const res = await act(() => saveExtras((f.mods || []).filter((x) => x !== slug)), `${name} removed`);
+      if (!(await ask(tf("Remove {name} from friends' download?", { name }), { ok: "Remove", danger: true }))) return false;
+      const res = await act(() => saveExtras((f.mods || []).filter((x) => x !== slug)), tf("{name} removed", { name }));
       if (!res) return false;
       await load(); return true;
     };
@@ -289,8 +294,8 @@ views.mods = () => {
           toast(res.message); await load();
         } : null },
         remove: manage ? async () => {
-          if (!(await ask(`Remove ${name} from friends' download?`, { ok: "Remove", danger: true }))) return false;
-          const res = await act(() => api("/api/client/local/remove", { method: "POST", body: { name } }), `${name} removed`);
+          if (!(await ask(tf("Remove {name} from friends' download?", { name }), { ok: "Remove", danger: true }))) return false;
+          const res = await act(() => api("/api/client/local/remove", { method: "POST", body: { name } }), tf("{name} removed", { name }));
           if (!res) return false;
           await load(); return true;
         } : null });
@@ -307,8 +312,8 @@ views.mods = () => {
       (info.known_conflicts || []).length ? h("div", { class: "notice warn mb" },
       h("strong", {}, "Known compatibility reports"),
       (info.known_conflicts || []).map((x) => h("div", { class: "small" },
-        (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`) +
-        " · " + t("reported by {n} people").replace("{n}", x.reports))),
+        (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : tf("{mod} (on its own)", { mod: x.mod })) +
+        " · " + tf("reported by {n} people", { n: x.reports }))),
       h("div", { class: "small muted" }, "From Craft Conductor's shared list of mod conflicts. If the server starts fine, you can ignore this.")) : null],
     onChange: () => renderServerOverview(),
   });
@@ -324,7 +329,7 @@ views.mods = () => {
           trial: { server },
           keepWorking: async (res) => {
             for (const o of res.outliers) await api("/api/mods/remove", { method: "POST", body: { source: o.source, id: o.id } }).catch((e) => toast(e.message, true));
-            toast(`Removed ${res.outliers.map((o) => o.id).join(", ")}. They're uninstalled at the next update.`);
+            toast(tf("Removed {x}. They're uninstalled at the next update.", { x: res.outliers.map((o) => o.id).join(", ") }));
             load();
           },
         }),
@@ -343,20 +348,21 @@ views.mods = () => {
     // Config files, matched to mods by the ids inside their jars.
     const groupByJar = new Map(((cfg && cfg.mods) || []).map((g) => [g.jar, g]));
     const groupFor = (key) => { const x = r.installed.find((m) => m.key === key); return x ? groupByJar.get(x.filename) : null; };
-    const cfgBtn = (g) => g ? h("button", { class: "btn small", title: g.files.join("\n"), onclick: () => openConfigEditor(`${g.name} config`, g.files) },
-      `⚙ Config${g.files.length > 1 ? ` (${g.files.length})` : ""}`) : null;
+    const cfgBtn = (g) => g ? h("button", { class: "btn small", title: g.files.join("\n"), onclick: () => openConfigEditor(tf("{name} config", { name: g.name }), g.files) },
+      (g.files.length > 1 ? tf("⚙ Config ({n})", { n: g.files.length }) : t("⚙ Config"))) : null;
     fill(configsCard, cfg && (cfg.mods.length || cfg.other.length) ? card(["Mod config files",
       infoTip("Change how mods behave. Most changes apply when the server restarts; the previous version of a file is kept each time you save.")],
       h("ul", { class: "list" }, cfg.mods.map((g) => h("li", {},
         h("div", { class: "grow" }, h("strong", {}, g.name), h("div", { class: "small muted" }, g.files.join(", "))), cfgBtn(g))),
         cfg.other.length ? h("li", {}, h("div", { class: "grow" }, h("strong", {}, "Other config files"),
-          h("div", { class: "small muted" }, `${cfg.other.length} file(s) not matched to an installed mod`)),
+          h("div", { class: "small muted" }, tf("{n} file(s) not matched to an installed mod", { n: cfg.other.length }))),
           h("button", { class: "btn small", onclick: () => openConfigEditor("Other config files", cfg.other) }, "⚙ Open")) : null))
       : null);
     // Each mod you added, with the mods installed because it needs them: they go together.
     const removeMods = async (specs, what) => {
       for (const x of specs) await removeOne(x);
-      toast(`Removed ${what}. ${specs.length === 1 ? "It's" : "They're"} uninstalled at the next update, with dependencies nothing else needs.`);
+      toast(tf(specs.length === 1 ? "Removed {what}. It's uninstalled at the next update, with dependencies nothing else needs."
+        : "Removed {what}. They're uninstalled at the next update, with dependencies nothing else needs.", { what }));
       await load();
       await friendsToo(specs);
     };
@@ -371,29 +377,36 @@ views.mods = () => {
         // Dependencies another mod also needs stay; say so before and after.
         const shared = s.deps.map((d) => [d, needersOf(d.key).filter((c) => c.key !== s.key)]).filter(([, others]) => others.length);
         const going = s.deps.filter((d) => !shared.some(([x]) => x.key === d.key));
-        if (!(await ask(`Remove ${s.name}?` +
-          (going.length ? ` The mods it needs (${going.map((d) => d.name).join(", ")}) go too.` : "") +
-          (shared.length ? ` ${shared.map(([d]) => d.name).join(", ")} ${shared.length === 1 ? "stays" : "stay"}, because other mods need ${shared.length === 1 ? "it" : "them"}.` : "") +
-          " It's uninstalled at the next update.", { ok: "Remove", danger: true }))) return;
+        if (!(await ask(tf("Remove {name}?", { name: s.name }) +
+          (going.length ? " " + tf("The mods it needs ({names}) go too.", { names: going.map((d) => d.name).join(", ") }) : "") +
+          (shared.length ? " " + tf(shared.length === 1 ? "{names} stays, because other mods need it." : "{names} stay, because other mods need them.",
+            { names: listNames(shared.map(([d]) => d.name)) }) : "") +
+          " " + t("It's uninstalled at the next update."), { ok: "Remove", danger: true }))) return;
         removeMods([s], s.name);
-        for (const [d, others] of shared) toast(`${d.name} wasn't removed: ${others.map((c) => c.name).join(" and ")} ${others.length === 1 ? "needs" : "need"} it too.`);
+        for (const [d, others] of shared) toast(tf(others.length === 1 ? "{name} wasn't removed: {names} needs it too." : "{name} wasn't removed: {names} need it too.",
+            { name: d.name, names: listNames(others.map((c) => c.name)) }));
       } }, "Remove")),
       ...s.deps.map((d) => h("li", { class: "dep" },
-        h("div", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name), h("span", { class: "tag" }, `needed by ${needersOf(d.key).map((c) => c.name).join(", ")}`)),
+        h("div", { class: "grow" }, "↳ ", h("strong", { translate: "no" }, d.name), h("span", { class: "tag" }, tf("needed by {names}", { names: needersOf(d.key).map((c) => c.name).join(", ") }))),
         h("button", { class: "btn ghost small", onclick: async () => {
           const needers = needersOf(d.key);
-          if (await ask(`${d.name} is needed by ${needers.map((c) => c.name).join(", ")}, so removing it removes ${needers.length === 1 ? "that mod" : "those mods"} too. Continue?`, { ok: "Remove", danger: true }))
+          if (await ask(tf(needers.length === 1 ? "{name} is needed by {names}, so removing it removes that mod too. Continue?"
+            : "{name} is needed by {names}, so removing it removes those mods too. Continue?", { name: d.name, names: needers.map((c) => c.name).join(", ") }), { ok: "Remove", danger: true }))
             removeMods(needers, needers.map((c) => c.name).join(", "));
         } }, "Remove")))])) : h("p", { class: "empty" }, "No mods configured."));
 
+    const neededBy = (key) => {
+      const by = (r.installed.find((x) => x.key === key) || {}).name;
+      return by ? tf("needed by {names}", { names: by }) : t("needed by another mod");
+    };
     fill(installed, 
       r.installed.length ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Mod"), h("th", {}, "Version"), h("th", {}, "File"))),
         h("tbody", {}, r.installed.map((m) => h("tr", {},
-          h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, `needed by ${(r.installed.find((x) => x.key === m.dependency_of) || {}).name || "another mod"}`) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
+          h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, neededBy(m.dependency_of)) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
           h("td", {}, m.version), h("td", {}, h("code", {}, m.filename)))))) : h("p", { class: "empty" }, "Nothing installed yet."),
       (r.known_conflicts || []).length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Other people found these don't work together: "),
-        r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`)
-          + " · " + t("reported by {n} people").replace("{n}", x.reports))),
+        r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : tf("{mod} (on its own)", { mod: x.mod }))
+          + " · " + tf("reported by {n} people", { n: x.reports }))),
         h("div", { class: "small muted" }, "From Craft Conductor's shared list of mod conflicts. If the server starts fine, you can ignore this.")) : null,
       r.skipped.length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Not installed: "),
         r.skipped.map((x) => h("div", { class: "small" }, `${x.key}: ${x.reason}`))) : null,
@@ -404,7 +417,7 @@ views.mods = () => {
           [...r.unmanaged.map((x) => [x, true]), ...(r.disabled || []).map((x) => [x, false])].map(([x, on]) => h("li", {},
             h("code", { class: "grow" }, x), on ? null : h("span", { class: "tag" }, "off"),
             h("button", { class: "btn small", onclick: () => act(() => api("/api/mods/jar", { method: "POST", body: { name: x, action: on ? "disable" : "enable" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, on ? "Switch off" : "Switch on"),
-            h("button", { class: "btn small ghost", onclick: async () => (await ask(`Remove ${x}? The file is deleted.`, { ok: "Remove", danger: true })) &&
+            h("button", { class: "btn small ghost", onclick: async () => (await ask(tf("Remove {x}? The file is deleted.", { x }), { ok: "Remove", danger: true })) &&
               act(() => api("/api/mods/jar", { method: "POST", body: { name: x, action: "remove" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, "Remove"))))) : null,
     );
     renderServerOverview();
@@ -417,7 +430,7 @@ views.mods = () => {
     for (const f of [...picker.files]) {
       const r = await api(`/api/mods/local?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
         .catch((e) => { toast(`${f.name}: ${e.message}`, true); return null; });
-      if (r) toast(r.managed ? `${r.name}: found on Modrinth, so Craft Conductor will keep it up to date` : `${r.name} added as your own file (Craft Conductor won't update it)`);
+      if (r) toast(r.managed ? tf("{name}: found on Modrinth, so Craft Conductor will keep it up to date", { name: r.name }) : tf("{name} added as your own file (Craft Conductor won't update it)", { name: r.name }));
     }
     picker.value = "";
     load();
@@ -455,20 +468,20 @@ function modSetsCard(after) {
     if (!r) return;
     fill(list, r.sets.length ? h("ul", { class: "list" }, r.sets.map((x) => h("li", {},
       h("div", { class: "grow" }, h("strong", {}, x.name),
-        h("div", { class: "muted small" }, `${x.mods.length} mod${x.mods.length === 1 ? "" : "s"}` + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
-          (x.saved ? ` · saved ${ago(x.saved)}` : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
+        h("div", { class: "muted small" }, tf(x.mods.length === 1 ? "{n} mod" : "{n} mods", { n: x.mods.length }) + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
+          (x.saved ? " · " + tf("saved {when}", { when: ago(x.saved) }) : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
       h("button", { class: "btn small", onclick: async () => {
-        if (!(await ask(`Switch to "${x.name}"?\n\nThe mods you have now are saved first as "Before ${x.name}", so you can switch back. The new list is installed with the next update.`, { ok: "Switch" }))) return;
+        if (!(await ask(tf("Switch to \"{name}\"?", { name: x.name }) + "\n\n" + tf("The mods you have now are saved first as \"Before {name}\", so you can switch back. The new list is installed with the next update.", { name: x.name }), { ok: "Switch" }))) return;
         const res = await act(() => api("/api/modsets/restore", { method: "POST", body: { name: x.name } }));
         if (!res) return;
         toast(res.message);
         const mc = status && status.minecraft;
-        if (mc && await ask(`Install the mods from "${x.name}" now?\n\nThe server updates its mods for Minecraft ${mc} and restarts (players get the countdown first).`, { ok: "Install now" }))
+        if (mc && await ask(tf("Install the mods from \"{name}\" now?", { name: x.name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: mc }), { ok: "Install now" }))
           await act(() => api("/api/updates/apply", { method: "POST", body: { target: mc } }), "Installing…");
         load(); after();
       } }, "Switch to it"),
       h("a", { class: "btn small ghost", href: scoped(`/api/modsets/export?name=${encodeURIComponent(x.name)}`), download: "", title: "Download as a file" }, "⬇"),
-      h("button", { class: "btn small ghost", title: "Delete", onclick: async () => (await ask(`Delete the saved list "${x.name}"? The server's mods don't change.`, { ok: "Delete", danger: true })) &&
+      h("button", { class: "btn small ghost", title: "Delete", onclick: async () => (await ask(tf("Delete the saved list \"{name}\"? The server's mods don't change.", { name: x.name }), { ok: "Delete", danger: true })) &&
         act(() => api("/api/modsets/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(load) }, "✕"))))
       : h("p", { class: "muted small" }, "No saved lists yet."));
   };
@@ -504,15 +517,15 @@ function openAreaRestore(b) {
   const note = h("p", { class: "muted small" });
   const update = () => {
     const w = Math.abs(Math.floor(x2.value / 16) - Math.floor(x1.value / 16)) + 1, d = Math.abs(Math.floor(z2.value / 16) - Math.floor(z1.value / 16)) + 1;
-    note.textContent = `${w * d} chunk(s): ${w * 16} × ${d * 16} blocks, rounded out to whole chunks.`;
+    note.textContent = tf("{chunks} chunk(s): {w} × {d} blocks, rounded out to whole chunks.", { chunks: w * d, w: w * 16, d: d * 16 });
   };
   [x1, z1, x2, z2].forEach((el) => el.addEventListener("input", update));
   update();
   const close = () => $("#area-restore").remove();
   const go = async () => {
     const body = { name: b.name, dimension: dim.value, x1: Number(x1.value), z1: Number(z1.value), x2: Number(x2.value), z2: Number(z2.value) };
-    if (!(await ask(`Put this area back as it was in ${b.name}? Everything else in the world stays as it is now. ` +
-      "Craft Conductor backs up the world first, so you can undo it.", { ok: "Put it back", danger: true }))) return;
+    if (!(await ask(tf("Put this area back as it was in {name}? Everything else in the world stays as it is now. ", { name: b.name }) +
+      t("Craft Conductor backs up the world first, so you can undo it."), { ok: "Put it back", danger: true }))) return;
     const r = await act(() => api("/api/backups/area", { method: "POST", body }), "Putting the area back…");
     if (r) close();
   };

@@ -20,7 +20,8 @@ views.setup = () => {
   // The test start blamed a mod that only runs on players' computers: offer what the Dashboard does,
   // here, where the choices can still change (the modpack's mod is left off the server).
   const playersOnlyFix = (error) => {
-    if (st.playersOnlyDone) return h("div", { class: "small mt-s ok-text" }, `✓ ${st.playersOnlyDone} Press Create my server to try again.`);
+    if (st.playersOnlyDone) return h("div", { class: "small mt-s ok-text" }, tf(st.playersOnlyDone.toPlayers ? "✓ {name} goes in players' mods instead of on the server. Press Create my server to try again."
+      : "✓ {name} is left out. Press Create my server to try again.", st.playersOnlyDone));
     const c = setupPlayersOnlyMod(error);
     if (!c) return null;
     const apply = (toPlayers) => {
@@ -32,16 +33,16 @@ views.setup = () => {
         st.mods.delete(c.key);
       }
       if (toPlayers) { st.clientMods.set(c.key, c.name); st.friends = true; }
-      st.playersOnlyDone = toPlayers ? `${c.name} goes in players' mods instead of on the server.` : `${c.name} is left out.`;
+      st.playersOnlyDone = { name: c.name, toPlayers };
       setupChanged();
       renderForm(error);
     };
     return h("div", { class: "mt-s" },
-      h("p", { class: "small" }, `${c.name} only runs on players' computers, so the server can't start with it. ` +
-        "Move it to players' mods (it goes in your friends' download instead), or leave it out, then try again."),
+      h("p", { class: "small" }, tf("{name} only runs on players' computers, so the server can't start with it. ", { name: c.name }) +
+        t("Move it to players' mods (it goes in your friends' download instead), or leave it out, then try again.")),
       h("div", { class: "row" },
-        h("button", { type: "button", class: "btn small primary", onclick: () => apply(true) }, `Move ${c.name} to players' mods`),
-        h("button", { type: "button", class: "btn small", onclick: () => apply(false) }, `Leave ${c.name} out`)));
+        h("button", { type: "button", class: "btn small primary", onclick: () => apply(true) }, tf("Move {name} to players' mods", { name: c.name })),
+        h("button", { type: "button", class: "btn small", onclick: () => apply(false) }, tf("Leave {name} out", { name: c.name }))));
   };
 
   // A choice redraws the form: keyboard focus stays where it was (the same field, or the server type that was
@@ -159,7 +160,7 @@ views.setup = () => {
     const betas = opts.betas || [];
     const version = h("select", { id: "setup-version", onchange: (e) => { st.minecraft = e.target.value; setupRecheckMods(); renderForm(); } },
       h("option", { value: "latest" }, "Newest release (recommended)"),
-      st.showBetas && betas.length ? h("optgroup", { label: "Beta versions (for testing)" }, betas.map((v) => h("option", { value: v }, `Minecraft ${v} (beta)`))) : null,
+      st.showBetas && betas.length ? h("optgroup", { label: "Beta versions (for testing)" }, betas.map((v) => h("option", { value: v }, tf("Minecraft {v} (beta)", { v })))) : null,
       h("optgroup", { label: "Releases" }, opts.versions.map((v) => h("option", { value: v }, `Minecraft ${v}`))));
     const isBeta = betas.includes(st.minecraft);
     const betaToggle = betas.length ? h("label", { class: "row mt-s" },
@@ -169,7 +170,7 @@ views.setup = () => {
         renderForm();
       } }),
       h("span", {}, "Show beta versions (snapshots and pre-releases of the next Minecraft)")) : null;
-    const betaNote = isBeta ? h("div", { class: "notice warn mt-s" }, h("strong", {}, `Minecraft ${st.minecraft} is a beta. `),
+    const betaNote = isBeta ? h("div", { class: "notice warn mt-s" }, h("strong", {}, tf("Minecraft {minecraft} is a beta. ", { minecraft: st.minecraft })),
       "It's for trying what's coming: things may break, a world opened in it can't go back to a release, and most mods " +
       "(and the NeoForge and Forge loaders) don't support betas yet. The server stays on this version until you change it in Settings. " +
       "To try a beta with an existing world, use \"Test a beta version\" on that server's Updates page instead: it works on a copy.") : null;
@@ -188,7 +189,7 @@ views.setup = () => {
     const handSection = () => {
       if (st.hand === null) return h("div", { class: "notice mb" }, "Checking whether any of these mods must be downloaded from CurseForge by hand…");
       if (!st.hand.length) return st.handError ? h("div", { class: "notice warn mb" },
-        `Couldn't check which mods must be downloaded by hand (${st.handError}). If some must, setup asks for them while it creates the server.`) : null;
+        tf("Couldn't check which mods must be downloaded by hand ({handError}). If some must, setup asks for them while it creates the server.", { handError: st.handError })) : null;
       const left = setupHandMissing().length;
       const noDownloads = st.handPlaces && !st.handPlaces.downloads;
       const here = handOnThisComputer();
@@ -210,15 +211,15 @@ views.setup = () => {
               h("div", { class: "mod-manager-name" }, h("strong", {}, m.name),
                 h("span", { class: "tag" + (got ? "" : wrong ? " bad" : " warn") }, got ? "✓ loaded" : wrong ? "wrong file" : "not downloaded yet")),
               h("div", { class: "muted small" }, [m.version, m.filename].filter(Boolean).join(" · ")),
-              wrong ? h("div", { class: "small bad-text" }, `The file in ${handWhere(st.handWrong.get(m.filename))} is another one ` +
-                "(another version, or a download that went wrong): download it again from its link.") : null),
+              wrong ? h("div", { class: "small bad-text" }, tf("The file in {place} is another one (another version, or a download that went wrong): download it again from its link.",
+                { place: handWhere(st.handWrong.get(m.filename)) })) : null),
             got ? null : h("a", { class: "btn small primary", href: m.url, target: "_blank", rel: "noopener noreferrer",
               onclick: () => st.handClicked.add(m.filename) }, "Download from CurseForge ↗"));
         })),
         left && here && isOwner() ? handPlaces(st.handPlaces, (places) => { st.handPlaces = places; st.onHand(); }) : null,
         h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn" + (left ? " primary" : ""), onclick: () => setupLoadHand() }, "Load downloaded mods"),
           left && here && isOwner() ? h("button", { type: "button", class: "btn", onclick: setupChooseHandFolder }, "Choose the folder…") : null,
-          h("span", { class: "muted small" }, left ? `${left} still to load.` : "")));
+          h("span", { class: "muted small" }, left ? tf("{left} still to load.", { left }) : "")));
       section.addEventListener("dragover", (e) => { e.preventDefault(); section.classList.add("over"); });
       section.addEventListener("dragleave", () => section.classList.remove("over"));
       section.addEventListener("drop", (e) => { e.preventDefault(); section.classList.remove("over"); setupLoadHand([...e.dataTransfer.files]); });
@@ -228,15 +229,15 @@ views.setup = () => {
       openModManager({
         title: runsPlugins(st.loader) ? "Manage Plugins" : "Manage Mods",
         description: st.modpack
-          ? `Everything this setup will add, including ${st.modpack.name}. Dependencies are marked separately.`
+          ? tf("Everything this setup will add, including {name}. Dependencies are marked separately.", { name: st.modpack.name })
           : "Everything this setup will add. Dependencies are marked separately.",
         owner: "setup-server-mods",
         getItems: setupAllModItems,
         getHeader: () => [
           (st.modChanges || []).length ? h("details", { class: "notice mb", "aria-label": "What changed" },
-            h("summary", {}, h("strong", {}, `What changed for ${setupLoaderLabel()} ${setupModVersion()}`.trim() + ` (${st.modChanges.length})`)),
+            h("summary", {}, h("strong", {}, tf("What changed for {loader} {version}", { loader: setupLoaderLabel(), version: setupModVersion() }).trim() + ` (${st.modChanges.length})`)),
             h("ul", { class: "small mt-s" }, st.modChanges.map((x) => h("li", {}, x)))) : null,
-          st.modpack && st.modpack.error ? h("div", { class: "notice warn mb" }, `Couldn't read the modpack's mod list: ${st.modpack.error}`) : null,
+          st.modpack && st.modpack.error ? h("div", { class: "notice warn mb" }, tf("Couldn't read the modpack's mod list: {error}", { error: st.modpack.error })) : null,
           fileCheckNotice(st.fileCheck, "server", "The server wouldn't start with these mods:"),
           st.fileCheck && st.fileCheck.result && fileCheckBad(st.fileCheck, "client") ? fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
           handSection()],
@@ -289,7 +290,7 @@ views.setup = () => {
             st.modpack.loading ? "Reading the modpack's included mods…"
               : st.modpack.error ? "The modpack is selected, but its included mod list could not be read yet."
                 : active === null ? `Minecraft ${st.minecraft}, ${loaderLabel}`
-                  : `Adds ${active} mods${removed ? ` · ${removed} manually removed` : ""} · Minecraft ${st.minecraft} · ${loaderLabel}`),
+                  : [tf("Adds {n} mods", { n: active }), removed ? tf("{n} manually removed", { n: removed }) : null, `Minecraft ${st.minecraft}`, loaderLabel].filter(Boolean).join(" · ")),
           h("div", { class: "small muted" }, "The pack stays selected when individual mods are removed; its configs and other setup files are kept.")),
         manageButton("Manage Mods", openSetupMods, { alert: setupServerAttention(), small: true }),
         h("button", { type: "button", class: "btn small danger", onclick: () => { setupChoosePack(null); st.minecraft = "latest"; renderForm(); } }, "Remove modpack"));
@@ -321,7 +322,7 @@ views.setup = () => {
       renderForm();
     } },
       Array.from({ length: 32 }, (_, i) => i + 1).map((g) => h("option", { value: String(g) },
-        `${g} GB${g === opts.memory_gb ? " (suggested)" : ""}${ram && g > ram ? " (more than this computer has)" : ""}`)));
+        [`${g} GB`, g === opts.memory_gb ? t("(suggested)") : null, ram && g > ram ? t("(more than this computer has)") : null].filter(Boolean).join(" "))));
     mem.value = String(st.memory_gb);
 
     // The Minecraft port, checked as you type: other servers here, Craft Conductor itself, other programs.
@@ -335,10 +336,10 @@ views.setup = () => {
         if (opts.network_option) return;  // `craft-conductor run`: a single server, nothing to compare with
         const r = await api(`/api/hub/port?port=${port}${isNew ? "" : "&exclude=" + encodeURIComponent(server)}`).catch(() => null);
         if (!r || Number(input.value) !== port) return;
-        if (r.used_by) { note.className = "small bad-text"; note.textContent = `Already used by ${r.used_by}. Try ${r.suggestion}.`; }
-        else if (r["craft-conductor"]) { note.className = "small bad-text"; note.textContent = `craft-conductor itself uses this port. Try ${r.suggestion}.`; }
-        else if (r.busy) { note.className = "small warn-text"; note.textContent = `Another program on this computer is using port ${port}; the server won't start until it's free. Try ${r.suggestion}.`; }
-        else { note.className = "small ok-text"; note.textContent = `Port ${port} is free.` + (port === 25565 ? "" : " Friends connect with your address followed by :" + port + "."); }
+        if (r.used_by) { note.className = "small bad-text"; note.textContent = tf("Already used by {name}. Try {port}.", { name: r.used_by, port: r.suggestion }); }
+        else if (r["craft-conductor"]) { note.className = "small bad-text"; note.textContent = tf("craft-conductor itself uses this port. Try {port}.", { port: r.suggestion }); }
+        else if (r.busy) { note.className = "small warn-text"; note.textContent = tf("Another program on this computer is using port {port}; the server won't start until it's free. Try {other}.", { port, other: r.suggestion }); }
+        else { note.className = "small ok-text"; note.textContent = tf("Port {port} is free.", { port }) + (port === 25565 ? "" : " " + tf("Friends connect with your address followed by :{port}.", { port })); }
       };
       input.addEventListener("input", () => { st.port = Number(input.value); st.portChosen = st.portTyped = true; clearTimeout(timer); timer = setTimeout(check, 300); });
       check();
@@ -360,7 +361,7 @@ views.setup = () => {
         h("button", { type: "button", class: "choice" + (st.world ? " selected" : ""), onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) },
           h("strong", {}, "Import a world"), h("span", { class: "small muted" }, "Bring a singleplayer world or a world .zip, from any version of Minecraft Java."))),
       st.world ? h("div", { class: "notice mt-s" }, h("strong", {}, st.world.name),
-        st.world.version ? h("span", { class: "muted" }, ` · last played on Minecraft ${st.world.version}`) : null,
+        st.world.version ? h("span", { class: "muted" }, tf(" · last played on Minecraft {version}", { version: st.world.version })) : null,
         h("div", { class: "small muted" }, "Minecraft upgrades an older world when the server first starts; a world can't go back to an older version, " +
           "and blocks from mods the server doesn't have are lost."),
         (() => {  // (a newer world than the server: asked before it's brought in, #233)
@@ -368,11 +369,11 @@ views.setup = () => {
           if (!newer) return null;
           const canUse = (opts.versions || []).includes(newer);
           return h("div", { class: "notice warn mt-s", role: "note" },
-            h("strong", {}, `This world was last played on Minecraft ${newer}, newer than this server's ${setupModVersion()}. `),
-            `Opening it in an older version can lose what ${newer} added (blocks, items, whole chunks).`,
+            h("strong", {}, tf("This world was last played on Minecraft {newer}, newer than this server's {version}. ", { newer, version: setupModVersion() })),
+            tf("Opening it in an older version can lose what {newer} added (blocks, items, whole chunks).", { newer }),
             st.world.olderOk ? h("div", { class: "small mt-s" }, "✓ You chose to import it anyway.") :
               h("div", { class: "row mt-s wrap" },
-                canUse ? h("button", { type: "button", class: "btn small", onclick: () => { st.minecraft = newer; setupRecheckMods(); renderForm(); } }, `Use Minecraft ${newer}`) : null,
+                canUse ? h("button", { type: "button", class: "btn small", onclick: () => { st.minecraft = newer; setupRecheckMods(); renderForm(); } }, tf("Use Minecraft {v}", { v: newer })) : null,
                 h("button", { type: "button", class: "btn small", onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) }, "Choose another world"),
                 h("button", { type: "button", class: "btn small danger", onclick: () => { st.world.olderOk = true; renderForm(); } }, "Import anyway")));
         })(),
@@ -380,7 +381,8 @@ views.setup = () => {
           const gone = setupWorldModsMissing(hasMods);
           if (!gone.length) return null;
           return h("div", { class: "notice warn mt-s", role: "note" },
-            h("strong", {}, `This world was played with mods: ${listNames(gone.slice(0, 12))}${gone.length > 12 ? ` and ${gone.length - 12} more` : ""}. `),
+            h("strong", {}, gone.length > 12 ? tf("This world was played with mods: {names} and {n} more. ", { names: gone.slice(0, 12).join(", "), n: gone.length - 12 })
+              : tf("This world was played with mods: {names}. ", { names: gone.join(", ") })),
             "Their blocks and items are lost on a server without them. Add them on the Mods card (where they're for this server type and version), or choose another world.",
             st.world.modsOk ? h("div", { class: "small mt-s" }, "✓ You chose to use it anyway.") :
               h("div", { class: "row mt-s wrap" },
@@ -446,10 +448,12 @@ views.setup = () => {
       }
       // Only the mods you picked: their dependencies are installed with them (and go with them).
       const bad = [...st.mods.values()].filter((m) => m.bad);
-      if (bad.length && !(await ask(`${bad.map((m) => `${m.name}: ${m.bad}`).join("\n")}\n\nCraft Conductor won't change your Minecraft version to make ${bad.length === 1 ? "it" : "them"} work: ` +
-        "a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out.\n\nCreate the server anyway?", { ok: "Create anyway" }))) return;
+      if (bad.length && !(await ask(bad.map((m) => `${m.name}: ${m.bad}`).join("\n") + "\n\n"
+        + t(bad.length === 1 ? "Craft Conductor won't change your Minecraft version to make it work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out."
+          : "Craft Conductor won't change your Minecraft version to make them work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out.")
+        + "\n\n" + t("Create the server anyway?"), { ok: "Create anyway" }))) return;
       if (setupWorldNewer() && !st.world.olderOk) {
-        toast(`The world is from Minecraft ${setupWorldNewer()}, newer than this server: choose what to do on the World card first.`, true);
+        toast(tf("The world is from Minecraft {setupWorldNewer}, newer than this server: choose what to do on the World card first.", { setupWorldNewer: setupWorldNewer() }), true);
         return;
       }
       const mods = [...st.mods].filter(([, m]) => m.explicit && m.required).map(([slug]) => slug);
@@ -474,7 +478,7 @@ views.setup = () => {
         if (st.ownerName && !NAME_OK.test(st.ownerName)) { toast("Your Minecraft name is 1 to 16 letters, numbers or _.", true); return; }
         body.properties["white-list"] = st.properties["white-list"];
         if (st.properties["white-list"] === "false") {
-          if (!(await ask(`Make the server with the whitelist off?\n\n${REACH_TEXT.whitelist}`, { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true }))) {
+          if (!(await ask(t("Make the server with the whitelist off?") + "\n\n" + (REACH_TEXT.whitelist), { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true }))) {
             st.properties["white-list"] = "true";
             renderForm();
             return;
@@ -545,11 +549,11 @@ views.setup = () => {
       h("label", { class: "row" }, eula, h("span", {}, "I accept the ",
         h("a", { href: "https://aka.ms/MinecraftEULA", target: "_blank", rel: "noopener noreferrer" }, "Minecraft EULA ↗"),
         ", which every Minecraft server must follow.")),
-      h("p", { class: "muted small" }, `Your server will be created in ${opts.server_dir}`),
+      h("p", { class: "muted small" }, tf("Your server will be created in {server_dir}", { server_dir: opts.server_dir })),
       createBox));
 
     const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" moves up once every mod supports the next version. A version you pick stays (mods still update). Mods never change it.")], field("Version", version,
-          st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.`
+          st.minecraft === "latest" && st.newest ? tf("Newest release: Minecraft {version}. Upgrades when all mods support the next version.", { version: st.newest })
             : st.followNewest && st.followNewest === st.minecraft ? t("The newest Minecraft all of these mods support. It moves up once they support the next version.") : null),
           betaToggle, betaNote);
     const settingsCard = card(modsCard ? "5. Settings" : "4. Settings",
@@ -558,8 +562,9 @@ views.setup = () => {
             field("Max players", inp("max_players", { type: "number", min: 1, max: 1000 })),
             field("Difficulty", sel("difficulty", opts.difficulties)),
             field("Game mode", sel("gamemode", opts.gamemodes)),
-            field("Memory", mem, [ram ? (st.memory_gb > ram - 2 ? `This computer has ${ram} GB. Leave some for Windows and other programs, or the server may crash.` : `This computer has ${ram} GB.`) : "",
-              st.aikar && st.memory_gb > AIKAR_ABOVE_GB ? " Aikar's flags: on (smoother garbage collection)." : ""].join("") || null),
+            field("Memory", mem, [ram ? (st.memory_gb > ram - 2 ? tf("This computer has {ram} GB. Leave some for Windows and other programs, or the server may crash.", { ram })
+              : tf("This computer has {ram} GB.", { ram })) : "",
+              st.aikar && st.memory_gb > AIKAR_ABOVE_GB ? " " + t("Aikar's flags: on (smoother garbage collection).") : ""].join("") || null),
             portField()),
           opts.network_option ? h("label", { class: "row mt" }, lan, h("span", {}, "Let other devices on my network (like my phone) open this control panel")) : null,
           opts.network_option ? null : h("div", { class: "row mt" },
@@ -647,7 +652,7 @@ views.setup = () => {
       const open = () => openManualDownloads({ items: wait, onStop: stopSetup,
         intro: "Setup is waiting for these mods: their authors don't let other apps download them. Download each file from CurseForge, then drag it onto the box at the bottom. Setup carries on by itself once they're all in." });
       fill(manualBox, h("div", { class: "notice warn mt-s" }, h("div", { class: "row" },
-        h("span", { class: "grow" }, `Waiting for ${wait.length} mod(s) to be downloaded by hand.`),
+        h("span", { class: "grow" }, tf("Waiting for {n} mod(s) to be downloaded by hand.", { n: wait.length })),
         h("button", { type: "button", class: "btn primary", onclick: open }, "Download them"))));
       if (first) open();
     };

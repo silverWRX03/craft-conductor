@@ -198,7 +198,7 @@ function timeDrums(slot, end, onPick, label) {
   const set24 = () => { hr = (h12 % 12) + (pm ? 12 : 0); tell(); };
   return h("div", { class: "drums" },
     drum(hours, h12 - 1, (i) => { h12 = i + 1; set24(); }, `${label}: ${t("hour")}`), h("span", { class: "drum-colon" }, ":"), minutes,
-    drum(["AM", "PM"], pm ? 1 : 0, (i) => { pm = i === 1; set24(); }, `${label}: AM/PM`));
+    drum(["AM", "PM"], pm ? 1 : 0, (i) => { pm = i === 1; set24(); }, tf("{label}: AM/PM", { label })));
 }
 // A day's sheet: its windows, each from and to a time, + Add hours, and Copy to other days.
 function openDaySheet(d, week, onDone) {
@@ -399,7 +399,7 @@ views.schedule = () => {
         h("label", { class: "row check-row" }, h("input", { type: "checkbox", checked: waitOn, onchange: (e) => { waitOn = e.target.checked; setEdited(true); } }),
           h("span", {}, "Wait for players to leave, up to"),
           h("select", { "aria-label": t("Minutes to wait"), onchange: (e) => { waitMin = Number(e.target.value); setEdited(true); } },
-            [10, 15, 30, 60, 120].map((m) => h("option", { value: String(m), selected: m === waitMin }, `${m} min`)))),
+            [10, 15, 30, 60, 120].map((m) => h("option", { value: String(m), selected: m === waitMin }, tf("{m} min", { m }))))),
         h("label", { class: "row check-row" }, h("input", { type: "checkbox", checked: backupFirst, onchange: (e) => { backupFirst = e.target.checked; setEdited(true); } }),
           h("span", {}, "Back up first"))));
     if (!use) hoursPart.inert = true;
@@ -489,7 +489,7 @@ function worldTools() {
     const r = await act(() => api("/api/mods/add", { method: "POST", body: { source: "modrinth", id: "chunky", required: false } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(`Chunky is added. Install it now?\n\nThe server updates its mods for Minecraft ${st.minecraft} and restarts (players get the countdown first).`, { ok: "Install now" }))
+    if (st.minecraft && await ask(t("Chunky is added. Install it now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
       await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), "Installing Chunky…");
     else toast("Chunky is added: it's installed with the next update.");
   };
@@ -500,7 +500,7 @@ function worldTools() {
     if (!r.running) { fill(body, h("p", { class: "muted small" }, "Start the server to change game rules, world border, or terrain pre-generation.")); return; }
     const rule = (x) => {
       const input = x.kind === "bool" ? h("input", { type: "checkbox", checked: x.value === "true" }) : h("input", { type: "number", value: x.value, class: "narrow" });
-      input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), `${x.id} changed`));
+      input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), tf("{id} changed", { id: x.id })));
       return h("label", { class: "row rule" }, input, h("span", { class: "grow" }, h("code", {}, x.id), " ", h("span", { class: "muted small" }, x.words)));
     };
     const otherName = h("input", { placeholder: "any game rule", class: "mono" }), otherValue = h("input", { placeholder: "true, false or a number", class: "mono" });
@@ -516,13 +516,13 @@ function worldTools() {
         h("div", { class: "row mt-s" }, otherName, otherValue, h("button", { class: "btn small", onclick: () => otherName.value.trim() &&
           act(() => api("/api/world/rule", { method: "POST", body: { rule: otherName.value.trim(), value: otherValue.value.trim().toLowerCase() } }), "Game rule changed") }, "Set"))),
       h("h4", { class: "mt" }, "World border", infoTip("A border keeps the world a size this computer can handle and players can find each other in.")),
-      h("p", { class: "muted small" }, r.border && r.border < 59999968 ? `The world is ${Math.round(r.border).toLocaleString()} blocks wide.` : "No border: the world goes on (almost) for ever."),
+      h("p", { class: "muted small" }, r.border && r.border < 59999968 ? tf("The world is {n} blocks wide.", { n: Math.round(r.border).toLocaleString() }) : "No border: the world goes on (almost) for ever."),
       h("div", { class: "row" }, h("label", {}, "Width (blocks)", size), h("label", {}, "Centre X", bx), h("label", {}, "Centre Z", bz),
         h("button", { class: "btn", onclick: () => size.value && act(() => api("/api/world/border", { method: "POST", body: { diameter: Number(size.value), x: Number(bx.value), z: Number(bz.value) } }), "World border set").then(load) }, "Set border")),
       h("h4", { class: "mt" }, "Pre-generate terrain", infoTip("Making new terrain is the heaviest thing a server does. Generating it ahead of time, while nobody's playing, means no lag spikes when people explore.")),
       r.chunky ? [
         pg ? h("div", { class: "mt-s" }, h("div", { class: "bar" }, h("span", { class: "bar-fill", "data-pct": String(pg.percent || 0) })),
-          h("div", { class: "muted small" }, pg.running ? `${(pg.percent || 0).toFixed(1)}% done` : "Finished (or stopped).")) : null,
+          h("div", { class: "muted small" }, pg.running ? tf("{percent}% done", { percent: (pg.percent || 0).toFixed(1) }) : "Finished (or stopped).")) : null,
         h("div", { class: "row mt-s" }, radius, h("button", { class: "btn primary", onclick: () => chunkyAct("start", { radius: Number(radius.value), x: Number(bx.value), z: Number(bz.value) }) }, "Start"),
           h("button", { class: "btn small", onclick: () => chunkyAct("pause") }, "Pause"), h("button", { class: "btn small", onclick: () => chunkyAct("continue") }, "Continue"),
           h("button", { class: "btn small ghost", onclick: () => chunkyAct("cancel") }, "Cancel"))]
@@ -541,9 +541,9 @@ function webMapCard() {
     const r = await act(() => api("/api/webmap/add", { method: "POST", body: { kind } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(`${name} is added. Install it now?\n\nThe server updates its mods for Minecraft ${st.minecraft} and restarts (players get the countdown first).`, { ok: "Install now" }))
-      await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), `Installing ${name}…`);
-    else toast(`${name} is added: it's installed with the next update.`);
+    if (st.minecraft && await ask(tf("{name} is added. Install it now?", { name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
+      await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), tf("Installing {name}…", { name }));
+    else toast(tf("{name} is added: it's installed with the next update.", { name }));
     load();
   };
   const load = async () => {
@@ -554,11 +554,11 @@ function webMapCard() {
       const offered = [["bluemap", "BlueMap", "3D, looks like the game. Needs more disk space and a while to draw the first time."],
         ["dynmap", "Dynmap", "Flat, like a road map. Lighter."]].filter(([kind]) => (r.available || {})[kind] !== false);
       fill(body,
-        r.listed ? h("p", { class: "small" }, `${r.maps[r.listed]} is added and is installed with the next update.`)
+        r.listed ? h("p", { class: "small" }, tf("{name} is added and is installed with the next update.", { name: r.maps[r.listed] }))
           : !r.runs_mods ? h("p", { class: "muted small" }, "A web map needs a server that runs mods or plugins; this one runs plain Minecraft.")
-          : !offered.length ? h("p", { class: "muted small" }, `BlueMap and Dynmap don't support Minecraft ${r.minecraft || "this version"} yet.`)
+          : !offered.length ? h("p", { class: "muted small" }, (r.minecraft ? tf("BlueMap and Dynmap don't support Minecraft {version} yet.", { version: r.minecraft }) : t("BlueMap and Dynmap don't support this version of Minecraft yet.")))
           : h("div", { class: "row wrap" }, offered.map(([kind, name, about]) =>
-            h("span", { class: "row" }, h("button", { class: "btn", onclick: () => add(kind, name) }, `Add ${name}`), infoTip(about)))));
+            h("span", { class: "row" }, h("button", { class: "btn", onclick: () => add(kind, name) }, tf("Add {name}", { name })), infoTip(about)))));
       return;
     }
     const portIn = h("input", { type: "number", min: 1024, max: 65535, value: r.port, class: "narrow", "aria-label": "Map port" });
@@ -566,12 +566,12 @@ function webMapCard() {
       r.accepted === false ? h("div", { class: "notice warn small" },
         h("p", {}, "BlueMap draws the map with Minecraft's own textures, which it downloads from Mojang. It waits for your OK."),
         h("button", { class: "btn small primary", onclick: () => act(() => api("/api/webmap/accept", { method: "POST", body: {} }), "BlueMap starts drawing the map").then(load) }, "OK, download them")) : null,
-      !r.configured ? h("p", { class: "muted small" }, `${r.name} sets itself up the first time the server starts with it.`)
-        : r.answers ? h("div", { class: "row" }, h("span", { class: "ok-text small grow" }, `✓ ${r.name} is running.`),
+      !r.configured ? h("p", { class: "muted small" }, tf("{name} sets itself up the first time the server starts with it.", { name: r.name }))
+        : r.answers ? h("div", { class: "row" }, h("span", { class: "ok-text small grow" }, tf("✓ {name} is running.", { name: r.name })),
           h("a", { class: "btn small primary", href: hubInfo && hubInfo.local ? r.local_url : r.lan_url || r.local_url, target: "_blank", rel: "noopener noreferrer" }, "Open the map ↗"))
-          : h("p", { class: "muted small" }, r.running ? `${r.name} isn't answering on port ${r.port} yet (it can take a minute after the server starts).` : "Start the server to see the map."),
+          : h("p", { class: "muted small" }, r.running ? tf("{name} isn't answering on port {port} yet (it can take a minute after the server starts).", { name: r.name, port: r.port }) : "Start the server to see the map."),
       r.lan_url ? h("p", { class: "small" }, "On your network: ", h("code", {}, r.lan_url)) : null,
-      h("p", { class: "muted small" }, "Anyone with the address can see the map.", infoTip(`Friends outside your home need the map's port forwarded on the router, like the game's. Remove ${r.name} on the Mods page to stop it.`)),
+      h("p", { class: "muted small" }, "Anyone with the address can see the map.", infoTip(tf("Friends outside your home need the map's port forwarded on the router, like the game's. Remove {name} on the Mods page to stop it.", { name: r.name }))),
       r.configured ? h("div", { class: "row" }, h("label", {}, "Port", portIn),
         h("button", { class: "btn small", onclick: () => act(() => api("/api/webmap/port", { method: "POST", body: { port: Number(portIn.value) } })).then((x) => { if (x) toast(x.message); load(); }) }, "Change port")) : null);
   };
@@ -768,7 +768,7 @@ views.settings = () => {
           h("td", {}, h("code", {}, x.name)), h("td", {}, fmtTime(x.created)), h("td", {}, fmtBytes(x.size)),
           h("td", { class: "row" },
             h("a", { class: "btn small", href: scoped(`/api/export/download?name=${encodeURIComponent(x.name)}`), download: x.name }, "Download"),
-            h("button", { class: "btn small danger", onclick: async () => (await ask(`Delete ${x.name}?`, { ok: "Delete", danger: true })) && act(() => api("/api/export/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(loadExports) }, "Delete"))))))
+            h("button", { class: "btn small danger", onclick: async () => (await ask(tf("Delete {name}?", { name: x.name }), { ok: "Delete", danger: true })) && act(() => api("/api/export/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(loadExports) }, "Delete"))))))
         : null,
       h("div", { class: "row mt-s" }, h("p", { class: "muted small grow" }, "Exports are kept in ", h("code", {}, r.folder)),
         folderBtn("exports", "Exports folder"), folderBtn("server", "Server folder")));
@@ -777,7 +777,7 @@ views.settings = () => {
     h("p", { class: "muted small" }, "Replace with a singleplayer world or a world .zip."),
     h("div", { class: "row" },
       h("button", { class: "btn", onclick: () => pickWorld(async (w) => {
-        if (!(await ask(`Replace this server's world with ${w.name}? The current world is backed up first.`, { ok: "Replace", danger: true }))) return;
+        if (!(await ask(tf("Replace this server's world with {name}? The current world is backed up first.", { name: w.name }), { ok: "Replace", danger: true }))) return;
         await act(() => api("/api/world/replace", { method: "POST", body: { world: w.world } }), "Replacing the world…");
       }) }, "Replace the world…"),
       folderBtn("world", "World folder")));

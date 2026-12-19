@@ -213,13 +213,13 @@ function mapExplorer(m, info, readout, poi) {
     poi.placeAll();
     const r = visibleRadius();
     makeBtn.disabled = !!(state.job && state.job.state === "running");
-    makeBtn.title = `About ${estimate(r)} for ${Math.round(r * 2)} × ${Math.round(r * 2)} blocks`;
+    makeBtn.title = tf("About {time} for {n} × {n} blocks", { time: estimate(r), n: Math.round(r * 2) });
   };
   const visibleRadius = () => { const { w, hgt } = size(); return Math.min(1024, Math.max(64, Math.ceil(Math.max(w, hgt) * view.bpp / 2 / 16) * 16)); };
   const chunksFor = (r) => (2 * r / 16 + 1) ** 2;
   const estimate = (r) => {
     const s = Math.round(chunksFor(r) / (state.rate || 60));
-    return s < 90 ? `${Math.max(5, s)} seconds` : `${Math.round(s / 60)} minutes`;
+    return s < 90 ? tf("{n} seconds", { n: Math.max(5, s) }) : tf("{n} minutes", { n: Math.round(s / 60) });
   };
   // Whether the land in view has all been made (the squares made so far cover it).
   const covered = () => {
@@ -233,8 +233,8 @@ function mapExplorer(m, info, readout, poi) {
   const make = async (quiet = false) => {
     const r = visibleRadius();
     const secs = chunksFor(r) / (state.rate || 60);
-    if (!quiet && secs > 60 && !(await ask(`Make ${Math.round(r * 2)} × ${Math.round(r * 2)} blocks of this world? ` +
-      `It takes about ${estimate(r)}, and the computer works hard meanwhile (the fans may spin up).`, { id: "map-make-area", ok: "Make it" }))) return;
+    if (!quiet && secs > 60 && !(await ask(tf("Make {n} × {n} blocks of this world? ", { n: Math.round(r * 2) }) +
+      tf("It takes about {x}, and the computer works hard meanwhile (the fans may spin up).", { x: estimate(r) }), { id: "map-make-area", ok: "Make it" }))) return;
     const res = await api("/api/hub/map/explore", { method: "POST", body: { id, x: Math.round(view.x), z: Math.round(view.z), radius: r } })
       .catch((e) => { if (!quiet && !(e instanceof Unauthorized)) toast(e.message, true); return null; });
     if (res) { state = { ...state, job: res }; showStatus(); watch(); }
@@ -379,9 +379,10 @@ function worldPanel(host) {
   const countMods = () => {
     const all = [...st.mods.values()];
     const n = all.filter((m) => m.explicit).length, needed = all.length - n;
-    inServer.textContent = !n ? "No mods yet: the map shows plain Minecraft."
-      : needed ? `The map is made with all ${n} of the server's ${plugins ? "plugins" : "mods"} and the ${needed} they need.`
-        : `The map is made with all ${n} of the server's ${plugins ? "plugins" : "mods"}.`;
+    inServer.textContent = !n ? t("No mods yet: the map shows plain Minecraft.")
+      : needed ? (plugins ? tf("The map is made with all {n} of the server's plugins and the {needed} they need.", { n, needed })
+        : tf("The map is made with all {n} of the server's mods and the {needed} they need.", { n, needed }))
+        : plugins ? tf("The map is made with all {n} of the server's plugins.", { n }) : tf("The map is made with all {n} of the server's mods.", { n });
   };
   // A tick changed the server's mods (and perhaps the ones they need): the rows' ticks follow, in place.
   const syncTicks = () => list.querySelectorAll("input[data-mod]").forEach((b) => { b.checked = st.mods.has(b.dataset.mod); });
@@ -391,7 +392,7 @@ function worldPanel(host) {
     url: "/api/hub/browse/search",
     row: (m) => {
       const key = setupModKey(m);
-      const box = h("input", { type: "checkbox", checked: st.mods.has(key), "data-mod": key, "aria-label": `Use ${m.name}`, onchange: async (e) => {
+      const box = h("input", { type: "checkbox", checked: st.mods.has(key), "data-mod": key, "aria-label": tf("Use {name}", { name: m.name }), onchange: async (e) => {
         if (e.target.checked) {
           if (!(await confirmEarly([m]))) { e.target.checked = false; return; }
           await setupAddMod(key, m.name, m.channel && m.channel !== "release" ? m.channel : null);
@@ -431,13 +432,13 @@ function worldPanel(host) {
     h("button", { type: "button", class: "btn small", onclick: () => gallery(st.galleryDone) }, "← Back to the seeds compared"))
     : st.previews.length > 1 ? h("div", { class: "mt" }, h("h3", {}, "Earlier maps"),
     h("div", { class: "map-strip" }, st.previews.map((m) => h("button", { type: "button", class: "map-thumb" + (shown === m.id ? " selected" : ""),
-      title: `Seed ${m.seed}`, onclick: () => showMap(m) },
+      title: tf("Seed {seed}", { seed: m.seed }), onclick: () => showMap(m) },
       h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: "" }), h("span", { class: "small" }, m.seed))))) : null;
   const showMap = (m) => {
     shown = m.id;
     const meta = m.map;
     const readout = h("div", { class: "map-readout small" }, "Point at the map to see where it is.");
-    const img = h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: `Map of seed ${m.seed}`, class: "world-map" });
+    const img = h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: tf("Map of seed {seed}", { seed: m.seed }), class: "world-map" });
     const pct = (v) => `${Math.max(0, Math.min(100, v * 100))}%`;
     const spawn = h("span", { class: "map-spawn", title: "Spawn" });
     const inside = (v, o) => v >= o && v < o + meta.size;
@@ -463,11 +464,11 @@ function worldPanel(host) {
     const typeName = (WORLD_TYPES.find(([v]) => v === m.level_type) || [, m.level_type])[1];
     const biomes = meta.biomes.names.length;
     fill(right,
-      h("div", { class: "row" }, h("div", { class: "grow" }, h("h2", {}, `Seed ${m.seed}`),
-        h("div", { class: "muted small" }, `${t(typeName)} · ${m.mods.length ? `${m.mods.length} mod(s)` : "no mods"} · ${biomes} biome(s) in view`)),
+      h("div", { class: "row" }, h("div", { class: "grow" }, h("h2", {}, tf("Seed {seed}", { seed: m.seed })),
+        h("div", { class: "muted small" }, [t(typeName), m.mods.length ? tf("{n} mod(s)", { n: m.mods.length }) : t("no mods"), tf("{n} biome(s) in view", { n: biomes })].join(" · "))),
         same ? h("span", { class: "tag" }, "✓ The server's seed") : h("button", { type: "button", class: "btn primary", onclick: () => {
           seed.value = P["level-seed"] = m.seed; type.value = P["level-type"] = m.level_type;
-          host.changed(); toast(`The server will use seed ${m.seed}`); showMap(m);
+          host.changed(); toast(tf("The server will use seed {seed}", { seed: m.seed })); showMap(m);
         } }, "Use this seed")),
       frame, poi.controls, readout,
       h("p", { class: "muted small", id: "map-note" }, "North is up; one pixel is one block, around the spawn point (★)."),
@@ -484,7 +485,7 @@ function worldPanel(host) {
   const showJob = (job) => {
     const bar = h("div", { class: "bar" + (job.progress === null ? " indeterminate" : "") }, h("span", { class: "bar-fill" }));
     if (job.progress !== null) bar.firstChild.style.width = `${Math.round(job.progress * 100)}%`;
-    fill(right, h("h2", {}, `Seed ${job.seed}`),
+    fill(right, h("h2", {}, tf("Seed {seed}", { seed: job.seed })),
       h("div", { class: "row mt-s" }, h("span", { class: "grow" }, job.step, job.progress !== null ? ` ${Math.round(job.progress * 100)}%` : ""),
         h("span", { class: "muted small" }, `${Math.floor(job.elapsed / 60)}:${String(job.elapsed % 60).padStart(2, "0")}`)),
       bar, h("p", { class: "muted small" }, "You can close this and keep setting up the server: the map carries on, and it's here when you come back."),
@@ -494,10 +495,10 @@ function worldPanel(host) {
   let gpoll = null;
   const gallery = (g) => {
     const cur = g.current;
-    const tiles = g.maps.map((m) => h("button", { type: "button", class: "map-thumb gallery-thumb", title: `Seed ${m.seed}`, onclick: () => {
+    const tiles = g.maps.map((m) => h("button", { type: "button", class: "map-thumb gallery-thumb", title: tf("Seed {seed}", { seed: m.seed }), onclick: () => {
       st.previews = [m, ...st.previews.filter((x) => x.id !== m.id)].slice(0, 14); showMap(m); } },
-      h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: `Map of seed ${m.seed}` }),
-      h("span", { class: "small" }, m.seed), h("span", { class: "muted small" }, `${m.map.biomes.names.length} biome(s)`)));
+      h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: tf("Map of seed {seed}", { seed: m.seed }) }),
+      h("span", { class: "small" }, m.seed), h("span", { class: "muted small" }, tf("{n} biome(s)", { n: m.map.biomes.names.length }))));
     for (let i = g.maps.length + (cur ? 1 : 0); i < (g.state === "running" ? g.count : 0); i++) tiles.push(h("div", { class: "gallery-wait" }, "…"));
     if (cur) tiles.splice(g.maps.length, 0, h("div", { class: "gallery-wait" }, h("span", { class: "spinner" }),
       h("span", { class: "small" }, `${t(cur.step)}${cur.progress !== null ? ` ${Math.round(cur.progress * 100)}%` : ""}`)));
@@ -508,7 +509,7 @@ function worldPanel(host) {
         : g.state === "failed" ? h("div", { class: "notice bad" }, h("strong", {}, "The maps couldn't be made"), h("div", {}, g.error))
           : h("p", { class: "muted small" }, g.maps.length ? "Press a map to look closer and use its seed." : "Stopped before the first map."),
       h("div", { class: "gallery-grid" }, tiles),
-      g.failed ? h("p", { class: "muted small" }, `${g.failed} map(s) couldn't be made and were skipped.`) : null);
+      g.failed ? h("p", { class: "muted small" }, tf("{failed} map(s) couldn't be made and were skipped.", { failed: g.failed })) : null);
   };
   const watchGallery = () => {
     clearInterval(gpoll);
@@ -534,7 +535,7 @@ function worldPanel(host) {
     const times = st.previews.map((m) => m.elapsed).filter((x) => x > 0);
     const each = times.length ? Math.max(30, times.reduce((a, b) => a + b, 0) / times.length) : 90;
     const mins = Math.max(5, Math.round(each * 10 / 60));
-    if (!(await ask(`Make maps of 10 random seeds? It takes about ${mins} minutes (each map is a fresh world), and the computer works hard the whole time: the fans may spin up and games may run slower. You can keep setting up the server meanwhile.`,
+    if (!(await ask(tf("Make maps of 10 random seeds? It takes about {mins} minutes (each map is a fresh world), and the computer works hard the whole time: the fans may spin up and games may run slower. You can keep setting up the server meanwhile.", { mins }),
       { id: "seed-gallery", ok: "Make 10 maps" }))) return;
     const body = { loader: st.loader, minecraft: st.minecraft, level_type: type.value, structures: true,
       radius: Number(size.value), mods: [...st.mods].filter(([, m]) => m.explicit).map(([k]) => k), channels: earlyChannels(), datapacks: setupDatapacks(), count: 10 };
@@ -581,7 +582,7 @@ function worldPanel(host) {
     const r = await act(() => api("/api/hub/preview", { method: "POST", body }), null);
     if (!r) return;
     st.previewJob = r.id;
-    if (!seed.value.trim()) toast(`A random seed: ${r.seed}`);
+    if (!seed.value.trim()) toast(tf("A random seed: {seed}", { seed: r.seed }));
     watch();
   }
   idle();
@@ -618,6 +619,7 @@ function browserPanel(params, host) {
   const target = params.get("target") || "setup";
   const loader = params.get("loader") || "";
   const noun = runsPlugins(loader) ? "plugin" : kind;
+  const byNoun = (mod, modpack, plugin) => ({ mod, modpack, plugin })[noun];  // (whole sentences: a word put into one doesn't translate)
   const forPlayers = params.get("side") === "client";  // the Friends page: mods for players' computers
   // One mod list: every mod in one search, each saying where it goes (Server, Players, Both).
   const anySide = kind === "mod" && !forPlayers;
@@ -637,11 +639,11 @@ function browserPanel(params, host) {
   const earlyRow = kind === "mod" && !forPlayers ? h("label", { class: "row small early-opt", title: EARLY_WARNING }, earlyBox,
     h("span", {}, "Also show mods with only alpha/beta builds (less stable)")) : null;
   const list = h("div", { class: "browse-results" });
-  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, `Pick a ${noun} on the left to read about it here.`));
+  const details = h("div", { class: "browse-right" }, h("p", { class: "empty" }, byNoun(t("Pick a mod on the left to read about it here."), t("Pick a modpack on the left to read about it here."), t("Pick a plugin on the left to read about it here."))));
   const count = h("span", { class: "grow muted small" });
-  const addBtn = h("button", { class: "btn primary" + (kind === "modpack" ? " hidden" : ""), disabled: true }, `Add selected ${noun}s`);
+  const addBtn = h("button", { class: "btn primary" + (kind === "modpack" ? " hidden" : ""), disabled: true }, byNoun(t("Add selected mods"), t("Add selected modpacks"), t("Add selected plugins")));
   guardLeave(addBtn, () => st.selected.size > 0);  // picked, not added yet
-  const q = h("input", { type: "search", placeholder: `Search ${noun}s…`, "aria-label": "Search" });
+  const q = h("input", { type: "search", placeholder: byNoun(t("Search mods…"), t("Search modpacks…"), t("Search plugins…")), "aria-label": "Search" });
   const sort = h("select", { "aria-label": "Sort by" }, [["relevance", "Best match"], ["downloads", "Most downloaded"],
     ["follows", "Most followed"], ["newest", "Newest"], ["updated", "Recently updated"]].map(([v, l]) => h("option", { value: v }, l)));
   const source = h("select", { "aria-label": "Source" }, h("option", { value: "modrinth" }, "Modrinth"),
@@ -679,10 +681,10 @@ function browserPanel(params, host) {
     const n = st.selected.size;
     const extra = [...new Set([...st.selected.values()].flatMap((m) => m.deps || []))];
     const bad = [...st.selected.values()].filter((m) => m.bad);
-    count.textContent = kind === "modpack" ? (st.active ? "" : "Pick a modpack to see its versions.")
-      : n ? `${n} selected: ${[...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ")}${n > 3 ? "…" : ""}` +
-        (extra.length ? ` · also adds ${extra.join(", ")} (needed)` : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
-        : `Tick the ${noun}s you want.`;
+    count.textContent = kind === "modpack" ? (st.active ? "" : t("Pick a modpack to see its versions."))
+      : n ? tf("{n} selected: {names}", { n, names: [...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ") + (n > 3 ? "…" : "") }) +
+        (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
+        : byNoun(t("Tick the mods you want."), t("Tick the modpacks you want."), t("Tick the plugins you want."));
     addBtn.disabled = kind === "modpack" ? true : n === 0;
   };
   // CurseForge only answers apps with an API key (free); explain and take one here.
@@ -749,14 +751,14 @@ function browserPanel(params, host) {
     const where = `${loader ? loader + " " : ""}Minecraft ${st.version}`;
     const builds = st.version && (st.hidden || st.earlyHidden);
     pager.head.replaceChildren(...(builds || st.addedHidden ? [h("p", { class: "muted small hidden-note" },
-      st.addedHidden ? `${st.addedHidden} already added, hidden. ` : "",
-      builds && st.hidden ? `${st.hidden} result(s) hidden: no build for ${where}. ` : "",
-      builds && st.earlyHidden ? [`${st.earlyHidden} only ${st.earlyHidden === 1 ? "has" : "have"} alpha/beta builds. `,
+      st.addedHidden ? tf("{addedHidden} already added, hidden. ", { addedHidden: st.addedHidden }) : "",
+      builds && st.hidden ? tf("{hidden} result(s) hidden: no build for {where}. ", { hidden: st.hidden, where }) : "",
+      builds && st.earlyHidden ? [tf(st.earlyHidden === 1 ? "{n} only has alpha/beta builds. " : "{n} only have alpha/beta builds. ", { n: st.earlyHidden }),
         h("button", { class: "link-btn", onclick: () => { earlyBox.checked = st.early = true; search(); } }, "Show them")] : null)] : []));
   };
   const resultRow = (m) => {
     const key = `${m.source}:${m.id}`;
-    const box = kind === "mod" ? h("input", { type: "checkbox", checked: st.selected.has(key), "aria-label": `Select ${m.name}`,
+    const box = kind === "mod" ? h("input", { type: "checkbox", checked: st.selected.has(key), "aria-label": tf("Select {name}", { name: m.name }),
       onclick: (e) => e.stopPropagation(),
       onchange: (e) => { if (e.target.checked) { st.selected.set(key, m); needs(m); } else st.selected.delete(key); updateFooter(); } }) : null;
     return h("div", { class: "result" + (st.active === key ? " active" : ""), tabindex: "0", role: "button",
@@ -764,10 +766,10 @@ function browserPanel(params, host) {
       box || h("span"),
       m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
       h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, ` by ${m.author}`) : null, " ", channelTag(m.channel), " ", envTag(m)),
+        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, " ", channelTag(m.channel), " ", envTag(m)),
         h("div", { class: "desc" }, m.summary),
         h("div", { class: "muted small" }, `⬇ ${fmtNum(m.downloads)}`, m.follows ? ` · ♥ ${fmtNum(m.follows)}` : "",
-          m.updated ? ` · updated ${new Date(m.updated).toLocaleDateString()}` : "")));
+          m.updated ? tf(" · updated {date}", { date: new Date(m.updated).toLocaleDateString() }) : "")));
   };
   // A row's tick and highlight, changed in place (the list isn't drawn again).
   const tick = (key) => {
@@ -782,7 +784,7 @@ function browserPanel(params, host) {
     st.active = `${m.source}:${m.id}`;
     highlight(st.active);
     el.classList.add("showing");  // (a phone: the mod's page over the list)
-    fill(details, toList(), h("p", { class: "empty" }, `Loading ${m.name}…`));
+    fill(details, toList(), h("p", { class: "empty" }, tf("Loading {name}…", { name: m.name })));
     const p = await api(`${base}/project?source=${m.source}&id=${encodeURIComponent(m.id)}`).catch((e) => { toast(e.message, true); return null; });
     if (!p || st.active !== `${m.source}:${m.id}`) return;
     const key = `${p.source}:${p.id}`;
@@ -801,7 +803,7 @@ function browserPanel(params, host) {
       const v = p.versions.find((x) => x.id === versionSel.value);
       usePack.disabled = versionSel.disabled = true;
       usePack.textContent = t("Loading modpack…");
-      toast(`Loading ${p.name}: please wait until the modpack is loaded`);
+      toast(tf("Loading {name}: please wait until the modpack is loaded", { name: p.name }));
       const info = await api(`/api/hub/modpack/preview?version=${encodeURIComponent(v.id)}`).catch((err) => {
         if (!(err instanceof Unauthorized)) toast(err.message, true);
         return null;
@@ -825,12 +827,12 @@ function browserPanel(params, host) {
         p.icon ? h("img", { src: p.icon, alt: "", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
         h("div", { class: "grow" }, h("h2", {}, p.name), h("div", { class: "muted" }, p.summary),
           h("div", { class: "muted small" }, `⬇ ${fmtNum(p.downloads)}`, p.follows ? ` · ♥ ${fmtNum(p.follows)}` : "",
-            p.license ? ` · ${p.license}` : "", p.updated ? ` · updated ${new Date(p.updated).toLocaleDateString()}` : "")),
+            p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick,
-          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, `Open on ${p.source === "curseforge" ? "CurseForge" : "Modrinth"} ↗`))),
+          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, tf("Open on {site} ↗", { site: p.source === "curseforge" ? "CurseForge" : "Modrinth" })))),
       kind === "modpack" ? h("div", { class: "card mt-s" }, h("label", {}, "Version", versionSel || h("p", { class: "empty" }, "No versions.")),
-        h("p", { class: "muted small" }, "The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version." +
-          (p.source === "curseforge" ? " CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead." : "")),
+        h("p", { class: "muted small" }, t("The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version.") +
+          (p.source === "curseforge" ? " " + t("CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead.") : "")),
         h("div", { class: "row mt-s" }, usePack)) : null,
       p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag" }, c))) : null,
       p.gallery.length ? h("div", { class: "gallery mt" }, p.gallery.map((g) => h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" },
@@ -852,7 +854,7 @@ function browserPanel(params, host) {
         setupState.clientMeta.set(key, { channel: m.channel, environment: m.environment });
       }
       setupState.friends = true;
-      toast(`Added ${mods.map((m) => m.name).join(", ")} to your friends' download`);
+      toast(tf("Added {x} to your friends' download", { x: mods.map((m) => m.name).join(", ") }));
       // The ones that also run on the server go in the server's mods too, with what they need.
       for (const m of mods.filter((x) => x.environment === "both" && !setupHasServerMod(setupModKey(x)))) {
         const needs = await setupAddAlsoOnServer(setupModKey(m), m.name, m.channel);
@@ -868,7 +870,7 @@ function browserPanel(params, host) {
         body: { mods: [...new Set([...cur.mods, ...mods.map((m) => m.slug || m.id)])],
           // (early builds agreed to here hold for the friends' download and the server's copy too, #165)
           channels: Object.fromEntries(mods.filter((m) => m.channel && m.channel !== "release").map((m) => [m.slug || m.id, m.channel])) } }),
-        `Added ${mods.map((m) => m.name).join(", ")} for players`);
+        tf("Added {x} for players", { x: mods.map((m) => m.name).join(", ") }));
       if (r) announceAlsoOnServer(r);
       if (r && host) host.changed();
       return;
@@ -882,7 +884,7 @@ function browserPanel(params, host) {
     let r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods } }));
     if (!r) return;
     r = await addManyEarly(target, mods, r);
-    toast(`Added ${r.added.length} mod(s)` + (r.skipped.length ? `; skipped ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""), r.skipped.length > 0);
+    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", { mods: r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ") }) : ""), r.skipped.length > 0);
     if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
     const ticked = [...st.selected.entries()];
