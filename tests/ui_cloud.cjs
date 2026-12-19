@@ -98,7 +98,7 @@ const path = require('node:path');
     await shotOf(inCloud, 'backups-in-cloud');
     await shotOf(page.locator('.card', { has: page.getByRole('heading', { name: 'Backup settings' }) }), 'backups-settings');
     await inCloud.getByRole('button', { name: 'Download' }).first().click();
-    await page.locator('#toasts .toast', { hasText: 'Downloading' }).waitFor();
+    await page.locator('#toasts .toast', { hasText: 'Downloading' }).first().waitFor();  // (then "Downloading a backup: …", when it's done)
     await page.waitForFunction(() => [...document.querySelectorAll('.backup-table')][0].innerText.includes('before-nether-hub'), null, { timeout: 20000 });
     // Craft Conductor settings → Folders: the space, the server copying there.
     const card = await folders();

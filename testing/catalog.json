@@ -10456,5 +10456,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1204,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, on servers named 'A Minecraft server' and 'v0.31.4 test 1200' (Fabric, with Fabric API and Chunky): the Servers page while one starts (its card says 'Iniciando…', no English job name); Craft Conductor settings → Connections (the servers listed by their names, as typed) and About & updates (each part's use and the online services in Spanish, none half translated); the server's Java page (its Java's folder, '(compartido)' and 'Por qué' in Spanish, the other server's name as typed); Help ('o' between names, the Discord, SSH and Check Minecraft buttons by their Spanish names); the mod browser (each mod's description exactly as on Modrinth); sign out (the line under the password box in Spanish). (#533-#540)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

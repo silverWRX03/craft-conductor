@@ -890,8 +890,9 @@ class JavaManager:
             info = self.inspect(configured)
             if info and info.major == wanted:
                 return Choice(wanted, "configured", configured, wanted, note=f"your own Java at {configured}")
-            broken = (f"[java.versions] {wanted} = {configured} is "
-                      f"{f'Java {info.major}' if info else 'not there, or not Java'}")
+            # (whole sentences, each with its translation on the page: #535)
+            broken = (f"[java.versions] {wanted} = {configured} is Java {info.major}" if info
+                      else f"[java.versions] {wanted} = {configured} is not there, or not Java")
         shared = self.store.newest().get(wanted)
         if shared:
             return Choice(wanted, "shared", str(shared.binary), wanted, shared.release,
@@ -910,8 +911,9 @@ class JavaManager:
         if self.config.java_auto_install:
             return Choice(wanted, "download", note=f"Java {wanted} isn't on this computer yet{why}: Eclipse Temurin "
                                                    f"{wanted} will be downloaded into {self.store.root}")
-        return Choice(wanted, "missing", note=f"Java {wanted} isn't on this computer{why}, and downloads are off "
-                                              "([java] auto_install = false)")
+        return Choice(wanted, "missing", note=(
+            f"Java {wanted} isn't on this computer ({broken}), and downloads are off ([java] auto_install = false)"
+            if broken else f"Java {wanted} isn't on this computer, and downloads are off ([java] auto_install = false)"))
 
     def _newer(self, wanted: int) -> list[Found]:
         """Newer Java already here, one per version: the shared store's, else the newest found."""

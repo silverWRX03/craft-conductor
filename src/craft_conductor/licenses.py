@@ -60,7 +60,7 @@ SERVICES = [
      "https://www.minecraft.net/en-us/terms"),
     ("Modrinth API", "https://modrinth.com/legal/terms"),
     ("Hangar API (PaperMC's plugin site; Paper servers)", "https://hangar.papermc.io/terms"),
-    ("CurseForge API (only with your API key)", "https://support.curseforge.com/en/support/solutions/articles/9000207405"),
+    ("CurseForge API (with the key built into the downloads, or your own)", "https://support.curseforge.com/en/support/solutions/articles/9000207405"),
     ("Fabric / Quilt / NeoForge / Forge metadata and maven servers", "see each project above"),
     ("PaperMC API (Paper servers)", "https://papermc.io/"),
     ("Adoptium API", "https://adoptium.net/"),

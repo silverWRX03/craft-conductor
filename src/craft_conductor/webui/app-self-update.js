@@ -455,7 +455,7 @@ async function refreshStatus() {
   fill($("#server-title"), h("span", { class: "server-name-main" }, srvMain), h("span", { class: "server-name-sub" }, srvSub));
   const busy = !!s.job;
   $("#job").classList.toggle("hidden", !busy);
-  $("#job-name").textContent = busy ? s.job.name + "…" : "";
+  $("#job-name").textContent = busy ? jobName(s.job.name) + "…" : "";
   $("#btn-start").disabled = busy || s.state !== "stopped" || s.setup_pending;
   $("#btn-stop").disabled = (busy && !s.job.can_stop) || s.state === "stopped";  // (a restart giving players their minute can be stopped, #205)
   $("#btn-restart").disabled = busy || s.state !== "running";
@@ -463,7 +463,7 @@ async function refreshStatus() {
   if (dot) dot.classList.toggle("hidden", !(s.update && !s.update.up_to_date && s.update.target));
 
   if (s.last_job && s.last_job.finished !== lastJobSeen) {
-    if (lastJobSeen !== null) toast(`${s.last_job.name}: ${s.last_job.message}`, !s.last_job.ok);
+    if (lastJobSeen !== null) toast(`${jobName(s.last_job.name)}: ${t(s.last_job.message)}`, !s.last_job.ok);
     lastJobSeen = s.last_job.finished;
     if (current && current.onJobDone) current.onJobDone();
   } else if (lastJobSeen === null) {

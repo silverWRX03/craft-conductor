@@ -455,7 +455,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     addr.addEventListener("change", noteAddr);
     noteAddr();
     const signedUp = r.people.filter((p) => p.signed_up);
-    const role = h("select", { "aria-label": "Whose phone" }, signedUp.map((p) => h("option", { value: p.id }, p.name)));
+    const role = h("select", { "aria-label": "Whose phone" }, signedUp.map((p) => h("option", { value: p.id, translate: "no" }, p.name)));
     const pair = h("button", { class: "btn primary", disabled: !r.strong || !r.running_on_network || !r.addresses.length || !signedUp.length, onclick: async () => {
       const p = await api("/api/hub/devices/pair", { method: "POST", body: { host: addr.value, user: role.value } }).catch((e) => { toast(e.message, true); return null; });
       if (!p) return;

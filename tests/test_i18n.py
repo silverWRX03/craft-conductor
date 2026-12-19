@@ -359,7 +359,9 @@ def test_every_text_in_the_scripts_is_translated():
         for start, end, text in shown_strings(src):
             s = text.strip()
             if " " not in s:  # (one word: only a capital or a full stop tells it from code)
-                if not ONE_WORD.fullmatch(s) or s.rstrip(".!…:") in PRODUCTS or s in classes:
+                # ... or spaces around it: a word between two parts of a sentence (" or " was English: #536)
+                joins = text != s and text.startswith(" ") and text.endswith(" ") and re.fullmatch(r"[a-z]{2,}", s)
+                if not (ONE_WORD.fullmatch(s) or joins) or s.rstrip(".!…:") in PRODUCTS or s in classes:
                     continue
             elif not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", s)) or _not_words(s, classes):
                 continue
@@ -595,6 +597,12 @@ FILLED = {  # text as the panel shows it, filled in -> what must survive into ev
     "Updated: Minecraft (new install) -> 1.21.1\nMinecraft (none) -> 1.21.1\nloader (none) -> 21.1.268\n+ Balm 1.0": "+ Balm 1.0",
     "Updated: mod updates for Minecraft 26.1": "26.1",
     "Server crashed (exit code 1); restarting.": "1",
+    # The Java page's reasons, from java.py (#535), and a port, still translated by its loose entry (#534)
+    "your own Java at C:\\Program Files\\Java\\jdk-21\\bin\\java.exe": "C:\\Program Files\\Java\\jdk-21\\bin\\java.exe",
+    "this computer's java (Java 21)": "java",
+    "Java 21 isn't on this computer ([java.versions] 21 = /opt/jdk is not there, or not Java), and downloads are off "
+    "([java] auto_install = false)": "/opt/jdk",
+    "TCP port 25565": "25565",
 }
 GONE = {  # ... and English words that must not be left in them
     "Removed Balm. The modpack stays selected, but leaving out one of its mods can change gameplay or break other "
@@ -604,6 +612,10 @@ GONE = {  # ... and English words that must not be left in them
     "Updated: mod updates for Minecraft 26.1": "mod updates",
     "Server crashed (exit code 1); restarting.": "exit code",
     "Starting point: New lands to explore.": "New lands",
+    "your own Java at C:\\Program Files\\Java\\jdk-21\\bin\\java.exe": "your own",
+    "this computer's java (Java 21)": "this computer",
+    "Java 21 isn't on this computer ([java.versions] 21 = /opt/jdk is not there, or not Java), and downloads are off "
+    "([java] auto_install = false)": "not there",
 }
 
 
@@ -637,3 +649,129 @@ def test_the_panel_translations_keep_their_placeholders():
     for code in web.LANGUAGES:
         for en, tr in translations(code).items():
             assert set(re.findall(r"\{\w+\}", en)) == set(re.findall(r"\{\w+\}", tr)), (code, en, tr)
+
+
+def license_texts() -> list[str]:
+    """The words About & updates shows from licenses.py: names, what each is for, licenses, services."""
+    from craft_conductor import licenses
+    d = licenses.as_dict()
+    out = [x for k in ("runtime", "bundled", "development", "downloaded") for r in d[k] for x in (r["name"], r["use"], r["license"])]
+    out += [x["name"] for x in d["services"]] + [x["url"] for x in d["services"] if not x["url"].startswith("http")]
+    return list(dict.fromkeys(out))
+
+
+def test_the_licenses_and_services_are_translated():
+    """About & updates listed what each part is for and the services Craft Conductor talks to in English in every
+    language: they come from licenses.py, and the page tests read only the scripts (#533). Words are translated;
+    a name or a license's identifier alone (pytest, MIT, Apache-2.0) is the same in every language."""
+    words = [x for x in license_texts() if " " in x and re.search(r"\b[a-z]{3,}\b", x)]
+    assert len(words) > 40
+    for code in web.LANGUAGES:
+        tr = translations(code)
+        missing = [x for x in words if x not in tr]
+        assert not missing, (code, missing[:5])
+    js = (WEBUI / "app-phone.js").read_text(encoding="utf-8")
+    assert 'h("td", {}, t(x.name)), h("td", {}, x.license), h("td", { class: "muted" }, x.use)' in js
+    assert 'h("span", { class: "grow" }, t(x.name))' in js
+
+
+_RULES = {}
+
+
+def i18n_rules() -> dict:
+    """What tests/i18n_rules.cjs reports in each language (once)."""
+    if not _RULES:
+        texts = [*license_texts(), "Public IP lookups and the internet port test (ipify)",
+                 "Allow flying (needed by some mods; or not)", "Turn on the port test of the router"]
+        r = subprocess.run(["node", str(Path(__file__).with_name("i18n_rules.cjs")), str(WEBUI), json.dumps(texts)],
+                           capture_output=True, text=True, encoding="utf-8", timeout=120,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert r.returncode == 0, r.stderr
+        _RULES.update(json.loads(r.stdout))
+    return _RULES
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_blank_at_each_end_holds_values_not_sentences():
+    """"{protocols} port {port}" ("TCP port 25565") has a blank at each end and one word between: it took in any
+    sentence with " port " in it, and About & updates showed "puerto Public IP lookups and the internet test (…)"
+    (#534). Such an entry fills its blanks with values (a number, a name, a list of names) or words that have
+    their own translation: no whole text on the pages is taken apart by one ("TCP port 25565" still is translated:
+    test_filled_in_text_is_translated)."""
+    for code, got in i18n_rules().items():
+        assert got["loose"] == [], (code, got["loose"][:5])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_folder_in_a_sentence_is_put_in_its_place():
+    """The Java page said "Tu propio Java a las C:\\…": " at " before a folder was translated alone, as a time of
+    day (#535). The sentence is translated whole, and its elements (the bold name, the folder) go where the
+    language puts them."""
+    for code, got in i18n_rules().items():
+        kinds = [k for k, _ in got["nodes"]]
+        assert sorted(kinds) == ["code", "strong", "text"], (code, got["nodes"])
+        between = "".join(x for k, x in got["nodes"] if k == "text")
+        assert not re.search(r"\bat\b|a las", between), (code, between)
+    js = (WEBUI / "app-backups.js").read_text(encoding="utf-8")
+    assert '" at "' not in js and 'tfNodes("Java {major} is already on this computer at {path}"' in js
+
+
+DATA_TEXT = r"[\w$]+(?:\.[\w$]+|\[[^\]]+\])*\.(?:name|summary|description|author)"
+DATA_CHILD = re.compile(rf"^(?:{DATA_TEXT}|(?:listNames|names)\(.*\))$|^`.*\$\{{\s*{DATA_TEXT}\b")
+
+
+def test_names_from_data_are_shown_as_they_are():
+    """h() translates text, so a name that's also a text on the pages ("A Minecraft server") or that fits an entry
+    with a blank ("Adds {names}.") came out translated: a server in Settings → Connections ("Un servidor de
+    Minecraft"), the Java page's "also used by", Modrinth's description of a mod ("Añade a mod menu to view…")
+    (#509, #538, #540). A name, description or author from data goes into an element marked translate: "no"; the
+    app's own words sent as data (a role, a license row) are put through t() on purpose."""
+    from webui_calls import h_calls
+    found = []
+    for name, src in webui_sources().items():
+        if name.endswith(".js"):
+            found += [f"{name}:{c.line} {c.tag} {ch[:60]}" for c in h_calls(src) if 'translate: "no"' not in c.attrs
+                      for ch in c.children if DATA_CHILD.match(ch)]
+    assert not found, found[:10]
+    # (and the scan sees them: the mod browser's descriptions, the Servers card's name)
+    calls = [c for c in h_calls((WEBUI / "app-world.js").read_text(encoding="utf-8")) if "m.summary" in c.children]
+    assert calls and all('translate: "no"' in c.attrs for c in calls)
+    site = (SITE / "join.js").read_text(encoding="utf-8")
+    assert 'h("strong", {}, invite.name ? document.createTextNode(invite.name) : "Minecraft server")' in site
+
+
+def test_every_job_is_shown_in_words():
+    """A server's card said "Iniciando · start…": the job's own name, in English in every language, as were the
+    top bar, the finished-job note, "{server}: {job} failed" and the server's "busy: … is running" (#537). Every
+    name the server gives a job has its words in JOB_NAMES, and the pages show a job's name only through jobName()."""
+    py = "".join(p.read_text(encoding="utf-8") for p in (ROOT / "src" / "craft_conductor").glob("*.py"))
+    names = set(re.findall(r'(?:\bsubmit|\b_job|\brun_job)\(\s*f?"([^"]+)"', py)) | set(re.findall(r'\.job = \{"name": "([^"]+)"', py))
+    assert {"start", "backup", "update check", "moving its files", "scheduled backup", "install Java {major}"} <= names
+    core = (WEBUI / "app-core.js").read_text(encoding="utf-8")
+    table = dict(re.findall(r'"([^"]+)": "([^"]+)"', core[core.index("const JOB_NAMES"):core.index("function jobName")]))
+    templated = {"install Java {major}": "Installing Java {major}", "update Craft Conductor to {version}": "Updating Craft Conductor to {version}",
+                 "update Craft Conductor to {info['version']}": "Updating Craft Conductor to {version}"}
+    assert not [n for n in names if n not in table and n not in templated], names
+    for words in [*table.values(), *templated.values(), "Wait for this first: {job}…"]:
+        assert words in core, words
+        for code in web.LANGUAGES:
+            assert words in translations(code), (code, words)
+    assert "f\"busy: {self.d.job['name'] if self.d.job else 'another task'} is running\"" in py and '"another task"' in core
+    shown = [line.strip() for name, src in webui_sources().items() if name.endswith(".js")
+             for line in src.splitlines() if re.search(r"\b(?:job|last_job|j)\.name\b", line)
+             and not re.search(r"jobName\((?:s\.)?(?:job|last_job|j)\.name\)|job\.name === |s\.job && s\.job\.name, ", line)]
+    assert not shown, shown
+
+
+HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")
+
+
+def test_the_help_page_names_buttons_in_the_language():
+    """The Help page's sentences kept three buttons' English names in every language ("Con Geyser activado, Post to
+    Discord también ofrece…"), and its " or " between two names was English (#536)."""
+    for code in web.LANGUAGES:
+        tr = translations(code)
+        left = [(en[:50], b) for en, x in tr.items() for b in HELP_BUTTONS if b in x]
+        assert not left, (code, left[:3])
+        assert tr.get("or") and tr["or"] != "or", code
+

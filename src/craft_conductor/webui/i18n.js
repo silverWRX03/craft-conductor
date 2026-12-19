@@ -164,6 +164,14 @@ function t(text) {
 function tf(text, values) {
   return t(text).replace(/\{(\w+)\}/g, (all, n) => (n in values ? String(values[n]) : all));
 }
+// tf() for a sentence with an element in it ("Your own Java at <code>path</code>"): the translated text in pieces,
+// each blank holding its value as it is (an element, or text that isn't translated again), to put into h() (#535).
+function tfNodes(text, values) {
+  return t(text).split(/\{(\w+)\}/).map((x, i) => {
+    const v = i % 2 ? (x in values ? values[x] : `{${x}}`) : x;
+    return v === null || v === undefined || v === "" ? null : typeof v === "object" ? v : document.createTextNode(String(v));
+  });
+}
 // A translated word put in the middle of a sentence ("Where should Craft Conductor keep backups?"): lowercase, except
 // in German, which keeps its nouns capitalized.
 function midSentence(text) {
@@ -183,9 +191,20 @@ function tPatterns() {
     const names = parts.filter((_, i) => i % 2);
     const re = new RegExp("^" + parts.map((x, i) => i % 2 ? "(.+?)" : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$", "s");
     const head = parts[0].slice(0, I18N_HEAD);
+    // A blank at each end with a word or two between ("{protocols} port {port}") would take in any sentence with
+    // " port " in it, and leave the sentence's English around the word it translated (#534): its blanks hold values.
+    const loose = parts[0] === "" && parts[parts.length - 1] === "" &&
+      parts.filter((_, i) => !(i % 2)).join(" ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length <= 2;
     if (!I18N_PATTERNS.has(head)) I18N_PATTERNS.set(head, []);
-    I18N_PATTERNS.get(head).push([re, names, tr]);
+    I18N_PATTERNS.get(head).push([re, names, tr, loose]);
   }
+}
+// What a blank of a loose entry may hold: a number, a name or an id ("25565", "TCP", "fabric-api"), a list of them
+// ("TCP and UDP", "Fabric API, Chunky"), or words that have their own translation; not English words ("Public IP
+// lookups and the", "forwarding").
+function isValue(v) {
+  const s = v.trim();
+  return s.split(/\s+/).every((w) => /^(?:and|or|&|[^\p{Ll}]\S*|\S*[-_.:/\\\d]\S*)$/u.test(w)) || t(s) !== s;
 }
 function tFilled(text, later = false) {
   if (LANG === "en" || !text || !/[A-Za-z]/.test(text)) return null;
@@ -213,9 +232,9 @@ function tFilled(text, later = false) {
   const heads = new Set([text.slice(0, I18N_HEAD), ...[...Array(I18N_HEAD).keys()].map((n) => text.slice(0, n))]);
   if (later) heads.delete("");  // (a message's later lines, like log lines: only entries that start with words)
   for (const head of out === null ? heads : []) {
-    for (const [re, names, tr] of I18N_PATTERNS.get(head) || []) {
+    for (const [re, names, tr, loose] of I18N_PATTERNS.get(head) || []) {
       const m = re.exec(text);
-      if (!m) continue;
+      if (!m || (loose && !m.slice(1).every(isValue))) continue;
       // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
       // one word alone isn't: it's more likely a name (a mod called Create).
       const values = Object.fromEntries(names.map((n, i) => [n, /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
