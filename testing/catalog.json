@@ -10392,5 +10392,13 @@
       "backups"
     ],
     "source": "added-in-git"
+  },
+  {
+    "id": 1196,
+    "section": "0.31.4 open-issue fixes",
+    "step": "Friend's PC: open the 0.31.3 Craft Conductor for friends and leave its page open (not setting anything up). Then open the newer one (0.31.4 candidate) from the same invite. The old copy closes, the new copy opens its own page, and it works (set the server up). Then, while the new copy is setting a server up, open it again: its page comes back, the setup isn't cut off. (#517)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

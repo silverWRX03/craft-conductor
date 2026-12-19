@@ -72,26 +72,68 @@ def _running_file(mc_dir: Path) -> Path:
     return mc_dir / "craft-conductor" / "join-running.json"
 
 
-def hand_over(mc_dir: Path, invite: Invite | None) -> bool:
-    """Ask a craft-conductor that's already setting up Minecraft to show its page again (with this invite,
-    if one came along). True when it did, so this copy can simply exit."""
-    try:
-        data = json.loads(_running_file(mc_dir).read_text())
-        port, token = int(data["port"]), str(data["token"])
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", token) or not 0 < port < 65536:
-        return False
+CLOSE_WAIT_SECONDS = 10.0  # how long an older copy, asked to close, gets to stop answering
+
+
+def _ask_running(port: int, token: str, rest: str, body: dict | None = None, timeout: float = 5) -> dict | None:
+    """The open copy's answer (a POST when there's a body), or None when nothing answers there."""
     import urllib.request
-    req = urllib.request.Request(f"http://127.0.0.1:{port}/{token}/api/reopen", method="POST",
-                                 data=json.dumps({"invite": invite.code if invite else ""}).encode(),
+    req = urllib.request.Request(f"http://127.0.0.1:{port}/{token}/{rest}", method="GET" if body is None else "POST",
+                                 data=None if body is None else json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json", "X-CRAFT-CONDUCTOR": "1"})
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # this computer only, never a proxy
     try:
-        with opener.open(req, timeout=5) as r:
-            return json.loads(r.read() or b"{}").get("ok") is True
+        with opener.open(req, timeout=timeout) as r:
+            answer = json.loads(r.read() or b"{}")
+            return answer if isinstance(answer, dict) else None
     except (OSError, ValueError):
-        return False  # not running any more (a leftover note)
+        return None  # not running any more (a leftover note)
+
+
+def _older_than_this(note: dict) -> bool:
+    """Whether the open copy is an older Craft Conductor than this one. A copy from before 0.31.4 doesn't
+    note its version at all: it's older. One that notes a version we can't read isn't taken as older."""
+    from . import __version__
+    from .selfupdate import newer
+    if "version" not in note:
+        return True
+    return isinstance(note["version"], str) and newer(__version__, note["version"])
+
+
+def _close_older(port: int, token: str) -> bool:
+    """Ask an older copy that's open but not setting anything up to close, so this newer one takes over
+    (#517). True once it has stopped answering. Not while it's setting Minecraft up: that would be cut
+    off halfway, so it shows its page as before and this copy takes over the next time it's opened."""
+    state = _ask_running(port, token, "api/progress")
+    if state is None or state.get("running") is not False:
+        return False
+    if _ask_running(port, token, "api/quit", {}) is None:
+        return False
+    deadline = time.monotonic() + CLOSE_WAIT_SECONDS
+    while time.monotonic() < deadline:
+        if _ask_running(port, token, "api/progress", timeout=1) is None:
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def hand_over(mc_dir: Path, invite: Invite | None) -> bool:
+    """Ask a craft-conductor that's already setting up Minecraft to show its page again (with this invite,
+    if one came along). True when it did, so this copy can simply exit. False when there's none, or when
+    the open one was older and has closed, so this copy opens its own page instead (#517)."""
+    try:
+        data = json.loads(_running_file(mc_dir).read_text())
+        port, token = int(data["port"]), str(data["token"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", token) or not 0 < port < 65536:
+        return False
+    if _older_than_this(data) and _close_older(port, token):
+        print(f"An older Craft Conductor ({data.get('version') or 'before 0.31.4'}) was still open: "
+              "it's closed now, and this one takes over.", flush=True)
+        return False
+    answer = _ask_running(port, token, "api/reopen", {"invite": invite.code if invite else ""})
+    return answer is not None and answer.get("ok") is True
 
 
 def remembered(mc_dir: Path) -> list[dict]:
@@ -574,11 +616,13 @@ class JoinUI:
         return self.url
 
     def _note_running(self) -> None:
+        from . import __version__
         path = _running_file(self.joiner.mc)
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
+            # (it holds the page's secret; the version lets a newer copy opened later take over, #517)
             private.write_text(path, json.dumps({"port": self.httpd.server_address[1], "token": self.token,
-                                                 "pid": os.getpid()}))  # (it holds the page's secret)
+                                                 "pid": os.getpid(), "version": __version__}))
         except OSError as e:
             log.debug("couldn't note the open page: %s", e)
 
