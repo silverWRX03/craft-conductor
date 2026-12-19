@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "id": "v0.31.4-linux",
+  "cc_version": "0.31.4",
+  "minecraft_version": "",
+  "os": "Linux x64 (Ubuntu 24.04 on WSL2) + Docker",
+  "kind": "patch",
+  "created_at": "2026-12-19T17:11:10+00:00",
+  "features": [],
+  "fixes": [
+    1201
+  ],
+  "changes": [],
+  "required_ids": [
+    737,
+    738,
+    739,
+    740,
+    741,
+    742,
+    743,
+    744,
+    745,
+    754,
+    755,
+    756,
+    757,
+    758,
+    759,
+    760,
+    761,
+    802,
+    803,
+    804,
+    810,
+    811,
+    815,
+    820,
+    1201
+  ],
+  "results": {},
+  "notes": "Linux x64 standalone and Docker on Ubuntu 24.04 under WSL2 on the Windows 11 test PC (0.31.4 candidate files). This release's Linux build and Docker image now carry Craft Conductor's own Google Drive client (#473), so 1201 runs here too. The gate's areas and the screen-reader check are in the Windows run (v0.31.4-win11)."
+}
