@@ -404,7 +404,7 @@ function worldPanel(host) {
       } });
       return h("label", { class: "result" }, box,
         m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
-        h("div", { class: "info" }, h("div", { class: "name" }, m.name, " ", channelTag(m.channel)), h("div", { class: "desc" }, m.summary),
+        h("div", { class: "info" }, h("div", { class: "name", translate: "no" }, m.name, " ", channelTag(m.channel)), h("div", { class: "desc", translate: "no" }, m.summary),
           h("a", { class: "small", href: m.url || `https://modrinth.com/mod/${m.slug || m.id}`, target: "_blank", rel: "noopener noreferrer",
             onclick: (e) => e.stopPropagation() }, "About it ↗")));
     },
@@ -766,8 +766,8 @@ function browserPanel(params, host) {
       box || h("span"),
       m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
       h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, " ", channelTag(m.channel), " ", envTag(m)),
-        h("div", { class: "desc" }, m.summary),
+        h("div", { class: "name", translate: "no" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, " ", channelTag(m.channel), " ", envTag(m)),
+        h("div", { class: "desc", translate: "no" }, m.summary),
         h("div", { class: "muted small" }, `⬇ ${fmtNum(m.downloads)}`, m.follows ? ` · ♥ ${fmtNum(m.follows)}` : "",
           m.updated ? tf(" · updated {date}", { date: new Date(m.updated).toLocaleDateString() }) : "")));
   };
@@ -795,7 +795,7 @@ function browserPanel(params, host) {
       tick(key); updateFooter();
     } }, st.selected.has(key) ? "✓ Selected" : "Select") : null;
     const versionSel = kind === "modpack" && p.versions.length ? h("select", { "aria-label": "Modpack version" },
-      p.versions.map((v) => h("option", { value: v.id }, `${v.name} · Minecraft ${v.minecraft.join(", ")} · ${v.loaders.join(", ")}`))) : null;
+      p.versions.map((v) => h("option", { value: v.id, translate: "no" }, `${v.name} · Minecraft ${v.minecraft.join(", ")} · ${v.loaders.join(", ")}`))) : null;
     // The pack is read (downloaded, its mods looked up) while the browser stays open, which takes
     // a while for a big one; setup comes back once it's loaded, with the pack's own loader and
     // Minecraft version (a CurseForge file's tags often leave the loader out: RLCraft doesn't say Forge).
@@ -825,7 +825,7 @@ function browserPanel(params, host) {
     fill(details, toList(),
       h("div", { class: "browse-head" },
         p.icon ? h("img", { src: p.icon, alt: "", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
-        h("div", { class: "grow" }, h("h2", {}, p.name), h("div", { class: "muted" }, p.summary),
+        h("div", { class: "grow" }, h("h2", { translate: "no" }, p.name), h("div", { class: "muted", translate: "no" }, p.summary),
           h("div", { class: "muted small" }, `⬇ ${fmtNum(p.downloads)}`, p.follows ? ` · ♥ ${fmtNum(p.follows)}` : "",
             p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick,
@@ -909,7 +909,7 @@ function browserPanel(params, host) {
   version.addEventListener("change", () => { st.version = version.value.trim(); search(); });
   const loadCategories = async () => {
     const r = await api(`${base}/categories?type=${kind}&source=${st.source}`).catch(() => null);
-    fill(category, h("option", { value: "" }, "All categories"), r ? r.categories.map((c) => h("option", { value: c.id }, c.name)) : []);
+    fill(category, h("option", { value: "" }, "All categories"), r ? r.categories.map((c) => h("option", { value: c.id, translate: "no" }, c.name)) : []);
   };
 
   // On a phone the results get the screen (#331): the filters other than the search fold into Filters, the

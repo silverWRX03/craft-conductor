@@ -124,7 +124,7 @@ views.servers = () => {
         h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · ${t("not installed yet")}`)),
         s.state === "unavailable" || s.setup_pending ? null
           : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? " · " + tf("port {port}", { port: s.port }) : ""), s.update ? " · update ready" : ""),
-        s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), `${s.job.name}…`) : null,
+        s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), jobName(s.job.name) + "…") : null,
         s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
           ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
           : h("div", { class: "row mt-s wrap" },
@@ -255,7 +255,7 @@ function singleplayerCard() {
     };
     return h("div", { class: "card server-card" },
       h("div", { class: "row" }, h("span", { class: "pill " + (inst ? "running" : "pending") }, inst ? "installed" : "not installed"),
-        h("strong", { class: "grow server-name" }, g.name)),
+        h("strong", { class: "grow server-name", translate: "no" }, g.name)),
       h("div", { class: "muted" }, [(SP_LOADERS.find(([v]) => v === g.loader) || [, g.loader])[1], `Minecraft ${inst ? inst.minecraft : g.minecraft === "latest" ? t("newest the mods support") : g.minecraft}`,
         tf("{n} mod(s)", { n: g.mods.length })].join(" · ")),
       inst ? h("div", { class: "muted small" }, t("In:") + " " + (g.launchers || []).map((x) => LAUNCHER[x] || x).join(", ") + ` · ${ago(inst.at)}`) : null,
@@ -352,7 +352,7 @@ function openSpEditor(game, done) {
       fileCheckNotice(spCheck, null, "Minecraft wouldn't start with these mods:"),
       resolved && (resolved.skipped || []).length ? h("div", { class: "notice warn mb" },
         h("strong", {}, "Left out: "),
-        resolved.skipped.map((x) => h("div", { class: "small" }, `${x.name}: ${x.reason}`))) : null,
+        resolved.skipped.map((x) => h("div", { class: "small" }, h("span", { translate: "no" }, x.name), ": ", x.reason))) : null,
     ],
     onChange: () => renderPicked(),
   });
@@ -399,7 +399,7 @@ function openSpEditor(game, done) {
     url: "/api/hub/browse/search",
     row: (m) => h("div", { class: "result" },
       m.icon ? h("img", { src: m.icon, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }) : h("div", { class: "noicon" }),
-      h("div", { class: "info grow" }, h("div", { class: "name" }, m.name, " ", channelTag(m.channel)), h("div", { class: "desc" }, m.summary)),
+      h("div", { class: "info grow" }, h("div", { class: "name", translate: "no" }, m.name, " ", channelTag(m.channel)), h("div", { class: "desc", translate: "no" }, m.summary)),
       h("button", { type: "button", class: "btn small", disabled: chosen.has(m.slug || m.id), onclick: (e) => {
         const key = m.slug || m.id;
         chosen.set(key, { name: m.name, channel: m.channel || "release" });
@@ -497,7 +497,7 @@ async function notifyWatch() {
       if (prefs.join && s.players > before.players) say(tf("Someone joined {name}", { name: s.name }), tf("{n} online now.", { n: s.players }), id);
       if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(tf("A friend asks to join {name}", { name: s.name }), t("Allow them on the Players page."), id);
       const j = s.last_job, bj = before.last_job;
-      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: j.name }), j.message || "", id);
+      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: jobName(j.name) }), j.message || "", id);
     }
   }
   notifySeen = now;
@@ -729,9 +729,9 @@ function discordWhitelistBox(r, after) {
     fill(role, h("option", { value: "" }, "Anyone in the Discord server"));
     if (!guild.value) return;
     const x = await api(`/api/hub/discord/roles?guild=${encodeURIComponent(guild.value)}`).catch((e) => { toast(e.message, true); return null; });
-    if (x) role.append(...x.roles.map((y) => h("option", { value: y.id }, `@${y.name}`)));
+    if (x) role.append(...x.roles.map((y) => h("option", { value: y.id, translate: "no" }, `@${y.name}`)));
   });
-  api("/api/hub/discord/guilds").then((g) => guild.append(...g.guilds.map((x) => h("option", { value: x.id }, x.name)))).catch(() => {});
+  api("/api/hub/discord/guilds").then((g) => guild.append(...g.guilds.map((x) => h("option", { value: x.id, translate: "no" }, x.name)))).catch(() => {});
   const save = (enabled) => act(() => api("/api/hub/discord/whitelist", { method: "POST", body: { enabled, mode: mode.value, role: mode.value === "allow" ? role.value : "" } }),
     enabled ? "Whitelist through Discord is on" : "Whitelist through Discord is off").then(after);
   const st = w.status;
@@ -755,10 +755,10 @@ function discordStatusPicker(r, after) {
     fill(channel, h("option", { value: "" }, "…then a channel"));
     if (!guild.value) return;
     const c = await api(`/api/hub/discord/channels?guild=${encodeURIComponent(guild.value)}`).catch((e) => { toast(e.message, true); return null; });
-    if (c) channel.append(...c.channels.map((x) => h("option", { value: x.id }, `#${x.name}`)));
+    if (c) channel.append(...c.channels.map((x) => h("option", { value: x.id, translate: "no" }, `#${x.name}`)));
   };
   guild.addEventListener("change", loadChannels);
-  api("/api/hub/discord/guilds").then((g) => { guild.append(...g.guilds.map((x) => h("option", { value: x.id }, x.name))); }).catch(() => {});
+  api("/api/hub/discord/guilds").then((g) => { guild.append(...g.guilds.map((x) => h("option", { value: x.id, translate: "no" }, x.name))); }).catch(() => {});
   const set = (id) => act(() => api("/api/hub/discord/status", { method: "POST", body: { channel: id } }),
     id ? "The status message is posted there and kept up to date" : "Status message stopped").then(after);
   return h("div", { class: "mt" }, h("h4", {}, "Live status message"),

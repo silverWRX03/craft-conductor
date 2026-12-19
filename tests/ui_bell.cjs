@@ -34,7 +34,7 @@ const assert = require('node:assert/strict');
   await page.goto(base + '/#s/alpha/updates');
   await page.getByRole('button', { name: 'Check now' }).click();
   await page.locator('#toasts .toast', { hasText: 'Checking…' }).waitFor();
-  await page.locator('#toasts .toast', { hasText: 'update check: up to date' }).waitFor();  // (when the check is done)
+  await page.locator('#toasts .toast', { hasText: 'Checking for updates: up to date' }).waitFor();  // (when the check is done; the job in words, #537)
   await page.evaluate(() => toast('<img src=x id=evil onerror="window.pwned=1"> broke the server', true));
   await page.locator('#bell-dot').waitFor({ state: 'visible' });
   assert.match(await bellBtn.getAttribute('aria-label'), /Messages \(3 unread\)/);
@@ -53,7 +53,7 @@ const assert = require('node:assert/strict');
   assert.match(first, /<img src=x id=evil onerror="window.pwned=1"> broke the server/, 'shown as text');
   assert.match(first, /New/);
   assert.match(first, /Alpha/, 'the server it was about');
-  assert.match(await items().nth(1).innerText(), /update check: up to date[\s\S]*Alpha/);
+  assert.match(await items().nth(1).innerText(), /Checking for updates: up to date[\s\S]*Alpha/);
   assert.match(await items().nth(2).innerText(), /Checking…[\s\S]*Alpha/);
   assert.equal(await items().nth(0).locator('time').count(), 1, 'with its time');
   assert.equal(await page.locator('#evil').count(), 0, 'never HTML');

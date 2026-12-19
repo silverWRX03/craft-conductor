@@ -87,7 +87,7 @@ views.backups = () => {
         "aria-labelledby": "restore-choice-title", onclick: (e) => { if (e.target === modal) close(); } },
         h("div", { class: "modal" },
           h("h2", { id: "restore-choice-title" }, "Restore from backup"),
-          h("p", { class: "muted small" }, h("code", {}, b.name), ` · ${fmtTime(b.time)}`),
+          h("p", { class: "muted small" }, h("code", { translate: "no" }, b.name), ` · ${fmtTime(b.time)}`),
           h("div", { class: "choices two mt-s" },
             h("button", { type: "button", class: "choice", onclick: () => { close(); rollBack(b); } },
               h("strong", {}, b.snapshot ? "Roll back the whole server" : "Restore the whole server"),
@@ -126,7 +126,7 @@ views.backups = () => {
           h("div", { class: "row modal-head" },
             h("h2", { id: "backup-details-title", class: "grow" }, "What was backed up?"),
             h("button", { type: "button", class: "btn ghost small", onclick: close }, "Close")),
-          h("p", { class: "muted small" }, h("code", {}, b.name), ` · ${fmtTime(b.time)} · ${fmtBytes(b.size)}`,
+          h("p", { class: "muted small" }, h("code", { translate: "no" }, b.name), ` · ${fmtTime(b.time)} · ${fmtBytes(b.size)}`,
             b.snapshot ? tf(" · Minecraft {version} · {n} mod(s)", { version: b.minecraft || "—", n: b.mods }) : ""),
           h("h4", { class: "mt" }, "Included"),
           includedList,
@@ -149,7 +149,7 @@ views.backups = () => {
       h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"),
         on ? h("th", {}, "Cloud") : null, h("th", {}))),
       h("tbody", {}, r.backups.map((b) => h("tr", {},
-        h("td", {}, h("code", {}, b.name), rowMeta(b)),
+        h("td", {}, h("code", { translate: "no" }, b.name), rowMeta(b)),
         h("td", {}, fmtTime(b.time)), h("td", {}, fmtBytes(b.size)),
         h("td", {}, checked(b.check), " ", h("button", { class: "link-btn small", "data-fkey": "check:" + b.name, title: "Read the whole backup to make sure it can be restored",
           onclick: () => act(() => api("/api/backups/check", { method: "POST", body: { name: b.name } }), "Checking the backup…") }, b.check ? "Check again" : "Check")),
@@ -178,7 +178,7 @@ views.backups = () => {
         h("table", { class: "backup-table" },
           h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Date"), h("th", {}, "Size"), h("th", {}))),
           h("tbody", {}, items.map((x) => h("tr", {},
-            h("td", {}, h("code", {}, x.name), " ", local.has(x.name) ? h("span", { class: "tag" }, "Also on this computer") : h("span", { class: "tag ok" }, "Cloud only")),
+            h("td", {}, h("code", { translate: "no" }, x.name), " ", local.has(x.name) ? h("span", { class: "tag" }, "Also on this computer") : h("span", { class: "tag ok" }, "Cloud only")),
             h("td", {}, when(x)), h("td", {}, fmtBytes(x.size)),
             h("td", {}, local.has(x.name) || !can("backups.restore") ? null : h("button", { type: "button", class: "btn small",
               onclick: () => act(() => api("/api/backups/cloud/fetch", { method: "POST", body: { name: x.name } }), "Downloading…") },
@@ -265,17 +265,20 @@ views.java = () => {
       [8, 11, 16, 17, 21, 25].map((v) => h("option", { value: String(v) }, `Java ${v}`)));
     pick.value = r.forced ? String(r.forced) : "auto";
     const major = h("input", { type: "number", min: 8, max: 99, value: r.required || 21, class: "narrow", "aria-label": "Java version to install" });
-    const others = c && c.also && c.also.length ? h("span", { class: "muted" }, " · also used by ", names(c.also)) : null;
+    const others = c && c.also && c.also.length ? h("span", { class: "muted" }, " · also used by ", h("span", { translate: "no" }, names(c.also))) : null;
+    // (a folder in a sentence: the whole sentence is translated; the word before the folder alone read as a time, "a las": #535)
+    const ownJava = (path) => tfNodes("{java} at {path}", { java: h("strong", {}, "Your own Java"), path: h("code", {}, path) });
     const using = !c ? "—"
       : c.source === "shared" ? h("span", {}, h("strong", {}, tf("Shared Java {major}", { major: c.major })), " ", h("span", { class: "tag" }, c.release), others || h("span", { class: "muted" }, " · only this server uses it"))
-      : c.source === "configured" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), others)
-      : c.source === "found" ? h("span", {}, h("strong", {}, "Your own Java"), " at ", h("code", {}, c.binary), h("span", { class: "muted" }, " · found on this computer; used from the next start"))
+      : c.source === "configured" ? h("span", {}, ownJava(c.binary), others)
+      : c.source === "found" ? h("span", {}, ownJava(c.binary), h("span", { class: "muted" }, " · found on this computer; used from the next start"))
       : c.source === "default" ? h("span", {}, h("strong", {}, "This computer's Java"), " ", h("code", {}, c.binary), others)
       : c.source === "download" ? h("span", {}, h("strong", {}, "Nothing yet:"), tf(" Java {wanted} will be downloaded (Eclipse Temurin) into the shared Java folder at the next start.", { wanted: c.wanted }))
       : h("span", { class: "bad" }, c.note);
     const newer = c && c.newer && c.newer.length ? h("div", { class: "notice small mt-s" },
       c.newer.map((n) => h("div", { class: "row" },
-        h("span", { class: "grow" }, tf("Java {major} is already on this computer", { major: n.major }), n.source === "shared" ? " (shared)" : h("span", {}, " at ", h("code", {}, n.path)),
+        h("span", { class: "grow" }, n.source === "shared" ? tf("Java {major} is already on this computer (shared)", { major: n.major })
+          : tfNodes("Java {major} is already on this computer at {path}", { major: n.major, path: h("code", {}, n.path) }),
           tf(". Minecraft asks for Java {wanted}: a newer Java works for most servers, but some server types and older mods break on one.", { wanted: c.wanted })),
         h("button", { class: "btn small", onclick: () => useNewer(n.major, n.source === "shared" ? null : n.path) }, tf("Use Java {major}", { major: n.major }))))) : null;
     const runtime = card("This server's Java", h("dl", { class: "kv" },

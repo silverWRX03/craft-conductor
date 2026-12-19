@@ -353,7 +353,7 @@ views.mods = () => {
     fill(configsCard, cfg && (cfg.mods.length || cfg.other.length) ? card(["Mod config files",
       infoTip("Change how mods behave. Most changes apply when the server restarts; the previous version of a file is kept each time you save.")],
       h("ul", { class: "list" }, cfg.mods.map((g) => h("li", {},
-        h("div", { class: "grow" }, h("strong", {}, g.name), h("div", { class: "small muted" }, g.files.join(", "))), cfgBtn(g))),
+        h("div", { class: "grow" }, h("strong", { translate: "no" }, g.name), h("div", { class: "small muted" }, g.files.join(", "))), cfgBtn(g))),
         cfg.other.length ? h("li", {}, h("div", { class: "grow" }, h("strong", {}, "Other config files"),
           h("div", { class: "small muted" }, tf("{n} file(s) not matched to an installed mod", { n: cfg.other.length }))),
           h("button", { class: "btn small", onclick: () => openConfigEditor("Other config files", cfg.other) }, "⚙ Open")) : null))
@@ -402,7 +402,7 @@ views.mods = () => {
     fill(installed, 
       r.installed.length ? h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Mod"), h("th", {}, "Version"), h("th", {}, "File"))),
         h("tbody", {}, r.installed.map((m) => h("tr", {},
-          h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, neededBy(m.dependency_of)) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
+          h("td", { translate: "no" }, m.name, m.dependency_of ? h("span", { class: "tag" }, neededBy(m.dependency_of)) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
           h("td", {}, m.version), h("td", {}, h("code", {}, m.filename)))))) : h("p", { class: "empty" }, "Nothing installed yet."),
       (r.known_conflicts || []).length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Other people found these don't work together: "),
         r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : tf("{mod} (on its own)", { mod: x.mod }))
@@ -467,7 +467,7 @@ function modSetsCard(after) {
     const r = await api("/api/modsets").catch(() => null);
     if (!r) return;
     fill(list, r.sets.length ? h("ul", { class: "list" }, r.sets.map((x) => h("li", {},
-      h("div", { class: "grow" }, h("strong", {}, x.name),
+      h("div", { class: "grow" }, h("strong", { translate: "no" }, x.name),
         h("div", { class: "muted small" }, tf(x.mods.length === 1 ? "{n} mod" : "{n} mods", { n: x.mods.length }) + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
           (x.saved ? " · " + tf("saved {when}", { when: ago(x.saved) }) : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
       h("button", { class: "btn small", onclick: async () => {
@@ -532,7 +532,7 @@ function openAreaRestore(b) {
   document.body.append(h("div", { class: "modal-backdrop", id: "area-restore", role: "dialog", "aria-modal": "true" },
     h("div", { class: "modal" },
       h("h2", {}, "Put back an area"),
-      h("p", { class: "small" }, "From ", h("code", {}, b.name), ". Type two opposite corners (the x and z numbers F3 shows in the game)."),
+      h("p", { class: "small" }, "From ", h("code", { translate: "no" }, b.name), ". Type two opposite corners (the x and z numbers F3 shows in the game)."),
       h("div", { class: "row" }, h("span", {}, "From x"), x1, h("span", {}, "z"), z1),
       h("div", { class: "row mt-s" }, h("span", {}, "To x"), x2, h("span", {}, "z"), z2),
       h("label", { class: "mt-s" }, "Dimension", dim),

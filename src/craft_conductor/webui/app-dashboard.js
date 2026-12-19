@@ -148,7 +148,7 @@ function laggingNotice(lag, installed, always = false) {
       : tf(lag.mods.length === 1 ? "Minecraft {version} is out; waiting for a mod to support it" : "Minecraft {version} is out; waiting for {n} mods to support it", { version: lag.version, n: lag.mods.length })),
     h("p", { class: "small" }, tf("The server stays on Minecraft {installed} until every mod supports {version}, so nothing breaks. ", { installed, version: lag.version }) +
       (lag.due ? t("You can wait longer, or remove these mods and update now:") : tf("Craft Conductor reminds you {days} days after the release if they still haven't. These are:", { days: lag.remind_days }))),
-    h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", {}, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
+    h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", { translate: "no" }, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
       h("span", { class: "muted" }, ` — ${m.reason}`)))),
     h("div", { class: "row" },
       removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), onclick: async () => {
@@ -237,7 +237,7 @@ function rehearsalCard(c, applyNow, applyBtn) {
         stat("Ran for", tf("{n} min", { n: r.minutes }))) : null,
       cm.mods.length ? h("div", { class: "mt-s" }, h("strong", {}, "Mods that complained in the log"),
         h("ul", { class: "list" }, cm.mods.map((m) => h("li", {}, h("details", { class: "grow" },
-          h("summary", {}, h("strong", {}, m.name), " ",
+          h("summary", {}, h("strong", { translate: "no" }, m.name), " ",
             m.errors ? h("span", { class: "tag bad" }, tf("{errors} error(s)", { errors: m.errors })) : null, " ",
             m.warnings ? h("span", { class: "tag" }, tf("{warnings} warning(s)", { warnings: m.warnings })) : null),
           h("pre", { class: "rehearsal-lines" }, m.examples.join("\n"))))))) : null,
@@ -327,8 +327,9 @@ function modpackCard() {
       const older = v.older ? h("p", { class: "muted small mt-s" }, tf(v.older === 1 ? "{n} newer version of the pack for an older Minecraft than this server's {world} isn't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it."
           : "{n} newer versions of the pack for an older Minecraft than this server's {world} aren't offered: opening the world in an older Minecraft can damage it. To play one, make a new server from it.", { n: v.older, world: v.world })) : null;
       if (!v.newer.length) { fill(out, h("p", { class: "ok-text small" }, tf("✓ {name} is the newest version of the pack for this server's Minecraft.", { name: v.current ? v.current.name : r.pack.name })), older); return; }
-      const pick = h("select", { "aria-label": "Version of the pack" }, v.newer.map((x) => h("option", { value: x.id },
-        `${x.name}${x.minecraft.length ? ` (Minecraft ${x.minecraft[x.minecraft.length - 1]})` : ""}${x.channel !== "release" ? ` · ${x.channel}` : ""}`)));
+      const channel = (c) => ({ beta: t("Beta"), alpha: t("Alpha") })[c] || c;  // (the pack's name as it is, its channel in words)
+      const pick = h("select", { "aria-label": "Version of the pack" }, v.newer.map((x) => h("option", { value: x.id, translate: "no" },
+        `${x.name}${x.minecraft.length ? ` (Minecraft ${x.minecraft[x.minecraft.length - 1]})` : ""}${x.channel !== "release" ? ` · ${channel(x.channel)}` : ""}`)));
       const see = async () => {
         const x = v.newer.find((y) => y.id === pick.value);
         fill(more, h("p", { class: "muted small" }, "Downloading the pack to see what changes…"));
@@ -410,7 +411,7 @@ views.updates = () => {
       h("p", { class: "muted" }, tf("{n} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ", { n: c.manual.length }) +
         t("Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder)."),
         isOwner() ? " " + t("While the panel is open, Craft Conductor also finds them in your Downloads folder.") : ""),
-      h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", {}, m.name), " ", h("code", {}, m.filename)))),
+      h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", { translate: "no" }, m.name), " ", h("code", {}, m.filename)))),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: openManual }, "Download them by hand"),
         folderBtn("manual", "Manual-downloads folder"))) : null;
 
@@ -424,12 +425,12 @@ views.updates = () => {
           h("td", {}, b.minecraft),
           h("td", {}, h("ul", { class: "list" },
             b.loader_missing ? h("li", {}, b.loader_reason || "Its server type has no build for this version yet") : null,
-            b.blockers.map((x) => h("li", {}, h("div", {}, h("strong", {}, x.name), x.waiting ? h("span", { class: "tag" }, "optional") : null,
+            b.blockers.map((x) => h("li", {}, h("div", {}, h("strong", { translate: "no" }, x.name), x.waiting ? h("span", { class: "tag" }, "optional") : null,
               h("div", { class: "muted small" }, x.reason)))))),
         ))))) : null;
 
     const dropped = c.dropped.length ? card("Left out (optional or client-only)",
-      h("ul", { class: "list" }, c.dropped.map((x) => h("li", {}, h("div", {}, h("strong", {}, x.name), h("div", { class: "muted small" }, x.reason)))))) : null;
+      h("ul", { class: "list" }, c.dropped.map((x) => h("li", {}, h("div", {}, h("strong", { translate: "no" }, x.name), h("div", { class: "muted small" }, x.reason)))))) : null;
 
 
     fill(body, 

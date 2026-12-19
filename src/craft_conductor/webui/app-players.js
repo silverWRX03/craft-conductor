@@ -95,7 +95,7 @@ views.players = () => {
       h("div", { class: "grid mt" },
         card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
         card(tf("Operators ({count})", { count: countLabel(opList.length, r.ops.length) }), opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
-          h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
+          h("div", { class: "grow" }, h("strong", { translate: "no" }, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },
         card("Whitelist",
@@ -103,12 +103,12 @@ views.players = () => {
             h("span", { class: "grow" }, "Whitelist is ", h("strong", {}, r.whitelist_enabled ? "on" : "off"),
               h("span", { class: "muted small" }, r.whitelist_enabled ? ": only listed players can join" : ": anyone can join")),
             h("button", { class: "btn small", "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
-          wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
+          wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow", translate: "no" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody whitelisted"),
           r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, tf("Bedrock players: type {bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.", { bedrock_prefix: r.bedrock_prefix })) : null),
         card("Banned",
           banList.length || ipBanList.length ? h("ul", { class: "list" },
-            banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", {}, b.name),
+            banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", { translate: "no" }, b.name),
               h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
             ipBanList.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
               h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
@@ -203,7 +203,7 @@ function activityCard() {
       h("table", {},
         h("thead", {}, h("tr", {}, h("th", {}, "Player"), h("th", {}, "Time played"), h("th", {}, "Visits"), h("th", {}, "Last seen"))),
         h("tbody", {}, r.players.map((p) => h("tr", {},
-          h("td", {}, p.name, p.online ? h("span", { class: "tag ok" }, "online") : null),
+          h("td", { translate: "no" }, p.name, p.online ? h("span", { class: "tag ok" }, "online") : null),
           h("td", {}, fmtDuration(p.seconds)), h("td", {}, String(p.visits)), h("td", {}, p.online ? t("now") : ago(p.last_seen)))))));
   };
   load();
@@ -223,7 +223,7 @@ function joinRequestsCard(after = () => {}) {
       h("p", { class: "muted small" }, r.whitelist_on ? "These friends used your invite and asked to be let in. Allow adds them to the whitelist."
         : "These friends asked to be let in. The whitelist is off, so anyone can join anyway; Allow adds them for when it's on."),
       h("ul", { class: "list" }, r.requests.map((x) => h("li", {},
-        h("strong", { class: "grow" }, x.name, h("span", { class: "muted small" }, ` · ${ago(x.time)}`)),
+        h("strong", { class: "grow", translate: "no" }, x.name, h("span", { class: "muted small" }, ` · ${ago(x.time)}`)),
         h("button", { class: "btn small primary", "data-act": "allow", "data-name": x.name, "data-fkey": `req:${x.name}:allow` }, "Allow"),
         h("button", { class: "btn small ghost", "data-act": "ignore", "data-name": x.name, "data-fkey": `req:${x.name}:ignore` }, "Ignore"))))));
   };
@@ -252,7 +252,7 @@ function makeModpack() {
     fill(body,
       h("p", {}, t("{n} mod(s) go in").replace("{n}", r.included.length), h("span", { class: "muted small" }, ` · ${r.filename}`)),
       r.left_out.length ? [h("h3", { class: "mt-s" }, "Not included"),
-        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", {}, x.name), h("span", { class: "muted" }, ` — ${x.why}`))))] : null);
+        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", { translate: "no" }, x.name), h("span", { class: "muted" }, ` — ${x.why}`))))] : null);
   };
   const choice = (fmt, label, checked) => h("label", { class: "row check-row" },
     h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));

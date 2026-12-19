@@ -46,6 +46,32 @@ function h(tag, attrs = {}, ...children) {
 
 class Unauthorized extends Error {}
 
+// What a server is busy with, in words: the server sends its jobs' own names ("start", "install Java 21"), which the
+// page showed as they are, in English in every language ("Iniciando · start…", #537). Every name a job is given is here.
+const JOB_NAMES = {
+  "start": "Starting", "stop": "Stopping", "restart": "Restarting", "backup": "Backing up", "update": "Updating",
+  "update check": "Checking for updates", "pack update": "Updating the modpack", "export": "Exporting",
+  "set up server": "Setting up the server", "roll back": "Rolling back", "replace world": "Replacing the world",
+  "put back an area": "Putting back an area", "download backup": "Downloading a backup", "check backup": "Checking a backup",
+  "beta test copy": "Making a test copy", "install beta": "Installing the beta", "update the shared Java": "Updating the shared Java",
+  "craft-conductor update check": "Checking for Craft Conductor updates", "moving its files": "Moving its files",
+  "scheduled backup": "Scheduled backup", "scheduled restart": "Scheduled restart", "scheduled start": "Scheduled start",
+  "scheduled stop": "Scheduled stop", "restart after crash": "Restarting after a crash", "another task": "Something else",
+};
+function jobName(name) {
+  const s = String(name || "");
+  if (Object.hasOwn(JOB_NAMES, s)) return t(JOB_NAMES[s]);
+  let m;
+  if ((m = /^install Java (\d+)$/.exec(s))) return tf("Installing Java {major}", { major: m[1] });
+  if ((m = /^update Craft Conductor to (\S+)$/.exec(s))) return tf("Updating Craft Conductor to {version}", { version: m[1] });
+  return s;
+}
+// The server's "busy: <job> is running" (409), in words (#537).
+function busyText(error) {
+  const m = /^busy: (.+) is running$/.exec(error || "");
+  return m ? tf("Wait for this first: {job}…", { job: jobName(m[1]) }) : null;
+}
+
 // ------------------------------------------------------------------ day / night
 // Remembered per browser; the first time, it follows the computer's own light/dark setting.
 const THEME_KEY = "craft-conductor-theme";
@@ -211,7 +237,7 @@ async function api(path, { method = "GET", body, raw } = {}) {
   try { data = await res.json(); } catch (_) { /* empty */ }
   if (res.status === 401 && path !== "/api/login" && path !== "/api/passkey/login") { showLogin(); throw new Unauthorized(); }
   if (res.status === 428) { showNotice(); throw new Unauthorized(); }
-  if (!res.ok) throw Object.assign(new Error(data.error || res.statusText), { status: res.status, confirm: data.confirm || "" });
+  if (!res.ok) throw Object.assign(new Error(busyText(data.error) || data.error || res.statusText), { status: res.status, confirm: data.confirm || "" });
   return data;
 }
 

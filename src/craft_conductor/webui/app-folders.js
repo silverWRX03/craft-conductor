@@ -82,7 +82,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
     ready(!!r.path);
     fill(list,
       r.path ? h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": r.parent || "" }, r.parent ? "⬆ Up" : "⬆ This computer") : null,
-      r.folders.map((f) => h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": f.path },
+      r.folders.map((f) => h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": f.path, translate: "no" },
         h("span", { "aria-hidden": "true" }, "📁 "), f.name)),
       r.folders.length ? null : h("p", { class: "muted small" }, r.path ? "There are no folders in here." : "No folders to show."),
       r.more ? h("p", { class: "muted small" }, "Only the first 1,000 folders are shown: type the path of the one you want.") : null);
@@ -446,7 +446,7 @@ async function openExportsList({ pick, take }) {
       h("h2", { id: "exports-list-title" }, "Import a server"),
       h("p", { class: "small" }, "Exports in ", h("code", {}, r.folder), ", or choose Another file…"),
       r.exports.length ? h("div", { class: "mod-manager-list" }, r.exports.map((x) => h("div", { class: "mod-manager-row" },
-        h("div", { class: "grow" }, h("strong", {}, x.name),
+        h("div", { class: "grow" }, h("strong", { translate: "no" }, x.name),
           h("div", { class: "muted small" }, [x.server, fmtBytes(x.size), fmtTime(x.created)].filter(Boolean).join(" · "))),
         h("button", { type: "button", class: "btn small primary", onclick: () => { close(); take(x); } }, "Import"))))
         : h("p", { class: "empty" }, "There are no exports in the exports folder yet."),

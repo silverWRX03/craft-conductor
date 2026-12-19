@@ -179,10 +179,10 @@ function outsideChooser(strong, changed = null) {
       h("ol", {},
         h("li", {}, h("strong", {}, "Share just this computer (simplest): "), "in Tailscale's admin console, open Machines, find this computer, press Share… and send them the link. They reach this computer and nothing else of yours."),
         h("li", {}, h("strong", {}, "Invite them to your Tailscale network: "), "admin console → Users → Invite users. They count toward the free plan's 6 people, and can reach your other devices too unless you limit it there.")),
-      h("p", {}, "Either way they open ", h("code", {}, `https://${ts.name}`), ", sign in with their own username and password, and can do only what you gave them (People)."));
+      h("p", {}, "Either way they open ", h("code", { translate: "no" }, `https://${ts.name}`), ", sign in with their own username and password, and can do only what you gave them (People)."));
     if (ts.serving) return h("div", {},
       h("div", { class: `notice ${ts.funnel ? "warn" : "ok"} small` }, ts.funnel ? "On the internet for anyone (Funnel): " : "Ready. On your devices (with Tailscale on), open ",
-        h("a", { href: `https://${ts.name}/`, target: "_blank", rel: "noopener noreferrer" }, h("strong", {}, `https://${ts.name}`))),
+        h("a", { href: `https://${ts.name}/`, target: "_blank", rel: "noopener noreferrer" }, h("strong", { translate: "no" }, `https://${ts.name}`))),
       h("div", { class: "row mt-s wrap" },
         ts.funnel ? h("button", { class: "btn small", onclick: () => tailscaleUse(false) }, "Back to only my devices")
           : funnelAllowed ? h("button", { class: "btn small danger", onclick: () => tailscaleUse(true) }, "Put it on the internet too (Funnel)") : null,
@@ -384,7 +384,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
       h("button", { class: "link-btn", onclick: () => load(true) }, "check again"), ".");
     if (ts.serving) return h("div", {},
       h("div", { class: "notice ok small" }, "Ready. On your phone (with Tailscale on), open ",
-        h("a", { href: `https://${ts.name}/`, target: "_blank", rel: "noopener noreferrer" }, h("strong", {}, `https://${ts.name}`)),
+        h("a", { href: `https://${ts.name}/`, target: "_blank", rel: "noopener noreferrer" }, h("strong", { translate: "no" }, `https://${ts.name}`)),
         ". Sign in with your password, or pair the phone under Remote access & phones and pick the \"Tailscale, secure\" address."),
       h("button", { class: "btn small ghost mt-s", onclick: stopTailscale }, "Stop using Tailscale for this"));
     return h("div", {},
@@ -412,7 +412,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
       deviceOnly ? [here, choices()] : h("p", { class: "small" }, t("To get notifications on a phone, turn them on in the app itself: Craft Conductor settings → Sounds & notifications → Notifications.")),
       installPrompt && !standalone ? h("button", { class: "btn small mt-s", onclick: () => { installPrompt.prompt(); installPrompt = null; render(); } }, "Install the app") : null,
       info.devices.length && !deviceOnly ? h("div", { class: "mt-s" }, h("h4", {}, "Devices with notifications on"),
-        h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow" }, d.name, h("span", { class: "muted small" }, tf(" · since {time}", { time: fmtTime(d.created) }))),
+        h("ul", { class: "list" }, info.devices.map((d) => h("li", {}, h("span", { class: "grow", translate: "no" }, d.name, h("span", { class: "muted small" }, tf(" · since {time}", { time: fmtTime(d.created) }))),
           h("button", { class: "btn small ghost", onclick: async () => { await act(() => api("/api/hub/phone/remove", { method: "POST", body: { id: d.id } }), "Removed"); load(); } }, "Remove"))))) : null,
       deviceOnly ? null : [h("h4", { class: "mt" }, "Secure address (HTTPS)"),
       h("p", { class: "muted small" }, "Required for phone install and notifications. Tailscale is the easiest free option."),
@@ -468,7 +468,7 @@ views["craft-conductor"] = () => {
       h("h3", { class: "mt-l" }, "Friends outside your home"),
       h("p", { class: "muted small" }, "Remote play method per server."),
       (hb.servers || []).filter((sv) => !sv.setup_pending).map((sv) => h("details", { class: "mt-s reach-server" },
-        h("summary", {}, sv.name), reachCard(sv.id, { compact: true }))),
+        h("summary", { translate: "no" }, sv.name), reachCard(sv.id, { compact: true }))),
       routerBox()));
   };
   const renderSecurity = (hb) => {
@@ -520,7 +520,7 @@ views["craft-conductor"] = () => {
     const [n, lic] = await Promise.all([api("/api/notice").catch(() => null), api("/api/licenses").catch(() => null)]);
     if (!n || !lic) return;
     const s = hubInfo || {};
-    const row = (x) => h("tr", {}, h("td", {}, x.name), h("td", {}, x.license), h("td", { class: "muted" }, x.use),
+    const row = (x) => h("tr", {}, h("td", {}, t(x.name)), h("td", {}, x.license), h("td", { class: "muted" }, x.use),
       h("td", {}, h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, "↗")));
     const table = (title, rows) => [h("h3", { class: "mt-l" }, title), h("table", {},
       h("thead", {}, h("tr", {}, h("th", {}, "Name"), h("th", {}, "License"), h("th", {}, "Used for"), h("th", {}))),
@@ -550,7 +550,7 @@ views["craft-conductor"] = () => {
         table("Used only for development", lic.development),
         table("Downloaded for you", lic.downloaded),
         h("h3", { class: "mt-l" }, "Online services"),
-        h("ul", { class: "list" }, lic.services.map((x) => h("li", {}, h("span", { class: "grow" }, x.name),
+        h("ul", { class: "list" }, lic.services.map((x) => h("li", {}, h("span", { class: "grow" }, t(x.name)),
           x.url.startsWith("http") ? h("a", { href: x.url, target: "_blank", rel: "noopener noreferrer" }, "terms ↗") : h("span", { class: "muted small" }, x.url)))))),
     );
   };
