@@ -213,7 +213,7 @@ function mapExplorer(m, info, readout, poi) {
     poi.placeAll();
     const r = visibleRadius();
     makeBtn.disabled = !!(state.job && state.job.state === "running");
-    makeBtn.title = `About ${estimate(r)} for ${Math.round(r * 2)} × ${Math.round(r * 2)} blocks`;
+    makeBtn.title = tf("About {time} for {n} × {n} blocks", { time: estimate(r), n: Math.round(r * 2) });
   };
   const visibleRadius = () => { const { w, hgt } = size(); return Math.min(1024, Math.max(64, Math.ceil(Math.max(w, hgt) * view.bpp / 2 / 16) * 16)); };
   const chunksFor = (r) => (2 * r / 16 + 1) ** 2;

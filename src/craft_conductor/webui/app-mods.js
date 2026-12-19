@@ -517,7 +517,7 @@ function openAreaRestore(b) {
   const note = h("p", { class: "muted small" });
   const update = () => {
     const w = Math.abs(Math.floor(x2.value / 16) - Math.floor(x1.value / 16)) + 1, d = Math.abs(Math.floor(z2.value / 16) - Math.floor(z1.value / 16)) + 1;
-    note.textContent = `${w * d} chunk(s): ${w * 16} × ${d * 16} blocks, rounded out to whole chunks.`;
+    note.textContent = tf("{chunks} chunk(s): {w} × {d} blocks, rounded out to whole chunks.", { chunks: w * d, w: w * 16, d: d * 16 });
   };
   [x1, z1, x2, z2].forEach((el) => el.addEventListener("input", update));
   update();

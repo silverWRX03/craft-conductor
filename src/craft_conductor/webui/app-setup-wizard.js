@@ -336,10 +336,10 @@ views.setup = () => {
         if (opts.network_option) return;  // `craft-conductor run`: a single server, nothing to compare with
         const r = await api(`/api/hub/port?port=${port}${isNew ? "" : "&exclude=" + encodeURIComponent(server)}`).catch(() => null);
         if (!r || Number(input.value) !== port) return;
-        if (r.used_by) { note.className = "small bad-text"; note.textContent = `Already used by ${r.used_by}. Try ${r.suggestion}.`; }
-        else if (r["craft-conductor"]) { note.className = "small bad-text"; note.textContent = `craft-conductor itself uses this port. Try ${r.suggestion}.`; }
-        else if (r.busy) { note.className = "small warn-text"; note.textContent = `Another program on this computer is using port ${port}; the server won't start until it's free. Try ${r.suggestion}.`; }
-        else { note.className = "small ok-text"; note.textContent = `Port ${port} is free.` + (port === 25565 ? "" : " Friends connect with your address followed by :" + port + "."); }
+        if (r.used_by) { note.className = "small bad-text"; note.textContent = tf("Already used by {name}. Try {port}.", { name: r.used_by, port: r.suggestion }); }
+        else if (r["craft-conductor"]) { note.className = "small bad-text"; note.textContent = tf("craft-conductor itself uses this port. Try {port}.", { port: r.suggestion }); }
+        else if (r.busy) { note.className = "small warn-text"; note.textContent = tf("Another program on this computer is using port {port}; the server won't start until it's free. Try {other}.", { port, other: r.suggestion }); }
+        else { note.className = "small ok-text"; note.textContent = tf("Port {port} is free.", { port }) + (port === 25565 ? "" : " " + tf("Friends connect with your address followed by :{port}.", { port })); }
       };
       input.addEventListener("input", () => { st.port = Number(input.value); st.portChosen = st.portTyped = true; clearTimeout(timer); timer = setTimeout(check, 300); });
       check();

@@ -726,7 +726,7 @@ function pickWorld(onPick) {
     if (!f) return;
     try {
       const r = await upload(`/api/hub/stage?filename=${encodeURIComponent(f.name.replace(/[^A-Za-z0-9 ()\[\]+_.,'-]/g, "_"))}`, f,
-        (done) => { note.textContent = `Uploading ${f.name}: ${Math.round(done * 100)}%`; });
+        (done) => { note.textContent = tf("Uploading {name}: {pct}%", { name: f.name, pct: Math.round(done * 100) }); });
       choose({ world: r.id, name: f.name.replace(/\.zip$/i, ""), version: r.world ? r.world.version : null, mods: r.world ? r.world.mods || [] : [] });
     } catch (e) { if (!(e instanceof Unauthorized)) { note.textContent = ""; toast(e.message, true); } }
   });

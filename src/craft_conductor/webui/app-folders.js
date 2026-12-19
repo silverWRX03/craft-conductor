@@ -533,7 +533,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
   const take = async (files) => {
     for (const f of files) {
       if (!/\.jar$/i.test(f.name)) { toast(tf("{name} isn't a mod (.jar) file", { name: f.name }), true); continue; }
-      note.textContent = `Checking ${f.name}…`;
+      note.textContent = tf("Checking {name}…", { name: f.name });
       try {
         const r = await api(`/api/manual/upload?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f });
         got.add(r.filename);

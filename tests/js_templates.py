@@ -5,7 +5,8 @@ message, but text built with values matches no translation: it was English in ev
 translated with the words around it ("A Minecraft server"). Such text is written with tf("text {value}", { value })
 instead. This finds the template literals that are an argument of h() (its text: where = "text"), the value of a
 title, aria-label or placeholder in its attributes (which h() translates too: where = that name), or the message
-of one of those boxes (where = its name).
+of one of those boxes (where = its name). Text set straight on an element is found too, as nothing translates it:
+el.textContent, el.title or el.placeholder = `…`, or el.setAttribute("aria-label", `…`) (where = that name).
 
 A small reader of JavaScript, enough for these scripts: it knows strings, comments, regular expressions and
 templates (with templates inside their ${…}), and which call or bracket each template sits in.
@@ -108,6 +109,11 @@ def h_templates(src: str, spans: bool = False) -> list[tuple]:
 
 def _where(src: str, stack: list[list], start: int) -> str | None:
     """Where a template that starts at `start`, inside `stack`, goes in an h() call (None: not straight in one)."""
+    # el.textContent = `…`, el.title = `…`, el.setAttribute("aria-label", `…`): shown as they are, nothing translates them
+    m = re.search(r'(?:\.(textContent|title|placeholder)\s*=|setAttribute\(\s*"(aria-label|title|placeholder)"\s*,)\s*$',
+                  src[max(0, start - 50):start])
+    if m:
+        return m.group(1) or m.group(2)
     if not stack:
         return None
     inner = stack[-1]

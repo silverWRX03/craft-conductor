@@ -220,12 +220,15 @@ def test_text_built_with_values_is_found():
            'const a = `not ${h} in h`; h("a", { href: `/api/${id}` }, f(`inside ${x} f`));\n'
            'h("p", {}, x ? `a ${b ? `c ${d}` : "e"}` : null, 6 / 2 > 1 ? "x" : `y ${z} / 2`);\n'
            'toast(`Removed ${n}.`, true); ask(`Stop ${s}?` + "\\n\\nSure?", { ok: `no ${z}` });\n'
-           'act(() => api(`/api/${id}`), `Starting ${s}…`); askText(`To ${p}:`); undoToast(x ? `Gone ${y}` : "z");')
+           'act(() => api(`/api/${id}`), `Starting ${s}…`); askText(`To ${p}:`); undoToast(x ? `Gone ${y}` : "z");\n'
+           'note.textContent = `Port ${p} is free.`; el.title = `About ${y}`; b.setAttribute("aria-label", `${n}\'s folder`);\n'
+           'b.setAttribute("data-fkey", `${id}:folder`); el.href = `/x/${id}`;')
     assert [(w, b) for _, b, w in h_templates(src)] == [
         ("text", "Java ${v} is on"), ("title", "Stop ${x}"), ("text", "${n} mods"),
         ("text", 'a ${b ? `c ${d}` : "e"}'), ("text", "y ${z} / 2"),
         ("toast", "Removed ${n}."), ("ask", "Stop ${s}?"), ("act", "Starting ${s}…"), ("askText", "To ${p}:"),
-        ("undoToast", "Gone ${y}")]
+        ("undoToast", "Gone ${y}"), ("textContent", "Port ${p} is free."), ("title", "About ${y}"),
+        ("aria-label", "${n}'s folder")]
 
 
 def test_the_languages_have_the_same_words():
