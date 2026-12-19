@@ -325,13 +325,16 @@ _CODE_CALLS = (r"console\.\w+|includes|startsWith|endsWith|indexOf|lastIndexOf|t
                r"createElement|createElementNS|RegExp|copyLine|svg")
 _CODE_KEYS = (r"rel|type|method|mode|autocomplete|inputmode|role|class|className|id|for|href|src|d|viewBox|fill|stroke|"
               r"accept|pattern|lang|dir|target|cache|credentials")
-NOT_SHOWN_BEFORE = re.compile(rf"(?:[=!]==?|\bcase|\b(?:{_CODE_CALLS})\(|\bnew \w*Error\([^()]*|"
+NOT_SHOWN_BEFORE = re.compile(rf"(?:[=!]==?|\bcase|\b(?:{_CODE_CALLS})\(|\bnew \w*Error\([^()]*|\bbody\s*[=:]\s*\{{[^{{}}]*|"
                               rf"[\s{{,](?:{_CODE_KEYS}|\"(?:{_CODE_KEYS})\")\s*:|\.(?:{_CODE_KEYS})\s*=)\s*$")
 SHOWN_AS_IS = {  # words that are a command to copy
     'ssh minecraft@192.168.1.50 "curl -fsSL https://raw.githubusercontent.com/silverWRX03/craft-conductor/main/packaging/'
     'install.sh | sh"',
 }
-NOT_SHOWN_AFTER = re.compile(r"^\s*(?:[=!]==?|:(?!:))")  # "x" === …, { "x": … } (not the first text of a ? : pick)
+NOT_SHOWN_AFTER = re.compile(r"^\s*(?:[=!]==?|:(?!:))|^\s+in\s")  # "x" === …, { "x": … } (not the first text of a ? : pick), "x" in y
+ONE_WORD = re.compile(r"(?:[A-Z][a-z]+|OK)[.!…:]?|[a-z]+[.!…]")  # a word shown alone: "Copied", "Installing…", " tab."
+PRODUCTS = {"Cloudflare", "Discord", "Dynmap", "Fabric", "Forge", "Krypton", "Lithium", "Mac", "Paper", "Prism", "Purpur", "Quilt",
+            "Terralith", "Vanilla"}  # (names: the same in every language)
 
 
 def _not_words(text: str, classes: set[str]) -> bool:
@@ -345,8 +348,9 @@ def test_every_text_in_the_scripts_is_translated():
     """The page translates what it shows (h(), the message boxes, ⓘ tips and labels), but only text written straight
     into h() or t() was checked: about 300 others were English in every language — notes (toast("Saved. Check for
     updates…")), one of two texts picked (x ? "Local invite code" : "Internet invite code"), tips, the Help page's
-    captions, labels kept in objects (#527). Every string that reads as words has a translation now, unless it's code:
-    a key, a comparison, a selector, a class list, markup, an error shown as it is."""
+    captions, labels kept in objects, and single words ("Copied", "Installing…", the Yes and No buttons) (#527). Every
+    string that reads as words has a translation now, unless it's code: a key, a comparison, a selector, a class list,
+    markup, an error shown as it is, what's sent in a request."""
     classes = {c for f in WEBUI.glob("*.css") for c in re.findall(r"\.([a-z][a-z0-9_-]*)", f.read_text(encoding="utf-8"))}
     texts = {}
     for name, src in webui_sources().items():
@@ -354,7 +358,10 @@ def test_every_text_in_the_scripts_is_translated():
             continue
         for start, end, text in shown_strings(src):
             s = text.strip()
-            if " " not in s or not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", s)) or _not_words(s, classes):
+            if " " not in s:  # (one word: only a capital or a full stop tells it from code)
+                if not ONE_WORD.fullmatch(s) or s.rstrip(".!…:") in PRODUCTS or s in classes:
+                    continue
+            elif not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", s)) or _not_words(s, classes):
                 continue
             before, after = src[max(0, start - 80):start], src[end:end + 30]
             if NOT_SHOWN_BEFORE.search(before) or (NOT_SHOWN_AFTER.match(after) and not re.search(r"\?\s*$", before)):
@@ -365,6 +372,25 @@ def test_every_text_in_the_scripts_is_translated():
     missing = untranslated(texts)
     assert len(texts) > 1500 and not missing, f"{len(missing)} with no translation: " + "; ".join(
         f"{texts[m]} {m[:60]!r}" for m in missing[:8])
+
+
+def test_both_texts_of_a_choice_are_translated():
+    """x ? "on" : "off" shows one of two texts: when one has a translation, the other needs one too ("Whitelist is on"
+    was English while "off" was translated, #527). Code picks two names the same way (a command, a class, an attribute,
+    a stored setting): those aren't shown."""
+    pair = re.compile(r'\?\s*"([^"\\\n]{1,60})"\s*:\s*"([^"\\\n]{1,60})"')
+    code = re.compile(rf"(?:{CLASS_CONTEXT.pattern})|\b(?:setAttribute|run|ccLabel|{_CODE_CALLS})\([^()]*$")
+    choices = {}
+    for name, src in webui_sources().items():
+        if not name.endswith(".js") or name == "i18n.js":
+            continue
+        for m in pair.finditer(src):
+            texts = tuple(x for x in m.groups() if re.search(r"[A-Za-z]{2}", x))
+            if len(texts) == 2 and not code.search(src[max(0, m.start() - 80):m.start() + 1]):
+                choices.setdefault(texts, f"{name}:{src.count(chr(10), 0, m.start()) + 1}")
+    missing = set(untranslated({x for texts in choices for x in texts}))
+    odd = [f"{where} {list(texts)}" for texts, where in choices.items() if len({x in missing for x in texts}) == 2]
+    assert not odd, f"{len(odd)} choices with one text translated: " + "; ".join(odd[:8])
 
 
 def test_words_put_into_a_sentence_are_translated_first():
