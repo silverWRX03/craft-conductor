@@ -5,7 +5,7 @@
   "minecraft_version": "",
   "os": "Windows 11",
   "kind": "patch",
-  "created_at": "2026-12-19T17:10:35+00:00",
+  "created_at": "2026-12-19T19:25:32+00:00",
   "features": [],
   "fixes": [
     1196,
@@ -14,7 +14,8 @@
     1199,
     1200,
     1201,
-    1202
+    1202,
+    1203
   ],
   "changes": [
     "files",
@@ -48,8 +49,9 @@
     1199,
     1200,
     1201,
-    1202
+    1202,
+    1203
   ],
   "results": {},
-  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473)."
+  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second."
 }
