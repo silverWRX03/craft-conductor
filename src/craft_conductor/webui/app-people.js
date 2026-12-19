@@ -76,11 +76,11 @@ function grantRow(catalog, srv, start, onChange) {
   const st = { on: start.size > 0, caps: new Set(start.size ? start : catalog.presets.find((p) => p.id === catalog.default).caps) };
   const include = h("input", { type: "checkbox", checked: st.on, "aria-label": t("Give access to {name}").replace("{name}", srv.name) });
   const role = h("select", { "aria-label": t("Role on {name}").replace("{name}", srv.name) },
-    catalog.presets.map((p) => h("option", { value: p.id }, p.name)), h("option", { value: "custom" }, "Custom"));
+    catalog.presets.map((p) => h("option", { value: p.id }, t(p.name))), h("option", { value: "custom" }, "Custom"));
   const summary = h("p", { class: "muted small grant-summary", role: "status" });
   const warnings = h("div", {});
   const boxes = new Map();
-  const groups = catalog.groups.map((g) => h("fieldset", { class: "cap-group" }, h("legend", {}, g.name),
+  const groups = catalog.groups.map((g) => h("fieldset", { class: "cap-group" }, h("legend", {}, t(g.name)),
     g.caps.map((c) => {
       const box = h("input", { type: "checkbox", disabled: c.id === "status.view" });
       box.addEventListener("change", () => {
@@ -202,7 +202,7 @@ function openPeople() {
         addr ? h("span", { class: "muted small grow" }, "Links use: ", addr) : null),
       r.people.length ? h("ul", { class: "list people" }, r.people.map((p) => h("li", {},
         h("div", { class: "grow" },
-          h("strong", {}, p.name), " ", p.username ? h("span", { class: "muted small" }, `(${p.username})`)
+          h("strong", { translate: "no" }, p.name), " ", p.username ? h("span", { class: "muted small" }, `(${p.username})`)
             : h("span", { class: "tag warn" }, p.invite_expires ? t("invite not used yet") : t("invite expired")),
           h("div", { class: "small" }, Object.keys(p.grants).length ? Object.entries(p.grants).map(([sid, caps]) =>
             `${names[sid] || sid}: ${accessSummary(r.catalog, new Set(caps))}`).join(" · ") : t("No servers")),
@@ -255,21 +255,21 @@ function accountCard() {
       }
     };
     fill(box, card("Your account",
-      h("p", {}, h("strong", {}, a.name), " ", h("span", { class: "muted" }, `(${a.username})`)),
+      h("p", {}, h("strong", { translate: "no" }, a.name), " ", h("span", { class: "muted" }, `(${a.username})`)),
       h("p", { class: "muted small" }, "The owner of this Craft Conductor invited you and chose what you may do on each server. Ask them if you need more, or if you forget your password (they can send you a new sign-in link)."),
       h("h4", {}, "Change your password"),
       h("div", { class: "grid" }, h("label", {}, "Current password", pwField(cur)), h("label", {}, "New password", pwField(p1)), h("label", {}, "Repeat it", pwField(p2))),
       passwordChecklist(p1), h("div", { class: "row" }, change),
       h("h4", {}, "Fingerprint or face sign-in"),
       a.passkeys.length ? h("ul", { class: "list" }, a.passkeys.map((k) => h("li", {},
-        h("span", { class: "grow" }, k.name, h("span", { class: "muted small" }, ` · ${k.rp_id}`)),
+        h("span", { class: "grow", translate: "no" }, k.name, h("span", { class: "muted small" }, ` · ${k.rp_id}`)),
         h("button", { class: "btn small ghost", onclick: async () => {
           const res = await act(() => api("/api/account/passkeys/remove", { method: "POST", body: { id: k.id } }), "Removed");
           if (res) render({ ...a, passkeys: res.passkeys });
         } }, "Remove")))) : null,
       passkeysWork() ? h("button", { class: "btn", onclick: addKey }, "Add fingerprint or face sign-in on this device")
         : h("p", { class: "muted small" }, "This page isn't on a secure address, so this browser can't use fingerprint or face sign-in here."),
-      a.devices.length ? [h("h4", {}, "Your paired phones"), h("ul", { class: "list" }, a.devices.map((d) => h("li", {}, d.name,
+      a.devices.length ? [h("h4", {}, "Your paired phones"), h("ul", { class: "list" }, a.devices.map((d) => h("li", { translate: "no" }, d.name,
         h("span", { class: "muted small" }, ` · ${t("last used")} ${ago(d.last_seen)}`))))] : null));
   };
   api("/api/account").then(render).catch(() => render(null));
@@ -321,7 +321,7 @@ function openDiscord(links) {
       fill(body, h("div", { class: "notice" }, h("strong", {}, tf("{name} isn't in any Discord server yet. ", { name: info.bot.name })), "Add it to the one you want to post in:"), addBot);
       return;
     }
-    const guildSel = h("select", { "aria-label": "Discord server" }, guilds.map((g) => h("option", { value: g.id }, g.name)));
+    const guildSel = h("select", { "aria-label": "Discord server" }, guilds.map((g) => h("option", { value: g.id, translate: "no" }, g.name)));
     const chanSel = h("select", { "aria-label": "Channel" });
     const loadChannels = async () => {
       fill(chanSel, h("option", { value: "" }, "Loading…"));
@@ -744,7 +744,7 @@ function pickWorld(onPick) {
   api("/api/hub/saves").then((r) => {
     fill(list, r.worlds.length ? h("ul", { class: "list worlds" }, r.worlds.map((w) => h("li", {},
       w.icon ? h("img", { src: w.icon, alt: "" }) : h("div", { class: "noicon" }),
-      h("div", { class: "grow" }, h("strong", {}, w.name), w.hardcore ? h("span", { class: "tag bad" }, "hardcore") : null,
+      h("div", { class: "grow" }, h("strong", { translate: "no" }, w.name), w.hardcore ? h("span", { class: "tag bad" }, "hardcore") : null,
         h("div", { class: "small muted" }, [w.launcher, w.version ? `Minecraft ${w.version}` : null, tf("played {time}", { time: fmtTime(w.played) })].filter(Boolean).join(" · "))),
       h("button", { class: "btn small primary", type: "button", onclick: () => choose({ world: "save:" + w.id, name: w.name, version: w.version, mods: w.mods || [] }) }, "Use"))))
       : h("p", { class: "empty" }, "No singleplayer worlds found. Upload one as a .zip instead."));

@@ -110,7 +110,7 @@ function openUninstall() {
     const players = plan.running.filter((s) => s.players);
     refill(runningBox, JSON.stringify([plan.running, LANG]), plan.running.length ? h("div", { class: "notice warn" },
       h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),
-      h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, s.name, s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : "")))) : null);
+      h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, h("span", { translate: "no" }, s.name), s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : "")))) : null);
     stopRow.classList.toggle("hidden", !players.length);
     stop.checked = stopPlayers;
     stop.disabled = busy;

@@ -96,7 +96,7 @@ function bedrockCard(invite) {
     /Windows/i.test(navigator.userAgent) ? h("p", {}, h("a", { class: "btn", href: "minecraft://?addExternalServer=" +
       `${(invite.name || "Minecraft server").replace(/[^A-Za-z0-9_-]+/g, "-")}|${invite.host}:${invite.port}` }, "Add to Minecraft")) : null,
     h("p", {}, "Or open Minecraft, go to the list of servers and add a server. Enter these details and save the server:"),
-    h("p", {}, "Server name: ", h("strong", {}, invite.name || "Minecraft server")),
+    h("p", {}, "Server name: ", h("strong", {}, invite.name ? document.createTextNode(invite.name) : "Minecraft server")),  // (a name, as it is: #540)
     h("p", {}, "Server address: ", h("code", {}, invite.host)),
     h("p", {}, "Port: ", h("code", {}, String(invite.port))),
     h("button", { class: "btn", onclick: async () => toast(await copy(invite.host) ? "Address copied" : "Couldn't copy; select the address above") }, "Copy address"),

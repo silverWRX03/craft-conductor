@@ -26,7 +26,8 @@ function h(tag, attrs = {}, ...children) {
 // Replace an element's contents, leaving out the parts that aren't there (null): the DOM's own
 // replaceChildren would show them as the word "null" (#164).
 function fill(el, ...children) {
-  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false)
+    .map((c) => (typeof c === "string" ? t(c) : c)));  // (text, translated as h() does: #539)
 }
 async function api(path, body) {
   const res = await fetch(path, body === undefined ? {} : {
@@ -71,7 +72,7 @@ function extrasCard() {
     const shown = new Set();
     let firstShader = true;
     list.replaceChildren(extras.items.length ? h("ul", { class: "list" }, extras.items.map((i) => [h("li", {},
-      h("span", { class: "grow" }, h("strong", {}, i.name), " ", h("span", { class: "tag" }, KIND[i.kind][2].replace(/s$/, "")),
+      h("span", { class: "grow" }, h("strong", { translate: "no" }, i.name), " ", h("span", { class: "tag" }, KIND[i.kind][2].replace(/s$/, "")),
         i.enabled === false ? h("span", { class: "tag warn" }, "switched off") : null),
       i.kind !== "mod" ? h("label", { class: "row small", title: i.enabled === false ? "It may not work on this Minecraft version; switching it on may crash the game" : "" },
         h("input", { type: "checkbox", checked: i.enabled !== false, onchange: async (e) => {
@@ -148,8 +149,8 @@ function openPicker(kind) {
       onclick: () => showDetails(m), onkeydown: (e) => { if (e.key === "Enter") showDetails(m); } },
       box, icon(m.icon),
       h("div", { class: "info" },
-        h("div", { class: "name" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, added ? h("span", { class: "tag ok" }, "added") : null),
-        h("div", { class: "desc" }, m.summary),
+        h("div", { class: "name", translate: "no" }, m.name, m.author ? h("span", { class: "muted small" }, tf(" by {author}", { author: m.author })) : null, added ? h("span", { class: "tag ok" }, "added") : null),
+        h("div", { class: "desc", translate: "no" }, m.summary),
         h("div", { class: "muted small" }, `⬇ ${fmt(m.downloads || 0)}`, m.follows ? ` · ♥ ${fmt(m.follows)}` : "")));
   };
   // The results keep coming as the list scrolls (pager.js); new words, sort or category start again.
@@ -189,7 +190,7 @@ function openPicker(kind) {
     } }, st.selected.has(m.id) ? "✓ Selected" : "Select");
     details.replaceChildren(...[
       h("div", { class: "browse-head" }, icon(p.icon),
-        h("div", { class: "grow" }, h("h2", {}, p.name), h("div", { class: "muted" }, p.summary),
+        h("div", { class: "grow" }, h("h2", { translate: "no" }, p.name), h("div", { class: "muted", translate: "no" }, p.summary),
           h("div", { class: "muted small" }, `⬇ ${fmt(p.downloads)}`, p.follows ? ` · ♥ ${fmt(p.follows)}` : "",
             p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick, h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Modrinth ↗"))),
@@ -223,7 +224,7 @@ function openPicker(kind) {
   q.addEventListener("input", () => { st.q = q.value.trim(); clearTimeout(timer); timer = setTimeout(() => search(), 350); });
   sort.addEventListener("change", () => { st.sort = sort.value; search(); });
   category.addEventListener("change", () => { st.category = category.value; search(); });
-  api(`api/extras/categories?kind=${kind}`).then((r) => category.append(...r.categories.map((c) => h("option", { value: c.id }, c.name)))).catch(() => {});
+  api(`api/extras/categories?kind=${kind}`).then((r) => category.append(...r.categories.map((c) => h("option", { value: c.id, translate: "no" }, c.name)))).catch(() => {});
 
   const rail = h("button", { class: "jrail", type: "button", "aria-label": "Back", onclick: closePicker }, "‹ Back");
   const panel = h("section", { class: "jpanel", "aria-label": label },
@@ -260,7 +261,7 @@ function confirmChanges(changes) {
     const back = h("div", { class: "modal-backdrop", role: "dialog", "aria-modal": "true" }, h("div", { class: "modal" },
       h("h2", {}, tf("The server now runs Minecraft {minecraft}", { minecraft: info.pack.minecraft })),
       h("p", {}, "Some of your extras don't have a version for it yet:"),
-      h("ul", { class: "list" }, changes.map((c) => h("li", {}, h("span", { class: "grow" }, h("strong", {}, c.name),
+      h("ul", { class: "list" }, changes.map((c) => h("li", {}, h("span", { class: "grow" }, h("strong", { translate: "no" }, c.name),
         h("div", { class: "small muted" }, c.reason)), h("span", { class: "tag " + (c.action === "removed" ? "bad" : "warn") }, c.action)))),
       h("p", { class: "small" }, "If you continue, mods without a version are removed, and resource packs and shaders are kept but ",
         h("strong", {}, "switched off"), ". You can switch them back on later, but the game may crash."),
@@ -300,7 +301,7 @@ function renderAskInvite(error) {
         const state = h("span", { class: "small muted", "data-code": r.code }, "checking…");
         // (two servers with the same name, from two people: told apart by whose computer it is, #305)
         const twin = r.host && info.remembered.some((o) => o !== r && o.name === r.name);
-        return h("li", {}, h("div", { class: "grow" }, h("strong", {}, r.name), twin ? h("span", { class: "small muted" }, tf(" (at {host})", { host: r.host })) : null,
+        return h("li", {}, h("div", { class: "grow" }, h("strong", { translate: "no" }, r.name), twin ? h("span", { class: "small muted" }, tf(" (at {host})", { host: r.host })) : null,
           " ", state), b);
       }))) : null,
     h("div", { class: "card" }, h("h2", {}, "Or run a Minecraft server of your own"),
@@ -464,7 +465,7 @@ function showResults(results) {
         OPEN_LABEL[r.launcher]) : null))),
     p.manual.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Download these yourself: "),
       "their authors don't allow automatic downloads. Put them in the instance's mods folder.",
-      h("ul", {}, p.manual.map((m) => h("li", {}, h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer" }, m.name))))) : null,
+      h("ul", {}, p.manual.map((m) => h("li", {}, h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, m.name))))) : null,
     ok.length ? h("div", { class: "notice mt" }, h("strong", {}, "Next: "), !p.address
       // (a single-player game: no server to join; its updates come through its own page, #400)
       ? t("pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.").replace("{name}", nameHere())

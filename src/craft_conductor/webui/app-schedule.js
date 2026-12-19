@@ -765,7 +765,7 @@ views.settings = () => {
       r.exports.length ? h("table", { class: "mt-s" },
         h("thead", {}, h("tr", {}, h("th", {}, "Export"), h("th", {}, "Made"), h("th", {}, "Size"), h("th", {}))),
         h("tbody", {}, r.exports.map((x) => h("tr", {},
-          h("td", {}, h("code", {}, x.name)), h("td", {}, fmtTime(x.created)), h("td", {}, fmtBytes(x.size)),
+          h("td", {}, h("code", { translate: "no" }, x.name)), h("td", {}, fmtTime(x.created)), h("td", {}, fmtBytes(x.size)),
           h("td", { class: "row" },
             h("a", { class: "btn small", href: scoped(`/api/export/download?name=${encodeURIComponent(x.name)}`), download: x.name }, "Download"),
             h("button", { class: "btn small danger", onclick: async () => (await ask(tf("Delete {name}?", { name: x.name }), { ok: "Delete", danger: true })) && act(() => api("/api/export/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(loadExports) }, "Delete"))))))

@@ -338,7 +338,8 @@ function ago(when) {
 }
 // Like el.replaceChildren(), but skips null/false (which would otherwise render as "null").
 function fill(el, ...children) {
-  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
+  el.replaceChildren(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false)
+    .map((c) => (typeof c === "string" ? t(c) : c)));  // (text, translated as h() does: #539)
 }
 // The page is brought up to date every few seconds. Rebuilding a part of it threw away the control that had the
 // keyboard focus (focus fell to the page, and the next Tab began again at the top: keyboard and screen-reader use

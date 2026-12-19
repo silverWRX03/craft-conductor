@@ -23,3 +23,28 @@ def test_a_server_called_like_a_text_keeps_its_name(hub_env):
                             capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "alpha" in hub.daemons  # (the window was only looked at)
+
+
+def test_the_pages_say_it_in_the_language_and_keep_names(hub_env):
+    """In Spanish: the sign-in page's help line (#539), a job on a server's card (#537), the server's name in
+    Settings → Connections (#540), About & updates' licenses and services (#533, #534), the Help page's "or"
+    (#536), and a mod's own description in the mod browser (#538): see ui_translated_pages.cjs."""
+    import time
+    from craft_conductor.mods.modrinth import API
+    hub, client = hub_env
+    write_properties(hub.get("alpha").m.server_dir / "server.properties", {"motd": "A Minecraft server"})
+    hub.http.json[f"{API}/search"] = {"total_hits": 1, "hits": [
+        {"project_id": "MENU", "slug": "modmenu", "title": "Mod Menu", "author": "Prospector",
+         "description": "Adds a mod menu to view the list of mods you have installed.",
+         "project_type": "mod", "downloads": 100, "server_side": "optional", "client_side": "required"}]}
+    d = hub.get("alpha")
+    assert d.ops.acquire(blocking=False)  # (busy with a backup, as far as the pages can tell)
+    d.job = {"name": "backup", "started": time.time()}
+    try:
+        result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_translated_pages.cjs")),
+                                 client.base], capture_output=True, text=True, timeout=300)
+    finally:
+        d.job = None
+        d.ops.release()
+    assert result.returncode == 0, result.stdout + result.stderr
+

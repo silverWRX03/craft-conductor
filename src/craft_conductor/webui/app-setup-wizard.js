@@ -118,7 +118,7 @@ views.setup = () => {
       "aria-pressed": String(st.loader === l.name), "aria-label": `${t(l.label)}: ${t(l.description)}`,
       disabled: !!st.modpack && st.loader !== l.name,
       onclick: () => { st.loader = l.name; st.presetName = null; st.setupTab = "custom"; if (!l.mods) { st.mods.clear(); st.localMods = []; } else setupRecheckMods(true); renderForm(); },
-    }, h("strong", {}, l.label), h("span", { class: "small muted" }, l.description))));
+    }, h("strong", {}, l.label), h("span", { class: "small muted" }, t(l.description)))));
     const intro = [
       h("h1", { class: "view-title" }, isNew ? "Create a new server" : "Set up your server"),
       setupTabs,
@@ -208,7 +208,7 @@ views.setup = () => {
           const wrong = !got && st.handWrong.has(m.filename);
           return h("div", { class: "mod-manager-row" },
             h("div", { class: "grow" },
-              h("div", { class: "mod-manager-name" }, h("strong", {}, m.name),
+              h("div", { class: "mod-manager-name" }, h("strong", { translate: "no" }, m.name),
                 h("span", { class: "tag" + (got ? "" : wrong ? " bad" : " warn") }, got ? "✓ loaded" : wrong ? "wrong file" : "not downloaded yet")),
               h("div", { class: "muted small" }, [m.version, m.filename].filter(Boolean).join(" · ")),
               wrong ? h("div", { class: "small bad-text" }, tf("The file in {place} is another one (another version, or a download that went wrong): download it again from its link.",
@@ -285,7 +285,7 @@ views.setup = () => {
       const removed = st.modpack.removed instanceof Set ? st.modpack.removed.size : 0;
       const active = Array.isArray(st.modpack.mods) ? Math.max(0, (st.modpack.pack_count || 0) - removed) : null;
       fill(packSummary,
-        h("div", { class: "grow" }, h("strong", {}, st.modpack.name), " ", h("span", { class: "tag" }, st.modpack.version || ""),
+        h("div", { class: "grow" }, h("strong", { translate: "no" }, st.modpack.name), " ", h("span", { class: "tag" }, st.modpack.version || ""),
           h("div", { class: "small muted" },
             st.modpack.loading ? "Reading the modpack's included mods…"
               : st.modpack.error ? "The modpack is selected, but its included mod list could not be read yet."
@@ -360,7 +360,7 @@ views.setup = () => {
           h("strong", {}, "New world"), h("span", { class: "small muted" }, "Minecraft makes a fresh world the first time the server starts.")),
         h("button", { type: "button", class: "choice" + (st.world ? " selected" : ""), onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) },
           h("strong", {}, "Import a world"), h("span", { class: "small muted" }, "Bring a singleplayer world or a world .zip, from any version of Minecraft Java."))),
-      st.world ? h("div", { class: "notice mt-s" }, h("strong", {}, st.world.name),
+      st.world ? h("div", { class: "notice mt-s" }, h("strong", { translate: "no" }, st.world.name),
         st.world.version ? h("span", { class: "muted" }, tf(" · last played on Minecraft {version}", { version: st.world.version })) : null,
         h("div", { class: "small muted" }, "Minecraft upgrades an older world when the server first starts; a world can't go back to an older version, " +
           "and blocks from mods the server doesn't have are lost."),
