@@ -8,6 +8,8 @@ its fix will say which version it's in.
 
 **Fixed**
 - A friend who still had an older Craft Conductor for friends open, then opened a newer one, got the older one's page back, and the newer one closed without a word. The older one now closes and the newer one opens its own page. If the older one is setting Minecraft up right then, its page still comes back so the setup isn't cut off; the next time the newer one is opened, it takes over (#517).
+- Choosing a folder (**Change…** under **Craft Conductor settings** → **Folders**, or on the page that asks where to keep your files) on a slow connection, a phone far away say: a path typed while the window was still opening went on after the folder it then showed, so it couldn't be found, and **New folder…** pressed while another folder was still opening made the new folder in the one shown before. What you type now replaces the folder shown, and **New folder…** and **Use this folder** wait until the folder you opened is there (#451).
+- On a server's **Backups** page, opened on a slow connection, **Restore…** first showed greyed out ("Stop the server first") for a stopped server, and then the whole list was drawn again, so the keyboard or screen-reader focus on it (**Check**, say) was lost (#505).
 
 ## 0.31.3 (2026-12-11)
 

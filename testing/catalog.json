@@ -10400,5 +10400,21 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1197,
+    "section": "0.31.4 open-issue fixes",
+    "step": "On a phone through remote access (slow connection): Craft Conductor settings → Folders → Exports → Change…. Tap the folder box at once, before the folders show, and type a full path: the box holds only what you typed (not the old folder with your path after it). Press Open, then at once New folder…: it's greyed out until the folder you opened shows, and the new folder is made in that one. Cancel. (#451)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1198,
+    "section": "0.31.4 open-issue fixes",
+    "step": "On a phone through remote access (slow connection), with Narrator or TalkBack if you like: open a stopped server's Backups page with at least one backup. Move to a backup's Check button at once and wait 10 seconds: the focus stays there (nothing read out again from the top), and Restore… can be pressed (not greyed out). (#505)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

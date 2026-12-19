@@ -23,16 +23,24 @@ views.backups = () => {
   // Asked again when a job finished, when the server stopped or started (Restore… is for a stopped server), and
   // while a copy goes to the cloud; not with every status: the list was rebuilt each time, and the keyboard
   // focus (on Restore…, say) was lost every few seconds.
-  // (`shownStopped`: whether the list on screen was drawn for a stopped server; null until it's drawn. Only that
-  // matters to it, so starting → running, or the page's first status, rebuilds nothing, #474)
+  // (`shownStopped`: whether the server was stopped at the last status seen here; null before the page's first
+  // status. Only a stop or a start matters, so starting → running, or the page's first status, asks nothing, #474)
   let shownStopped = null, copying = false, asked = 0;
+  // Restore… is for a stopped server: set on the buttons there, not by drawing the list again. A list drawn
+  // before the page's first status came was drawn again when it came, and the focus on it was lost (#505).
+  const restoreFor = (stopped) => {
+    for (const b of list.querySelectorAll('button[data-fkey^="restore:"]')) {
+      b.disabled = !stopped;
+      b.title = stopped ? "" : t("Stop the server first");
+    }
+  };
   const load = async () => {
     const mine = ++asked;  // (only the latest answer is shown: an older one arriving late doesn't undo it)
     const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
     if (!r || mine !== asked || !list.isConnected) return;
     copying = !!(c && Object.values(c.copies || {}).some((x) => x.state === "uploading" || x.state === "waiting"));
     const stopped = !!(status && status.state === "stopped");
-    shownStopped = stopped;
+    if (status) shownStopped = stopped;
     const inCloud = new Set(Array.isArray(cloudList) ? cloudList.map((x) => x.name) : []);
     // (the Cloud column: for a server that copies there, or has copies there)
     const on = c && c.connected && (c.on || inCloud.size || Object.keys(c.copies).length) ? c : null;
@@ -135,7 +143,7 @@ views.backups = () => {
         parts.length ? parts.join(" · ") + " · " : "",
         h("button", { type: "button", class: "link-btn small", "data-fkey": "details:" + b.name, onclick: () => openBackupDetails(b) }, "What was backed up?"));
     };
-    const key = JSON.stringify([r.backups, on && [on.label, on.keep, on.copies], [...inCloud], stopped, LANG]);
+    const key = JSON.stringify([r.backups, on && [on.label, on.keep, on.copies], [...inCloud], LANG]);
     refill(list, key, r.backups.length ? h("table", { class: "backup-table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"),
         on ? h("th", {}, "Cloud") : null, h("th", {}))),
@@ -149,6 +157,7 @@ views.backups = () => {
           class: "btn small", disabled: !stopped, title: stopped ? "" : "Stop the server first", "data-fkey": "restore:" + b.name,
           onclick: () => openRestoreChoice(b),
         }, "Restore…")))))) : h("p", { class: "empty" }, "No backups yet."));
+    restoreFor(stopped);  // (the list kept: as the server is now)
   };
   // In <cloud>: this server's backups there, older ones too; Download puts one back here (then Restore…).
   const renderCloud = (here) => {
@@ -229,8 +238,11 @@ views.backups = () => {
   loadSettings();
   const onStatus = (s) => {
     const stopped = !!(s && s.state === "stopped");
+    const stoppedOrStarted = shownStopped !== null && stopped !== shownStopped;
+    if (stopped !== shownStopped) restoreFor(stopped);
+    shownStopped = stopped;
     // (wantList: a copy just finished, so the cloud's list is asked for once more, after the last copy too, #512)
-    if ((shownStopped !== null && stopped !== shownStopped) || copying || (wantList && cloud && cloud.connected)) load();
+    if (stoppedOrStarted || copying || (wantList && cloud && cloud.connected)) load();
   };
   return { onJobDone: load, onStatus };
 };
