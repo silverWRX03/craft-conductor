@@ -23,6 +23,7 @@ import logging
 import math
 import re
 import secrets
+import select
 import shutil
 import socket
 import socketserver
@@ -626,10 +627,51 @@ class _Server(ThreadingHTTPServer):
 
     def __init__(self, *args, **kwargs):
         self._slots = threading.BoundedSemaphore(self.MAX_CONNECTIONS)
+        self._handlers: set = set()  # (the connections open now: see server_close)
+        self._handlers_lock = threading.Lock()
+        self.closing = False
         super().__init__(*args, **kwargs)
 
+    def opened(self, handler) -> None:
+        with self._handlers_lock:
+            self._handlers.add(handler)
+
+    def finished(self, handler) -> None:
+        with self._handlers_lock:
+            self._handlers.discard(handler)
+
+    def server_close(self):
+        """Stop listening, and end the connections kept open for a next request with it: once network access is
+        switched off (or a tunnel's way in closed), a phone mustn't go on through a connection it already had.
+        One answering a request now finishes that answer, then closes."""
+        self.closing = True
+        super().server_close()
+        with self._handlers_lock:
+            handlers = list(self._handlers)
+        for handler in handlers:
+            if handler.waiting:
+                self._end(handler)
+
+    @staticmethod
+    def _end(handler) -> None:
+        try:  # (the plain socket's shutdown, also under TLS: it wakes the read waiting on it)
+            socket.socket.shutdown(handler.connection, socket.SHUT_RDWR)
+        except OSError:
+            pass
+
+    def _free_one(self) -> bool:
+        """Every place taken: a connection only kept open for a next request gives its place to a new one (the
+        browser that had it opens another when it needs one). False when every connection is answering."""
+        with self._handlers_lock:
+            idle = next((h for h in self._handlers if h.waiting), None)
+        if idle is None:
+            return False
+        idle.waiting = False  # (not picked twice)
+        self._end(idle)
+        return True
+
     def process_request(self, request, client_address):
-        if not self._slots.acquire(blocking=False):
+        if not self._slots.acquire(blocking=False) and not (self._free_one() and self._slots.acquire(timeout=2)):
             self.shutdown_request(request)  # too busy: drop it rather than queue it
             return
         try:
@@ -684,16 +726,109 @@ class _Server(ThreadingHTTPServer):
 NOT_HTTPS = (b"HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nConnection: close\r\n\r\n"
              b"This is Craft Conductor's control panel, on HTTPS: open it with https:// at the start of the address.\n")
 REQUEST_TIMEOUT = 60  # seconds a connection may sit silent before it's closed
+KEEP_ALIVE_SECONDS = 15  # how long a connection kept open waits for the browser's next request
+# (while it waits, it looks this often whether it's to end: a closed socket doesn't wake a read on Windows)
+KEEP_ALIVE_CHECK = 0.5
 
 
 class RequestHandler(BaseHTTPRequestHandler):
     web: WebUI
     server_version = f"craft-conductor/{__version__}"
     timeout = REQUEST_TIMEOUT
+    # Connections are kept open for the browser's next request (HTTP/1.1). With one connection per request a
+    # page's 30-odd files, and its status every two seconds, each took a new one, and a busy computer could run
+    # out of them: a script or stylesheet then didn't load, and the page broke (#460). Over remote access each
+    # request also had a whole new HTTPS handshake.
+    protocol_version = "HTTP/1.1"
     _body_read = False  # whether this request's body was read (see _fail)
+    _body_done = False  # whether all of it was read (else the connection closes after the answer: see end_headers)
+    _status = 0
+    _said_length = False
+    waiting = False  # waiting for the next request on a connection kept open (see _Server.server_close)
 
     def log_message(self, fmt, *args):  # keep the server console clean
         log.debug("web: " + fmt, *args)
+
+    # --------------------------------------------------------------- connections kept open
+    def setup(self):
+        super().setup()
+        opened = getattr(self.server, "opened", None)
+        if opened is not None:
+            opened(self)
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            finished = getattr(self.server, "finished", None)
+            if finished is not None:
+                finished(self)
+
+    def handle(self):
+        self.close_connection = True
+        try:
+            self.handle_one_request()
+            while not self.close_connection and self._next_request():
+                self.handle_one_request()
+        except (OSError, ValueError) as e:  # (the connection ended under it: the browser left, or the listener closed)
+            log.debug("web: connection from %s ended: %s", self.client_address[0], e)
+            self.close_connection = True
+
+    def _next_request(self) -> bool:
+        """Wait for the browser's next request on this connection, up to KEEP_ALIVE_SECONDS: False when none came,
+        or the connection is to end (its listener closed, or its place given to a new connection)."""
+        self.waiting = True
+        end = time.monotonic() + KEEP_ALIVE_SECONDS
+        pending = getattr(self.connection, "pending", None)  # (HTTPS: what's already decrypted, waiting here)
+        while self.waiting and not getattr(self.server, "closing", False):
+            if pending is not None and pending():
+                return True
+            left = end - time.monotonic()
+            if left <= 0:
+                return False
+            if select.select([self.connection], [], [], min(KEEP_ALIVE_CHECK, left))[0]:
+                return True
+        return False
+
+    def parse_request(self) -> bool:
+        # (a request came: the usual time for the rest of it, and nothing of the last one carried over)
+        self.waiting = False
+        self._body_read = self._body_done = False
+        self.connection.settimeout(self.timeout)
+        if getattr(self.server, "closing", False):
+            # A request on a connection kept open by a listener that's closed now (network access switched off, a
+            # tunnel's way in closed): not answered. A browser sends it again on a new connection, which the
+            # listener open now answers, or not.
+            self.close_connection = True
+            return False
+        return super().parse_request()
+
+    def send_response_only(self, code, message=None):
+        self._status, self._said_length = code, False
+        super().send_response_only(code, message)
+
+    def send_header(self, keyword, value):
+        if keyword.lower() == "content-length":
+            self._said_length = True
+        super().send_header(keyword, value)
+
+    def end_headers(self):
+        # Kept open only when the answer says where it ends, and the request's body was all read: what's left of
+        # either would be taken for the next answer or request.
+        if not self.close_connection and self._status >= 200 and not (
+                (self._said_length or self._status in (204, 304)) and self._body_complete()):
+            self.send_header("Connection", "close")
+        super().end_headers()
+
+    def _body_complete(self) -> bool:
+        # (a body sent in chunks, or with two lengths, isn't read here: where it ends is left unsure)
+        if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length") or []) > 1:
+            return False
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return False
+        return length == 0 or self._body_done
 
     # --------------------------------------------------------------- utils
     def _send(self, status: int, body: bytes, content_type: str, headers: dict[str, str] | None = None):
@@ -745,6 +880,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             raise ApiError(400, "bad Content-Length")
         self._body_read = True
         raw = self.rfile.read(length) if length else b"{}"
+        self._body_done = not length or len(raw) == length
         try:
             data = json.loads(raw or b"{}")
         except ValueError:
@@ -1122,7 +1258,7 @@ class RequestHandler(BaseHTTPRequestHandler):
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 if 0 < length <= MAX_JSON:
-                    self.rfile.read(length)
+                    self._body_done = len(self.rfile.read(length)) == length
             except (ValueError, OSError):
                 pass
 

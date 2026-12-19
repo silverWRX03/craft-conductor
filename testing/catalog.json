@@ -10416,5 +10416,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1199,
+    "section": "0.31.4 open-issue fixes",
+    "step": "Control panel on this PC and on a phone through remote access: open Servers, a server's Dashboard, Backups and Craft Conductor settings, reloading each a few times: every page has its full look, nothing half-styled, no error. On the phone, clicks and status updates feel at least as quick as on 0.31.3. Then, with the phone's page open, switch off Allow access from phones and other computers (Remote access & phones) on the PC: within a few seconds the phone can't do anything more (its next click fails), and switching it on again lets it sign in again. (#460)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
