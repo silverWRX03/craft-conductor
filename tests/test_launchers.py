@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import threading
 import urllib.request
 import zipfile
 
@@ -224,6 +225,79 @@ def test_opening_craft_conductor_again_brings_its_page_back(tmp_path, http):
     assert not note.exists()
     note.write_text(json.dumps({"port": 1, "token": "D" * 24}))  # left over from a crash
     assert not joinui.hand_over(mc, None)
+
+
+def _open_copy(mc, http, version):
+    """A craft-conductor already open on this computer, running as run() does, that noted the given version
+    (None: noted none, as every copy before 0.31.4 did)."""
+    ui = joinui.JoinUI(None, mc_dir=mc, http=http)
+    opened = []
+    ui.open_browser = opened.append
+    ui.start()
+    note = mc / "craft-conductor" / "join-running.json"
+    data = json.loads(note.read_text())
+    if version is None:
+        data.pop("version", None)
+    else:
+        data["version"] = version
+    note.write_text(json.dumps(data))
+    stopped = threading.Event()
+
+    def run():
+        ui.wait()
+        ui.stop()
+        stopped.set()
+    threading.Thread(target=run, daemon=True).start()
+    return ui, opened, stopped
+
+
+def test_a_newer_copy_takes_over_from_an_older_one_left_open(tmp_path, http, monkeypatch):
+    """#517: a friend still had an older craft-conductor open and opened a newer one: the newer one handed
+    over to the old one, which went on showing its old page. Now an older copy that isn't setting anything up
+    is asked to close and the newer one opens its own page; a same or newer one still gets the page back."""
+    mc = tmp_path / ".minecraft"
+    note = mc / "craft-conductor" / "join-running.json"
+    invite = join.Invite("mc.example.com", 8766, "C" * 24, "F" * 43)
+    for older in (None, "0.31.2"):  # before 0.31.4 (no version noted), and an older version noted
+        ui, opened, stopped = _open_copy(mc, http, older)
+        assert not joinui.hand_over(mc, invite)  # it closed: this copy opens its own page
+        assert stopped.wait(5) and opened == [] and not note.exists()
+
+    # setting Minecraft up right now: not cut off halfway, its page comes back as before
+    ui, opened, stopped = _open_copy(mc, http, None)
+    ui.running = True
+    try:
+        assert joinui.hand_over(mc, invite)
+        wait_for(lambda: opened)
+        assert not stopped.is_set()
+    finally:
+        ui.running = False
+        ui.done.set()
+        stopped.wait(5)
+
+    # the same version, or a newer one, open: its page comes back, as before
+    from craft_conductor import __version__
+    for version in (__version__, "99.0.0"):
+        ui, opened, stopped = _open_copy(mc, http, version)
+        try:
+            assert joinui.hand_over(mc, invite)
+            wait_for(lambda: opened)
+            assert not stopped.is_set()
+        finally:
+            ui.done.set()
+            stopped.wait(5)
+
+    # an older one that doesn't close when asked: its page comes back rather than two copies
+    monkeypatch.setattr(joinui, "CLOSE_WAIT_SECONDS", 0.5)
+    ui, opened, stopped = _open_copy(mc, http, "0.31.2")
+    monkeypatch.setattr(ui.done, "set", lambda: None)  # (it ignores the quit)
+    try:
+        assert joinui.hand_over(mc, invite)
+        wait_for(lambda: opened)
+        assert not stopped.is_set()
+    finally:
+        threading.Event.set(ui.done)
+        stopped.wait(5)
 
 
 def test_servers_joined_before_say_when_they_changed(tmp_path, http):
