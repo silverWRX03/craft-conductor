@@ -213,6 +213,63 @@ def test_text_built_with_values_in_h_is_translated():
     assert not found, f"{len(found)} built with values, not translated: " + "; ".join(found[:8])
 
 
+def _top_level_keys(obj: str) -> set[str] | None:
+    """The keys of an object literal's text ({ name, n: x.length } -> {"name", "n"}; None: one can't be read)."""
+    keys, depth, quote, part = set(), 0, None, ""
+    for c in obj + ",":
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "\"'`":
+            quote = c
+        elif c in "{([":
+            depth += 1
+        elif c in "})]":
+            depth -= 1
+        if c == "," and depth == 0 and not quote:
+            part = part.strip()
+            m = re.match(r'"?([\w$]+)"?\s*(?::|$)', part)
+            if part and not m:
+                return None  # (...spread)
+            if m:
+                keys.add(m.group(1))
+            part = ""
+        else:
+            part += c
+    return keys
+
+
+def test_tf_has_a_value_for_every_blank():
+    """tf("Remove {name}?", { name }) leaves a blank with no value as it is: "Remove {name}?" on the page. Each
+    tf() with its text written out (or picked: one ? "…" : "…") has a value for every blank, and none left over."""
+    string = r'"((?:[^"\\]|\\.)*)"'
+    call = re.compile(r"\btf\(\s*(?:[^\"(),]{1,80}\?\s*" + string + r"\s*:\s*)?" + string + r"\s*,\s*\{")
+    found, checked = [], 0
+    for name, src in webui_sources().items():
+        for m in call.finditer(src):
+            depth, j, quote = 0, m.end() - 1, None
+            while j < len(src):  # (to the object's closing brace)
+                c = src[j]
+                if quote:
+                    j += 2 if c == "\\" else 1
+                    quote = None if c == quote else quote
+                    continue
+                quote = c if c in "\"'`" else None
+                depth += c in "{([" and 1 or -(c in "})]")
+                if depth == 0:
+                    break
+                j += 1
+            keys = _top_level_keys(src[m.end():j])
+            if keys is None:
+                continue
+            checked += 1
+            texts = [x for x in m.groups() if x is not None]
+            blanks = [set(re.findall(r"\{(\w+)\}", x)) for x in texts]
+            if any(b - keys for b in blanks) or keys - set().union(*blanks):
+                found.append(f"{name}:{src.count(chr(10), 0, m.start()) + 1} {texts[-1][:50]!r} has {sorted(keys)}")
+    assert checked > 250, checked
+    assert not found, f"{len(found)} tf() with blanks and values that differ: " + "; ".join(found[:8])
+
+
 def test_text_built_with_values_is_found():
     """(the check above finds text as h() or a message box is given it, and leaves the rest)"""
     from js_templates import h_templates
