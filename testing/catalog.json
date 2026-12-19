@@ -10432,5 +10432,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1202,
+    "section": "0.31.4 open-issue fixes",
+    "step": "Switch Craft Conductor's language to Español (or another language). Open the Help page (its picture captions), Craft Conductor settings (About & updates, Folders, Connections: the CurseForge key steps, Remote access), a server's Backups (Backup settings, Export…: What goes in the export?), Java, Friends (Friends outside your home: playit.gg, step by step) and its Mods (Change version: the held tag, the ‹ Back to … bar). Sign out and look at the sign-in page's first-time help. Every note, step, caption and label is in that language: no English sentence left, apart from names (Minecraft, CurseForge, playit.gg) and commands. (#527)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
