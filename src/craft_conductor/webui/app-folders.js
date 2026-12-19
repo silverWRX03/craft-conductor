@@ -21,6 +21,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
   const make = newFolder ? h("button", { type: "button", class: "btn", disabled: true, onclick: async () => {
     const name = await askText("Name of the new folder", { ok: "Make it", maxLength: 100 });
     if (!name || !shown) return;
+    ready(false);  // (Use this folder waits for the new folder)
     try {
       list.replaceChildren();
       const mine = ++asked;
@@ -32,15 +33,25 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
   // (`nearest`: opening on a folder that isn't made yet shows the nearest one there, #145)
   // (only the last folder asked for is shown: the first listing, still on its way, mustn't replace one opened since)
   let asked = 0;
+  // (while a folder is being opened, the buttons that act on a folder wait for it: New folder… pressed
+  // meanwhile made the new folder in the one listed before, #451)
+  const ready = (yes) => {
+    buttons.forEach((b) => { b.disabled = !yes; });
+    if (make) make.disabled = !yes;
+  };
   const show = async (path, nearest = false) => {
     note.textContent = "";
     const mine = ++asked;
     const typed = box.value;
+    ready(false);
     let r;
     try {
       r = await api(path ? `/api/hub/folders?path=${encodeURIComponent(path)}${nearest ? "&nearest=1" : ""}` : "/api/hub/folders");
     } catch (e) {
-      if (mine === asked && !(e instanceof Unauthorized)) note.textContent = e.message;
+      if (mine === asked) {
+        if (!(e instanceof Unauthorized)) note.textContent = e.message;
+        ready(!!shown);  // (still on the folder listed before)
+      }
       return false;
     }
     if (mine !== asked) return false;
@@ -61,9 +72,14 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
   const showListing = (r, keepTyped = false) => {
     browse.classList.toggle("hidden", !(r.picker && hubInfo && hubInfo.local));
     shown = r.path;
-    if (!keepTyped) box.value = r.path || "";
-    buttons.forEach((b) => { b.disabled = !r.path; });
-    if (make) make.disabled = !r.path;
+    if (!keepTyped) {
+      // (someone in the empty box, about to type, when the folder comes: what they type replaces it
+      // rather than going on after it, #451)
+      const about = document.activeElement === box && !box.value;
+      box.value = r.path || "";
+      if (about) box.select();
+    }
+    ready(!!r.path);
     fill(list,
       r.path ? h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": r.parent || "" }, r.parent ? "⬆ Up" : "⬆ This computer") : null,
       r.folders.map((f) => h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": f.path },

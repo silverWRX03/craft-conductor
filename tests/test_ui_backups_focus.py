@@ -16,8 +16,10 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
                                 reason="optional browser verification")
 
 
-@pytest.mark.parametrize("state", ["stopped", "running"])
-def test_the_backups_page_keeps_the_keyboard_focus(hub_env, state):
+@pytest.mark.parametrize("state,first_status", [("stopped", "soon"), ("running", "soon"), ("stopped", "slow")])
+def test_the_backups_page_keeps_the_keyboard_focus(hub_env, state, first_status):
+    """("slow": the page's first status comes after the list is drawn. The list drawn then was drawn again when it
+    came, and the focus on it was lost, #505)"""
     hub, client = hub_env
     d = hub.get("alpha")
     if state == "running":  # (#474: the list was rebuilt with each status poll while the server ran)
@@ -26,7 +28,7 @@ def test_the_backups_page_keeps_the_keyboard_focus(hub_env, state):
         assert client.post("/api/servers/alpha/server/start")[0] == 200
         wait_for(lambda: d.state == "running", timeout=30)
     backup.create(d.m.server_dir, d.m.config.backups.dir, "manual", [])
-    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_backups_focus.cjs")), client.base, state],
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_backups_focus.cjs")), client.base, state, first_status],
                             capture_output=True, text=True, timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
 

@@ -18,17 +18,29 @@ const assert = require('node:assert/strict');
   }
   await page.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); });
 
+  let comeNow = () => {};
+  if (process.argv[4] === 'slow') {  // (the page's first status comes late, after the list is drawn: #505)
+    const late = new Promise((done) => { comeNow = done; });
+    let first = true;
+    await page.route((url) => url.pathname === '/api/servers/alpha/status', async (route) => {
+      if (first) { first = false; await late; }
+      await route.continue();
+    });
+  }
   await page.goto(base + '/#s/alpha/backups');
   const check = page.locator('.backup-table button', { hasText: /^Check$/ }).first();
   await check.waitFor({ timeout: 20000 });
   await check.focus();
   await check.evaluate((b) => { b.dataset.same = '1'; });  // (marks this very node: a rebuilt list has a new one)
+  comeNow();
   const asked = [];
   page.on('request', (r) => { if (new URL(r.url()).pathname === '/api/servers/alpha/backups') asked.push(1); });
   await page.waitForTimeout(process.argv[3] === 'running' ? 8500 : 6500);  // (three or more of the page's status updates)
   assert.ok(await check.evaluate((b) => b === document.activeElement), 'the focus left the Check button');
   assert.ok(await page.evaluate(() => document.activeElement && document.activeElement.dataset.same === '1'), 'the focused button was replaced by a new one');
   assert.ok(asked.length <= 1, `the list of backups was asked for ${asked.length} times`);
+  const restore = page.locator('.backup-table button', { hasText: /^Restore…$/ }).first();
+  assert.equal(await restore.isEnabled(), process.argv[3] === 'stopped', 'Restore… is for a stopped server');
   assert.deepEqual(errors, []);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
