@@ -184,7 +184,7 @@ def test_text_on_the_pages_is_translated_or_listed():
     assert not sorted(known - missing), f"translated (or gone): take off i18n_untranslated.json: {sorted(known - missing)[:10]}"
 
 
-NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth|\b(?:TPS|ms|OP)\b")  # (and units)
+NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth|\b(?:TPS|ms|OP|MB)\b")  # (and units)
 SHOWN_AS_CODE = {  # template text that's code to copy, not words to translate
     "minecraft://?addExternalServer=Server|<address>:{}",
     "tell {} {}",  # (a Minecraft command)
@@ -246,6 +246,31 @@ def test_no_template_has_english_words():
             if re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text.replace("X", " "))):
                 found.append(f"{name}:{line} `{body[:70]}`")
     assert not found, f"{len(found)} templates with English words: " + "; ".join(found[:10])
+
+
+def test_no_english_is_joined_to_a_value():
+    """English joined with + to something that isn't more of the same text (a value, a t() call, a choice) is never
+    translated: the whole is looked up, and matches nothing ("The server stays on Minecraft 1.21. " + "You can wait
+    longer…"). Each piece is t() or tf(), or the sentence is whole."""
+    string = re.compile(r'"((?:[^"\\]|\\.)*)"')
+    code = re.compile(r"^[\w./:#?&=%,;()\[\]'+-]*$|^\s*[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*\s*$|^data:")
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for m in string.finditer(src):
+            text = m.group(1)
+            if not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text)) or code.match(text):
+                continue
+            before, after = src[max(0, m.start() - 200):m.start()].rstrip(), src[m.end():m.end() + 200].lstrip()
+            if before.endswith(("t(", "tf(", "? ", "?")) and re.search(r"\b(?:t|tf)\([^()\"]{0,80}\?\s*$", before):
+                continue  # t(on ? "…" : "…"): a whole text picked, then translated
+            joined = (after.startswith("+") and not after.startswith("++") and not after[1:].lstrip().startswith('"')) or \
+                (before.endswith("+") and not before.endswith("++") and not before[:-1].rstrip().endswith('"')) or \
+                bool(re.search(r"\+\s*\([^()\"]{0,120}\?\s*(?:\"(?:[^\"\\]|\\.)*\"\s*:\s*)?$", before))
+            if joined:
+                found.append(f"{name}:{src.count(chr(10), 0, m.start()) + 1} {text[:50]!r}")
+    assert not found, f"{len(found)} English texts joined to a value: " + "; ".join(found[:8])
 
 
 def _block_end(src: str, i: int) -> int:
