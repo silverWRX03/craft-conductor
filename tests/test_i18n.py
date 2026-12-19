@@ -273,12 +273,12 @@ def test_no_english_is_joined_to_a_value():
     assert not found, f"{len(found)} English texts joined to a value: " + "; ".join(found[:8])
 
 
-def _block_end(src: str, i: int) -> int:
+def _block_end(src: str, i: int, enclosing: bool = False) -> int:
     """Where the function body starting at i ends: its { block, or an arrow's expression (to a , ; or closing
-    bracket at its own depth)."""
+    bracket at its own depth). enclosing: where the block that i is in ends."""
     while i < len(src) and src[i].isspace():
         i += 1
-    block, depth, quote = src[i:i + 1] == "{", 0, None
+    block, depth, quote = src[i:i + 1] == "{" and not enclosing, 0, None
     while i < len(src):
         c = src[i]
         if quote:
@@ -293,15 +293,16 @@ def _block_end(src: str, i: int) -> int:
             depth -= 1
             if depth <= 0 and (block or depth < 0):
                 return i
-        elif c in ",;" and depth == 0 and not block:
+        elif c in ",;" and depth == 0 and not block and not enclosing:
             return i
         i += 1
     return i
 
 
 def test_t_is_the_translator_where_it_is_called():
-    """A function whose parameter is named t (a test run, a time) can't call t() inside: it calls its parameter, and
-    the page stops with "t is not a function". The tester's result did that once, while being translated (#504)."""
+    """A function whose parameter is named t (a test run, a time), or a block with a const or let named t, can't call
+    t() inside: it calls that value, and the page stops with "t is not a function". The tester's result did that once,
+    while being translated (#504)."""
     fn = re.compile(r"function\s*[\w$]*\s*\(([^()]*)\)\s*(?=\{)|\(([^()]*)\)\s*=>|(?<![\w$.])([\w$]+)\s*=>")
     found = []
     for name, src in webui_sources().items():
@@ -314,7 +315,11 @@ def test_t_is_the_translator_where_it_is_called():
             body = src[m.end():_block_end(src, m.end())]
             for c in re.finditer(r"(?<![\w$.])t\(", body):
                 found.append(f"{name}:{src.count(chr(10), 0, m.end() + c.start()) + 1}")
-    assert not found, "t() called where t is a parameter: " + ", ".join(found)
+        for m in re.finditer(r"\b(?:const|let|var)\s+t\s*=", src):  # (to the end of the block it's in)
+            body = src[m.end():_block_end(src, m.end(), enclosing=True)]
+            for c in re.finditer(r"(?<![\w$.])t\(", body):
+                found.append(f"{name}:{src.count(chr(10), 0, m.end() + c.start()) + 1}")
+    assert not found, "t() called where t is a parameter or a local: " + ", ".join(found)
 
 
 def _top_level_keys(obj: str) -> set[str] | None:
