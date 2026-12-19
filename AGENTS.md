@@ -81,7 +81,9 @@ through `tests/webui_sources.py`, never `app.js` alone.
    (`python tools/real_world_tests.py new-run`, see below), in this order:
    - the fix and feature tests first. A failed test: file the issue, fix it, and publish a new
      candidate of the same version (`release.yml`, stage candidate, **replace** ticked), then test
-     again on the new files;
+     again on the new files. The `release-tags` ruleset keeps `v*` tags from being deleted, so set it to
+     **Disabled** for that run and back to **Active** after (don't delete the tag by hand); with it on,
+     the run stops before changing anything;
    - only when they all pass and no issue blocks the release: the release-gate tests, once, on
      that same candidate. A gate test that fails means a fix, a new candidate, and the run again.
 4. When every test passes, run `release.yml` with stage **promote**. It builds nothing: that same

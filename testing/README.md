@@ -67,7 +67,7 @@ A patch run must say which areas it changed: `--changes` with a comma-separated 
 
 The tracker reports readiness only. It does **not** block `release.yml`, publish a new release, or merge anything automatically. The tests run on the **release candidate**: `release.yml` (stage candidate) publishes the release's files as a GitHub pre-release, not "latest", and only when every test passes does stage promote make those same files the release (see `AGENTS.md`, Releasing). The order:
 
-1. The fix and feature tests (`--fixes`, `--features`, `--extra`) first, on the candidate. Any fail: file the issue at once, fix it, publish a new candidate of the same version (stage candidate, **replace** ticked), and test again on the new files. A result belongs to the build it was tested on: tests done on a replaced candidate are retested.
+1. The fix and feature tests (`--fixes`, `--features`, `--extra`) first, on the candidate. Any fail: file the issue at once, fix it, publish a new candidate of the same version (stage candidate, **replace** ticked: with the `release-tags` ruleset set to Disabled for that run, then Active again; while it's on, the run stops before changing anything), and test again on the new files. A result belongs to the build it was tested on: tests done on a replaced candidate are retested.
 2. Only when they all pass and no issue blocks the release: the release-gate tests, once, on that same candidate. Don't start the gate (or its 24-hour run) on a candidate that has a failed test: it will be rebuilt.
 3. Promote: the release is the exact file the tests ran on.
 

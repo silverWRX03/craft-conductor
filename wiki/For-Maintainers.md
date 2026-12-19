@@ -45,7 +45,9 @@ The test suite runs the full install → upgrade → crash → rollback cycle ag
    pre-release with the executables, the friends' `craft-conductor-join-...` copies of them,
    the Python wheel, and `SHA256SUMS.txt`.
 4. The real-world tests run on the candidate (`testing/README.md`, "Release safety"). A fix
-   means a new candidate: run the workflow again with **replace** ticked.
+   means a new candidate: run the workflow again with **replace** ticked. Tags starting with `v` are
+   kept by the `release-tags` ruleset: set it to **Disabled** for that run, then back to **Active**
+   (with it on, the run stops before deleting anything).
 5. When every test passes, run the workflow again with the stage **promote**. It builds nothing:
    the tested candidate becomes the latest release, and the invite page is published (it links
    to those downloads).
