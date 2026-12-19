@@ -745,7 +745,7 @@ function setupVersions(rowKey, projectKey, source) {
     },
   };
 }
-const setupHeld = (projectKey) => { const p = projectKey && setupState.pins.get(projectKey); return p ? p.number || "a picked version" : null; };
+const setupHeld = (projectKey) => { const p = projectKey && setupState.pins.get(projectKey); return p ? p.number || t("a picked version") : null; };
 const setupPins = () => Object.fromEntries([...setupState.pins].map(([k, p]) => [k, { version: p.version, minecraft: p.minecraft || "" }]));
 
 // Will the new server's mods start, and players' (the mod loader's own check, on the files): checked

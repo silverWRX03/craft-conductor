@@ -264,6 +264,9 @@ def _is_code(text: str, classes: set[str]) -> bool:
                for x in (text, text.replace("X", " X")))  # ("btn smallX": a value " danger" added)
 
 
+CLASS_CONTEXT = re.compile(r"(?:\bclass(?:Name)?\s*[:=]|classList\.\w+\(|\"class\"\s*,|\bcls\s*=)\s*(?:[^,;]*\?\s*)?(?:[^,;]*:\s*)?$")
+
+
 def test_no_template_has_english_words():
     """Text built with values reaches the page in many ways besides h() and the message boxes: kept in a variable or
     a list first, returned, put in a notification… Wherever it goes, words in a template stay English (#504). Text
@@ -275,13 +278,103 @@ def test_no_template_has_english_words():
     for name, src in webui_sources().items():
         if not name.endswith(".js"):
             continue
-        for line, body, where in h_templates(src, every=True):
+        for line, body, where, start, _ in h_templates(src, spans=True, every=True):
             text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "X", body)
-            if _is_code(text, classes) or text.replace("X", "{}") in SHOWN_AS_CODE:
+            # (a word is a class only where classes are set: `${place} folder` for a label is words, #527)
+            classy = CLASS_CONTEXT.search(src[max(0, start - 80):start]) or (" " not in text.strip())
+            if _is_code(text, classes if classy else set()) or text.replace("X", "{}") in SHOWN_AS_CODE:
                 continue
             if re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text.replace("X", " "))):
                 found.append(f"{name}:{line} `{body[:70]}`")
     assert not found, f"{len(found)} templates with English words: " + "; ".join(found[:10])
+
+
+def _js_text(lit: str) -> str | None:
+    """A "…" or '…' string's text (None: an escape JSON hasn't got)."""
+    if lit[0] == "'":
+        lit = '"' + lit[1:-1].replace("\\'", "'").replace('"', '\\"') + '"'
+    try:
+        return json.loads(lit)
+    except ValueError:
+        return None
+
+
+def shown_strings(src: str) -> list[tuple[int, int, str]]:
+    """Each string in a script, outside comments and regular expressions, as (start, end, text): "a " + "b" as one."""
+    from js_templates import string_literals
+    spans, out, k = string_literals(src), [], 0
+    while k < len(spans):
+        start, end = spans[k]
+        parts = [src[start:end]]
+        while k + 1 < len(spans) and re.fullmatch(r"\s*\+\s*", src[end:spans[k + 1][0]]):
+            k += 1
+            parts.append(src[spans[k][0]:spans[k][1]])
+            end = spans[k][1]
+        texts = [_js_text(p) for p in parts]
+        if None not in texts:
+            out.append((start, end, "".join(texts)))
+        k += 1
+    return out
+
+
+# What's before a string that isn't shown: a comparison, a lookup, a selector, an error (shown as it is, like the
+# server's own), a command to copy, a log line, or an attribute that's code.
+_CODE_CALLS = (r"console\.\w+|includes|startsWith|endsWith|indexOf|lastIndexOf|test|match|matchAll|replace|replaceAll|"
+               r"split|querySelector|querySelectorAll|closest|getElementById|matches|matchMedia|addEventListener|"
+               r"removeEventListener|getItem|setItem|removeItem|getAttribute|hasAttribute|removeAttribute|"
+               r"createElement|createElementNS|RegExp|copyLine|svg")
+_CODE_KEYS = (r"rel|type|method|mode|autocomplete|inputmode|role|class|className|id|for|href|src|d|viewBox|fill|stroke|"
+              r"accept|pattern|lang|dir|target|cache|credentials")
+NOT_SHOWN_BEFORE = re.compile(rf"(?:[=!]==?|\bcase|\b(?:{_CODE_CALLS})\(|\bnew \w*Error\([^()]*|"
+                              rf"[\s{{,](?:{_CODE_KEYS}|\"(?:{_CODE_KEYS})\")\s*:|\.(?:{_CODE_KEYS})\s*=)\s*$")
+SHOWN_AS_IS = {  # words that are a command to copy
+    'ssh minecraft@192.168.1.50 "curl -fsSL https://raw.githubusercontent.com/silverWRX03/craft-conductor/main/packaging/'
+    'install.sh | sh"',
+}
+NOT_SHOWN_AFTER = re.compile(r"^\s*(?:[=!]==?|:(?!:))")  # "x" === …, { "x": … } (not the first text of a ? : pick)
+
+
+def _not_words(text: str, classes: set[str]) -> bool:
+    """Code, not words: a directive, markup, a media query, a selector, or what _is_code says."""
+    return (text == "use strict" or text in SHOWN_AS_IS or bool(re.search(r"<[a-z]+[\s/>]|\w\[[\w-]+|:not\(", text))
+            or bool(re.match(r"[#.][a-z][\w-]*(?:\s|$)", text))
+            or bool(re.fullmatch(r"\([a-z-]+:\s*[\w-]+\)", text)) or _is_code(text, classes))
+
+
+def test_every_text_in_the_scripts_is_translated():
+    """The page translates what it shows (h(), the message boxes, ⓘ tips and labels), but only text written straight
+    into h() or t() was checked: about 300 others were English in every language — notes (toast("Saved. Check for
+    updates…")), one of two texts picked (x ? "Local invite code" : "Internet invite code"), tips, the Help page's
+    captions, labels kept in objects (#527). Every string that reads as words has a translation now, unless it's code:
+    a key, a comparison, a selector, a class list, markup, an error shown as it is."""
+    classes = {c for f in WEBUI.glob("*.css") for c in re.findall(r"\.([a-z][a-z0-9_-]*)", f.read_text(encoding="utf-8"))}
+    texts = {}
+    for name, src in webui_sources().items():
+        if not name.endswith(".js") or name == "i18n.js":
+            continue
+        for start, end, text in shown_strings(src):
+            s = text.strip()
+            if " " not in s or not re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", s)) or _not_words(s, classes):
+                continue
+            before, after = src[max(0, start - 80):start], src[end:end + 30]
+            if NOT_SHOWN_BEFORE.search(before) or (NOT_SHOWN_AFTER.match(after) and not re.search(r"\?\s*$", before)):
+                continue
+            for p in text.split("\n\n"):  # (a question's paragraphs are translated one by one)
+                if p.strip():
+                    texts.setdefault(p, f"{name}:{src.count(chr(10), 0, start) + 1}")
+    missing = untranslated(texts)
+    assert len(texts) > 1500 and not missing, f"{len(missing)} with no translation: " + "; ".join(
+        f"{texts[m]} {m[:60]!r}" for m in missing[:8])
+
+
+def test_words_put_into_a_sentence_are_translated_first():
+    """tf() puts its values in as they are, so words that go into a translated sentence as a value are t()'d where
+    they're made: "Checked {when}" with "just now", "held at {held}" with "a picked version", "also adds {names}"
+    with the shader loader, "Back to {back}" with the page's name (#527)."""
+    src = "".join(webui_sources().values())
+    for text in ("just now", "a picked version", "a shader loader (Iris)"):
+        assert src.count(f'"{text}"') == src.count(f't("{text}")') > 0, text
+    assert re.search(r'const back = t\(\{ setup: "setup",[^;]*\|\| "the page"\);', src)
 
 
 def test_no_english_is_joined_to_a_value():

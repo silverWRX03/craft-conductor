@@ -119,6 +119,8 @@ const PLACES = [
   ["backups", "Backups", "One folder per server, with its backups."],
   ["exports", "Exports", "Servers packed to move to another computer."],
 ];
+// (the buttons that open each folder: whole labels, the word order differs between languages)
+const FOLDER_BUTTON = { servers: "Servers folder", backups: "Backups folder", exports: "Exports folder" };
 const placeName = (kind) => (PLACES.find((p) => p[0] === kind) || [kind, kind])[1];
 const placeWord = (kind) => midSentence(t(placeName(kind)));  // (in a sentence: "Where should Craft Conductor keep backups?")
 // Where a place is, shown in a row: `places` as GET /api/hub/locations says them.
@@ -222,7 +224,7 @@ function locationsCard() {
     hubInfo && hubInfo.local && !places.single ? h("div", { class: "row mt-s" },
       ["servers", "exports", ...(places.backups ? ["backups"] : [])].map((what) => h("button", { type: "button", class: "btn ghost small",
         onclick: () => api("/api/hub/open", { method: "POST", body: { what } }).catch((e) => { if (!(e instanceof Unauthorized)) toast(e.message, true); }) },
-      ccLabel("📂", "folder", `${t(placeName(what))} folder`)))) : null) : null);
+      ccLabel("📂", "folder", FOLDER_BUTTON[what])))) : null) : null);
   api("/api/hub/locations").then((r) => {
     places = r;
     render();

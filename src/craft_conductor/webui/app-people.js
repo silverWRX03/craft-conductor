@@ -333,7 +333,7 @@ function openDiscord(links) {
     };
     guildSel.addEventListener("change", loadChannels);
     if (guilds.some((g) => g.id === info.guild)) guildSel.value = info.guild;
-    const name = (hubInfo && hubInfo.servers && (hubInfo.servers.find((x) => x.id === server) || {}).name) || "our Minecraft server";
+    const name = (hubInfo && hubInfo.servers && (hubInfo.servers.find((x) => x.id === server) || {}).name) || t("our Minecraft server");  // (a value tf() puts in as it is: translated here)
     const message = h("textarea", { rows: 3, maxlength: 1800, "aria-label": "Message" },
       tf("{name} is up! Open the link, run the download, and it sets up Minecraft with everything you need to join.", { name }));
     const useInternet = h("input", { type: "checkbox", checked: !!links.internet, disabled: !links.internet });

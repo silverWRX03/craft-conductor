@@ -332,9 +332,9 @@ function fmtDuration(s) {
   const d = Math.floor(s / 86400), hr = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
   return d ? `${d}d ${hr}h` : hr ? `${hr}h ${m}m` : `${m}m ${s % 60}s`;
 }
-function ago(t) {
-  const s = Date.now() / 1000 - t;
-  return s < 60 ? "just now" : s < 3600 ? tf("{n} min ago", { n: Math.floor(s / 60) }) : s < 86400 ? tf("{n} h ago", { n: Math.floor(s / 3600) }) : fmtTime(t);
+function ago(when) {
+  const s = Date.now() / 1000 - when;
+  return s < 60 ? t("just now") : s < 3600 ? tf("{n} min ago", { n: Math.floor(s / 60) }) : s < 86400 ? tf("{n} h ago", { n: Math.floor(s / 3600) }) : fmtTime(when);
 }
 // Like el.replaceChildren(), but skips null/false (which would otherwise render as "null").
 function fill(el, ...children) {
