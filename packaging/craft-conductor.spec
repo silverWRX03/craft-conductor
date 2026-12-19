@@ -38,7 +38,7 @@ a = Analysis(
            (str(root / "src" / "craft_conductor" / "helpers"), "craft_conductor/helpers"),
            *license_files()],
     hiddenimports=["craft_conductor.web"]  # imported lazily by the daemon
-    + (["craft_conductor._buildkeys"] if (root / "src" / "craft_conductor" / "_buildkeys.py").is_file() else []),  # release builds' CurseForge key
+    + (["craft_conductor._buildkeys"] if (root / "src" / "craft_conductor" / "_buildkeys.py").is_file() else []),  # release builds' built-in keys (CurseForge, Google Drive)
     excludes=["tkinter", "unittest", "pydoc_data", "test"],
     noarchive=False,
 )

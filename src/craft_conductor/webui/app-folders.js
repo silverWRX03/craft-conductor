@@ -289,7 +289,9 @@ function cloudCard() {
     const secret = h("input", { type: "password", value: own.secret, autocomplete: "new-password", "aria-label": t("Client secret") });
     secret.addEventListener("input", () => { own.secret = secret.value; });
     const box = h("details", { class: "small mt-s", open: own.open }, h("summary", {}, "Advanced: use my own Google client ID"),
-      h("p", { class: "muted small" }, "For when Google limits sign-ins through rclone's shared app (\"rate_limit_exceeded\"). Make a Desktop app client in Google Cloud: see the user manual."),
+      h("p", { class: "muted small" }, info.google_app === "craft-conductor"
+        ? t("For when Google won't let you sign in through Craft Conductor's Google app. Make a Desktop app client in Google Cloud: see the user manual.")
+        : t("For when Google limits sign-ins through rclone's shared app (\"rate_limit_exceeded\"). Make a Desktop app client in Google Cloud: see the user manual.")),
       h("div", { class: "grid cloud-s3" }, h("label", {}, "Client ID", id), h("label", {}, "Client secret", pwField(secret))));
     box.addEventListener("toggle", () => { own.open = box.open; });
     return box;
@@ -340,7 +342,9 @@ function cloudCard() {
           h("p", { class: "small" }, "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here."),
           h("div", { class: "row cloud-paste" }, pasted, h("button", { type: "button", class: "btn", onclick: finish }, "Finish"))))),
       sg.error ? h("p", { class: "small bad-text", role: "alert" }, sg.error) : errorLine(),
-      sg.service === "drive" ? h("p", { class: "muted small" }, "Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).") : null,
+      sg.service === "drive" ? h("p", { class: "muted small" }, info.google_app === "craft-conductor"
+        ? t("Google says \"rate_limit_exceeded\"? Too many people are signing in through Craft Conductor's Google app: try again later, or Cancel and use your own Google client ID (Advanced).")
+        : t("Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).")) : null,
       h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
         h("button", { type: "button", class: "btn ghost small", onclick: () => post("/api/hub/cloud/signin/cancel") }, "Cancel")),
     ];

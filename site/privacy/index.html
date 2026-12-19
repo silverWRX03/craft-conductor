@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="description" content="Craft Conductor's privacy policy: it runs on your own computer, collects nothing, and uses Google Drive only for the backup files it makes there, when you connect it.">
+  <meta name="theme-color" content="#0B0E11">
+  <meta name="color-scheme" content="dark light">
+  <title>Privacy · Craft Conductor</title>
+  <link rel="icon" type="image/png" href="../icon.png">
+  <link rel="stylesheet" href="../css/website.css">
+  <script src="../nav.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<button id="menu-toggle" class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false"><span aria-hidden="true">☰</span> Menu</button>
+<div class="site-scrim" id="site-scrim" hidden></div>
+
+<aside id="site-nav" class="sidebar" aria-label="Website">
+  <a class="brand" href="../"><img src="../icon.png" alt="" width="34" height="34"><span>Craft<br><span>Conductor</span></span></a>
+  <nav aria-label="Sections">
+    <a href="../#home" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3 21 10v11h-6v-7H9v7H3Z"/></svg>Home</a>
+    <a href="../#features" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h7v7h-7Z"/></svg>What it does</a>
+    <a href="../#demo" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3 21 12 5 21Z"/></svg>Try the demo</a>
+    <a href="../#download" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Download</a>
+    <a href="../#start" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1m0-16c4-3 8-2 10-1v16c-4-2-7-1-10 1Z"/></svg>Getting started</a>
+    <a href="../#help" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 8a3 3 0 0 1 6 0c0 3-3 2-3 5m0 3v.1M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0"/></svg>Help &amp; manual</a>
+    <a href="../#safety" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 21 6v6c0 5-5 8-9 10-4-2-9-5-9-10V6ZM12 7v6m0 3v.1"/></svg>Safety &amp; releases</a>
+    <a href="../testing/" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15h4v6H3ZM10 9h4v12h-4ZM17 3h4v18h-4Z"/></svg>Real-world testing</a>
+    <a href="https://github.com/silverWRX03/craft-conductor" class="nav-link"><svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7v10M8 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0M8 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0M20 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0M18 7v3c0 3-3 4-7 4H6"/></svg>GitHub</a>
+  </nav>
+  <div class="nav-bottom">
+    <div class="theme-control"><span>Light</span><button type="button" id="theme-toggle" class="theme-switch" role="switch" aria-checked="true" aria-label="Dark theme"><span class="thumb" aria-hidden="true"></span></button><span>Dark</span></div>
+    <p class="nav-version">Free and open source</p>
+  </div>
+</aside>
+
+<div id="website">
+<main id="content">
+  <section class="section" aria-labelledby="privacy-title">
+    <h1 id="privacy-title">Privacy</h1>
+    <p class="section-copy">Craft Conductor is a free, open-source program that runs a Minecraft server on your own computer. This page says what it does with your information. Last changed on 18 December 2026.</p>
+
+    <h2>No usage data</h2>
+    <p>Craft Conductor doesn't collect usage data: no analytics, tracking, advertising or account. What it keeps (your servers, settings, backups and sign-ins) stays in folders on your computer, and its secrets in files only your account can read.</p>
+    <p>The one thing it can send to its makers is your choice, and off until you switch it on: <strong>Share mod conflicts anonymously</strong>. When <strong>Find which mods break it</strong> finds a mod that doesn't work, it sends Craft Conductor's relay only the server type, the Minecraft version and the ids of the mods involved, nothing about you or your server. Every copy fetches the relay's list of known conflicts, at most once a day.</p>
+
+    <h2>What it connects to</h2>
+    <p>Only what it needs, or what you choose: Mojang and the mod sites (Modrinth, CurseForge) for Minecraft and mods, GitHub for Craft Conductor's own updates, and the services you turn on yourself, such as cloud backups, Tailscale, a Cloudflare quick tunnel or a Discord bot. Each of those has its own privacy policy.</p>
+
+    <h2>Google Drive (cloud backups)</h2>
+    <p>If you connect Google Drive for cloud backups, Craft Conductor asks Google for one permission, <code>drive.file</code>: it can only see and change the files it makes itself, in a folder called <q>Craft Conductor backups</q>. It can't see the rest of your Drive.</p>
+    <ul>
+      <li><strong>What it does with it:</strong> uploads your servers' backups there, lists them, downloads one when you restore it, deletes old ones as your backup settings say, and shows how much space is left.</li>
+      <li><strong>Where your sign-in is kept:</strong> on your computer only, in Craft Conductor's folder, readable by your account only. It's never sent to Craft Conductor's makers or anyone else.</li>
+      <li><strong>Stopping it:</strong> <strong>Disconnect</strong> in Craft Conductor removes the sign-in from your computer. You can also take its access away in your Google account: its security page, under your connections to third-party apps. The backups already in your Drive stay yours, to keep or delete.</li>
+    </ul>
+    <p>Craft Conductor's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+    <h2>Questions</h2>
+    <p>Ask on <a href="https://github.com/silverWRX03/craft-conductor/issues">GitHub</a>, or see <a href="https://github.com/silverWRX03/craft-conductor/blob/main/SECURITY.md">Security</a> to report a problem privately. Craft Conductor's code is public, so what it does can be checked.</p>
+  </section>
+</main>
+<footer class="site-footer">
+  <span class="footer-brand">Craft Conductor</span>
+  <span><a href="../">Home</a> · <a href="https://github.com/silverWRX03/craft-conductor/releases">Releases</a> · <a href="https://github.com/silverWRX03/craft-conductor/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/silverWRX03/craft-conductor">Source code</a></span>
+</footer>
+</div>
+</body>
+</html>

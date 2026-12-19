@@ -76,6 +76,21 @@ GOOGLE_CLIENT_ID = re.compile(r"[0-9]{5,30}-[a-z0-9]{8,64}\.apps\.googleusercont
 GOOGLE_CLIENT_SECRET = re.compile(r"[A-Za-z0-9_-]{10,100}")
 RATE_LIMITED = ("Google is limiting sign-ins through rclone's shared Google app right now (rate_limit_exceeded). "
                 "Try again later, or use your own Google client ID (Advanced, under Connect).")
+RATE_LIMITED_OURS = ("Google is limiting sign-ins through Craft Conductor's Google app right now (rate_limit_exceeded). "
+                     "Try again later, or use your own Google client ID (Advanced, under Connect).")
+
+
+def builtin_google_client() -> tuple[str, str] | None:
+    """Craft Conductor's own Google client (a "Desktop app" OAuth client, drive.file only), put into release builds
+    from the repository's secrets by packaging/write_build_keys.py: Google Drive signs in through it, not rclone's
+    shared one (#473). None in a copy without one (run from the source, say): rclone's own, as before. Like
+    rclone's, a desktop app's client secret isn't secret (Google says so for installed apps): it's in every copy."""
+    try:
+        from . import _buildkeys  # type: ignore[attr-defined]
+    except ImportError:
+        return None
+    client = (str(getattr(_buildkeys, "GOOGLE_CLIENT_ID", "")), str(getattr(_buildkeys, "GOOGLE_CLIENT_SECRET", "")))
+    return client if GOOGLE_CLIENT_ID.fullmatch(client[0]) and GOOGLE_CLIENT_SECRET.fullmatch(client[1]) else None
 BACKUP_NAME = re.compile(r"\d{8}-\d{6}(?:\.\d+)?-[A-Za-z0-9._-]+\.tar\.gz")
 NOTE_NAME = re.compile(BACKUP_NAME.pattern + r"\.json")  # (its details, beside it: snapshots.note_path)
 EXPIRED = re.compile(r"invalid_grant|token (?:has )?expired|unauthorized|401|re-?authori[sz]e|"
@@ -305,7 +320,9 @@ class SignIn:
         if client is not None and service != "drive":
             raise CloudError("your own client ID is for Google Drive only")
         self.service = service
-        self.client = client     # (your own Google client: kept with the sign-in, for rclone to renew it)
+        self.client = client     # (a Google client of its own: kept with the sign-in, for rclone to renew it)
+        # Whose Google app Google limits (rate_limit_exceeded): rclone's shared one, Craft Conductor's, or none (yours)
+        self.limited = "" if service != "drive" else "rclone" if client is None else "ours" if client == builtin_google_client() else ""
         self.state = "waiting"   # waiting, done, failed, cancelled
         self.url = ""            # rclone's own page here (http://127.0.0.1:<port>/auth?state=...)
         self.link = ""           # the service's sign-in page it sends to
@@ -395,8 +412,8 @@ class SignIn:
         if (q.get("state") or [""])[0] != self._state():
             raise CloudError("that address is from another sign-in: sign in again with the link above")
         if q.get("error"):
-            if q["error"][0] == "rate_limit_exceeded" and self.service == "drive" and not self.client:
-                raise CloudError(RATE_LIMITED)
+            if q["error"][0] == "rate_limit_exceeded" and self.limited:
+                raise CloudError(RATE_LIMITED if self.limited == "rclone" else RATE_LIMITED_OURS)
             raise CloudError(f"the sign-in was refused ({q['error'][0][:80]})")
         if not q.get("code"):
             raise CloudError("that address has no sign-in code in it: copy the whole address")
@@ -412,10 +429,11 @@ class SignIn:
             return
         self.state = "cancelled"
         self.error = f"the sign-in took longer than {SIGN_IN_MINUTES} minutes" if why == "time" else ""
-        if why == "time" and self.service == "drive" and not self.client:
+        if why == "time" and self.limited:
             # (Google shows its "Error 403: rate_limit_exceeded" on its own page and never comes back here)
-            self.error += (". If Google said \"rate_limit_exceeded\", it's limiting sign-ins through rclone's shared "
-                           "Google app right now: try again later, or use your own Google client ID (Advanced, under Connect).")
+            app = "rclone's shared Google app" if self.limited == "rclone" else "Craft Conductor's Google app"
+            self.error += (f". If Google said \"rate_limit_exceeded\", it's limiting sign-ins through {app} right now: "
+                           "try again later, or use your own Google client ID (Advanced, under Connect).")
         try:
             self.proc.kill()
         except OSError:
@@ -481,7 +499,8 @@ class Cloud:
                 "installed": bool(found), "version": VERSION, "available": asset_name() is not None,
                 "download": dict(self.downloading),
                 "signin": {"service": s.service, "state": s.state, "link": s.link, "error": s.error} if s else None,
-                "services": SERVICES, "providers": PROVIDERS}
+                "services": SERVICES, "providers": PROVIDERS,
+                "google_app": "craft-conductor" if builtin_google_client() else "rclone"}
 
     def _rc(self) -> Rclone:
         return Rclone(verify(self.tools()), self.dir / CONF, run=self._run, popen=self._popen)
@@ -534,8 +553,8 @@ class Cloud:
             if not GOOGLE_CLIENT_SECRET.fullmatch(client_secret):
                 raise CloudError("that isn't the client secret Google gave with that client ID")
             client = (client_id, client_secret)
-        elif service == "drive":  # (Sign in again: through your own Google client, if the sign-in has one, #515)
-            client = self._kept_client()
+        elif service == "drive":  # (Sign in again: through the sign-in's own Google client, if it has one, #515;
+            client = self._kept_client() or builtin_google_client()  # otherwise Craft Conductor's, #473)
         with self.lock:
             if self.signin is not None and self.signin.state == "waiting":
                 self.signin.cancel()
@@ -548,7 +567,8 @@ class Cloud:
         return self.info()
 
     def _kept_client(self) -> tuple[str, str] | None:
-        """Your own Google client, kept with the Drive sign-in (for rclone's renewals): None for rclone's own."""
+        """The Google client kept with the Drive sign-in (yours or Craft Conductor's, for rclone's renewals): None
+        for rclone's own."""
         if self.connection().get("service") != "drive":
             return None
         try:
