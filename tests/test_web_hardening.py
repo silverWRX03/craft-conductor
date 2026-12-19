@@ -39,7 +39,11 @@ def test_a_negative_length_is_refused_before_sign_in(hub_env):
     port = hub.ui.httpd.server_address[1]
     s = socket.create_connection(("127.0.0.1", port), timeout=10)
     s.sendall(b"POST /api/login HTTP/1.1\r\nHost: localhost\r\nX-CRAFT-CONDUCTOR: 1\r\nContent-Length: -1\r\n\r\n{}")
-    assert s.recv(100).startswith(b"HTTP/1.0 400")  # (at once: it doesn't wait for more to read)
+    answer = b""
+    while chunk := s.recv(4096):  # (at once: it doesn't wait for more to read)
+        answer += chunk
+    # (and the connection closes: with the body's length unknown, nothing after it can be taken for a request)
+    assert answer.startswith(b"HTTP/1.1 400") and b"\r\nConnection: close\r\n" in answer
     s.close()
 
 
