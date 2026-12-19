@@ -212,22 +212,15 @@ jobs:
             { echo "candidate=false"; echo "name=Craft Conductor $TAG (beta)"; echo "note="; } >> "$GITHUB_OUTPUT"
           fi
       - name: An earlier candidate of this version
-        # A published release is never replaced. An earlier candidate is, only when "replace" is ticked.
+        # A published release is never replaced. An earlier candidate is, only when "replace" is ticked: its tag
+        # first, so a tag the release-tags ruleset keeps changes nothing (#496). A tag left on another commit, with
+        # no release, is replaced only when asked too (see packaging/earlier_candidate.py).
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           REPLACE: ${{ inputs.replace }}
-        run: |
-          if ! pre=$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease 2>/dev/null); then
-            echo "No release $TAG yet."; exit 0
-          fi
-          if [ "$pre" != "true" ]; then
-            echo "::error::$TAG is already released (not a pre-release): bump the version for a new build"; exit 1
-          fi
-          if [ "$REPLACE" != "true" ]; then
-            echo "::error::$TAG already has a candidate: tick \"replace\" to publish a new one in its place"; exit 1
-          fi
-          gh release delete "$TAG" --yes --cleanup-tag
-          echo "Deleted the earlier candidate $TAG and its tag."
+          BUILT: ${{ github.sha }}
+        run: python packaging/earlier_candidate.py
       - name: Before you update
         id: before
         # The changelog's "Before you update" note for this version goes first in the release notes:

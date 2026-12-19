@@ -73,8 +73,12 @@ def test_a_release_is_its_tested_candidate():
     assert "options: [candidate, promote]" in release and "default: candidate" in release
     assert "if: inputs.stage == 'candidate'" in job["test"], "promote builds nothing"
     assert "prerelease: true" in job["publish"] and "make_latest: false" in job["publish"]
-    assert "--cleanup-tag" in job["publish"] and '"$REPLACE" != "true"' in job["publish"], "a candidate is replaced only when asked"
-    assert "already released" in job["publish"], "a published release is never replaced"
+    # (an earlier candidate: replaced only when asked, its tag first, never a published release: #496 and
+    # test_earlier_candidate.py)
+    assert "run: python packaging/earlier_candidate.py" in job["publish"]
+    assert "REPLACE: ${{ inputs.replace }}" in job["publish"] and "BUILT: ${{ github.sha }}" in job["publish"]
+    step = job["publish"].index("earlier_candidate.py")
+    assert step < job["publish"].index("softprops/action-gh-release"), "before anything is published"
     assert "if: inputs.stage == 'promote'" in job["promote"]
     assert "--prerelease=false --latest" in job["promote"] and "checkout" not in job["promote"]
     # gh release view has no isLatest field (asking for it failed the 0.31.3 promotion after the release
