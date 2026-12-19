@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import logging
 import os
@@ -69,6 +70,7 @@ FOLDER = "Craft Conductor backups"     # in the cloud: a folder per server in it
 OWNER = ".craft-conductor-server"      # in each server's folder there: whose it is (backup.copy_owner)
 CONF = "rclone.conf"
 CONNECTION = "cloud.json"              # which cloud, and what the page shows of it (no secrets)
+END_PAGE = "sign-in-page.html"         # the page a sign-in ends on, for rclone (see end_page)
 SIGN_IN_MINUTES = 10
 # Your own Google client (a "Desktop app" OAuth client): Google signs in through it instead of rclone's shared
 # one, which Google limits for everyone at once ("Error 403: rate_limit_exceeded", #473).
@@ -306,6 +308,100 @@ def answer_token(text: str) -> str:
     return out if isinstance(data, dict) and data.get("access_token") else ""
 
 
+# The page the browser comes back to on this computer at the end of a sign-in (rclone's, at
+# http://127.0.0.1:53682/): Craft Conductor's own, in the control panel's language, instead of rclone's "Success!
+# All done. Please go back to rclone." (#530). rclone shows it as soon as the service answers, before it has the
+# sign-in itself, so it doesn't say "signed in": the control panel's tab says when it's connected. Gone through,
+# it closes itself (the browser allows it: the control panel opened the tab).
+END_PAGE_WORDS = (
+    "You can close this tab",
+    "Craft Conductor finishes signing in by itself: its page says when it's connected.",
+    "The sign-in didn't finish",
+    "Go back to Craft Conductor and try again.",
+    "Back to Craft Conductor",
+)
+_END_PAGE = """<!DOCTYPE html>
+<html lang="@LANG@" dir="@DIR@">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Craft Conductor</title>
+<style>
+body { font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; padding: 12vh 1.5em;
+       background: #f4f5f2; color: #1d2321; }
+main { max-width: 32em; margin: auto; }
+h1 { font-size: 1.5em; margin: 0 0 .5em; }
+code { font-size: .9em; }
+a { display: inline-block; margin-top: 1em; padding: .65em 1.2em; min-height: 44px; box-sizing: border-box;
+    border-radius: 8px; background: #1d5c4d; color: #fff; text-decoration: none; }
+a:focus-visible { outline: 3px solid #1d2321; outline-offset: 2px; }
+</style>
+</head>
+<body><main>
+{{ if .OK }}<h1>@DONE@</h1>
+<p>@DONE_MORE@</p>
+{{ else }}<h1>@FAILED@</h1>
+{{ if eq .Name "Auth Error" }}<p><code>{{ .Description }}</code></p>{{ end }}
+<p>@FAILED_MORE@</p>
+{{ end }}@BACK@</main>
+<script>
+"use strict";
+const back = document.getElementById("back");
+if (back) back.addEventListener("click", () => window.close());  // (else, as a link: to the control panel)
+{{ if .OK }}window.close();{{ end }}
+</script>
+</body>
+</html>
+"""
+
+
+def page_words(lang: str) -> dict[str, str]:
+    """The control panel's translations for a language (webui/i18n/<lang>.json), or none (English)."""
+    if not re.fullmatch(r"[a-z]{2}", lang or "") or lang == "en":
+        return {}
+    from importlib import resources
+    try:
+        words = json.loads(resources.files("craft_conductor").joinpath("webui", "i18n", f"{lang}.json")
+                           .read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return words if isinstance(words, dict) else {}
+
+
+def back_address(origin: str) -> str:
+    """The control panel's address on this computer, for the end page's button; "" for any other address (on a
+    phone, the end page doesn't load anyway)."""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(str(origin or "")[:200])
+        port = u.port
+    except ValueError:
+        return ""
+    if (u.scheme not in ("http", "https") or u.hostname not in ("localhost", "127.0.0.1", "::1")
+            or u.username or u.password or u.path not in ("", "/") or u.query or u.fragment):
+        return ""
+    host = "[::1]" if u.hostname == "::1" else u.hostname
+    return f"{u.scheme}://{host}" + (f":{port}" if port else "") + "/"
+
+
+def end_page(lang: str = "en", back: str = "") -> str:
+    """The end page, as rclone reads it (a Go html/template: it fills in .OK, .Name and .Description, escaped)."""
+    words = page_words(lang)
+
+    def say(text: str) -> str:  # (as text, never as template: "{" can't start an action)
+        said = words.get(text) if isinstance(words.get(text), str) and words.get(text).strip() else text
+        return html.escape(said).replace("{", "&#123;").replace("}", "&#125;")
+    back = back_address(back)
+    button = f'<a id="back" href="{html.escape(back)}">{say("Back to Craft Conductor")}</a>\n' if back else ""
+    page = _END_PAGE
+    for key, value in (("@DONE_MORE@", say(END_PAGE_WORDS[1])), ("@DONE@", say(END_PAGE_WORDS[0])),
+                       ("@FAILED_MORE@", say(END_PAGE_WORDS[3])), ("@FAILED@", say(END_PAGE_WORDS[2])),
+                       ("@BACK@", button), ("@LANG@", lang if words else "en"),
+                       ("@DIR@", "rtl" if words and lang == "ar" else "ltr")):
+        page = page.replace(key, value)
+    return page
+
+
 class SignIn:
     """``rclone authorize``: rclone waits on this computer (http://127.0.0.1:<port>/) for the service's
     answer and prints the token once the owner signed in. The owner signs in from any device, at
@@ -314,7 +410,7 @@ class SignIn:
     address the owner pastes: finish() hands it to rclone here."""
 
     def __init__(self, rc: Rclone, service: str, on_done=None, minutes: float = SIGN_IN_MINUTES, get=None,
-                 client: tuple[str, str] | None = None):
+                 client: tuple[str, str] | None = None, page: Path | None = None):
         if service not in SIGN_IN:
             raise CloudError("that service isn't signed in to in a browser")
         if client is not None and service != "drive":
@@ -335,6 +431,8 @@ class SignIn:
             # (unpadded, as rclone reads it: a trailing "=" made it fail with "illegal base64 data", #398)
             args.append(base64.urlsafe_b64encode(json.dumps({"scope": "drive.file"}).encode()).decode().rstrip("="))
         args.append("--auth-no-open-browser")  # (the page gives the link: the owner may be on a phone)
+        if page is not None:  # (the page the browser comes back to: Craft Conductor's, not rclone's, #530)
+            args.append(f"--template={page}")
         env = {"RCLONE_DRIVE_CLIENT_ID": client[0], "RCLONE_DRIVE_CLIENT_SECRET": client[1]} if client else None
         self.proc = rc.popen(*args, env=env)
         self._timer = threading.Timer(minutes * 60, self.cancel, kwargs={"why": "time"})
@@ -365,6 +463,9 @@ class SignIn:
                 self.token = token  # (still "waiting" while on_done keeps it: the page asks until it's connected)
             elif "<---" in text and self.proc.returncode == 0:
                 self.state, self.error = "failed", "rclone's answer couldn't be read: cancel and try again"
+            elif refused := re.search(r"No code returned by remote server: ([A-Za-z0-9_.-]+)", text):
+                # (refused on the service's page: rclone's error ends with an empty "Help:", which was all it said, #531)
+                self.state, self.error = "failed", self.refused(refused.group(1))
             else:
                 self.state, self.error = "failed", why(last) if last else "the sign-in didn't finish"
         if self._on_done is not None:
@@ -372,6 +473,14 @@ class SignIn:
         if self.state == "waiting":
             self.state = "done"
         self.token = ""
+
+    def refused(self, error: str) -> str:
+        """What the service said instead of a sign-in code (error=…: access_denied when Cancel was pressed there)."""
+        if error == "rate_limit_exceeded" and self.limited:
+            return RATE_LIMITED if self.limited == "rclone" else RATE_LIMITED_OURS
+        if error == "access_denied":
+            return f"{SERVICES[self.service]} wasn't allowed access on its page: Connect again, and allow it there"
+        return f"the sign-in was refused ({error[:80]})"
 
     def _find_link(self) -> None:
         """The service's sign-in page: where rclone's own page sends (only one of the service's)."""
@@ -412,9 +521,7 @@ class SignIn:
         if (q.get("state") or [""])[0] != self._state():
             raise CloudError("that address is from another sign-in: sign in again with the link above")
         if q.get("error"):
-            if q["error"][0] == "rate_limit_exceeded" and self.limited:
-                raise CloudError(RATE_LIMITED if self.limited == "rclone" else RATE_LIMITED_OURS)
-            raise CloudError(f"the sign-in was refused ({q['error'][0][:80]})")
+            raise CloudError(self.refused(q["error"][0]))
         if not q.get("code"):
             raise CloudError("that address has no sign-in code in it: copy the whole address")
         try:
@@ -543,7 +650,9 @@ class Cloud:
         threading.Thread(target=run, daemon=True, name="rclone-download").start()
 
     # ---------------------------------------------------------- connecting
-    def start_signin(self, service: str, client_id: str = "", client_secret: str = "") -> dict:
+    def start_signin(self, service: str, client_id: str = "", client_secret: str = "", lang: str = "en",
+                     back: str = "") -> dict:
+        """``lang``: the control panel's language, and ``back`` its address, for the page the browser ends on."""
         client = None
         if client_id or client_secret:
             if service != "drive":
@@ -562,7 +671,9 @@ class Cloud:
             private.own_folder(self.dir)
             # (rclone authorize doesn't read or write the settings: an empty file of its own)
             rc = Rclone(verify(self.tools()), self.dir / "authorize.conf", run=self._run, popen=self._popen)
-            self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get, client=client)
+            page = self.dir / END_PAGE
+            page.write_text(end_page(lang, back), encoding="utf-8")  # (no secret: the words, the panel's address)
+            self.signin = SignIn(rc, service, on_done=self._signed_in, get=self._get, client=client, page=page)
             self.signin.start()
         return self.info()
 

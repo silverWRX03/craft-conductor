@@ -10448,5 +10448,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1203,
+    "section": "0.31.4 candidate fixes",
+    "step": "In Chrome on this PC, with the control panel in Español: Craft Conductor settings → Folders → Cloud backups → Google Drive → Connect → Sign in to Google Drive. First press Cancel on Google's page: the tab shows Craft Conductor's page in Spanish (not rclone's 'Success!/Failure!'), its button closes the tab, and the sign-in box says Google Drive wasn't allowed access (not 'Help:'). Then Connect again and allow it: the sign-in tab closes by itself, back on Craft Conductor's page, which says Connected. (#530, #531)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

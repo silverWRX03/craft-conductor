@@ -281,8 +281,9 @@ function cloudCard() {
     then = next;
     return post("/api/hub/cloud/download");
   };
-  const signIn = (service) => withTool(() => post("/api/hub/cloud/signin",
-    service === "drive" && own.id.trim() ? { service, client_id: own.id.trim(), client_secret: own.secret.trim() } : { service }));
+  // (lang and back: the page the browser ends on says it in this page's language, with a button back here, #530)
+  const signIn = (service) => withTool(() => post("/api/hub/cloud/signin", { service, lang: LANG, back: location.origin,
+    ...(service === "drive" && own.id.trim() ? { client_id: own.id.trim(), client_secret: own.secret.trim() } : {}) }));
   const ownClient = () => {
     const id = h("input", { class: "mono", value: own.id, autocomplete: "off", spellcheck: "false", placeholder: "…apps.googleusercontent.com", "data-fkey": "cloud-client-id" });
     id.addEventListener("input", () => { own.id = id.value; });

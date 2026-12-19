@@ -2261,8 +2261,12 @@ class HubApi:
         if service not in SIGN_IN:
             raise ApiError(400, "choose Google Drive, Dropbox or OneDrive")
         try:
+            lang = str(b.get("lang") or "")
             self.hub.cloud.start_signin(service, str(b.get("client_id") or "").strip()[:200],
-                                        str(b.get("client_secret") or "").strip()[:200])
+                                        str(b.get("client_secret") or "").strip()[:200],
+                                        # (the page the browser ends on: in the panel's language, its button back to
+                                        # the panel on this computer, #530)
+                                        lang=lang if lang in LANGUAGES else "en", back=str(b.get("back") or "")[:200])
         except CloudError as e:
             raise ApiError(400, str(e)) from None
         except OSError as e:
