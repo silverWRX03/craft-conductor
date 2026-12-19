@@ -164,6 +164,11 @@ function t(text) {
 function tf(text, values) {
   return t(text).replace(/\{(\w+)\}/g, (all, n) => (n in values ? String(values[n]) : all));
 }
+// A translated word put in the middle of a sentence ("Where should Craft Conductor keep backups?"): lowercase, except
+// in German, which keeps its nouns capitalized.
+function midSentence(text) {
+  return LANG === "de" ? text : text.toLowerCase();
+}
 
 // Text with its blanks filled in ("Sharing on port 8766.", a server's "Server is up (Minecraft 26.1)") is
 // translated by the entry with the blanks ("Sharing on port {port}."), the values put in the translation (#491, #492).

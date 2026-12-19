@@ -101,8 +101,9 @@ async function setupAddMod(key, name, channel = null, quiet = false) {
 }
 // A mod picked for friends that runs on both sides is also one of the server's mods: the toast
 // (here and on the Friends page) says so, and what came along with it.
-const alsoOnServerMessage = (name, needs) =>
-  `${name} also runs on the server, so it was added there too` + (needs && needs.length ? `, with ${needs.join(", ")}` : "");
+const alsoOnServerMessage = (name, needs) => needs && needs.length
+  ? tf("{name} also runs on the server, so it was added there too, with {needs}", { name, needs: listNames(needs) })
+  : tf("{name} also runs on the server, so it was added there too", { name });
 function announceAlsoOnServer(r) {
   for (const x of r.also_on_server || []) toast(alsoOnServerMessage(x.name, x.deps));
   for (const x of r.server_skipped || []) toast(tf("{name} runs on the server too, but couldn't be added there: {reason}", { name: x.name, reason: x.reason }), true);
@@ -110,9 +111,9 @@ function announceAlsoOnServer(r) {
 // And the other way: a mod picked for the server (mod browser, World step) that runs on both sides
 // goes in friends' mods too, with the mods it needs that also run on both sides. It's added even
 // while the friends' download is off, so it's there when that's switched on.
-const alsoForFriendsMessage = (name, needs, off) =>
-  `${name} also runs on players' computers, so it was added to your friends' mods too` +
-  (needs && needs.length ? `, with ${needs.join(", ")}` : "") + (off ? " (the friends' download is off)" : "");
+const alsoForFriendsMessage = (name, needs, off) => (needs && needs.length
+  ? tf("{name} also runs on players' computers, so it was added to your friends' mods too, with {needs}", { name, needs: listNames(needs) })
+  : tf("{name} also runs on players' computers, so it was added to your friends' mods too", { name })) + (off ? " " + t("(the friends' download is off)") : "");
 function announceForPlayers(r) {
   for (const x of r.for_players || []) toast(alsoForFriendsMessage(x.name, x.deps, !r.friends_on));
 }
@@ -165,12 +166,12 @@ async function setupRemoveServerMod(key) {
   toast(tf("{x} removed from your friends' mods", { x: listNames(names) }));
   setupChanged();
 }
-const listNames = (names) => names.length < 2 ? names.join("")
-  : LANG !== "en" && typeof Intl !== "undefined" && Intl.ListFormat ? new Intl.ListFormat(LANG, { type: "conjunction" }).format(names)
-  : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+// "A, B and C", in the language (English as "A, B and C", with no comma before "and")
+const listNames = (names) => names.length < 2 ? names.join("") : typeof Intl !== "undefined" && Intl.ListFormat
+  ? new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG, { type: "conjunction" }).format(names) : names.join(", ");
 // "A or B", in the language
-const listOr = (names) => LANG !== "en" && typeof Intl !== "undefined" && Intl.ListFormat
-  ? new Intl.ListFormat(LANG, { type: "disjunction" }).format(names) : names.join(" or ");
+const listOr = (names) => typeof Intl !== "undefined" && Intl.ListFormat
+  ? new Intl.ListFormat(LANG === "en" ? "en-GB" : LANG, { type: "disjunction" }).format(names) : names.join(" / ");
 // Everything already on the new server or in friends' mods, for the mod browser to leave out.
 function setupAddedKeys() {
   const st = setupState;
@@ -480,12 +481,12 @@ function setupServerModItems() {
       channel: m.resolvedChannel || "release", minecraft: setupModVersion(), loader: st.loader,
       dependency: !m.explicit, neededBy: needers.join(", "), origin: m.explicit ? "selected by you" : "",
       warning: m.bad && !(m.explicit && m.conflict) ? m.bad : "",
-      tags: [m.datapack ? "datapack" : null, m.from ? `from ${m.from.site}` : null].filter(Boolean),
+      tags: [m.datapack ? "datapack" : null, m.from ? tf("from {site}", { site: m.from.site }) : null].filter(Boolean),
       side: m.datapack ? null : { value: m.environment === "server" ? "server" : "both", guessed: !m.environment && key.startsWith("curseforge:") },
       versions: m.datapack ? null : setupVersions(key, m.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
       held: setupHeld(m.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, m.projectKey, "server"),
       detail: m.datapack ? "Its datapack build, in the world's datapacks folder: the world is made with it."
-        : m.from ? `${m.from.picked} has no build for ${m.where}, so it comes from ${m.from.site}.` : "",
+        : m.from ? tf("{picked} has no build for {where}, so it comes from {site}.", { picked: m.from.picked, where: m.where, site: m.from.site }) : "",
       content: () => m.explicit && m.bad && m.conflict ? setupConflict(key, m) : null,
       controls: m.explicit ? () => h("label", { class: "row small", title: "Required mods hold back Minecraft upgrades until they support the new version." },
         h("input", { type: "checkbox", checked: m.required, onchange: (e) => { m.required = e.target.checked; } }), "required") : null,
@@ -508,7 +509,7 @@ function setupFriendModItems() {
     items.push({
       key, name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth", channel: meta.channel || "release",
       minecraft: setupModVersion(), loader: st.loader,
-      origin: meta.fromPack ? `${meta.fromPack} modpack` : "selected by you", side: { value: st.mods.has(key) ? "both" : "players" },
+      origin: meta.fromPack ? tf("{name} modpack", { name: meta.fromPack }) : "selected by you", side: { value: st.mods.has(key) ? "both" : "players" },
       warning: meta.bad || "",
       versions: setupVersions(key, meta.projectKey, key.startsWith("curseforge:") ? "curseforge" : "modrinth"),
       held: setupHeld(meta.projectKey), problems: problemsFor(st.fileCheck && st.fileCheck.result, meta.projectKey, "client"),
@@ -606,7 +607,7 @@ function setupConflict(key, m) {
   const own = c.chain.length === 1;
   const loaders = own && !st.modpack ? c.builds.filter((l) => LOADER_LABELS[l]) : [];
   const useLoader = async (l) => {
-    if (!(await ask(tf("Change the new server's type from {loader} to {l}?", { loader: c.loader, l: LOADER_LABELS[l] }) + "\n\n" + tf("Your mods are checked again for {l}.", { l: LOADER_LABELS[l] }), { ok: `Use ${LOADER_LABELS[l]}` }))) return;
+    if (!(await ask(tf("Change the new server's type from {loader} to {l}?", { loader: c.loader, l: LOADER_LABELS[l] }) + "\n\n" + tf("Your mods are checked again for {l}.", { l: LOADER_LABELS[l] }), { ok: tf("Use {loader}", { loader: LOADER_LABELS[l] }) }))) return;
     st.loader = l;
     setupRecheckMods(true);
     if (st.rerender) st.rerender();
@@ -615,16 +616,22 @@ function setupConflict(key, m) {
     m.datapack = true;
     await setupCheckMod(key, true);
     const unneeded = (m.neededBefore || []).filter((d) => !(m.needs || []).includes(d));  // (e.g. Lithostitched, on Fabric)
-    st.modChanges = [...(st.modChanges || []).filter((x) => !x.includes(`${m.name} has no build for`)),
-      `${m.name} uses its datapack build on ${c.loader}, in the world's datapacks folder` + (unneeded.length ? `: it doesn't need ${unneeded.join(" or ")}.` : ".")];
+    // (the note that it has no build here goes: found by its words around the server type, in any language)
+    const [before, after] = t("{name} has no build for {where}, so nothing needs it now").replaceAll("{name}", m.name).split("{where}");
+    st.modChanges = [...(st.modChanges || []).filter((x) => !(x.includes(before) && x.includes(after || before))),
+      unneeded.length ? tf("{name} uses its datapack build on {loader}, in the world's datapacks folder: it doesn't need {mods}.", { name: m.name, loader: c.loader, mods: listOr(unneeded) })
+        : tf("{name} uses its datapack build on {loader}, in the world's datapacks folder.", { name: m.name, loader: c.loader })];
     setupChanged();
   };
-  const exists = [loaders.length ? `It has ${loaders.map((l) => LOADER_LABELS[l]).join(" and ")} builds for Minecraft ${c.minecraft}` : "",
-    own && c.datapack ? `${loaders.length ? "and" : "It has"} a datapack build, which works on any server type and needs no other mods` : ""].filter(Boolean).join(" ");
+  const builds = { loaders: listNames(loaders.map((l) => LOADER_LABELS[l])), minecraft: c.minecraft };
+  const exists = own && c.datapack
+    ? loaders.length ? tf("It has {loaders} builds for Minecraft {minecraft} and a datapack build, which works on any server type and needs no other mods.", builds)
+      : t("It has a datapack build, which works on any server type and needs no other mods.")
+    : loaders.length ? tf("It has {loaders} builds for Minecraft {minecraft}.", builds) : "";
   return h("div", { class: "notice warn mt-s", role: "status" },
     h("strong", {}, !own ? "Dependency unavailable" : tf("No {loader} build for Minecraft {minecraft}", { loader: c.loader, minecraft: c.minecraft })),
     own ? null : h("div", { class: "small" }, m.bad),  // (the heading says it for the mod itself)
-    exists ? h("div", { class: "small" }, exists + ".") : null,
+    exists ? h("div", { class: "small" }, exists) : null,
     h("div", { class: "small" }, "Craft Conductor will not change your server type or Minecraft version automatically."),
     versions.length ? h("div", { class: "small" }, (own ? tf("On {loader}, it appears to work on Minecraft {versions}.", { loader: c.loader, versions: versions.join(", ") }) : tf("It appears to work on Minecraft {versions}.", { versions: versions.join(", ") }))) : null,
     h("div", { class: "row mt-s" },
@@ -698,15 +705,15 @@ function setupCheckFriendMods() {
 function setupServerAttention() {
   const st = setupState;
   const bad = [...st.mods.values()].filter((m) => m.bad).length, hand = setupHandMissing().length;
-  return [bad ? `${bad} mod(s) can't be used as they are` : "", hand ? `${hand} mod(s) must be downloaded from CurseForge` : "",
-    fileCheckBad(st.fileCheck, "server") ? "the server wouldn't start with these mods" : "",
+  return [bad ? tf("{n} mod(s) can't be used as they are", { n: bad }) : "", hand ? tf("{n} mod(s) must be downloaded from CurseForge", { n: hand }) : "",
+    fileCheckBad(st.fileCheck, "server") ? t("the server wouldn't start with these mods") : "",
     setupFriendsAttention()].filter(Boolean).join("; ");  // (one mod list: the players' mods are in it too)
 }
 function setupFriendsAttention() {
   const st = setupState;
   const bad = [...st.clientMods.keys()].filter((k) => (st.clientMeta.get(k) || {}).bad).length;
-  return [bad ? `${bad} of the players' mods can't be used as they are` : "",
-    fileCheckBad(st.fileCheck, "client") ? "players' Minecraft wouldn't start with these mods" : ""].filter(Boolean).join("; ");
+  return [bad ? tf("{n} of the players' mods can't be used as they are", { n: bad }) : "",
+    fileCheckBad(st.fileCheck, "client") ? t("players' Minecraft wouldn't start with these mods") : ""].filter(Boolean).join("; ");
 }
 // After a change of server type or version (`changed`), or when Manage Mods is closed: the page
 // scrolls to the mod manager that needs you, the server's first, then the players'.
@@ -811,7 +818,7 @@ async function setupFileCheck() {
   try {
     const result = await runFileCheck("setup", "/api/hub/mods/filecheck", body, (j) => {
       if (st.fileCheck && st.fileCheck.running) {
-        st.fileCheck.progress = j.total ? `${j.done} of ${j.total}` : "";
+        st.fileCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : "";
         refreshModManager("setup-server-mods"); refreshModManager("setup-friend-mods");
       }
     });

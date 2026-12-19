@@ -37,7 +37,7 @@ views.dashboard = () => {
     players.set(s.max_players ? 100 * s.players.length / s.max_players : 0, `${s.players.length} / ${s.max_players}`, "Connected players");
     disk.set(s.disk && s.disk.total_bytes ? 100 * s.disk.used_bytes / s.disk.total_bytes : null,
       s.disk ? `${gb(s.disk.used_bytes)} / ${gb(s.disk.total_bytes)}` : "—",
-      s.disk ? `used / total on this drive (${gb(s.disk.free_bytes)} free)` : "Disk usage unavailable");
+      s.disk ? tf("used / total on this drive ({free} free)", { free: gb(s.disk.free_bytes) }) : "Disk usage unavailable");
     const r = s.resources;
     if (!r) {
       const idle = s.state === "starting" ? "starting…" : "server stopped";
@@ -45,9 +45,9 @@ views.dashboard = () => {
       return;
     }
     cpu.set(r.cpu_percent, r.cpu_percent === null ? "…" : `${Math.round(r.cpu_percent)}%`,
-      `of ${r.cpus} CPU core${r.cpus === 1 ? "" : "s"}`);
+      tf(r.cpus === 1 ? "of {n} CPU core" : "of {n} CPU cores", { n: r.cpus }));
     mem.set(100 * r.memory_bytes / r.memory_max_bytes, `${gb(r.memory_bytes)} / ${gb(r.memory_max_bytes)}`,
-      "used / allowed" + (r.system_memory_bytes ? ` · this computer has ${gb(r.system_memory_bytes)}` : ""));
+      t("used / allowed") + (r.system_memory_bytes ? " · " + tf("this computer has {size}", { size: gb(r.system_memory_bytes) }) : ""));
   };
 
   // What went wrong (a crash or a failed start), in plain words with the fixes Craft Conductor can do.
@@ -87,7 +87,7 @@ views.dashboard = () => {
       kv("Uptime", s.uptime ? fmtDuration(s.uptime) : "—"),
       kv("Minecraft", s.minecraft || "not installed"),
       kv("Loader", `${s.loader} ${s.loader_version || ""}`),
-      kv("Java", s.java_major ? `Java ${s.java_major}${s.java_forced ? ` (forced ${s.java_forced})` : ""}` : "—"),
+      kv("Java", s.java_major ? `Java ${s.java_major}` + (s.java_forced ? " " + tf("(forced {version})", { version: s.java_forced }) : "") : "—"),
       kv("Mods", String(s.mods)),
       kv("Port", s.port),
     );
@@ -147,7 +147,7 @@ function laggingNotice(lag, installed, always = false) {
     h("strong", {}, lag.due ? tf(lag.mods.length === 1 ? "Minecraft {version} came out {days} days ago, and a mod hasn't caught up" : "Minecraft {version} came out {days} days ago, and {n} mods haven't caught up", { version: lag.version, days: lag.days, n: lag.mods.length })
       : tf(lag.mods.length === 1 ? "Minecraft {version} is out; waiting for a mod to support it" : "Minecraft {version} is out; waiting for {n} mods to support it", { version: lag.version, n: lag.mods.length })),
     h("p", { class: "small" }, tf("The server stays on Minecraft {installed} until every mod supports {version}, so nothing breaks. ", { installed, version: lag.version }) +
-      (lag.due ? "You can wait longer, or remove these mods and update now:" : `Craft Conductor reminds you ${lag.remind_days} days after the release if they still haven't. These are:`)),
+      (lag.due ? t("You can wait longer, or remove these mods and update now:") : tf("Craft Conductor reminds you {days} days after the release if they still haven't. These are:", { days: lag.remind_days }))),
     h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", {}, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
       h("span", { class: "muted" }, ` — ${m.reason}`)))),
     h("div", { class: "row" },
@@ -179,11 +179,12 @@ function openReadiness(versions, installed) {
     const row = (state, name, detail, extra) => h("li", { class: "ready-row " + state }, h("span", { class: "dotc " + state, title: state }),
       h("div", { class: "grow" }, h("strong", {}, name), extra || null, h("div", { class: "muted small" }, detail)));
     const n = r.counts;
-    const verdict = r.loader.state === "red" ? `${r.loader.name} doesn't support Minecraft ${r.minecraft} yet, so nothing can move until it does.`
-      : n.red ? `${n.red} mod${n.red === 1 ? " has" : "s have"} no build for Minecraft ${r.minecraft} yet.`
+    const verdict = r.loader.state === "red" ? tf("{loader} doesn't support Minecraft {minecraft} yet, so nothing can move until it does.", { loader: r.loader.name, minecraft: r.minecraft })
+      : n.red ? tf(n.red === 1 ? "{n} mod has no build for Minecraft {minecraft} yet." : "{n} mods have no build for Minecraft {minecraft} yet.", { n: n.red, minecraft: r.minecraft })
         : n.unknown || r.loader.state === "unknown" ? "Compatibility could not be confirmed for every file. Check local files on Mods and retry any failed lookups before upgrading."
-        : n.yellow ? `Every mod has a build, but ${n.yellow} only ${n.yellow === 1 ? "has" : "have"} alpha/beta builds. Craft Conductor waits for releases unless you allow early builds.`
-          : `Every installed mod has a release build for Minecraft ${r.minecraft}. Check this version to prepare an update and verify required dependencies.`;
+        : n.yellow ? tf(n.yellow === 1 ? "Every mod has a build, but {n} only has alpha/beta builds. Craft Conductor waits for releases unless you allow early builds."
+          : "Every mod has a build, but {n} only have alpha/beta builds. Craft Conductor waits for releases unless you allow early builds.", { n: n.yellow })
+          : tf("Every installed mod has a release build for Minecraft {minecraft}. Check this version to prepare an update and verify required dependencies.", { minecraft: r.minecraft });
     fill(body,
       h("div", { class: "notice " + (r.loader.state === "red" || n.red ? "bad" : n.yellow || n.unknown || r.loader.state === "unknown" ? "warn" : "ok") }, verdict),
       r.strategy === "mods-only" ? h("p", { class: "muted small" }, "This server is set to stay on its current Minecraft version. Check now only checks mod updates for that version. You can check this version explicitly below, or change Minecraft version in Settings.") : null,
@@ -192,11 +193,13 @@ function openReadiness(versions, installed) {
         if (result) closeBrowser();
       } }, tf("Check Minecraft {minecraft}", { minecraft: r.minecraft })),
       h("ul", { class: "list mt-s" },
-        row(r.loader.state, `${r.loader.name[0].toUpperCase()}${r.loader.name.slice(1)} (server type)`,
-          r.loader.state === "green" ? `ready (${r.loader.version})` : r.loader.state === "red" ? `no ${r.loader.name} build for Minecraft ${r.minecraft} yet` : "couldn't check it right now"),
+        row(r.loader.state, tf("{loader} (server type)", { loader: r.loader.name[0].toUpperCase() + r.loader.name.slice(1) }),
+          r.loader.state === "green" ? tf("ready ({version})", { version: r.loader.version }) : r.loader.state === "red"
+            ? tf("no {loader} build for Minecraft {minecraft} yet", { loader: r.loader.name, minecraft: r.minecraft }) : "couldn't check it right now"),
         r.mods.map((m) => row(m.state, m.name,
-          { green: "has a release build", yellow: `only ${m.channel} builds so far`, red: `no build for Minecraft ${r.minecraft} yet`, unknown: "can't tell (your own file, or the lookup failed)" }[m.state] +
-            (m.installed === false ? " · added, installed with the next update" : ` · installed ${m.version}`),
+          { green: t("has a release build"), yellow: tf("only {channel} builds so far", { channel: m.channel }), red: tf("no build for Minecraft {minecraft} yet", { minecraft: r.minecraft }),
+            unknown: t("can't tell (your own file, or the lookup failed)") }[m.state] +
+            " · " + (m.installed === false ? t("added, installed with the next update") : tf("installed {version}", { version: m.version })),
           [m.needed_by ? h("span", { class: "tag" }, tf("needed by {names}", { names: m.needed_by })) : null, m.required ? null : h("span", { class: "tag" }, "optional")]))),
       r.mods.length ? null : h("p", { class: "empty" }, "No mods installed."));
   };
@@ -221,17 +224,17 @@ function rehearsalCard(c, applyNow, applyBtn) {
     const cur = r.fingerprint === c.fingerprint;
     const cm = r.complaints || { mods: [], other: { warnings: 0, errors: 0, examples: [] }, lag: { count: 0, worst_ms: 0 } };
     const tps = r.tps_avg === null || r.tps_avg === undefined ? "not measured"
-      : `${r.tps_avg} TPS` + (r.tps_min !== null && r.tps_min < r.tps_avg ? ` (lowest ${r.tps_min})` : "");
+      : `${r.tps_avg} TPS` + (r.tps_min !== null && r.tps_min < r.tps_avg ? " " + tf("(lowest {tps})", { tps: r.tps_min }) : "");
     const cls = { good: "ok", warn: "warn", bad: "bad" }[r.verdict] || "bad";
     return h("div", {},
       h("div", { class: "notice " + cls }, h("strong", {}, { good: "✓ ", warn: "⚠ ", bad: "✗ " }[r.verdict] || ""), t(r.summary || r.error || "")),
       h("p", { class: "muted small" }, tf("Minecraft {from} → {to}, tried {when}", { from: r.from || "?", to: r.to || "?", when: ago(r.finished) }) +
-        (cur ? "." : ". That was for an earlier version of this update: test again to try this one.")),
+        (cur ? "." : ". " + t("That was for an earlier version of this update: test again to try this one."))),
       r.started ? h("div", { class: "rehearsal-stats" },
         stat("Started in", `${r.start_seconds} s`),
         stat("Kept up", tps, r.tps_avg !== null && r.tps_avg < 18 ? "bad-text" : ""),
-        stat("Fell behind", cm.lag.count ? `${cm.lag.count} time(s), worst ${Math.round(cm.lag.worst_ms / 50)} ticks` : "never", cm.lag.count >= 3 ? "bad-text" : ""),
-        stat("Ran for", `${r.minutes} min`)) : null,
+        stat("Fell behind", cm.lag.count ? tf("{n} time(s), worst {ticks} ticks", { n: cm.lag.count, ticks: Math.round(cm.lag.worst_ms / 50) }) : "never", cm.lag.count >= 3 ? "bad-text" : ""),
+        stat("Ran for", tf("{n} min", { n: r.minutes }))) : null,
       cm.mods.length ? h("div", { class: "mt-s" }, h("strong", {}, "Mods that complained in the log"),
         h("ul", { class: "list" }, cm.mods.map((m) => h("li", {}, h("details", { class: "grow" },
           h("summary", {}, h("strong", {}, m.name), " ",
@@ -295,20 +298,20 @@ function modpackCard() {
   api("/api/modpack").then((r) => {
     if (!r.pack) return;
     const out = h("div", { class: "mt-s", "aria-live": "polite" });
-    const names = (list) => list.length > 6 ? `${listNames(list.slice(0, 6))} and ${list.length - 6} more` : listNames(list);
+    const names = (list) => listNames(list.length > 6 ? [...list.slice(0, 6), tf("{n} more", { n: list.length - 6 })] : list);
     const changes = (v, x, where) => {
       const lines = [
-        x.minecraft ? `Minecraft moves to ${x.minecraft} (the world is upgraded; a backup is made first).` : null,
-        x.loader_version ? `${LOADER_LABELS[x.loader] || x.loader} moves to ${x.loader_version}, the pack's build.` : null,
-        x.added.length ? `Adds ${names(x.added)}.` : null,
-        x.removed.length ? `Takes off ${names(x.removed)}.` : null,
-        x.updated ? `${x.updated} mod(s) move to the pack's new files.` : null,
-        x.kept_removed.length ? `${names(x.kept_removed)} stay${x.kept_removed.length === 1 ? "s" : ""} left out, as you chose.` : null,
-        x.kept_held.length ? `${names(x.kept_held)} stay${x.kept_held.length === 1 ? "s" : ""} at the version you picked.` : null,
-        x.friends_added.length || x.friends_removed.length || x.friends_updated
-          ? `Friends' download: ${[x.friends_added.length ? `adds ${names(x.friends_added)}` : null, x.friends_removed.length ? `takes off ${names(x.friends_removed)}` : null,
-            x.friends_updated ? `${x.friends_updated} mod(s) move to the pack's new files` : null].filter(Boolean).join(", ")}.` : null,
-        "Its config files are updated too, except the ones you changed since (they're kept).",
+        x.minecraft ? tf("Minecraft moves to {version} (the world is upgraded; a backup is made first).", { version: x.minecraft }) : null,
+        x.loader_version ? tf("{loader} moves to {version}, the pack's build.", { loader: LOADER_LABELS[x.loader] || x.loader, version: x.loader_version }) : null,
+        x.added.length ? tf("Adds {names}.", { names: names(x.added) }) : null,
+        x.removed.length ? tf("Takes off {names}.", { names: names(x.removed) }) : null,
+        x.updated ? tf("{n} mod(s) move to the pack's new files.", { n: x.updated }) : null,
+        x.kept_removed.length ? tf(x.kept_removed.length === 1 ? "{names} stays left out, as you chose." : "{names} stay left out, as you chose.", { names: names(x.kept_removed) }) : null,
+        x.kept_held.length ? tf(x.kept_held.length === 1 ? "{names} stays at the version you picked." : "{names} stay at the version you picked.", { names: names(x.kept_held) }) : null,
+        x.friends_added.length ? tf("Friends' download: adds {names}.", { names: names(x.friends_added) }) : null,
+        x.friends_removed.length ? tf("Friends' download: takes off {names}.", { names: names(x.friends_removed) }) : null,
+        x.friends_updated ? tf("Friends' download: {n} mod(s) move to the pack's new files.", { n: x.friends_updated }) : null,
+        t("Its config files are updated too, except the ones you changed since (they're kept)."),
       ].filter(Boolean);
       fill(where, h("div", { class: "notice mt-s" }, h("strong", {}, tf("Updating to {name}:", { name: x.name })), h("ul", { class: "list small" }, lines.map((l) => h("li", {}, l)))),
         can("updates.apply") ? h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: async () => {

@@ -315,7 +315,7 @@ function openDiscord(links) {
     let guilds;
     try { guilds = (await api("/api/hub/discord/guilds")).guilds; }
     catch (e) { fill(body, h("div", { class: "notice bad" }, e.message), h("button", { class: "btn mt-s", onclick: () => askToken(info) }, "Use another bot token")); return; }
-    const addBot = h("p", { class: "small" }, ext(info.invite_url, `Add ${info.bot.name} to a Discord server ↗`),
+    const addBot = h("p", { class: "small" }, ext(info.invite_url, tf("Add {bot} to a Discord server ↗", { bot: info.bot.name })),
       " (you need “Manage Server” there), then ", h("button", { class: "link-btn", onclick: load }, "refresh the list"), ".");
     if (!guilds.length) {
       fill(body, h("div", { class: "notice" }, h("strong", {}, tf("{name} isn't in any Discord server yet. ", { name: info.bot.name })), "Add it to the one you want to post in:"), addBot);
@@ -339,7 +339,7 @@ function openDiscord(links) {
     const useInternet = h("input", { type: "checkbox", checked: !!links.internet, disabled: !links.internet });
     const useLocal = h("input", { type: "checkbox", checked: !links.internet && !!links.local, disabled: !links.local });
     const bedrockEnabled = "bedrock_local" in links;
-    if (bedrockEnabled) message.value = `${name} is up! Open the link for your Minecraft edition to join.`;
+    if (bedrockEnabled) message.value = tf("{name} is up! Open the link for your Minecraft edition to join.", { name });
     const useBedrockInternet = h("input", { type: "checkbox", disabled: !links.bedrock_internet });
     const useBedrockLocal = h("input", { type: "checkbox", disabled: !links.bedrock_local });
     const post = h("button", { class: "btn primary", onclick: async () => {
@@ -465,7 +465,7 @@ function openTester(opts) {
       log.scrollTop = log.scrollHeight;
       box.querySelector(".tester-time").textContent = clock(t.elapsed);
       const last = t.log.filter((x) => x.startsWith("Test ")).pop();
-      if (last) setStep(last + (bisect ? ` (${t.tests} test${t.tests === 1 ? "" : "s"} so far)` : ""));
+      if (last) setStep(last + (bisect ? " " + tf(t.tests === 1 ? "({n} test so far)" : "({n} tests so far)", { n: t.tests }) : ""));
       if (t.state === "running") return;
       clearInterval(poll);
       running = null;
@@ -473,17 +473,19 @@ function openTester(opts) {
       report(t, log.textContent);
       const res = t.result || {};
       finished(t.state === "cancelled" ? "The test was stopped." : res.ok ? "✓ The server started with these mods."
-        : res.bisected ? `${(res.outliers || []).length} mod(s) don't work.` : "✗ The server didn't start.");
+        : res.bisected ? tf("{n} mod(s) don't work.", { n: (res.outliers || []).length }) : "✗ The server didn't start.");
     }), 1500);
   };
 
-  const report = (t, logText) => {
-    const res = t.result || {};
+  const report = (trial, logText) => {  // (not t: that's the translator)
+    const res = trial.result || {};
     const details = h("details", { class: "mt-s" }, h("summary", {}, "What was tested"), h("pre", { class: "log" }, logText));
-    if (t.state === "cancelled") { fill(body, h("div", { class: "notice" }, "The test was stopped."), details); return; }
+    if (trial.state === "cancelled") { fill(body, h("div", { class: "notice" }, "The test was stopped."), details); return; }
     if (res.ok) {
       fill(body, h("div", { class: "notice ok" }, h("strong", {}, "✓ It works. "),
-        t(res.working.length ? "The server started with all these mods" : "The server started with these settings") + (res.minecraft ? ` on Minecraft ${res.minecraft}.` : ".")), details);
+        !res.minecraft ? t(res.working.length ? "The server started with all these mods." : "The server started with these settings.")
+          : res.working.length ? tf("The server started with all these mods on Minecraft {minecraft}.", { minecraft: res.minecraft })
+            : tf("The server started with these settings on Minecraft {minecraft}.", { minecraft: res.minecraft })), details);
       return;
     }
     const diag = res.diagnosis && res.diagnosis.summary;
@@ -523,7 +525,7 @@ function openTester(opts) {
       if (!$("#tester")) throw new Error("closed");
       const j = await api(`/api/hub/mods/check?id=${started.id}`);
       box.querySelector(".tester-time").textContent = clock(j.elapsed);
-      if (j.total) setStep(`Checked ${j.current} (${j.done} of ${j.total})`, j.done / j.total);
+      if (j.total) setStep(tf("Checked {name} ({done} of {total})", { name: j.current, done: j.done, total: j.total }), j.done / j.total);
       if (j.state === "done") return j.result;
       if (j.state === "failed") throw new Error(j.error || "the check failed");
     }
@@ -545,8 +547,8 @@ function openTester(opts) {
         h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => runTrial(false) }, "Start a test boot"))]
         : h("p", { class: "muted small mt" }, "These mods run on players' computers, and a game can't be started here to try them, so this checks versions and known conflicts. " +
           "The server's own mods can be test-booted on its Mods page."));
-    const summary = found.length ? `Found ${found.length} problem(s).` : "✓ No known problems.";
-    if (opts.trial) setStep(`${summary} Next: a test boot, which takes a few minutes.`, 1);  // the toast stays till you're done
+    const summary = found.length ? tf("Found {n} problem(s).", { n: found.length }) : t("✓ No known problems.");
+    if (opts.trial) setStep(summary + " " + t("Next: a test boot, which takes a few minutes."), 1);  // the toast stays till you're done
     else finished(summary);
   })();
 }
@@ -656,15 +658,15 @@ function openConfigEditor(title, files, first) {
   };
   const checkJson = () => {
     if (!current || !current.path.endsWith(".json")) return "";
-    try { JSON.parse(editor.value); return ""; } catch (e) { return `JSON problem: ${e.message}`; }
+    try { JSON.parse(editor.value); return ""; } catch (e) { return tf("JSON problem: {error}", { error: e.message }); }
   };
   const showPos = () => {
     if (!editor) return;
     const upto = editor.input.value.slice(0, editor.input.selectionStart).split("\n");
     const problem = checkJson();
     status.className = "small grow " + (problem ? "bad-text" : "muted");
-    status.textContent = problem || `Line ${upto.length}, column ${upto[upto.length - 1].length + 1} · ${current.format.toUpperCase()}` +
-      (dirty ? " · unsaved changes" : "");
+    status.textContent = problem || tf("Line {line}, column {column}", { line: upto.length, column: upto[upto.length - 1].length + 1 }) + ` · ${current.format.toUpperCase()}` +
+      (dirty ? " · " + t("unsaved changes") : "");
   };
   const renderList = () => fill(list, files.map((path) => h("li", {},
     h("button", { type: "button", class: current && current.path === path ? "active" : null, title: path, onclick: () => load(path) },

@@ -48,7 +48,7 @@ function offerSelfUpdate(u, manual = false) {
   if (updateWatch) return;
   if (!manual && (u.phase !== "available" || u.deferred)) return;
   const blurb = releaseBlurb(u);
-  if (!document.getElementById("self-update")) bellNote(`Craft Conductor ${u.version}${u.prerelease ? " (beta)" : ""} is available`, { sid: null, key: `self-update:${u.version}` });
+  if (!document.getElementById("self-update")) bellNote(tf(u.prerelease ? "Craft Conductor {version} (beta) is available" : "Craft Conductor {version} is available", { version: u.version }), { sid: null, key: `self-update:${u.version}` });
   stickyToast("self-update", [
     h("strong", {}, tf(u.prerelease ? "Craft Conductor {version} (beta) is available" : "Craft Conductor {version} is available", { version: u.version })),
     h("div", { class: "small muted" }, tf("You have {current}. ", { current: u.current }), u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null),
@@ -76,7 +76,7 @@ async function deferSelfUpdate(u) {
 // service restarts), and offer the new version when it's running (see noteServer).
 function updateElsewhere(u) {
   const label = (UPDATE_STAGES.find(([k]) => k === u.stage) || UPDATE_STAGES[0])[1];
-  const text = `Craft Conductor is being updated from another device (${label.toLowerCase()}…). This page offers the new version when it's ready.`;
+  const text = tf("Craft Conductor is being updated from another device ({stage}…). This page offers the new version when it's ready.", { stage: midSentence(t(label)) });
   const box = document.getElementById("update-elsewhere");
   if (box) { box.querySelector("span").textContent = t(text); return; }
   bellNote("Craft Conductor is being updated from another device.", { sid: null, key: `update-elsewhere:${u.version}` });
@@ -109,8 +109,8 @@ function osNotify(title, body, tag, key = tag) {  // (a notification from the br
   } catch (_) { /* not allowed */ }
 }
 function offerLaunch(version) {
-  osNotify("Craft Conductor has been updated", "Click to launch the new version.", "cc-updated", `cc-updated:${version}`);
-  bellNote(`Craft Conductor has been updated to ${version}`, { sid: null, key: `self-updated:${version}` });
+  osNotify(t("Craft Conductor has been updated"), t("Click to launch the new version."), "cc-updated", `cc-updated:${version}`);
+  bellNote(tf("Craft Conductor has been updated to {version}", { version }), { sid: null, key: `self-updated:${version}` });
   stickyToast("self-updated", [
     h("strong", {}, tf("Craft Conductor has been updated to {version}", { version })),
     h("p", { class: "small" }, "Launch the new version to keep using Craft Conductor. This page reloads, and you may need to sign in again."),
@@ -118,11 +118,12 @@ function offerLaunch(version) {
   ]);
 }
 function updateFailedText(last) {
-  return `The update to Craft Conductor ${last.to} didn't work` + (last.reverted ? `, so Craft Conductor ${last.from} is back.` : ".");
+  return last.reverted ? tf("The update to Craft Conductor {to} didn't work, so Craft Conductor {from} is back.", { to: last.to, from: last.from })
+    : tf("The update to Craft Conductor {to} didn't work.", { to: last.to });
 }
 function announceUpdateFailed(last) {
   toast(updateFailedText(last), true);
-  osNotify("The Craft Conductor update didn't work", updateFailedText(last), "cc-update-failed");
+  osNotify(t("The Craft Conductor update didn't work"), updateFailedText(last), "cc-update-failed");
 }
 async function versionWatch() {  // (also while signed out: this is public and small)
   if (updateWatch || uninstalling) return;
@@ -207,7 +208,7 @@ function updateFailed(w, message, log, restart = false, reverted = false) {
   if (w.closed) return;
   clearTimeout(w.timer);
   w.view = "failed";
-  stepNote(w, `Failed: ${message}`);
+  stepNote(w, tf("Failed: {message}", { message }));
   const lines = log && log.length ? log : w.steps.map((x) => `${x.at.toLocaleTimeString()} ${x.text}`);
   const how = h("div", { class: "hidden small", id: "update-manual" },
     h("p", {}, "Close any Craft Conductor window that's still open, then start Craft Conductor again the way you usually do (the shortcut or program you opened it with, or ",
@@ -287,7 +288,7 @@ async function updateTick(w) {
   } else if (w.down && last && last.ok === false && (last.at || 0) > w.resultBefore) {
     finishReverted(w, last);  // the new version didn't come up, and the old one was put back
   } else if (w.down) {  // it came back, but not as the new version
-    updateFailed(w, `Craft Conductor started again, but it's still version ${version}, not ${w.expected}.`, null, true);
+    updateFailed(w, tf("Craft Conductor started again, but it's still version {version}, not {expected}.", { version, expected: w.expected }), null, true);
   } else if (state) {   // answering, nothing under way, no failure: it ended without installing
     updateFailed(w, "The update stopped before it was installed.", null, false);
   } else {              // (signed out, or nothing to say yet: keep looking)

@@ -121,9 +121,9 @@ views.servers = () => {
           s.join_requests ? h("a", { href: `#s/${s.id}/players`, class: "row", "aria-label": tf("{name}: see who asks to be let in", { name: s.name }) }, joinDot(s.join_requests)) : null),
         s.problem && s.state !== "unavailable"  // (a mistake typed into its craft-conductor.toml: it still runs on its earlier settings, #283)
           ? h("div", { class: "notice warn small", role: "status" }, s.problem) : null,
-        h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · not installed yet`)),
+        h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · ${t("not installed yet")}`)),
         s.state === "unavailable" || s.setup_pending ? null
-          : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? ` · port ${s.port}` : ""), s.update ? " · update ready" : ""),
+          : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? " · " + tf("port {port}", { port: s.port }) : ""), s.update ? " · update ready" : ""),
         s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), `${s.job.name}…`) : null,
         s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
           ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
@@ -314,7 +314,7 @@ function openSpEditor(game, done) {
     refreshModManager("singleplayer-mods");
     try {
       const result = await runFileCheck("singleplayer", "/api/hub/singleplayer/filecheck", body, (j) => {
-        if (spCheck && spCheck.running) { spCheck.progress = j.total ? `${j.done} of ${j.total}` : ""; refreshModManager("singleplayer-mods"); }
+        if (spCheck && spCheck.running) { spCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : ""; refreshModManager("singleplayer-mods"); }
       });
       if (result === null) return;
       spCheck = { result: { problems: result.problems.map((p) => ({ ...p, side: "client" })) } };
@@ -492,12 +492,12 @@ async function notifyWatch() {
     for (const [id, s] of now) {
       const before = notifySeen.get(id);
       if (!before) continue;
-      if (prefs.crash && s.crashed_at && s.crashed_at !== before.crashed_at) say(`${s.name} stopped unexpectedly`, "Craft Conductor restarts it if it can. Open Craft Conductor to see why.", id);
-      if (prefs.update && s.update && !before.update) say(`Update ready for ${s.name}`, "Open Craft Conductor's Updates page to see it.", id);
-      if (prefs.join && s.players > before.players) say(`Someone joined ${s.name}`, `${s.players} online now.`, id);
-      if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(`A friend asks to join ${s.name}`, "Allow them on the Players page.", id);
+      if (prefs.crash && s.crashed_at && s.crashed_at !== before.crashed_at) say(tf("{name} stopped unexpectedly", { name: s.name }), t("Craft Conductor restarts it if it can. Open Craft Conductor to see why."), id);
+      if (prefs.update && s.update && !before.update) say(tf("Update ready for {name}", { name: s.name }), t("Open Craft Conductor's Updates page to see it."), id);
+      if (prefs.join && s.players > before.players) say(tf("Someone joined {name}", { name: s.name }), tf("{n} online now.", { n: s.players }), id);
+      if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(tf("A friend asks to join {name}", { name: s.name }), t("Allow them on the Players page."), id);
       const j = s.last_job, bj = before.last_job;
-      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(`${s.name}: ${j.name} failed`, j.message || "", id);
+      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: j.name }), j.message || "", id);
     }
   }
   notifySeen = now;
@@ -570,11 +570,10 @@ function routerBox() {
       h("label", { class: "row check-row" }, on, h("span", {}, "Automatic port forwarding (UPnP)")),
       busy ? h("p", { class: "small" }, busy) : null,
       !busy && opened ? h("div", { class: "notice warn", role: "status" }, h("strong", {}, "Your server is open to the internet. "), risk) : null,
-      !busy && st.enabled && !opened ? h("p", { class: "muted small", role: "status" }, "Nothing is open on your router now. If it works, " +
-        risk[0].toLowerCase() + risk.slice(1)) : null,
+      !busy && st.enabled && !opened ? h("p", { class: "muted small", role: "status" }, "Nothing is open on your router now. When it works: ", risk) : null,
       !busy && st.enabled && st.error ? h("div", { class: "notice warn" }, h("strong", {}, "It didn't work: "), st.error, ".") : null,
       !busy && st.enabled && !st.error && st.router ? h("p", { class: "small ok-text" },
-        `${st.router}${st.external_ip ? ` (internet address ${st.external_ip})` : ""}`) : null,
+        st.router + (st.external_ip ? " " + tf("(internet address {ip})", { ip: st.external_ip }) : "")) : null,
       !busy && st.warning ? h("div", { class: "notice warn" }, st.warning[0].toUpperCase() + st.warning.slice(1) + ".") : null,
       !busy && ports.length ? h("ul", { class: "list small" }, ports) : null,
       !busy && st.enabled ? h("button", { class: "btn small", onclick: async () => {

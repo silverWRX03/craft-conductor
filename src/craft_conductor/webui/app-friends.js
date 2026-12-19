@@ -53,7 +53,7 @@ function bedrockCard() {
 // How long friends' invite links work. They're shared (a Discord channel, a group chat), so they
 // can't be single-use: they stop by themselves instead, and can be stopped or replaced any time.
 function linkLifetime(d, done) {
-  const label = (n) => n === 1 ? "1 day" : n === 3 ? "3 days (a weekend)" : `${n} days`;
+  const label = (n) => n === 1 ? "1 day" : n === 3 ? "3 days (a weekend)" : tf("{n} days", { n });
   const sel = h("select", { "aria-label": "How long invite links work", onchange: async () => {
     const r = await act(() => api("/api/client", { method: "POST", body: { link_days: Number(sel.value) } }),
       tf("The links work for {a} from now", { a: label(Number(sel.value)) }));
@@ -94,7 +94,7 @@ views.friends = () => {
     playersCheck = { running: true };
     try {
       const result = await runFileCheck(`players:${server}`, "/api/mods/filecheck", {}, (j) => {
-        playersCheck.progress = j.total ? `${j.done} of ${j.total}` : "";
+        playersCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : "";
       });
       if (result === null) return;
       playersCheck = { result };
@@ -160,11 +160,11 @@ views.friends = () => {
           d.expires ? ` (${fmtTime(d.expires)}). ` : ". ",
           "Existing players can still connect; make new links for new installs or updates.") : [
           guideHint("invite", "Send to friends", "Copy a link and send it by Discord, text or email. It sets up their Minecraft with the right mods and adds your server."),
-          links.local ? linkRow("Local link", `Same Wi-Fi or local network (${s.lan_ip})`, links.local) : null,
-          links.internet ? linkRow("Internet link", `Outside your network (${s.address})`, links.internet)
+          links.local ? linkRow("Local link", tf("Same Wi-Fi or local network ({ip})", { ip: s.lan_ip }), links.local) : null,
+          links.internet ? linkRow("Internet link", tf("Outside your network ({address})", { address: s.address }), links.internet)
             : h("div", { class: "invite" }, h("strong", {}, "Internet link"),
               h("div", { class: "muted small" }, "Click Use my public IP below for friends outside your network.")),
-          h("p", { class: "small" }, d.expires ? ccLabel("🔒", "lock", `Expires ${fmtTime(d.expires)}`)
+          h("p", { class: "small" }, d.expires ? ccLabel("🔒", "lock", tf("Expires {time}", { time: fmtTime(d.expires) }))
             : "Active until replaced or stopped.")],
         linkLifetime(d, (r) => { data = r; render(); }),
         playersBlocked() ? null : h("div", { class: "row mt-s" }, d.expired ? null : findIp,
@@ -367,7 +367,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
     const rows = items.length ? items.map((m) => {
       const source = m.source ? m.source[0].toUpperCase() + m.source.slice(1) : "";
       const meta = [
-        m.version && !(m.versions && !m.removed) ? `Version ${m.version}` : null,  // (else its button says it)
+        m.version && !(m.versions && !m.removed) ? tf("Version {version}", { version: m.version }) : null,  // (else its button says it)
         source || null,
       ].filter(Boolean);
       const tags = [
@@ -430,7 +430,7 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
       filterRow,
       !showCounts ? null : h("div", { class: "mod-manager-counts muted small" },
         tf("{total} total · {dependencies} dependencies · {early} Beta/Alpha", { total: counts.total, dependencies: counts.dependencies, early: counts.early }) +
-        (counts.removed ? ` · ${counts.removed} manually removed` : "")),
+        (counts.removed ? " · " + tf("{n} manually removed", { n: counts.removed }) : "")),
       h("div", { class: "mod-manager-list" }, rows));
   };
   const close = () => closeModManager();
@@ -470,8 +470,8 @@ function versionPanel(m, close, applied) {
     const select = h("select", { "aria-label": tf("Version of {name}", { name: m.name }) },
       h("option", { value: "" }, t("Newest (updates by itself)")),
       builds.map((v) => h("option", { value: v.id },
-        `${v.number} · ${CHANNEL[v.channel] || v.channel} · ${day(v.date)}` +
-        (v.here ? "" : ` · ⚠ made for Minecraft ${v.minecraft.slice(-3).join(", ") || "?"}`) +
+        `${v.number} · ${t(CHANNEL[v.channel] || v.channel)} · ${day(v.date)}` +
+        (v.here ? "" : " · ⚠ " + tf("made for Minecraft {versions}", { versions: v.minecraft.slice(-3).join(", ") || "?" })) +
         (v.id === data.installed ? ` (${t("installed")})` : ""))));
     select.value = data.held && builds.some((v) => v.id === data.held) ? data.held : "";
     const note = h("div", { class: "small", role: "status" });
@@ -479,8 +479,9 @@ function versionPanel(m, close, applied) {
       const v = data.versions.find((x) => x.id === select.value);
       note.className = "small" + (v && !v.here ? " bad-text" : " muted");
       note.textContent = !v ? t("Follows the newest build for this Minecraft version, as updates come.")
-        : v.here ? `${m.name} ${v.number} is made for Minecraft ${data.minecraft}. Updates leave it at this version.`
-          : `${m.name} ${v.number} is made for Minecraft ${v.minecraft.join(", ")}, not ${data.minecraft}: it may not start. The check says so before anything is installed.`;
+        : v.here ? tf("{name} {version} is made for Minecraft {minecraft}. Updates leave it at this version.", { name: m.name, version: v.number, minecraft: data.minecraft })
+          : tf("{name} {version} is made for Minecraft {versions}, not {minecraft}: it may not start. The check says so before anything is installed.",
+            { name: m.name, version: v.number, versions: v.minecraft.join(", "), minecraft: data.minecraft });
     };
     select.addEventListener("change", explain);
     explain();

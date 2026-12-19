@@ -184,9 +184,10 @@ def test_text_on_the_pages_is_translated_or_listed():
     assert not sorted(known - missing), f"translated (or gone): take off i18n_untranslated.json: {sorted(known - missing)[:10]}"
 
 
-NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth")
+NAMES_ONLY = re.compile(r"Craft Conductor|Minecraft|Java|GB|https://|CurseForge|Modrinth|\b(?:TPS|ms|OP)\b")  # (and units)
 SHOWN_AS_CODE = {  # template text that's code to copy, not words to translate
     "minecraft://?addExternalServer=Server|<address>:{}",
+    "tell {} {}",  # (a Minecraft command)
 }
 
 
@@ -211,6 +212,84 @@ def test_text_built_with_values_in_h_is_translated():
             if (re.search(r"[A-Za-z]{2}", NAMES_ONLY.sub("", text)) and text not in SHOWN_AS_CODE) or english:
                 found.append(f"{name}:{line} ({where}) `{body[:80]}`")
     assert not found, f"{len(found)} built with values, not translated: " + "; ".join(found[:8])
+
+
+def _is_code(text: str, classes: set[str]) -> bool:
+    """Template text (each ${…} as X) that's code, not words: an id, key, path or selector (no spaces), a CSS value,
+    HTML tags, or a list of the stylesheets' classes ("btn small X")."""
+    if not re.search(r"\s", text.strip()) or re.search(r"</?[a-z]+>|\[data-|\b(?:hsl|rgb|url)\(|\dpx\b|Xpx\b|sans-serif", text):
+        return True
+    def a_class(tok: str) -> bool:  # ("side-X", "lvlX": a class name ending in a value, as side-left or lvl3)
+        if not tok.endswith("X"):
+            return tok in classes
+        stem = tok[:-1]
+        return any(c.startswith(stem) and (stem.endswith("-") or c[len(stem):].isdigit()) for c in classes)
+    return any(all(tok == "X" or re.fullmatch(r"[a-z][a-z0-9-]*X?", tok) and a_class(tok) for tok in x.split())
+               for x in (text, text.replace("X", " X")))  # ("btn smallX": a value " danger" added)
+
+
+def test_no_template_has_english_words():
+    """Text built with values reaches the page in many ways besides h() and the message boxes: kept in a variable or
+    a list first, returned, put in a notification… Wherever it goes, words in a template stay English (#504). Text
+    with values is tf("… {v} …", { v }), so a template has no words of its own: names and numbers only
+    (`${name} (Minecraft ${v})`), or code (classes, selectors, paths)."""
+    from js_templates import h_templates
+    classes = {c for f in WEBUI.glob("*.css") for c in re.findall(r"\.([a-z][a-z0-9_-]*)", f.read_text(encoding="utf-8"))}
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for line, body, where in h_templates(src, every=True):
+            text = re.sub(r"\$\{(?:[^{}]|\{[^{}]*\})*\}", "X", body)
+            if _is_code(text, classes) or text.replace("X", "{}") in SHOWN_AS_CODE:
+                continue
+            if re.search(r"[A-Za-z]{2,}", NAMES_ONLY.sub("", text.replace("X", " "))):
+                found.append(f"{name}:{line} `{body[:70]}`")
+    assert not found, f"{len(found)} templates with English words: " + "; ".join(found[:10])
+
+
+def _block_end(src: str, i: int) -> int:
+    """Where the function body starting at i ends: its { block, or an arrow's expression (to a , ; or closing
+    bracket at its own depth)."""
+    while i < len(src) and src[i].isspace():
+        i += 1
+    block, depth, quote = src[i:i + 1] == "{", 0, None
+    while i < len(src):
+        c = src[i]
+        if quote:
+            i += 2 if c == "\\" else 1
+            quote = None if c == quote else quote
+            continue
+        if c in "\"'`":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+            if depth <= 0 and (block or depth < 0):
+                return i
+        elif c in ",;" and depth == 0 and not block:
+            return i
+        i += 1
+    return i
+
+
+def test_t_is_the_translator_where_it_is_called():
+    """A function whose parameter is named t (a test run, a time) can't call t() inside: it calls its parameter, and
+    the page stops with "t is not a function". The tester's result did that once, while being translated (#504)."""
+    fn = re.compile(r"function\s*[\w$]*\s*\(([^()]*)\)\s*(?=\{)|\(([^()]*)\)\s*=>|(?<![\w$.])([\w$]+)\s*=>")
+    found = []
+    for name, src in webui_sources().items():
+        if not name.endswith(".js"):
+            continue
+        for m in fn.finditer(src):
+            params = next(g for g in m.groups() if g is not None)
+            if "t" not in {p.split("=")[0].strip().lstrip(".") for p in params.split(",")}:
+                continue
+            body = src[m.end():_block_end(src, m.end())]
+            for c in re.finditer(r"(?<![\w$.])t\(", body):
+                found.append(f"{name}:{src.count(chr(10), 0, m.end() + c.start()) + 1}")
+    assert not found, "t() called where t is a parameter: " + ", ".join(found)
 
 
 def _top_level_keys(obj: str) -> set[str] | None:

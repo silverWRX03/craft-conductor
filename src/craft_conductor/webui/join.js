@@ -52,6 +52,15 @@ let extras = { items: [], kinds: {} };
 // Shaders, resource packs and more mods on top of the server's own, picked from Modrinth in a
 // panel that slides in (like Craft Conductor's mod browser); mods bring what they need along.
 const KIND = { shader: ["Shaders", "✨", "shaders"], resourcepack: ["Resource packs", "🎨", "resource packs"], mod: ["More mods", "🧩", "mods"] };
+// What the game is: "This server runs Minecraft 1.21.1 with Fabric 0.16.5 and 12 mods you need too.", in whole sentences.
+function gameSentence(p) {
+  const v = { version: p.minecraft, loader: (LOADERS[p.loader] || p.loader) + (p.loader_version ? " " + p.loader_version : ""), n: p.mods.length };
+  if (p.loader === "vanilla") return tf(p.address ? "This server runs Minecraft {version} with no mod loader." : "This game is Minecraft {version} with no mod loader.", v);
+  if (!p.mods.length) return tf(p.address ? "This server runs Minecraft {version} with {loader}." : "This game is Minecraft {version} with {loader}.", v);
+  if (p.mods.length === 1) return tf(p.address ? "This server runs Minecraft {version} with {loader} and {n} mod you need too."
+    : "This game is Minecraft {version} with {loader} and {n} mod you need too.", v);
+  return tf(p.address ? "This server runs Minecraft {version} with {loader} and {n} mods you need too." : "This game is Minecraft {version} with {loader} and {n} mods you need too.", v);
+}
 function extrasCard() {
   const list = h("div", { id: "extras-list" });
   // What an extra brings along (Sodium for Iris, Iris for shaders…), listed under it.
@@ -66,7 +75,7 @@ function extrasCard() {
         i.enabled === false ? h("span", { class: "tag warn" }, "switched off") : null),
       i.kind !== "mod" ? h("label", { class: "row small", title: i.enabled === false ? "It may not work on this Minecraft version; switching it on may crash the game" : "" },
         h("input", { type: "checkbox", checked: i.enabled !== false, onchange: async (e) => {
-          if (e.target.checked && i.enabled === false && !confirm(`${i.name} may not work on Minecraft ${extras.minecraft}. Switching it back on may crash the game. Switch it on anyway?`)) { e.target.checked = false; return; }
+          if (e.target.checked && i.enabled === false && !confirm(tf("{name} may not work on Minecraft {minecraft}. Switching it back on may crash the game. Switch it on anyway?", { name: i.name, minecraft: extras.minecraft }))) { e.target.checked = false; return; }
           extras = await api("api/extras/enable", { id: i.id, enabled: e.target.checked }).catch((err) => { toast(err.message, true); return extras; });
           renderList();
         } }), "on") : null,
@@ -124,9 +133,9 @@ function openPicker(kind) {
     const n = st.selected.size;
     const extra = [...new Set([...st.selected.values()].flatMap((m) => m.deps || []))];
     const bad = [...st.selected.values()].filter((m) => m.bad);
-    count.textContent = n ? `${n} selected: ${[...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ")}${n > 3 ? "…" : ""}` +
-      (extra.length ? ` · also adds ${extra.join(", ")} (needed)` : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
-      : `Tick the ${noun} you want.`;
+    count.textContent = n ? tf("{n} selected: {names}", { n, names: [...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ") + (n > 3 ? "…" : "") }) +
+      (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
+      : { shader: t("Tick the shaders you want."), resourcepack: t("Tick the resource packs you want."), mod: t("Tick the mods you want.") }[kind];
     addBtn.disabled = n === 0;
   };
   const resultRow = (m) => {
@@ -314,7 +323,7 @@ async function checkRemembered() {
     const el = document.querySelector(`[data-code="${CSS.escape(s.code)}"]`);
     if (!el) continue;
     el.className = "tag " + (s.error ? "" : s.changed ? "warn" : "ok");
-    el.textContent = s.error ? "can't reach it right now" : s.changed ? `changed: update (Minecraft ${s.minecraft})` : "up to date";
+    el.textContent = s.error ? t("can't reach it right now") : s.changed ? tf("changed: update (Minecraft {minecraft})", { minecraft: s.minecraft }) : t("up to date");
     const btn = el.closest("li") && el.closest("li").querySelector("button");
     if (btn && s.changed) btn.classList.add("primary");
   }
@@ -329,7 +338,7 @@ function askToJoinCard() {
     btn.disabled = true;
     try {
       const r = await api("api/ask-to-join", { name: v });
-      toast({ asked: `Asked. When the owner allows ${v} in their Craft Conductor, you can join.`, "already allowed": `${v} is already allowed in.`,
+      toast({ asked: tf("Asked. When the owner allows {name} in their Craft Conductor, you can join.", { name: v }), "already allowed": tf("{name} is already allowed in.", { name: v }),
         "slow down": "Wait a few seconds and try again." }[r.result] || "Asked.", r.result === "slow down");
     } catch (e) { toast(e.message, true); }
     btn.disabled = false;
@@ -371,8 +380,8 @@ function render() {
   const memHint = h("span", { class: "small muted block" });
   const updateHint = () => {
     const g = Number(memory.value);
-    memHint.textContent = sys ? `This computer has ${sys} GB.` + (g > sys - 3 ? " Leave some for the rest of the computer, or Minecraft may crash." : "")
-      + (g < p.memory_gb ? " Less than suggested: big modpacks may run slowly or crash." : "") : "";
+    memHint.textContent = sys ? tf("This computer has {ram} GB.", { ram: sys }) + (g > sys - 3 ? " " + t("Leave some for the rest of the computer, or Minecraft may crash.") : "")
+      + (g < p.memory_gb ? " " + t("Less than suggested: big modpacks may run slowly or crash.") : "") : "";
   };
   memory.addEventListener("change", updateHint);
   updateHint();
@@ -386,10 +395,7 @@ function render() {
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
       h("div", {}, h("h1", {}, nameHere()), h("div", { class: "muted" }, p.address || t("Single-player game")))),
     h("div", { class: "card" },
-      h("p", {}, (p.loader === "vanilla" ? tf(p.address ? "This server runs Minecraft {version} with no mod loader" : "This game is Minecraft {version} with no mod loader", { version: p.minecraft })
-      : tf(p.address ? "This server runs Minecraft {version} with {loader}" : "This game is Minecraft {version} with {loader}", { version: p.minecraft, loader: LOADERS[p.loader] || p.loader })) +
-        (p.loader_version && p.loader !== "vanilla" ? ` ${p.loader_version}` : "") +
-        (p.mods.length ? ` and ${p.mods.length} mod${p.mods.length === 1 ? "" : "s"} you need too.` : ".")),
+      h("p", {}, gameSentence(p)),
       p.mods.length ? h("details", {}, h("summary", {}, "Show the mods"), h("ul", { class: "small" }, p.mods.map((m) => h("li", {}, m)))) : null,
       h("p", { class: "muted small" }, "Craft Conductor downloads Minecraft's mods straight from Modrinth and CurseForge, checks every file, " +
         "and keeps them in a folder of their own: your other worlds and installations aren't touched. It never asks for your " +

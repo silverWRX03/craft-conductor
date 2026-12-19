@@ -12,9 +12,9 @@ views.players = () => {
   let expanded = null;  // `${where}:${name.toLowerCase()}` of the open player row
 
   const CONFIRM = {
-    kick: (n) => `Kick ${n}?`, ban: (n) => `Ban ${n}? They won't be able to join until pardoned.`,
-    "ban-ip": (n) => `Ban the IP address of ${n}? Everyone on that connection will be blocked.`,
-    op: (n) => `Make ${n} an operator? Operators can run any command, including /stop and /op.`,
+    kick: (n) => tf("Kick {name}?", { name: n }), ban: (n) => tf("Ban {name}? They won't be able to join until pardoned.", { name: n }),
+    "ban-ip": (n) => tf("Ban the IP address of {name}? Everyone on that connection will be blocked.", { name: n }),
+    op: (n) => tf("Make {name} an operator? Operators can run any command, including /stop and /op.", { name: n }),
   };
   const run = async (action, target, why) => {
     if (CONFIRM[action] && !(await ask(CONFIRM[action](target), { id: action === "kick" ? "kick" : null, ok: action === "op" ? "Make operator" : action === "kick" ? "Kick" : "Ban", danger: action !== "op" }))) return;
@@ -87,14 +87,14 @@ views.players = () => {
       ...ipBanList.map((b) => (b.ip || "").toLowerCase()),
       ...known.map((n) => n.toLowerCase()),
     ]).size;
-    searchStatus.textContent = term ? `${totalMatches} matching` : "";
+    searchStatus.textContent = term ? tf("{n} matching", { n: totalMatches }) : "";
 
     refill(body, JSON.stringify([r, term, expanded]),   // (rebuilt when the lists, filter, or expanded row changed: see refill)
       r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
       !r.online_mode ? dismissible("offline-mode", h("div", { class: "notice warn" }, "online-mode is off: anyone can join with any name, so bans and the whitelist only match names, not accounts.")) : null,
       h("div", { class: "grid mt" },
-        card(`Online now (${countLabel(online.length, r.online.length)})`, playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
-        card(`Operators (${countLabel(opList.length, r.ops.length)})`, opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
+        card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
+        card(tf("Operators ({count})", { count: countLabel(opList.length, r.ops.length) }), opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
           h("div", { class: "grow" }, h("strong", {}, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },

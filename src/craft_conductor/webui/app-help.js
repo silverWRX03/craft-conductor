@@ -19,7 +19,7 @@ function routerHelp(opts = {}) {
     h("div", { class: "notice warn small" }, h("strong", {}, "Before you open a port: "), REACH_TEXT.router,
       " Can't, or would rather not? Choose playit.gg under Friends outside your home, on the server's Friends page."),
     h("p", { class: "small muted" }, "Choosing Open a port on my router there makes Craft Conductor pick the port (not 25565, which bots try first) and say which one to forward. Never forward the control panel's port."),
-    h("img", { class: "help-img", src: "/help-network.svg", alt: "A friend on the internet connects to your router, which forwards port " + mc + " to this computer." }),
+    h("img", { class: "help-img", src: "/help-network.svg", alt: tf("A friend on the internet connects to your router, which forwards port {port} to this computer.", { port: mc }) }),
     h("ol", { class: "steps" },
       h("li", {}, "Give this computer a fixed address on your network, so the rule keeps working: in the router's ", h("strong", {}, "LAN / DHCP"),
         " settings, look for ", h("em", {}, "address reservation"), " or ", h("em", {}, "static lease"), tf(" and reserve {ip} for it.", { ip })),
@@ -31,7 +31,7 @@ function routerHelp(opts = {}) {
       h("li", {}, "If friends download their setup from you over the internet, add a second rule for port ", h("strong", {}, String(share)),
         " the same way. Craft Conductor only answers on it while an invite link works (a week at most)."),
       h("li", {}, "Save, then test: ask a friend (or use your phone with Wi-Fi off) to connect.")),
-    h("img", { class: "help-img", src: "/help-router.svg", alt: "An example port forwarding rule: Minecraft, TCP, port " + mc + ", to this computer's address." }),
+    h("img", { class: "help-img", src: "/help-router.svg", alt: tf("An example port forwarding rule: Minecraft, TCP, port {port}, to this computer's address.", { port: mc }) }),
     h("div", { class: "notice warn" }, h("strong", {}, "Every router is different. "),
       "The menus and names above are typical, not exact. If you can't find the setting, check your router's manual or its maker's support site ",
       "(search for your router's model and “port forwarding”), or ask your internet provider. Some providers share one public address between ",
@@ -461,7 +461,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       if (!p) return;
       let left = p.expires_in;
       const clock = h("span", { class: "muted small" });
-      const tick = () => { left -= 1; clock.textContent = left > 0 ? `This code works once, for ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} more.` : "This code has expired; make a new one."; if (left <= 0) { clearInterval(timer); pairBox.querySelector("img").classList.add("expired"); } };
+      const tick = () => { left -= 1; clock.textContent = left > 0 ? tf("This code works once, for {time} more.", { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` }) : t("This code has expired; make a new one."); if (left <= 0) { clearInterval(timer); pairBox.querySelector("img").classList.add("expired"); } };
       clearInterval(timer);
       timer = setInterval(tick, 1000);
       tick();

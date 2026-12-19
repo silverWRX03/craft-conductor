@@ -120,12 +120,13 @@ const PLACES = [
   ["exports", "Exports", "Servers packed to move to another computer."],
 ];
 const placeName = (kind) => (PLACES.find((p) => p[0] === kind) || [kind, kind])[1];
+const placeWord = (kind) => midSentence(t(placeName(kind)));  // (in a sentence: "Where should Craft Conductor keep backups?")
 // Where a place is, shown in a row: `places` as GET /api/hub/locations says them.
 const placeText = (places, kind) => kind === "backups" && !places.backups ? t("In each server's own folder") : places[kind];
 // Change… for one place: the folder browser, where a new folder can be made too.
 function choosePlace(kind, places, pick) {
   const parent = (p) => p && p.replace(/[\\/][^\\/]+[\\/]?$/, "");
-  openFolderBrowser({ title: `Where should Craft Conductor keep ${t(placeName(kind)).toLowerCase()}?`, newFolder: true,
+  openFolderBrowser({ title: tf("Where should Craft Conductor keep {place}?", { place: placeWord(kind) }), newFolder: true,
     start: (kind === "backups" && !places.backups ? parent(places.servers) : places[kind]) || "",
     intro: "Open the folder, or make a new one with New folder…, then press Use this folder. It must be new or empty if there's something to move into it.",
     actions: [{ label: "Use this folder", primary: true, pick }] });
@@ -141,8 +142,8 @@ async function changePlaces(wanted, onMove) {
   if (plan.busy.length) { toast(tf("Stop these first: {x}. Then try again.", { x: plan.busy.join("; ") }), true, 12000); return null; }
   const moves = plan.changes.filter((x) => x.count);
   if (moves.length || plan.warnings.length) {
-    const lines = moves.map((x) => `${t(placeName(x.kind))}: ${x.count} ${x.count === 1 ? t("folder") : t("folders")} (${fmtBytes(x.size)}), ` +
-      `from ${x.from || t("each server's own folder")} to ${x.to || t("each server's own folder")}.`);
+    const lines = moves.map((x) => `${t(placeName(x.kind))}: ` + tf(x.count === 1 ? "{n} folder ({size}), from {from} to {to}." : "{n} folders ({size}), from {from} to {to}.",
+      { n: x.count, size: fmtBytes(x.size), from: x.from || t("each server's own folder"), to: x.to || t("each server's own folder") }));
     if (!(await ask([moves.length ? t("Move what's there now?") : t("Use this folder?"), ...lines, ...plan.warnings, ...plan.keeps,
       ...(moves.length ? [t("Each file is copied and checked before the old one is deleted. The servers concerned can't start until it's done.")] : [])].join("\n\n"),
       { ok: moves.length ? "Move" : "Use it anyway" }))) return null;
@@ -165,7 +166,7 @@ async function changePlaces(wanted, onMove) {
   return r.locations;
 }
 const moveLine = (move) => h("div", { class: "notice mt-s", role: "status" }, h("span", { class: "spinner" }), " ",
-  tf("Moving the {place}… {n}%", { place: t(placeName(move.kind)).toLowerCase(), n: Math.round((move.progress || 0) * 100) }));
+  tf("Moving the {place}… {n}%", { place: placeWord(move.kind), n: Math.round((move.progress || 0) * 100) }));
 // The three places, each with Change… (`onPick(kind, path)`), and for backups, back to each server's folder.
 function placeRows(places, onPick, { fixed = false } = {}) {
   return h("div", { class: "place-rows" }, PLACES.map(([kind, label, what]) => h("div", { class: "place-row" },
@@ -258,7 +259,7 @@ function cloudCard() {
   const busy = () => info && ((info.download && info.download.state === "downloading") || (info.signin && info.signin.state === "waiting"));
   const show = (r) => {
     info = r;
-    if (info.download && info.download.state === "error") { error = `rclone wasn't downloaded: ${info.download.error}`; then = null; }
+    if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: info.download.error }); then = null; }
     if (then && info.installed) { const next = then; then = null; next(); }
     if (info.signin && info.signin.state === "failed" && !info.connected) error = info.signin.error || "The sign-in didn't work.";
     if (info.connected) s3Form = false;
@@ -541,7 +542,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
         if (onArrived) onArrived(r);
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
     }
-    note.textContent = left() ? `${left()} still to go.` : "All the mods are in.";
+    note.textContent = left() ? tf("{n} still to go.", { n: left() }) : t("All the mods are in.");
     refreshModManager("manual-downloads");
     renderLook();
   };
@@ -585,7 +586,7 @@ function openManualDownloads({ items, intro, onArrived = null, onStop = null }) 
       look.places = { downloads: r.downloads, folders: r.folders };
       look.ask = items.some((m) => !got.has(m.filename) && look.clicked.has(m.filename));
       if (r.found.length) {
-        note.textContent = left() ? `${left()} still to go.` : "All the mods are in.";
+        note.textContent = left() ? tf("{n} still to go.", { n: left() }) : t("All the mods are in.");
         if (onArrived) onArrived({ ...r.found[r.found.length - 1], left: r.left });
       }
       renderLook();

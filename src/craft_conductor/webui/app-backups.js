@@ -69,9 +69,10 @@ views.backups = () => {
       const c = await api(`/api/backups/changes?name=${encodeURIComponent(b.name)}`).catch(() => null);
       const undo = c && c.undo;
       const msg = !c || !c.snapshot
-        ? `Replace the server's files with ${b.name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)`
-        : undo.length ? `Roll the whole server back to ${fmtTime(b.time)}? This undoes:\n\n${undo.slice(0, 12).map((x) => "• " + x).join("\n")}${undo.length > 12 ? `\n• …and ${undo.length - 12} more` : ""}\n\nWorld changes since then are lost too.`
-          : `Roll the whole server back to ${fmtTime(b.time)}? Nothing but the world has changed since then; world changes since then are lost.`;
+        ? tf("Replace the server's files with {name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)", { name: b.name })
+        : undo.length ? tf("Roll the whole server back to {time}? This undoes:", { time: fmtTime(b.time) }) + "\n\n" + undo.slice(0, 12).map((x) => "• " + x).join("\n")
+          + (undo.length > 12 ? "\n• " + tf("…and {n} more", { n: undo.length - 12 }) : "") + "\n\n" + t("World changes since then are lost too.")
+          : tf("Roll the whole server back to {time}? Nothing but the world has changed since then; world changes since then are lost.", { time: fmtTime(b.time) });
       if (!can("backups.restore")) { toast("Restoring backups is the owner's (or someone they gave it to).", true); return; }
       if (await ask(msg, { ok: c && c.snapshot ? "Roll back" : "Restore", danger: true }))
         act(() => api("/api/backups/restore", { method: "POST", body: { name: b.name } }), "Rolling back…");
@@ -137,8 +138,8 @@ views.backups = () => {
     };
     const rowMeta = (b) => {
       const parts = [];
-      if (b.snapshot) parts.push(`Minecraft ${b.minecraft || "—"} · ${b.mods} mod(s)`);
-      if (b.changes && b.changes.length) parts.push(`${b.changes.length} change${b.changes.length === 1 ? "" : "s"}`);
+      if (b.snapshot) parts.push(`Minecraft ${b.minecraft || "—"} · ${tf("{n} mod(s)", { n: b.mods })}`);
+      if (b.changes && b.changes.length) parts.push(tf(b.changes.length === 1 ? "{n} change" : "{n} changes", { n: b.changes.length }));
       return h("div", { class: "small muted" },
         parts.length ? parts.join(" · ") + " · " : "",
         h("button", { type: "button", class: "link-btn small", "data-fkey": "details:" + b.name, onclick: () => openBackupDetails(b) }, "What was backed up?"));
@@ -249,11 +250,11 @@ views.backups = () => {
 
 views.java = () => {
   const body = h("div");
-  const names = (list) => list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}` : list.join("");
+  const names = (list) => listNames(list);
   const use = (b, okMessage = "Saved. Applies at the next start.") => act(() => api("/api/java/use", { method: "POST", body: b }), okMessage).then(load);
   // A newer Java than Minecraft asks for: used only when you say so (some loaders and older mods break on one).
   const useNewer = async (major, path) => {
-    if (await ask(tf("Use Java {major} for this server?", { major }) + "\n\n" + t("Minecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose \"auto\" again."), { ok: `Use Java ${major}` }))
+    if (await ask(tf("Use Java {major} for this server?", { major }) + "\n\n" + t("Minecraft asks for an older Java. A newer one works for most servers, but some server types and older mods break on one: if the server doesn't start, choose \"auto\" again."), { ok: tf("Use Java {major}", { major }) }))
       use(path ? { version: String(major), path } : { version: String(major) });
   };
   async function load() {

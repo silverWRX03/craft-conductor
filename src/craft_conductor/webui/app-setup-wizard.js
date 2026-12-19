@@ -229,7 +229,7 @@ views.setup = () => {
       openModManager({
         title: runsPlugins(st.loader) ? "Manage Plugins" : "Manage Mods",
         description: st.modpack
-          ? `Everything this setup will add, including ${st.modpack.name}. Dependencies are marked separately.`
+          ? tf("Everything this setup will add, including {name}. Dependencies are marked separately.", { name: st.modpack.name })
           : "Everything this setup will add. Dependencies are marked separately.",
         owner: "setup-server-mods",
         getItems: setupAllModItems,
@@ -553,7 +553,7 @@ views.setup = () => {
       createBox));
 
     const versionCard = card(["2. Minecraft version", infoTip("\"Newest release\" moves up once every mod supports the next version. A version you pick stays (mods still update). Mods never change it.")], field("Version", version,
-          st.minecraft === "latest" && st.newest ? `Newest release: Minecraft ${st.newest}. Upgrades when all mods support the next version.`
+          st.minecraft === "latest" && st.newest ? tf("Newest release: Minecraft {version}. Upgrades when all mods support the next version.", { version: st.newest })
             : st.followNewest && st.followNewest === st.minecraft ? t("The newest Minecraft all of these mods support. It moves up once they support the next version.") : null),
           betaToggle, betaNote);
     const settingsCard = card(modsCard ? "5. Settings" : "4. Settings",
@@ -562,8 +562,9 @@ views.setup = () => {
             field("Max players", inp("max_players", { type: "number", min: 1, max: 1000 })),
             field("Difficulty", sel("difficulty", opts.difficulties)),
             field("Game mode", sel("gamemode", opts.gamemodes)),
-            field("Memory", mem, [ram ? (st.memory_gb > ram - 2 ? `This computer has ${ram} GB. Leave some for Windows and other programs, or the server may crash.` : `This computer has ${ram} GB.`) : "",
-              st.aikar && st.memory_gb > AIKAR_ABOVE_GB ? " Aikar's flags: on (smoother garbage collection)." : ""].join("") || null),
+            field("Memory", mem, [ram ? (st.memory_gb > ram - 2 ? tf("This computer has {ram} GB. Leave some for Windows and other programs, or the server may crash.", { ram })
+              : tf("This computer has {ram} GB.", { ram })) : "",
+              st.aikar && st.memory_gb > AIKAR_ABOVE_GB ? " " + t("Aikar's flags: on (smoother garbage collection).") : ""].join("") || null),
             portField()),
           opts.network_option ? h("label", { class: "row mt" }, lan, h("span", {}, "Let other devices on my network (like my phone) open this control panel")) : null,
           opts.network_option ? null : h("div", { class: "row mt" },

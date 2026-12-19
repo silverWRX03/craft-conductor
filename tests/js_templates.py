@@ -48,9 +48,9 @@ def _skip_regex(src: str, i: int) -> int:
     return j
 
 
-def h_templates(src: str, spans: bool = False) -> list[tuple]:
+def h_templates(src: str, spans: bool = False, every: bool = False) -> list[tuple]:
     """[(line, the template's text, where)] for each template literal with a ${…} given straight to h() or a message
-    box (with spans: and where it starts and ends in src)."""
+    box (with spans: and where it starts and ends in src; with every: the others too, where = "")."""
     out: list[tuple[int, str, str]] = []
     stack: list[list] = []  # [kind ( [ { ${ `, the called name before a "(", commas so far, start]
     last, word = "", ""  # (the last thing in the code: a regex can follow an operator, not a value)
@@ -63,8 +63,8 @@ def h_templates(src: str, spans: bool = False) -> list[tuple]:
             elif c == "`":
                 start = stack.pop()[3]
                 body = src[start + 1:i]
-                where = _where(src, stack, start)
-                if where and "${" in body:
+                where = _where(src, stack, start) or ("" if every else None)
+                if where is not None and "${" in body:
                     out.append((src.count("\n", 0, start) + 1, body, where) + ((start, i + 1) if spans else ()))
                 in_template = bool(stack) and stack[-1][0] == "`"
                 last, word, i = "x", "", i + 1

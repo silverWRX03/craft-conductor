@@ -198,7 +198,7 @@ function timeDrums(slot, end, onPick, label) {
   const set24 = () => { hr = (h12 % 12) + (pm ? 12 : 0); tell(); };
   return h("div", { class: "drums" },
     drum(hours, h12 - 1, (i) => { h12 = i + 1; set24(); }, `${label}: ${t("hour")}`), h("span", { class: "drum-colon" }, ":"), minutes,
-    drum(["AM", "PM"], pm ? 1 : 0, (i) => { pm = i === 1; set24(); }, `${label}: AM/PM`));
+    drum(["AM", "PM"], pm ? 1 : 0, (i) => { pm = i === 1; set24(); }, tf("{label}: AM/PM", { label })));
 }
 // A day's sheet: its windows, each from and to a time, + Add hours, and Copy to other days.
 function openDaySheet(d, week, onDone) {
@@ -571,7 +571,7 @@ function webMapCard() {
           h("a", { class: "btn small primary", href: hubInfo && hubInfo.local ? r.local_url : r.lan_url || r.local_url, target: "_blank", rel: "noopener noreferrer" }, "Open the map ↗"))
           : h("p", { class: "muted small" }, r.running ? tf("{name} isn't answering on port {port} yet (it can take a minute after the server starts).", { name: r.name, port: r.port }) : "Start the server to see the map."),
       r.lan_url ? h("p", { class: "small" }, "On your network: ", h("code", {}, r.lan_url)) : null,
-      h("p", { class: "muted small" }, "Anyone with the address can see the map.", infoTip(`Friends outside your home need the map's port forwarded on the router, like the game's. Remove ${r.name} on the Mods page to stop it.`)),
+      h("p", { class: "muted small" }, "Anyone with the address can see the map.", infoTip(tf("Friends outside your home need the map's port forwarded on the router, like the game's. Remove {name} on the Mods page to stop it.", { name: r.name }))),
       r.configured ? h("div", { class: "row" }, h("label", {}, "Port", portIn),
         h("button", { class: "btn small", onclick: () => act(() => api("/api/webmap/port", { method: "POST", body: { port: Number(portIn.value) } })).then((x) => { if (x) toast(x.message); load(); }) }, "Change port")) : null);
   };

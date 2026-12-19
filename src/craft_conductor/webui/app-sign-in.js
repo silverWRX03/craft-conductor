@@ -288,7 +288,7 @@ $("#quit").addEventListener("click", async () => {
   clearTimers();
   document.body.replaceChildren(h("div", { class: "login" }, h("div", { class: "login-card" },
     h("div", { class: "brand big" }, h("span", { class: "logo" }), "craft-conductor"),
-    h("p", {}, "Craft Conductor is shutting down" + (running.length ? " and stopping your servers" : "") + "."),
+    h("p", {}, t(running.length ? "Craft Conductor is shutting down and stopping your servers." : "Craft Conductor is shutting down.")),
     h("p", { class: "muted small" }, "You can close this tab. To use Craft Conductor again, open it from its icon."))));
 });
 

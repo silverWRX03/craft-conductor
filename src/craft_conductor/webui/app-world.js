@@ -219,7 +219,7 @@ function mapExplorer(m, info, readout, poi) {
   const chunksFor = (r) => (2 * r / 16 + 1) ** 2;
   const estimate = (r) => {
     const s = Math.round(chunksFor(r) / (state.rate || 60));
-    return s < 90 ? `${Math.max(5, s)} seconds` : `${Math.round(s / 60)} minutes`;
+    return s < 90 ? tf("{n} seconds", { n: Math.max(5, s) }) : tf("{n} minutes", { n: Math.round(s / 60) });
   };
   // Whether the land in view has all been made (the squares made so far cover it).
   const covered = () => {
@@ -379,9 +379,10 @@ function worldPanel(host) {
   const countMods = () => {
     const all = [...st.mods.values()];
     const n = all.filter((m) => m.explicit).length, needed = all.length - n;
-    inServer.textContent = !n ? "No mods yet: the map shows plain Minecraft."
-      : needed ? `The map is made with all ${n} of the server's ${plugins ? "plugins" : "mods"} and the ${needed} they need.`
-        : `The map is made with all ${n} of the server's ${plugins ? "plugins" : "mods"}.`;
+    inServer.textContent = !n ? t("No mods yet: the map shows plain Minecraft.")
+      : needed ? (plugins ? tf("The map is made with all {n} of the server's plugins and the {needed} they need.", { n, needed })
+        : tf("The map is made with all {n} of the server's mods and the {needed} they need.", { n, needed }))
+        : plugins ? tf("The map is made with all {n} of the server's plugins.", { n }) : tf("The map is made with all {n} of the server's mods.", { n });
   };
   // A tick changed the server's mods (and perhaps the ones they need): the rows' ticks follow, in place.
   const syncTicks = () => list.querySelectorAll("input[data-mod]").forEach((b) => { b.checked = st.mods.has(b.dataset.mod); });
@@ -437,7 +438,7 @@ function worldPanel(host) {
     shown = m.id;
     const meta = m.map;
     const readout = h("div", { class: "map-readout small" }, "Point at the map to see where it is.");
-    const img = h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: `Map of seed ${m.seed}`, class: "world-map" });
+    const img = h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: tf("Map of seed {seed}", { seed: m.seed }), class: "world-map" });
     const pct = (v) => `${Math.max(0, Math.min(100, v * 100))}%`;
     const spawn = h("span", { class: "map-spawn", title: "Spawn" });
     const inside = (v, o) => v >= o && v < o + meta.size;
@@ -496,7 +497,7 @@ function worldPanel(host) {
     const cur = g.current;
     const tiles = g.maps.map((m) => h("button", { type: "button", class: "map-thumb gallery-thumb", title: tf("Seed {seed}", { seed: m.seed }), onclick: () => {
       st.previews = [m, ...st.previews.filter((x) => x.id !== m.id)].slice(0, 14); showMap(m); } },
-      h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: `Map of seed ${m.seed}` }),
+      h("img", { src: `/api/hub/preview/map?id=${m.id}`, alt: tf("Map of seed {seed}", { seed: m.seed }) }),
       h("span", { class: "small" }, m.seed), h("span", { class: "muted small" }, tf("{n} biome(s)", { n: m.map.biomes.names.length }))));
     for (let i = g.maps.length + (cur ? 1 : 0); i < (g.state === "running" ? g.count : 0); i++) tiles.push(h("div", { class: "gallery-wait" }, "…"));
     if (cur) tiles.splice(g.maps.length, 0, h("div", { class: "gallery-wait" }, h("span", { class: "spinner" }),
@@ -680,10 +681,10 @@ function browserPanel(params, host) {
     const n = st.selected.size;
     const extra = [...new Set([...st.selected.values()].flatMap((m) => m.deps || []))];
     const bad = [...st.selected.values()].filter((m) => m.bad);
-    count.textContent = kind === "modpack" ? (st.active ? "" : "Pick a modpack to see its versions.")
-      : n ? `${n} selected: ${[...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ")}${n > 3 ? "…" : ""}` +
-        (extra.length ? ` · also adds ${extra.join(", ")} (needed)` : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
-        : `Tick the ${noun}s you want.`;
+    count.textContent = kind === "modpack" ? (st.active ? "" : t("Pick a modpack to see its versions."))
+      : n ? tf("{n} selected: {names}", { n, names: [...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ") + (n > 3 ? "…" : "") }) +
+        (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
+        : byNoun(t("Tick the mods you want."), t("Tick the modpacks you want."), t("Tick the plugins you want."));
     addBtn.disabled = kind === "modpack" ? true : n === 0;
   };
   // CurseForge only answers apps with an API key (free); explain and take one here.
@@ -830,8 +831,8 @@ function browserPanel(params, host) {
         h("div", { class: "row" }, pick,
           h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, tf("Open on {site} ↗", { site: p.source === "curseforge" ? "CurseForge" : "Modrinth" })))),
       kind === "modpack" ? h("div", { class: "card mt-s" }, h("label", {}, "Version", versionSel || h("p", { class: "empty" }, "No versions.")),
-        h("p", { class: "muted small" }, "The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version." +
-          (p.source === "curseforge" ? " CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead." : "")),
+        h("p", { class: "muted small" }, t("The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version.") +
+          (p.source === "curseforge" ? " " + t("CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead.") : "")),
         h("div", { class: "row mt-s" }, usePack)) : null,
       p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag" }, c))) : null,
       p.gallery.length ? h("div", { class: "gallery mt" }, p.gallery.map((g) => h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" },
@@ -883,7 +884,7 @@ function browserPanel(params, host) {
     let r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods } }));
     if (!r) return;
     r = await addManyEarly(target, mods, r);
-    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? `; skipped ${r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ")}` : ""), r.skipped.length > 0);
+    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", { mods: r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ") }) : ""), r.skipped.length > 0);
     if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
     const ticked = [...st.selected.entries()];

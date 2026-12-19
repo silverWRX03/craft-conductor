@@ -18,7 +18,7 @@ views.mods = () => {
     const installed = (info.installed || []).find((m) => m.key === key);
     const group = installed && cfgInfo ? (cfgInfo.mods || []).find((g) => g.jar === installed.filename) : null;
     return group ? h("button", { class: "btn small", title: group.files.join("\n"),
-      onclick: () => openConfigEditor(`${group.name} config`, group.files) },
+      onclick: () => openConfigEditor(tf("{name} config", { name: group.name }), group.files) },
       (group.files.length > 1 ? tf("⚙ Config ({n})", { n: group.files.length }) : t("⚙ Config"))) : null;
   };
   // Will what the next update installs start, here and on players' computers (filecheck.py): after
@@ -33,7 +33,7 @@ views.mods = () => {
     renderServerOverview(); refreshModManager("server-mods");
     try {
       const result = await runFileCheck(`mods:${server}`, "/api/mods/filecheck", {}, (j) => {
-        modCheck.progress = j.total ? `${j.done} of ${j.total}` : ""; refreshModManager("server-mods");
+        modCheck.progress = j.total ? tf("{done} of {total}", { done: j.done, total: j.total }) : ""; refreshModManager("server-mods");
       });
       if (result === null) return;  // (a newer check took over)
       modCheck = { result };
@@ -139,8 +139,8 @@ views.mods = () => {
         origin: "selected by you",
         side: inst && inst.datapack ? null : sideFor(spec.key), moved: movedNote(spec.key),
         tags: [spec.required ? null : "optional", inst && inst.datapack ? "datapack" : null,
-          others.length ? `also needed by ${others.map((c) => c.name).join(", ")}` : null,
-          inst && spec.source && inst.source !== spec.source ? `from ${inst.source === "curseforge" ? "CurseForge" : "Modrinth"}` : null].filter(Boolean),
+          others.length ? tf("also needed by {names}", { names: listNames(others.map((c) => c.name)) }) : null,
+          inst && spec.source && inst.source !== spec.source ? tf("from {site}", { site: inst.source === "curseforge" ? "CurseForge" : "Modrinth" }) : null].filter(Boolean),
         warning: skipped.get(spec.key) || "",
         versions: inst && inst.datapack ? null : versionsFor(spec.key, (inst || spec).source), held: heldLabel(spec.key),
         problems: problemsFor(modCheck && modCheck.result, spec.key),
@@ -312,8 +312,8 @@ views.mods = () => {
       (info.known_conflicts || []).length ? h("div", { class: "notice warn mb" },
       h("strong", {}, "Known compatibility reports"),
       (info.known_conflicts || []).map((x) => h("div", { class: "small" },
-        (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`) +
-        " · " + t("reported by {n} people").replace("{n}", x.reports))),
+        (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : tf("{mod} (on its own)", { mod: x.mod })) +
+        " · " + tf("reported by {n} people", { n: x.reports }))),
       h("div", { class: "small muted" }, "From Craft Conductor's shared list of mod conflicts. If the server starts fine, you can ignore this.")) : null],
     onChange: () => renderServerOverview(),
   });
@@ -348,7 +348,7 @@ views.mods = () => {
     // Config files, matched to mods by the ids inside their jars.
     const groupByJar = new Map(((cfg && cfg.mods) || []).map((g) => [g.jar, g]));
     const groupFor = (key) => { const x = r.installed.find((m) => m.key === key); return x ? groupByJar.get(x.filename) : null; };
-    const cfgBtn = (g) => g ? h("button", { class: "btn small", title: g.files.join("\n"), onclick: () => openConfigEditor(`${g.name} config`, g.files) },
+    const cfgBtn = (g) => g ? h("button", { class: "btn small", title: g.files.join("\n"), onclick: () => openConfigEditor(tf("{name} config", { name: g.name }), g.files) },
       (g.files.length > 1 ? tf("⚙ Config ({n})", { n: g.files.length }) : t("⚙ Config"))) : null;
     fill(configsCard, cfg && (cfg.mods.length || cfg.other.length) ? card(["Mod config files",
       infoTip("Change how mods behave. Most changes apply when the server restarts; the previous version of a file is kept each time you save.")],
@@ -405,8 +405,8 @@ views.mods = () => {
           h("td", {}, m.name, m.dependency_of ? h("span", { class: "tag" }, neededBy(m.dependency_of)) : null, m.manual ? h("span", { class: "tag warn" }, "manual") : null),
           h("td", {}, m.version), h("td", {}, h("code", {}, m.filename)))))) : h("p", { class: "empty" }, "Nothing installed yet."),
       (r.known_conflicts || []).length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Other people found these don't work together: "),
-        r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : `${x.mod} (on its own)`)
-          + " · " + t("reported by {n} people").replace("{n}", x.reports))),
+        r.known_conflicts.map((x) => h("div", { class: "small" }, (x.with.length ? `${x.mod} + ${x.with.join(" + ")}` : tf("{mod} (on its own)", { mod: x.mod }))
+          + " · " + tf("reported by {n} people", { n: x.reports }))),
         h("div", { class: "small muted" }, "From Craft Conductor's shared list of mod conflicts. If the server starts fine, you can ignore this.")) : null,
       r.skipped.length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Not installed: "),
         r.skipped.map((x) => h("div", { class: "small" }, `${x.key}: ${x.reason}`))) : null,
@@ -469,7 +469,7 @@ function modSetsCard(after) {
     fill(list, r.sets.length ? h("ul", { class: "list" }, r.sets.map((x) => h("li", {},
       h("div", { class: "grow" }, h("strong", {}, x.name),
         h("div", { class: "muted small" }, tf(x.mods.length === 1 ? "{n} mod" : "{n} mods", { n: x.mods.length }) + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
-          (x.saved ? ` · saved ${ago(x.saved)}` : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
+          (x.saved ? " · " + tf("saved {when}", { when: ago(x.saved) }) : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
       h("button", { class: "btn small", onclick: async () => {
         if (!(await ask(tf("Switch to \"{name}\"?", { name: x.name }) + "\n\n" + tf("The mods you have now are saved first as \"Before {name}\", so you can switch back. The new list is installed with the next update.", { name: x.name }), { ok: "Switch" }))) return;
         const res = await act(() => api("/api/modsets/restore", { method: "POST", body: { name: x.name } }));
