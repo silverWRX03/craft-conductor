@@ -180,6 +180,9 @@ function midSentence(text) {
 
 // Text with its blanks filled in ("Sharing on port 8766.", a server's "Server is up (Minecraft 26.1)") is
 // translated by the entry with the blanks ("Sharing on port {port}."), the values put in the translation (#491, #492).
+// Blanks that hold a name (a server's, a player's, a mod's, a file's): filled in as it is, never translated (#551).
+// ({name} isn't one: it's also a starting point's words, "Starting point: New lands to explore.")
+const I18N_NAME_BLANKS = new Set(["server", "player", "players", "mod", "mods", "file", "folder", "path", "backup", "world", "pack", "map"]);
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
 const I18N_FILLED = new Map();
 const I18N_HEAD = 4;
@@ -239,8 +242,10 @@ function tFilled(text, later = false) {
       const m = re.exec(text);
       if (!m || (loose && !m.slice(1).every(isValue))) continue;
       // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
-      // one word alone isn't: it's more likely a name (a mod called Create).
-      const values = Object.fromEntries(names.map((n, i) => [n, /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
+      // one word alone isn't: it's more likely a name (a mod called Create). Nor is a blank for a name: a server
+      // called "A Minecraft server" keeps its name in a message (#551).
+      const values = Object.fromEntries(names.map((n, i) => [n,
+        !I18N_NAME_BLANKS.has(n) && /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
       out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
       break;
     }

@@ -116,7 +116,7 @@ def set_rule(proc, rule: str, value: str) -> str:
     if not RULE_NAME.fullmatch(rule) or not VALUE.fullmatch(value):
         raise ValueError("a game rule is a name and true, false or a number")
     proc.send(f"gamerule {rule} {value}")
-    return f"{rule} set to {value}"
+    return f"game rule {rule} set to {value}"  # (words at its start: the page translates it with names in it, #549)
 
 
 def border_size(proc) -> float | None:

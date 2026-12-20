@@ -4894,7 +4894,8 @@ class Api:
             if new_udp is not None:
                 reach.write_state(self.m.config.state_dir, bedrock_port=new_udp)
                 written = reach.set_geyser_port(self.m.server_dir, new_udp)
-                message += f", and UDP port {new_udp} for Bedrock players" + ("" if written else " (from the server's second start)")
+                # (a line of its own: the page translates a message line by line, #549)
+                message += "\n" + f"Bedrock players use UDP port {new_udp}" + ("" if written else " (from the server's second start)")
         configmod.set_value(self.m.config.path, "reach", "way", json.dumps(way))
         self.m.reload_config()
         hub.whitelist_when_reachable()

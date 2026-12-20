@@ -47,7 +47,7 @@ def test_rules_in_either_spelling():
 
 def test_setting_things_is_checked():
     s = FakeServer()
-    assert worldtools.set_rule(s, "keepInventory", "true") == "keepInventory set to true"
+    assert worldtools.set_rule(s, "keepInventory", "true") == "game rule keepInventory set to true"
     for rule, value in (("keep Inventory", "true"), ("keepInventory", "yes; op me"), ("x", "1")):
         with pytest.raises(ValueError):
             worldtools.set_rule(s, rule, value)

@@ -429,7 +429,7 @@ class Players:
         if action in ("whitelist-on", "whitelist-off"):
             write_properties(self.server_dir / "server.properties",
                              {"white-list": "true" if action == "whitelist-on" else "false"})
-            return f"whitelist {'enabled' if action == 'whitelist-on' else 'disabled'}"
+            return "whitelist enabled" if action == "whitelist-on" else "whitelist disabled"  # (each a text: #549)
 
         if action in IP_ACTIONS:
             with _lists_lock:
@@ -438,7 +438,7 @@ class Players:
                     entries.append({"ip": name, "created": _now(), "source": "craft-conductor", "expires": "forever",
                                     "reason": reason or "Banned by an operator."})
                 self._write("ip_bans", entries)
-            return f"{'banned' if action == 'ban-ip' else 'unbanned'} IP {name}"
+            return f"banned IP {name}" if action == "ban-ip" else f"unbanned IP {name}"  # (each a text: #549)
 
         key = {"ban": "bans", "pardon": "bans", "op": "ops", "deop": "ops",
                "whitelist-add": "whitelist", "whitelist-remove": "whitelist"}[action]

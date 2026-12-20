@@ -193,7 +193,7 @@ function fillBell() {
         h("p", { class: "bell-text" }, isNew ? h("span", { class: "tag warn" }, "New") : null, isNew ? " " : null, String(i.text)),
         i.more ? h("p", { class: "small bell-more" }, String(i.more)) : null,
         h("p", { class: "small muted" }, h("time", { datetime: new Date(i.time * 1000).toISOString() }, bellWhen(i.time)),
-          " · ", i.name ? String(i.name) : t("Craft Conductor"),
+          " · ", i.name ? h("span", { translate: "no" }, String(i.name)) : t("Craft Conductor"),  // (a name, as it is: #551)
           BELL_FROM[i.from] ? ` · ${t(BELL_FROM[i.from])}` : null)));
   }) : h("li", { class: "muted small bell-empty" }, "No messages yet. Messages that show at the top of the screen are kept here."));
 }
