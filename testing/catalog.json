@@ -10472,5 +10472,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1206,
+    "section": "0.31.4 candidate fixes",
+    "step": "Start the guide (Help or the Servers page), make the guided server, and on its Friends page press Got it on all three hints one right after another, as fast as you can. Reload the page and open Friends again: none of the hints comes back, and the guide is over. (#544)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

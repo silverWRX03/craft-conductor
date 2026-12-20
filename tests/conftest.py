@@ -344,12 +344,20 @@ def fake_template(monkeypatch, fake_java):
     monkeypatch.setattr(configmod, "render_template", render)
 
 
+_SHARE_KEY: list[dict] = []
+
+
 @pytest.fixture
-def hub_env(tmp_path, http, modrinth, fake_template):
+def hub_env(tmp_path, http, modrinth, fake_template, monkeypatch):
     """A running hub with an installed server (alpha) and an unfinished one (main)."""
     import threading
-    from craft_conductor import config as configmod, setup as setupmod
+    from craft_conductor import config as configmod, setup as setupmod, tlscert
     from craft_conductor.hub import Hub
+    # The friends' download's key, made once for every test: a new one is a pure-Python RSA prime search on the
+    # hub's thread (seconds on a slow computer, and random), while the test signs in (#546). tlscert.py has its own tests.
+    if not _SHARE_KEY:
+        _SHARE_KEY.append(tlscert.generate_key())
+    monkeypatch.setattr(tlscert, "generate_key", lambda bits=tlscert.KEY_BITS: dict(_SHARE_KEY[0]))
     from test_manager import manager, update
     from test_web import Client, wait_for
     modrinth.project("FAPI", "fabric-api", "Fabric API")
