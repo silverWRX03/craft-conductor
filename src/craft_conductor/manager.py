@@ -707,8 +707,8 @@ class Manager:
             snapshots.note_path(archive).unlink(missing_ok=True)
             archive = None
         backup.prune(self.config.backups.dir, self.config.backups.keep)
-        lines = "\n".join(changes.summary())
-        self.notifier.send(f"Updated: {title}\n{lines}")
+        lines = "\n".join(changes.summary(minecraft=False))  # (the title says Minecraft's version: once, #555)
+        self.notifier.send(f"Updated: {title}\n{lines}" if lines else f"Updated: {title}")
         return Result(True, f"updated: {title}", proc, archive)
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,

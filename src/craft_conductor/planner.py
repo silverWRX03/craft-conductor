@@ -96,12 +96,14 @@ class Changes:
     def empty(self) -> bool:
         return not (self.runtime or self.added or self.updated or self.removed)
 
-    def summary(self) -> list[str]:
+    def summary(self, minecraft: bool = True) -> list[str]:
+        """The changes, a line each. Without ``minecraft``: not Minecraft's version, for a message whose title says it
+        (#555). A vanilla server's "loader" is Minecraft itself: its line would only say the same again."""
         lines = []
-        if self.minecraft:  # (each blank one word: the page translates these lines, #500)
+        if self.minecraft and minecraft:  # (each blank one word: the page translates these lines, #500)
             old, new = self.minecraft
             lines.append(f"Minecraft {old} -> {new}" if old else f"Minecraft (none) -> {new}")
-        if self.loader:
+        if self.loader and self.loader != self.minecraft:
             old, new = self.loader
             lines.append(f"loader {old} -> {new}" if old else f"loader (none) -> {new}")
         lines += [f"+ {m.name} {m.version_number}" for m in self.added]
