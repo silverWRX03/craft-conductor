@@ -73,8 +73,10 @@ def test_the_text_translated_is_on_the_pages():
 
     def written(k):  # as a page script writes it, with \" and \n
         return {k, k.replace('"', '\\"'), json.dumps(k, ensure_ascii=False)[1:-1]}
+    from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
+    jobs = {blanked(piece) for x in job_messages().texts for piece in SENTENCE.split(x)}
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
-               and not any(blanked(w) in blank for w in written(k))]
+               and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
     assert not missing, missing[:10]
     site = (SITE / "join.js").read_text(encoding="utf-8")
     for code, cat in site_catalogs().items():
@@ -761,6 +763,45 @@ def test_every_job_is_shown_in_words():
              for line in src.splitlines() if re.search(r"\b(?:job|last_job|j)\.name\b", line)
              and not re.search(r"jobName\((?:s\.)?(?:job|last_job|j)\.name\)|job\.name === |s\.job && s\.job\.name, ", line)]
     assert not shown, shown
+
+
+# Lines of a job's message that are only values (the shared Java's "Java 21: 21.0.5+11"), shown as they are.
+JOB_VALUES = {"Java {v1}: {v2}"}
+SENTENCE = re.compile(r"(?<=[.!?]) (?=[A-Z])")
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_every_message_a_job_ends_with_is_translated():
+    """The note when a job was done read "Buscando actualizaciones: up to date (Minecraft 1.21.1)": the job in
+    Spanish, its message in English, as were most of the messages a job ends with (#542). Every text a job can
+    return (tests/job_messages.py reads them from the code) has an entry in every language, line by line and
+    sentence by sentence as the page translates it, and the page's t() turns it, filled in, into that language."""
+    from job_messages import job_messages
+    found = job_messages()
+    assert not found.unread, found.unread  # (a message the scan can't read: write it as a text, or lines of texts)
+    assert {"up to date (Minecraft {v1})", "exported to {v1}", "kept your changes to {v1}"} <= set(found.texts)
+    pages = "".join(webui_sources().values())  # (and the pages show it through t(): the note, and a failed job's notification)
+    assert "t(s.last_job.message)" in pages and 't(j.message || "")' in pages
+    skeleton = lambda s: re.sub(r"\{\w+\}", "{}", s)
+    texts = [x for x in found.texts if x not in JOB_VALUES]
+    for code in web.LANGUAGES:
+        keys = {skeleton(k) for k in catalog(code)}
+        missing = [(x, found.texts[x]) for x in texts for piece in SENTENCE.split(x) if skeleton(piece) not in keys]
+        assert not missing, (code, missing)
+    samples = ["Alpha-1", "B-22", "C-333", "D-4444"]
+    filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in texts}
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([*filled.values()])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    for code, got in json.loads(r.stdout).items():
+        for x, text in filled.items():
+            out = got[text]
+            assert out != text, (code, text)
+            for v in samples[:x.count("{v")]:
+                assert v in out, (code, text, out)  # (the values, as they are)
+            # (none of the English around the values left: the entry for the whole text, not a shorter one's)
+            assert not re.search(r"its files|copied to|look right|used from|passwords, keys", out), (code, text, out)
 
 
 HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")
