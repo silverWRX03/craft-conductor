@@ -1014,9 +1014,15 @@ class Daemon:
             set_current_server(self.server_id)
             result = f.run() or {}
             if automatic and f.state == "done":
-                tps = result.get("tps")
-                self.m.notifier.send(f"The server kept falling behind with players on{f' ({tps} TPS)' if tps else ''}. "
-                                     f"{result.get('summary', '')} The details are on the Dashboard, under Performance.")
+                tps, summary = result.get("tps"), result.get("summary", "")
+                # (each part a line of its own: the page translates a message line by line, #549)
+                lines = []
+                lines.append(f"The server kept falling behind with players on ({tps} TPS)." if tps
+                             else "The server kept falling behind with players on.")
+                if summary:
+                    lines.append(summary)
+                lines.append("The details are on the Dashboard, under Performance.")
+                self.m.notifier.send("\n".join(lines))
         threading.Thread(target=run, daemon=True, name="lag-finder").start()
         return f
 
@@ -1081,9 +1087,14 @@ class Daemon:
         if r is not None and r.for_fingerprint == plan.fingerprint and r.state != "running":
             self.announced.add(key)
             result = r.result or {}
-            self.m.notifier.send(f"The update to Minecraft {plan.minecraft} was held back: it was tried on a copy of the "
-                                 f"server first, and {result.get('summary') or result.get('error') or 'it did not work'} "
-                                 "See the server's Updates page.")
+            why = result.get("summary") or result.get("error") or ""
+            # (each part a line of its own: the page translates a message line by line, #549)
+            lines = []
+            lines.append(f"The update to Minecraft {plan.minecraft} was held back: it was tried on a copy of the server first.")
+            if why:
+                lines.append(why)
+            lines.append("See the server's Updates page.")
+            self.m.notifier.send("\n".join(lines))
             return held
         log.info("trying the update to Minecraft %s on a copy of the server first", plan.minecraft)
         self.start_rehearsal(plan.minecraft, fingerprint=plan.fingerprint)
