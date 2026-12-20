@@ -461,11 +461,13 @@ def run(d, version: str) -> str:
     if p.add or p.remove or p.move:
         details.append(f"{len(p.add)} mod(s) added, {len(p.remove)} removed, {len(p.move)} moved to the pack's new file")
     if change.kept:
-        details.append(f"kept your changes to {', '.join(change.kept[:5])}" + (" and more" if len(change.kept) > 5 else ""))
+        files = ", ".join(change.kept[:5]) + (", …" if len(change.kept) > 5 else "")
+        details.append(f"kept your changes to {files}")
     if p.kept_removed:
         details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
     log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
-    return message + (f" ({'; '.join(details)})" if details else "")
+    # (each detail on a line of its own: the page translates a message line by line, #542)
+    return "\n".join([message, *details])
 
 
 def _update(d, change: Change) -> str:

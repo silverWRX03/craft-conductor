@@ -497,7 +497,7 @@ async function notifyWatch() {
       if (prefs.join && s.players > before.players) say(tf("Someone joined {name}", { name: s.name }), tf("{n} online now.", { n: s.players }), id);
       if (prefs.request && (s.join_requests || 0) > (before.join_requests || 0)) say(tf("A friend asks to join {name}", { name: s.name }), t("Allow them on the Players page."), id);
       const j = s.last_job, bj = before.last_job;
-      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: jobName(j.name) }), j.message || "", id);
+      if (prefs.job && j && j.ok === false && (!bj || bj.finished !== j.finished)) say(tf("{server}: {job} failed", { server: s.name, job: jobName(j.name) }), t(j.message || ""), id);
     }
   }
   notifySeen = now;

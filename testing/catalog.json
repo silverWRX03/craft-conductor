@@ -10464,5 +10464,21 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1205,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, on a test server: on its Updates page press Comprobar ahora; on Backups make a backup; on Java (if Java is shared) press the shared Java's update. The note when each is done, and the same message in the bell, is all in Spanish ('Buscando actualizaciones: al día (Minecraft …)', 'Haciendo copia de seguridad: se creó … (comprobado)'), with file names and versions as they are. (#542)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1206,
+    "section": "0.31.4 candidate fixes",
+    "step": "Start the guide (Help or the Servers page), make the guided server, and on its Friends page press Got it on all three hints one right after another, as fast as you can. Reload the page and open Friends again: none of the hints comes back, and the guide is over. (#544)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

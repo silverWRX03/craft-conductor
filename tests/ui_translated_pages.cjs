@@ -28,6 +28,10 @@ const assert = require('node:assert/strict');
   await card.waitFor();
   assert.doesNotMatch(await page.locator('#main').innerText(), /backup…/);
   assert.equal(await page.evaluate(() => busyText('busy: update check is running')), 'Espera a que termine esto: Buscando actualizaciones…');
+  // ... and what a job ends with, in the note when it's done (#542)
+  assert.equal(await page.evaluate(() => `${jobName('update check')}: ${t('up to date (Minecraft 1.21.1)')}`), 'Buscando actualizaciones: al día (Minecraft 1.21.1)');
+  assert.equal(await page.evaluate(() => t("Updated the pack to Pack 2: its files (used from the server's next start)\nkept your changes to config/a.txt")),
+    'Paquete actualizado a Pack 2: sus archivos (se usan desde el próximo arranque del servidor)\nse conservaron tus cambios en config/a.txt');
 
   // Settings → Connections lists the servers by name, as they are (#540).
   await page.goto(base + '/#craft-conductor');
