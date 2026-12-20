@@ -16,7 +16,9 @@
     1201,
     1202,
     1203,
-    1204
+    1204,
+    1205,
+    1206
   ],
   "changes": [
     "files",
@@ -52,7 +54,9 @@
     1201,
     1202,
     1203,
-    1204
+    1204,
+    1205,
+    1206
   ],
   "results": {
     "1200": {
@@ -70,5 +74,5 @@
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
     }
   },
-  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second."
+  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third."
 }
