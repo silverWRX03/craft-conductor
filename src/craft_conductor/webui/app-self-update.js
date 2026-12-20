@@ -452,7 +452,7 @@ async function refreshStatus() {
   pill.className = "pill " + s.state;
   const srvMain = s.motd || s.id;
   const srvSub = s.minecraft ? ` · Minecraft ${s.minecraft} · ${s.loader}` : " · not installed yet";
-  fill($("#server-title"), h("span", { class: "server-name-main" }, srvMain), h("span", { class: "server-name-sub" }, srvSub));
+  fill($("#server-title"), h("span", { class: "server-name-main", translate: "no" }, srvMain), h("span", { class: "server-name-sub" }, srvSub));
   const busy = !!s.job;
   $("#job").classList.toggle("hidden", !busy);
   $("#job-name").textContent = busy ? jobName(s.job.name) + "…" : "";
