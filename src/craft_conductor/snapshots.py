@@ -300,6 +300,8 @@ def roll_back(archive: Path, m) -> str:
     m.lock = lockmod.load(root)
     forget()
     m.reload_config()
-    kept = " Its passwords, keys and IP bans were locked on another computer or account, so the server's own were kept." \
-        if set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None) else ""
-    return f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s).{kept}"
+    locked = set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None)
+    # (the note about passwords a sentence of its own: the page translates a message sentence by sentence, #542)
+    return f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s)." + (
+        " Its passwords, keys and IP bans were locked on another computer or account, so the server's own were kept."
+        if locked else "")

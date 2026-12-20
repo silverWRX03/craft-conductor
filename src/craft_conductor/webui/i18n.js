@@ -196,8 +196,11 @@ function tPatterns() {
     const loose = parts[0] === "" && parts[parts.length - 1] === "" &&
       parts.filter((_, i) => !(i % 2)).join(" ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length <= 2;
     if (!I18N_PATTERNS.has(head)) I18N_PATTERNS.set(head, []);
-    I18N_PATTERNS.get(head).push([re, names, tr, loose]);
+    I18N_PATTERNS.get(head).push([re, names, tr, loose, en.replace(/\{\w+\}/g, "").length]);
   }
+  // The entry that says the most first: "Updated the pack to {name}" would take in "Updated the pack to X: its
+  // files (used from the server's next start)" and leave its English in the blank (#542).
+  for (const list of I18N_PATTERNS.values()) list.sort((a, b) => b[4] - a[4]);
 }
 // What a blank of a loose entry may hold: a number, a name or an id ("25565", "TCP", "fabric-api"), a list of them
 // ("TCP and UDP", "Fabric API, Chunky"), or words that have their own translation; not English words ("Public IP
