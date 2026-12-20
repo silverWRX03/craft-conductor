@@ -10496,5 +10496,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1209,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, open the server called \"A Minecraft server\" and go through its pages (Panel, Amigos, Jugadores, Mods, Actualizaciones and the Mantenimiento pages): the top of each page and the side menu show \"A Minecraft server\", as it is (not \"Un servidor de Minecraft\"). (#553)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
