@@ -1,4 +1,4 @@
-// A server called "A Minecraft server" keeps its name in Spanish; the closing-tab note is Spanish (see test_ui_names_kept.py).
+// A server called "A Minecraft server" keeps its name in Spanish, on every page; the closing-tab note is Spanish (see test_ui_names_kept.py).
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 (async () => {
@@ -30,6 +30,20 @@ const assert = require('node:assert/strict');
   assert.equal(await box.locator('input').getAttribute('placeholder'), 'A Minecraft server', 'the name box hint was translated');
   assert.doesNotMatch(await box.innerText(), /Un servidor de Minecraft/);
   await page.keyboard.press('Escape');
+
+  // Every page: the server's own pages (the top of the page, the side menu, the tab's title) and the others (#553).
+  const views = ['', '/dashboard', '/friends', '/players', '/mods', '/updates', '/schedule', '/backups', '/java', '/settings'];
+  for (const hash of [...views.map((v) => '#s/alpha' + v), '#servers', '#craft-conductor', '#help', '#new']) {
+    await page.goto(base + '/' + hash);
+    await page.locator('#main').filter({ hasText: /\S/ }).waitFor();
+    await page.waitForTimeout(800);  // (the status, the menu and the page's parts filled in)
+    if (hash.startsWith('#s/')) {
+      assert.equal(await page.locator('#server-title .server-name-main').innerText(), 'A Minecraft server', `the top of ${hash}`);
+      assert.equal(await page.locator('#nav .nav-server').first().innerText(), 'A Minecraft server', `the side menu on ${hash}`);
+    }
+    assert.doesNotMatch(await page.locator('body').innerText(), /Un servidor de Minecraft/, hash);
+    assert.doesNotMatch(await page.title(), /Un servidor de Minecraft/, `the tab's title on ${hash}`);
+  }
   assert.deepEqual(errors, []);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
