@@ -10504,5 +10504,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1210,
+    "section": "0.31.4 candidate fixes",
+    "step": "Make a new vanilla server (or update one to a newer Minecraft): the bell's message says \"Updated: Minecraft (new install) -> …\" (or \"Minecraft 1.21.1 -> …\") once, with no \"Minecraft (none) -> …\" line under it and no \"loader\" line. On a Fabric server's update, the loader line is still listed. (#555)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
