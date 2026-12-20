@@ -28,7 +28,8 @@ def test_a_server_called_like_a_text_keeps_its_name(hub_env):
 def test_the_pages_say_it_in_the_language_and_keep_names(hub_env):
     """In Spanish: the sign-in page's help line (#539), a job on a server's card (#537), the server's name in
     Settings → Connections (#540), About & updates' licenses and services (#533, #534), the Help page's "or"
-    (#536), and a mod's own description in the mod browser (#538): see ui_translated_pages.cjs."""
+    (#536), a mod's own description in the mod browser (#538), and a server's notice in the bell (#549): see
+    ui_translated_pages.cjs."""
     import time
     from craft_conductor.mods.modrinth import API
     hub, client = hub_env
@@ -38,6 +39,9 @@ def test_the_pages_say_it_in_the_language_and_keep_names(hub_env):
          "description": "Adds a mod menu to view the list of mods you have installed.",
          "project_type": "mod", "downloads": 100, "server_side": "optional", "client_side": "required"}]}
     d = hub.get("alpha")
+    # (what hub.whitelist_when_reachable sends, through the server's notifier to the bell)
+    d.m.notifier.send("The whitelist of A Minecraft server is now on, because it can be reached from the internet "
+                      "(playit.gg is chosen for friends outside). Add your friends on the Players page.")
     assert d.ops.acquire(blocking=False)  # (busy with a backup, as far as the pages can tell)
     d.job = {"name": "backup", "started": time.time()}
     try:

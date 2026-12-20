@@ -10480,5 +10480,21 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1207,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, on a test server: on Friends, choose playit.gg (or another way) and read the note; on Players, add someone to the whitelist and remove them; switch the whitelist off and on (it may turn itself back on: read the bell's message). The notes, and the server's messages in the bell, are in Spanish, with names, addresses and numbers as they are. (#549)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1208,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, open the bell (top right). Under each message from the server called \"A Minecraft server\", its name shows as it is (\"A Minecraft server\", not \"Un servidor de Minecraft\"): start and stop that server to get messages from it. (#551)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

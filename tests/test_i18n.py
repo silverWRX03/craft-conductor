@@ -74,7 +74,10 @@ def test_the_text_translated_is_on_the_pages():
     def written(k):  # as a page script writes it, with \" and \n
         return {k, k.replace('"', '\\"'), json.dumps(k, ensure_ascii=False)[1:-1]}
     from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
-    jobs = {blanked(piece) for x in job_messages().texts for piece in SENTENCE.split(x)}
+    from server_texts import server_texts  # (and the server's notices and answers: #549)
+    said = server_texts()
+    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies]
+            for line in x.split("\n") for piece in SENTENCE.split(line)}
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
     assert not missing, missing[:10]
@@ -802,6 +805,97 @@ def test_every_message_a_job_ends_with_is_translated():
                 assert v in out, (code, text, out)  # (the values, as they are)
             # (none of the English around the values left: the entry for the whole text, not a shorter one's)
             assert not re.search(r"its files|copied to|look right|used from|passwords, keys", out), (code, text, out)
+
+
+def _pieces(text):
+    """What the page translates a message by: its lines, and each line's sentences (but not one that is only values)."""
+    return [p for line in text.split("\n") for p in SENTENCE.split(line) if re.search(r"[A-Za-z]", re.sub(r"\{\w+\}", "", p))]
+
+
+def _untranslated(texts, code):
+    keys = {re.sub(r"\{\w+\}", "{}", k) for k in catalog(code)}
+    return [x for x in texts if any(re.sub(r"\{\w+\}", "{}", p) not in keys for p in _pieces(x))]
+
+
+NAMES = {"craft", "conductor", "minecraft", "playit", "gg", "discord", "geyser", "bedrock", "tailscale", "cloudflare",
+         "windows", "java", "eula", "tcp", "udp", "tps", "ip", "gb", "whitelist", "dashboard"}
+
+
+def test_every_notice_and_answer_from_the_server_is_translated():
+    """With Español picked, the bell said "The whitelist of v0.31.4 test 1200 is now on, because it can be reached from
+    the internet (...)" and the note after choosing playit.gg "Friends outside join through playit.gg": what the server
+    writes itself had no entries (#549). Every notice a server sends to the bell and every answer's message the page
+    shows (tests/server_texts.py reads them from the code) has an entry in every language, line by line and sentence by
+    sentence as the page translates it, and the page's t() turns it, filled in, into that language."""
+    from server_texts import server_texts
+    found = server_texts()
+    assert not found.unread, found.unread  # (one the scan can't read: write it as texts, or see server_texts.NOT_TEXTS)
+    texts = {**found.notices, **found.replies}
+    assert {"The whitelist of {v1} is now on, because it can be reached from the internet ({v2}). Add your friends on the Players page.",
+            "Friends outside join through playit.gg", "{v1} asks to join: allow them on the Players page in Craft Conductor.",
+            "whitelist enabled", "banned IP {v1}"} <= set(texts)
+    pages = "".join(webui_sources().values())  # (shown through t(): a note, and the bell's items through h())
+    assert 'h("span", {}, t(short))' in pages and "String(i.text)" in pages
+    for code in web.LANGUAGES:
+        missing = [(x, texts[x]) for x in _untranslated(texts, code)]
+        assert not missing, (code, missing)
+    samples = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555"]
+    worded = [x for x in texts if _pieces(x)]  # (not one that's only values: the folder move's error, made a sentence)
+    filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in worded}
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([*filled.values()])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    for code, got in json.loads(r.stdout).items():
+        for x, text in filled.items():
+            out = got[text]
+            assert out != text, (code, text)
+            for v in samples[:x.count("{v")]:
+                assert v in out, (code, text, out)  # (the values, as they are)
+            # (no three English words in a row left from the text, two of them not names or commands: German says
+            # "in Craft Conductor" too)
+            fixed = re.sub(r"`[^`]*`", " ", re.sub(r"\{v\d\}", " ", x))
+            words = re.findall(r"[A-Za-z']+", fixed)
+            for i in range(len(words) - 2):
+                three = words[i:i + 3]
+                if sum(w.lower() not in NAMES for w in three) < 2:
+                    continue
+                assert not re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out), (code, text, out)
+
+
+def test_a_name_in_a_message_is_kept():
+    """A server called "A Minecraft server" was translated inside a message the page put together ("La lista blanca de
+    Un servidor de Minecraft..."): a value with spaces is translated, which is right for a reason in the message but not
+    for a name (#551). A blank for a name ({server}, {player}, {mod}...) is filled in as it is."""
+    text = ("The whitelist of A Minecraft server is now on, because it can be reached from the internet "
+            "(playit.gg is chosen for friends outside).")
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([text])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["es"][text] == ("La lista blanca de A Minecraft server está activada ahora, porque se puede acceder a él "
+                               "desde internet (se eligió playit.gg para los amigos de fuera)."), got["es"][text]
+    for code, outs in got.items():
+        assert "A Minecraft server" in outs[text] and "chosen for friends" not in outs[text], (code, outs[text])
+
+
+UNTRANSLATED_ERRORS = Path(__file__).with_name("i18n_untranslated_errors.json")
+
+
+def test_error_messages_are_translated_or_listed():
+    """The server's error messages, and those of the errors it passes on, are still mostly English in other languages:
+    the ones a language hasn't got are listed in tests/i18n_untranslated_errors.json (#549), and the list may only get
+    shorter. A new error message needs its entries in every language; one translated, changed or gone comes off it."""
+    from server_texts import server_texts
+    errors = server_texts().errors
+    assert "you don't have permission to do that on this server" in errors and len(errors) > 300
+    left = sorted({x for code in web.LANGUAGES for x in _untranslated(errors, code)})
+    listed = json.loads(UNTRANSLATED_ERRORS.read_text(encoding="utf-8"))
+    new = [(x, errors[x]) for x in left if x not in listed]
+    assert not new, ("translate these, in every language", new[:10])
+    done = [x for x in listed if x not in left]
+    assert not done, ("translated, changed or gone: take them off tests/i18n_untranslated_errors.json", done[:10])
 
 
 HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")

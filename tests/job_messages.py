@@ -46,18 +46,29 @@ def _numbered(text: str) -> str:
 
 
 class _Code:
-    def __init__(self):
-        self.trees = {name: ast.parse((SRC / name).read_text(encoding="utf-8")) for name in FILES}
+    def __init__(self, files=FILES):
+        self.trees = {name: ast.parse((SRC / name).read_text(encoding="utf-8")) for name in files}
         self.methods: dict[tuple[str, str], ast.FunctionDef] = {}  # (file, name) -> def (methods and functions)
+        self.classes: dict[str, str] = {}  # class name -> its file
         self.parents: dict[ast.AST, ast.AST] = {}
         for file, tree in self.trees.items():
             for node in ast.walk(tree):
                 for child in ast.iter_child_nodes(node):
                     self.parents[child] = node
             for node in tree.body:
+                if isinstance(node, ast.ClassDef):
+                    self.classes.setdefault(node.name, file)
                 for d in ([node] if isinstance(node, ast.FunctionDef) else node.body if isinstance(node, ast.ClassDef) else []):
                     if isinstance(d, ast.FunctionDef):
                         self.methods.setdefault((file, d.name), d)
+
+    def imported(self, file, name):
+        """The module file a name is imported from in ``file`` (from .x import name), if it's read."""
+        for node in ast.walk(self.trees[file]):
+            if (isinstance(node, ast.ImportFrom) and node.level == 1 and node.module
+                    and any((a.asname or a.name) == name for a in node.names) and f"{node.module}.py" in self.trees):
+                return f"{node.module}.py"
+        return None
 
     def enclosing(self, node):
         while node in self.parents:
@@ -94,66 +105,91 @@ def _own_returns(fn):
         todo.extend(ast.iter_child_nodes(node))
 
 
-def job_messages() -> Found:
-    code = _Code()
-    found = Found()
-    seen = set()
+class Reader:
+    """Reads the texts an expression can be, in the files given: following the calls it's the answer of (the
+    functions they name, and what those return) and the names it's set from."""
 
-    def target(file, scope, expr):
+    def __init__(self, files=FILES):
+        self.code = _Code(files)
+        self.found = Found()
+        self.answers = {}  # id(function) -> [(text, where)] it returns
+        self.values: set[tuple[str, str]] = set()  # (file, name): a name that holds a value, read as a blank
+
+    def target(self, file, scope, expr):
         """The function an expression names: a local one or lambda; self.x (in its file), self.d.x, d.x or copy.x
         (a server's: daemon.py); module.x (that module's)."""
         if isinstance(expr, ast.Lambda):
             return [(file, expr)]
         if isinstance(expr, ast.Name):
-            fn = code.local(scope, expr.id) or code.methods.get((file, expr.id))
+            fn = self.code.local(scope, expr.id) or self.code.methods.get((file, expr.id))
+            if fn is None:  # (from .sides import set_side)
+                module = self.code.imported(file, expr.id)
+                fn = self.code.methods.get((module, expr.id)) if module else None
+                return [(module, fn)] if fn is not None else []
             return [(file, fn)] if fn is not None else []
         if isinstance(expr, ast.Attribute):
             owner = ast.unparse(expr.value)
             where = ("daemon.py" if owner in ("self.d", "d", "copy") or (owner == "self" and file == "daemon.py")
                      else "selfupdate.py" if owner in ("u", "self.updater")  # (the Updater, daemon.py's apply_self_update)
-                     else file if owner == "self" else f"{owner}.py" if f"{owner}.py" in code.trees else None)
-            fn = code.methods.get((where, expr.attr))
+                     else "hub.py" if owner in ("self.hub", "self.web.hub", "hub") and "hub.py" in self.code.trees
+                     else "manager.py" if owner in ("self.m", "d.m", "self.d.m") and "manager.py" in self.code.trees
+                     else file if owner == "self" else f"{owner}.py" if f"{owner}.py" in self.code.trees else None)
+            if where is None and isinstance(expr.value, ast.Call):  # (self._players().act: what _players returns)
+                made = self.target(file, scope, expr.value.func)
+                kind = made and getattr(made[0][1], "returns", None)
+                where = self.code.classes.get(kind.id) if isinstance(kind, ast.Name) else None
+            fn = self.code.methods.get((where, expr.attr))
             return [(where, fn)] if fn is not None else []
         return []
 
-    answers = {}  # id(function) -> the texts it returns
-
-    def returns(file, fn):
-        if id(fn) not in answers:
-            answers[id(fn)] = []  # (a function that calls itself)
+    def returns(self, file, fn):
+        if id(fn) not in self.answers:
+            self.answers[id(fn)] = []  # (a function that calls itself)
             got = []
             for value in _own_returns(fn):
-                t = texts(file, fn, value)
+                t = self.texts(file, fn, value)
                 if t is None:
-                    found.unread.append(f"{file}:{value.lineno} {ast.unparse(value)[:120]}")
+                    self.found.unread.append(f"{file}:{value.lineno} {ast.unparse(value)[:120]}")
                 else:
                     got += [(x, f"{file}:{value.lineno}") for x in t]
-            answers[id(fn)] = got
-        return [x for x, _ in answers[id(fn)]]
+            self.answers[id(fn)] = got
+        return [x for x, _ in self.answers[id(fn)]]
 
+    @staticmethod
     def assigned(fn, name):
         if isinstance(fn, ast.Lambda):
             return []
         return [n.value for n in ast.walk(fn) if isinstance(n, ast.Assign)
                 and any(isinstance(x, ast.Name) and x.id == name for x in n.targets)]
 
-    def texts(file, fn, node, part=False):
+    def texts(self, file, fn, node, part=False):
         """The texts ``node`` can be, each value a {v}; None when it can't be read. ``part``: a piece of a text
         joined with +, where anything else is a value."""
-        scope = code.enclosing(fn) if isinstance(fn, ast.Lambda) else fn
+        scope = self.code.enclosing(fn) if isinstance(fn, ast.Lambda) else fn
         if isinstance(node, ast.Constant):
             return [node.value] if isinstance(node.value, str) else [] if node.value is None else None
         if isinstance(node, ast.JoinedStr):
             return ["".join(str(x.value) if isinstance(x, ast.Constant) else "{v}" for x in node.values)]
         if isinstance(node, ast.IfExp):
-            a, b = texts(file, fn, node.body, part), texts(file, fn, node.orelse, part)
+            a, b = self.texts(file, fn, node.body, part), self.texts(file, fn, node.orelse, part)
             return None if a is None or b is None else a + b
         if isinstance(node, ast.BoolOp):  # (x or "done")
-            got = [texts(file, fn, v, part) for v in node.values]
+            got = [self.texts(file, fn, v, part) for v in node.values]
             return None if any(g is None for g in got) else [x for g in got for x in g]
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-            a, b = texts(file, fn, node.left, True), texts(file, fn, node.right, True)
+            a, b = self.texts(file, fn, node.left, True), self.texts(file, fn, node.right, True)
             return None if a is None or b is None else [x + y for x in a for y in b]
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "str" and len(node.args) == 1
+                and isinstance(node.args[0], ast.Call) and isinstance(node.args[0].func, ast.Name)
+                and node.args[0].func.id in self.code.classes):
+            # (str(SomeError(...)): the text its __init__ gives the error)
+            kind = node.args[0].func.id
+            init = next((d for c in ast.walk(self.code.trees[self.code.classes[kind]]) if isinstance(c, ast.ClassDef) and c.name == kind
+                         for d in c.body if isinstance(d, ast.FunctionDef) and d.name == "__init__"), None)
+            given = [n.args[0] for n in ast.walk(init) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+                     and n.func.attr == "__init__" and n.args] if init else []
+            if given:
+                return self.texts(self.code.classes[kind], init, given[0], part)
         if isinstance(node, ast.Call):
             f = node.func
             if (isinstance(f, ast.Attribute) and f.attr == "join" and isinstance(f.value, ast.Constant)
@@ -164,43 +200,81 @@ def job_messages() -> Found:
                 got = []
                 for e in elts:
                     e = e.value if isinstance(e, ast.Starred) else e
+                    made = self.assigned(fn, e.id) if isinstance(e, ast.Name) else []
+                    if len(made) == 1 and isinstance(made[0], (ast.GeneratorExp, ast.ListComp)):
+                        e = made[0]  # (lines = [f"..." for m in mods])
                     if isinstance(e, (ast.GeneratorExp, ast.ListComp)):
-                        t = texts(file, fn, e.elt)
-                    elif isinstance(e, ast.Name) and not assigned(fn, e.id) or isinstance(e, ast.Name) and any(
-                            isinstance(v, ast.List) for v in assigned(fn, e.id)):
+                        t = self.texts(file, fn, e.elt)
+                    elif isinstance(e, ast.Name) and not self.assigned(fn, e.id) or isinstance(e, ast.Name) and any(
+                            isinstance(v, ast.List) for v in self.assigned(fn, e.id)):
                         # (a list made with .append(text))
                         t = []
                         for n in ast.walk(fn):
                             if (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "append"
                                     and isinstance(n.func.value, ast.Name) and n.func.value.id == e.id):
-                                more = texts(file, fn, n.args[0])
+                                more = self.texts(file, fn, n.args[0])
                                 t = None if t is None or more is None else t + more
                     else:
-                        t = texts(file, fn, e)
+                        t = self.texts(file, fn, e)
                     if t is None:
                         return None
                     got += t
                 return got
-            fns = target(file, scope, f)
+            fns = self.target(file, scope, f)
             if fns:
-                return [x for g, h in fns for x in returns(g, h)]
+                return [x for g, h in fns for x in self.returns(g, h)]
             return ["{v}"] if part else None
+        if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):  # (note[:1000]: the text, cut short)
+            return self.texts(file, fn, node.value, part)
+        if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Call) and isinstance(node.slice, ast.Constant)
+                and isinstance(node.slice.value, str)):  # (self.doctor_fix(...)["message"]: that key of the answers it returns)
+            scope = self.code.enclosing(fn) if isinstance(fn, ast.Lambda) else fn
+            got = []
+            for g, h in self.target(file, scope, node.value.func):
+                for value in _own_returns(h):
+                    for d in [value] if isinstance(value, ast.Dict) else []:
+                        for k, v in zip(d.keys, d.values):
+                            if isinstance(k, ast.Constant) and k.value == node.slice.value:
+                                more = self.texts(g, h, v, part)
+                                if more is None:
+                                    return None
+                                got += more
+            if got:
+                return got
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Dict):  # ({"playit": "...", ...}[way]: any of them)
+            got = [self.texts(file, fn, v, part) for v in node.value.values]
+            return None if any(g is None for g in got) else [x for g in got for x in g]
         if isinstance(node, ast.Attribute) and node.attr == "message" and file == "daemon.py":
             # (the update's own answer, manager.apply's Result: a job ends with it when it worked, raises it when not)
             got = []
-            for n in ast.walk(code.trees["manager.py"]):
+            for n in ast.walk(self.code.trees["manager.py"]):
                 if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Result" and n.args
                         and isinstance(n.args[0], ast.Constant) and n.args[0].value is True):
-                    got += texts("manager.py", fn, n.args[1])
+                    got += self.texts("manager.py", fn, n.args[1])
             return got
+        if isinstance(node, ast.Name) and (file, node.id) in self.values:
+            return ["{v}"]
         if isinstance(node, ast.Name):
-            sets = assigned(fn, node.id)
+            sets = self.assigned(fn, node.id)
             if sets:
-                got = [texts(file, fn, v, part) for v in sets]
+                got = [self.texts(file, fn, v, part) for v in sets]
                 if all(g is not None for g in got):
-                    return [x for g in got for x in g]
+                    got = [x for g in got for x in g]
+                    for more in ([] if isinstance(fn, ast.Lambda) else ast.walk(fn)):  # (message += ", and ...")
+                        if (isinstance(more, ast.AugAssign) and isinstance(more.op, ast.Add)
+                                and isinstance(more.target, ast.Name) and more.target.id == node.id):
+                            added = self.texts(file, fn, more.value, True)
+                            if added is None:
+                                return None
+                            got += [x + y for x in got for y in added]
+                    return got
         return ["{v}"] if part else None
 
+
+
+def job_messages() -> Found:
+    reader = Reader()
+    code, found = reader.code, reader.found
     for file, tree in code.trees.items():
         for node in ast.walk(tree):
             if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
@@ -211,12 +285,12 @@ def job_messages() -> Found:
             scope = code.enclosing(node)
             if isinstance(node.args[1], ast.Name) and scope and node.args[1].id in [a.arg for a in scope.args.args]:
                 continue  # (web.py's _job itself: its callers are the jobs)
-            fns = target(file, scope, node.args[1])
+            fns = reader.target(file, scope, node.args[1])
             if not fns:
                 found.unread.append(f"{file}:{node.lineno} job fn {ast.unparse(node.args[1])[:80]}")
             for f, g in fns:
-                returns(f, g)
-    for got in answers.values():
+                reader.returns(f, g)
+    for got in reader.answers.values():
         for text, where in got:
             if text.strip() and text.strip() != "{v}":
                 found.texts.setdefault(_numbered(text), where)

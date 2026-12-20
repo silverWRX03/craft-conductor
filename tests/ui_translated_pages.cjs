@@ -33,6 +33,14 @@ const assert = require('node:assert/strict');
   assert.equal(await page.evaluate(() => t("Updated the pack to Pack 2: its files (used from the server's next start)\nkept your changes to config/a.txt")),
     'Paquete actualizado a Pack 2: sus archivos (se usan desde el próximo arranque del servidor)\nse conservaron tus cambios en config/a.txt');
 
+  // A server's notice in the bell: in Spanish, its name as it is (#549).
+  await page.locator('#bell').click();
+  const notice = page.locator('#bell-items .bell-item', { hasText: 'A Minecraft server' });
+  await notice.waitFor();
+  assert.match(await notice.innerText(), /La lista blanca de A Minecraft server está activada ahora, porque se puede acceder a él desde internet \(se eligió playit\.gg para los amigos de fuera\)\. Añade a tus amigos en la página Jugadores\./);
+  assert.match(await notice.locator('p.small.muted').innerText(), / · A Minecraft server$/);  // (whose it is: its name, #551)
+  await page.keyboard.press('Escape');
+
   // Settings → Connections lists the servers by name, as they are (#540).
   await page.goto(base + '/#craft-conductor');
   await page.getByRole('button', { name: 'Conexiones', exact: true }).click();
