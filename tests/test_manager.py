@@ -255,3 +255,49 @@ def test_a_bad_hand_edit_is_on_the_servers_page_at_once(hub_env):
     d._watch_config()
     [card] = [s for s in c.get("/api/hub")[1]["servers"] if s["id"] == "alpha"]
     assert "problem" not in card
+
+
+class FakeVanilla(FakeLoader):
+    """Minecraft's own server: its "loader" version is Minecraft's."""
+    name = "vanilla"
+    mod_loaders = ()
+
+    def latest_version(self, minecraft):
+        return minecraft
+
+
+def test_an_updates_message_says_the_minecraft_version_once(make_config, http, modrinth):
+    """The bell said "Updated: Minecraft (new install) -> 26.4.1", then "Minecraft (none) -> 26.4.1" again, then a
+    vanilla server's "loader (none) -> 26.4.1" (#555): the title says Minecraft's version, the lines what else changed."""
+    modrinth.project("AAA", "goodmod")
+    modrinth.version("AAA", "1.0", ["1.21.1"])
+    m = manager(make_config([ModSpec("modrinth", "goodmod")]), http, ["1.21.1"])
+    said = []
+    m.notifier.send = lambda text, *a, **k: said.append(text)
+    assert update(m).ok
+    assert said[-1].splitlines() == ["Updated: Minecraft (new install) -> 1.21.1", "loader (none) -> loader-1.21.1", "+ AAA 1.0"]
+    m.mojang.set_releases(["1.21.1", "1.21.2"])
+    modrinth.version("AAA", "1.1", ["1.21.2"])
+    assert update(m).ok
+    assert said[-1].splitlines() == ["Updated: Minecraft 1.21.1 -> 1.21.2", "loader loader-1.21.1 -> loader-1.21.2",
+                                     "~ AAA 1.0 -> 1.1"]
+    # The update check's list still says it: it has no title.
+    m.mojang.set_releases(["1.21.1", "1.21.2", "1.21.3"])
+    modrinth.version("AAA", "1.2", ["1.21.3"])
+    assert m.check()[1].summary()[0] == "Minecraft 1.21.2 -> 1.21.3"
+
+
+def test_a_vanilla_servers_update_lists_no_loader(make_config, http):
+    cfg = make_config(loader="vanilla")
+    mojang = FakeMojang(http, ["1.21.1"])
+    m = Manager(cfg, http=http, mojang=mojang, loader=FakeVanilla(http, mojang), providers=providers_for(cfg, http),
+                echo=False, sleep=lambda s: None)
+    said = []
+    m.notifier.send = lambda text, *a, **k: said.append(text)
+    assert update(m).ok
+    assert said[-1] == "Updated: Minecraft (new install) -> 1.21.1"
+    mojang.set_releases(["1.21.1", "1.21.2"])
+    decision, changes = m.check()
+    assert changes.summary() == ["Minecraft 1.21.1 -> 1.21.2"]
+    assert m.apply(decision.plan).ok
+    assert said[-1] == "Updated: Minecraft 1.21.1 -> 1.21.2"

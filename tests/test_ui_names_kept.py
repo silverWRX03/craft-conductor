@@ -1,5 +1,5 @@
 """A server's name is shown as it is in other languages, even one that is also a text the page translates
-(a server called "A Minecraft server", the setup's default name), in a real browser (#509); and the Servers
+(a server called "A Minecraft server", the setup's default name), in a real browser (#509), on every page (#553); and the Servers
 page's closing-tab note is all in that language (#510). Optional, like test_ui_browser.py:
 
     CRAFT_UI_NODE=node CRAFT_UI_PLAYWRIGHT=<path to the playwright package> pytest tests/test_ui_names_kept.py
