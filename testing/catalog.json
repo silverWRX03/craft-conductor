@@ -10512,5 +10512,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1211,
+    "section": "0.31.4 candidate fixes",
+    "step": "Make a new Fabric server with mods (New server → Smooth survival), then open the bell (top right): its 'Updated: Minecraft (new install) -> …' message shows its first lines (Minecraft, the loader, the first mod) once, and under them only the other mods, not the first lines again. Do it with the control panel in Español too. (#557)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
