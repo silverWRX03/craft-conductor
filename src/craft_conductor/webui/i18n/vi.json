@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "nó có địa chỉ playit.gg",
   "Router (UPnP) opens its port": "Bộ định tuyến (UPnP) mở cổng của nó",
   "a public address is set in Sharing with friends": "đã đặt địa chỉ công khai trong Chia sẻ với bạn bè",
-  "Check my setup reached it from the internet": "Kiểm tra thiết lập đã truy cập được nó từ internet"
+  "Check my setup reached it from the internet": "Kiểm tra thiết lập đã truy cập được nó từ internet",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "Craft Conductor không phản hồi. Hãy kiểm tra kết nối của thiết bị này rồi thử lại."
 }

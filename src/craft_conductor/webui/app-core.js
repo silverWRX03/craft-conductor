@@ -219,6 +219,11 @@ const link = (view) => `#s/${server}/${view}`;
 // Uninstall Craft Conductor… under way (see openUninstall): the page asks nothing else any more, so the
 // report stays once Craft Conductor has closed (no sign-in page, no error, no reload in its place).
 let uninstalling = false;
+// Leaving the page (a reload, another address) cuts off what it's still waiting for: that isn't something to say,
+// and the browser's own words for it ("Failed to fetch") aren't either (#559).
+let leavingPage = false;
+window.addEventListener("pagehide", () => { leavingPage = true; });
+window.addEventListener("pageshow", () => { leavingPage = false; });
 async function api(path, { method = "GET", body, raw } = {}) {
   if (uninstalling) return new Promise(() => {});
   const headers = { "X-CRAFT-CONDUCTOR": "1" };
@@ -230,6 +235,9 @@ async function api(path, { method = "GET", body, raw } = {}) {
       method, headers, credentials: "same-origin",
       body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
     });
+  } catch (e) {
+    if (leavingPage) return new Promise(() => {});  // (the page is going: nothing to say)
+    throw Object.assign(new Error(t("Craft Conductor didn't answer. Check this device's connection, then try again.")), { status: 0, offline: true });
   } finally {
     if (raw !== undefined) uploading--;
   }

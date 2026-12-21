@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "playit.gg 주소가 있습니다",
   "Router (UPnP) opens its port": "공유기(UPnP)가 포트를 엽니다",
   "a public address is set in Sharing with friends": "친구와 공유에 공개 주소가 설정되어 있습니다",
-  "Check my setup reached it from the internet": "내 설정 점검이 인터넷에서 접속했습니다"
+  "Check my setup reached it from the internet": "내 설정 점검이 인터넷에서 접속했습니다",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "Craft Conductor가 응답하지 않았습니다. 이 기기의 연결을 확인한 다음 다시 시도하세요."
 }

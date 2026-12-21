@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "لديه عنوان playit.gg",
   "Router (UPnP) opens its port": "يفتح جهاز التوجيه (UPnP) منفذه",
   "a public address is set in Sharing with friends": "تم ضبط عنوان عام في المشاركة مع الأصدقاء",
-  "Check my setup reached it from the internet": "وصل إليه «افحص إعدادي» من الإنترنت"
+  "Check my setup reached it from the internet": "وصل إليه «افحص إعدادي» من الإنترنت",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "لم يستجب Craft Conductor. تحقّق من اتصال هذا الجهاز، ثم حاول مجددًا."
 }

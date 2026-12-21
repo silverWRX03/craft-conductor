@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "它有一个 playit.gg 地址",
   "Router (UPnP) opens its port": "路由器（UPnP）会打开它的端口",
   "a public address is set in Sharing with friends": "“与好友分享”中设置了公网地址",
-  "Check my setup reached it from the internet": "“检查我的设置”从互联网访问到了它"
+  "Check my setup reached it from the internet": "“检查我的设置”从互联网访问到了它",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "Craft Conductor 没有响应。请检查此设备的网络连接，然后重试。"
 }
