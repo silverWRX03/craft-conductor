@@ -68,7 +68,7 @@ async function deferSelfUpdate(u) {
   try {
     const r = await api("/api/self-update/later", { method: "POST", body: { version: u.version } });
     if (hubInfo) hubInfo.self_update = r.self_update;
-  } catch (e) { if (!(e instanceof Unauthorized) && !(e instanceof TypeError)) toast(e.message, true); }  // (TypeError: Craft Conductor isn't answering, as when a restart failed)
+  } catch (e) { if (!(e instanceof Unauthorized) && !e.offline) toast(e.message, true); }  // (offline: Craft Conductor isn't answering, as when a restart failed)
   updateDots();
 }
 
