@@ -22,7 +22,8 @@
     1207,
     1208,
     1209,
-    1210
+    1210,
+    1211
   ],
   "changes": [
     "files",
@@ -64,7 +65,8 @@
     1207,
     1208,
     1209,
-    1210
+    1210,
+    1211
   ],
   "results": {
     "1200": {
@@ -80,7 +82,28 @@
       "tester": "Claude",
       "notes": "Candidate 1 (8c71c78), in Spanish: About & updates listed each part's use and the services in English (#533) and one half translated ('puerto Public IP lookups…', #534); Help had 'or' between names and three buttons in English (#536); the sign-in page's first-time help line was English (#539); Connections showed 'Un servidor de Minecraft' for a server named A Minecraft server (#540). The rest of the pages listed were in Spanish. Fixed in PR #541; retest on the next candidate.",
       "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
+    },
+    "1209": {
+      "status": "pass",
+      "tested_at": "2026-12-20T23:22:27+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 5 (2966ce7, exe sha256 c17bd321), test panel 29990, control panel in Español. Server called 'A Minecraft server' (Fabric 1.21.1): its Panel, Amigos, Jugadores, Mods, Actualizaciones, Programación, Copias de seguridad, Java and Ajustes pages each show 'A Minecraft server' at the top of the page and in the side menu, and the tab's title ('Ajustes · A Minecraft server · Craft Conductor'); 'Un servidor de Minecraft' nowhere on any of them. (On candidate 4 the top and the menu said 'Un servidor de Minecraft': #553.)",
+      "evidence": "Browser run in Español on each page; screenshot of the Ajustes page"
+    },
+    "1207": {
+      "status": "pass",
+      "tested_at": "2026-12-20T23:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 5 (2966ce7, exe sha256 c17bd321), test panel 29990, control panel in Español, test server 'v0.31.4 test 1200'. Friends: Solo amigos en casa then playit.gg: notes 'Solo pueden entrar los amigos de tu red', 'Los amigos de fuera entran por playit.gg'. Players: whitelist Notch and remove him: 'se añadió a Notch a la lista blanca (se aplica al iniciar el servidor)', 'se quitó a Notch de la lista blanca'; whitelist off and on: 'lista blanca desactivada', 'lista blanca activada'. Server's own notice: with only friends at home, whitelist off, then playit.gg chosen: the server turned it back on and the bell said 'La lista blanca de v0.31.4 test 1200 está activada ahora, porque se puede acceder a él desde internet (se eligió playit.gg para los amigos de fuera). Añade a tus amigos en la página Jugadores.' (name kept, reason translated). An update check's note: 'Buscando actualizaciones: al día'. Error texts (e.g. an unknown player name) are still English: that is #550, for 0.31.5 by the owner's choice.",
+      "evidence": "Browser run in Español; the notes and bell read from the page; screenshots"
+    },
+    "1208": {
+      "status": "pass",
+      "tested_at": "2026-12-20T23:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 5 (2966ce7), test panel 29990, Español. Started and stopped the server called 'A Minecraft server' (Fabric 1.21.1; running after 12 s): the bell's messages 'El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido' each end with '· A Minecraft server'; 'Un servidor de Minecraft' nowhere in the bell (on candidate 3 every line ended '· Un servidor de Minecraft': #551). Inside a message, the name of the server 'v0.31.4 test 1200' is kept as it is too.",
+      "evidence": "Browser run in Español; bell items read from the page; screenshot"
     }
   },
-  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth."
+  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
 }
