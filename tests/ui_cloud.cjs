@@ -61,6 +61,16 @@ const path = require('node:path');
     assert.match(await card.innerText(), /rate_limit_exceeded[\s\S]*use your own Google client ID/);
     assert.match(await link.getAttribute('href'), /^https:\/\/accounts\.google\.com\//);
     assert.equal(await link.getAttribute('target'), '_blank');
+    // Pressed, the sign-in opens in a tab the page's script opens (no way back to the page), not by the link itself:
+    // only such a tab may Craft Conductor's page at the end close in Chrome, after the service's pages (#561).
+    await context.route('https://accounts.google.com/**', (route) => route.fulfill({ contentType: 'text/html', body: '<p>Google</p>' }));
+    await page.evaluate(() => { window.__opened = []; window.open = (...a) => { window.__opened.push(a); return null; }; });
+    const tabs = context.pages().length;
+    await link.click();
+    await page.waitForTimeout(1000);
+    assert.deepEqual(await page.evaluate(() => window.__opened), [[await link.getAttribute('href'), '_blank', 'noopener,noreferrer']]);
+    assert.equal(context.pages().length, tabs, 'the link opened a tab of its own too');
+    await context.unroute('https://accounts.google.com/**');
     await shotOf(card, 'folders-signing-in');
     const pasted = card.getByRole('textbox', { name: 'The address the browser ended on' });
     await pasted.fill('http://127.0.0.1:53682/?state=other&code=x');
