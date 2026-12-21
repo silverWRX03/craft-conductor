@@ -252,6 +252,15 @@ function pctBar(pct, cls = "bar") {
   return h("div", { class: cls, "aria-hidden": "true" }, fillEl);
 }
 const CLOUD_ICONS = { drive: "drive", dropbox: "dropbox", onedrive: "onedrive", s3: "bucket" };
+// A cloud's sign-in opens in a tab this page's script opens, not by following the link: Chrome lets the page the
+// sign-in ends on (Craft Conductor's) close its own tab only then, once the service's pages have been in it (#561).
+// "noopener": no way back to this page from there. Ctrl, Shift or the middle button: as a link.
+function openSignInTab(e) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  window.open(e.currentTarget.href, "_blank", "noopener,noreferrer");
+}
+
 function cloudCard() {
   const box = h("div", { class: "mb" });
   let info = null, pick = "drive", s3Form = false, then = null, error = "", timer = null, shown = false, pastedText = "";
@@ -336,7 +345,7 @@ function cloudCard() {
       title(h("span", { class: "cloud-chip" }, svcIcon(sg.service), name)),
       h("ol", { class: "cloud-steps" },
         h("li", {}, h("span", { class: "cloud-step" }, "1"), h("div", { class: "grow row" },
-          sg.link ? h("a", { class: "btn primary", href: sg.link, target: "_blank", rel: "noopener noreferrer" }, t("Sign in to {service}").replace("{service}", name), ccSvg("ext", "cc-inline-icon cloud-ext"))
+          sg.link ? h("a", { class: "btn primary", href: sg.link, target: "_blank", rel: "noopener noreferrer", onclick: openSignInTab }, t("Sign in to {service}").replace("{service}", name), ccSvg("ext", "cc-inline-icon cloud-ext"))
             : h("button", { type: "button", class: "btn primary", disabled: true }, "Getting the link…"),
           h("span", { class: "muted small" }, "Opens in a new tab"))),
         h("li", {}, h("span", { class: "cloud-step" }, "2"), h("div", { class: "grow" },

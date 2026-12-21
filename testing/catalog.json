@@ -10528,5 +10528,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1213,
+    "section": "0.31.4 candidate fixes",
+    "step": "In Chrome (and Edge if you have it) on the PC that runs Craft Conductor: Craft Conductor settings → Folders → Cloud backups → Google Drive → Connect → Sign in to Google Drive. Choose your account and allow it: Google's pages go by, then the tab closes by itself and you're back on Craft Conductor's tab, which says Connected. Disconnect, Connect again, and press Cancel on Google's page: the tab shows Craft Conductor's page; its button closes the tab (no second Craft Conductor tab left open). (#561)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
