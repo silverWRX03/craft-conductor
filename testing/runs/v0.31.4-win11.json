@@ -23,7 +23,8 @@
     1208,
     1209,
     1210,
-    1211
+    1211,
+    1212
   ],
   "changes": [
     "files",
@@ -66,7 +67,8 @@
     1208,
     1209,
     1210,
-    1211
+    1211,
+    1212
   ],
   "results": {
     "1200": {
@@ -103,6 +105,13 @@
       "tester": "Claude Code",
       "notes": "Candidate 5 (2966ce7), test panel 29990, Español. Started and stopped the server called 'A Minecraft server' (Fabric 1.21.1; running after 12 s): the bell's messages 'El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido' each end with '· A Minecraft server'; 'Un servidor de Minecraft' nowhere in the bell (on candidate 3 every line ended '· Un servidor de Minecraft': #551). Inside a message, the name of the server 'v0.31.4 test 1200' is kept as it is too.",
       "evidence": "Browser run in Español; bell items read from the page; screenshot"
+    },
+    "1211": {
+      "status": "pass",
+      "tested_at": "2026-12-21T01:07:22+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 6 (b84e1aa, exe sha256 0d27d4f2), test panel 29990. New server -> Supervivencia fluida (Smooth survival), named 'v0.31.4 test 1211': Fabric on Minecraft 26.4 with Fabric API, FerriteCore, Krypton and Lithium. Its bell message in Español shows 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API 0.170.0+26.4.1' and under it only '+ FerriteCore 9.0.0-fabric / + Krypton 0.3.3 / + Lithium mc26.4-0.27.1-fabric'; in English the same ('Updated: Minecraft (new install) -> 26.4 / loader (none) -> 0.20.1 / + Fabric API …', then only the other three mods). On candidate 5 the whole message was repeated under the first lines (#557).",
+      "evidence": "Browser run, bell read in Español and English; screenshots"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
