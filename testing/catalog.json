@@ -10520,5 +10520,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1212,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: on a server's Friends page, choose another way for friends (playit.gg or Solo amigos en casa) and reload the page at once, before the note shows: no red message, and none in the bell (top right). Then, on a phone through remote access, switch the phone to airplane mode and press an action (for example Comprobar ahora on Updates): the red message says in Spanish that Craft Conductor didn't answer and to check the connection (not 'Failed to fetch'). (#559)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

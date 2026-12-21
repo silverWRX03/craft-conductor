@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "इसका एक playit.gg पता है",
   "Router (UPnP) opens its port": "राउटर (UPnP) इसका पोर्ट खोलता है",
   "a public address is set in Sharing with friends": "दोस्तों के साथ साझा करना में एक सार्वजनिक पता सेट है",
-  "Check my setup reached it from the internet": "मेरा सेटअप जाँचें ने इंटरनेट से इस तक पहुँच बनाई"
+  "Check my setup reached it from the internet": "मेरा सेटअप जाँचें ने इंटरनेट से इस तक पहुँच बनाई",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "Craft Conductor ने जवाब नहीं दिया। इस डिवाइस का कनेक्शन जाँचें, फिर से कोशिश करें।"
 }

@@ -3556,5 +3556,6 @@
   "it has a playit.gg address": "ele tem um endereço do playit.gg",
   "Router (UPnP) opens its port": "O roteador (UPnP) abre a porta dele",
   "a public address is set in Sharing with friends": "há um endereço público em Compartilhar com amigos",
-  "Check my setup reached it from the internet": "Verificar minha configuração o alcançou pela internet"
+  "Check my setup reached it from the internet": "Verificar minha configuração o alcançou pela internet",
+  "Craft Conductor didn't answer. Check this device's connection, then try again.": "O Craft Conductor não respondeu. Verifique a conexão deste dispositivo e tente de novo."
 }
