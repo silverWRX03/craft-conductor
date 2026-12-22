@@ -347,16 +347,23 @@
     },
     "1203": {
       "status": "pass",
-      "tested_at": "2026-12-22T01:56:58+00:00",
+      "tested_at": "2026-12-22T05:01:32+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Cancel pressed on Google's page: the tab showed Craft Conductor's page ('El inicio de sesión no terminó', 'Vuelve a Craft Conductor e inténtalo de nuevo.'; Chrome had auto-translated it, the Spanish was read from the page the app wrote), its button closed the tab, and the box said Google Drive wasn't allowed access (no 'Help:'; that sentence is still in English: #550). Allowed (done first): the tab closed by itself and the page said Conectado. An earlier try was answered after more than 10 minutes: the box had gone back to Conectar without saying why (#565).",
-      "evidence": "Owner's sign-ins; tabs, end page and the box read after each; screenshots in the session",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Cancel on Google's page: Craft Conductor's page, its button closed that tab (the owner). Then allowed: the tab closed by itself (the owner), the box said Conectado and no extra tab was left (read after). The refusal's sentence in the box is still in English: #550.",
+      "evidence": "Owner's sign-ins and report; the open tabs, the box and the panel's log read after",
       "supersedes": {
-        "status": "fail",
-        "tested_at": "2026-12-21T15:06:28+00:00",
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
         "tester": "Owner + Claude Code",
-        "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español, in Chrome on this PC. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: Google's page named Craft Conductor and asked only for drive.file; its Privacy Policy link is the website's Privacy page. Allowed: the panel said Conectado, but the sign-in tab didn't close by itself, and its button opened a second control panel in it. Chrome refuses window.close() in a tab opened by a link once it has shown more than one page (checked in this Chrome). #561; the Cancel part not reached on this candidate.",
-        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/561"
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Cancel pressed on Google's page: the tab showed Craft Conductor's page ('El inicio de sesión no terminó', 'Vuelve a Craft Conductor e inténtalo de nuevo.'; Chrome had auto-translated it, the Spanish was read from the page the app wrote), its button closed the tab, and the box said Google Drive wasn't allowed access (no 'Help:'; that sentence is still in English: #550). Allowed (done first): the tab closed by itself and the page said Conectado. An earlier try was answered after more than 10 minutes: the box had gone back to Conectar without saying why (#565).",
+        "evidence": "Owner's sign-ins; tabs, end page and the box read after each; screenshots in the session",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-21T15:06:28+00:00",
+          "tester": "Owner + Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español, in Chrome on this PC. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: Google's page named Craft Conductor and asked only for drive.file; its Privacy Policy link is the website's Privacy page. Allowed: the panel said Conectado, but the sign-in tab didn't close by itself, and its button opened a second control panel in it. Chrome refuses window.close() in a tab opened by a link once it has shown more than one page (checked in this Chrome). #561; the Cancel part not reached on this candidate.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/561"
+        }
       }
     },
     "1214": {
@@ -389,24 +396,45 @@
     },
     "1213": {
       "status": "pass",
-      "tested_at": "2026-12-22T01:56:58+00:00",
+      "tested_at": "2026-12-22T05:01:33+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the sign-in tab closed by itself (the owner saw it), back on Craft Conductor's tab, which said Conectado. Disconnected, Conectar again, Cancel on Google's page: Craft Conductor's page; its button closed the tab, and only the one Craft Conductor tab was left. Edge not tried. #561 is fixed.",
-      "evidence": "Owner's sign-ins; the open tabs listed before and after"
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the tab closed by itself. Cancelled: the button on Craft Conductor's page closed the tab. Only the one Craft Conductor tab was left. Edge not tried.",
+      "evidence": "Owner's sign-ins and report; the open tabs listed after",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the sign-in tab closed by itself (the owner saw it), back on Craft Conductor's tab, which said Conectado. Disconnected, Conectar again, Cancel on Google's page: Craft Conductor's page; its button closed the tab, and only the one Craft Conductor tab was left. Edge not tried. #561 is fixed.",
+        "evidence": "Owner's sign-ins; the open tabs listed before and after"
+      }
     },
     "1197": {
       "status": "pass",
-      "tested_at": "2026-12-22T02:06:13+00:00",
+      "tested_at": "2026-12-22T05:01:31+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, the owner's phone through Tailscale (asked to use mobile data). Craft Conductor settings → Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… at once, a folder named 'a', Cancel. The owner: it all worked. Checked on the PC: the new folder is in the folder that was typed (E:\\craft-conductor\\t\\a), nothing was made in the old one, and the Exports folder is unchanged.",
-      "evidence": "Owner's report; the folders and the setting read on the PC after"
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… 'a', Cancel; the owner reported nothing wrong. Checked on the PC: the folder is in the one typed (E:\\craft-conductor\\t\\a, made 22:32), nothing in the old one, and the Exports setting is unchanged. A slow answer is covered by test_ui_folder_browser_slow in CI.",
+      "evidence": "Owner's report; the folders and the setting read on the PC after",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T02:06:13+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, the owner's phone through Tailscale (asked to use mobile data). Craft Conductor settings → Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… at once, a folder named 'a', Cancel. The owner: it all worked. Checked on the PC: the new folder is in the folder that was typed (E:\\craft-conductor\\t\\a), nothing was made in the old one, and the Exports folder is unchanged.",
+        "evidence": "Owner's report; the folders and the setting read on the PC after"
+      }
     },
     "1212": {
-      "status": "fail",
-      "tested_at": "2026-12-22T02:16:52+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:32+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. PC half passes: changing the way for friends and reloading at once shows no red message, and none in the bell. Phone half fails: the owner's Android phone through Tailscale, airplane mode on, Comprobar ahora on Updates: no message at all, and the app seemed frozen; the press never reached the PC. Reproduced in Edge at phone size with requests that never get an answer: no message after 40 seconds. https://github.com/silverWRX03/craft-conductor/issues/567",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/567"
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. PC: another way for friends chosen and the page reloaded at once, twice: no red message, none in the bell. Phone through Tailscale, airplane mode on, Check now on Updates: the red message showed (the owner; their phone translates pages, so its Spanish was read in Edge at phone size: 'Craft Conductor no respondió. Comprueba la conexión de este dispositivo y vuelve a intentarlo.'). Candidate 9's failure (#567) is fixed.",
+      "evidence": "Owner's report; Edge (results/v0.31.4/c10/1212.log, 1215-hang.log)",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-22T02:16:52+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. PC half passes: changing the way for friends and reloading at once shows no red message, and none in the bell. Phone half fails: the owner's Android phone through Tailscale, airplane mode on, Comprobar ahora on Updates: no message at all, and the app seemed frozen; the press never reached the PC. Reproduced in Edge at phone size with requests that never get an answer: no message after 40 seconds. https://github.com/silverWRX03/craft-conductor/issues/567",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/567"
+      }
     },
     "1216": {
       "status": "pass",
@@ -414,6 +442,20 @@
       "tester": "Claude Code",
       "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Folders → Copias en la nube → Google Drive → Conectar: 'Esperando el inicio de sesión… (hasta 10 minutos)'. Cancelar: nothing said. Conectar again and left alone from 21:38:04: at 21:48:42 the box said 'El inicio de sesión tardó más de 10 minutos: empiézalo de nuevo. ¿Google dijo \"rate_limit_exceeded\"? Entonces inténtalo más tarde, o usa tu propio ID de cliente de Google (Avanzado).', with Conectar under it. The same in the owner's Chrome, open on that page while the time ran out: it changed by itself. The ☰ button's screen-reader label is 'Menú' (#566).",
       "evidence": "Edge (headless) and the owner's Chrome; the box and the label read from the page (results/v0.31.4/c10/1216-start.log, 1216-ended.log)"
+    },
+    "1198": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:32+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). v0.31.4 test 1201 (stopped) → Backups: Restore… ready right away, the list stayed still (the owner). Then in Edge at phone size, slowed to 0.9 s a request: the focus put on Check at once stayed on that same button for 10 s and was never lost; Restore… was greyed out for under 2 s, until the page knew that the server is stopped, then ready with no redraw. TalkBack not used.",
+      "evidence": "Owner's report; Edge with a slowed connection (results/v0.31.4/c10/1198.log)"
+    },
+    "1215": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Updates page open, airplane mode on with Tailscale on, Check now: the red message showed; airplane mode off: the page worked again without a reload (the owner). Read on the PC after: the server's last check was 'just now'. In Edge at phone size with no answers at all: the message within 14 s, and the menu still opens.",
+      "evidence": "Owner's report; the last check read on the PC; Edge (results/v0.31.4/c10/1215-hang.log)"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
