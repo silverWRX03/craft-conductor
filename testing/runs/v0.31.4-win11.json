@@ -515,10 +515,17 @@
     },
     "815": {
       "status": "pass",
-      "tested_at": "2026-12-22T05:54:29+00:00",
+      "tested_at": "2026-12-22T05:54:53+00:00",
       "tester": "Claude Code",
       "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-21). No detection since the candidate was built, covering every fix and gate test of this run (downloads, mods, two modpacks, Java, backups, updates). Scans asked for: the release exe itself (MpCmdRun: found no threats) and the whole gate home (servers, mods, Java, backups; 23 minutes): nothing found. The exe was not blocked or quarantined when it started.",
-      "evidence": "results/v0.31.4/c10/gate/815.log; MpCmdRun on the exe, 2026-12-22 00:0x"
+      "evidence": "results/v0.31.4/c10/gate/815.log; MpCmdRun on the exe, 2026-12-21 23:53",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T05:54:29+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-21). No detection since the candidate was built, covering every fix and gate test of this run (downloads, mods, two modpacks, Java, backups, updates). Scans asked for: the release exe itself (MpCmdRun: found no threats) and the whole gate home (servers, mods, Java, backups; 23 minutes): nothing found. The exe was not blocked or quarantined when it started.",
+        "evidence": "results/v0.31.4/c10/gate/815.log; MpCmdRun on the exe, 2026-12-22 00:0x"
+      }
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
