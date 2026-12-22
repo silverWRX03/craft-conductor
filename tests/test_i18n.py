@@ -863,6 +863,100 @@ def test_every_notice_and_answer_from_the_server_is_translated():
                 assert not re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out), (code, text, out)
 
 
+def _in_each_language(texts, fn="t"):
+    """What the page's t() (or another function of i18n.js) makes of each text, in each language."""
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps(list(texts)), fn],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_labels_the_server_sends_are_translated():
+    """Remote access & phones listed "Tailscale, secure (...): for the phone app" and "Your address (...)" in English in
+    every language: web.py puts them in an answer's "label", which no test read (#563). Each label with words of its own
+    has an entry in every language, and the page's t() turns it, filled in, into that language with its value as it is."""
+    import ast
+    labels = set()
+    for node in ast.walk(ast.parse((ROOT / "src" / "craft_conductor" / "web.py").read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Dict):
+            continue
+        for key, value in zip(node.keys, node.values):
+            if isinstance(key, ast.Constant) and key.value == "label" and isinstance(value, ast.JoinedStr):
+                text = "".join(v.value if isinstance(v, ast.Constant) else "Alpha-1" for v in value.values)
+                if re.search(r"[A-Za-z]{3,}", NAMES_ONLY.sub("", text.replace("Alpha-1", ""))):
+                    labels.add(text)
+    assert {"Home network (Alpha-1)", "Tailscale, secure (Alpha-1): for the phone app", "Your address (Alpha-1)"} <= labels
+    for code, got in _in_each_language(labels).items():
+        for text in labels:
+            assert got[text] != text and "Alpha-1" in got[text], (code, text, got[text])
+
+
+def test_the_choices_of_a_server_setting_are_translated():
+    """A server's Settings called a world type "Single biome surface" in every language, made from Minecraft's own word for
+    it, while the New server page has it translated as "Single biome" (#563). The page shows a world type by its name in
+    WORLD_TYPES, and every other choice by its word; each has an entry in every language."""
+    from craft_conductor import serverprops
+    js = (WEBUI / "app-world.js").read_text(encoding="utf-8")
+    table = js[js.index("const WORLD_TYPES"):js.index("// A project's links")]
+    types = dict(re.findall(r'\["(minecraft:\w+)", "([^"]+)"', table))
+    assert "p.choices.map((c) => h(\"option\", { value: c }, choice(c)))" in js and "WORLD_TYPES.find(([v]) => v === c)" in js
+    choices = {p.key: p.choices for p in serverprops.PROPS if p.choices}
+    assert set(choices["level-type"]) == set(types)
+    shown = {types.get(c) or c.replace("_", " ").capitalize() for each in choices.values() for c in each}
+    assert "Single biome" in shown and not any("surface" in x for x in shown)
+    for code in web.LANGUAGES:
+        missing = [x for x in shown if x not in translations(code)]
+        assert not missing, (code, missing)
+
+
+# The mod sites' categories, as their lists had them on 2026-12-21 ...
+SITE_CATEGORIES = {
+    "modrinth": "adventure cursed decoration economy equipment food game-mechanics library magic management minigame mobs "
+                "optimization social storage technology transportation utility worldgen challenging combat kitchen-sink "
+                "lightweight multiplayer quests modded realistic simplistic themed tweaks vanilla-like cartoon fantasy "
+                "semi-realistic".split(),
+    "curseforge": ["API and Library", "Addons", "Adventure and RPG", "Armor, Tools, and Weapons", "Automation", "Biomes",
+                   "Bug Fixes", "Cosmetic", "CreativeMode", "Dimensions", "Education", "Energy",
+                   "Energy, Fluid, and Item Transport", "Farming", "Food", "Genetics", "Horror", "Magic",
+                   "Map and Information", "Miscellaneous", "Mobs", "Ores and Resources", "Performance", "Player Transport",
+                   "Processing", "Redstone", "Server Utility", "Storage", "Structures", "Technology", "Twitch Integration",
+                   "Utility & QoL", "World Gen", "Combat / PvP", "Expert", "Exploration", "Extra Large", "Hardcore",
+                   "Map Based", "Mini Game", "Multiplayer", "Quests", "Sci-Fi", "Small / Light", "Tech"],
+}
+# ... and those that are names (of mods, mostly): the same in every language.
+CATEGORY_NAMES = ["Applied Energistics 2", "Blood Magic", "Buildcraft", "CraftTweaker", "Create", "Farmer's Delight", "Forestry",
+                  "FTB Official Pack", "Galacticraft", "Industrial Craft", "Integrated Dynamics", "KubeJS", "MCreator",
+                  "ModJam 2025", "Refined Storage", "RLCraft", "Skyblock", "Thaumcraft", "Thermal Expansion",
+                  "Tinker's Construct", "Twilight Forest", "Vanilla+"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_mod_categories_are_translated_and_names_kept():
+    """The mod browser's categories were English in every language: they come from Modrinth, CurseForge and Hangar, and were
+    marked as names (#563). The words are translated, a project's own ("game-mechanics") like the list's; a category named
+    after a mod is kept: "Create" is one, and also the word on a button."""
+    from craft_conductor.browse import Browser
+    words = [*SITE_CATEGORIES["modrinth"], *SITE_CATEGORIES["curseforge"], *Browser.HANGAR_CATEGORIES]
+    js = (WEBUI / "i18n.js").read_text(encoding="utf-8")
+    table = js[js.index("const CATEGORY_WORDS"):js.index("function categoryText")]
+    listed = json.loads("[" + table[table.index("[") + 1:table.index("]")].rstrip().rstrip(",") + "]")
+    as_listed = {w if w in listed else re.sub("[_-]", " ", w).capitalize() for w in words}
+    assert as_listed == set(listed) and len(listed) == len(set(listed)), as_listed ^ set(listed)
+    for code in web.LANGUAGES:
+        missing = [w for w in listed if w not in translations(code)]
+        assert not missing, (code, missing)
+    for code, got in _in_each_language([*words, *CATEGORY_NAMES], "categoryText").items():
+        for w in words:
+            assert got[w] == translations(code)[w if w in listed else re.sub("[_-]", " ", w).capitalize()], (code, w, got[w])
+        for name in CATEGORY_NAMES:
+            assert got[name] == name, (code, name, got[name])
+    for name in ("app-world.js", "join.js"):  # (both mod browsers: the list, and a project's own)
+        src = (WEBUI / name).read_text(encoding="utf-8")
+        assert src.count("categoryText(c.name)") == 1 and src.count("categoryText(c))") == 1, name
+
+
 def test_a_name_in_a_message_is_kept():
     """A server called "A Minecraft server" was translated inside a message the page put together ("La lista blanca de
     Un servidor de Minecraft..."): a value with spaces is translated, which is right for a reason in the message but not
