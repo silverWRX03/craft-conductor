@@ -1,10 +1,11 @@
 // Runs the panel's i18n.js in each language and prints what t() makes of the texts given (#491, #492).
-// node i18n_filled.cjs <webui folder> <json list of texts>  ->  {"de": {"text": "translation", ...}, ...}
+// (or what another of its functions makes of them: categoryText, #563).
+// node i18n_filled.cjs <webui folder> <json list of texts> [function]  ->  {"de": {"text": "translation", ...}, ...}
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const [webui, textsJson] = process.argv.slice(2);
+const [webui, textsJson, fn = "t"] = process.argv.slice(2);
 const texts = JSON.parse(textsJson);
 const code = fs.readFileSync(path.join(webui, "i18n.js"), "utf8");
 const out = {};
@@ -15,6 +16,6 @@ for (const lang of ["es", "pt", "fr", "de", "hi", "zh", "vi", "ar", "ko"]) {
   ctx.catalog = catalog;
   vm.runInContext("I18N = Object.assign({}, catalog, REVIEWED_I18N[LANG] || {});", ctx);
   ctx.texts = texts;
-  out[lang] = vm.runInContext("Object.fromEntries(texts.map((s) => [s, t(s)]))", ctx);
+  out[lang] = vm.runInContext(`Object.fromEntries(texts.map((s) => [s, ${fn}(s)]))`, ctx);
 }
 process.stdout.write(JSON.stringify(out));

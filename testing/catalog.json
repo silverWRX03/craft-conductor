@@ -10536,5 +10536,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1214,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: Remote access & phones (with Tailscale on): under Pair a phone, each address in the list is in Spanish ('Tailscale, segura (…): para la app del móvil'), the address itself as it is. A server's Settings → World type: 'Bioma único', no 'Single biome surface'. Mods → Download mods: the category list is in Spanish for Modrinth and CurseForge ('Aventura', 'Decoración'…), but a category named after a mod keeps its name (CurseForge's 'Create', 'Thaumcraft'); open a mod: its category tags and links ('Código fuente ↗') are in Spanish, its own description as on the site. Pick a category: the list shows that category's mods. (#563)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

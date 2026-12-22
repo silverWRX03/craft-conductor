@@ -8,6 +8,9 @@
 const WORLD_TYPES = [["minecraft:normal", "Normal", "The usual Minecraft world."], ["minecraft:large_biomes", "Large biomes", "Biomes 4× bigger."],
   ["minecraft:amplified", "Amplified", "Huge mountains (needs a fast computer)."], ["minecraft:flat", "Flat", "Superflat, for building."],
   ["minecraft:single_biome_surface", "Single biome", "One biome everywhere."]];
+// A project's links, by the names Modrinth and CurseForge give them (Hangar's come with their author's own words).
+const PROJECT_LINKS = { source_url: "Source ↗", issues_url: "Issues ↗", wiki_url: "Wiki ↗", discord_url: "Discord ↗",
+  sourceUrl: "Source ↗", issuesUrl: "Issues ↗", wikiUrl: "Wiki ↗", websiteUrl: "Website ↗" };
 const MAP_SIZES = [[128, "256 × 256 (quick)"], [256, "512 × 512"], [512, "1024 × 1024 (slow)"]];
 const biomeLabel = (id) => {
   const [ns, name] = id.includes(":") ? id.split(":") : ["minecraft", id];
@@ -834,11 +837,11 @@ function browserPanel(params, host) {
         h("p", { class: "muted small" }, t("The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version.") +
           (p.source === "curseforge" ? " " + t("CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead.") : "")),
         h("div", { class: "row mt-s" }, usePack)) : null,
-      p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag" }, c))) : null,
+      p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag", translate: "no" }, categoryText(c)))) : null,
       p.gallery.length ? h("div", { class: "gallery mt" }, p.gallery.map((g) => h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" },
         h("img", { src: g.url, alt: g.title || "", loading: "lazy", referrerpolicy: "no-referrer" })))) : null,
       Object.keys(p.links).length ? h("div", { class: "row mt-s small" }, Object.entries(p.links).map(([k, v]) =>
-        h("a", { href: v, target: "_blank", rel: "noopener noreferrer" }, k.replace("_url", "").replace(/^./, (x) => x.toUpperCase()) + " ↗"))) : null,
+        h("a", { href: v, target: "_blank", rel: "noopener noreferrer", translate: "no" }, PROJECT_LINKS[k] ? t(PROJECT_LINKS[k]) : k + " ↗"))) : null,
       h("div", { class: "mt" }, richText(p.body, p.body_format)));
     details.scrollTop = 0;
   };
@@ -909,7 +912,7 @@ function browserPanel(params, host) {
   version.addEventListener("change", () => { st.version = version.value.trim(); search(); });
   const loadCategories = async () => {
     const r = await api(`${base}/categories?type=${kind}&source=${st.source}`).catch(() => null);
-    fill(category, h("option", { value: "" }, "All categories"), r ? r.categories.map((c) => h("option", { value: c.id, translate: "no" }, c.name)) : []);
+    fill(category, h("option", { value: "" }, "All categories"), r ? r.categories.map((c) => h("option", { value: c.id, translate: "no" }, categoryText(c.name))) : []);
   };
 
   // On a phone the results get the screen (#331): the filters other than the search fold into Filters, the
@@ -946,6 +949,7 @@ function browserPanel(params, host) {
 const WORLD_CARD_PROPS = ["level-seed", "level-type", "generate-structures", "hardcore"];
 function propsEditor(schema, values) {
   const pretty = (c) => c.replace(/^minecraft:/, "").replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
+  const choice = (c) => (WORLD_TYPES.find(([v]) => v === c) || [c, pretty(c)])[1];  // (a world type by its name, as on New server)
   const field = (p) => {
     const set = (v) => { values[p.key] = String(v); };
     const hint = p.help ? h("span", { class: "muted small" }, p.help) : null;
@@ -957,7 +961,7 @@ function propsEditor(schema, values) {
     let input;
     if (p.kind === "int") input = h("input", { type: "number", min: p.min, max: p.max, value: values[p.key], oninput: (e) => set(e.target.value) });
     else if (p.kind === "choice") {
-      input = h("select", { onchange: (e) => set(e.target.value) }, p.choices.map((c) => h("option", { value: c }, pretty(c))));
+      input = h("select", { onchange: (e) => set(e.target.value) }, p.choices.map((c) => h("option", { value: c }, choice(c))));
       input.value = values[p.key];
     } else input = h("input", { value: values[p.key], maxlength: p.max_len || null, oninput: (e) => set(e.target.value) });
     return h("label", {}, p.label, input, hint);
