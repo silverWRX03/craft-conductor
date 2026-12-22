@@ -2440,7 +2440,6 @@
   "Getting the link…": "Đang lấy liên kết…",
   "Opens in a new tab": "Mở trong thẻ mới",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "Trên máy tính này, nó tự hoàn tất. Ở nơi khác, trình duyệt sẽ dừng ở một trang không tải được: hãy sao chép địa chỉ của trang đó và dán vào đây.",
-  "Waiting for sign-in…": "Đang chờ đăng nhập…",
   "Storage type": "Loại lưu trữ",
   "Region (optional)": "Vùng (không bắt buộc)",
   "Endpoint": "Endpoint",
@@ -3643,5 +3642,9 @@
   "Website ↗": "Trang web ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale, bảo mật ({name}): cho ứng dụng điện thoại",
-  "Your address ({custom})": "Địa chỉ của bạn ({custom})"
+  "Your address ({custom})": "Địa chỉ của bạn ({custom})",
+  "Menu": "Menu",
+  "Waiting for sign-in… (up to {minutes} minutes)": "Đang chờ đăng nhập… (tối đa {minutes} phút)",
+  "The sign-in took longer than {minutes} minutes: start it again.": "Việc đăng nhập mất hơn {minutes} phút: hãy bắt đầu lại.",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google có báo \"rate_limit_exceeded\" không? Nếu có, hãy thử lại sau, hoặc dùng ID ứng dụng khách Google của riêng bạn (Nâng cao)."
 }

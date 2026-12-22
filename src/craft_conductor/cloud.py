@@ -535,12 +535,11 @@ class SignIn:
         if self.state != "waiting":
             return
         self.state = "cancelled"
-        self.error = f"the sign-in took longer than {SIGN_IN_MINUTES} minutes" if why == "time" else ""
+        self.error = f"The sign-in took longer than {SIGN_IN_MINUTES} minutes: start it again." if why == "time" else ""
         if why == "time" and self.limited:
             # (Google shows its "Error 403: rate_limit_exceeded" on its own page and never comes back here)
-            app = "rclone's shared Google app" if self.limited == "rclone" else "Craft Conductor's Google app"
-            self.error += (f". If Google said \"rate_limit_exceeded\", it's limiting sign-ins through {app} right now: "
-                           "try again later, or use your own Google client ID (Advanced, under Connect).")
+            self.error += (" Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID "
+                           "(Advanced).")
         try:
             self.proc.kill()
         except OSError:
@@ -605,7 +604,8 @@ class Cloud:
                 "since": c.get("since"), "problem": self.problem, "space": dict(self.space) if c else {},
                 "installed": bool(found), "version": VERSION, "available": asset_name() is not None,
                 "download": dict(self.downloading),
-                "signin": {"service": s.service, "state": s.state, "link": s.link, "error": s.error} if s else None,
+                "signin": {"service": s.service, "state": s.state, "link": s.link, "error": s.error,
+                           "minutes": SIGN_IN_MINUTES} if s else None,
                 "services": SERVICES, "providers": PROVIDERS,
                 "google_app": "craft-conductor" if builtin_google_client() else "rclone"}
 

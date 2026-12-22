@@ -2445,7 +2445,6 @@
   "Getting the link…": "جارٍ جلب الرابط…",
   "Opens in a new tab": "يُفتح في علامة تبويب جديدة",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "على هذا الحاسوب ينتهي الأمر تلقائيًا. في غيره، ينتهي المتصفح عند صفحة لا تُحمَّل: انسخ عنوانها والصقه هنا.",
-  "Waiting for sign-in…": "بانتظار تسجيل الدخول…",
   "Storage type": "نوع التخزين",
   "Region (optional)": "المنطقة (اختياري)",
   "Endpoint": "نقطة الوصول",
@@ -3643,5 +3642,9 @@
   "Website ↗": "الموقع ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale، آمن ({name}): لتطبيق الهاتف",
-  "Your address ({custom})": "عنوانك ({custom})"
+  "Your address ({custom})": "عنوانك ({custom})",
+  "Menu": "القائمة",
+  "Waiting for sign-in… (up to {minutes} minutes)": "بانتظار تسجيل الدخول… (حتى {minutes} دقيقة)",
+  "The sign-in took longer than {minutes} minutes: start it again.": "استغرق تسجيل الدخول أكثر من {minutes} دقيقة: ابدأه من جديد.",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "هل قالت Google \"rate_limit_exceeded\"؟ حاول إذن لاحقاً، أو استخدم معرّف عميل Google الخاص بك (متقدم)."
 }

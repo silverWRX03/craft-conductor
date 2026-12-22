@@ -1004,3 +1004,13 @@ def test_the_help_page_names_buttons_in_the_language():
         assert not left, (code, left[:3])
         assert tr.get("or") and tr["or"] != "or", code
 
+
+def test_the_pages_own_labels_are_in_every_language():
+    """The menu button on phones was "Toggle App Navigation" to a screen reader in every language (#566): what
+    index.html itself says in a label, a title or an empty field has a translation."""
+    html = (Path(web.__file__).with_name("webui") / "index.html").read_text(encoding="utf-8")
+    words = set(re.findall(r'\b(?:aria-label|title|placeholder)="([^"]+)"', html)) - KEEP
+    assert "Menu" in words and len(words) >= 5
+    for code in web.LANGUAGES:
+        missing = sorted(w for w in words if w not in translations(code))
+        assert not missing, (code, missing)

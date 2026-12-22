@@ -2429,7 +2429,6 @@
   "Getting the link…": "Obtendo o link…",
   "Opens in a new tab": "Abre em uma nova aba",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "Neste computador termina sozinho. Em outro lugar, o navegador para numa página que não carrega: copie o endereço dela e cole aqui.",
-  "Waiting for sign-in…": "Aguardando a entrada…",
   "Storage type": "Tipo de armazenamento",
   "Region (optional)": "Região (opcional)",
   "Endpoint": "Endpoint",
@@ -3643,5 +3642,9 @@
   "Website ↗": "Site ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale, seguro ({name}): para o app do celular",
-  "Your address ({custom})": "Seu endereço ({custom})"
+  "Your address ({custom})": "Seu endereço ({custom})",
+  "Menu": "Menu",
+  "Waiting for sign-in… (up to {minutes} minutes)": "Aguardando a entrada… (até {minutes} minutos)",
+  "The sign-in took longer than {minutes} minutes: start it again.": "A entrada demorou mais de {minutes} minutos: comece de novo.",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "O Google disse \"rate_limit_exceeded\"? Então tente mais tarde, ou use seu próprio ID de cliente do Google (Avançado)."
 }
