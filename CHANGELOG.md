@@ -7,6 +7,9 @@ its fix will say which version it's in.
 ## 0.31.4 (2026-12-19)
 
 **Fixed**
+- On a phone that lost its connection while Tailscale was on, pressing a button did nothing: no message, and the page seemed frozen. It now says after a few seconds that Craft Conductor didn't answer (#567).
+- Connecting a cloud for backups: when the sign-in's 10 minutes ran out, the box went back to **Connect** without a word. It now says so, and shows the time you have while it waits (#565).
+- The menu button on phones was read out in English by screen readers in every language (#566).
 - Connecting Google Drive, Dropbox or OneDrive in a browser on this computer ended on a page that said "Success! All done. Please go back to rclone.", a program you never chose. That tab now closes by itself once you've signed in, and Craft Conductor's page says when it's connected; if the sign-in didn't go through, the tab says so in Craft Conductor's words and language, with a button back. Pressing **Cancel** on Google's page left only "Help:" in Craft Conductor's sign-in box; it now says Google Drive wasn't allowed access, and to connect again and allow it (#530, #531, #561).
 - In a language other than English, names were translated as if they were the page's own words: a server called "A Minecraft server" showed as "Un servidor de Minecraft" under **Craft Conductor settings** → **Connections** and on a server's **Java** page, and a mod's own description in the mod browser came out half translated ("Añade a mod menu to view the list of mods you have installed."). Names of servers, mods, players, backups and worlds, and what mod authors write, are now shown as they are (#538, #540).
 - On a server's **Java** page in another language, the folder of a Java was introduced with a word meaning a time of day ("Tu propio Java a las C:\…"), "(shared)" stayed in English, and the **Why** line was all English. Each of those is a whole sentence in the language now (#535).
