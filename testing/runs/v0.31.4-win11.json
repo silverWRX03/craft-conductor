@@ -412,7 +412,7 @@
       "status": "pass",
       "tested_at": "2026-12-22T05:01:31+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… 'a', Cancel; the owner reported nothing wrong. Checked on the PC: the folder is in the one typed (E:\\craft-conductor\\t\\a, made 22:32), nothing in the old one, and the Exports setting is unchanged. A slow answer is covered by test_ui_folder_browser_slow in CI.",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… 'a', Cancel; the owner reported nothing wrong. Checked on the PC: the folder is in the one typed (E:\\craft-conductor\\t\\a, made 22:32), nothing in the old one, and the Exports setting is unchanged. A slow answer is covered by test_ui_locations.py (ui_folder_browser_slow.cjs) in CI.",
       "evidence": "Owner's report; the folders and the setting read on the PC after",
       "supersedes": {
         "status": "pass",
