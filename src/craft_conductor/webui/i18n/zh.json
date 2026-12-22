@@ -2445,7 +2445,6 @@
   "Getting the link…": "正在获取链接…",
   "Opens in a new tab": "在新标签页中打开",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "在这台电脑上会自动完成。在其他设备上，浏览器会停在一个打不开的页面：复制它的地址并粘贴到这里。",
-  "Waiting for sign-in…": "正在等待登录…",
   "Storage type": "存储类型",
   "Region (optional)": "区域（可选）",
   "Endpoint": "端点",
@@ -3643,5 +3642,9 @@
   "Website ↗": "网站 ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale，安全（{name}）：用于手机应用",
-  "Your address ({custom})": "你的地址（{custom}）"
+  "Your address ({custom})": "你的地址（{custom}）",
+  "Menu": "菜单",
+  "Waiting for sign-in… (up to {minutes} minutes)": "正在等待登录…（最多 {minutes} 分钟）",
+  "The sign-in took longer than {minutes} minutes: start it again.": "登录超过了 {minutes} 分钟：请重新开始。",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google 是否显示了 \"rate_limit_exceeded\"？如果是，请稍后再试，或使用你自己的 Google 客户端 ID（高级）。"
 }

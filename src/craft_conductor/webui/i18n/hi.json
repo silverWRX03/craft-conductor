@@ -2445,7 +2445,6 @@
   "Getting the link…": "लिंक लिया जा रहा है…",
   "Opens in a new tab": "नए टैब में खुलता है",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "इस कंप्यूटर पर यह अपने आप पूरा हो जाता है। कहीं और, ब्राउज़र ऐसे पेज पर रुकता है जो नहीं खुलता: उसका पता कॉपी करके यहाँ चिपकाएँ।",
-  "Waiting for sign-in…": "साइन इन का इंतज़ार…",
   "Storage type": "स्टोरेज का प्रकार",
   "Region (optional)": "क्षेत्र (वैकल्पिक)",
   "Endpoint": "एंडपॉइंट",
@@ -3643,5 +3642,9 @@
   "Website ↗": "वेबसाइट ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale, सुरक्षित ({name}): फ़ोन ऐप के लिए",
-  "Your address ({custom})": "आपका पता ({custom})"
+  "Your address ({custom})": "आपका पता ({custom})",
+  "Menu": "मेनू",
+  "Waiting for sign-in… (up to {minutes} minutes)": "साइन इन का इंतज़ार… ({minutes} मिनट तक)",
+  "The sign-in took longer than {minutes} minutes: start it again.": "साइन इन में {minutes} मिनट से ज़्यादा लगे: इसे फिर से शुरू करें।",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "क्या Google ने \"rate_limit_exceeded\" कहा? तो बाद में फिर कोशिश करें, या अपनी Google क्लाइंट ID इस्तेमाल करें (उन्नत)।"
 }

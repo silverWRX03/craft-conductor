@@ -2444,7 +2444,6 @@
   "Getting the link…": "링크를 가져오는 중…",
   "Opens in a new tab": "새 탭에서 열립니다",
   "On this computer it finishes by itself. Elsewhere, the browser ends on a page that won't load: copy its address and paste it here.": "이 컴퓨터에서는 자동으로 끝납니다. 다른 기기에서는 브라우저가 열리지 않는 페이지에서 멈춥니다. 그 주소를 복사해 여기에 붙여넣으세요.",
-  "Waiting for sign-in…": "로그인 기다리는 중…",
   "Storage type": "스토리지 종류",
   "Region (optional)": "리전(선택)",
   "Endpoint": "엔드포인트",
@@ -3643,5 +3642,9 @@
   "Website ↗": "웹사이트 ↗",
   "Discord ↗": "Discord ↗",
   "Tailscale, secure ({name}): for the phone app": "Tailscale, 보안({name}): 휴대폰 앱용",
-  "Your address ({custom})": "내 주소({custom})"
+  "Your address ({custom})": "내 주소({custom})",
+  "Menu": "메뉴",
+  "Waiting for sign-in… (up to {minutes} minutes)": "로그인 기다리는 중… (최대 {minutes}분)",
+  "The sign-in took longer than {minutes} minutes: start it again.": "로그인이 {minutes}분을 넘었습니다. 다시 시작하세요.",
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google에 \"rate_limit_exceeded\"가 표시되었나요? 그렇다면 나중에 다시 시도하거나, 내 Google 클라이언트 ID를 사용하세요(고급)."
 }

@@ -272,7 +272,9 @@ function cloudCard() {
     info = r;
     if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: info.download.error }); then = null; }
     if (then && info.installed) { const next = then; then = null; next(); }
-    if (info.signin && info.signin.state === "failed" && !info.connected) error = info.signin.error || "The sign-in didn't work.";
+    // (cancelled with something to say: its time ran out, #565; with nothing: Cancel was pressed)
+    const ended = info.signin && (info.signin.state === "failed" || (info.signin.state === "cancelled" && info.signin.error));
+    if (ended && !info.connected) error = info.signin.error || "The sign-in didn't work.";
     if (info.connected) s3Form = false;
     render();
     clearTimeout(timer);
@@ -355,7 +357,7 @@ function cloudCard() {
       sg.service === "drive" ? h("p", { class: "muted small" }, info.google_app === "craft-conductor"
         ? t("Google says \"rate_limit_exceeded\"? Too many people are signing in through Craft Conductor's Google app: try again later, or Cancel and use your own Google client ID (Advanced).")
         : t("Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).")) : null,
-      h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
+      h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, tf("Waiting for sign-in… (up to {minutes} minutes)", { minutes: sg.minutes })),
         h("button", { type: "button", class: "btn ghost small", onclick: () => post("/api/hub/cloud/signin/cancel") }, "Cancel")),
     ];
   };

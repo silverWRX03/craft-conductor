@@ -10544,5 +10544,21 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1215,
+    "section": "0.31.4 candidate fixes",
+    "step": "On a phone through remote access with Tailscale: open a server's Updates page, turn on airplane mode (Tailscale stays on), then press Check now. Within about 15 seconds a red message says that Craft Conductor didn't answer and to check this device's connection. Turn airplane mode off: once Tailscale is connected again, the page works by itself, with no reload. (#567)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1216,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: Craft Conductor settings → Folders → Cloud backups → Google Drive → Connect. The waiting line says how long you have (hasta 10 minutos). Leave the sign-in alone for more than 10 minutes: the box says in Spanish that it took longer than 10 minutes and to start it again, and what to do if Google said rate_limit_exceeded. Connect, then Cancel: nothing is said. At phone size, the ☰ button's screen-reader label is Menú. (#565, #566)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
