@@ -272,11 +272,18 @@
       }
     },
     "1203": {
-      "status": "fail",
-      "tested_at": "2026-12-21T15:06:28+00:00",
+      "status": "pass",
+      "tested_at": "2026-12-22T01:56:58+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español, in Chrome on this PC. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: Google's page named Craft Conductor and asked only for drive.file; its Privacy Policy link is the website's Privacy page. Allowed: the panel said Conectado, but the sign-in tab didn't close by itself, and its button opened a second control panel in it. Chrome refuses window.close() in a tab opened by a link once it has shown more than one page (checked in this Chrome). #561; the Cancel part not reached on this candidate.",
-      "evidence": "https://github.com/silverWRX03/craft-conductor/issues/561"
+      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Cancel pressed on Google's page: the tab showed Craft Conductor's page ('El inicio de sesión no terminó', 'Vuelve a Craft Conductor e inténtalo de nuevo.'; Chrome had auto-translated it, the Spanish was read from the page the app wrote), its button closed the tab, and the box said Google Drive wasn't allowed access (no 'Help:'; that sentence is still in English: #550). Allowed (done first): the tab closed by itself and the page said Conectado. An earlier try was answered after more than 10 minutes: the box had gone back to Conectar without saying why (#565).",
+      "evidence": "Owner's sign-ins; tabs, end page and the box read after each; screenshots in the session",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-21T15:06:28+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español, in Chrome on this PC. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: Google's page named Craft Conductor and asked only for drive.file; its Privacy Policy link is the website's Privacy page. Allowed: the panel said Conectado, but the sign-in tab didn't close by itself, and its button opened a second control panel in it. Chrome refuses window.close() in a tab opened by a link once it has shown more than one page (checked in this Chrome). #561; the Cancel part not reached on this candidate.",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/561"
+      }
     },
     "1214": {
       "status": "pass",
@@ -284,6 +291,20 @@
       "tester": "Claude Code",
       "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Remote access & phones, with Tailscale on: 'Tailscale, segura (…): para la app del móvil', 'Red de casa (…)', 'Tailscale (…), funciona fuera de casa'. A server's Settings → World type: Normal, Plano, Biomas grandes, Amplificado, Bioma único. The mod browser: Modrinth's 19 categories and CurseForge's in Spanish, with Create, Thaumcraft, Refined Storage and the other mods' names kept; Decoración lists mods of that category (Iris Shaders, tagged Decoración and Optimización), its links 'Código fuente', 'Problemas', 'Discord'; a CurseForge mod's tags and links ('Sitio web', 'Wiki', 'Código fuente') likewise; descriptions as on the site. 'Your address' wasn't shown here (no address of my own is set): covered by the automated test only.",
       "evidence": "Browser run in Español; the lists, tags and links read from the page; screenshots"
+    },
+    "1201": {
+      "status": "pass",
+      "tested_at": "2026-12-22T01:56:58+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: the sign-in goes through Craft Conductor's own Google app and asks only for drive.file (read from the address). The owner allowed it: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-195343-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor and its privacy link opens the website's Privacy page was read on candidate 7 (the page is Google's, the same for each build).",
+      "evidence": "Owner's sign-in; the panel's cloud state and the cloud's backup list read after (results/v0.31.4/c9/1201-backup.log)"
+    },
+    "1213": {
+      "status": "pass",
+      "tested_at": "2026-12-22T01:56:58+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the sign-in tab closed by itself (the owner saw it), back on Craft Conductor's tab, which said Conectado. Disconnected, Conectar again, Cancel on Google's page: Craft Conductor's page; its button closed the tab, and only the one Craft Conductor tab was left. Edge not tried. #561 is fixed.",
+      "evidence": "Owner's sign-ins; the open tabs listed before and after"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
