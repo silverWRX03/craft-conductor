@@ -305,6 +305,13 @@
       "tester": "Owner + Claude Code",
       "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the sign-in tab closed by itself (the owner saw it), back on Craft Conductor's tab, which said Conectado. Disconnected, Conectar again, Cancel on Google's page: Craft Conductor's page; its button closed the tab, and only the one Craft Conductor tab was left. Edge not tried. #561 is fixed.",
       "evidence": "Owner's sign-ins; the open tabs listed before and after"
+    },
+    "1197": {
+      "status": "pass",
+      "tested_at": "2026-12-22T02:06:13+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, the owner's phone through Tailscale (asked to use mobile data). Craft Conductor settings → Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… at once, a folder named 'a', Cancel. The owner: it all worked. Checked on the PC: the new folder is in the folder that was typed (E:\\craft-conductor\\t\\a), nothing was made in the old one, and the Exports folder is unchanged.",
+      "evidence": "Owner's report; the folders and the setting read on the PC after"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
