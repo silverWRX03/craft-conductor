@@ -375,10 +375,17 @@
     },
     "1201": {
       "status": "pass",
-      "tested_at": "2026-12-22T01:56:58+00:00",
+      "tested_at": "2026-12-22T03:57:30+00:00",
       "tester": "Owner + Claude Code",
-      "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: the sign-in goes through Craft Conductor's own Google app and asks only for drive.file (read from the address). The owner allowed it: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-195343-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor and its privacy link opens the website's Privacy page was read on candidate 7 (the page is Google's, the same for each build).",
-      "evidence": "Owner's sign-in; the panel's cloud state and the cloud's backup list read after (results/v0.31.4/c9/1201-backup.log)"
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first; Conectar → Iniciar sesión en Google Drive, allowed by the owner: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-215653-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor, asks only for the files it makes (drive.file) and links the website's Privacy page was read on candidates 7 and 9: the page is Google's, and the Google app and what it asks for didn't change since.",
+      "evidence": "Owner's sign-in; the panel's cloud state, its log and the cloud's backup list read after (results/v0.31.4/c10/1201-backup.log)",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: the sign-in goes through Craft Conductor's own Google app and asks only for drive.file (read from the address). The owner allowed it: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-195343-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor and its privacy link opens the website's Privacy page was read on candidate 7 (the page is Google's, the same for each build).",
+        "evidence": "Owner's sign-in; the panel's cloud state and the cloud's backup list read after (results/v0.31.4/c9/1201-backup.log)"
+      }
     },
     "1213": {
       "status": "pass",
