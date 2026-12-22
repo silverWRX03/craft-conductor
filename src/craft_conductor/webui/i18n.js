@@ -159,6 +159,30 @@ function t(text) {
   return filled === null ? text : trimmed !== text ? text.replace(trimmed, () => filled) : filled;
 }
 
+// The mod sites' words for their categories (Modrinth, CurseForge and Hangar send them in English). Only these are
+// translated: CurseForge's other categories are names of mods, and "Create" is also a button's word here.
+const CATEGORY_WORDS = new Set([
+  "Adventure", "Cursed", "Decoration", "Economy", "Equipment", "Food",
+  "Game mechanics", "Library", "Magic", "Management", "Minigame", "Mobs",
+  "Optimization", "Social", "Storage", "Technology", "Transportation", "Utility",
+  "Worldgen", "Challenging", "Combat", "Kitchen sink", "Lightweight", "Multiplayer",
+  "Quests", "Modded", "Realistic", "Simplistic", "Themed", "Tweaks",
+  "Vanilla like", "Cartoon", "Fantasy", "Semi realistic", "API and Library", "Addons",
+  "Adventure and RPG", "Armor, Tools, and Weapons", "Automation", "Biomes", "Bug Fixes", "Cosmetic",
+  "CreativeMode", "Dimensions", "Education", "Energy", "Energy, Fluid, and Item Transport", "Farming",
+  "Genetics", "Horror", "Map and Information", "Miscellaneous", "Ores and Resources", "Player Transport",
+  "Processing", "Redstone", "Server Utility", "Structures", "Twitch Integration", "Utility & QoL",
+  "World Gen", "Combat / PvP", "Expert", "Exploration", "Extra Large", "Hardcore",
+  "Map Based", "Mini Game", "Sci-Fi", "Small / Light", "Tech", "Admin tools",
+  "Chat", "Dev tools", "Games", "Protection", "Role playing", "World management",
+  "Misc", "Performance", "Gameplay",
+]);
+// A category as the pages show it. A project's own come as "game-mechanics", the list's as "Game mechanics".
+function categoryText(name) {
+  const words = /^[a-z][a-z0-9_-]*$/.test(name) ? name.replace(/[_-]/g, " ").replace(/^./, (x) => x.toUpperCase()) : name;
+  return CATEGORY_WORDS.has(words) ? t(words) : words;
+}
+
 // A translated message with its blanks filled in by the page: tf("Delete {name}?", { name }). The values are put
 // in as they are (a server called "A Minecraft server" keeps its name), and the text h() gets is already translated (#502).
 function tf(text, values) {

@@ -2723,7 +2723,8 @@ class HubApi:
         st = tailscale.status(self._tailscale_port())
         if st["serving"] and st["name"]:  # (HTTPS with a real certificate: the phone app works there; listed first)
             self._allow_host(st["name"])  # (Serve may have been on already, from before: the address must open)
-            out.insert(0, {"label": f"Tailscale, secure ({st['name']}): for the phone app", "host": st["name"], "kind": "tailscale-https"})
+            name = st["name"]
+            out.insert(0, {"label": f"Tailscale, secure ({name}): for the phone app", "host": name, "kind": "tailscale-https"})
         ts = tailscale_ip()
         if ts:
             out.append({"label": f"Tailscale ({ts}), works away from home", "host": ts, "kind": "tailscale"})

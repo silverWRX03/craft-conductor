@@ -194,7 +194,7 @@ function openPicker(kind) {
           h("div", { class: "muted small" }, `⬇ ${fmt(p.downloads)}`, p.follows ? ` · ♥ ${fmt(p.follows)}` : "",
             p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick, h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, "Open on Modrinth ↗"))),
-      p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag" }, c))) : null,
+      p.categories.length ? h("div", { class: "mt-s" }, p.categories.map((c) => h("span", { class: "tag", translate: "no" }, categoryText(c)))) : null,
       p.gallery.length ? h("div", { class: "gallery mt" }, p.gallery.map((g) => h("a", { href: g.url, target: "_blank", rel: "noopener noreferrer" },
         h("img", { src: g.url, alt: g.title || "", loading: "lazy", referrerpolicy: "no-referrer" })))) : null,
       h("div", { class: "mt" }, richText(p.body, p.body_format))].filter(Boolean));  // (no "null" for missing parts)
@@ -224,7 +224,7 @@ function openPicker(kind) {
   q.addEventListener("input", () => { st.q = q.value.trim(); clearTimeout(timer); timer = setTimeout(() => search(), 350); });
   sort.addEventListener("change", () => { st.sort = sort.value; search(); });
   category.addEventListener("change", () => { st.category = category.value; search(); });
-  api(`api/extras/categories?kind=${kind}`).then((r) => category.append(...r.categories.map((c) => h("option", { value: c.id, translate: "no" }, c.name)))).catch(() => {});
+  api(`api/extras/categories?kind=${kind}`).then((r) => category.append(...r.categories.map((c) => h("option", { value: c.id, translate: "no" }, categoryText(c.name))))).catch(() => {});
 
   const rail = h("button", { class: "jrail", type: "button", "aria-label": "Back", onclick: closePicker }, "‹ Back");
   const panel = h("section", { class: "jpanel", "aria-label": label },
