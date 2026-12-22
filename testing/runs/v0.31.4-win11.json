@@ -575,6 +575,13 @@
       "tester": "Claude Code + owner and a second player",
       "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Gate panel (29986), the 805 server, home network. Two real players with two accounts on two PCs. The Connected Players card showed both (2 / 20), each with Kick, Message, Make op, Ban. On the laptop's player, sent as the card sends them and checked in the server log and the laptop's game log: private Message (arrived), Make op (list shows operator, level 4), De-op, Kick with a reason (rejoined 17 s later), Ban (thrown out; a rejoin refused: You are banned from this server), Unban (ban list empty, rejoined). The second player stayed in throughout. 0 errors in the server log. The ping column says plain Minecraft doesn't share each player's ping.",
       "evidence": "results/v0.31.4/c10/817-run.txt, gate/817-card.log, gate/shots/817-card.png and 817-row.png"
+    },
+    "1199": {
+      "status": "pass",
+      "tested_at": "2026-12-22T19:01:01+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), panel 29990, the owner's Android phone through Tailscale and Chrome on this PC. Servers, a server's Dashboard, Backups and Craft Conductor settings, reloaded: complete each time, as quick as before (owner). Remote access then switched off on the PC: open connections through the home network and through Tailscale were cut within 3 s and new ones refused (measured from this PC). Switched on again: the owner signed in on the phone, everything looked normal.",
+      "evidence": "results/v0.31.4/c10/1199-off.log, 1199-cut.log; owner in chat, 2026-12-21 and 12-22"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
