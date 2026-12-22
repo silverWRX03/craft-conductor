@@ -456,6 +456,55 @@
       "tester": "Owner + Claude Code",
       "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Updates page open, airplane mode on with Tailscale on, Check now: the red message showed; airplane mode off: the page worked again without a reload (the owner). Read on the PC after: the server's last check was 'just now'. In Edge at phone size with no answers at all: the message within 14 s, and the menu still opens.",
       "evidence": "Owner's report; the last check read on the PC; Edge (results/v0.31.4/c10/1215-hang.log)"
+    },
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). Started with no setup: the sign-in page said 'First time? The password is PASSWORD (in capitals). You'll choose your own next.' After signing in: the first-run notice -> I understand and accept; Choose your own password (Password or PIN, the rules listed) -> saved; Where should Craft Conductor keep your files? -> Use these folders; then the first-time guide on New server (v0.31.4 beta in the sidebar). Found on the way, not new and not a fail of this test: the notice says nothing is uploaded except Discord messages and doesn't name cloud backups (#570, for 0.31.5).",
+      "evidence": "results/v0.31.4/c10/gate/802.log and shots/802-*.png"
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). The first-time guide: Smooth survival (Fabric, Minecraft 26.4, performance mods), named gate-803, EULA, Create my server: Java 25 downloaded, Fabric 0.20.1 on Minecraft 26.4; set-up ended stopped and ready. Start: running in 23 s; Restart: running again; Stop: stopped. 0 warnings, 0 errors in its activity.",
+      "evidence": "results/v0.31.4/c10/gate/803.log, 803-make.log and shots/803-*.png"
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). gate-803 (Fabric 0.20.1, Minecraft 26.4) with its Modrinth mods: the log says Loading 47 mods, with fabric-api 0.170.0+26.4.1, ferritecore 9.0.0, krypton 0.3.3 and lithium 0.27.1+mc26.4; 0 ERROR and 0 WARN lines; Done after the restart.",
+      "evidence": "gate-803's latest.log, read after the restart; results/v0.31.4/c10/gate/803.log"
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate-home panel. gate-803 running: a gold block set at 0 100 0 (Test passed), Back up now while running (20261221-231406-with-gold.tar.gz), the block removed (Test failed), stopped, Roll back: done in 9 s ('rolled back to 20261221-231406-with-gold.tar.gz: Minecraft 26.4, 4 mod(s).'); started: the gold block is back (Test passed).",
+      "evidence": "results/v0.31.4/c10/gate/810.log"
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a separate new home (h811), server made on the command line (Fabric 1.21.1, Fabric API, Lithium); the update to 26.4.1 offered. Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it downloaded Fabric API, once while it made the backup before the update. Each time the server's files were as before (same fingerprint of jars, mods and lock file) and the update was offered again. Then run started the server on the old version (Minecraft 1.21.1, Fabric 0.20.1, Done) and stop stopped it. A last update -y finished: Minecraft 1.21.1 -> 26.4.1. The half downloads and half backups stay for an hour by design. (Done twice: in the first go the script took the setup's log for the new run and ended the server while it was loading, so that go didn't count for the old version's start.)",
+      "evidence": "helpers/t811w0314.py; results/v0.31.4/c10/gate/811.log and 811-run.out"
+    },
+    "814": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), English Windows 11. A new Craft Conductor folder named 'Сервер サーバー' with the server folder 'мир ワールド ☕' inside it. create --loader vanilla --minecraft 26.4.1: made; Java was put in C:/ProgramData/craft-conductor-java-<account id>, as Java can't run from such a folder. run: Starting minecraft server version 26.4.1, Done; backup made in the server's own folder; stop stopped it (chunks saved).",
+      "evidence": "helpers/t814w0314.py; results/v0.31.4/c10/gate/814.log and 814-run.out"
+    },
+    "819": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate-home panel. Fabric 1.21.11 server (Fabric API 0.141.7, Lithium 0.21.4, Dynmap 3.8 optional), automatic updates off. Offered: Minecraft 1.21.11 -> 26.4.1, Fabric API -> 0.170.0, Lithium -> 0.27.1, - Dynmap (no build for 26.4.1). Rehearsal on a copy: it started (22.2 s with the install), watched 3 minutes: It worked (TPS 20, MSPT 0.1, 0 warnings, 0 errors, no lag). The real update then made exactly those changes (Fabric API 0.170.0+26.4.1 and Lithium 0.27.1+mc26.4 installed, Dynmap gone), and the server started and stopped on 26.4.1.",
+      "evidence": "helpers/t819c0314.py; results/v0.31.4/c10/gate/819.log"
     }
   },
   "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
