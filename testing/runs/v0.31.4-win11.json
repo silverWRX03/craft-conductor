@@ -88,17 +88,31 @@
       }
     },
     "1202": {
-      "status": "pass",
-      "tested_at": "2026-12-21T04:45:24+00:00",
+      "status": "fail",
+      "tested_at": "2026-12-22T00:42:38+00:00",
       "tester": "Claude Code",
-      "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Help, Craft Conductor settings (About & updates, Folders, Connections, Remote access & phones, Sign-in & security, Appearance), a server's Backups (settings, Export…), Java, Friends (outside your home, playit.gg), Mods (Change version, the mod picker): a scan of 20 pages found no English sentence apart from names. Signed out: the sign-in page's first-time help is in Spanish ('¿La olvidaste? Restablecerla a PASSWORD (esto funciona en el propio equipo del servidor).'). The candidate 1 failures (#533 #534 #536 #539 #540) are fixed.",
-      "evidence": "Browser run in Español; every page's text scanned for English lines; sign-in page read; screenshots",
+      "notes": "Candidate 8 (74d0197, exe sha256 954036fd), test panel 29990, Español. Fails: some labels stay in English (#563): in Remote access & phones the address 'Tailscale, secure (…): for the phone app'; in a server's Settings the world type 'Single biome surface'; in the mod browser the category list ('Adventure', 'Decoration'…) and the links 'Source / Issues / Wiki'. The rest of the 28 views read is in Spanish. The passes seen on earlier candidates were wrong on this point: the scan used then didn't read the text of the app's windows or of the mod browser (only their screenshots were taken).",
+      "evidence": "Browser run in Español: every view's text with its windows and fold-outs opened, checked against the words of the Spanish texts (results/v0.31.4/c8/es-deep, deep-a..d.log); screenshots",
       "supersedes": {
         "status": "fail",
-        "tested_at": "2026-12-19T20:26:11+00:00",
-        "tester": "Claude",
-        "notes": "Candidate 1 (8c71c78), in Spanish: About & updates listed each part's use and the services in English (#533) and one half translated ('puerto Public IP lookups…', #534); Help had 'or' between names and three buttons in English (#536); the sign-in page's first-time help line was English (#539); Connections showed 'Un servidor de Minecraft' for a server named A Minecraft server (#540). The rest of the pages listed were in Spanish. Fixed in PR #541; retest on the next candidate.",
-        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
+        "tested_at": "2026-12-22T00:42:29+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 8 (74d0197, exe sha256 954036fd), test panel 29990, Español. Fails: some labels stay in English (#563): in Remote access & phones the address 'Tailscale, secure (…): for the phone app'; in a server's Settings the world type 'Single biome surface'; in the mod browser the category list ('Adventure', 'Decoration'…) and the links 'Source / Issues / Wiki'. The rest of the 28 views read is in Spanish. The passes recorded for this test on candidates 1-7 were wrong on this point: the scan used then didn't read the text of the app's windows or of the mod browser (only their screenshots were taken).",
+        "evidence": "Browser run in Español: every view's text with its windows and fold-outs opened, checked against the words of the Spanish texts (results/v0.31.4/c8/es-deep, deep-a..d.log); screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Help, Craft Conductor settings (About & updates, Folders, Connections, Remote access & phones, Sign-in & security, Appearance), a server's Backups (settings, Export…), Java, Friends (outside your home, playit.gg), Mods (Change version, the mod picker): a scan of 20 pages found no English sentence apart from names. Signed out: the sign-in page's first-time help is in Spanish ('¿La olvidaste? Restablecerla a PASSWORD (esto funciona en el propio equipo del servidor).'). The candidate 1 failures (#533 #534 #536 #539 #540) are fixed.",
+          "evidence": "Browser run in Español; every page's text scanned for English lines; sign-in page read; screenshots",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-19T20:26:11+00:00",
+            "tester": "Claude",
+            "notes": "Candidate 1 (8c71c78), in Spanish: About & updates listed each part's use and the services in English (#533) and one half translated ('puerto Public IP lookups…', #534); Help had 'or' between names and three buttons in English (#536); the sign-in page's first-time help line was English (#539); Connections showed 'Un servidor de Minecraft' for a server named A Minecraft server (#540). The rest of the pages listed were in Spanish. Fixed in PR #541; retest on the next candidate.",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
+          }
+        }
       }
     },
     "1209": {
