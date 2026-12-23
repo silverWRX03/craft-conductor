@@ -12,7 +12,10 @@ the pack's ``modrinth.index.json`` and:
 * copies the pack's ``overrides/`` and ``server-overrides/`` (configs, scripts...)
   into the server folder.
 
-Files marked client-only (``env.server == "unsupported"``) are skipped.
+Files marked client-only (``env.server == "unsupported"``) stay off the server: its mods go in the
+friends' download (``client.mods``), held at the version the pack lists. Its mods that players need and
+aren't on Modrinth (``players_files``) are remembered with the address the pack gives, so friends get
+them too or are told where to download them (clientpack.py, #590).
 """
 
 from __future__ import annotations
@@ -23,10 +26,11 @@ import re
 import tempfile
 import zipfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 from . import config as configmod, safearchive
 from .config import ModSpec
-from .http import HttpClient, HttpError
+from .http import HashMismatch, HttpClient, HttpError
 from .mods.base import ModError
 from .mods.modrinth import API as MODRINTH
 
@@ -120,6 +124,67 @@ def read_index(pack: Path) -> tuple[dict, zipfile.ZipFile]:
     return index, z
 
 
+def pack_download(url: object) -> bool:
+    """Whether a pack's file may come from this address: https, and one of the sites a .mrpack may name."""
+    if not isinstance(url, str) or not url.startswith(DOWNLOAD_HOSTS) or re.search(r"[\x00-\x20\x7f\\]", url):
+        return False
+    try:
+        u = urlparse(url)
+        return u.scheme == "https" and f"https://{u.netloc}/" in DOWNLOAD_HOSTS  # (no other port or name in it)
+    except ValueError:
+        return False
+
+
+def _for_players(f: dict) -> bool:
+    """Whether the pack marks this file as a mod players need."""
+    path = str(f.get("path", ""))
+    return path.startswith("mods/") and path.endswith(".jar") and (f.get("env") or {}).get("client") != "unsupported"
+
+
+def _on_modrinth(f: dict, gone: set[str]) -> tuple[str, str] | None:
+    """The Modrinth project and version of a pack's file; None for a file from elsewhere, or when the project is gone."""
+    m = next((m for u in f.get("downloads", []) if isinstance(u, str) and (m := MODRINTH_FILE.match(u))), None)
+    return (m.group(1), m.group(2)) if m and m.group(1) not in gone else None
+
+
+def players_only(index: dict, gone: set[str]) -> dict[str, str]:
+    """The pack's Modrinth mods that only run on players' computers: project id -> version id."""
+    return dict(found for f in index.get("files", []) if (f.get("env") or {}).get("server") == "unsupported"
+                and _for_players(f) and (found := _on_modrinth(f, gone)))
+
+
+def players_files(index: dict, gone: set[str], http: HttpClient) -> dict[str, dict]:
+    """The pack's mods players need that aren't on Modrinth (or whose project is gone from it): path ->
+    {url, sha1, sha512, server}. ``server``: the server has it too, so friends get it while the server does."""
+    from .clientpack import allowed_url
+    from .mods.base import safe_file_name
+    out = {}
+    for f in index.get("files", []):
+        if not _for_players(f) or _on_modrinth(f, gone):
+            continue
+        try:
+            parts = safearchive.parts(str(f["path"]))
+        except safearchive.UnsafeName:
+            continue
+        urls = [u for u in f["downloads"] if pack_download(u)]
+        hashes = {k: f["hashes"][k].lower() for k in ("sha1", "sha512") if isinstance(f["hashes"].get(k), str)}
+        if len(parts) != 2 or not safe_file_name(parts[1]) or not urls or not hashes:
+            continue
+        url = next((u for u in urls if allowed_url(u)), urls[0])
+        server = f["env"].get("server") != "unsupported"
+        if not server and allowed_url(url):
+            # Friends download it by themselves, and one missing file would stop their whole setup: is it there?
+            with tempfile.TemporaryDirectory() as tmp:
+                try:
+                    http.download(url, Path(tmp) / "mod.jar", sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
+                except (HttpError, HashMismatch, OSError) as e:
+                    log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s): friends' "
+                                "download goes without it", parts[1], e)
+                    continue
+        out["/".join(parts)] = {"url": url, "server": server, **hashes}
+    return out
+
+
 def _platform(index: dict) -> tuple[str, str, str]:
     """Minecraft, loader and the loader's build ("" if it doesn't say) declared by a Modrinth pack index."""
     deps = index.get("dependencies", {})
@@ -176,9 +241,11 @@ def preview_file(pack: Path, http: HttpClient, name: str = "") -> dict:
 
         projects = {}
         versions = {}
+        asked = False
         try:
             from .mods.modrinth import ModrinthProvider
             projects = ModrinthProvider(http).projects(project_ids)
+            asked = True
         except (HttpError, ModError):
             pass
         try:
@@ -193,6 +260,7 @@ def preview_file(pack: Path, http: HttpClient, name: str = "") -> dict:
             v = versions.get(m["version_id"]) or {}
             m["name"] = p.get("title") or m["name"]
             m["slug"] = p.get("slug") or ""
+            m["gone"] = asked and bool(m["project_id"]) and m["project_id"] not in projects  # (from Modrinth, #411)
             m["version"] = v.get("version_number") or ""
             m["channel"] = v.get("version_type") or None
             m["minecraft"] = list(v.get("game_versions") or m["minecraft"])
@@ -246,17 +314,17 @@ def _override_members(z: zipfile.ZipFile, server_dir: Path, what: str,
     return out
 
 
-def other_files(index: dict, server_dir: Path) -> list[tuple[str, str, dict]]:
+def other_files(index: dict, server_dir: Path, gone: set[str] = frozenset()) -> list[tuple[str, str, dict]]:
     """The files a pack lists that the server needs and aren't Modrinth mods (a mod hosted on
-    GitHub, a config): (path in the server folder, its download, its hashes). Names that would
-    land outside the server folder are left out."""
+    GitHub, one ``gone`` from Modrinth, a config): (path in the server folder, its download, its hashes).
+    Names that would land outside the server folder are left out."""
     out = []
     for f in index.get("files", []):
         if (f.get("env") or {}).get("server") == "unsupported":
             continue
         path = str(f.get("path", ""))
         urls = [u for u in f.get("downloads", []) if isinstance(u, str)]
-        if path.startswith("mods/") and path.endswith(".jar") and any(MODRINTH_FILE.match(u) for u in urls):
+        if path.startswith("mods/") and path.endswith(".jar") and _on_modrinth(f, gone):
             continue
         url = next((u for u in urls if u.startswith(DOWNLOAD_HOSTS)), None)
         hashes = f.get("hashes") if isinstance(f.get("hashes"), dict) else {}
@@ -362,6 +430,17 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                 files["/".join(safearchive.parts(path))] = str(hashes["sha1"]).lower()
 
         unsafe.log()
+        # Its mods for players only: in the friends' download, at the version the pack lists too (as a
+        # CurseForge pack's), unless you put the mod on the server yourself.
+        friends = players_only(index, gone)
+        cfg = configmod.load(root)
+        theirs = [pid for pid in friends if pid not in listed]
+        if theirs:
+            configmod.set_client_mods(cfg_path, list(dict.fromkeys([*cfg.client.mods, *theirs])), cfg.client.channels)
+        for pid in theirs:
+            if f"modrinth:{pid}" not in cfg.pins:
+                configmod.set_pin(cfg_path, f"modrinth:{pid}", configmod.Pin(friends[pid], minecraft))
+        players = players_files(index, gone, http)
         copied = 0
         blocked = safearchive.Skipped(what)
         for member, parts in overrides:
@@ -374,9 +453,10 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
         blocked.log()
     title = name or index.get("name", "modpack")
     if origin is not None:
-        packupdate.record(root, "modrinth", origin[0], origin[1], str(title), held, left_out, {}, files)
-    log.info("applied %s: Minecraft %s, %s, %d mods from Modrinth, %d other files, %d config files",
-             title, minecraft, loader, len(added), len(local), copied)
+        packupdate.record(root, "modrinth", origin[0], origin[1], str(title), held, left_out,
+                          {f"modrinth:{pid}": vid for pid, vid in friends.items()}, files, players)
+    log.info("applied %s: Minecraft %s, %s, %d mods from Modrinth, %d for players, %d other files, %d config files",
+             title, minecraft, loader, len(added), len(theirs), len(local), copied)
     return {"name": title, "minecraft": minecraft, "loader": loader, "mods": len(added), "files": len(local),
             "overrides": copied, "client_only": skipped, "removed": removed, "unavailable": unavailable, "left_out": left_files}
 

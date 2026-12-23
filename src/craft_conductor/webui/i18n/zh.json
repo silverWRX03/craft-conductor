@@ -1876,7 +1876,6 @@
   "the push service said no": "推送服务拒绝了",
   "the server isn't running, so nobody can hear it": "服务器没有运行，所以没人能听到",
   "the server's computer": "服务器的电脑",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "它们的作者不允许自动下载。请把它们放进实例的 mods 文件夹。",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "然后粘贴到这里（或粘贴整个链接）。Craft Conductor 会确认这确实是对方的服务器，然后设置你的游戏。",
   "this computer": "这台电脑",
   "this computer has {size}": "这台电脑有 {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "请自行删除这些文件： ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "服务器已不再使用它们，但 Minecraft 仍会加载它们。它们在实例的 mods 文件夹里。",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "无法连接服务器，而且你的链接很可能已过期：请向服务器主人索取新链接",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "请自行从 {folder} 删除 {file}：服务器已不再使用它"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "请自行从 {folder} 删除 {file}：服务器已不再使用它",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor 无法替你下载它们。请把它们放进实例的 mods 文件夹。",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "好友暂时不会得到这些模组，因为带来它们的更新已回滚：{names}。等服务器运行它们后，好友就会得到。",
+  "left out, gone from Modrinth: {names}": "未包含，已从 Modrinth 上消失：{names}"
 }

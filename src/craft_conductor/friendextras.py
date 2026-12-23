@@ -177,8 +177,11 @@ def _pack_version(provider: ModrinthProvider, project_id: str, kind: str, minecr
 def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tuple[list[dict], list[dict]]:
     """Files for the friend's extras on this server's Minecraft, and what can't be had for it.
 
-    ``included``: projects already in the server's download (not added twice)."""
+    ``included``: projects already in the server's download (not added twice, nor is a mod the download
+    has from CurseForge: the server's copy is the one, #591)."""
+    from .clientpack import in_download
     provider = ModrinthProvider(http)
+    theirs = [e for key in ("mods", "manual") for e in pack.get(key) or [] if isinstance(e, dict)]
     mc, loader = pack["minecraft"], pack["loader"]
     entries: list[dict] = []
     problems: list[dict] = []
@@ -197,7 +200,7 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
         except (ModError, HttpError) as e:
             problems.append({"id": pid, "name": item["name"] if item else pid, "kind": kind, "reason": str(e)})
             continue
-        if f"modrinth:{project.id}" in seen:
+        if f"modrinth:{project.id}" in seen or (kind == "mod" and in_download(project, theirs)):
             continue
         seen.add(f"modrinth:{project.id}")
         try:

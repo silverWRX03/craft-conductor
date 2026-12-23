@@ -1876,7 +1876,6 @@
   "the push service said no": "पुश सेवा ने मना कर दिया",
   "the server isn't running, so nobody can hear it": "सर्वर चल नहीं रहा है, इसलिए कोई इसे सुन नहीं सकता",
   "the server's computer": "सर्वर का कंप्यूटर",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "इनके लेखक अपने-आप डाउनलोड की अनुमति नहीं देते। इन्हें इंस्टेंस के mods फ़ोल्डर में रखें।",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "वहाँ, और इसे यहाँ पेस्ट करें (या पूरा लिंक पेस्ट करें)। Craft Conductor जाँचता है कि यह सच में उनका सर्वर है, फिर आपका गेम सेट करता है।",
   "this computer": "यह कंप्यूटर",
   "this computer has {size}": "इस कंप्यूटर में {size} है",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "इन फ़ाइलों को खुद हटाएँ: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "सर्वर अब इनका इस्तेमाल नहीं करता, और Minecraft इन्हें फिर भी लोड करेगा। ये इंस्टेंस के mods फ़ोल्डर में हैं।",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "सर्वर तक नहीं पहुँच सकते, और शायद आपके लिंक की समय-सीमा खत्म हो गई है: सर्वर के मालिक से नया लिंक माँगें",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{file} को {folder} से खुद हटाएँ: सर्वर अब इसका इस्तेमाल नहीं करता"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{file} को {folder} से खुद हटाएँ: सर्वर अब इसका इस्तेमाल नहीं करता",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor इन्हें आपके लिए डाउनलोड नहीं कर सकता। इन्हें इंस्टेंस के mods फ़ोल्डर में रखें।",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "दोस्तों को ये अभी नहीं मिलते, क्योंकि जिस अपडेट के साथ ये आए थे वह वापस ले लिया गया: {names}। सर्वर के इन्हें चलाने पर उन्हें ये मिल जाएंगे।",
+  "left out, gone from Modrinth: {names}": "छोड़े गए, अब Modrinth पर नहीं हैं: {names}"
 }

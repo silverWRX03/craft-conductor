@@ -216,8 +216,11 @@ def test_modpack_is_applied_safely(tmp_path, http):
     cfg = configmod.load(root)
     assert cfg.server.loader == "fabric" and cfg.server.minecraft == "1.21.1" and cfg.updates.strategy == "mods-only"
     assert [(m.source, m.id, m.pack) for m in cfg.mods] == [("modrinth", "AAAAAAAA", True)]
-    assert {k: (p.version, p.minecraft) for k, p in cfg.pins.items()} == {"modrinth:AAAAAAAA": ("V1111111", "1.21.1")}
+    assert cfg.client.mods == ["BBBBBBBB"]  # (only players run it: friends get it, the server doesn't, #590)
+    assert {k: (p.version, p.minecraft) for k, p in cfg.pins.items()} == {
+        "modrinth:AAAAAAAA": ("V1111111", "1.21.1"), "modrinth:BBBBBBBB": ("V2222222", "1.21.1")}
     server = cfg.server.dir
+    assert not (server / "mods" / "shaders.jar").exists()
     assert (server / "scripts" / "start.sh").read_bytes() == script
     assert (server / "config" / "a.txt").read_text() == "server"  # server-overrides win
     assert (server / "config" / "b.txt").read_text() == "b"

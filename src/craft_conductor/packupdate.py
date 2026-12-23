@@ -8,7 +8,8 @@ each file it copied in (configs, scripts...). Updating the pack:
 * holds the pack's mods at the new version's files: mods the pack no longer has are taken off,
   new ones added, the rest moved to their new file. A pack mod you removed stays removed, one you
   held at another build (Change version) stays there, and mods you added yourself are left alone;
-* does the same with its mods for players (a CurseForge pack's, in the friends' download);
+* does the same with its mods for players (in the friends' download), and with the ones that aren't on
+  its site (clientpack.py names them, or where to download them);
 * copies its new files in, except the ones you changed since the pack put them there (they're
   kept, and the result says which). A mod file the pack had in its own files and no longer has
   goes, unless you changed it;
@@ -30,10 +31,10 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import config as configmod, safearchive
+from . import config as configmod, lock as lockmod, safearchive
 from .config import ModSpec, Pin
-from .http import HttpClient, sha1_file
-from .modpack import ModpackError
+from .http import HashMismatch, HttpClient, HttpError, sha1_file
+from .modpack import MODRINTH_FILE, ModpackError
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +52,7 @@ def load_state(root: Path) -> dict:
     except (OSError, ValueError):
         data = {}
     data = data if isinstance(data, dict) else {}
-    for key in ("mods", "friends", "files"):
+    for key in ("mods", "friends", "files", "players"):
         data[key] = data.get(key) if isinstance(data.get(key), dict) else {}
     data["removed"] = [str(k) for k in data.get("removed") or [] if isinstance(k, str)]
     return data
@@ -77,17 +78,18 @@ def pack_files(root: Path, plan_mods: list, mods_dir: Path) -> tuple[set[str], b
 
 
 def record(root: Path, source: str, project: str, version: str, name: str, mods: dict[str, str],
-           removed: list[str], friends: dict[str, str], files: dict[str, str]) -> None:
+           removed: list[str], friends: dict[str, str], files: dict[str, str], players: dict[str, dict] | None = None) -> None:
     """Remember the pack a server was made from (or moved to): ``[modpack]`` and modpack.json.
-    ``mods`` and ``friends``: mod key -> the file the pack holds it at; ``files``: path -> sha1."""
+    ``mods`` and ``friends``: mod key -> the file the pack holds it at; ``files``: path -> sha1;
+    ``players``: its mods for players that aren't on its site (modpack.players_files)."""
     path = root / configmod.CONFIG_NAME
     for key, value in (("source", source), ("project", project), ("version", version), ("name", name[:200])):
         configmod.set_value(path, "modpack", key, configmod.toml_string(value))
     state = state_path(root)
     state.parent.mkdir(parents=True, exist_ok=True)
     tmp = state.with_name(STATE + ".tmp")
-    tmp.write_text(json.dumps({"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files},
-                              indent=1, sort_keys=True), encoding="utf-8")
+    tmp.write_text(json.dumps({"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files,
+                               "players": players or {}}, indent=1, sort_keys=True), encoding="utf-8")
     tmp.replace(state)
 
 
@@ -110,6 +112,17 @@ class Mod:
     path: str = ""      # mods/<file>.jar, as the pack names it
     required: bool = True
     channel: str | None = None
+    slug: str = ""
+
+    @property
+    def listed(self) -> set[str]:
+        """How the players' list (``client.mods``) can name it."""
+        return {_listed_as(self.key), self.slug} - {""}
+
+
+def _listed_as(key: str) -> str:
+    """How the players' list names a mod: a Modrinth one by its id, a CurseForge one by its key."""
+    return key.removeprefix("modrinth:")
 
 
 @dataclass
@@ -124,6 +137,7 @@ class Pack:
     server: dict[str, Mod] = field(default_factory=dict)
     friends: dict[str, Mod] = field(default_factory=dict)
     loader_version: str = ""   # the loader's build it was made with ("" when it doesn't say)
+    gone: dict[str, Mod] = field(default_factory=dict)  # its mods whose project is gone from Modrinth: files of its own
 
 
 def _key(m) -> str:
@@ -152,8 +166,15 @@ def _modrinth(m, version: str) -> Pack:
     pack = Pack("modrinth", info["project_id"], version, info["name"], data["minecraft"], data["loader"],
                 loader_version=data.get("loader_version") or "")
     for x in data["mods"]:
-        if x["project_id"] and x["included_on_server"]:
-            pack.server[f"modrinth:{x['project_id']}"] = Mod(f"modrinth:{x['project_id']}", x["version_id"], x["name"], x["path"])
+        if not x["project_id"]:
+            continue  # (one of its own files: Change.write)
+        mod = Mod(f"modrinth:{x['project_id']}", x["version_id"], x["name"], x["path"], slug=x["slug"])
+        if x["gone"]:
+            pack.gone[mod.key] = mod
+        elif x["included_on_server"]:
+            pack.server[mod.key] = mod
+        elif x["client_side"] != "unsupported":
+            pack.friends[mod.key] = mod
     return pack
 
 
@@ -238,11 +259,21 @@ class Plan:
     minecraft: str | None = None                          # the new Minecraft, when it changes
     loader_version: str | None = None                     # the loader's new build, when it changes
 
+    @property
+    def dropped(self) -> list[str]:
+        """The mods it takes off the server (not one that's gone from Modrinth: that stays, as the pack's own file)."""
+        return [k for k in self.remove if k not in self.new.gone]
+
+    @property
+    def gone(self) -> set[str]:
+        """The projects gone from Modrinth whose files the pack still has (without the ones you removed)."""
+        return {k.removeprefix("modrinth:") for k in self.new.gone if k not in {x.key for x in self.kept_removed}}
+
     def to_dict(self, names: dict[str, str]) -> dict:
         n = lambda k: names.get(k) or k  # noqa: E731
         return {"name": self.new.name, "version": self.new.version, "minecraft": self.minecraft,
                 "loader": self.new.loader, "loader_version": self.loader_version,
-                "added": [x.name for x in self.add], "removed": [n(k) for k in self.remove], "updated": len(self.move),
+                "added": [x.name for x in self.add], "removed": [n(k) for k in self.dropped], "updated": len(self.move),
                 "kept_removed": [x.name for x in self.kept_removed], "kept_held": [x.name for x in self.kept_held],
                 "friends_added": [x.name for x in self.friends_add], "friends_removed": [n(k) for k in self.friends_remove],
                 "friends_updated": len(self.friends_move)}
@@ -272,16 +303,16 @@ def plan(m, new: Pack) -> Plan:
         elif old[key] != mod.version:
             unchanged = cfg.pins.get(key) is not None and cfg.pins[key].version == old[key]
             (p.move if unchanged else p.kept_held).append(mod)  # (held at another build, or Newest: as you chose)
+    p.kept_removed += [mod for key, mod in new.gone.items() if key in gone]
     p.remove = [k for k in old if k not in new.server and k in listed and listed[k].pack]
     mine = set(cfg.client.mods)
     for key, mod in new.friends.items():
-        entry = f"curseforge:{key.split(':', 1)[1]}"
         if key not in old_friends:
-            if entry not in mine:
+            if not mod.listed & mine:
                 p.friends_add.append(mod)
-        elif entry in mine and cfg.pins.get(key) is not None and cfg.pins[key].version == old_friends[key] != mod.version:
+        elif mod.listed & mine and cfg.pins.get(key) is not None and cfg.pins[key].version == old_friends[key] != mod.version:
             p.friends_move.append(mod)
-    p.friends_remove = [k for k in old_friends if k not in new.friends and f"curseforge:{k.split(':', 1)[1]}" in mine]
+    p.friends_remove = [k for k in old_friends if k not in new.friends and _listed_as(k) in mine]
     return p
 
 
@@ -310,6 +341,9 @@ class Change:
         self.kept: list[str] = []      # files you changed: left as they are
         self.written = 0
         self.archive: Path | None = None
+        self.players: dict[str, dict] = {}         # its mods for players that aren't on Modrinth
+        self.lost: list[str] = []                  # its files gone from Modrinth that couldn't be downloaded
+        self.managed: list | None = None           # the server's installed mods, when write() changed them
 
     def settings(self) -> None:
         cfg, p, path = self.m.config, self.p, self.path
@@ -326,14 +360,14 @@ class Change:
             configmod.remove_mod(path, source, pid)
             configmod.set_pin(path, key, None)
         mods = list(cfg.client.mods)
+        added = {mod.key for mod in p.add}
         for key in p.friends_remove:
-            entry = f"curseforge:{key.split(':', 1)[1]}"
-            mods = [x for x in mods if x != entry]
-            configmod.set_pin(path, key, None)
+            mods = [x for x in mods if x != _listed_as(key)]
+            if key not in added:  # (now one of its server mods: held at that file)
+                configmod.set_pin(path, key, None)
         for mod in p.friends_add + p.friends_move:
-            entry = f"curseforge:{mod.key.split(':', 1)[1]}"
-            if entry not in mods:
-                mods.append(entry)
+            if not mod.listed & set(mods):
+                mods.append(_listed_as(mod.key))
             configmod.set_pin(path, mod.key, Pin(mod.version, new.minecraft))
         if mods != cfg.client.mods:
             configmod.set_value(path, "client", "mods", json.dumps(mods))
@@ -347,11 +381,19 @@ class Change:
     def undo(self) -> None:
         self.m.settings_before = None
         configmod.write_text(self.path, self.before)
+        if self.managed is not None:
+            self.m.lock.mods = self.managed
+            lockmod.save(self.m.config.root, self.m.lock, touch=False)
         self.m.reload_config()
 
     def fetch(self, folder: Path) -> None:
         """Download the new version (into ``folder``) before the server is stopped for the update."""
         self.archive = _download_pack(self.m, self.p.new, folder)
+        if self.p.new.source == "modrinth":
+            from . import modpack
+            index, z = modpack.read_index(self.archive)
+            z.close()
+            self.players = modpack.players_files(index, self.p.gone, self.m.http)
 
     def write(self) -> None:
         """The pack's own files (configs, scripts, mods that aren't on a mod site), into the server folder:
@@ -360,7 +402,7 @@ class Change:
         server_dir = self.m.server_dir
         old = load_state(self.m.config.root)["files"]
         self.files = {}
-        for rel, sha1, put in _files(self.m, self.p.new, self.archive):
+        for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
             self.files[rel] = sha1
             target = server_dir.joinpath(*PurePosixPath(rel).parts)
             if target.is_file():
@@ -370,8 +412,22 @@ class Change:
                 if rel in old and here != old[rel]:
                     self.kept.append(rel)  # (you changed it since the pack put it there)
                     continue
-            put()
+            try:
+                put()
+            except (HttpError, HashMismatch, OSError) as e:
+                if not gone:
+                    raise
+                # (as when a server is made from the pack, #411: the others needn't wait for it, and it's said)
+                log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s)", rel, e)
+                self.lost.append(target.name)
+                del self.files[rel]
+                continue
             self.written += 1
+        # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
+        # the update takes away the ones the server had from Modrinth.
+        kept = [x for x in self.m.lock.mods if not (x.key in self.p.remove and f"mods/{x.filename}" in self.files)]
+        if len(kept) != len(self.m.lock.mods):
+            self.managed, self.m.lock.mods = self.m.lock.mods, kept
         from .modpack import _safe_target
         for rel, sha1 in old.items():  # a mod file the pack doesn't have any more (unless you changed it)
             if rel in self.files or not rel.startswith("mods/") or not rel.endswith(".jar"):
@@ -388,10 +444,22 @@ class Change:
         new, p = self.p.new, self.p
         state = load_state(self.m.config.root)
         removed = sorted(set(state["removed"]) | {x.key for x in p.kept_removed})
+        if self.files is not None:
+            self._players_copies(state["files"], self.files)
         record(self.m.config.root, new.source, new.project, new.version, new.name,
                {x.key: x.version for x in new.server.values() if x.key not in removed}, removed,
                {x.key: x.version for x in new.friends.values()},
-               state["files"] if self.files is None else self.files)
+               state["files"] if self.files is None else self.files, self.players)
+
+    def _players_copies(self, before: dict, now: dict) -> None:
+        """A pack's own mod you also added to your files for players, so friends got it (#590): the old version's
+        file goes from there too when the pack has another now, or friends would get that one beside the new one."""
+        from .clientpack import local_jars
+        for jar in local_jars(self.m.config):
+            sha1 = before.get(f"mods/{jar.name}")
+            if sha1 and sha1 != now.get(f"mods/{jar.name}") and sha1_file(jar) == sha1:
+                jar.unlink()
+                log.info("%s was the pack's old file: taken out of your own files for players", jar.name)
 
 
 def _download_pack(m, new: Pack, folder: Path) -> Path:
@@ -408,8 +476,8 @@ def _download_pack(m, new: Pack, folder: Path) -> Path:
     return archive
 
 
-def _files(m, new: Pack, archive: Path):
-    """The new version's own files: (path in the server folder, sha1, write it)."""
+def _files(m, new: Pack, archive: Path, gone: set[str]):
+    """The new version's own files: (path in the server folder, sha1, write it, one of the mods ``gone`` from Modrinth)."""
     if new.source == "curseforge":
         from . import curseforgepack
         manifest, z = curseforgepack.read_manifest(archive)
@@ -419,18 +487,20 @@ def _files(m, new: Pack, archive: Path):
         from . import modpack
         index, z = modpack.read_index(archive)
         prefixes = modpack.OVERRIDES
-        downloads = modpack.other_files(index, m.server_dir)
+        downloads = modpack.other_files(index, m.server_dir, gone)
     from .modpack import _override_members
     with z:
         what = f"the modpack {safearchive.printable(new.name)}"
         chosen = {"/".join(parts): (member, parts) for member, parts in _override_members(z, m.server_dir, what, prefixes)}
         for rel, (member, parts) in chosen.items():  # (server-overrides/ over overrides/, as when it was set up)
-            yield rel, _member_sha1(z, member), lambda member=member, parts=parts: copy_member(z, member, m.server_dir, parts)
+            yield rel, _member_sha1(z, member), lambda member=member, parts=parts: copy_member(z, member, m.server_dir, parts), False
     for rel, url, hashes in downloads:
         sha1 = hashes.get("sha1")
         if not sha1:
             continue
-        yield rel, sha1, lambda rel=rel, url=url, hashes=hashes: _download_to(m.http, url, hashes, m.server_dir, rel)
+        found = MODRINTH_FILE.match(url)
+        yield rel, sha1, lambda rel=rel, url=url, hashes=hashes: _download_to(m.http, url, hashes, m.server_dir, rel), \
+            bool(found and found.group(1) in gone)
 
 
 def _member_sha1(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> str:
@@ -458,13 +528,15 @@ def run(d, version: str) -> str:
         change.fetch(Path(tmp))
         message = _update(d, change)
     details = []
-    if p.add or p.remove or p.move:
-        details.append(f"{len(p.add)} mod(s) added, {len(p.remove)} removed, {len(p.move)} moved to the pack's new file")
+    if p.add or p.dropped or p.move:
+        details.append(f"{len(p.add)} mod(s) added, {len(p.dropped)} removed, {len(p.move)} moved to the pack's new file")
     if change.kept:
         files = ", ".join(change.kept[:5]) + (", …" if len(change.kept) > 5 else "")
         details.append(f"kept your changes to {files}")
     if p.kept_removed:
         details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
+    if change.lost:
+        details.append(f"left out, gone from Modrinth: {', '.join(change.lost[:5])}")
     log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
     # (each detail on a line of its own: the page translates a message line by line, #542)
     return "\n".join([message, *details])

@@ -234,8 +234,9 @@ If neither site has one, **Manage Mods** glows orange, and the mod's row says **
 - **The server type stays at the pack's build** too (NeoForge 21.1.109, say), because a newer one can refuse players on the pack.
 - **Manage Mods** lists the pack's mods, marked with its name. **Remove** leaves one out, with **Undo** for a few seconds. **‹ Back to setup** (or **Escape**) goes back.
 - **Mods only players run** stay off the server and go in friends' download. A Modrinth pack says which ones they are. For a CurseForge pack, Craft Conductor compares it with the pack's official server pack, or asks Modrinth about each mod.
+- **A Modrinth pack's mods from other sites** (GitHub or GitLab): the server downloads them by itself. Friends get a link to each, to download it themselves: the **Friends** page lists them under **What friends get**. To save your friends that, download the file and add it under **Players** on the Mods page: Craft Conductor then hands it to them with the rest.
 - A mod with only beta or alpha builds gets the same kind of build the pack uses.
-- **A pack mod that's gone from Modrinth** (its maker deleted it): the server gets the file the pack lists for it. If that file can't be downloaded either, the server is set up without that mod, and the activity log names it. A pack is always set up on its own Minecraft version: if it can't be, setup says why and doesn't look for another version.
+- **A pack mod that's gone from Modrinth** (its maker deleted it): the server gets the file the pack lists for it. Friends get that file too. If it can't be downloaded either, the server is set up without that mod, and the activity log names it (an update of the pack says so in its message). A pack is always set up on its own Minecraft version: if it can't be, setup says why and doesn't look for another version.
 - **A failed setup opened again** keeps the pack's mods you removed.
 
 #### World generation & map preview
@@ -391,7 +392,7 @@ After every change, Craft Conductor looks inside the mod files, the way Fabric, 
 
 **Make a modpack…** turns the server's mods into a file players open in their launcher (Modrinth App, Prism, CurseForge) to get the same mods: choose **Modrinth (.mrpack)** or **CurseForge (.zip)**, and press **Download**. The pack holds links to the mod sites only: no mod files, and none of your config files (some mods keep passwords or tokens in theirs). It goes on the same Minecraft version and server type as the server. A `.mrpack` says for each mod whether it runs on the server, on players' computers or both; mods only players run go in too. Each mod that can't go in is listed under **Not included**, with why, in the dialog and in the pack itself: a `.mrpack` can only link to Modrinth and a CurseForge pack only to CurseForge, so a mod only on the other site is left out; so are files you added by hand and datapacks. The button is there for servers that run mods (Fabric, Quilt, Forge, NeoForge) once they're installed.
 
-**Saved mod lists:** **Save the current mods** under a name, and **Switch to it** later: the mods you had are saved first as "Before …", so you can always switch back. Craft Conductor offers to install the switched list right away (the server restarts after the countdown). **⬇** downloads a list as a file, and **Load a list from a file…** adds one, say from another server. The friends' extra mods are part of each list, with the beta or alpha builds you chose for them.
+**Saved mod lists:** **Save the current mods** under a name, and **Switch to it** later: the mods you had are saved first as "Before …", so you can always switch back. Craft Conductor offers to install the switched list right away (the server restarts after the countdown). **⬇** downloads a list as a file, and **Load a list from a file…** adds one, say from another server. The friends' extra mods are part of each list, with the beta or alpha builds you chose for them, and so is where each mod goes (**Server**, **Both** or **Players**). On a server made from a modpack, the pack's mods stay the pack's when you switch to another list and back.
 
 ## Updates
 
@@ -564,7 +565,10 @@ For friends outside your home, first choose how they get in, at the top of the p
 - The Minecraft version, the server type and every mod that runs on players' computers (mods only the server runs are left out).
 - The mods tagged **Players** on the Mods page, and the memory you choose for their Minecraft.
 - For a server made from a modpack: the pack's own files too (configs, scripts, resource packs). A friend's own `options.txt` is kept.
+- A link to each mod they have to download themselves: a CurseForge mod whose author wants that, or a modpack's mod from GitHub or GitLab. **What friends get** names them.
 - Mods that the server's mods need on players' computers are added by themselves (a message says which and why).
+- One copy of each mod. When the server has a mod from CurseForge, friends get that one, also when another mod or a shader they add asks for it on Modrinth.
+- Not a new mod whose update was undone because the server didn't start with it: **What friends get** names it. Friends get it once the server runs it.
 
 **What friends get** counts them ("9 mods: 7 Both, 2 Players"). **Edit on Mods page** opens the one mod list, where you add and remove mods and choose where each goes:
 

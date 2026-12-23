@@ -1848,7 +1848,6 @@
   "the push service said no": "le service de notifications a refusé",
   "the server isn't running, so nobody can hear it": "le serveur n’est pas en marche, personne ne peut donc l’entendre",
   "the server's computer": "l'ordinateur du serveur",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "leurs auteurs n'autorisent pas les téléchargements automatiques. Mettez-les dans le dossier mods de l'instance.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "là-bas, et collez-la ici (ou collez le lien entier). Craft Conductor vérifie que c'est bien son serveur, puis prépare votre jeu.",
   "this computer": "cet ordinateur",
   "this computer has {size}": "cet ordinateur a {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "Supprimez ces fichiers vous-même : ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "le serveur ne les utilise plus, et Minecraft les chargerait encore. Ils sont dans le dossier mods de l'instance.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "le serveur est injoignable, et votre lien a probablement expiré : demandez-en un nouveau au propriétaire du serveur",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "supprimez {file} vous-même, dans {folder} : le serveur ne l'utilise plus"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "supprimez {file} vous-même, dans {folder} : le serveur ne l'utilise plus",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor ne peut pas les télécharger pour vous. Mettez-les dans le dossier mods de l'instance.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "Vos amis ne reçoivent pas ceux-ci pour l'instant, car la mise à jour qui les apportait a été annulée : {names}. Ils les recevront quand le serveur les utilisera.",
+  "left out, gone from Modrinth: {names}": "laissés de côté, plus sur Modrinth : {names}"
 }

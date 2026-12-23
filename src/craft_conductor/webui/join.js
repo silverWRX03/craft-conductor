@@ -467,8 +467,9 @@ function showResults(results) {
       r.ok ? h("button", { class: "btn small", onclick: () => api("api/open", { launcher: r.launcher }).then((x) => x.ok || toast("Couldn't open it; open it yourself.", true)) },
         OPEN_LABEL[r.launcher]) : null))),
     p.manual.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Download these yourself: "),
-      "their authors don't allow automatic downloads. Put them in the instance's mods folder.",
-      h("ul", {}, p.manual.map((m) => h("li", {}, h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, m.name))))) : null,
+      "Craft Conductor can't download them for you. Put them in the instance's mods folder.",
+      h("ul", {}, p.manual.map((m) => h("li", {}, m.url ? h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, m.name)
+        : h("span", { translate: "no" }, m.name))))) : null,
     old.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Delete these files yourself: "),
       "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.",
       h("ul", {}, old.map((name) => h("li", { translate: "no" }, name)))) : null,

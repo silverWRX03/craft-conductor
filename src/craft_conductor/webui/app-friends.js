@@ -146,6 +146,7 @@ views.friends = () => {
       if (r) { toast(tf("Your public address is {a}", { a: r.ip })); data = await api("/api/client"); render(); }
     } }, links.internet ? "Refresh public IP" : ccText("🌐 Use my public IP", "globe"));
     const pack = d.pack;
+    const undone = ((pack && pack.skipped) || []).filter((x) => x.undone), left = ((pack && pack.skipped) || []).filter((x) => !x.undone);
     fill(body,
       guideHint("help", "Help for this page", "Press Help at the top, or F1, to read about the page you're on. It opens beside the page."),
       card(["Invite links", infoTip("Send your friends a link by Discord, text, or email. They click it, press ", h("strong", {}, "Download"), " and run the file: Craft Conductor adds a ",
@@ -210,8 +211,14 @@ views.friends = () => {
                  h("a", { class: "btn ghost small", href: `#s/${server}/mods` }, "Edit on Mods page →"));
              })(),
              friendProblems(pack, "mt-s"),
-             pack.manual.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) require a manual download. Open Manage Mods on the Mods page for details.", { n: pack.manual.length })) : null,
-             pack.skipped.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) are currently left out. Open Manage Mods on the Mods page for details.", { n: pack.skipped.length })) : null],
+             pack.manual.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) require a manual download. Open Manage Mods on the Mods page for details.", { n: pack.manual.length }),
+               // Which ones, with where friends get them (the names say the site for a modpack's own, #590).
+               h("ul", { class: "small" }, pack.manual.map((m) => h("li", {}, /^https:\/\//.test(m.url || "")
+                 ? h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, m.name)
+                 : h("span", { translate: "no" }, m.name))))) : null,
+             left.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) are currently left out. Open Manage Mods on the Mods page for details.", { n: left.length })) : null,
+             // (picked for the server and friends at once, and the server didn't start with them: #594)
+             undone.length ? h("div", { class: "notice warn mt-s" }, tf("Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.", { names: undone.map((x) => x.name).join(", ") })) : null],
         h("label", { class: "mt" }, "Memory for friends' Minecraft",
           (() => { const sel = h("select", { onchange: (e) => save({ memory_gb: Number(e.target.value) }, "Saved") },
             [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32].map((g) => h("option", { value: String(g) }, `${g} GB`))); sel.value = String(d.memory_gb); return sel; })()))),

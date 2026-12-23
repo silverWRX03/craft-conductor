@@ -545,6 +545,11 @@ def channels_table(channels: dict[str, str]) -> str:
     return "{" + ", ".join(f"{toml_string(k)} = {toml_string(v)}" for k, v in sorted(channels.items())) + "}"
 
 
+#: a [client.channels] table, in any spelling TOML allows, up to the next table; group 1: what's under its header
+_CHANNELS_TABLE = re.compile(r"""(?m)^[ \t]*\[[ \t]*(?:client|"client"|'client')[ \t]*\.[ \t]*(?:channels|"channels"|'channels')"""
+                             r"""[ \t]*\][^\n]*(?:\n|\Z)((?:(?![ \t]*\[)[^\n]*\n|(?![ \t]*\[)[^\n]+\Z)*)""")
+
+
 @_one_edit_at_a_time
 def set_client_mods(path: Path, mods: list[str], channels: dict[str, str]) -> None:
     """Write the players' list (``client.mods``) with the early builds agreed to for its mods
@@ -553,8 +558,10 @@ def set_client_mods(path: Path, mods: list[str], channels: dict[str, str]) -> No
     text = with_value(before, "client", "mods", json.dumps(mods))
     channels = {k: v for k, v in channels.items() if k in mods}
     if channels != tomllib.loads(text)["client"].get("channels", {}):
-        # (written by hand as a table of its own: it can't be there twice, so it becomes the one line)
-        text = re.sub(r"(?m)^[ \t]*\[client\.channels\][^\n]*\n?(?:(?![ \t]*\[)[^\n]*(?:\n|\Z))*", "", text)
+        # (written by hand as a table of its own: it can't be there twice, so it becomes the one line;
+        # the comments around it stay)
+        text = _CHANNELS_TABLE.sub(lambda m: "".join(x for x in m.group(1).splitlines(keepends=True)
+                                                     if not x.strip() or x.lstrip().startswith("#")), text)
         text = with_value(text, "client", "channels", channels_table(channels))
     if text != before:
         write_text(path, text)

@@ -69,6 +69,7 @@ def _mods(m) -> dict:
     """What goes in, whatever the format: each mod with where it runs ("server", "client", "both"),
     and what's left out of any pack (datapacks, files added by hand)."""
     from .clientpack import players_mods
+    from .modpack import pack_download
     lk = m.lock
     on_server = [x for x in lk.mods if not x.datapack]
     players = players_mods(m, on_server, lk.minecraft, lk.loader_version, lk.java_major)
@@ -83,15 +84,16 @@ def _mods(m) -> dict:
         if e.get("project") in keys:
             continue
         if e.get("local") or str(e.get("project", "")).startswith("local:"):
-            left_out.append({"name": e.get("filename") or e.get("name", ""), "why": BY_HAND})
+            if e.get("side") != "both":  # (one the server has too is said below)
+                left_out.append({"name": e.get("filename") or e.get("name", ""), "why": BY_HAND})
             continue
         mods.append({"name": e.get("name", ""), "source": e.get("source", ""),
                      "project_id": str(e.get("project", "")).partition(":")[2], "version_id": e.get("version_id", ""),
                      "filename": e.get("filename", ""), "required": True, "side": "client"})
-    names = {x.filename for x in lk.mods}
+    names = {x.filename for x in lk.mods} | set(m.unmanaged_jars())
     for x in players["manual"]:  # (players' mods whose authors allow only CurseForge's page: no ids kept)
-        if x.get("filename") not in names:
-            left_out.append({"name": x.get("name", ""), "why": CURSEFORGE_PAGE})
+        if x.get("filename") not in names:  # (or a mod the server's own modpack has from elsewhere, #590)
+            left_out.append({"name": x.get("name", ""), "why": BY_HAND if pack_download(x.get("url")) else CURSEFORGE_PAGE})
     left_out += [{"name": x.name, "why": DATAPACK} for x in lk.mods if x.datapack]
     left_out += [{"name": name, "why": BY_HAND} for name in m.unmanaged_jars()]
     if _ping_helper(m):
@@ -162,9 +164,10 @@ def _ping_helper(m) -> bool:
 
 
 def _planned(m, fmt: str) -> dict:
+    from .clientpack import players_key
     lk = m.lock
-    key = (str(m.config.root), fmt, lk.minecraft, lk.loader_version, tuple((x.key, x.version_id) for x in lk.mods),
-           tuple(m.config.client.mods), tuple(m.unmanaged_jars()), _ping_helper(m))
+    key = (str(m.config.root), fmt, lk.loader_version, tuple((x.key, x.version_id) for x in lk.mods),
+           tuple(m.unmanaged_jars()), _ping_helper(m), *players_key(m))
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)

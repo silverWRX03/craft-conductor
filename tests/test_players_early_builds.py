@@ -388,6 +388,34 @@ def test_a_choice_written_by_hand_as_its_own_table_keeps_the_file_readable(make_
     assert "[client.channels]" not in configmod.read_text(cfg.path) and 'way = "home"' in configmod.read_text(cfg.path)
 
 
+@pytest.mark.parametrize("header", ["[client.channels]", "[ client.channels ]", "[client . channels]", '[client."channels"]',
+                                    "  [ 'client' . channels ]  # mine"])
+def test_a_table_written_by_hand_in_any_spelling(header, make_config):
+    cfg = make_config([])
+    players(cfg, ["advancements"])
+    text = configmod.read_text(cfg.path)
+    configmod.write_text(cfg.path, text + f'\n{header}\nadvancements = "beta"\n# about the next part\n\n[reach]\nway = "home"\n')
+    assert configmod.load(cfg.root).client.channels == {"advancements": "beta"}
+    configmod.set_client_mods(cfg.path, ["advancements", "voicechat"], {"advancements": "beta", "voicechat": "alpha"})
+    assert configmod.load(cfg.root).client.channels == {"advancements": "beta", "voicechat": "alpha"}
+    text = configmod.read_text(cfg.path)
+    assert header not in text and '\n# about the next part\n\n[reach]\nway = "home"\n' in text
+
+
+def test_a_players_mod_added_beside_a_table_written_by_hand(hub_env, modrinth):
+    """Adding a beta mod only players run wrote the choices a second time: the file couldn't be read after it."""
+    hub, c = hub_env
+    login(c)
+    publish(modrinth)
+    m = hub.get("alpha").m
+    players(m.config, ["voicechat"])
+    configmod.write_text(m.config.path, configmod.read_text(m.config.path) + '\n[client.channels]\nvoicechat = "beta"\n')
+    m.reload_config()
+    status, r, _ = c.post(f"{ALPHA}/mods/add", {"source": "modrinth", "id": "advancements", "channel": "beta"})
+    assert status == 200 and r["side"] == "players", r
+    assert client(m).mods == ["voicechat", "advancements"] and client(m).channels == {"voicechat": "beta", "advancements": "beta"}
+
+
 def test_settings_without_the_choice_still_load(make_config):
     cfg = make_config([])
     players(cfg, ["advancements", "curseforge:123"])

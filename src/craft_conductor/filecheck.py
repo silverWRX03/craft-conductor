@@ -287,7 +287,8 @@ def for_setup(hub, spec, progress=None) -> dict:
         if cf is not None and not getattr(cf, "api_key", ""):
             cf.api_key = hub.curseforge_key() or ""
         m.mod_files = hub.mod_files
-        keys = {x.label for x in pack_specs} | {f"local:{jar.name}" for jar in pack_jars} | set(pack_client)
+        keys = {x.label for x in pack_specs} | {f"local:{jar.name}" for jar in pack_jars} | {
+            x if ":" in x else f"modrinth:{x}" for x in pack_client}
         excluded = bool(spec.modpack_exclude)
         return for_server(m, progress=progress, client_mods=cfg.client.mods,
                           ignore=(lambda p: pack_own(p, keys, excluded)) if keys else None, gone=set(pack_gone))

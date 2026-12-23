@@ -1863,7 +1863,6 @@
   "the push service said no": "el servicio de notificaciones lo rechazó",
   "the server isn't running, so nobody can hear it": "el servidor no está en marcha, así que nadie puede oírlo",
   "the server's computer": "el equipo del servidor",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "sus autores no permiten descargas automáticas. Ponlos en la carpeta mods de la instancia.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "allí, y pégala aquí (o pega el enlace completo). Craft Conductor comprueba que es de verdad su servidor y luego prepara tu juego.",
   "this computer": "este equipo",
   "this computer has {size}": "este equipo tiene {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "Elimina estos archivos tú mismo: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "el servidor ya no los usa, y Minecraft los seguiría cargando. Están en la carpeta mods de la instancia.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "no se puede acceder al servidor, y es probable que tu enlace haya caducado: pide uno nuevo al dueño del servidor",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "elimina {file} tú mismo, de {folder}: el servidor ya no lo usa"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "elimina {file} tú mismo, de {folder}: el servidor ya no lo usa",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor no puede descargarlos por ti. Ponlos en la carpeta mods de la instancia.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "Tus amigos no reciben estos por ahora, porque la actualización con la que llegaron se revirtió: {names}. Los recibirán cuando el servidor los use.",
+  "left out, gone from Modrinth: {names}": "se dejan fuera, ya no están en Modrinth: {names}"
 }

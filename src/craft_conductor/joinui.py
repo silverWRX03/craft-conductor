@@ -241,6 +241,13 @@ def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: st
         _write_invites(mc_dir, [entry, *(x for x in remembered(mc_dir) if not _same_server(x, name, code, server_id))])
 
 
+def _known_site(url: str) -> bool:
+    """Whether the page links a download by hand: the address is someone else's text (the server's, or its
+    modpack's), so only CurseForge's site and the ones a modpack's files may come from (#590)."""
+    from .modpack import pack_download
+    return url.startswith("https://www.curseforge.com/") or pack_download(url)
+
+
 def clean_label(text: str) -> str:
     """A name the friend typed for a server: one line, at most 60 characters ("" when there's none)."""
     return " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())[:60]
@@ -354,7 +361,7 @@ class JoinUI:
             "pack": None if p is None else {
                 "name": p["name"], "address": p["address"], "minecraft": p["minecraft"], "loader": p["loader"],
                 "loader_version": p.get("loader_version"), "mods": [m["name"] for m in p.get("mods", [])],
-                "manual": p.get("manual", []), "icon": p.get("icon") if str(p.get("icon") or "").startswith("data:image/png;base64,") else None,
+                "manual": [{**m, "url": m["url"] if _known_site(m["url"]) else ""} for m in p.get("manual", [])], "icon": p.get("icon") if str(p.get("icon") or "").startswith("data:image/png;base64,") else None,
                 "quick_play": _supports_quick_play(p["minecraft"]), "memory_gb": int(p.get("memory_gb") or 4),
                 "whitelist": bool(p.get("whitelist")) and self.invite is not None},
             "error": self.pack_error,
