@@ -186,7 +186,7 @@ async function showHelpSection(title, { focus = false } = {}) {
   if (focus) d.title.focus({ preventScroll: true });
   let sections;
   try { sections = await manualSections(); } catch (e) {
-    if (helpDrawer === d && d.section === title) fill(d.body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: e.message })));
+    if (helpDrawer === d && d.section === title) fill(d.body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: t(e.message) })));
     return;
   }
   if (helpDrawer !== d || d.section !== title) return;  // (another section was asked for meanwhile)
@@ -234,7 +234,7 @@ function toggleHelpMenu() {
   helpContentsMenu().then(() => {
     const at = d.menu.querySelector(".help-menu-item.current") || d.menu.querySelector(".help-menu-item");
     if (at && !d.menu.hidden) { at.focus(); at.scrollIntoView({ block: "nearest" }); }
-  }).catch((e) => fill(d.menu, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: e.message }))));
+  }).catch((e) => fill(d.menu, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({message}).", { message: t(e.message) }))));
 }
 function openHelpDrawer(section = helpPageSection()) {
   if (helpDrawer) {  // (already there: unfold it, on this section)

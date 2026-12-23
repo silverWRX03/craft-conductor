@@ -423,7 +423,7 @@ class Players:
         if gamertag is not None or self.properties.get("online-mode", "true") == "false":
             return  # (Xbox accounts and offline servers: the server's word stands)
         if self._mojang(name) is not None:  # (raises when Mojang is busy for us too)
-            raise PlayerError(f"the server couldn't find {name!r} because {MOJANG_BUSY[0].lower()}{MOJANG_BUSY[1:]}")
+            raise PlayerError(f"the server couldn't find {name!r}: {MOJANG_BUSY}")
 
     def _offline(self, action: str, name: str, reason: str) -> str:
         if action in ("whitelist-on", "whitelist-off"):

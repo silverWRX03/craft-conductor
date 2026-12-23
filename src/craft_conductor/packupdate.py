@@ -479,7 +479,8 @@ def _update(d, change: Change) -> str:
         decision, changes = m.check(p.minecraft, retry_failed=True)
         if decision.plan is None:
             blocked = decision.blocked[0] if decision.blocked else None
-            why = "; ".join(b.explain(blocked.minecraft, blocked.loader) for b in blocked.blockers[:3]) if blocked and blocked.blockers \
+            # (a line each: the page translates them line by line, #550)
+            why = "\n".join(b.explain(blocked.minecraft, blocked.loader) for b in blocked.blockers[:3]) if blocked and blocked.blockers \
                 else (blocked.loader_problem if blocked else "nothing could be installed")
             raise ModpackError(f"{p.new.name} can't be installed: {why}")
         missing = m.missing_manual(decision.plan)

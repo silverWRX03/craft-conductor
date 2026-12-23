@@ -28,7 +28,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
       const r = await api("/api/hub/folders/new", { method: "POST", body: { parent: shown, name } });
       if (mine === asked) showListing(r);
     }
-    catch (e) { if (!(e instanceof Unauthorized)) note.textContent = e.message; show(shown); }
+    catch (e) { if (!(e instanceof Unauthorized)) note.textContent = t(e.message); show(shown); }
   } }, "New folder…") : null;
   // (`nearest`: opening on a folder that isn't made yet shows the nearest one there, #145)
   // (only the last folder asked for is shown: the first listing, still on its way, mustn't replace one opened since)
@@ -49,7 +49,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
       r = await api(path ? `/api/hub/folders?path=${encodeURIComponent(path)}${nearest ? "&nearest=1" : ""}` : "/api/hub/folders");
     } catch (e) {
       if (mine === asked) {
-        if (!(e instanceof Unauthorized)) note.textContent = e.message;
+        if (!(e instanceof Unauthorized)) note.textContent = t(e.message);
         ready(!!shown);  // (still on the folder listed before)
       }
       return false;
@@ -66,7 +66,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
     try {
       const r = await api("/api/hub/folders/pick", { method: "POST", body: { start: shown || box.value.trim(), title } });
       if (r.path) await show(r.path);
-    } catch (e) { if (!(e instanceof Unauthorized)) note.textContent = e.message; }
+    } catch (e) { if (!(e instanceof Unauthorized)) note.textContent = t(e.message); }
     finally { browse.disabled = false; }
   } }, "Browse…");
   const showListing = (r, keepTyped = false) => {
@@ -135,13 +135,15 @@ function choosePlace(kind, places, pick) {
 }
 // Choosing places (`wanted`: kind -> folder, "" for backups in each server's folder): what it would
 // do is asked first, then it's saved and what's there moved, with `onMove(status)` as it goes.
+// ("Alpha is busy (backup)": the job by its name on the page)
+const busyServer = (said) => t(said.replace(/(?<= is busy \().+(?=\)$)/, (job) => jobName(job)));
 async function changePlaces(wanted, onMove) {
   let plan;
   try { plan = await api("/api/hub/locations", { method: "POST", body: wanted }); } catch (e) {
     if (!(e instanceof Unauthorized)) toast(e.message, true, 12000);
     return null;
   }
-  if (plan.busy.length) { toast(tf("Stop these first: {x}. Then try again.", { x: plan.busy.join("; ") }), true, 12000); return null; }
+  if (plan.busy.length) { toast(tf("Stop these first: {x}. Then try again.", { x: plan.busy.map(busyServer).join("; ") }), true, 12000); return null; }
   const moves = plan.changes.filter((x) => x.count);
   if (moves.length || plan.warnings.length) {
     const lines = moves.map((x) => `${t(placeName(x.kind))}: ` + tf(x.count === 1 ? "{n} folder ({size}), from {from} to {to}." : "{n} folders ({size}), from {from} to {to}.",
@@ -163,7 +165,7 @@ async function changePlaces(wanted, onMove) {
     move = now ? now.move : move;
     if (now) r.locations = now;
   }
-  if (move && move.ok === false) { toast(tf("The files weren't moved: {message} Everything is where it was.", { message: move.message }), true, 15000); return null; }
+  if (move && move.ok === false) { toast(tf("The files weren't moved: {message} Everything is where it was.", { message: t(move.message) }), true, 15000); return null; }
   toast(move && move.left && move.left.length ? t("Moved. Some old files were in use: they're still in their old place.") : t("Saved."));
   return r.locations;
 }
@@ -270,7 +272,7 @@ function cloudCard() {
   const busy = () => info && ((info.download && info.download.state === "downloading") || (info.signin && info.signin.state === "waiting"));
   const show = (r) => {
     info = r;
-    if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: info.download.error }); then = null; }
+    if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: t(info.download.error) }); then = null; }
     if (then && info.installed) { const next = then; then = null; next(); }
     // (cancelled with something to say: its time ran out, #565; with nothing: Cancel was pressed)
     const ended = info.signin && (info.signin.state === "failed" || (info.signin.state === "cancelled" && info.signin.error));

@@ -7,15 +7,18 @@
 - errors: the server's error messages: ``ApiError(status, text)``, and every other ``raise SomeError(text)``, Python's
   own errors (ValueError, OSError...) too. The page gets their words when a request or a job fails (web.py's and
   joinui.py's ``str(e)``, daemon.py's jobs), alone or inside another's ("couldn't add X: {e}"). NOT_SHOWN has the ones
-  that never get there, and why.
+  that never get there, and why;
+- shown: what a part of the page is made of: why a server crashed, the lag finder's report, an update's test, the
+  computer's warnings, what keeps a mod or a version back, setting up a friend's game (SHOWN, SHOWN_WORDS).
 
 Each text has a blank, {v1}, {v2}..., for each value in it (job_messages.Reader reads them).
 """
 import ast
 import functools
 import itertools
+import re
 
-from craft_conductor import config, locations, players, schedule
+from craft_conductor import config, diagnose, locations, schedule
 from craft_conductor.http import HttpError
 from job_messages import SRC, Reader, _numbered, _own_returns
 
@@ -62,19 +65,66 @@ NOT_SHOWN = {
     ("tunnel.py", "ping"): "as _read_varint",
     ("web.py", "start"): "PortBusy: the control panel isn't there to show it",
 }
+WHY_A_MOD = list(dict.fromkeys(why + (" ({v})" if kind == "id2rev" else "") for _, kind, why in diagnose.RULES))
 # What a value in an error's text can be, when it's one of a few English words: (file, code) -> the words.
 CHOICES = {
     ("config.py", "' or '.join((_KIND_WORDS[k] for k in kinds))"):
         list(dict.fromkeys(" or ".join(config._KIND_WORDS[k] for k in kinds) for kinds in config._KINDS.values())),
     ("schedule.py", "name"): [name for name, _, _ in schedule.FIELDS],
     ("locations.py", "other"): list(locations.KINDS),
-    ("players.py", "MOJANG_BUSY[0].lower()"): [players.MOJANG_BUSY[0].lower()],
-    ("players.py", "MOJANG_BUSY[1:]"): [players.MOJANG_BUSY[1:]],
+    # (a mod to blame, each with its reason: a mod's name can have a bracket or a colon in it, like the text around it)
+    ("diagnose.py", "first.reason"): WHY_A_MOD,
+    ("explain.py", "first.reason"): WHY_A_MOD,
+    # (the sites that were asked, not "{v} and {v}": a mod can be called "Dungeons and Taverns")
+    ("planner.py", "' and '.join(self.checked)"): ["{v}", "CurseForge and Modrinth", "Modrinth and CurseForge"],
+    ("web.py", "' and '.join(checked)"): ["{v}", "CurseForge and Modrinth", "Modrinth and CurseForge"],
+    ("trial.py", "b.reason"): ["{v}", "needs {v}: {v}"],  # (a mod's name can have a colon in it, like the text after it)
+    ("preview.py", "why"): ["{v}", "nothing to install"],  # (planner.py's reasons, a line each: trial.py has the same)
+    ("web.py", "needs"): [""],  # (the rest of the chain, a part of the blank before it: planner.py's '{v}, which requires {v}')
 }
 # Functions given words for their error's text (``what="cloudflared"``): the words of each call.
 GIVEN = ("check_signature", "ensure_space", "_download")
-# What the Dashboard's box says, by the function that writes it: (file, function), its dict's title, words and label.
-BOXES = (("explain.py", "missing_problem"),)  # (the other causes in explain.py have no entries yet)
+# The functions whose every text is shown on a page, as it is or in a part of it.
+SHOWN = {
+    "explain.py": ("missing_problem", "explain"),              # (the Dashboard's box: what went wrong)
+    "daemon.py": ("_players_only_fix", "_setup_conflict"),
+    "diagnose.py": ("summary",),
+    "health.py": ("check",),                                   # (the computer's warnings, on the server list)
+    "lagfinder.py": ("report", "_place", "_dimensions", "run"),
+    "rehearsal.py": ("verdict", "_manager", "_copy", "_watch", "run"),  # (an update tried on a copy)
+    "trial.py": ("check", "_test", "_run"),                    # (Test these mods)
+    "planner.py": ("explain", "loader_problem", "plan_for", "decide"),  # (what keeps a mod or a version back)
+    "sides.py": ("trim",),
+    "mods/base.py": ("not_checked",),
+    "loaders/forge.py": ("missing_reason",),
+    "web.py": ("mod_requirements",),
+    "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations"),
+    "locations.py": ("check_place",),
+    "join.py": ("run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
+    "joinui.py": ("setup", "check_extras"),
+    "launchers.py": ("detect", "fetch_mods", "install_prism", "install_modrinth", "install_curseforge"),
+    "friendextras.py": ("changes_for", "apply_changes"),
+    "upnp.py": ("shared_address",),                            # (the router's box)
+}
+SHOWN_AS = {"upnp.py": lambda x: x[0].upper() + x[1:] + "."}   # (a file whose texts the page makes a sentence of)
+# Module constants whose texts are shown: (file, name) -> how (each as it is, and the lag finder's in a sentence too).
+SHOWN_WORDS = {
+    ("explain.py", "CAUSES"): lambda x: [x],
+    ("lagfinder.py", "KINDS"): lambda x: [x, x[0].lower() + x[1:]],
+    ("lagfinder.py", "TIPS"): lambda x: [x],
+}
+# Texts in those functions that no page shows by themselves: (file, text) -> why.
+NOT_ON_A_PAGE = {
+    ("rehearsal.py", "craft-conductor update rehearsal"): "the test server's name in Minecraft's own server list",
+    ("web.py", ", which requires {v}"): "a part of the reason (CHOICES' needs)",
+    ("planner.py", "{v} and {v}"): "the sites, a part of the sentence (CHOICES)",
+    ("web.py", "{v} and {v}"): "the sites, a part of the sentence (CHOICES)",
+    ("lagfinder.py", " ({v}% of each tick)"): "a part of the summary, read as one text with it",
+    **{("web.py", x): "a part of the reason, read as one text with it" for x in (
+        "Minecraft {v}", "this server type", "{v}'s datapack has no build", "{v} has no {v} build")},
+}
+# Calls in those functions whose texts no page shows.
+NOT_ON_A_PAGE_CALLS = {"": ("log.", "re.", "proc.send"), "rehearsal.py": ("self.say",)}  # (say: the rehearsal's log lines)
 RECORDED = ("daemon.py", "outcome.get('message') or 'Craft Conductor was updated.'")  # (an update's result: rollback.record_result's)
 
 
@@ -83,6 +133,7 @@ class Texts:
         self.notices: dict[str, str] = {}  # text -> where (file:line)
         self.replies: dict[str, str] = {}
         self.errors: dict[str, str] = {}
+        self.shown: dict[str, str] = {}
         self.unread: list[str] = []        # a notice or reply that isn't a text the scan can read (file:line code)
 
 
@@ -112,7 +163,7 @@ class ErrorReader(Reader):
         name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else ""
         where = f"{ast.unparse(node.value)}.py" if isinstance(node, ast.Attribute) else file
         for n in self.code.trees[where].body if where in self.code.trees else []:
-            if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in n.targets):
+            if any(isinstance(t, ast.Name) and t.id == name for t in getattr(n, "targets", [getattr(n, "target", None)])):
                 return n.value
         return None
 
@@ -127,11 +178,11 @@ class ErrorReader(Reader):
             return ["{v}"]
         got = None
         if isinstance(x, ast.IfExp):
-            got = self.texts(file, fn, x, True)
+            got = [t for v in _sides(x) for t in self.texts(file, fn, v, True) or ["{v}"]]
         elif isinstance(x, ast.Name) and isinstance(fn, ast.FunctionDef) and (file, x.id) not in self.values:
             sets = self.assigned(fn, x.id)
             if sets and all(isinstance(v, (ast.Constant, ast.JoinedStr, ast.IfExp)) for v in sets):
-                got = [t for v in sets for t in self.texts(file, fn, v, True) or ["{v}"]]
+                got = [t for each in sets for v in _sides(each) for t in self.texts(file, fn, v, True) or ["{v}"]]
                 got = got if any(" " in t for t in got) else None  # (one word: a file's name, a state)
         return list(dict.fromkeys(got)) if got else ["{v}"]
 
@@ -159,6 +210,11 @@ class ErrorReader(Reader):
             return [t for v in [*d.values, node.args[1]] for t in self.texts(file, fn, v, part) or []]
         if fn is None and isinstance(node, ast.Name):
             return ["{v}"] if part else None
+        if (part and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "join"
+                and isinstance(node.func.value, ast.Constant) and re.match(r"\n\w", node.func.value.value)):
+            return ["{v}" + node.func.value.value + "{v}"]  # ("stop these first: " + "\nalso: ".join(...): lines that start with words)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "replace" and _is_text(node.func.value):
+            return self.texts(file, fn, node.func.value, part)  # (f"{x} has no {y} build".replace("  ", " "))
         return super().texts(file, fn, node, part)
 
     def raised(self, file, fn, exc):
@@ -173,6 +229,11 @@ class ErrorReader(Reader):
             return [t for f, g in made for v in _own_returns(g) if isinstance(v, ast.Call) and v.args
                     for t in self.texts(f, g, v.args[0]) or []]
         return self.texts(file, fn, exc.args[0]) or [] if exc.args else []
+
+
+def _sides(node):
+    """What ``a if x else b`` can be, each side by itself: one the scan can't read is a value, the other still a text."""
+    return [*_sides(node.body), *_sides(node.orelse)] if isinstance(node, ast.IfExp) else [node]
 
 
 def _joined(node) -> str:
@@ -263,11 +324,23 @@ def server_texts() -> Texts:
                         and isinstance(node.value, ast.Subscript) and isinstance(node.value.value, ast.Dict)):
                     for v in node.value.value.values:
                         keep(out.replies, file, code.enclosing(node), v, f"{file}:{node.lineno}")
-    for file, fn in BOXES:
-        for node in ast.walk(code.methods[(file, fn)]):
-            for k, v in zip(node.keys, node.values) if isinstance(node, ast.Dict) else ():
-                if isinstance(k, ast.Constant) and k.value in ("title", "words", "label"):
-                    keep(out.replies, file, code.enclosing(node), v, f"{file}:{node.lineno}")
+    def shown(file, scope, node):
+        for text in errors.texts(file, scope, node) or []:
+            if re.search(r"\w \S|\S \w|^[A-Z][a-z]+\.$", text) and re.search(r"[A-Za-z]{3}", text.replace("{v}", "")) and (file, text) not in NOT_ON_A_PAGE:
+                out.shown.setdefault(_numbered(SHOWN_AS.get(file, str)(text.strip())), f"{file}:{node.lineno}")
+
+    for file, names in SHOWN.items():
+        left = set(names)
+        for fn in ast.walk(code.trees[file]):  # (each one of that name: two classes can have a "run")
+            if isinstance(fn, ast.FunctionDef) and fn.name in names:
+                left.discard(fn.name)
+                for node in _texts_in(fn, file):
+                    shown(file, code.enclosing(node), node)
+        assert not left, (file, left)  # (renamed: rename it in SHOWN)
+    for (file, name), ways in SHOWN_WORDS.items():
+        for node in _texts_in(errors.constant(file, ast.Name(name)), file):
+            for text in ways(node.value):
+                shown(file, None, ast.copy_location(ast.Constant(text), node))
     for file, fn in FILLS:
         for f, tree in code.trees.items():
             for node in ast.walk(tree):
@@ -283,6 +356,40 @@ def server_texts() -> Texts:
     return out
 
 
+def _texts_in(node, file):
+    """The whole texts written in ``node``: not those in an error raised, a log line, a pattern, a docstring, a
+    command for Minecraft or what something is compared with. A separator with words in it (", which requires ".join)
+    is a text between two values."""
+    if isinstance(node, ast.Raise) or isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+        return
+    if isinstance(node, ast.Compare):
+        return
+    if isinstance(node, ast.Call):
+        if ast.unparse(node.func).startswith(NOT_ON_A_PAGE_CALLS[""] + NOT_ON_A_PAGE_CALLS.get(file, ())):
+            return
+        if isinstance(node.func, ast.Attribute) and node.func.attr == "join" and isinstance(node.func.value, ast.Constant):
+            yield ast.copy_location(ast.Constant("{v}" + node.func.value.value + "{v}"), node)
+            for arg in node.args:
+                yield from _texts_in(arg, file)
+            return
+    if _is_text(node):
+        yield node
+        for part in ast.walk(node):  # (a value in it that's put together from texts: its own)
+            if isinstance(part, ast.FormattedValue) and isinstance(part.value, ast.Call):
+                yield from _texts_in(part.value, file)
+        return
+    for child in ast.iter_child_nodes(node):
+        yield from _texts_in(child, file)
+
+
+def _is_text(node) -> bool:
+    if isinstance(node, ast.BinOp):
+        return isinstance(node.op, ast.Add) and (_is_text(node.left) or _is_text(node.right))
+    if isinstance(node, ast.IfExp):
+        return _is_text(node.body) and _is_text(node.orelse)
+    return isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str)
+
+
 def _in(code, node, attr) -> bool:
     """``node`` is set as self.<attr> (self._move = {...})."""
     p = code.parents.get(node)
@@ -293,7 +400,7 @@ if __name__ == "__main__":
     import sys
     sys.stdout.reconfigure(encoding="utf-8")
     t = server_texts()
-    for kind in ("notices", "replies"):
+    for kind in ("notices", "replies", "shown"):
         print(f"--- {kind}:")
         for text, where in sorted(getattr(t, kind).items(), key=lambda x: x[1]):
             print(f"{where:18} {text!r}")

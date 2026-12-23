@@ -509,7 +509,7 @@ function worldPanel(host) {
       h("div", { class: "row" }, h("h2", { class: "grow" }, "Compare seeds"),
         g.state === "running" ? h("span", { class: "muted small" }, `${Math.min(g.index, g.count)} / ${g.count} · ${Math.floor(g.elapsed / 60)}:${String(g.elapsed % 60).padStart(2, "0")}`) : null),
       g.state === "running" ? h("p", { class: "muted small" }, "Pick one when you see one you like: press it to look closer and use its seed. You can close this panel meanwhile.")
-        : g.state === "failed" ? h("div", { class: "notice bad" }, h("strong", {}, "The maps couldn't be made"), h("div", {}, g.error))
+        : g.state === "failed" ? h("div", { class: "notice bad" }, h("strong", {}, "The maps couldn't be made"), h("div", { class: "pre-line" }, g.error))
           : h("p", { class: "muted small" }, g.maps.length ? "Press a map to look closer and use its seed." : "Stopped before the first map."),
       h("div", { class: "gallery-grid" }, tiles),
       g.failed ? h("p", { class: "muted small" }, tf("{failed} map(s) couldn't be made and were skipped.", { failed: g.failed })) : null);
@@ -573,7 +573,7 @@ function worldPanel(host) {
       st.previewJob = null;
       idle();
       if (job.state === "done") { st.previews = [job, ...st.previews.filter((m) => m.id !== job.id)].slice(0, 12); showMap(job); }
-      else if (job.state === "failed") fill(right, h("div", { class: "notice bad" }, h("strong", {}, "The map couldn't be made"), h("div", {}, job.error)), strip());
+      else if (job.state === "failed") fill(right, h("div", { class: "notice bad" }, h("strong", {}, "The map couldn't be made"), h("div", { class: "pre-line" }, job.error)), strip());
       else fill(right, empty(), strip());
     };
     tick();
@@ -686,7 +686,7 @@ function browserPanel(params, host) {
     const bad = [...st.selected.values()].filter((m) => m.bad);
     count.textContent = kind === "modpack" ? (st.active ? "" : t("Pick a modpack to see its versions."))
       : n ? tf("{n} selected: {names}", { n, names: [...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ") + (n > 3 ? "…" : "") }) +
-        (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
+        (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => t(m.bad)).join("; ")}` : "")
         : byNoun(t("Tick the mods you want."), t("Tick the modpacks you want."), t("Tick the plugins you want."));
     addBtn.disabled = kind === "modpack" ? true : n === 0;
   };
@@ -887,7 +887,7 @@ function browserPanel(params, host) {
     let r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods } }));
     if (!r) return;
     r = await addManyEarly(target, mods, r);
-    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", { mods: r.skipped.map((x) => `${x.name} (${x.reason})`).join(", ") }) : ""), r.skipped.length > 0);
+    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", { mods: r.skipped.map((x) => `${x.name} (${t(x.reason)})`).join(", ") }) : ""), r.skipped.length > 0);
     if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
     const ticked = [...st.selected.entries()];

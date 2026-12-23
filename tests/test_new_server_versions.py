@@ -210,7 +210,7 @@ def test_a_failed_setup_says_so_and_keeps_the_version(make_config, http, cursefo
     with pytest.raises(RuntimeError) as failure:
         Daemon(m, autostart=False).run_setup(spec)
     message = str(failure.value)
-    assert message.startswith(f"Minecraft {NEW} with NeoForge doesn't work with these choices. "
+    assert message.startswith(f"Minecraft {NEW} with NeoForge doesn't work with these choices.\n"
                               "Biomes O' Plenty requires GlitchCore, but no compatible GlitchCore release was found "
                               f"for Minecraft {NEW} using NeoForge. Craft Conductor checked CurseForge and Modrinth.")
     assert "Your Minecraft version has not been changed." in message

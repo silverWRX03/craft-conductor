@@ -1408,7 +1408,8 @@ class Hub:
         if not go:
             return summary
         if p["busy"]:
-            raise locmod.LocationError("stop these first: " + "; ".join(p["busy"]))
+            # (a line each: the page translates them line by line, #550)
+            raise locmod.LocationError("stop these first: " + "\nalso: ".join(p["busy"]))
         if not any(plan.items for plan in p["plans"]):
             self._save_locations(p["places"])  # (nothing to move: only the setting)
             for kind in locmod.KINDS:

@@ -409,7 +409,7 @@ views.mods = () => {
           + " · " + tf("reported by {n} people", { n: x.reports }))),
         h("div", { class: "small muted" }, "From Craft Conductor's shared list of mod conflicts. If the server starts fine, you can ignore this.")) : null,
       r.skipped.length ? h("div", { class: "notice warn mt-s" }, h("strong", {}, "Not installed: "),
-        r.skipped.map((x) => h("div", { class: "small" }, `${x.key}: ${x.reason}`))) : null,
+        r.skipped.map((x) => h("div", { class: "small" }, `${x.key}: ${t(x.reason)}`))) : null,
       r.unmanaged.length || (r.disabled || []).length ? h("div", { class: "mt-s" },
         h("h4", {}, runsPlugins(r.loader) ? "Plugins you added yourself" : "Jars you added yourself"),
         h("p", { class: "muted small" }, "Not updated by Craft Conductor. Switching one off keeps the file (as .jar.disabled) so you can switch it back on; changes apply at the next restart."),
@@ -429,7 +429,7 @@ views.mods = () => {
   picker.addEventListener("change", async () => {
     for (const f of [...picker.files]) {
       const r = await api(`/api/mods/local?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
-        .catch((e) => { toast(`${f.name}: ${e.message}`, true); return null; });
+        .catch((e) => { toast(`${f.name}: ${t(e.message)}`, true); return null; });
       if (r) toast(r.managed ? tf("{name}: found on Modrinth, so Craft Conductor will keep it up to date", { name: r.name }) : tf("{name} added as your own file (Craft Conductor won't update it)", { name: r.name }));
     }
     picker.value = "";

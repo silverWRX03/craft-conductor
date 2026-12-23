@@ -1296,9 +1296,11 @@ class Daemon:
         reasons = [x["explain"] for x in (b["blockers"] if all(x["dependency"] for x in b["blockers"])
                                           else [x for x in b["blockers"] if not x["dependency"]])]
         if b.get("loader_missing"):
-            reasons.insert(0, (b.get("loader_reason") or f"{loader} has no build for Minecraft {minecraft} yet") + ".")
-        text = f"Minecraft {minecraft} with {loader} doesn't work with these choices. " + " ".join(reasons)
-        text += " Your Minecraft version has not been changed."
+            reasons.insert(0, f"Can't use {loader}: {b['loader_reason']}." if b.get("loader_reason")
+                           else f"There's no {loader} build for Minecraft {minecraft} yet.")
+        # (a line each: the page translates them line by line, however many reasons there are, #550)
+        text = "\n".join([f"Minecraft {minecraft} with {loader} doesn't work with these choices.", *reasons,
+                          "Your Minecraft version has not been changed."])
         if spec.modpack_version:  # (a modpack is made for its own Minecraft: no other version is looked for, #411)
             return text
         try:
@@ -1307,8 +1309,7 @@ class Daemon:
             log.debug("couldn't look for other Minecraft versions: %s", e)
             others = []
         if others:
-            names = " and ".join([", ".join(others[:-1]), others[-1]] if len(others) > 1 else others)
-            text += (f" These choices appear to work on Minecraft {names}: to use one, pick it under "
+            text += (f"\nThese choices appear to work on Minecraft {', '.join(others)}: to use one, pick it under "
                      "Minecraft version and create the server again, or remove the mods that can't be used.")
         return text
 

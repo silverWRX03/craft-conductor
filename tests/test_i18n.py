@@ -76,7 +76,7 @@ def test_the_text_translated_is_on_the_pages():
     from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
     from server_texts import server_texts  # (and the server's notices, answers and errors: #549, #550)
     said = server_texts()
-    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors]
+    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown]
             for line in x.split("\n") for piece in SENTENCE.split(line)}
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
@@ -705,8 +705,10 @@ def test_a_blank_at_each_end_holds_values_not_sentences():
     test_filled_in_text_is_translated)."""
     for code, got in i18n_rules().items():
         # ("{setting} must be between {min} and {max}" is filled with values; "the port must be between..." has its own,
-        # as "that isn't a version of this modpack" does beside "{version} isn't a version of {pack}")
-        loose = [x for x in got["loose"] if " must be between " not in x[0] and x[0] != "that isn't a version of this modpack"]
+        # as "that isn't a version of this modpack" does beside "{version} isn't a version of {pack}", and "this local file
+        # has no verified build for the new Minecraft..." beside "{mod} has no {loader} build for {version}")
+        loose = [x for x in got["loose"] if " must be between " not in x[0] and x[0] != "that isn't a version of this modpack"
+                 and not x[0].startswith("this local file has no verified build for the new Minecraft; ")]
         assert loose == [], (code, loose[:5])
 
 
@@ -832,8 +834,9 @@ SAMPLES = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555", "F-666666"]  # what 
 
 def _english_left(text, out) -> str | None:
     """Three English words in a row of ``text`` that are still in ``out``, two of them not names (German says "in Craft
-    Conductor" too); None when there are none. Commands, addresses, files and settings stay as they are."""
-    words = re.findall(r"[A-Za-z']+", re.sub(r"\{[^{}]*\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
+    Conductor" too); None when there are none. Commands, addresses, files, settings and the buttons of other programs
+    ("Create Custom Profile → Import") stay as they are."""
+    words = re.findall(r"[A-Za-z']+", re.sub(r"Create Custom Profile|Create an instance|\{[^{}]*\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
     for i in range(len(words) - 2):
         three = words[i:i + 3]
         if sum(w.lower() not in NAMES for w in three) >= 2 and re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out):
@@ -841,19 +844,22 @@ def _english_left(text, out) -> str | None:
     return None
 
 
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_every_notice_and_answer_from_the_server_is_translated():
     """With Español picked, the bell said "The whitelist of v0.31.4 test 1200 is now on, because it can be reached from
     the internet (...)" and the note after choosing playit.gg "Friends outside join through playit.gg": what the server
-    writes itself had no entries (#549). Every notice a server sends to the bell and every answer's message the page
-    shows (tests/server_texts.py reads them from the code) has an entry in every language, line by line and sentence by
+    writes itself had no entries (#549). Every notice a server sends to the bell, every answer's message the page shows,
+    and what else the server says on a page (why it stopped, the computer's warnings, what makes it lag, how an update's
+    or the mods' test went, a friend's setup: #550), as tests/server_texts.py reads them from the code, has an entry in every language, line by line and sentence by
     sentence as the page translates it, and the page's t() turns it, filled in, into that language."""
     from server_texts import server_texts
     found = server_texts()
     assert not found.unread, found.unread  # (one the scan can't read: write it as texts, or see server_texts.NOT_TEXTS)
-    texts = {**found.notices, **found.replies}
+    texts = {**found.notices, **found.replies, **found.shown}
     assert {"The whitelist of {v1} is now on, because it can be reached from the internet ({v2}). Add your friends on the Players page.",
             "Friends outside join through playit.gg", "{v1} asks to join: allow them on the Players page in Craft Conductor.",
-            "whitelist enabled", "banned IP {v1}"} <= set(texts)
+            "whitelist enabled", "banned IP {v1}", "The server ran out of memory", "Only {v1} of disk space left",
+            "The biggest cost: {v1}.", "It fell behind {v1} times.", "Setting up Minecraft {v1} for {v2}"} <= set(texts)
     pages = "".join(webui_sources().values())  # (shown through t(): a note, and the bell's items through h())
     assert 'h("span", {}, t(short))' in pages and "String(i.text)" in pages
     for code in web.LANGUAGES:
@@ -861,11 +867,7 @@ def test_every_notice_and_answer_from_the_server_is_translated():
         assert not missing, (code, missing)
     worded = [x for x in texts if _pieces(x)]  # (not one that's only values: the folder move's error, made a sentence)
     filled = {x: re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x) for x in worded}
-    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([*filled.values()])],
-                       capture_output=True, text=True, encoding="utf-8", timeout=60,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    assert r.returncode == 0, r.stderr
-    for code, got in json.loads(r.stdout).items():
+    for code, got in _in_each_language(filled.values()).items():
         for x, text in filled.items():
             out = got[text]
             assert out != text, (code, text)
@@ -1040,6 +1042,112 @@ def test_a_reason_inside_an_error_is_translated():
     for code, got in _in_each_language(texts).items():
         for text in texts:
             assert _english_left(text, got[text]) is None, (code, text, got[text], _english_left(text, got[text]))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_what_the_server_puts_together_is_translated():
+    """A server's pages said "The biggest cost: mobs, animals... (cows 35.6%)" and "It worked, but 2 error(s) from mods" in
+    English in every language: sentences put together from parts, some with our own words in a blank (#550). What the
+    lag finder, a crash's explanation, an update's test and the update check really say comes out of the page's t() in
+    the language, whole, and a mod's name in it stays as it is."""
+    from craft_conductor import explain, lagfinder, planner, rehearsal
+    texts, names = [], ["Just Enough Items (JEI)", "Cobblemon: Mega Showdown", "Dungeons and Taverns", "A Good Place"]
+
+    def said(d):  # (each of an answer's sentences)
+        texts.extend(d[k] for k in ("summary", "title", "why", "detail", "tip", "fix", "place", "label") if d.get(k))
+
+    places = {"entities": [{"x": 120, "z": -8, "dimension": d, "count": 90, "types": [("minecraft:cow", 70), ("create:belt", 20)]}
+                           for d in ("the Overworld", "the Nether", "the End")]}
+    looks = [({kind: {"share": 35.6, "words": words, "types": [("minecraft:cow", 20.5), ("create:belt", 9.0)]}}, places)
+             for kind, words in {k: w for k, w in lagfinder.KINDS.values()}.items()]
+    for profile, found in [*looks, ({}, places), ({}, {})]:
+        for tps, lag, paused in ((20.0, 0, False), (12.5, 3, False), (None, 0, True)):
+            r = lagfinder.report(profile, found, tps, lag, paused=paused)
+            said(r)
+            for f in r["findings"]:
+                said(f)
+                texts.extend(f["places"])
+    calm = {"started": True, "complaints": {"mods": [], "lag": {"count": 0}}, "tps_avg": 20.0}
+    for result in ({"error": "the server stopped (see the last lines)"}, {}, calm, {**calm, "crashed": True}, {**calm, "tps_avg": 14.5},
+                   {**calm, "complaints": {"mods": [{"errors": 2}], "lag": {"count": 3}}},
+                   {**calm, "crashed": True, "error": "Minecraft used all the memory it was given and stopped."}):
+        texts.append(rehearsal.verdict(result)[1])
+    for lines in (["java.lang.OutOfMemoryError: Java heap space"], ["**** FAILED TO BIND TO PORT!"],
+                  ["[Server thread/WARN]: Failed to load level.dat"], ["You need to agree to the EULA in order to run the server."]):
+        said(explain.explain(lines))
+    for name in names:
+        chain = lambda *rest, **kw: planner.Blocker("modrinth:x", name, f"{[name, *rest][-1]} has no NeoForge build for Minecraft 1.21.1",
+                                                    True, chain=[name, *rest], **kw)
+        if ": " not in name:  # (after "Can't use Cobblemon: Mega Showdown" the reason starts at the first colon: French has a space there)
+            texts.append(chain().explain("1.21.1", "neoforge"))
+            texts.append(f"can't use {name}: {name} has no NeoForge build for Minecraft 1.21.1")
+        texts.append(chain("Balm", "Flywheel", checked=["CurseForge", "Modrinth"]).explain("1.21.1", "neoforge"))
+        texts.append(chain("Balm", checked=["Modrinth"], unchecked=["CurseForge couldn't be checked: no CurseForge API key "
+                     "(Craft Conductor settings → CurseForge)"]).explain("1.21.1", "neoforge"))
+        texts.append(f"can't use Balm: Balm has no NeoForge build for Minecraft 1.21.1\n"
+                     f"can't use {name}: needs Balm: Balm has no NeoForge build for Minecraft 1.21.1")
+    for code, got in _in_each_language(texts).items():
+        for text in texts:
+            said, out = text, got[text]
+            for name in names:
+                assert out.count(name) == said.count(name), (code, name, text, got[text])
+                said, out = said.replace(name, "Alpha-1"), out.replace(name, "Alpha-1")
+            assert out != said and _english_left(said, out) is None, (code, text, got[text], _english_left(said, out))
+
+
+# A message put on the page as it is, on purpose: (script, message) -> why ...
+AS_IT_IS = {
+    ("app-people.js", "e.message"): "what the browser says is wrong in the file, in its own words",
+    ("app-servers.js", "st.warning"): "made into a sentence, which h() translates",
+}
+# ... and those still to do, in scripts others are changing (#550). This list may only get shorter.
+STILL_TO_DO = {("app-friends.js", "check.error"), ("app-phone.js", "u.reason"), ("app-phone.js", "u.failure.message"),
+               ("app-setup-wizard.js", "st.modpack.error"), ("app-setup-wizard.js", "e.message"), ("app-setup-wizard.js", "m.bad"),
+               ("app-setup.js", "x.reason"), ("app-setup.js", "err.message")}
+
+
+def test_a_message_put_on_the_page_is_translated():
+    """With Español picked, a wrong password's message was in English although it had its Spanish text: the page put
+    err.message on the page itself, and only what goes through t() is translated (#550). Every place in the pages'
+    scripts that sets an error's or an answer's message as an element's text, joins it to other text, or fills it into
+    a sentence calls t() on it (h(), toast() and ask() do it themselves)."""
+    from js_templates import untranslated_messages
+    found = {}
+    for name, src in webui_sources().items():
+        for line, what in untranslated_messages(src) if name.endswith(".js") else []:
+            found.setdefault((name, what), f"{name}:{line} {what}")
+    new = [where for key, where in found.items() if key not in AS_IT_IS and key not in STILL_TO_DO]
+    assert not new, "put t() around: " + ", ".join(new)
+    done = [key for key in [*AS_IT_IS, *STILL_TO_DO] if key not in found]
+    assert not done, ("translated or gone: take them off the list", done)
+
+
+def test_a_word_shown_by_itself_is_translated():
+    """On a friend's page each launcher said "ready" or "failed", and the buttons "Resource packs" and "More mods", in every
+    language (#550). A lower-case word h() shows by itself has an entry: the check of every text in the scripts
+    takes such a word for code."""
+    from js_templates import single_words
+    assert single_words('h("b", {}, ok ? "ready" : "failed"); h("b", { class: "tag" }, x === "on" ? "yes" : null, f("code"));') == [
+        (1, "ready"), (1, "failed"), (1, "yes")]
+    shown = {(name, word): line for name, src in webui_sources().items() if name.endswith(".js") for line, word in single_words(src)}
+    assert ("join.js", "ready") in shown and "`${icon} ${label}`" not in (WEBUI / "join.js").read_text(encoding="utf-8")
+    left = {("app-friends.js", "server")}  # (said for a server without a name; to do, in a script others are changing)
+    for code in web.LANGUAGES:
+        missing = [(*key, line) for key, line in shown.items() if key[1] not in translations(code) and key not in left]
+        assert not missing, (code, missing)
+
+
+def test_messages_without_t_are_found():
+    """(the check above finds a message where nothing translates it, and leaves the rest)"""
+    from js_templates import untranslated_messages
+    src = ('note.textContent = e.message; note.textContent = t(e.message); box.title = x ? err.message : "";\n'
+           'toast(e.message, true); toast(`${m.name}: ${e.message}`, true); toast(`${m.name}: ${t(e.message)}`, true);\n'
+           'h("p", {}, r.reason); h("p", {}, "✓ " + p.fixed); h("p", {}, "✓ " + t(p.fixed)); ask((e.message) + "\\n");\n'
+           'tf("Failed: {a}", { a: job.error.message }); tf("Failed: {a}", { a: t(job.error.message || "") });\n'
+           'list.map((x) => x.reason).join("; "); list.map((x) => t(x.reason)).join("; "); list.map((x) => x.reason);\n'
+           'if (e.message === "x") go(); e.message = "x"; `${d.error ? "bad" : "ok"}`; api({ error: e.message });')
+    assert untranslated_messages(src) == [(1, "e.message"), (1, "err.message"), (2, "e.message"), (3, "p.fixed"), (3, "e.message"),
+                                          (4, "job.error.message"), (5, "x.reason")]
 
 
 HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")
