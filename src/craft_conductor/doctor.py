@@ -27,6 +27,11 @@ OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
 KEEP_WHEN_FULL = 3  # backups kept by "Delete old backups"
 FIXES = ("eula", "java", "memory", "prune-backups", "port", "online-mode", "public-ip", "upnp", "firewall", "firewall-clean")
 PORT_CHECK = "https://ifconfig.co/port/{port}"
+NETWORKS = {  # (Windows' own word for the network, each a text of its own: the page translates it, #602)
+    "public": "this network (Windows calls it public)",
+    "private": "this network (Windows calls it private)",
+    "domain": "this network (Windows calls it domain)",
+}
 
 
 @dataclass
@@ -34,7 +39,7 @@ class Check:
     id: str
     title: str
     status: str          # ok | warn | bad | info
-    detail: str
+    detail: str          # (several texts: a line each, which the page translates one by one)
     fix: str = ""        # what to do, when there's something to do
     action: str = ""     # a fix craft-conductor can do itself (POST /api/doctor/fix), and its button
     action_label: str = ""
@@ -67,8 +72,10 @@ def firewall_check(fw: dict) -> Check:
     """Check my setup's line for Windows Firewall, from :func:`firewall.assess`."""
     title = "Windows Firewall"
     ports = fw.get("ports") or []
-    named = lambda items: ", ".join(f"{p['port']} ({p['label']})" for p in items)  # noqa: E731
-    network = f"this network (Windows calls it {fw.get('network', 'public').lower()})"
+
+    def named(items) -> str:  # (the downloads' name in words: a text of its own, which the page translates)
+        return ", ".join(f"{p['port']} (friends' downloads)" if p["label"] == "friends' downloads" else f"{p['port']} ({p['label']})" for p in items)
+    network = NETWORKS.get(fw.get("network", "").lower(), NETWORKS["public"])
     if not fw.get("on"):
         return Check("firewall", title, OK, f"Windows Firewall is off for {network}: it doesn't block anything.")
     shut = [p for p in ports if not p["allowed"]]
@@ -82,9 +89,10 @@ def firewall_check(fw: dict) -> Check:
                    "not rules for those ports.")
         return Check("firewall", title, OK, f"Windows Firewall lets port {named(ports)} through on {network}.{how}")
     blocked = [p for p in shut if p["blocked"]]
-    detail = (f"Windows Firewall blocks port {named(blocked)}" + (" (Windows' own prompt was answered Cancel)" if blocked else "")
-              if blocked else f"Windows Firewall doesn't let port {named(shut)} through on {network}")
-    return Check("firewall", title, BAD if blocked else WARN, detail + ": friends can't connect, even on your own Wi-Fi.",
+    detail = (f"Windows Firewall blocks port {named(blocked)} (Windows' own prompt was answered Cancel): "
+              "friends can't connect, even on your own Wi-Fi." if blocked else
+              f"Windows Firewall doesn't let port {named(shut)} through on {network}: friends can't connect, even on your own Wi-Fi.")
+    return Check("firewall", title, BAD if blocked else WARN, detail,
                  "Press the button: Windows asks for permission once (its administrator prompt), then Craft Conductor adds "
                  "rules for its own ports only (private and public networks).",
                  "firewall", "Let them through Windows Firewall")
@@ -119,7 +127,8 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
                 raise JavaError(c.note)
             checks.append(Check("java", "Java", OK, f"Java {c.wanted} is ready: {c.note}."))
         except (JavaError, OSError) as e:
-            checks.append(Check("java", "Java", WARN, f"Java {lk.java_major or 8} isn't on this computer yet ({e}).",
+            checks.append(Check("java", "Java", WARN, str(e) if isinstance(e, JavaError) else  # (it says which Java, and why)
+                                f"Java {lk.java_major or 8} isn't on this computer yet ({e}).",
                                 "Craft Conductor downloads it when the server starts; if that fails, see the Java page.",
                                 "java", f"Download Java {lk.java_major or 8} now"))
 
@@ -130,9 +139,11 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
         problems = modcheck.check_folder(m.mods_dir, loader=lk.loader, minecraft=lk.minecraft,
                                          loader_version=lk.loader_version, java_major=lk.java_major, side="server")
         if problems:
-            more = f" (and {len(problems) - 5} more)" if len(problems) > 5 else ""
-            checks.append(Check("mods", "Mods work together", BAD,
-                                " ".join(p.text for p in problems[:5]) + more + f" {LOADER_NAMES[lk.loader]} won't start the server like this.",
+            lines = [p.text for p in problems[:5]]
+            if len(problems) > 5:
+                lines.append(f"(and {len(problems) - 5} more)")
+            lines.append(f"{LOADER_NAMES[lk.loader]} won't start the server like this.")
+            checks.append(Check("mods", "Mods work together", BAD, "\n".join(lines),
                                 "Add the mod that's missing, or remove (or change the version of) the mod that needs it, on the Mods page."))
         else:
             checks.append(Check("mods", "Mods work together", OK, "Every mod has the mods and versions it says it needs."))
@@ -165,7 +176,7 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
         elif free < 10:
             checks.append(Check("disk", "Disk space", WARN, f"{_gb(free)} free where the server is.", "Backups and updates need room; keep an eye on it."))
         else:
-            checks.append(Check("disk", "Disk space", OK, f"{_gb(free)} free."))
+            checks.append(Check("disk", "Disk space", OK, f"{_gb(free)} free where the server is."))
     except OSError:
         pass
 
@@ -189,16 +200,19 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
         title = "Router port forwarding"
         if not upnp.get("enabled"):
             checks.append(Check("router", title, INFO, "Friends outside your home need the port forwarded on your router.",
-                                "Turn on Open ports on my router by itself (Craft Conductor settings → Sharing with friends), or forward it by hand (Help → Router setup).",
+                                "Turn on Automatic port forwarding (Craft Conductor settings → Connections → Sharing with friends → Router), "
+                                "or forward it by hand (Help → Router setup).",
                                 "upnp", "Ask my router (UPnP)"))
         elif upnp.get("error"):
             checks.append(Check("router", title, WARN, f"Automatic port forwarding didn't work: {upnp['error']}.",
                                 "Switch UPnP on in your router's settings, or forward the port by hand (Help → Router setup).",
                                 "upnp", "Try again"))
         elif mine and mine.get("ok"):
-            checks.append(Check("router", title, WARN if upnp.get("warning") else OK,
-                                f"{upnp.get('router') or 'The router'} forwards port {port} to this computer." +
-                                (f" But {upnp['warning']}." if upnp.get("warning") else "")))
+            warning = upnp.get("warning") or ""  # (a sentence of its own, like on the Servers page)
+            router = upnp.get("router")
+            checks.append(Check("router", title, WARN if warning else OK, "\n".join([
+                f"{router} forwards port {port} to this computer." if router else f"The router forwards port {port} to this computer.",
+                *([warning[0].upper() + warning[1:] + "."] if warning else [])])))
         elif mine:
             checks.append(Check("router", title, WARN, f"The router didn't forward port {port}: {mine.get('error', '')}.",
                                 "Forward it by hand (Help → Router setup), or pick another port."))

@@ -836,7 +836,7 @@ def _english_left(text, out) -> str | None:
     """Three English words in a row of ``text`` that are still in ``out``, two of them not names (German says "in Craft
     Conductor" too); None when there are none. Commands, addresses, files, settings and the buttons of other programs
     ("Create Custom Profile → Import") stay as they are."""
-    words = re.findall(r"[A-Za-z']+", re.sub(r"Create Custom Profile|Create an instance|\{[^{}]*\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
+    words = re.findall(r"[A-Za-z']+", re.sub(r"Create Custom Profile|Create an instance|\{[^{}]*\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\=]\w\S*", " ", text))
     for i in range(len(words) - 2):
         three = words[i:i + 3]
         if sum(w.lower() not in NAMES for w in three) >= 2 and re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out):
@@ -874,6 +874,48 @@ def test_every_notice_and_answer_from_the_server_is_translated():
             for v in SAMPLES[:x.count("{v")]:
                 assert v in out, (code, text, out)  # (the values, as they are)
             assert _english_left(x, out) is None, (code, text, out)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_check_my_setup_is_in_the_language_picked(monkeypatch):
+    """Check my setup was in English in every language, but for a few words (#602): the lines it really makes, a port's
+    server name and a mod's name kept, and each function of doctor.py that makes one is read by the scan above."""
+    import ast
+    from craft_conductor import doctor, modcheck
+    from server_texts import SHOWN
+    source = ast.parse(Path(doctor.__file__).read_text(encoding="utf-8"))
+    makes = {f.name for f in source.body if isinstance(f, ast.FunctionDef)
+             for n in ast.walk(f) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Check"}
+    assert makes == set(SHOWN["doctor.py"])
+
+    game = {"port": 25565, "label": "A Minecraft server (Minecraft)", "allowed": True, "blocked": False, "by": "program"}
+    downloads = {"port": 8766, "label": "friends' downloads", "allowed": True, "blocked": False, "by": "port"}
+    checks = [doctor.firewall_check({"on": on, "network": network, "ports": ports}) for on, network, ports in (
+        (False, "Public", []), (True, "Private", [game, downloads]),
+        (True, "Domain", [{**game, "allowed": False}, {**downloads, "allowed": False}]),
+        (True, "Public", [{**game, "allowed": False, "blocked": True}]))]
+
+    class Site:
+        def get_json(self, *a, **k):
+            return {"reachable": False}
+    checks += [doctor.internet_check(Site(), 25565, True), doctor.playit_internet_check("name.gl.joinmc.link", 25565)]
+    mod = lambda name, *needs: modcheck.ModInfo(name.lower(), "1.0", name, file="x.jar", depends=list(needs))  # noqa: E731
+    dep = modcheck.Dep
+    problems = modcheck.check([mod("Balm", dep("nothere", [">=2.0"])), mod("Create Deco", dep("balm", ["<1.0"])),
+                               mod("Iris", dep("minecraft", ["~1.21"])), mod("Xaero", dep("balm", ["*"], kind="breaks")),
+                               mod("Lithium", dep("java", [">=99"])), mod("Sodium", dep("fabricloader", [">=9 <10"]))],
+                              loader="fabric", minecraft="26.1", loader_version="0.17.0", java_major=25, side="server")
+    assert len(problems) == 6, problems
+    texts = {x for c in checks for x in (c.title, *c.detail.split("\n"), c.fix, c.action_label) if x} | {p.text for p in problems}
+    texts.remove("Windows Firewall")  # (its name, also in Hindi)
+    keep = ["A Minecraft server", "Create Deco", "name.gl.joinmc.link", "25565", "8766"]
+    for code, got in _in_each_language(texts).items():
+        for text in texts:
+            assert got[text] != text and _english_left(text.replace("A Minecraft server", ""), got[text]) is None, (code, text, got[text])
+            assert "friends' downloads" not in got[text] and "calls it" not in got[text] and " or later" not in got[text], (code, got[text])
+            for name in keep:
+                assert (name in text) == (name in got[text]), (code, text, got[text])
+    assert 'c.detail.split("\\n")' in (WEBUI / "app-cards.js").read_text(encoding="utf-8")  # (each line translated by itself)
 
 
 def _in_each_language(texts, fn="t"):

@@ -469,7 +469,7 @@ function openDoctor() {
       body.accept = true;
     }
     if (c.action === "firewall-clean") {  // (another Craft Conductor on this computer may use those ports: say which rules)
-      if (!(await ask(t("Remove the old Windows Firewall rules?") + "\n\n" + c.detail + "\n\n"
+      if (!(await ask(t("Remove the old Windows Firewall rules?") + "\n\n" + t(c.detail) + "\n\n"
         + t("Windows asks for permission once. If another Craft Conductor on this computer uses these ports, press Keep."),
         { ok: "Remove", cancel: "Keep" }))) return;
     }
@@ -484,7 +484,7 @@ function openDoctor() {
     const btn = c.action ? h("button", { class: "btn small primary", onclick: () => fix(c, btn) }, c.action_label) : null;
     return h("li", { class: `doctor-item ${c.status}` },
       h("span", { class: "doctor-icon", "aria-hidden": "true" }, DOCTOR_ICON[c.status] || "•"),
-      h("div", { class: "grow" }, h("strong", {}, c.title), h("div", { class: "small" }, c.detail),
+      h("div", { class: "grow" }, h("strong", {}, c.title), c.detail.split("\n").map((x) => h("div", { class: "small" }, x)),
         c.fix ? h("div", { class: "small muted" }, "→ ", c.fix) : null,
         btn ? h("div", { class: "mt-s" }, btn) : null));
   };
