@@ -789,7 +789,8 @@ def test_every_message_a_job_ends_with_is_translated():
     texts = [x for x in found.texts if x not in JOB_VALUES]
     for code in web.LANGUAGES:
         keys = {skeleton(k) for k in catalog(code)}
-        missing = [(x, found.texts[x]) for x in texts for piece in SENTENCE.split(x) if skeleton(piece) not in keys]
+        missing = [(x, found.texts[x]) for x in texts for line in x.split("\n") for piece in SENTENCE.split(line)
+                   if skeleton(piece) not in keys]
         assert not missing, (code, missing)
     samples = ["Alpha-1", "B-22", "C-333", "D-4444"]
     filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in texts}
@@ -804,7 +805,7 @@ def test_every_message_a_job_ends_with_is_translated():
             for v in samples[:x.count("{v")]:
                 assert v in out, (code, text, out)  # (the values, as they are)
             # (none of the English around the values left: the entry for the whole text, not a shorter one's)
-            assert not re.search(r"its files|copied to|look right|used from|passwords, keys", out), (code, text, out)
+            assert not re.search(r"its files|copied to|look right|used from|passwords, keys|left out|be read", out), (code, text, out)
 
 
 def _pieces(text):

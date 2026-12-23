@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import config as configmod, perf
+from . import config as configmod, livefiles, perf
 from .properties import write_properties
 from .removal import rmtree
 
@@ -55,6 +55,15 @@ def folder_size(path: Path) -> int:
             except OSError:
                 pass
     return total
+
+
+def _copy_live(src: str, dst: str) -> None:
+    """copytree's copy function for the folder of a server that may be running (livefiles.py)."""
+    try:
+        livefiles.copy(src, dst)
+    except FileNotFoundError:  # (gone since the folder was listed)
+        if os.path.exists(src):
+            raise
 
 
 def _free_port() -> int:
@@ -220,7 +229,7 @@ class Rehearsal:
                 proc.pause_saving()
             # (each world's session.lock is locked while the server runs, and Windows won't let it be
             # read: the copy makes its own as it starts)
-            shutil.copytree(m.server_dir, self.root / "server", symlinks=True,
+            shutil.copytree(m.server_dir, self.root / "server", symlinks=True, copy_function=_copy_live,
                             ignore=lambda d, names: [n for n in names if n == "session.lock"
                                                      or (n in SKIP and Path(d) == m.server_dir)])
         finally:

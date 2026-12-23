@@ -3649,5 +3649,6 @@
   "the server isn't reading its console: it may be frozen": "máy chủ không đọc bảng điều khiển của nó: có thể nó đã bị treo",
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "Thế giới, cài đặt và bản sao lưu của bạn ở lại trên máy tính này. Không có gì được tải lên, trừ những gì bạn tự bật: bản sao lưu trên đám mây mà bạn kết nối, và tin nhắn gửi đến Discord nếu bạn thiết lập webhook. Nếu bạn bật tải xuống cho bạn bè, bất kỳ ai có liên kết đều thấy tên, địa chỉ, phiên bản Minecraft và danh sách mod của máy chủ.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "Điện thoại và máy tính khác vẫn vào được qua Tailscale: nó có công tắc riêng.",
-  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "Điện thoại và máy tính khác vẫn vào được qua liên kết Cloudflare: nó có công tắc riêng."
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "Điện thoại và máy tính khác vẫn vào được qua liên kết Cloudflare: nó có công tắc riêng.",
+  "left out (couldn't be read): {files}": "bỏ ra (không đọc được): {files}"
 }

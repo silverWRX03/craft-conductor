@@ -3649,5 +3649,6 @@
   "the server isn't reading its console: it may be frozen": "el servidor no está leyendo su consola: puede que esté congelado",
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "Tus mundos, ajustes y copias de seguridad se quedan en este ordenador. No se sube nada, salvo lo que actives tú: copias de seguridad en una nube que conectes, y mensajes a Discord si configuras un webhook. Si activas una descarga para amigos, cualquiera con su enlace puede ver el nombre, la dirección, la versión de Minecraft y la lista de mods del servidor.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "Los teléfonos y otros ordenadores aún pueden entrar por Tailscale: tiene su propio interruptor.",
-  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "Los teléfonos y otros ordenadores aún pueden entrar por el enlace de Cloudflare: tiene su propio interruptor."
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "Los teléfonos y otros ordenadores aún pueden entrar por el enlace de Cloudflare: tiene su propio interruptor.",
+  "left out (couldn't be read): {files}": "no incluido (no se pudo leer): {files}"
 }

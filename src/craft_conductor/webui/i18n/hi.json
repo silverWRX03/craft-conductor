@@ -3649,5 +3649,6 @@
   "the server isn't reading its console: it may be frozen": "सर्वर अपना कंसोल नहीं पढ़ रहा है: शायद वह अटक गया है",
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "आपकी दुनियाएँ, सेटिंग्स और बैकअप इसी कंप्यूटर पर रहते हैं। कुछ भी अपलोड नहीं होता, सिवाय उसके जो आप खुद चालू करें: आपके जोड़े गए क्लाउड में बैकअप की कॉपी, और Discord को संदेश अगर आप वेबहुक सेट करें। अगर आप दोस्तों का डाउनलोड चालू करते हैं, तो उसके लिंक वाला कोई भी सर्वर का नाम, पता, Minecraft वर्शन और मॉड सूची देख सकता है।",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "फ़ोन और अन्य कंप्यूटर अब भी Tailscale से अंदर आ सकते हैं: उसका अपना स्विच है।",
-  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "फ़ोन और अन्य कंप्यूटर अब भी Cloudflare लिंक से अंदर आ सकते हैं: उसका अपना स्विच है।"
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "फ़ोन और अन्य कंप्यूटर अब भी Cloudflare लिंक से अंदर आ सकते हैं: उसका अपना स्विच है।",
+  "left out (couldn't be read): {files}": "छोड़ा गया (पढ़ा नहीं जा सका): {files}"
 }
