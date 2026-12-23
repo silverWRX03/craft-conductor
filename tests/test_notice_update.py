@@ -29,6 +29,13 @@ def test_notice_is_short_and_plain():
         assert must in text
 
 
+def test_notice_names_what_can_be_uploaded():
+    """Cloud backups send copies of backups out, so the notice says so next to Discord (#570)."""
+    line = next(p for p in notice.POINTS if "Nothing is uploaded" in p)
+    assert "cloud" in line and "Discord" in line and "turn on yourself" in line
+    assert notice.NOTICE_VERSION >= 3   # (everyone sees the new words, and accepts them)
+
+
 def test_acceptance_storage(tmp_path, fresh_user):
     root = tmp_path / "root"
     assert not notice.accepted(root)

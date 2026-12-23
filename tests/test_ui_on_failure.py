@@ -31,7 +31,7 @@ def test_a_failed_browser_test_leaves_its_page_behind(tmp_path):
     out = tmp_path / "pages"
     hook = Path(__file__).with_name("ui_on_failure.cjs")
     env = {**os.environ, "CRAFT_UI_FAILURES": str(out), "NODE_OPTIONS": f"--require {hook.as_posix()}"}
-    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(script)], capture_output=True, text=True, timeout=120, env=env)
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
     assert result.returncode == 1, result.stdout + result.stderr  # (it still fails)
     assert (out / "ui_waits_in_vain-1.png").stat().st_size > 1000
     assert "Servers: the old folder" in (out / "ui_waits_in_vain-1.txt").read_text(encoding="utf-8")
@@ -39,6 +39,6 @@ def test_a_failed_browser_test_leaves_its_page_behind(tmp_path):
     script.write_text(FAILING.replace("'the new folder'", "'the old folder'"), encoding="utf-8")
     for f in out.iterdir():
         f.unlink()
-    passing = subprocess.run([os.environ["CRAFT_UI_NODE"], str(script)], capture_output=True, text=True, timeout=120, env=env)
+    passing = subprocess.run([os.environ["CRAFT_UI_NODE"], str(script)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
     assert passing.returncode == 0, passing.stdout + passing.stderr
     assert list(out.iterdir()) == []

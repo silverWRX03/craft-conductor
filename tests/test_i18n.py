@@ -74,7 +74,10 @@ def test_the_text_translated_is_on_the_pages():
     def written(k):  # as a page script writes it, with \" and \n
         return {k, k.replace('"', '\\"'), json.dumps(k, ensure_ascii=False)[1:-1]}
     from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
-    jobs = {blanked(piece) for x in job_messages().texts for piece in SENTENCE.split(x)}
+    from server_texts import server_texts  # (and the server's notices and answers: #549)
+    said = server_texts()
+    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies]
+            for line in x.split("\n") for piece in SENTENCE.split(line)}
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
     assert not missing, missing[:10]
@@ -786,7 +789,8 @@ def test_every_message_a_job_ends_with_is_translated():
     texts = [x for x in found.texts if x not in JOB_VALUES]
     for code in web.LANGUAGES:
         keys = {skeleton(k) for k in catalog(code)}
-        missing = [(x, found.texts[x]) for x in texts for piece in SENTENCE.split(x) if skeleton(piece) not in keys]
+        missing = [(x, found.texts[x]) for x in texts for line in x.split("\n") for piece in SENTENCE.split(line)
+                   if skeleton(piece) not in keys]
         assert not missing, (code, missing)
     samples = ["Alpha-1", "B-22", "C-333", "D-4444"]
     filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in texts}
@@ -801,7 +805,192 @@ def test_every_message_a_job_ends_with_is_translated():
             for v in samples[:x.count("{v")]:
                 assert v in out, (code, text, out)  # (the values, as they are)
             # (none of the English around the values left: the entry for the whole text, not a shorter one's)
-            assert not re.search(r"its files|copied to|look right|used from|passwords, keys", out), (code, text, out)
+            assert not re.search(r"its files|copied to|look right|used from|passwords, keys|left out|be read", out), (code, text, out)
+
+
+def _pieces(text):
+    """What the page translates a message by: its lines, and each line's sentences (but not one that is only values)."""
+    return [p for line in text.split("\n") for p in SENTENCE.split(line) if re.search(r"[A-Za-z]", re.sub(r"\{\w+\}", "", p))]
+
+
+def _untranslated(texts, code):
+    keys = {re.sub(r"\{\w+\}", "{}", k) for k in catalog(code)}
+    return [x for x in texts if any(re.sub(r"\{\w+\}", "{}", p) not in keys for p in _pieces(x))]
+
+
+NAMES = {"craft", "conductor", "minecraft", "playit", "gg", "discord", "geyser", "bedrock", "tailscale", "cloudflare",
+         "windows", "java", "eula", "tcp", "udp", "tps", "ip", "gb", "whitelist", "dashboard"}
+
+
+def test_every_notice_and_answer_from_the_server_is_translated():
+    """With Español picked, the bell said "The whitelist of v0.31.4 test 1200 is now on, because it can be reached from
+    the internet (...)" and the note after choosing playit.gg "Friends outside join through playit.gg": what the server
+    writes itself had no entries (#549). Every notice a server sends to the bell and every answer's message the page
+    shows (tests/server_texts.py reads them from the code) has an entry in every language, line by line and sentence by
+    sentence as the page translates it, and the page's t() turns it, filled in, into that language."""
+    from server_texts import server_texts
+    found = server_texts()
+    assert not found.unread, found.unread  # (one the scan can't read: write it as texts, or see server_texts.NOT_TEXTS)
+    texts = {**found.notices, **found.replies}
+    assert {"The whitelist of {v1} is now on, because it can be reached from the internet ({v2}). Add your friends on the Players page.",
+            "Friends outside join through playit.gg", "{v1} asks to join: allow them on the Players page in Craft Conductor.",
+            "whitelist enabled", "banned IP {v1}"} <= set(texts)
+    pages = "".join(webui_sources().values())  # (shown through t(): a note, and the bell's items through h())
+    assert 'h("span", {}, t(short))' in pages and "String(i.text)" in pages
+    for code in web.LANGUAGES:
+        missing = [(x, texts[x]) for x in _untranslated(texts, code)]
+        assert not missing, (code, missing)
+    samples = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555"]
+    worded = [x for x in texts if _pieces(x)]  # (not one that's only values: the folder move's error, made a sentence)
+    filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in worded}
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([*filled.values()])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    for code, got in json.loads(r.stdout).items():
+        for x, text in filled.items():
+            out = got[text]
+            assert out != text, (code, text)
+            for v in samples[:x.count("{v")]:
+                assert v in out, (code, text, out)  # (the values, as they are)
+            # (no three English words in a row left from the text, two of them not names or commands: German says
+            # "in Craft Conductor" too)
+            fixed = re.sub(r"`[^`]*`", " ", re.sub(r"\{v\d\}", " ", x))
+            words = re.findall(r"[A-Za-z']+", fixed)
+            for i in range(len(words) - 2):
+                three = words[i:i + 3]
+                if sum(w.lower() not in NAMES for w in three) < 2:
+                    continue
+                assert not re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out), (code, text, out)
+
+
+def _in_each_language(texts, fn="t"):
+    """What the page's t() (or another function of i18n.js) makes of each text, in each language."""
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps(list(texts)), fn],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_labels_the_server_sends_are_translated():
+    """Remote access & phones listed "Tailscale, secure (...): for the phone app" and "Your address (...)" in English in
+    every language: web.py puts them in an answer's "label", which no test read (#563). Each label with words of its own
+    has an entry in every language, and the page's t() turns it, filled in, into that language with its value as it is."""
+    import ast
+    labels = set()
+    for node in ast.walk(ast.parse((ROOT / "src" / "craft_conductor" / "web.py").read_text(encoding="utf-8"))):
+        if not isinstance(node, ast.Dict):
+            continue
+        for key, value in zip(node.keys, node.values):
+            if isinstance(key, ast.Constant) and key.value == "label" and isinstance(value, ast.JoinedStr):
+                text = "".join(v.value if isinstance(v, ast.Constant) else "Alpha-1" for v in value.values)
+                if re.search(r"[A-Za-z]{3,}", NAMES_ONLY.sub("", text.replace("Alpha-1", ""))):
+                    labels.add(text)
+    assert {"Home network (Alpha-1)", "Tailscale, secure (Alpha-1): for the phone app", "Your address (Alpha-1)"} <= labels
+    for code, got in _in_each_language(labels).items():
+        for text in labels:
+            assert got[text] != text and "Alpha-1" in got[text], (code, text, got[text])
+
+
+def test_the_choices_of_a_server_setting_are_translated():
+    """A server's Settings called a world type "Single biome surface" in every language, made from Minecraft's own word for
+    it, while the New server page has it translated as "Single biome" (#563). The page shows a world type by its name in
+    WORLD_TYPES, and every other choice by its word; each has an entry in every language."""
+    from craft_conductor import serverprops
+    js = (WEBUI / "app-world.js").read_text(encoding="utf-8")
+    table = js[js.index("const WORLD_TYPES"):js.index("// A project's links")]
+    types = dict(re.findall(r'\["(minecraft:\w+)", "([^"]+)"', table))
+    assert "p.choices.map((c) => h(\"option\", { value: c }, choice(c)))" in js and "WORLD_TYPES.find(([v]) => v === c)" in js
+    choices = {p.key: p.choices for p in serverprops.PROPS if p.choices}
+    assert set(choices["level-type"]) == set(types)
+    shown = {types.get(c) or c.replace("_", " ").capitalize() for each in choices.values() for c in each}
+    assert "Single biome" in shown and not any("surface" in x for x in shown)
+    for code in web.LANGUAGES:
+        missing = [x for x in shown if x not in translations(code)]
+        assert not missing, (code, missing)
+
+
+# The mod sites' categories, as their lists had them on 2026-12-21 ...
+SITE_CATEGORIES = {
+    "modrinth": "adventure cursed decoration economy equipment food game-mechanics library magic management minigame mobs "
+                "optimization social storage technology transportation utility worldgen challenging combat kitchen-sink "
+                "lightweight multiplayer quests modded realistic simplistic themed tweaks vanilla-like cartoon fantasy "
+                "semi-realistic".split(),
+    "curseforge": ["API and Library", "Addons", "Adventure and RPG", "Armor, Tools, and Weapons", "Automation", "Biomes",
+                   "Bug Fixes", "Cosmetic", "CreativeMode", "Dimensions", "Education", "Energy",
+                   "Energy, Fluid, and Item Transport", "Farming", "Food", "Genetics", "Horror", "Magic",
+                   "Map and Information", "Miscellaneous", "Mobs", "Ores and Resources", "Performance", "Player Transport",
+                   "Processing", "Redstone", "Server Utility", "Storage", "Structures", "Technology", "Twitch Integration",
+                   "Utility & QoL", "World Gen", "Combat / PvP", "Expert", "Exploration", "Extra Large", "Hardcore",
+                   "Map Based", "Mini Game", "Multiplayer", "Quests", "Sci-Fi", "Small / Light", "Tech"],
+}
+# ... and those that are names (of mods, mostly): the same in every language.
+CATEGORY_NAMES = ["Applied Energistics 2", "Blood Magic", "Buildcraft", "CraftTweaker", "Create", "Farmer's Delight", "Forestry",
+                  "FTB Official Pack", "Galacticraft", "Industrial Craft", "Integrated Dynamics", "KubeJS", "MCreator",
+                  "ModJam 2025", "Refined Storage", "RLCraft", "Skyblock", "Thaumcraft", "Thermal Expansion",
+                  "Tinker's Construct", "Twilight Forest", "Vanilla+"]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_mod_categories_are_translated_and_names_kept():
+    """The mod browser's categories were English in every language: they come from Modrinth, CurseForge and Hangar, and were
+    marked as names (#563). The words are translated, a project's own ("game-mechanics") like the list's; a category named
+    after a mod is kept: "Create" is one, and also the word on a button."""
+    from craft_conductor.browse import Browser
+    words = [*SITE_CATEGORIES["modrinth"], *SITE_CATEGORIES["curseforge"], *Browser.HANGAR_CATEGORIES]
+    js = (WEBUI / "i18n.js").read_text(encoding="utf-8")
+    table = js[js.index("const CATEGORY_WORDS"):js.index("function categoryText")]
+    listed = json.loads("[" + table[table.index("[") + 1:table.index("]")].rstrip().rstrip(",") + "]")
+    as_listed = {w if w in listed else re.sub("[_-]", " ", w).capitalize() for w in words}
+    assert as_listed == set(listed) and len(listed) == len(set(listed)), as_listed ^ set(listed)
+    for code in web.LANGUAGES:
+        missing = [w for w in listed if w not in translations(code)]
+        assert not missing, (code, missing)
+    for code, got in _in_each_language([*words, *CATEGORY_NAMES], "categoryText").items():
+        for w in words:
+            assert got[w] == translations(code)[w if w in listed else re.sub("[_-]", " ", w).capitalize()], (code, w, got[w])
+        for name in CATEGORY_NAMES:
+            assert got[name] == name, (code, name, got[name])
+    for name in ("app-world.js", "join.js"):  # (both mod browsers: the list, and a project's own)
+        src = (WEBUI / name).read_text(encoding="utf-8")
+        assert src.count("categoryText(c.name)") == 1 and src.count("categoryText(c))") == 1, name
+
+
+def test_a_name_in_a_message_is_kept():
+    """A server called "A Minecraft server" was translated inside a message the page put together ("La lista blanca de
+    Un servidor de Minecraft..."): a value with spaces is translated, which is right for a reason in the message but not
+    for a name (#551). A blank for a name ({server}, {player}, {mod}...) is filled in as it is."""
+    text = ("The whitelist of A Minecraft server is now on, because it can be reached from the internet "
+            "(playit.gg is chosen for friends outside).")
+    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([text])],
+                       capture_output=True, text=True, encoding="utf-8", timeout=60,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    got = json.loads(r.stdout)
+    assert got["es"][text] == ("La lista blanca de A Minecraft server está activada ahora, porque se puede acceder a él "
+                               "desde internet (se eligió playit.gg para los amigos de fuera)."), got["es"][text]
+    for code, outs in got.items():
+        assert "A Minecraft server" in outs[text] and "chosen for friends" not in outs[text], (code, outs[text])
+
+
+UNTRANSLATED_ERRORS = Path(__file__).with_name("i18n_untranslated_errors.json")
+
+
+def test_error_messages_are_translated_or_listed():
+    """The server's error messages, and those of the errors it passes on, are still mostly English in other languages:
+    the ones a language hasn't got are listed in tests/i18n_untranslated_errors.json (#549), and the list may only get
+    shorter. A new error message needs its entries in every language; one translated, changed or gone comes off it."""
+    from server_texts import server_texts
+    errors = server_texts().errors
+    assert "you don't have permission to do that on this server" in errors and len(errors) > 300
+    left = sorted({x for code in web.LANGUAGES for x in _untranslated(errors, code)})
+    listed = json.loads(UNTRANSLATED_ERRORS.read_text(encoding="utf-8"))
+    new = [(x, errors[x]) for x in left if x not in listed]
+    assert not new, ("translate these, in every language", new[:10])
+    done = [x for x in listed if x not in left]
+    assert not done, ("translated, changed or gone: take them off tests/i18n_untranslated_errors.json", done[:10])
 
 
 HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")
@@ -816,3 +1005,13 @@ def test_the_help_page_names_buttons_in_the_language():
         assert not left, (code, left[:3])
         assert tr.get("or") and tr["or"] != "or", code
 
+
+def test_the_pages_own_labels_are_in_every_language():
+    """The menu button on phones was "Toggle App Navigation" to a screen reader in every language (#566): what
+    index.html itself says in a label, a title or an empty field has a translation."""
+    html = (Path(web.__file__).with_name("webui") / "index.html").read_text(encoding="utf-8")
+    words = set(re.findall(r'\b(?:aria-label|title|placeholder)="([^"]+)"', html)) - KEEP
+    assert "Menu" in words and len(words) >= 5
+    for code in web.LANGUAGES:
+        missing = sorted(w for w in words if w not in translations(code))
+        assert not missing, (code, missing)

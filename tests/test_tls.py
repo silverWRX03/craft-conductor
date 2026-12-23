@@ -76,3 +76,14 @@ def test_friend_page_asks_for_an_invite_and_remembers_servers(tmp_path, http, mo
         assert ui.wants_server and ui.done.is_set()
     finally:
         ui.stop()
+
+def test_the_panel_tests_share_one_key(hub_env):
+    """Every panel a test started made a new key for the friends' download, a pure-Python search of seconds on a
+    slow computer, on the hub's thread, while the test signed in: one test's sign-in timed out on macOS (#546).
+    The panel tests share one key now (conftest.py's hub_env)."""
+    import time
+    from conftest import _SHARE_KEY
+    hub, _ = hub_env
+    start = time.perf_counter()
+    key = tlscert.generate_key()
+    assert time.perf_counter() - start < 0.05 and key["n"] == _SHARE_KEY[0]["n"]

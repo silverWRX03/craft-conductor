@@ -252,11 +252,19 @@ def no_real_relay(monkeypatch):
     monkeypatch.setenv("CRAFT_CONDUCTOR_CONFLICTS_URL", "off")
 
 
+def _no_tailscale():
+    return None
+
+
 @pytest.fixture(autouse=True)
 def no_real_tailscale(monkeypatch):
-    """Tests never ask this computer's Tailscale (its name would show in screenshots); a test that
-    needs Tailscale sets its own status."""
+    """Tests never ask this computer's Tailscale (its name would show in screenshots), and never change it; a
+    test that needs Tailscale sets its own status."""
     from craft_conductor import tailscale
+    # Its program isn't found, for good rather than for one test: a control panel looks at its Tailscale address
+    # in the background as it starts, and on a busy computer that can be after the test's stand-ins are gone. One
+    # test's door then became the address of the real Tailscale.
+    tailscale.exe = _no_tailscale
     monkeypatch.setattr(tailscale, "status", lambda port: {"installed": False, "running": False, "name": "",
                                                            "serving": False, "funnel": False})
 
@@ -344,12 +352,20 @@ def fake_template(monkeypatch, fake_java):
     monkeypatch.setattr(configmod, "render_template", render)
 
 
+_SHARE_KEY: list[dict] = []
+
+
 @pytest.fixture
-def hub_env(tmp_path, http, modrinth, fake_template):
+def hub_env(tmp_path, http, modrinth, fake_template, monkeypatch):
     """A running hub with an installed server (alpha) and an unfinished one (main)."""
     import threading
-    from craft_conductor import config as configmod, setup as setupmod
+    from craft_conductor import config as configmod, setup as setupmod, tlscert
     from craft_conductor.hub import Hub
+    # The friends' download's key, made once for every test: a new one is a pure-Python RSA prime search on the
+    # hub's thread (seconds on a slow computer, and random), while the test signs in (#546). tlscert.py has its own tests.
+    if not _SHARE_KEY:
+        _SHARE_KEY.append(tlscert.generate_key())
+    monkeypatch.setattr(tlscert, "generate_key", lambda bits=tlscert.KEY_BITS: dict(_SHARE_KEY[0]))
     from test_manager import manager, update
     from test_web import Client, wait_for
     modrinth.project("FAPI", "fabric-api", "Fabric API")

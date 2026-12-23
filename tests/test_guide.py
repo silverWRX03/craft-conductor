@@ -34,6 +34,32 @@ def test_the_first_time_guide(hub_env, monkeypatch):
     assert c.post("/api/hub/guide", {"action": "tick", "step": "invite"})[0] == 400  # (the old checklist's)
 
 
+def test_got_it_on_the_hints_at_once_keeps_each(hub_env, monkeypatch):
+    """Got it on the Friends page's three hints, pressed in quick succession, came in at once: each read the saved
+    hints, added its own and saved, so the last one's list left the others out and the guide didn't end (#544)."""
+    import threading
+    import time
+    from craft_conductor import guide, hub as hubmod
+    hub, _ = hub_env
+    guide.act(hub, "start")
+    guide.act(hub, "made")
+    read = hubmod.read_hub_file
+
+    def slow(*args, **kwargs):  # (a busy computer: the three requests overlap)
+        data = read(*args, **kwargs)
+        time.sleep(0.2)
+        return data
+    monkeypatch.setattr(hubmod, "read_hub_file", slow)
+    threads = [threading.Thread(target=guide.act, args=(hub, "hint", h)) for h in guide.HINTS]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(20)
+    monkeypatch.undo()
+    g = guide.state(hub)
+    assert g["hints"] == ["help", "invite", "network"] and not g["active"], g
+
+
 def test_a_damaged_or_old_guide_in_hub_json_is_read_as_new(hub_env):
     """hub.json's guide that isn't one, or the old checklist's (ticked steps, players who joined)."""
     from craft_conductor import guide, hub as hubmod
@@ -57,5 +83,5 @@ def test_the_guide_in_a_real_browser(hub_env):
         pytest.skip("optional browser verification")
     hub, c = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_guide.cjs")), c.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

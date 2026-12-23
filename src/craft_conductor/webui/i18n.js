@@ -159,6 +159,30 @@ function t(text) {
   return filled === null ? text : trimmed !== text ? text.replace(trimmed, () => filled) : filled;
 }
 
+// The mod sites' words for their categories (Modrinth, CurseForge and Hangar send them in English). Only these are
+// translated: CurseForge's other categories are names of mods, and "Create" is also a button's word here.
+const CATEGORY_WORDS = new Set([
+  "Adventure", "Cursed", "Decoration", "Economy", "Equipment", "Food",
+  "Game mechanics", "Library", "Magic", "Management", "Minigame", "Mobs",
+  "Optimization", "Social", "Storage", "Technology", "Transportation", "Utility",
+  "Worldgen", "Challenging", "Combat", "Kitchen sink", "Lightweight", "Multiplayer",
+  "Quests", "Modded", "Realistic", "Simplistic", "Themed", "Tweaks",
+  "Vanilla like", "Cartoon", "Fantasy", "Semi realistic", "API and Library", "Addons",
+  "Adventure and RPG", "Armor, Tools, and Weapons", "Automation", "Biomes", "Bug Fixes", "Cosmetic",
+  "CreativeMode", "Dimensions", "Education", "Energy", "Energy, Fluid, and Item Transport", "Farming",
+  "Genetics", "Horror", "Map and Information", "Miscellaneous", "Ores and Resources", "Player Transport",
+  "Processing", "Redstone", "Server Utility", "Structures", "Twitch Integration", "Utility & QoL",
+  "World Gen", "Combat / PvP", "Expert", "Exploration", "Extra Large", "Hardcore",
+  "Map Based", "Mini Game", "Sci-Fi", "Small / Light", "Tech", "Admin tools",
+  "Chat", "Dev tools", "Games", "Protection", "Role playing", "World management",
+  "Misc", "Performance", "Gameplay",
+]);
+// A category as the pages show it. A project's own come as "game-mechanics", the list's as "Game mechanics".
+function categoryText(name) {
+  const words = /^[a-z][a-z0-9_-]*$/.test(name) ? name.replace(/[_-]/g, " ").replace(/^./, (x) => x.toUpperCase()) : name;
+  return CATEGORY_WORDS.has(words) ? t(words) : words;
+}
+
 // A translated message with its blanks filled in by the page: tf("Delete {name}?", { name }). The values are put
 // in as they are (a server called "A Minecraft server" keeps its name), and the text h() gets is already translated (#502).
 function tf(text, values) {
@@ -180,6 +204,9 @@ function midSentence(text) {
 
 // Text with its blanks filled in ("Sharing on port 8766.", a server's "Server is up (Minecraft 26.1)") is
 // translated by the entry with the blanks ("Sharing on port {port}."), the values put in the translation (#491, #492).
+// Blanks that hold a name (a server's, a player's, a mod's, a file's): filled in as it is, never translated (#551).
+// ({name} isn't one: it's also a starting point's words, "Starting point: New lands to explore.")
+const I18N_NAME_BLANKS = new Set(["server", "player", "players", "mod", "mods", "file", "folder", "path", "backup", "world", "pack", "map"]);
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
 const I18N_FILLED = new Map();
 const I18N_HEAD = 4;
@@ -239,8 +266,10 @@ function tFilled(text, later = false) {
       const m = re.exec(text);
       if (!m || (loose && !m.slice(1).every(isValue))) continue;
       // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
-      // one word alone isn't: it's more likely a name (a mod called Create).
-      const values = Object.fromEntries(names.map((n, i) => [n, /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
+      // one word alone isn't: it's more likely a name (a mod called Create). Nor is a blank for a name: a server
+      // called "A Minecraft server" keeps its name in a message (#551).
+      const values = Object.fromEntries(names.map((n, i) => [n,
+        !I18N_NAME_BLANKS.has(n) && /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
       out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
       break;
     }

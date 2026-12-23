@@ -23,7 +23,7 @@ def test_a_failed_setup_opened_again_keeps_its_files_and_name(hub_env):
     (m.mods_dir / "my-own-mod-1.0.jar").write_bytes(b"PK")  # (Local files, put in by the first try)
     write_properties(m.server_dir / "server.properties", {"motd": "Weekend Survival"})
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_reopened.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     asked = json.loads(result.stdout.strip().splitlines()[-1])
     assert asked["remove_local"] == ["my-own-mod-1.0.jar"] and asked["local_mods"] == []  # (taken out on retry, never re-sent)

@@ -219,22 +219,51 @@ const link = (view) => `#s/${server}/${view}`;
 // Uninstall Craft Conductor… under way (see openUninstall): the page asks nothing else any more, so the
 // report stays once Craft Conductor has closed (no sign-in page, no error, no reload in its place).
 let uninstalling = false;
+// Leaving the page (a reload, another address) cuts off what it's still waiting for: that isn't something to say,
+// and the browser's own words for it ("Failed to fetch") aren't either (#559).
+let leavingPage = false;
+window.addEventListener("pagehide", () => { leavingPage = true; });
+window.addEventListener("pageshow", () => { leavingPage = false; });
+// A request may also get no answer at all: with a VPN on (Tailscale on a phone in airplane mode), the browser still
+// sees a network, so the request waits without end instead of failing (#567). After a while, Craft Conductor is asked
+// something it answers at once: with an answer it's only slow, and may take as long as it needs; without, it's out of reach.
+const ANSWER_WAIT = 7000;
+let asking = null;
+function answers() {
+  if (!asking) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), ANSWER_WAIT);
+    asking = fetch("/api/auth", { credentials: "same-origin", cache: "no-store", signal: stop.signal })
+      .then(() => true, () => false).finally(() => { clearTimeout(timer); asking = null; });
+  }
+  return asking;
+}
 async function api(path, { method = "GET", body, raw } = {}) {
   if (uninstalling) return new Promise(() => {});
   const headers = { "X-CRAFT-CONDUCTOR": "1" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (raw !== undefined) uploading++;  // (a file on its way: closing the tab would cut it off)
-  let res;
+  const stop = new AbortController();
+  let res, data = {}, over = false, timer = null;
+  const watch = () => { timer = setTimeout(async () => {
+    const there = await answers();
+    if (over) return;
+    if (there) watch(); else stop.abort();
+  }, ANSWER_WAIT); };
+  if (raw === undefined) watch();  // (not a file on its way: it can fill a slow connection by itself)
   try {
     res = await fetch(scoped(path), {
-      method, headers, credentials: "same-origin",
+      method, headers, credentials: "same-origin", signal: stop.signal,
       body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
     });
+    try { data = await res.json(); } catch (e) { if (stop.signal.aborted) throw e; /* (else: empty) */ }
+  } catch (e) {
+    if (leavingPage) return new Promise(() => {});  // (the page is going: nothing to say)
+    throw Object.assign(new Error(t("Craft Conductor didn't answer. Check this device's connection, then try again.")), { status: 0, offline: true });
   } finally {
+    over = true;
+    clearTimeout(timer);
     if (raw !== undefined) uploading--;
   }
-  let data = {};
-  try { data = await res.json(); } catch (_) { /* empty */ }
   if (res.status === 401 && path !== "/api/login" && path !== "/api/passkey/login") { showLogin(); throw new Unauthorized(); }
   if (res.status === 428) { showNotice(); throw new Unauthorized(); }
   if (!res.ok) throw Object.assign(new Error(busyText(data.error) || data.error || res.statusText), { status: res.status, confirm: data.confirm || "" });

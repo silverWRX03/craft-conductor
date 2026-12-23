@@ -21,7 +21,7 @@ def test_the_chooser_and_the_whitelist_question(hub_env, monkeypatch):
     asked = []
     monkeypatch.setattr(hub, "playit_install", lambda: asked.append(1) or hub.playit_status())  # (never downloads here)
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_reach.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     d = hub.get("alpha")
     port = int(read_properties(d.m.server_dir / "server.properties")["server-port"])

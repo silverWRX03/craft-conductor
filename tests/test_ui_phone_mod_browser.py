@@ -31,5 +31,5 @@ def test_the_mod_browser_on_a_phone(hub_env, monkeypatch):
     hub.http.json[f"{API}/project/P00001/version"] = []
     monkeypatch.setattr(ModrinthProvider, "best_channels", lambda self, ids, loaders, mc, workers=6: {i: "release" for i in ids})
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_phone_mod_browser.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

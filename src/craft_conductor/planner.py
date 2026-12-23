@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .config import Config, ModSpec
 from .loaders import Loader
@@ -96,12 +96,14 @@ class Changes:
     def empty(self) -> bool:
         return not (self.runtime or self.added or self.updated or self.removed)
 
-    def summary(self) -> list[str]:
+    def summary(self, minecraft: bool = True) -> list[str]:
+        """The changes, a line each. Without ``minecraft``: not Minecraft's version, for a message whose title says it
+        (#555). A vanilla server's "loader" is Minecraft itself: its line would only say the same again."""
         lines = []
-        if self.minecraft:  # (each blank one word: the page translates these lines, #500)
+        if self.minecraft and minecraft:  # (each blank one word: the page translates these lines, #500)
             old, new = self.minecraft
             lines.append(f"Minecraft {old} -> {new}" if old else f"Minecraft (none) -> {new}")
-        if self.loader:
+        if self.loader and self.loader != self.minecraft:
             old, new = self.loader
             lines.append(f"loader {old} -> {new}" if old else f"loader (none) -> {new}")
         lines += [f"+ {m.name} {m.version_number}" for m in self.added]
@@ -140,6 +142,12 @@ class Plan:
         parts = [self.minecraft, self.loader, self.loader_version or ""]
         parts += sorted(f"{m.key}@{m.version_id}" for m in self.mods)
         return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:16]
+
+    def only_new(self, lock: Lock) -> Plan:
+        """This plan with everything installed kept as it is: only the mods that aren't there yet go in."""
+        have = {m.key for m in lock.mods}
+        return replace(self, minecraft=lock.minecraft, loader=lock.loader, loader_version=lock.loader_version,
+                       mods=[*lock.mods, *(m for m in self.mods if m.key not in have)])
 
     def changes(self, lock: Lock) -> Changes:
         c = Changes()

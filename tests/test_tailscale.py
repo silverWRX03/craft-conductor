@@ -31,3 +31,9 @@ def test_serve_works_and_fails(monkeypatch):
     assert tailscale.serve(8765) == {"ok": False, "message": "serve: not logged in", "enable_url": None}
     monkeypatch.setattr(tailscale, "_argv", lambda args: None)
     assert "isn't installed" in tailscale.serve(8765)["message"]
+
+
+def test_the_tests_themselves_never_reach_the_real_tailscale():
+    """Not even a control panel that starts late, when a test's own stand-ins are gone (conftest.py)."""
+    assert tailscale.exe() is None
+    assert tailscale.serve(23456) == {"ok": False, "message": "Tailscale isn't installed on this computer", "enable_url": None}

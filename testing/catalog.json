@@ -10420,7 +10420,7 @@
   {
     "id": 1199,
     "section": "0.31.4 open-issue fixes",
-    "step": "Control panel on this PC and on a phone through remote access: open Servers, a server's Dashboard, Backups and Craft Conductor settings, reloading each a few times: every page has its full look, nothing half-styled, no error. On the phone, clicks and status updates feel at least as quick as on 0.31.3. Then, with the phone's page open, switch off Allow access from phones and other computers (Remote access & phones) on the PC: within a few seconds the phone can't do anything more (its next click fails), and switching it on again lets it sign in again. (#460)",
+    "step": "Control panel on this PC and on a phone through remote access: open Servers, a server's Dashboard, Backups and Craft Conductor settings, reloading each a few times: every page has its full look, nothing half-styled, no error. On the phone, clicks and status updates feel at least as quick as on 0.31.3. Then, with the phone's page open, switch off the way the phone gets in, on the PC (Remote access & phones): Allow access from phones and other computers for the home network's address, Stop using Tailscale for this for the Tailscale one. Within a few seconds the phone can't do anything more (its next click fails), and switching it on again lets it sign in again. (#460)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -10469,6 +10469,150 @@
     "id": 1205,
     "section": "0.31.4 candidate fixes",
     "step": "With the control panel in Español, on a test server: on its Updates page press Comprobar ahora; on Backups make a backup; on Java (if Java is shared) press the shared Java's update. The note when each is done, and the same message in the bell, is all in Spanish ('Buscando actualizaciones: al día (Minecraft …)', 'Haciendo copia de seguridad: se creó … (comprobado)'), with file names and versions as they are. (#542)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1206,
+    "section": "0.31.4 candidate fixes",
+    "step": "Start the guide (Help or the Servers page), make the guided server, and on its Friends page press Got it on all three hints one right after another, as fast as you can. Reload the page and open Friends again: none of the hints comes back, and the guide is over. (#544)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1207,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, on a test server: on Friends, choose playit.gg (or another way) and read the note; on Players, add someone to the whitelist and remove them; switch the whitelist off and on (it may turn itself back on: read the bell's message). The notes, and the server's messages in the bell, are in Spanish, with names, addresses and numbers as they are. (#549)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1208,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, open the bell (top right). Under each message from the server called \"A Minecraft server\", its name shows as it is (\"A Minecraft server\", not \"Un servidor de Minecraft\"): start and stop that server to get messages from it. (#551)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1209,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español, open the server called \"A Minecraft server\" and go through its pages (Panel, Amigos, Jugadores, Mods, Actualizaciones and the Mantenimiento pages): the top of each page and the side menu show \"A Minecraft server\", as it is (not \"Un servidor de Minecraft\"). (#553)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1210,
+    "section": "0.31.4 candidate fixes",
+    "step": "Make a new vanilla server (or update one to a newer Minecraft): the bell's message says \"Updated: Minecraft (new install) -> …\" (or \"Minecraft 1.21.1 -> …\") once, with no \"Minecraft (none) -> …\" line under it and no \"loader\" line. On a Fabric server's update, the loader line is still listed. (#555)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1211,
+    "section": "0.31.4 candidate fixes",
+    "step": "Make a new Fabric server with mods (New server → Smooth survival), then open the bell (top right): its 'Updated: Minecraft (new install) -> …' message shows its first lines (Minecraft, the loader, the first mod) once, and under them only the other mods, not the first lines again. Do it with the control panel in Español too. (#557)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1212,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: on a server's Friends page, choose another way for friends (playit.gg or Solo amigos en casa) and reload the page at once, before the note shows: no red message, and none in the bell (top right). Then, on a phone through remote access, switch the phone to airplane mode and press an action (for example Comprobar ahora on Updates): the red message says in Spanish that Craft Conductor didn't answer and to check the connection (not 'Failed to fetch'). (#559)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1213,
+    "section": "0.31.4 candidate fixes",
+    "step": "In Chrome (and Edge if you have it) on the PC that runs Craft Conductor: Craft Conductor settings → Folders → Cloud backups → Google Drive → Connect → Sign in to Google Drive. Choose your account and allow it: Google's pages go by, then the tab closes by itself and you're back on Craft Conductor's tab, which says Connected. Disconnect, Connect again, and press Cancel on Google's page: the tab shows Craft Conductor's page; its button closes the tab (no second Craft Conductor tab left open). (#561)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1214,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: Remote access & phones (with Tailscale on): under Pair a phone, each address in the list is in Spanish ('Tailscale, segura (…): para la app del móvil'), the address itself as it is. A server's Settings → World type: 'Bioma único', no 'Single biome surface'. Mods → Download mods: the category list is in Spanish for Modrinth and CurseForge ('Aventura', 'Decoración'…), but a category named after a mod keeps its name (CurseForge's 'Create', 'Thaumcraft'); open a mod: its category tags and links ('Código fuente ↗') are in Spanish, its own description as on the site. Pick a category: the list shows that category's mods. (#563)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1215,
+    "section": "0.31.4 candidate fixes",
+    "step": "On a phone through remote access with Tailscale: open a server's Updates page, turn on airplane mode (Tailscale stays on), then press Check now. Within about 15 seconds a red message says that Craft Conductor didn't answer and to check this device's connection. Turn airplane mode off: once Tailscale is connected again, the page works by itself, with no reload. (#567)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1216,
+    "section": "0.31.4 candidate fixes",
+    "step": "With the control panel in Español: Craft Conductor settings → Folders → Cloud backups → Google Drive → Connect. The waiting line says how long you have (hasta 10 minutos). Leave the sign-in alone for more than 10 minutes: the box says in Spanish that it took longer than 10 minutes and to start it again, and what to do if Google said rate_limit_exceeded. Connect, then Cancel: nothing is said. At phone size, the ☰ button's screen-reader label is Menú. (#565, #566)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1217,
+    "section": "0.31.5 candidate fixes",
+    "step": "With remote access and the secure Tailscale address both on: Craft Conductor settings → Remote access & phones, untick Allow access from phones and other computers. A notice under it says that phones and other computers can still get in through Tailscale, with the button Stop using Tailscale for this. Press it: the notice goes, and a phone on Tailscale can't open the control panel any more. Tick the box and set up the Tailscale address again: no notice, and the phone gets in after signing in. (#569)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1218,
+    "section": "0.31.5 candidate fixes",
+    "step": "Update a Craft Conductor whose first-run notice was accepted before 0.31.5. It asks once to accept the notice again; the line on worlds, settings and backups names copies of backups in a cloud you connect, next to Discord. In Español the line is in Spanish. After accepting, it doesn't come back at the next start. (#570)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1219,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows: add LuckPerms to a Fabric server and start it. While it runs, press Back up now: the backup is made, and its file holds mods/luckperms/luckperms-h2-v2.mv.db. Export the server while it runs: that works, too. Try an update on a copy first (Updates page): the copy is made and starts. Stop the server, restore the backup and start it: LuckPerms loads with its groups. (#572)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1220,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a server running, freeze its Java (Resource Monitor → CPU → right-click its java.exe → Suspend Process). On its Console page, send a long command (a few thousand letters) again and again until the page says the server isn't reading its console and may be frozen. Press Stop: after about two minutes (stop_timeout in craft-conductor.toml) the server has stopped, and it can be started again. (#574)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1221,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with the Java permission on one server (Craft Conductor settings → People). Signed in as them on another device, open that server's Java page: folders start with ~ or [server folder], and your Windows user name isn't shown anywhere. Choose one of the Javas found: it's used from the next start. As the owner, the full folders still show.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1222,
+    "section": "0.31.5 candidate fixes",
+    "step": "Craft Conductor settings, Connections, Remote access & phones, with Tailscale running and not used yet: press Use Tailscale and, as soon as its message shows, pick Cloudflare quick tunnel. Cloudflare stays picked with its downsides under it, and doesn't jump back to Tailscale. Pick Tailscale again: it says Ready, with the address. (#579)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1223,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a stopped Fabric server (Minecraft 26.3) without Balm and Shogi, put Waystones' jar in its mods folder by hand and press Start. The Dashboard names both balm and shogi; press the Add button, then Start: both are in the mods folder and the server runs. Stop it, delete Balm's jar from the mods folder, Start, press Add balm, Start: the jar is back and the server runs. Turn Auto-update off (Settings), take Shogi off on the Mods page and update, then Start, Add shogi, Start: it runs. (#582)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"

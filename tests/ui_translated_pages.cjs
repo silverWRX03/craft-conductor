@@ -33,6 +33,24 @@ const assert = require('node:assert/strict');
   assert.equal(await page.evaluate(() => t("Updated the pack to Pack 2: its files (used from the server's next start)\nkept your changes to config/a.txt")),
     'Paquete actualizado a Pack 2: sus archivos (se usan desde el próximo arranque del servidor)\nse conservaron tus cambios en config/a.txt');
 
+  // A server's notice in the bell: in Spanish, its name as it is (#549).
+  await page.locator('#bell').click();
+  const notice = page.locator('#bell-items .bell-item', { hasText: 'A Minecraft server' });
+  await notice.waitFor();
+  assert.match(await notice.innerText(), /La lista blanca de A Minecraft server está activada ahora, porque se puede acceder a él desde internet \(se eligió playit\.gg para los amigos de fuera\)\. Añade a tus amigos en la página Jugadores\./);
+  assert.match(await notice.locator('p.small.muted').innerText(), / · A Minecraft server$/);  // (whose it is: its name, #551)
+  await page.keyboard.press('Escape');
+
+  // A long one: its first lines, and under them only the rest, in Spanish (#557).
+  await page.evaluate(() => noteNotices([{ sid: 'alpha', time: Date.now() / 1000 + 5, message: 'Updated: Minecraft (new install) -> 1.21.1\nloader (none) -> 0.16.9\n+ Fabric API 0.100.0\n+ Lithium 0.14.0\n+ Krypton 0.3.3' }]));
+  await page.locator('#bell').click();
+  const long = page.locator('#bell-items .bell-item', { hasText: 'Lithium' });
+  await long.waitFor();
+  const shown = await long.locator('.bell-text').innerText();
+  assert.ok(shown.endsWith(['Actualizado: Minecraft (nueva instalación) -> 1.21.1', 'cargador (ninguno) -> 0.16.9', '+ Fabric API 0.100.0'].join(String.fromCharCode(10))), shown);
+  assert.equal(await long.locator('.bell-more').innerText(), ['+ Lithium 0.14.0', '+ Krypton 0.3.3'].join(String.fromCharCode(10)));
+  await page.keyboard.press('Escape');
+
   // Settings → Connections lists the servers by name, as they are (#540).
   await page.goto(base + '/#craft-conductor');
   await page.getByRole('button', { name: 'Conexiones', exact: true }).click();

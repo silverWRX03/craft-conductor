@@ -15,10 +15,11 @@ import tarfile
 import time
 import zlib
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Iterable
 
 from . import lockbox, parts, private, safearchive
+from .livefiles import LiveFile
 from .properties import read_properties, write_properties
 from . import removal
 from .removal import rmtree
@@ -31,6 +32,7 @@ MAX_RESTORE_MEMBERS = 2_000_000    # (a big web map can be hundreds of thousands
 STALE_PART = 3600                  # an unfinished backup untouched this long was cut off
 ABOUT = "craft-conductor/backup.json"   # in a backup, beside server/: what it holds
 LOCKED = "craft-conductor/locked.bin"   # ...and its locked part (lockbox.py)
+LEFT_OUT = "craft-conductor/left-out.json"  # ...and the files that couldn't be read (see create), when there are any
 KEPT = "craft-conductor/kept.json"      # restoring: the server's own files moved into the new folder
 
 
@@ -39,12 +41,17 @@ class RestoreError(ValueError):
 
 
 def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
-           holds: Iterable[str] | None = None) -> Path:
+           holds: Iterable[str] | None = None, left_out: list[str] | None = None) -> Path:
     """A backup of ``server_dir``. ``holds``: the parts it holds (parts.CHOICES, and "logs" and
     "secrets", which go in locked to this computer and account: lockbox.py); None for every part
     but the logs (the backups made before an update or a new world, which a roll back relies on).
     ``exclude``: folders (by name) left out besides. What it holds is written first in it
-    (``craft-conductor/backup.json``), so restoring it keeps the server's own copy of the rest."""
+    (``craft-conductor/backup.json``), so restoring it keeps the server's own copy of the rest.
+
+    The server may be running: a file that goes away meanwhile is passed over, and one that can't be read at all
+    is left out and added to ``left_out`` (restoring keeps the server's own copy of it, too). Unless it's the
+    world's: a backup without part of the world is none, so that raises (#572)."""
+    left_out = left_out if left_out is not None else []
     holds = set(parts.COMPLETE if holds is None else holds)
     backups_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -71,6 +78,8 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
             return info
         if r.split("/", 1)[0] in excluded or info.name.endswith("session.lock") or r == "server.properties":
             return None
+        if r.rsplit("/", 1)[-1].startswith(dest.name):  # (backups kept inside the server's folder: not this one's parts)
+            return None
         part = parts.part_of(r, level)
         return info if part is None or (part in holds and part in parts.CHOICES) else None
 
@@ -78,7 +87,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         r = rel(info)
         if not r:
             return info
-        if r.split("/", 1)[0] in excluded:
+        if r.split("/", 1)[0] in excluded or r.rsplit("/", 1)[-1].startswith(dest.name):
             return None
         if r == "server.properties":
             return info if "secrets" in holds and props_secret else None
@@ -92,7 +101,12 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
     inner = backups_dir / f"{dest.name}.locked.part"   # (never listed as backups; tidied if left behind)
     sealed = backups_dir / f"{dest.name}.sealed.part"
     try:
-        sensitive = bool(holds & set(parts.LOCKED)) and _gather(server_dir, inner, locked)
+        def unreadable(name: str, e: OSError) -> None:
+            if _in_a_world(server_dir, name, level):
+                raise e
+            left_out.append(name)
+            log.warning("the backup is made without %s: it couldn't be read (%s)", name, e.strerror or e)
+        sensitive = bool(holds & set(parts.LOCKED)) and _gather(server_dir, inner, locked, unreadable)
         if sensitive:  # (a backup with a locked part is this account's only, too)
             os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
             private.protect(tmp)
@@ -102,12 +116,14 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         # Region files are already compressed, so a fast compression level is plenty.
         with tarfile.open(tmp, "w:gz", compresslevel=1) as tar:
             _add_bytes(tar, ABOUT, json.dumps(about_it, indent=1).encode(), time.time())  # (first: read quickly)
-            tar.add(server_dir, arcname="server", filter=plain)
+            _add_tree(tar, server_dir, "server", plain, unreadable)
             if props_text is not None:  # (its passwords only ever in the locked part)
                 _add_bytes(tar, "server/server.properties",
                            parts.properties_without_secrets(props_text)[0].encode("latin-1"), props.stat().st_mtime)
             if sensitive:
                 tar.add(sealed, arcname=LOCKED, recursive=False)
+            if left_out:
+                _add_bytes(tar, LEFT_OUT, json.dumps(left_out).encode(), time.time())
         tmp.rename(dest)
     except BaseException as e:
         # A cut-off backup is never listed (only finished ones get the .tar.gz name); remove it
@@ -135,7 +151,54 @@ def _has_entries(path: Path) -> bool:
         return path.is_file()  # (unreadable: treated as holding something)
 
 
-def _gather(server_dir: Path, dest: Path, keep) -> bool:
+def _add_tree(tar: tarfile.TarFile, path: Path, name: str, keep, unreadable) -> None:
+    """``tar.add`` for the folder of a server that may be running (livefiles.py): what's gone when it's its turn is
+    passed over, and ``unreadable(name in the server folder, error)`` is told of what can't be read."""
+    rel = name.split("/", 1)[1] if "/" in name else ""
+    names: list[str] = []
+    f = None
+    try:
+        info = tar.gettarinfo(path, name)
+        info = keep(info) if info is not None else None  # (None: a socket or a pipe)
+        if info is None:
+            _forget(tar, name)
+            return
+        if info.isreg():
+            f = LiveFile(path)
+        elif info.isdir():
+            names = sorted(os.listdir(path))
+    except (FileNotFoundError, PermissionError) as e:
+        _forget(tar, name)
+        if not rel:
+            raise
+        if isinstance(e, PermissionError):
+            unreadable(rel, e)
+        return
+    # (From here an error stops the backup: half a file in it would spoil everything after it.)
+    if f is None:
+        tar.addfile(info)
+    else:
+        with f:
+            info.size = f.size
+            tar.addfile(info, f)
+    for n in names:
+        _add_tree(tar, path / n, f"{name}/{n}", keep, unreadable)
+
+
+def _forget(tar: tarfile.TarFile, name: str) -> None:
+    """The file just looked at isn't added: another name of it (a hard link) mustn't point at it."""
+    if tar.inodes and tar.inodes[last := next(reversed(tar.inodes))] == name:
+        del tar.inodes[last]
+
+
+def _in_a_world(server_dir: Path, rel: str, level: str) -> bool:
+    """Whether a file is part of a world: the server's own, or another one (a folder with a level.dat)."""
+    if parts.part_of(rel, level) == "world" or rel == level or rel.startswith(level.rstrip("/") + "/"):
+        return True
+    return any((server_dir / p / "level.dat").exists() for p in PurePosixPath(rel).parents if str(p) != ".")
+
+
+def _gather(server_dir: Path, dest: Path, keep, unreadable) -> bool:
     """The files ``keep`` passes, in a .tar.gz at ``dest`` (this account's only); False if there
     are none."""
     os.close(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
@@ -149,7 +212,7 @@ def _gather(server_dir: Path, dest: Path, keep) -> bool:
             found = True
         return info
     with tarfile.open(dest, "w:gz", compresslevel=1) as tar:
-        tar.add(server_dir, arcname="server", filter=note)
+        _add_tree(tar, server_dir, "server", note, unreadable)
     return found
 
 
@@ -308,7 +371,7 @@ def _restore_filter(staging: Path, skipped: safearchive.Skipped):
             raise RestoreError(f"it's too big: it unpacks to more than {safearchive.size_words(MAX_RESTORE_BYTES)}")
         member = tarfile.data_filter(member, dest)  # (anything climbing out of the folder refuses the backup)
         name = os.path.normpath(member.name.replace("\\", "/")).replace("\\", "/")  # ("server/../x" is "x")
-        if name in (ABOUT, LOCKED):
+        if name in (ABOUT, LOCKED, LEFT_OUT):
             return member if member.isfile() else None
         if name.split("/", 1)[0] != "server":
             skipped.add(member.name, "it isn't part of the server folder")
@@ -437,6 +500,7 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
         finally:
             inner.unlink(missing_ok=True)
     kept = []
+    missing = _left_out(staging)
     current_props = server_dir / "server.properties"
     mine = (read_properties(current_props).get("level-name") or "world") if current_props.is_file() else level
     if "world" not in holds and mine != level and (new / "server.properties").is_file():
@@ -446,6 +510,9 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
             if ((part in parts.CHOICES and part not in holds) or rel.split("/", 1)[0] in excluded
                     or (part in parts.LOCKED and part not in opened)) and not (new / rel).exists():
                 kept.append(rel)
+        # (each file the backup couldn't read, unless its whole folder is kept already)
+        kept += [rel for rel in missing if (server_dir / rel).is_file() and not (new / rel).exists()
+                 and not any(rel.startswith(k + "/") for k in kept)]
     if "secrets" not in opened and current_props.is_file() and (new / "server.properties").is_file():
         _, mine = parts.properties_without_secrets(current_props.read_bytes().decode("latin-1"))
         if mine:  # (the server's own passwords, into the backup's settings)
@@ -462,6 +529,16 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
         log.warning("restoring: the backup's %s couldn't be opened (%s); the server's own were kept",
                     " and ".join(sorted(locked - opened)), why)
     return {"locked": sorted(locked), "opened": sorted(opened), "why": why, "kept": kept}
+
+
+def _left_out(staging: Path) -> list[str]:
+    """The files an unpacked backup says it was made without: plain paths inside the server folder only."""
+    try:
+        found = json.loads((staging / LEFT_OUT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [x for x in found if isinstance(x, str) and x and not re.search(r"[\\:\x00]", x)
+            and not any(p in ("", ".", "..") for p in x.split("/"))] if isinstance(found, list) else []
 
 
 def _put_back_kept(staging: Path, server_dir: Path) -> bool:

@@ -23,7 +23,7 @@ def test_inviting_someone_and_what_they_see(hub_env, caplog):
     token, _ = hub.ui.users.invite("Morgan", {"alpha": access.PRESETS["manager"]}, time.time())   # (signs in with the form)
     hub.ui.users.accept(token, "morgan", "Morgan-Strong-Pass-3", time.time())
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_people.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     people = hub.ui.users.list(0)
     assert [(p["name"], p["username"]) for p in people] == [("Morgan", "morgan"), ("Riley", "riley")]

@@ -36,7 +36,7 @@ def test_results_keep_coming_as_the_list_scrolls(hub_env, monkeypatch):
     monkeypatch.setattr(ModrinthProvider, "best_channels",
                         lambda self, ids, loaders, mc, workers=6: {i: None if i in HIDDEN else "release" for i in ids})
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_scrolling.cjs")), client.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -62,7 +62,7 @@ def test_a_friends_list_keeps_coming_too(tmp_path, http):
     url = ui.start()
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_scrolling.cjs")), url, "friend"],
-                                capture_output=True, text=True, timeout=180)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
         assert result.returncode == 0, result.stdout + result.stderr
     finally:
         ui.stop()

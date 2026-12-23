@@ -19,5 +19,5 @@ def test_turning_ping_on_and_off(hub_env):
     mods.mkdir(parents=True, exist_ok=True)
     (mods / "craft_conductor_ping-fabric-1.0.0.jar").write_bytes(b"fake")
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_player_ping.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

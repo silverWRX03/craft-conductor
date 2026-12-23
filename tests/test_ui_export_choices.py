@@ -24,7 +24,7 @@ def test_export_choices_and_the_import_password(hub_env):
     configmod.set_value(d.m.config.path, "curseforge", "api_key", '"fake-curseforge-key-for-tests"')
     d.m.reload_config()
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_export_choices.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     sid = result.stdout.split("IMPORTED ", 1)[1].split()[0]
     new = hub.get(sid).m

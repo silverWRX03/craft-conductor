@@ -45,7 +45,7 @@ from . import peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, set_current_server
-from .process import check_command
+from .process import ConsoleStuck, check_command
 from .hub import Hub
 from .minecraft import Mojang
 from .http import HttpError, sha1_file
@@ -144,6 +144,18 @@ DID = {"kick": "kicked {name}", "ban": "banned {name}", "pardon": "unbanned {nam
        "pardon-ip": "unbanned the IP address {name}", "op": "made {name} an operator", "deop": "took {name}'s operator role away",
        "whitelist-add": "added {name} to the whitelist", "whitelist-remove": "removed {name} from the whitelist",
        "whitelist-on": "turned the whitelist on", "whitelist-off": "turned the whitelist off"}
+
+
+def _is_mod(mod, mod_id: str, name: str) -> bool:
+    """Whether an installed mod whose file is gone is the one the loader misses: it names the mod by the id inside the
+    file, which isn't there to be read, so by its name or its file's ("balm": balm-fabric-26.3.0.4.jar)."""
+    def plain(x):
+        return re.sub(r"[^a-z0-9]", "", x.lower())
+    if plain(mod.name) in (plain(mod_id), plain(name)):
+        return True
+    words = [re.escape(w) for w in re.split(r"[^a-z0-9]+", mod_id.lower()) if w]
+    return bool(words) and re.match("[-_. ]?".join(words) + r"[-_. +]*(?:fabric|neoforge|forge|quilt|mc|v?\d)",
+                                    mod.filename.lower()) is not None
 
 
 def did(path: str, body: dict) -> str:
@@ -618,6 +630,8 @@ class _Server(ThreadingHTTPServer):
     times out a connection that goes quiet; see REQUEST_TIMEOUT.)"""
     daemon_threads = True
     MAX_CONNECTIONS = 64
+    MAX_PER_ADDRESS = 32  # of them, for one address: the others stay free for everyone else (not for this computer:
+    #                       a tunnel's visitors all come from it)
     request_queue_size = 64  # (connections waiting to be accepted: a page opening fires off many at once)
     # On Windows, SO_REUSEADDR (http.server sets it) lets a second program listen on a port that's in
     # use: two Craft Conductors then shared the friends' download port, and invites reached the wrong
@@ -629,6 +643,7 @@ class _Server(ThreadingHTTPServer):
         self._slots = threading.BoundedSemaphore(self.MAX_CONNECTIONS)
         self._handlers: set = set()  # (the connections open now: see server_close)
         self._handlers_lock = threading.Lock()
+        self._per_address: dict[str, int] = {}
         self.closing = False
         super().__init__(*args, **kwargs)
 
@@ -659,24 +674,55 @@ class _Server(ThreadingHTTPServer):
         except OSError:
             pass
 
-    def _free_one(self) -> bool:
+    def _free_one(self, address: str | None = None) -> bool:
         """Every place taken: a connection only kept open for a next request gives its place to a new one (the
-        browser that had it opens another when it needs one). False when every connection is answering."""
+        browser that had it opens another when it needs one). False when every connection is answering. With ``address``: only one of its own."""
         with self._handlers_lock:
-            idle = next((h for h in self._handlers if h.waiting), None)
+            idle = next((h for h in self._handlers if h.waiting and address in (None, h.client_address[0])), None)
         if idle is None:
             return False
         idle.waiting = False  # (not picked twice)
         self._end(idle)
         return True
 
+    def _count(self, address: str, change: int) -> bool:
+        """One connection more or less from an address; False when it has as many as it may have."""
+        if is_loopback(address):
+            return True
+        with self._handlers_lock:
+            n = self._per_address.get(address, 0) + change
+            if n > self.MAX_PER_ADDRESS:
+                return False
+            if n > 0:
+                self._per_address[address] = n
+            else:
+                self._per_address.pop(address, None)
+            return True
+
+    def _admit(self, address: str) -> bool:
+        if self._count(address, 1):
+            return True
+        if not self._free_one(address):  # (one of its own that's only kept open gives its place, as below)
+            return False
+        until = time.monotonic() + 2
+        while time.monotonic() < until:
+            if self._count(address, 1):
+                return True
+            time.sleep(0.02)
+        return False
+
     def process_request(self, request, client_address):
+        if not self._admit(client_address[0]):
+            self.shutdown_request(request)
+            return
         if not self._slots.acquire(blocking=False) and not (self._free_one() and self._slots.acquire(timeout=2)):
+            self._count(client_address[0], -1)
             self.shutdown_request(request)  # too busy: drop it rather than queue it
             return
         try:
             super().process_request(request, client_address)
         except BaseException:
+            self._count(client_address[0], -1)
             self._slots.release()
             raise
 
@@ -684,6 +730,7 @@ class _Server(ThreadingHTTPServer):
         try:
             super().process_request_thread(request, client_address)
         finally:
+            self._count(client_address[0], -1)
             self._slots.release()
 
     # HTTPS: the handshake happens in finish_request, in the connection's own thread, so a slow
@@ -1026,6 +1073,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         return {k: r.get(k) for k in ("ok", "reverted", "from", "to", "at")} if r else None
 
     def _dispatch(self, method: str, path: str, query: dict[str, list[str]]):
+        said = str  # (an error's text, as whoever asked may see it)
         set_current_server(None)  # (a kept-open connection's last request mustn't put this one in that server's activity)
         try:
             if not path.startswith("/api/"):
@@ -1097,6 +1145,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 return self._json(200, {"ok": True, **self.web.auth.info()})
             # Who's asking: the owner, an invited person, or a person's paired phone (access.py).
             subject = self.web.subject(self._token(), self._device_token(), visitor)
+            if subject is not None and not subject.is_owner:
+                said = lambda e: access.hide_folders(str(e))
             if subject is None:
                 raise ApiError(401, "login required")
             if subject.device and path == "/api/logout":  # a phone signing out forgets its key
@@ -1182,6 +1232,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 raise ApiError(403, "that only works in a browser on the server's own computer")
             api = self.web.api_for(sid)
             set_current_server(api.d.server_id)  # so this server's activity feed shows what happens
+            if not subject.is_owner:
+                said = lambda e: access.hide_folders(str(e), roots=(api.m.config.root, api.m.server_dir))
             handler = api.routes.get((method, path))
             if handler is None:
                 raise ApiError(404, "not found")
@@ -1236,15 +1288,15 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._json(200, access.server_answer(subject, sid, path, handler(q, body),
                                                         roots=(api.m.config.root, api.m.server_dir)))
         except ApiError as e:
-            self._fail(e.status, str(e), e.confirm)
+            self._fail(e.status, said(e), e.confirm)
         except HttpError as e:  # a website craft-conductor depends on didn't answer
             log.warning("web request needed %s, which failed: %s", e.url, e)
             self._fail(502, e.friendly)
         except (ConfigError, ModError, Unavailable, JavaError, PlayerError, RuntimeError, ValueError, OSError) as e:
-            self._fail(400, str(e))
+            self._fail(400, said(e))
         except Exception as e:  # pragma: no cover - last resort
             log.exception("web request failed")
-            self._fail(500, f"internal error: {e}")
+            self._fail(500, f"internal error: {said(e)}")
 
     def _fail(self, status: int, error: str, confirm: str = "") -> None:
         self._json(status, {"error": error, **({"confirm": confirm} if confirm else {})})
@@ -2723,7 +2775,8 @@ class HubApi:
         st = tailscale.status(self._tailscale_port())
         if st["serving"] and st["name"]:  # (HTTPS with a real certificate: the phone app works there; listed first)
             self._allow_host(st["name"])  # (Serve may have been on already, from before: the address must open)
-            out.insert(0, {"label": f"Tailscale, secure ({st['name']}): for the phone app", "host": st["name"], "kind": "tailscale-https"})
+            name = st["name"]
+            out.insert(0, {"label": f"Tailscale, secure ({name}): for the phone app", "host": name, "kind": "tailscale-https"})
         ts = tailscale_ip()
         if ts:
             out.append({"label": f"Tailscale ({ts}), works away from home", "host": ts, "kind": "tailscale"})
@@ -2780,6 +2833,7 @@ class HubApi:
         return {"available": not self.hub.is_single, "network_access": self.web.remote_on(),
                 "configured": self.hub.web.host not in ("127.0.0.1", "localhost", "::1"),
                 "running_on_network": self.web.host not in ("127.0.0.1", "localhost", "::1"),
+                "ways_in": [] if self.hub.is_single else self.web.doors.ways_in(),
                 "strong": self.web.remote_ok(), "mode": auth.mode, "rules": webauth.STRONG_RULES,
                 "port": self.web.httpd.server_address[1] if self.web.httpd else self.web.port,
                 "tls": self.web.tls, "tls_cert": self.hub.web.tls_cert, "tls_key": self.hub.web.tls_key,
@@ -4589,6 +4643,8 @@ class Api:
             raise ApiError(409, "the server isn't running, so nobody can hear it")
         try:
             self.d.send_command(f"say {text}")
+        except ConsoleStuck as e:
+            raise ApiError(409, str(e)) from None
         except RuntimeError:  # (stopped just now)
             raise ApiError(409, "the server isn't running, so nobody can hear it") from None
         log.info("broadcast to everyone online (%d characters)", len(text))
@@ -4894,7 +4950,8 @@ class Api:
             if new_udp is not None:
                 reach.write_state(self.m.config.state_dir, bedrock_port=new_udp)
                 written = reach.set_geyser_port(self.m.server_dir, new_udp)
-                message += f", and UDP port {new_udp} for Bedrock players" + ("" if written else " (from the server's second start)")
+                # (a line of its own: the page translates a message line by line, #549)
+                message += "\n" + f"Bedrock players use UDP port {new_udp}" + ("" if written else " (from the server's second start)")
         configmod.set_value(self.m.config.path, "reach", "way", json.dumps(way))
         self.m.reload_config()
         hub.whitelist_when_reachable()
@@ -5333,11 +5390,16 @@ class Api:
             self.m.reload_config()
             message = "Craft Conductor picks the Java version Minecraft needs from the next start"
         elif kind == "add-mod":
-            try:
-                self.add_mod(q, {"source": "modrinth", "id": action["id"]})
-            except (ApiError, ModError, HttpError) as e:
-                raise ApiError(400, f"couldn't add {action['name']} ({e}): look for it in Download mods") from None
-            message = f"Added {action['name']}: it's installed with the next update check or start"
+            added, back = self._add_missing(q, problem, action.get("mods") or [action])
+            names, kept = ", ".join(added), ", ".join(back)
+            if not added:
+                message = f"Put back with the next start: {kept}"
+            elif len(added) == 1:  # (written out: the page translates each line)
+                message = (f"Added {names}: it's installed with the next update check or start\nPut back with the next start: {kept}"
+                           if back else f"Added {names}: it's installed with the next update check or start")
+            else:
+                message = (f"Added {names}: they're installed with the next update check or start\nPut back with the next start: {kept}"
+                           if back else f"Added {names}: they're installed with the next update check or start")
         elif kind == "remove-mod":
             mf = next((m for m in self.m.lock.mods if m.filename == action["filename"]), None)
             if mf is None:
@@ -5381,6 +5443,38 @@ class Api:
         self.d.problem = {**problem, "fixed": message}
         log.info("what went wrong: %s", message)
         return {"ok": True, "message": message}
+
+    def _add_missing(self, q, problem: dict, mods: list[dict]) -> tuple[list[str], list[str]]:
+        """Get every mod Minecraft said is missing: (the names added to the mod list, the names of the ones installed
+        already whose file is gone from the mods folder: put back). When one can't be had, that's said, and the
+        Dashboard goes on offering only what's still missing."""
+        from .explain import missing_problem
+        gone = self.m.gone_mods()
+        added, back, left, why = [], [], [], ""
+        for mod in mods:
+            try:
+                here = next((m for m in gone if _is_mod(m, mod["id"], mod["name"])), None)
+                if here is None:
+                    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}", mod["id"]):  # (it's in the address asked)
+                        raise ApiError(400, "invalid mod id")
+                    project = self.m.providers["modrinth"].project(mod["id"])
+                    here = next((m for m in gone if m.key == project.key), None)
+                if here is not None:
+                    self.d.put_back.add(here.key)
+                    back.append(here.name)
+                    continue
+                if not any(s.source == "modrinth" and s.id in (mod["id"], project.id, project.slug) for s in self.m.config.mods):
+                    self.add_mod(q, {"source": "modrinth", "id": mod["id"]})  # (listed: it only has to go in)
+                self.d.add_missing = True
+                added.append(project.name)
+            except (ApiError, ModError, HttpError) as e:
+                left.append(mod)
+                why = why or str(e)
+        if left:
+            if added or back:
+                self.d.problem = {**problem, **missing_problem([{"line": problem.get("evidence", ""), **m} for m in left]), "time": time.time()}
+            raise ApiError(400, f"couldn't add {', '.join(m['name'] for m in left)} ({why}): look for it in Download mods")
+        return added, back
 
     def doctor_report(self) -> bytes:
         from . import doctor
@@ -6050,8 +6144,10 @@ class Api:
         return {"ok": True, "count": sum(1 for f in found if f.info)}
 
     def java_install(self, q, b) -> dict:
-        major = int(b.get("major", 0))
-        if not 8 <= major <= 99:
+        major = b.get("major")
+        if isinstance(major, str) and re.fullmatch(r"[0-9]{1,2}", major):
+            major = int(major)
+        if type(major) is not int or not 8 <= major <= 99:
             raise ApiError(400, "invalid Java version")
         return self._job(f"install Java {major}", lambda: f"installed {self.m.java.install(major).release}")
 
@@ -6096,7 +6192,8 @@ class Api:
             if required and int(value) < required:
                 raise ApiError(400, f"Minecraft {self.m.lock.minecraft} needs Java {required}+")
         if path is not None:
-            match = next((f for f in self.m.java.found() if f.path == path), None)
+            # (an invited person sees the home folder as "~": access.server_answer)
+            match = next((f for f in self.m.java.found() if path in (f.path, access.hide_folders(f.path))), None)
             if match is None or match.info is None or match.problem:
                 raise ApiError(400, "that Java isn't one Craft Conductor found on this computer: press Look again")
             major = match.info.major

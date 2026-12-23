@@ -622,7 +622,7 @@
     },
     "POST /api/hub/network/apply": () => ({ ok: true }),
     "GET /api/hub/remote": () => ({ available: true, network_access: hub().network_access, configured: hub().network_access, running_on_network: hub().network_access,
-      strong: hub().auth.strong, mode: hub().auth.mode, rules: rel().strong_rules || "", port: 58908, tls: false, tls_cert: "", tls_key: "",
+      ways_in: hub().tailscale ? ["tailscale"] : [], strong: hub().auth.strong, mode: hub().auth.mode, rules: rel().strong_rules || "", port: 58908, tls: false, tls_cert: "", tls_key: "",
       addresses: addresses(), devices: hub().devices, people: people() }),
     "POST /api/hub/remote/tls": () => { throw sim.explain("Craft Conductor would use your own HTTPS certificate files. The demo has no files to read."); },
     "GET /api/hub/upnp": () => ({ enabled: hub().upnp, mapped: hub().upnp ? st().servers.filter((s) => s.state === "running").map((s) => ({ port: Number(s.port), protocol: "TCP" })) : [],

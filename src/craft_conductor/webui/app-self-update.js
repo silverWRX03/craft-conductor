@@ -68,7 +68,7 @@ async function deferSelfUpdate(u) {
   try {
     const r = await api("/api/self-update/later", { method: "POST", body: { version: u.version } });
     if (hubInfo) hubInfo.self_update = r.self_update;
-  } catch (e) { if (!(e instanceof Unauthorized) && !(e instanceof TypeError)) toast(e.message, true); }  // (TypeError: Craft Conductor isn't answering, as when a restart failed)
+  } catch (e) { if (!(e instanceof Unauthorized) && !e.offline) toast(e.message, true); }  // (offline: Craft Conductor isn't answering, as when a restart failed)
   updateDots();
 }
 
@@ -452,7 +452,7 @@ async function refreshStatus() {
   pill.className = "pill " + s.state;
   const srvMain = s.motd || s.id;
   const srvSub = s.minecraft ? ` · Minecraft ${s.minecraft} · ${s.loader}` : " · not installed yet";
-  fill($("#server-title"), h("span", { class: "server-name-main" }, srvMain), h("span", { class: "server-name-sub" }, srvSub));
+  fill($("#server-title"), h("span", { class: "server-name-main", translate: "no" }, srvMain), h("span", { class: "server-name-sub" }, srvSub));
   const busy = !!s.job;
   $("#job").classList.toggle("hidden", !busy);
   $("#job-name").textContent = busy ? jobName(s.job.name) + "…" : "";

@@ -127,6 +127,18 @@ const assert = require('node:assert/strict');
   assert.equal(JSON.parse(await stored()).items.length, 0);
   await page.keyboard.press('Escape');
 
+  // A long message: its first lines, and under them only the rest, not all of it again (#557).
+  await page.evaluate(() => noteNotices([{ sid: 'alpha', time: Date.now() / 1000 + 5, message: 'Updated: Minecraft (new install) -> 1.21.1\nloader (none) -> 0.16.9\n+ Fabric API 0.100.0\n+ Lithium 0.14.0\n+ Krypton 0.3.3' }]));
+  await page.evaluate(() => toast('First line' + String.fromCharCode(10) + 'Second line' + String.fromCharCode(10) + 'Third line' + String.fromCharCode(10) + 'Fourth line'));
+  await bellBtn.click();
+  const long = items().filter({ hasText: 'Updated: Minecraft' });
+  assert.ok((await long.locator('.bell-text').innerText()).endsWith(['Updated: Minecraft (new install) -> 1.21.1', 'loader (none) -> 0.16.9', '+ Fabric API 0.100.0'].join(String.fromCharCode(10))));
+  assert.equal(await long.locator('.bell-more').innerText(), ['+ Lithium 0.14.0', '+ Krypton 0.3.3'].join(String.fromCharCode(10)));
+  assert.equal(await items().filter({ hasText: 'First line' }).locator('.bell-more').innerText(), 'Fourth line');
+  await page.getByRole('button', { name: 'Clear' }).click();
+  await page.locator('.bell-empty').waitFor();
+  await page.keyboard.press('Escape');
+
   // On a phone: the bell and its list fit, with no sideways scrolling.
   await page.evaluate(() => toast('A long message from a mod: ' + 'x'.repeat(300)));
   await page.setViewportSize({ width: 390, height: 844 });

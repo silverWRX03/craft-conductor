@@ -26,7 +26,7 @@ def test_a_failed_pack_setup_opened_again_keeps_its_removed_mods(hub_env):
     d.m.reload_config()
     d.last_job = {"name": "set up server", "ok": False, "message": "the server stopped while starting", "finished": time.time()}
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_reopened_pack.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     sent = json.loads(result.stdout.strip().splitlines()[-1])
     assert sent["modpack_version"] == "PACKV001"

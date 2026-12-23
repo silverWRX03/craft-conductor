@@ -27,7 +27,7 @@ def test_a_single_player_games_page_talks_about_a_game(tmp_path, http):
     url = ui.start()
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_join_singleplayer.cjs")), url],
-                                capture_output=True, text=True, timeout=300)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
     finally:
         ui.stop()

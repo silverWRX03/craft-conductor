@@ -17,6 +17,16 @@ function bellClip(text) {
   text = String(text || "");
   return text.length <= BELL_MORE ? text : text.slice(0, BELL_MORE - 2000) + "\n…\n" + text.slice(-(2000 - 3));
 }
+// What's under a message's first lines: the rest of it, not all of it again (#557). Compared in the page's language
+// (a message is translated line by line, so the lines shown are the first ones of the whole); something else than
+// the rest of the message (a phone notification's text) is shown whole.
+function bellRest(text, more) {
+  const head = t(String(text)), all = t(String(more));
+  const cut = head.endsWith("…") ? head.slice(0, -1) : head;
+  if (!cut || !all.startsWith(cut)) return all;
+  const rest = all.slice(cut.length);
+  return cut !== head ? "…" + rest : rest.replace(/^\r?\n/, "");
+}
 // noticed: the newest of the servers' messages (from /api/hub) taken in, so one cleared away doesn't come back
 let bell = { who: null, items: [], seen: 0, access: "", noticed: 0 };  // who: "owner" or "user:<id>" (access.Subject.key)
 let bellPending = [];   // (messages shown before it's known who's signed in)
@@ -191,9 +201,9 @@ function fillBell() {
       h("span", { class: "toast-icon", "aria-hidden": "true" }, i.bad ? "⚠" : i.from === "page" ? "✓" : "🔔"),
       h("div", { class: "bell-body" },
         h("p", { class: "bell-text" }, isNew ? h("span", { class: "tag warn" }, "New") : null, isNew ? " " : null, String(i.text)),
-        i.more ? h("p", { class: "small bell-more" }, String(i.more)) : null,
+        ((rest) => rest ? h("p", { class: "small bell-more", translate: "no" }, rest) : null)(i.more ? bellRest(i.text, i.more) : ""),  // (in the language already)
         h("p", { class: "small muted" }, h("time", { datetime: new Date(i.time * 1000).toISOString() }, bellWhen(i.time)),
-          " · ", i.name ? String(i.name) : t("Craft Conductor"),
+          " · ", i.name ? h("span", { translate: "no" }, String(i.name)) : t("Craft Conductor"),  // (a name, as it is: #551)
           BELL_FROM[i.from] ? ` · ${t(BELL_FROM[i.from])}` : null)));
   }) : h("li", { class: "muted small bell-empty" }, "No messages yet. Messages that show at the top of the screen are kept here."));
 }

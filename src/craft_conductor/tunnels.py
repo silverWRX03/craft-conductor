@@ -147,6 +147,12 @@ class Doors:
         for kind in list(self.servers):
             self.close(kind)
 
+    def ways_in(self) -> list[str]:
+        """The ways in from outside that are open now: they have switches of their own, so they stay open when
+        "Allow access from phones and other computers" is switched off (#569)."""
+        ways = ["tailscale"] if self.saved_tailscale() else []
+        return ways + (["cloudflare"] if self.quick is not None and self.quick.running() else [])
+
     # --------------------------------------------------------- Tailscale
     def saved_tailscale(self) -> dict:
         t = self.ui.hub._hub_file().get("tunnels", {})

@@ -252,6 +252,15 @@ function pctBar(pct, cls = "bar") {
   return h("div", { class: cls, "aria-hidden": "true" }, fillEl);
 }
 const CLOUD_ICONS = { drive: "drive", dropbox: "dropbox", onedrive: "onedrive", s3: "bucket" };
+// A cloud's sign-in opens in a tab this page's script opens, not by following the link: Chrome lets the page the
+// sign-in ends on (Craft Conductor's) close its own tab only then, once the service's pages have been in it (#561).
+// "noopener": no way back to this page from there. Ctrl, Shift or the middle button: as a link.
+function openSignInTab(e) {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  window.open(e.currentTarget.href, "_blank", "noopener,noreferrer");
+}
+
 function cloudCard() {
   const box = h("div", { class: "mb" });
   let info = null, pick = "drive", s3Form = false, then = null, error = "", timer = null, shown = false, pastedText = "";
@@ -263,7 +272,9 @@ function cloudCard() {
     info = r;
     if (info.download && info.download.state === "error") { error = tf("rclone wasn't downloaded: {error}", { error: info.download.error }); then = null; }
     if (then && info.installed) { const next = then; then = null; next(); }
-    if (info.signin && info.signin.state === "failed" && !info.connected) error = info.signin.error || "The sign-in didn't work.";
+    // (cancelled with something to say: its time ran out, #565; with nothing: Cancel was pressed)
+    const ended = info.signin && (info.signin.state === "failed" || (info.signin.state === "cancelled" && info.signin.error));
+    if (ended && !info.connected) error = info.signin.error || "The sign-in didn't work.";
     if (info.connected) s3Form = false;
     render();
     clearTimeout(timer);
@@ -336,7 +347,7 @@ function cloudCard() {
       title(h("span", { class: "cloud-chip" }, svcIcon(sg.service), name)),
       h("ol", { class: "cloud-steps" },
         h("li", {}, h("span", { class: "cloud-step" }, "1"), h("div", { class: "grow row" },
-          sg.link ? h("a", { class: "btn primary", href: sg.link, target: "_blank", rel: "noopener noreferrer" }, t("Sign in to {service}").replace("{service}", name), ccSvg("ext", "cc-inline-icon cloud-ext"))
+          sg.link ? h("a", { class: "btn primary", href: sg.link, target: "_blank", rel: "noopener noreferrer", onclick: openSignInTab }, t("Sign in to {service}").replace("{service}", name), ccSvg("ext", "cc-inline-icon cloud-ext"))
             : h("button", { type: "button", class: "btn primary", disabled: true }, "Getting the link…"),
           h("span", { class: "muted small" }, "Opens in a new tab"))),
         h("li", {}, h("span", { class: "cloud-step" }, "2"), h("div", { class: "grow" },
@@ -346,7 +357,7 @@ function cloudCard() {
       sg.service === "drive" ? h("p", { class: "muted small" }, info.google_app === "craft-conductor"
         ? t("Google says \"rate_limit_exceeded\"? Too many people are signing in through Craft Conductor's Google app: try again later, or Cancel and use your own Google client ID (Advanced).")
         : t("Google says \"rate_limit_exceeded\"? Too many people are signing in through rclone's shared Google app: try again later, or Cancel and use your own Google client ID (Advanced).")) : null,
-      h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, "Waiting for sign-in…"),
+      h("div", { class: "row cloud-wait", role: "status" }, h("span", { class: "spinner" }), h("span", { class: "grow muted" }, tf("Waiting for sign-in… (up to {minutes} minutes)", { minutes: sg.minutes })),
         h("button", { type: "button", class: "btn ghost small", onclick: () => post("/api/hub/cloud/signin/cancel") }, "Cancel")),
     ];
   };

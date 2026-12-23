@@ -28,6 +28,7 @@ from typing import Callable
 from . import __version__, clientpack, config as configmod, lock as lockmod, parts, private, safearchive, secretzip
 from .properties import SECRET_KEYS
 from .config import ConfigError
+from .livefiles import LiveFile
 from .removal import rmtree
 
 log = logging.getLogger(__name__)
@@ -179,7 +180,15 @@ def export(manager, dest: Path, include_backups: bool = False, say: Callable[[st
 
             def add(path: Path, name: str) -> None:
                 nonlocal files, last
-                z.write(path, name)
+                try:  # (the server may be running: livefiles.py)
+                    with LiveFile(path) as f:
+                        info = zipfile.ZipInfo.from_file(path, name)
+                        info.compress_type, info.file_size = z.compression, f.size
+                        info._compresslevel = z.compresslevel  # (as ZipFile.write does)
+                        with z.open(info, "w") as out:
+                            shutil.copyfileobj(f, out, 1 << 20)
+                except FileNotFoundError:  # (gone since the folder was listed)
+                    return
                 files += 1
                 if time.monotonic() - last > 5:
                     say(f"exporting: {files} files so far")

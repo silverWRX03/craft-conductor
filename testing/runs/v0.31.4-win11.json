@@ -1,0 +1,609 @@
+{
+  "schema_version": 1,
+  "id": "v0.31.4-win11",
+  "cc_version": "0.31.4",
+  "minecraft_version": "",
+  "os": "Windows 11",
+  "kind": "patch",
+  "created_at": "2026-12-19T19:25:32+00:00",
+  "features": [],
+  "fixes": [
+    1196,
+    1197,
+    1198,
+    1199,
+    1200,
+    1201,
+    1202,
+    1203,
+    1204,
+    1205,
+    1206,
+    1207,
+    1208,
+    1209,
+    1210,
+    1211,
+    1212,
+    1213,
+    1214,
+    1215,
+    1216
+  ],
+  "changes": [
+    "files",
+    "friends",
+    "mod-sites",
+    "phone",
+    "players",
+    "updates"
+  ],
+  "required_ids": [
+    802,
+    803,
+    804,
+    805,
+    806,
+    809,
+    810,
+    811,
+    812,
+    813,
+    814,
+    815,
+    816,
+    817,
+    818,
+    819,
+    820,
+    1196,
+    1197,
+    1198,
+    1199,
+    1200,
+    1201,
+    1202,
+    1203,
+    1204,
+    1205,
+    1206,
+    1207,
+    1208,
+    1209,
+    1210,
+    1211,
+    1212,
+    1213,
+    1214,
+    1215,
+    1216
+  ],
+  "results": {
+    "1200": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Servers, a server's Dashboard (its update and backup notes), Mods (the mod picker: the descriptions in Modrinth's own words, not translated) and Java: the messages with a number or a name in them in Spanish; 'A Minecraft server' kept as typed. On 'v0.31.4 test 1200' (Fabric API and Chunky): removing Chunky asked '¿Quitar Chunky? Se desinstala en la próxima actualización.', then the note 'Se quitó Chunky…' and the friends' mods question, all in Spanish; Fabric API's question likewise (cancelled). Start and stop from the Servers page: 'Iniciando v0.31.4 test 1200…', the card 'Iniciando', then 'Deteniendo…'. Passes on this candidate (the candidate 1 failures #535 #537 #538 #540 are fixed).",
+      "evidence": "Browser run in Español; notes, cards and questions read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:52+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Servers, a server's Dashboard (its update and backup notes), Mods (the mod picker: the descriptions in Modrinth's own words, not translated) and Java: the messages with a number or a name in them in Spanish; 'A Minecraft server' kept as typed. On 'v0.31.4 test 1200' (Fabric API and Chunky): removing Chunky asked '¿Quitar Chunky? Se desinstala en la próxima actualización.', then the note 'Se quitó Chunky…' and the friends' mods question, all in Spanish; Fabric API's question likewise (cancelled). Start and stop from the Servers page: 'Iniciando v0.31.4 test 1200…', the card 'Iniciando', then 'Deteniendo…'. Passes on this candidate (the candidate 1 failures #535 #537 #538 #540 are fixed).",
+        "evidence": "Browser run in Español; notes, cards and questions read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Servers, a server's Dashboard (its update and backup notes), Mods (the mod picker: the descriptions in Modrinth's own words, not translated) and Java: the messages with a number or a name in them in Spanish; 'A Minecraft server' kept as typed. On 'v0.31.4 test 1200' (Fabric API and Chunky): removing Chunky asked '¿Quitar Chunky? Se desinstala en la próxima actualización.', then the note 'Se quitó Chunky…' and the friends' mods question, all in Spanish; Fabric API's question likewise (cancelled). Start and stop from the Servers page: 'Iniciando v0.31.4 test 1200…', the card 'Iniciando', then 'Deteniendo…'. Passes on this candidate (the candidate 1 failures #535 #537 #538 #540 are fixed).",
+          "evidence": "Browser run in Español; notes, cards and questions read from the page; screenshots",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-19T20:26:11+00:00",
+            "tester": "Claude",
+            "notes": "Candidate 1 (8c71c78), in Spanish: the Java page put 'a las' (a time) before the Java's folder and left '(shared)' and the Why note in English (#535); a starting server's card said 'start…' (#537); a mod's description in the mod browser came out half translated (#538); the name 'A Minecraft server' was translated on the Java page (#540). The remove questions and notes, and start/stop from the card, were otherwise in Spanish. Fixed in PR #541; retest on the next candidate.",
+            "evidence": "https://github.com/silverWRX03/craft-conductor/issues/535 https://github.com/silverWRX03/craft-conductor/issues/537 https://github.com/silverWRX03/craft-conductor/issues/538 https://github.com/silverWRX03/craft-conductor/issues/540"
+          }
+        }
+      }
+    },
+    "1202": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Help, Craft Conductor settings (all seven sections, and the Remote access & phones window), New server, every page of a server, Mods (Manage Mods, Change version, the mod browser and a mod in it) and the export window: 26 views read with every window and fold-out open, and the texts of tips and labels. No English left apart from names, file names and mod authors' own words. Signed out: the sign-in page's first-time help is in Spanish ('¿La olvidaste? Restablecerla a PASSWORD (esto funciona en el propio equipo del servidor).'). Candidate 8's failure (#563: an address, a world type, the mod browser's categories and links) is fixed, and so is the ☰ button's screen-reader label, found in English on candidate 9 (#566): Menú.",
+      "evidence": "Browser run in Español: each view's text checked against the words of the Spanish texts (results/v0.31.4/c10/es-deep, deep-a..d.log); sign-in page read; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:52+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Help, Craft Conductor settings (all seven sections, and the Remote access & phones window), New server, every page of a server, Mods (Manage Mods, Change version, the mod browser and a mod in it) and the export window: 26 views read with every window and fold-out open, and the texts of tips and labels. No English left apart from names, file names and mod authors' own words. Signed out: the sign-in page's first-time help is in Spanish ('¿La olvidaste? Restablecerla a PASSWORD (esto funciona en el propio equipo del servidor).'). Candidate 8's failure (#563: an address, a world type, the mod browser's categories and links) is fixed.",
+        "evidence": "Browser run in Español: each view's text checked against the words of the Spanish texts (results/v0.31.4/c9/es-deep, deep-a..d.log); sign-in page read; screenshots",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-22T00:42:38+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 8 (74d0197, exe sha256 954036fd), test panel 29990, Español. Fails: some labels stay in English (#563): in Remote access & phones the address 'Tailscale, secure (…): for the phone app'; in a server's Settings the world type 'Single biome surface'; in the mod browser the category list ('Adventure', 'Decoration'…) and the links 'Source / Issues / Wiki'. The rest of the 28 views read is in Spanish. The passes seen on earlier candidates were wrong on this point: the scan used then didn't read the text of the app's windows or of the mod browser (only their screenshots were taken).",
+          "evidence": "Browser run in Español: every view's text with its windows and fold-outs opened, checked against the words of the Spanish texts (results/v0.31.4/c8/es-deep, deep-a..d.log); screenshots",
+          "supersedes": {
+            "status": "fail",
+            "tested_at": "2026-12-22T00:42:29+00:00",
+            "tester": "Claude Code",
+            "notes": "Candidate 8 (74d0197, exe sha256 954036fd), test panel 29990, Español. Fails: some labels stay in English (#563): in Remote access & phones the address 'Tailscale, secure (…): for the phone app'; in a server's Settings the world type 'Single biome surface'; in the mod browser the category list ('Adventure', 'Decoration'…) and the links 'Source / Issues / Wiki'. The rest of the 28 views read is in Spanish. The passes recorded for this test on candidates 1-7 were wrong on this point: the scan used then didn't read the text of the app's windows or of the mod browser (only their screenshots were taken).",
+            "evidence": "Browser run in Español: every view's text with its windows and fold-outs opened, checked against the words of the Spanish texts (results/v0.31.4/c8/es-deep, deep-a..d.log); screenshots",
+            "supersedes": {
+              "status": "pass",
+              "tested_at": "2026-12-21T04:45:24+00:00",
+              "tester": "Claude Code",
+              "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Help, Craft Conductor settings (About & updates, Folders, Connections, Remote access & phones, Sign-in & security, Appearance), a server's Backups (settings, Export…), Java, Friends (outside your home, playit.gg), Mods (Change version, the mod picker): a scan of 20 pages found no English sentence apart from names. Signed out: the sign-in page's first-time help is in Spanish ('¿La olvidaste? Restablecerla a PASSWORD (esto funciona en el propio equipo del servidor).'). The candidate 1 failures (#533 #534 #536 #539 #540) are fixed.",
+              "evidence": "Browser run in Español; every page's text scanned for English lines; sign-in page read; screenshots",
+              "supersedes": {
+                "status": "fail",
+                "tested_at": "2026-12-19T20:26:11+00:00",
+                "tester": "Claude",
+                "notes": "Candidate 1 (8c71c78), in Spanish: About & updates listed each part's use and the services in English (#533) and one half translated ('puerto Public IP lookups…', #534); Help had 'or' between names and three buttons in English (#536); the sign-in page's first-time help line was English (#539); Connections showed 'Un servidor de Minecraft' for a server named A Minecraft server (#540). The rest of the pages listed were in Spanish. Fixed in PR #541; retest on the next candidate.",
+                "evidence": "https://github.com/silverWRX03/craft-conductor/issues/533 https://github.com/silverWRX03/craft-conductor/issues/534 https://github.com/silverWRX03/craft-conductor/issues/536 https://github.com/silverWRX03/craft-conductor/issues/539 https://github.com/silverWRX03/craft-conductor/issues/540"
+              }
+            }
+          }
+        }
+      }
+    },
+    "1209": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:24+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. 'A Minecraft server' → Panel, Amigos, Jugadores, Mods, Actualizaciones, Programación, Copias de seguridad, Java, Ajustes: the top of each page and the side menu show 'A Minecraft server' (never 'Un servidor de Minecraft'); the tab title e.g. 'Amigos · A Minecraft server · Craft Conductor'.",
+      "evidence": "Browser run in Español; header, side menu and title read from each page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. 'A Minecraft server' → Panel, Amigos, Jugadores, Mods, Actualizaciones, Programación, Copias de seguridad, Java, Ajustes: the top of each page and the side menu show 'A Minecraft server' (never 'Un servidor de Minecraft'); the tab title e.g. 'Amigos · A Minecraft server · Craft Conductor'.",
+        "evidence": "Browser run in Español; header, side menu and title read from each page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:25+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. 'A Minecraft server' → Panel, Amigos, Jugadores, Mods, Actualizaciones, Programación, Copias de seguridad, Java, Ajustes: the top of each page and the side menu show 'A Minecraft server' (never 'Un servidor de Minecraft'); the tab title e.g. 'Amigos · A Minecraft server · Craft Conductor'.",
+          "evidence": "Browser run in Español; header, side menu and title read from each page; screenshots",
+          "supersedes": {
+            "status": "pass",
+            "tested_at": "2026-12-20T23:22:27+00:00",
+            "tester": "Claude Code",
+            "notes": "Candidate 5 (2966ce7, exe sha256 c17bd321), test panel 29990, control panel in Español. Server called 'A Minecraft server' (Fabric 1.21.1): its Panel, Amigos, Jugadores, Mods, Actualizaciones, Programación, Copias de seguridad, Java and Ajustes pages each show 'A Minecraft server' at the top of the page and in the side menu, and the tab's title ('Ajustes · A Minecraft server · Craft Conductor'); 'Un servidor de Minecraft' nowhere on any of them. (On candidate 4 the top and the menu said 'Un servidor de Minecraft': #553.)",
+            "evidence": "Browser run in Español on each page; screenshot of the Ajustes page"
+          }
+        }
+      }
+    },
+    "1207": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. On 'v0.31.4 test 1200': Friends → Solo amigos en casa, then playit.gg: 'Solo pueden entrar los amigos de tu red', 'Los amigos de fuera entran por playit.gg'; Players: 'se añadió a Notch a la lista blanca (se aplica al iniciar el servidor)', 'se quitó a Notch de la lista blanca', 'lista blanca desactivada' / 'activada'. With playit.gg chosen and the whitelist off, the server turned it back on and the bell said in Spanish 'La lista blanca de v0.31.4 test 1200 está activada ahora, porque se puede acceder a él desde internet (se eligió playit.gg para los amigos de fuera)…'.",
+      "evidence": "Browser run in Español; the notes and bell read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. On 'v0.31.4 test 1200': Friends → Solo amigos en casa, then playit.gg: 'Solo pueden entrar los amigos de tu red', 'Los amigos de fuera entran por playit.gg'; Players: 'se añadió a Notch a la lista blanca (se aplica al iniciar el servidor)', 'se quitó a Notch de la lista blanca', 'lista blanca desactivada' / 'activada'. With playit.gg chosen and the whitelist off, the server turned it back on and the bell said in Spanish 'La lista blanca de v0.31.4 test 1200 está activada ahora, porque se puede acceder a él desde internet (se eligió playit.gg para los amigos de fuera)…'.",
+        "evidence": "Browser run in Español; the notes and bell read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. On 'v0.31.4 test 1200': Friends → Solo amigos en casa, then playit.gg: 'Solo pueden entrar los amigos de tu red', 'Los amigos de fuera entran por playit.gg'; Players: 'se añadió a Notch a la lista blanca (se aplica al iniciar el servidor)', 'se quitó a Notch de la lista blanca', 'lista blanca desactivada' / 'activada'. With playit.gg chosen and the whitelist off, the server turned it back on and the bell said in Spanish 'La lista blanca de v0.31.4 test 1200 está activada ahora, porque se puede acceder a él desde internet (se eligió playit.gg para los amigos de fuera)…'.",
+          "evidence": "Browser run in Español; the notes and bell read from the page; screenshots",
+          "supersedes": {
+            "status": "pass",
+            "tested_at": "2026-12-20T23:24:16+00:00",
+            "tester": "Claude Code",
+            "notes": "Candidate 5 (2966ce7, exe sha256 c17bd321), test panel 29990, control panel in Español, test server 'v0.31.4 test 1200'. Friends: Solo amigos en casa then playit.gg: notes 'Solo pueden entrar los amigos de tu red', 'Los amigos de fuera entran por playit.gg'. Players: whitelist Notch and remove him: 'se añadió a Notch a la lista blanca (se aplica al iniciar el servidor)', 'se quitó a Notch de la lista blanca'; whitelist off and on: 'lista blanca desactivada', 'lista blanca activada'. Server's own notice: with only friends at home, whitelist off, then playit.gg chosen: the server turned it back on and the bell said 'La lista blanca de v0.31.4 test 1200 está activada ahora, porque se puede acceder a él desde internet (se eligió playit.gg para los amigos de fuera). Añade a tus amigos en la página Jugadores.' (name kept, reason translated). An update check's note: 'Buscando actualizaciones: al día'. Error texts (e.g. an unknown player name) are still English: that is #550, for 0.31.5 by the owner's choice.",
+            "evidence": "Browser run in Español; the notes and bell read from the page; screenshots"
+          }
+        }
+      }
+    },
+    "1208": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:24+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Started and stopped 'A Minecraft server' from the Servers page; in the bell its messages ('El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido') show 'A Minecraft server' under them, as typed. 'Un servidor' appears nowhere in the bell.",
+      "evidence": "Browser run in Español; the bell read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Started and stopped 'A Minecraft server' from the Servers page; in the bell its messages ('El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido') show 'A Minecraft server' under them, as typed. 'Un servidor' appears nowhere in the bell.",
+        "evidence": "Browser run in Español; the bell read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:25+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Started and stopped 'A Minecraft server' from the Servers page; in the bell its messages ('El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido') show 'A Minecraft server' under them, as typed. 'Un servidor' appears nowhere in the bell.",
+          "evidence": "Browser run in Español; the bell read from the page; screenshots",
+          "supersedes": {
+            "status": "pass",
+            "tested_at": "2026-12-20T23:24:16+00:00",
+            "tester": "Claude Code",
+            "notes": "Candidate 5 (2966ce7), test panel 29990, Español. Started and stopped the server called 'A Minecraft server' (Fabric 1.21.1; running after 12 s): the bell's messages 'El servidor está en marcha (Minecraft 1.21.1)', 'Iniciando: iniciado', 'Deteniendo: detenido' each end with '· A Minecraft server'; 'Un servidor de Minecraft' nowhere in the bell (on candidate 3 every line ended '· Un servidor de Minecraft': #551). Inside a message, the name of the server 'v0.31.4 test 1200' is kept as it is too.",
+            "evidence": "Browser run in Español; bell items read from the page; screenshot"
+          }
+        }
+      }
+    },
+    "1211": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:24+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. New server → Supervivencia fluida, named 'v0.31.4 test 1211 c10' (Fabric on 26.4 with Fabric API, FerriteCore, Krypton, Lithium). In the bell (Español) its message shows 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API 0.170.0+26.4.1' and under it only '+ FerriteCore 9.0.0-fabric / + Krypton 0.3.3 / + Lithium mc26.4-0.27.1-fabric'; in English the same (no line twice). Language set back to Español after.",
+      "evidence": "Browser run, bell read in Español and English; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. New server → Supervivencia fluida, named 'v0.31.4 test 1211 c9' (Fabric on 26.4 with Fabric API, FerriteCore, Krypton, Lithium). In the bell (Español) its message shows 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API 0.170.0+26.4.1' and under it only '+ FerriteCore 9.0.0-fabric / + Krypton 0.3.3 / + Lithium mc26.4-0.27.1-fabric'; in English the same (no line twice). Language set back to Español after.",
+        "evidence": "Browser run, bell read in Español and English; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:25+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. New server → Supervivencia fluida, named 'v0.31.4 test 1211 c7' (Fabric on 26.4 with Fabric API, FerriteCore, Krypton, Lithium). In the bell (Español) its message shows 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API 0.170.0+26.4.1' and under it only '+ FerriteCore 9.0.0-fabric / + Krypton 0.3.3 / + Lithium mc26.4-0.27.1-fabric'; in English the same (no line twice). Language set back to Español after.",
+          "evidence": "Browser run, bell read in Español and English; screenshots",
+          "supersedes": {
+            "status": "pass",
+            "tested_at": "2026-12-21T01:07:22+00:00",
+            "tester": "Claude Code",
+            "notes": "Candidate 6 (b84e1aa, exe sha256 0d27d4f2), test panel 29990. New server -> Supervivencia fluida (Smooth survival), named 'v0.31.4 test 1211': Fabric on Minecraft 26.4 with Fabric API, FerriteCore, Krypton and Lithium. Its bell message in Español shows 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API 0.170.0+26.4.1' and under it only '+ FerriteCore 9.0.0-fabric / + Krypton 0.3.3 / + Lithium mc26.4-0.27.1-fabric'; in English the same ('Updated: Minecraft (new install) -> 26.4 / loader (none) -> 0.20.1 / + Fabric API …', then only the other three mods). On candidate 5 the whole message was repeated under the first lines (#557).",
+            "evidence": "Browser run, bell read in Español and English; screenshots"
+          }
+        }
+      }
+    },
+    "1204": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. 'A Minecraft server' and 'v0.31.4 test 1200' (Fabric, Fabric API and Chunky): the Servers page while 1200 starts shows 'Iniciando' on its card and 'Iniciando…' under it (no English job name); Connections lists the servers by their names as typed; About & updates has no English or half-translated line; Java shows 'Java compartido', 'Usar el Java compartido en su lugar' and 'Por qué'; Help says 'Jugadores o Ambos' and 'Conectar por SSH'.",
+      "evidence": "Browser run in Español; page text scanned and read; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. 'A Minecraft server' and 'v0.31.4 test 1200' (Fabric, Fabric API and Chunky): the Servers page while 1200 starts shows 'Iniciando' on its card and 'Iniciando…' under it (no English job name); Connections lists the servers by their names as typed; About & updates has no English or half-translated line; Java shows 'Java compartido', 'Usar el Java compartido en su lugar' and 'Por qué'; Help says 'Jugadores o Ambos' and 'Conectar por SSH'.",
+        "evidence": "Browser run in Español; page text scanned and read; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. 'A Minecraft server' and 'v0.31.4 test 1200' (Fabric, Fabric API and Chunky): the Servers page while 1200 starts shows 'Iniciando' on its card and 'Iniciando…' under it (no English job name); Connections lists the servers by their names as typed; About & updates has no English or half-translated line; Java shows 'Java compartido', 'Usar el Java compartido en su lugar' and 'Por qué'; Help says 'Jugadores o Ambos' and 'Conectar por SSH'.",
+          "evidence": "Browser run in Español; page text scanned and read; screenshots"
+        }
+      }
+    },
+    "1205": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. On 'v0.31.4 test 1200': Updates → Comprobar ahora: 'Buscando actualizaciones: al día (Minecraft 1.21.1)'; Backups → a backup: 'Haciendo copia de seguridad: se creó 20261221-213853-manual.tar.gz (comprobado)'; Java → the shared Java's update: 'Actualizando el Java compartido: el Java compartido está al día'. The same messages in the bell, in Spanish, file names and versions as they are.",
+      "evidence": "Browser run in Español; the notes and bell read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. On 'v0.31.4 test 1200': Updates → Comprobar ahora: 'Buscando actualizaciones: al día (Minecraft 1.21.1)'; Backups → a backup: 'Haciendo copia de seguridad: se creó 20261221-191943-manual.tar.gz (comprobado)'; Java → the shared Java's update: 'Actualizando el Java compartido: el Java compartido está al día'. The same messages in the bell, in Spanish, file names and versions as they are.",
+        "evidence": "Browser run in Español; the notes and bell read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. On 'v0.31.4 test 1200': Updates → Comprobar ahora: 'Buscando actualizaciones: al día (Minecraft 1.21.1)'; Backups → a backup: 'Haciendo copia de seguridad: se creó 20261220-223258-manual.tar.gz (comprobado)'; Java → the shared Java's update: 'Actualizando el Java compartido: el Java compartido está al día'. The same messages in the bell, in Spanish, file names and versions as they are.",
+          "evidence": "Browser run in Español; the notes and bell read from the page; screenshots"
+        }
+      }
+    },
+    "1206": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:23+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Started the guide from the Servers page and made the guided server 'v0.31.4 test 1206 c10'; on its Friends page pressed Entendido on all three hints (network, help, invite) one right after another: each answered 200 and the guide ended (active false, hints help/invite/network). After a reload no hint came back.",
+      "evidence": "Browser run; the hint requests and answers and the guide's state read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Started the guide from the Servers page and made the guided server 'v0.31.4 test 1206 c9'; on its Friends page pressed Entendido on all three hints (network, help, invite) one right after another: each answered 200 and the guide ended (active false, hints help/invite/network). After a reload no hint came back.",
+        "evidence": "Browser run; the hint requests and answers and the guide's state read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:24+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. Started the guide from the Servers page and made the guided server 'v0.31.4 test 1206 c7'; on its Friends page pressed Entendido on all three hints (network, help, invite) one right after another: each answered 200 and the guide ended (active false, hints help/invite/network). After a reload no hint came back.",
+          "evidence": "Browser run; the hint requests and answers and the guide's state read from the page; screenshots"
+        }
+      }
+    },
+    "1210": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:24+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. A new vanilla server ('v0.31.4 test 1206 c10', the guided one): its bell message is one line, 'Actualizado: Minecraft (nueva instalación) -> 26.4.1', with no 'Minecraft (ninguno)' and no loader line. A new Fabric server ('v0.31.4 test 1211 c10', Supervivencia fluida): 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API …', the loader line kept.",
+      "evidence": "Browser run in Español; the bell read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. A new vanilla server ('v0.31.4 test 1206 c9', the guided one): its bell message is one line, 'Actualizado: Minecraft (nueva instalación) -> 26.4.1', with no 'Minecraft (ninguno)' and no loader line. A new Fabric server ('v0.31.4 test 1211 c9', Supervivencia fluida): 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API …', the loader line kept.",
+        "evidence": "Browser run in Español; the bell read from the page; screenshots",
+        "supersedes": {
+          "status": "pass",
+          "tested_at": "2026-12-21T04:45:25+00:00",
+          "tester": "Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español. A new vanilla server ('v0.31.4 test 1206 c7', the guided one): its bell message is one line, 'Actualizado: Minecraft (nueva instalación) -> 26.4.1', with no 'Minecraft (ninguno)' and no loader line. A new Fabric server ('v0.31.4 test 1211 c7', Supervivencia fluida): 'Actualizado: Minecraft (nueva instalación) -> 26.4 / cargador (ninguno) -> 0.20.1 / + Fabric API …', the loader line kept.",
+          "evidence": "Browser run in Español; the bell read from the page; screenshots"
+        }
+      }
+    },
+    "1203": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:32+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Cancel on Google's page: Craft Conductor's page, its button closed that tab (the owner). Then allowed: the tab closed by itself (the owner), the box said Conectado and no extra tab was left (read after). The refusal's sentence in the box is still in English: #550.",
+      "evidence": "Owner's sign-ins and report; the open tabs, the box and the panel's log read after",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Cancel pressed on Google's page: the tab showed Craft Conductor's page ('El inicio de sesión no terminó', 'Vuelve a Craft Conductor e inténtalo de nuevo.'; Chrome had auto-translated it, the Spanish was read from the page the app wrote), its button closed the tab, and the box said Google Drive wasn't allowed access (no 'Help:'; that sentence is still in English: #550). Allowed (done first): the tab closed by itself and the page said Conectado. An earlier try was answered after more than 10 minutes: the box had gone back to Conectar without saying why (#565).",
+        "evidence": "Owner's sign-ins; tabs, end page and the box read after each; screenshots in the session",
+        "supersedes": {
+          "status": "fail",
+          "tested_at": "2026-12-21T15:06:28+00:00",
+          "tester": "Owner + Claude Code",
+          "notes": "Candidate 7 (8cc1ce0, exe sha256 a3508677), test panel 29990, Español, in Chrome on this PC. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: Google's page named Craft Conductor and asked only for drive.file; its Privacy Policy link is the website's Privacy page. Allowed: the panel said Conectado, but the sign-in tab didn't close by itself, and its button opened a second control panel in it. Chrome refuses window.close() in a tab opened by a link once it has shown more than one page (checked in this Chrome). #561; the Cancel part not reached on this candidate.",
+          "evidence": "https://github.com/silverWRX03/craft-conductor/issues/561"
+        }
+      }
+    },
+    "1214": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:45:24+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Remote access & phones, with Tailscale on: 'Tailscale, segura (…): para la app del móvil', 'Red de casa (…)', 'Tailscale (…), funciona fuera de casa'. A server's Settings → World type: Normal, Plano, Biomas grandes, Amplificado, Bioma único. The mod browser: Modrinth's 19 categories and CurseForge's in Spanish, with Create, Thaumcraft, Refined Storage and the other mods' names kept; Decoración lists mods of that category (Iris Shaders, tagged Decoración and Optimización), its links 'Código fuente', 'Problemas', 'Discord'; a CurseForge mod's tags and links ('Sitio web', 'Wiki', 'Código fuente') likewise; descriptions as on the site. 'Your address' wasn't shown here (no address of my own is set): covered by the automated test only.",
+      "evidence": "Browser run in Español; the lists, tags and links read from the page; screenshots",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:28:53+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. Remote access & phones, with Tailscale on: 'Tailscale, segura (…): para la app del móvil', 'Red de casa (…)', 'Tailscale (…), funciona fuera de casa'. A server's Settings → World type: Normal, Plano, Biomas grandes, Amplificado, Bioma único. The mod browser: Modrinth's 19 categories and CurseForge's in Spanish, with Create, Thaumcraft, Refined Storage and the other mods' names kept; Decoración lists mods of that category (Iris Shaders, tagged Decoración and Optimización), its links 'Código fuente', 'Problemas', 'Discord'; a CurseForge mod's tags and links ('Sitio web', 'Wiki', 'Código fuente') likewise; descriptions as on the site. 'Your address' wasn't shown here (no address of my own is set): covered by the automated test only.",
+        "evidence": "Browser run in Español; the lists, tags and links read from the page; screenshots"
+      }
+    },
+    "1201": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:57:30+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first; Conectar → Iniciar sesión en Google Drive, allowed by the owner: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-215653-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor, asks only for the files it makes (drive.file) and links the website's Privacy page was read on candidates 7 and 9: the page is Google's, and the Google app and what it asks for didn't change since.",
+      "evidence": "Owner's sign-in; the panel's cloud state, its log and the cloud's backup list read after (results/v0.31.4/c10/1201-backup.log)",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Google Drive disconnected first. Settings → Carpetas → Copias en la nube → Google Drive → Conectar → Iniciar sesión en Google Drive: the sign-in goes through Craft Conductor's own Google app and asks only for drive.file (read from the address). The owner allowed it: Conectado. Then a backup of 'v0.31.4 test 1201' (20261221-195343-manual.tar.gz) was copied to Drive's 'Craft Conductor backups' folder and is listed there by the app. That Google's page names Craft Conductor and its privacy link opens the website's Privacy page was read on candidate 7 (the page is Google's, the same for each build).",
+        "evidence": "Owner's sign-in; the panel's cloud state and the cloud's backup list read after (results/v0.31.4/c9/1201-backup.log)"
+      }
+    },
+    "1213": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the tab closed by itself. Cancelled: the button on Craft Conductor's page closed the tab. Only the one Craft Conductor tab was left. Edge not tried.",
+      "evidence": "Owner's sign-ins and report; the open tabs listed after",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T01:56:58+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español, in the owner's Chrome on this PC. Allowed: after Google's pages the sign-in tab closed by itself (the owner saw it), back on Craft Conductor's tab, which said Conectado. Disconnected, Conectar again, Cancel on Google's page: Craft Conductor's page; its button closed the tab, and only the one Craft Conductor tab was left. Edge not tried. #561 is fixed.",
+        "evidence": "Owner's sign-ins; the open tabs listed before and after"
+      }
+    },
+    "1197": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:31+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… 'a', Cancel; the owner reported nothing wrong. Checked on the PC: the folder is in the one typed (E:\\craft-conductor\\t\\a, made 22:32), nothing in the old one, and the Exports setting is unchanged. A slow answer is covered by test_ui_locations.py (ui_folder_browser_slow.cjs) in CI.",
+      "evidence": "Owner's report; the folders and the setting read on the PC after",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T02:06:13+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, the owner's phone through Tailscale (asked to use mobile data). Craft Conductor settings → Folders → Exports → Change…: a full path typed at once in the folder box, Open, New folder… at once, a folder named 'a', Cancel. The owner: it all worked. Checked on the PC: the new folder is in the folder that was typed (E:\\craft-conductor\\t\\a), nothing was made in the old one, and the Exports folder is unchanged.",
+        "evidence": "Owner's report; the folders and the setting read on the PC after"
+      }
+    },
+    "1212": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:32+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. PC: another way for friends chosen and the page reloaded at once, twice: no red message, none in the bell. Phone through Tailscale, airplane mode on, Check now on Updates: the red message showed (the owner; their phone translates pages, so its Spanish was read in Edge at phone size: 'Craft Conductor no respondió. Comprueba la conexión de este dispositivo y vuelve a intentarlo.'). Candidate 9's failure (#567) is fixed.",
+      "evidence": "Owner's report; Edge (results/v0.31.4/c10/1212.log, 1215-hang.log)",
+      "supersedes": {
+        "status": "fail",
+        "tested_at": "2026-12-22T02:16:52+00:00",
+        "tester": "Owner + Claude Code",
+        "notes": "Candidate 9 (2a7e9c3, exe sha256 c57b8fb2), test panel 29990, Español. PC half passes: changing the way for friends and reloading at once shows no red message, and none in the bell. Phone half fails: the owner's Android phone through Tailscale, airplane mode on, Comprobar ahora on Updates: no message at all, and the app seemed frozen; the press never reached the PC. Reproduced in Edge at phone size with requests that never get an answer: no message after 40 seconds. https://github.com/silverWRX03/craft-conductor/issues/567",
+        "evidence": "https://github.com/silverWRX03/craft-conductor/issues/567"
+      }
+    },
+    "1216": {
+      "status": "pass",
+      "tested_at": "2026-12-22T03:48:49+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español. Folders → Copias en la nube → Google Drive → Conectar: 'Esperando el inicio de sesión… (hasta 10 minutos)'. Cancelar: nothing said. Conectar again and left alone from 21:38:04: at 21:48:42 the box said 'El inicio de sesión tardó más de 10 minutos: empiézalo de nuevo. ¿Google dijo \"rate_limit_exceeded\"? Entonces inténtalo más tarde, o usa tu propio ID de cliente de Google (Avanzado).', with Conectar under it. The same in the owner's Chrome, open on that page while the time ran out: it changed by itself. The ☰ button's screen-reader label is 'Menú' (#566).",
+      "evidence": "Edge (headless) and the owner's Chrome; the box and the label read from the page (results/v0.31.4/c10/1216-start.log, 1216-ended.log)"
+    },
+    "1198": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:32+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). v0.31.4 test 1201 (stopped) → Backups: Restore… ready right away, the list stayed still (the owner). Then in Edge at phone size, slowed to 0.9 s a request: the focus put on Check at once stayed on that same button for 10 s and was never lost; Restore… was greyed out for under 2 s, until the page knew that the server is stopped, then ready with no redraw. TalkBack not used.",
+      "evidence": "Owner's report; Edge with a slowed connection (results/v0.31.4/c10/1198.log)"
+    },
+    "1215": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:01:33+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b), test panel 29990, Español, the owner's Android phone through Tailscale (asked to use mobile data; Tailscale showed a direct home-network connection when read on the PC afterwards). Updates page open, airplane mode on with Tailscale on, Check now: the red message showed; airplane mode off: the page worked again without a reload (the owner). Read on the PC after: the server's last check was 'just now'. In Edge at phone size with no answers at all: the message within 14 s, and the menu still opens.",
+      "evidence": "Owner's report; the last check read on the PC; Edge (results/v0.31.4/c10/1215-hang.log)"
+    },
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). Started with no setup: the sign-in page said 'First time? The password is PASSWORD (in capitals). You'll choose your own next.' After signing in: the first-run notice -> I understand and accept; Choose your own password (Password or PIN, the rules listed) -> saved; Where should Craft Conductor keep your files? -> Use these folders; then the first-time guide on New server (v0.31.4 beta in the sidebar). Found on the way, not new and not a fail of this test: the notice says nothing is uploaded except Discord messages and doesn't name cloud backups (#570, for 0.31.5).",
+      "evidence": "results/v0.31.4/c10/gate/802.log and shots/802-*.png"
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). The first-time guide: Smooth survival (Fabric, Minecraft 26.4, performance mods), named gate-803, EULA, Create my server: Java 25 downloaded, Fabric 0.20.1 on Minecraft 26.4; set-up ended stopped and ready. Start: running in 23 s; Restart: running again; Stop: stopped. 0 warnings, 0 errors in its activity.",
+      "evidence": "results/v0.31.4/c10/gate/803.log, 803-make.log and shots/803-*.png"
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new empty home (gate-home, panel 29986; not a clean VM), headless Edge (Playwright). gate-803 (Fabric 0.20.1, Minecraft 26.4) with its Modrinth mods: the log says Loading 47 mods, with fabric-api 0.170.0+26.4.1, ferritecore 9.0.0, krypton 0.3.3 and lithium 0.27.1+mc26.4; 0 ERROR and 0 WARN lines; Done after the restart.",
+      "evidence": "gate-803's latest.log, read after the restart; results/v0.31.4/c10/gate/803.log"
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate-home panel. gate-803 running: a gold block set at 0 100 0 (Test passed), Back up now while running (20261221-231406-with-gold.tar.gz), the block removed (Test failed), stopped, Roll back: done in 9 s ('rolled back to 20261221-231406-with-gold.tar.gz: Minecraft 26.4, 4 mod(s).'); started: the gold block is back (Test passed).",
+      "evidence": "results/v0.31.4/c10/gate/810.log"
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:16+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a separate new home (h811), server made on the command line (Fabric 1.21.1, Fabric API, Lithium); the update to 26.4.1 offered. Craft Conductor ended with taskkill /T /F (like End task) during update -y four times: twice while it downloaded Java 25, once while it downloaded Fabric API, once while it made the backup before the update. Each time the server's files were as before (same fingerprint of jars, mods and lock file) and the update was offered again. Then run started the server on the old version (Minecraft 1.21.1, Fabric 0.20.1, Done) and stop stopped it. A last update -y finished: Minecraft 1.21.1 -> 26.4.1. The half downloads and half backups stay for an hour by design. (Done twice: in the first go the script took the setup's log for the new run and ended the server while it was loading, so that go didn't count for the old version's start.)",
+      "evidence": "helpers/t811w0314.py; results/v0.31.4/c10/gate/811.log and 811-run.out"
+    },
+    "814": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), English Windows 11. A new Craft Conductor folder named 'Сервер サーバー' with the server folder 'мир ワールド ☕' inside it. create --loader vanilla --minecraft 26.4.1: made; Java was put in C:/ProgramData/craft-conductor-java-<account id>, as Java can't run from such a folder. run: Starting minecraft server version 26.4.1, Done; backup made in the server's own folder; stop stopped it (chunks saved).",
+      "evidence": "helpers/t814w0314.py; results/v0.31.4/c10/gate/814.log and 814-run.out"
+    },
+    "819": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:24:17+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate-home panel. Fabric 1.21.11 server (Fabric API 0.141.7, Lithium 0.21.4, Dynmap 3.8 optional), automatic updates off. Offered: Minecraft 1.21.11 -> 26.4.1, Fabric API -> 0.170.0, Lithium -> 0.27.1, - Dynmap (no build for 26.4.1). Rehearsal on a copy: it started (22.2 s with the install), watched 3 minutes: It worked (TPS 20, MSPT 0.1, 0 warnings, 0 errors, no lag). The real update then made exactly those changes (Fabric API 0.170.0+26.4.1 and Lithium 0.27.1+mc26.4 installed, Dynmap gone), and the server started and stopped on 26.4.1.",
+      "evidence": "helpers/t819c0314.py; results/v0.31.4/c10/gate/819.log"
+    },
+    "816": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:52:27+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate-home panel. Modrinth mods: Fabric API, Lithium etc. added on gate-803 (test 804) and loaded. Modrinth modpack Adrenaline 26.7.0+mc26.3.fabric (gate-816-mr-pack): made, 111 mods loaded, Done, 0 ERROR lines. CurseForge modpack Vanilla+ Lightweight (curseforge:9685972, Fabric 26.1.2, gate-816-cf-pack): made without Emotecraft (as in the last run) and without two of the three mods that must be downloaded by hand (ServerCore, Custom Nether Portals: not on this PC any more); the third, Player Animation Library, was asked for, found in a folder the panel was told to look in, and set-up went on; 225 mods loaded, Done; 12 ERROR lines, from the pack's own mods (as many as in the last release). CurseForge mods by name: WorldEdit 7.4.3 on that server (added, applied, in the lock file from curseforge, loaded) and AppleSkin 3.0.10 on gate-803 (offered as '+ AppleSkin', applied, loaded, 0 ERROR lines).",
+      "evidence": "helpers/t816*_0314.py; results/v0.31.4/c10/gate/816-*.log"
+    },
+    "815": {
+      "status": "pass",
+      "tested_at": "2026-12-22T05:54:53+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-21). No detection since the candidate was built, covering every fix and gate test of this run (downloads, mods, two modpacks, Java, backups, updates). Scans asked for: the release exe itself (MpCmdRun: found no threats) and the whole gate home (servers, mods, Java, backups; 23 minutes): nothing found. The exe was not blocked or quarantined when it started.",
+      "evidence": "results/v0.31.4/c10/gate/815.log; MpCmdRun on the exe, 2026-12-21 23:53",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T05:54:29+00:00",
+        "tester": "Claude Code",
+        "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Microsoft Defender on the whole time (real-time protection and antivirus on, signatures updated 2026-12-21). No detection since the candidate was built, covering every fix and gate test of this run (downloads, mods, two modpacks, Java, backups, updates). Scans asked for: the release exe itself (MpCmdRun: found no threats) and the whole gate home (servers, mods, Java, backups; 23 minutes): nothing found. The exe was not blocked or quarantined when it started.",
+        "evidence": "results/v0.31.4/c10/gate/815.log; MpCmdRun on the exe, 2026-12-22 00:0x"
+      }
+    },
+    "812": {
+      "status": "pass",
+      "tested_at": "2026-12-22T06:50:01+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new home on a 1 GB virtual disk (S:, made for the test; panel 29987). Vanilla 26.3 server running from it. With 30 MB free: Back up now fails cleanly (No space left on device; no half file, the earlier backup still there), the server keeps running, Check my setup says 'Only 30 MB free where the server is' with what to do, and the page's strip warns that the disk is nearly full (its figure follows within about half a minute). Stop and start work on the full disk. Space freed: the next backup is made and checked. With less room than the backup before an update needs: 'Update not done ... there isn't room for the backup before it: it needs about 212 MB', nothing changed, the server kept running, players saw no countdown.",
+      "evidence": "helpers/t812_0314.py, t812b_0314.py, t812c_0314.py; results/v0.31.4/c10/812-run.txt, 812b-run.txt, 812c-run.txt"
+    },
+    "813": {
+      "status": "pass",
+      "tested_at": "2026-12-22T06:56:58+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), a new home (panel 29988) with its Servers folder in OneDrive (D:/onedrive, OneDrive running and syncing). Vanilla 26.3 server: made, started, stopped, backed up. Update to 26.4, start, stop and roll back right after, three times: each roll back worked the first time, nothing left behind. Free up space on the backups folder (4 backups only in the cloud): Roll back fetched one and worked, the server ran after it. Backup copies to another OneDrive folder: copied. With OneDrive shut down: backup and copy still made. Craft Conductor quit and started again: the server is listed and starts. OneDrive was started for the test with the owner's OK.",
+      "evidence": "helpers/onedrive_0314.py; results/v0.31.4/c10/813-steps.txt"
+    },
+    "1196": {
+      "status": "pass",
+      "tested_at": "2026-12-22T18:42:06+00:00",
+      "tester": "Claude Code (test laptop session)",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Friend's side: the test laptop (Windows 11) on the home network; host: gate panel (29986), a Fabric 26.3 modpack server with 15 mods for players. The 0.31.3 friends app was opened with the invite and left open, nothing set up. Then the 0.31.4 friends app was opened with the same invite: within about 2 s both processes of the old copy were gone and the new one had its own page (own port, version 0.31.4) showing the same server. Set up for Prism Launcher from that page; opened again while it was still downloading: the second copy handed over and closed within about 2 s, the first copy's processes and port stayed the same, and the setup finished ('Finished'), not cut off. Afterwards, closing the app with Prism still open left a 'Warning' window for a while (#580, old, not part of this test). The setup was short (about 4 s), the reopen fell inside it. Launch in Prism joined (server log: logged in from the laptop's address). Clicked by the laptop's Claude session; not checked by eye: whether the browser put the page back in front. The files were downloaded with curl, so Windows showed no download warning.",
+      "evidence": "the laptop session's report; gate-816-mr-pack's latest.log, 12:26:42",
+      "supersedes": {
+        "status": "pass",
+        "tested_at": "2026-12-22T18:27:47+00:00",
+        "tester": "Claude Code (test laptop session)",
+        "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Friend's side: the test laptop (Windows 11) on the home network; host: gate panel (29986), a Fabric 26.3 modpack server with 15 mods for players. The 0.31.3 friends app was opened with the invite and left open, nothing set up. Then the 0.31.4 friends app was opened with the same invite: within about 2 s both processes of the old copy were gone and the new one had its own page (own port, version 0.31.4) showing the same server. Set up for Prism Launcher from that page; opened again while it was still downloading: the second copy handed over and closed within about 2 s, the first copy's processes and port stayed the same, and the setup finished ('Finished'), not cut off. The setup was short (about 4 s), the reopen fell inside it. Launch in Prism joined (server log: logged in from the laptop's address). Clicked by the laptop's Claude session; not checked by eye: whether the browser put the page back in front. The files were downloaded with curl, so Windows showed no download warning.",
+        "evidence": "the laptop session's report; gate-816-mr-pack's latest.log, 12:26:42"
+      }
+    },
+    "805": {
+      "status": "pass",
+      "tested_at": "2026-12-22T18:42:06+00:00",
+      "tester": "Claude Code (main PC + test laptop session)",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Friend's side: the test laptop (Windows 11, home network); host: gate panel (29986), vanilla 26.4.1 server v0.31.4 test 805 (port 25645, friends' downloads on 8768). The invite page named the server. The 0.31.4 friends app (from the pre-release, sha256 checked; the page's own Windows button gives the latest release, 0.31.3, until 0.31.4 is out) found the copied invite by itself and showed the server, its address and 'This server runs Minecraft 26.4.1 with no mod loader'. Set up for Prism Launcher ('Finished'), Launch in Prism joined (server log). The page's Copy the invite button was tried separately in Edge (headless): 'Invite copied: open Craft Conductor', and the clipboard held the invite; the laptop's session had opened the page in a browser that blocks the clipboard. Mostly clicked by the laptop's Claude session. Found on the way, old and not a fail of this test: a 'Warning' window when the friends app is closed while Prism, started by it, is still open (#580).",
+      "evidence": "the laptop session's report; the server's latest.log, 12:30:46; results/v0.31.4/c10/gate/805-copy.log"
+    },
+    "806": {
+      "status": "pass",
+      "tested_at": "2026-12-22T18:42:06+00:00",
+      "tester": "Claude Code (main PC + test laptop session), owner at the laptop",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Gate panel (29986), the 805 server. Friends outside your home -> port on the router: Craft Conductor picked port 38611 (not 25565), whitelist on with only the laptop's account. Router (UPnP) switched on with the owner's OK, after the exposure warning (the panel asks first): Synology SRM, 38611 and 8768 mapped, nothing else of ours. Check my setup: router, port, firewall all ok. The laptop on the phone's hotspot (home network not reachable from it) joined <public address>:38611; the server log shows a mobile carrier address; stayed over a minute, also after the port was closed again. Switched off: both mappings gone, asked from the router itself.",
+      "evidence": "results/v0.31.4/c10/806-router.txt; the server's latest.log, 12:39:23"
+    },
+    "817": {
+      "status": "pass",
+      "tested_at": "2026-12-22T18:42:06+00:00",
+      "tester": "Claude Code + owner and a second player",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS). Gate panel (29986), the 805 server, home network. Two real players with two accounts on two PCs. The Connected Players card showed both (2 / 20), each with Kick, Message, Make op, Ban. On the laptop's player, sent as the card sends them and checked in the server log and the laptop's game log: private Message (arrived), Make op (list shows operator, level 4), De-op, Kick with a reason (rejoined 17 s later), Ban (thrown out; a rejoin refused: You are banned from this server), Unban (ban list empty, rejoined). The second player stayed in throughout. 0 errors in the server log. The ping column says plain Minecraft doesn't share each player's ping.",
+      "evidence": "results/v0.31.4/c10/817-run.txt, gate/817-card.log, gate/shots/817-card.png and 817-row.png"
+    },
+    "1199": {
+      "status": "pass",
+      "tested_at": "2026-12-22T19:01:01+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), panel 29990, the owner's Android phone through Tailscale and Chrome on this PC. Servers, a server's Dashboard, Backups and Craft Conductor settings, reloaded: complete each time, as quick as before (owner). Remote access then switched off on the PC: open connections through the home network and through Tailscale were cut within 3 s and new ones refused (measured from this PC). Switched on again: the owner signed in on the phone, everything looked normal.",
+      "evidence": "results/v0.31.4/c10/1199-off.log, 1199-cut.log; owner in chat, 2026-12-21 and 12-22"
+    },
+    "809": {
+      "status": "pass",
+      "tested_at": "2026-12-22T19:02:18+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), panel 29990 with a strong test password; Tailscale on this PC and on the owner's Android phone (https://<pc>.<tailnet>.ts.net, tailnet only). The owner scanned the QR code on this PC's screen, signed in and used the installed app. Notifications: with the app left from earlier test versions, turning them on kept handing over a dead push address, so the tests failed (HTTP 410, three times); after removing the app and installing it again from the QR code the phone got a new address, the push service took the test notification (201) and the owner said it works fine. That bug is not new in 0.31.4 (same code in 0.31.3): #581. Server v0.31.4 test 1201 started from the phone (running after 12 s) and stopped from it. Owner: everything looked normal.",
+      "evidence": "results/v0.31.4/c10/panel-c10.out; owner in chat, 2026-12-22"
+    },
+    "818": {
+      "status": "pass",
+      "tested_at": "2026-12-22T19:10:08+00:00",
+      "tester": "Owner + Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), gate panel 29986, Chrome, Windows Narrator on (the owner listened): started gate-803 from its Dashboard, Tab along its card on All servers (each button should name the server), and the error for 'bad name!' on Players. Owner: works fine. The first try was in a tab the Claude browser extension was attached to, where Narrator's box kept moving; in an ordinary tab of the same page it didn't. Page check (Edge, headless): 13 pages, every button, link and box has a name, each page has its heading, no picture without a text; with the server running, no control on 9 pages lost keyboard focus while the status refreshed; the console isn't read out (role=log, live off).",
+      "evidence": "results/v0.31.4/c10/gate/818-names.log, 818-focus.log; owner in chat, 2026-12-22"
+    },
+    "820": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:11:53+00:00",
+      "tester": "Claude Code",
+      "notes": "Candidate 10 (d30c580, exe sha256 fa7e7a7b, matches SHA256SUMS), main test panel (29990). Vanilla 26.4.1 server gate-820-24h, hourly backups (keep 10) and a daily restart at 03:30. Started 2026-12-21 23:09:32 (the server's own log), last sample 2026-12-22 23:11:23: 24 hours, 145 samples 10 minutes apart, none missing. Running in every sample but the one at 03:40:02, which fell in the planned daily restart (stopped 03:40:01, up again 03:40:10). 0 warnings and 0 errors in its activity, no WARN or ERROR line in the server's log, no crash. A backup made every hour; the count rose to 10 and stayed there. The panel's memory 19-67 MB with no growth; Java 1.2 GB after each start, then trimmed by Windows while no one played. The same panel process the whole time; the PC didn't sleep or restart. No players joined during the run. Other tests ran on the same PC meanwhile.",
+      "evidence": "results/v0.31.4/c10/run24.csv (helpers/monitor24_0314.py, helpers/end820.py)"
+    }
+  },
+  "notes": "Areas since the 0.31.3 build (cf6c4d9): friends (#517 friends app), phone (#460 control panel connections), files (#451 folder picker), updates (release workflow), mod-sites and players (their pages' code). reach left out: no router or tunnel code changed, only the text of its pages. Linux and Docker get their own run: their builds now carry the Google Drive client (#473). 1203 (#530, #531) was found on the first candidate (1201) and fixed in the second. 1204 (#533-#540) was found on the first candidate (1200, 1202) and fixed in the second. 1205 (#542) and 1206 (#544) were found on the second candidate and fixed in the third. 1207 (#549) and 1208 (#551) were found on the third candidate and fixed in the fourth. 1209 (#553) and 1210 (#555) were found on the fourth candidate and fixed in the fifth. 1211 (#557) was found on the fifth candidate and fixed in the sixth."
+}

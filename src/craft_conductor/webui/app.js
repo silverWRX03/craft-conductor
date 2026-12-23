@@ -58,7 +58,7 @@ function renderNav() {
     hb.role || null, hb.access || null, me && me.loader, asking]),
     server ? [
       hb.single ? null : a("#servers", "← All servers", false),
-      h("div", { class: "nav-server" }, me ? me.name : server),
+      h("div", { class: "nav-server", translate: "no" }, me ? me.name : server),  // (its name, as it is: #553)
       pending ? a(link("setup"), "Setup", currentName === "setup")
         : [daily.map(page), upkeep.length ? maintenance() : null],
     ] : [

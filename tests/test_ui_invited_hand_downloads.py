@@ -31,7 +31,7 @@ def test_manage_mods_reaches_the_drop_box_while_setup_waits(hub_env, caplog):
     hub.ui.users.accept(token, "sam", "Sam-Strong-Pass-4", time.time())
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_invited_hand_downloads.cjs")),
-                                 client.base], capture_output=True, text=True, timeout=300)
+                                 client.base], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     finally:
         d.job, d.waiting_for_manual = None, False
     assert result.returncode == 0, result.stdout + result.stderr

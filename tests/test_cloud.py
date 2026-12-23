@@ -502,13 +502,13 @@ def test_google_limiting_sign_ins_is_said_plainly(tmp_path):
         c.finish_signin("http://127.0.0.1:53682/?state=abcDEF123&error=rate_limit_exceeded")
     c.signin.cancel(why="time")
     error = c.info()["signin"]["error"]
-    assert error.startswith(f"the sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes") and "rate_limit_exceeded" in error
+    assert error.startswith(f"The sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes: start it again. ") and "rate_limit_exceeded" in error
     assert "your own Google client ID" in error
     fake.link = "https://www.dropbox.com/oauth2/authorize?state=abcDEF123"
     c.start_signin("dropbox")
     wait_for(lambda: c.info()["signin"]["link"])
     c.signin.cancel(why="time")
-    assert c.info()["signin"]["error"] == f"the sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes"
+    assert c.info()["signin"]["error"] == f"The sign-in took longer than {cloud.SIGN_IN_MINUTES} minutes: start it again."
 
 
 def test_a_link_to_anywhere_else_isnt_given(tmp_path):

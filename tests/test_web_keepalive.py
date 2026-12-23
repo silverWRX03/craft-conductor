@@ -15,6 +15,14 @@ import pytest
 from craft_conductor import web
 
 
+def _ended(sock) -> bool:
+    """The connection is over: it was closed (b""), or, with a request still unread in it, reset (macOS, #545)."""
+    try:
+        return sock.recv(100) == b""
+    except ConnectionResetError:
+        return True
+
+
 def _get(conn, path="/"):
     conn.request("GET", path)
     r = conn.getresponse()
@@ -62,7 +70,7 @@ def test_kept_open_connections_end_with_their_listener(hub_env):
             answer += s.recv(65536)
         door.closing = True  # (the listener closes just as the next request comes)
         s.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n")
-        assert s.recv(100) == b""
+        assert _ended(s)  # (and not answered)
     finally:
         s.close()
         door.shutdown()
@@ -149,19 +157,20 @@ def test_a_quiet_connection_is_closed_after_a_while(hub_env, monkeypatch):
                     reason="optional browser verification")
 def test_a_page_load_takes_a_handful_of_connections(hub_env):
     """In a real browser: the Servers page, with nothing kept from before, opens on a few connections, not one per
-    file (about 35)."""
+    file (about 35). Counted: the connections that carried a request. When connecting is slow, a browser opens
+    spare ones that never carry any, and those aren't what keep-alive saves (#545)."""
     hub, client = hub_env
-    httpd = hub.ui.httpd
-    accepted = []
-    process = httpd.process_request
+    handler = hub.ui.handler_class
+    used = set()
+    parse = handler.parse_request
 
-    def counted(request, address):
-        accepted.append(address)
-        return process(request, address)
-    httpd.process_request = counted
+    def counted(self):
+        used.add(self.client_address)
+        return parse(self)
+    handler.parse_request = counted
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_page_connections.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode == 0, result.stdout + result.stderr
     files = int(result.stdout.strip().splitlines()[-1])
     assert files >= 30, result.stdout  # (what the page asked for)
-    assert len(accepted) <= 12, f"{len(accepted)} connections for {files} requests"
+    assert len(used) <= 12, f"{len(used)} connections for {files} requests"

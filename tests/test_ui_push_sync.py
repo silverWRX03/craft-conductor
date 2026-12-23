@@ -27,7 +27,7 @@ def test_the_device_follows_who_is_signed_in(hub_env):
     hub.push.subscribe(FCM, key, auth, "Phone", who=hub.ui.users.list(0)[0] and f"user:{hub.ui.users.list(0)[0]['id']}")
     assert [d["who"] for d in hub.push.subscriptions()] != ["owner"]
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_push_sync.cjs")), client.base,
-                             FCM, key, auth], capture_output=True, text=True, timeout=300)
+                             FCM, key, auth], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     # (after the page signed in as the owner, turned it on for them, and signed out again)
     assert hub.push.subscriptions() == []

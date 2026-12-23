@@ -50,14 +50,15 @@ def test_process_kill_during_backup_never_publishes_partial_archive(tmp_path: Pa
         from craft_conductor import backup
 
         server, backups, marker = map(Path, sys.argv[1:4])
-        original_add = tarfile.TarFile.add
+        original_addfile = tarfile.TarFile.addfile
 
-        def stall(self, *args, **kwargs):
-            marker.write_text("ready")
-            time.sleep(60)
-            return original_add(self, *args, **kwargs)
+        def stall(self, info, *args, **kwargs):
+            if info.name == "server/level.dat":  # (part of the archive is written by now)
+                marker.write_text("ready")
+                time.sleep(60)
+            return original_addfile(self, info, *args, **kwargs)
 
-        tarfile.TarFile.add = stall
+        tarfile.TarFile.addfile = stall
         backup.create(server, backups, "chaos", [])
         """
     )
@@ -185,10 +186,14 @@ def test_failed_backup_write_never_becomes_listed_backup(tmp_path: Path, monkeyp
     (server / "level.dat").write_bytes(b"world")
     backups = tmp_path / "backups"
 
-    def abort(*args, **kwargs):
-        raise KeyboardInterrupt("simulated abrupt termination")
+    original_addfile = tarfile.TarFile.addfile
 
-    monkeypatch.setattr(tarfile.TarFile, "add", abort)
+    def abort(self, info, *args, **kwargs):
+        if info.name == "server/level.dat":
+            raise KeyboardInterrupt("simulated abrupt termination")
+        return original_addfile(self, info, *args, **kwargs)
+
+    monkeypatch.setattr(tarfile.TarFile, "addfile", abort)
 
     with pytest.raises(KeyboardInterrupt):
         backup.create(server, backups, "chaos", [])
