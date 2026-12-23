@@ -16,7 +16,7 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
 def test_two_tabs_saving_settings_keep_each_others_changes(hub_env):
     hub, client = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_settings_two_tabs.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     d = hub.get("alpha")
     d.m.reload_config()

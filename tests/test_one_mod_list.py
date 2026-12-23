@@ -88,7 +88,7 @@ def test_the_one_mod_list_in_a_real_browser(hub_env, modrinth):
     configmod.set_value(d.m.config.path, "client", "mods", '["minimap"]')
     d.m.reload_config()
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_one_mod_list.cjs")), c.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert d.m.config.client.skip == [good.key]
 

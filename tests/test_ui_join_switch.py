@@ -41,7 +41,7 @@ def test_another_server_in_the_same_page_has_its_own_name_log_and_launchers(tmp_
     url = ui.start()
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_join_switch.cjs")), url],
-                                capture_output=True, text=True, timeout=300)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
         wait_for(lambda: len(installed) >= 2)
     finally:

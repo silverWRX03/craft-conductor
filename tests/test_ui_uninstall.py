@@ -42,7 +42,7 @@ def test_the_dialog_the_second_confirmation_progress_and_the_report_that_stays(h
     hub.ui.hub_api.uninstall_runner = runner
     hub.ui.hub_api.uninstall_env = env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_uninstall.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300, env=browser_env)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, env=browser_env)
     assert result.returncode == 0, result.stdout + result.stderr
     assert hub.stop_requested.is_set()
     assert runner.gone(hub.home / ".craft-conductor" / "hub.json") or runner.gone(hub.home / ".craft-conductor")

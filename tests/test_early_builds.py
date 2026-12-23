@@ -268,5 +268,5 @@ def test_a_mod_whose_library_only_has_beta_builds_is_asked_about_in_a_real_brows
         modrinth.version(pid, "1.0", ["1.21.1"], deps=["MEZZ"] if pid != "SKIN" else [])
     assert update(hub.get("alpha").m).ok
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_add_early_deps.cjs")), c.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr

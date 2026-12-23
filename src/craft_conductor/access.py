@@ -464,23 +464,28 @@ def _path_pattern(path: str) -> str:
 def redact(text: str, home: str | None = None, roots=()) -> str:
     """A console line for someone other than the owner: no IP addresses, no folders of this computer
     (its home folder, and ``roots``: the server's own folders, which may be on another drive)."""
+    text = _IPV4.sub("[address hidden]", hide_folders(text, home, roots))
+    return _IPV6.sub(_v6, text)
+
+
+def hide_folders(text: str, home: str | None = None, roots=()) -> str:
+    """Only the folders: for text whose numbers matter (a Java's version can look like an address)."""
     home = home if home is not None else str(Path.home())
     for root in sorted({str(r) for r in roots if r and len(str(r)) > 3}, key=len, reverse=True):
         text = re.sub(_path_pattern(root), lambda m: "[server folder]", text, flags=re.I)
     if home and len(home) > 3:
         text = re.sub(_path_pattern(home), lambda m: "~", text, flags=re.I)
-    text = _IPV4.sub("[address hidden]", text)
-    return _IPV6.sub(_v6, text)
+    return text
 
 
-def _scrub(value, roots=()):
+def _scrub(value, roots=(), hide=redact):
     """``redact`` every piece of text in an answer (a problem, a job's message: they quote the console)."""
     if isinstance(value, str):
-        return redact(value, roots=roots)
+        return hide(value, roots=roots)
     if isinstance(value, dict):
-        return {k: _scrub(v, roots) for k, v in value.items()}
+        return {k: _scrub(v, roots, hide) for k, v in value.items()}
     if isinstance(value, list):
-        return [_scrub(v, roots) for v in value]
+        return [_scrub(v, roots, hide) for v in value]
     return value
 
 
@@ -503,6 +508,10 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
                                      for e in result.get("events", []) if isinstance(e, dict)]}
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
+    if path == "/api/java":  # (choosing one of these sends its path back: java_use knows it by this name too)
+        return _scrub(result, hide=hide_folders)
+    if path == "/api/setup" and "server_dir" in result:
+        return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots)}
     if path == "/api/export" and "folder" in result:
         return {**result, "folder": redact(str(result["folder"]), roots=roots)}
     return result

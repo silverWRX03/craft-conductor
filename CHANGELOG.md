@@ -14,6 +14,8 @@ its fix will say which version it's in.
 - The notice you accept before the first use said nothing is uploaded except Discord messages. It now names backups copied to a cloud you connect, too. Everyone is asked to accept the new wording once (#570).
 - In **Remote access & phones**, picking Cloudflare right after pressing **Use Tailscale** jumped back to Tailscale by itself when the window reloaded. The option you pick now stays picked (#579).
 - On Windows, every backup of a running server with LuckPerms failed ("Permission denied"), scheduled ones too, because LuckPerms keeps its database locked. So did an export, and the copy an update is tried on. The database is now in all three. A file that disappears while a backup is being made (a web map's pictures, say) no longer stops it either, and one that really can't be read is left out and named, unless it's part of a world (#572).
+- People you've invited to the control panel no longer see where this computer keeps its folders on a server's Java page, or in error messages: your home folder shows as `~`, and the server's as "[server folder]", as in the console.
+- The control panel's and the friends' downloads' connections are shared out more evenly between the devices using them.
 
 ## 0.31.4 (2026-12-19)
 

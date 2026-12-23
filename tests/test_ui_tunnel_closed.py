@@ -29,7 +29,7 @@ def test_the_card_says_the_tunnel_closed_after_its_hours(hub_env, monkeypatch):
     hub.ui.doors.quick_closed = closed
     shown = time.strftime(":%M", time.localtime(closed))  # (the browser's own 12- or 24-hour clock)
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_tunnel_closed.cjs")), client.base, STRONG],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     text = result.stdout.strip().splitlines()[-1]
     assert f"after {cloudflare.HOURS} hours: the control panel is off the internet again." in text, text

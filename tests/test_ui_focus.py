@@ -18,5 +18,5 @@ def test_focus_stays_where_it_was(hub_env):
     config.mkdir(exist_ok=True)
     (config / "sample.properties").write_text("enabled=true\nview-distance=12\n", encoding="utf-8")
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_focus.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

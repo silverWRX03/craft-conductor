@@ -336,7 +336,7 @@ def test_removing_it_before_the_next_update_in_a_real_browser(hub_env, modrinth)
     publish(modrinth)
     c.post("/api/servers/alpha/mods/add-many", {"mods": [{"source": "modrinth", "id": "recipes"}]})
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mods_remove_friends.cjs")), c.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

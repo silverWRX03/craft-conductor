@@ -30,5 +30,5 @@ def test_the_setup_page_finds_mods_downloaded_by_hand(hub_env, tmp_path, monkeyp
     saved.mkdir()
     monkeypatch.setattr(folders, "downloads_dir", lambda *a, **k: downloads)
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_hand_downloads.cjs")), client.base,
-                             str(downloads), str(saved)], capture_output=True, text=True, timeout=300)
+                             str(downloads), str(saved)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

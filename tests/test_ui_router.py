@@ -36,7 +36,7 @@ def test_the_router_card_only_says_open_when_a_port_is_open(hub_env, monkeypatch
     for name in states:
         monkeypatch.setenv("CRAFT_TEST_ROUTER", name)
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_router.cjs")), client.base],
-                                capture_output=True, text=True, timeout=300)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
         shown[name] = json.loads(result.stdout.strip().splitlines()[-1])
     for name in ("silent", "refused"):

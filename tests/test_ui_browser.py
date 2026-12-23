@@ -71,7 +71,7 @@ def test_browser_regressions(hub_env, modrinth, monkeypatch):
         write_world(session.world, chunks, spawn=(8, 8))
     monkeypatch.setattr(preview.MapSession, "generate", generate)
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_browser.cjs")), client.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -86,7 +86,7 @@ def test_removing_a_mod_whose_dependency_is_unavailable_asks_about_friends_mods(
     modrinth.version("REC", "3.0", ["1.21.1", "1.21.2"], deps=["LIB"])
     hub.get("alpha").m.mojang.set_releases(["1.21.1", "1.21.2"])
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_remove.cjs")), client.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -95,5 +95,5 @@ def test_new_server_keeps_the_port_typed_in(hub_env):
     """New server: the port typed in stays after going to another page and back (#195)."""
     hub, client = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_port.cjs")), client.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr

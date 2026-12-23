@@ -29,7 +29,7 @@ def test_the_backups_page_keeps_the_keyboard_focus(hub_env, state, first_status)
         wait_for(lambda: d.state == "running", timeout=30)
     backup.create(d.m.server_dir, d.m.config.backups.dir, "manual", [])
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_backups_focus.cjs")), client.base, state, first_status],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
 
 

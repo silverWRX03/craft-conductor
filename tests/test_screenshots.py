@@ -80,7 +80,7 @@ def test_documentation_screenshots(tmp_path, http, modrinth, fake_java, monkeypa
                    "CRAFT_UI_INVITE": invite.page_link("Survival with friends").split("#", 1)[1],
                    "CRAFT_UI_SITE": str(site / "join" / "index.html")}
             result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_screenshots.cjs")),
-                                     Client(hub.ui.url.rstrip("/")).base], capture_output=True, text=True, timeout=600, env=env)
+                                     Client(hub.ui.url.rstrip("/")).base], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, env=env)
             assert result.returncode == 0, result.stdout + result.stderr
             for line in result.stdout.splitlines():
                 if line.startswith("took "):

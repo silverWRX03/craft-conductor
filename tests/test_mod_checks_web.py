@@ -173,5 +173,5 @@ def test_change_version_and_the_check_in_a_real_browser(hub_env, modrinth):
     mojang(hub.http, ["1.21.1"])   # (for single-player games)
     hub.http.json["https://meta.fabricmc.net/v2/versions/loader/1.21.1"] = [{"loader": {"version": "0.16.5", "stable": True}}]
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mod_versions.cjs")), c.base],
-                            capture_output=True, text=True, timeout=240)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240)
     assert result.returncode == 0, result.stdout + result.stderr
