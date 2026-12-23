@@ -120,7 +120,8 @@ function bedrockCard(invite) {
 function detectOS() {
   const ua = navigator.userAgent;
   if (/Windows/i.test(ua)) return "windows";
-  if (/Mac OS X|Macintosh/i.test(ua) && !/iPhone|iPad/i.test(ua)) return "macos";
+  // (an iPad calls itself a Mac, but has a touch screen: no Mac does, #600)
+  if (/Mac OS X|Macintosh/i.test(ua) && !/iPhone|iPad/i.test(ua) && !(navigator.maxTouchPoints > 1)) return "macos";
   if (/Linux/i.test(ua) && !/Android/i.test(ua)) return /aarch64|arm64/i.test(ua) ? "linux-arm64" : "linux";
   return null;  // a phone or tablet: Craft Conductor runs on a computer
 }

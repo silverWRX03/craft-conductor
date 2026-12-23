@@ -2122,32 +2122,32 @@ class HubApi:
         if broken:  # (the game wouldn't start: fix it in the editor first)
             raise ApiError(409, "Minecraft wouldn't start with these mods (" + broken[0]["text"].rstrip(".") +
                            "). Fix it in Edit → Manage Mods first.")
-        old = getattr(self.hub, "_play_ui", None)
-        if old is not None and not old.done.is_set():
-            old.stop()
+        pages = self.hub.__dict__.setdefault("_play_pages", {})  # (what for, a game or a server -> its page)
+        mine = pages.get(f"game:{game['id']}")
+        if mine is not None and mine.running and mine.invite is None and not mine.done.is_set():
+            mine.open_page()  # (it's going in right now: that page again)
+            return {"ok": True, "url": mine.url}
+        for old in (mine, getattr(self.hub, "_play_ui", None)):
+            if old is not None and not old.done.is_set() and not old.running:
+                old.stop()
         ui = joinui.JoinUI(None, pack=pack, http=self.hub.http)
         url = ui.start()
-        self.hub._play_ui = ui
+        self.hub._play_ui = pages[f"game:{game['id']}"] = ui
         hub = self.hub
 
-        def run():
-            noted = None
-
-            def note():  # as soon as a launcher has it (the page may stay open a while)
-                nonlocal noted
-                ok = [r for r in ui.results if r.get("ok")]
-                if ok and noted is not ui.results:
-                    noted = ui.results
+        def note(results):  # as soon as a launcher has it (the page may stay open a while)
+            ok = [r for r in results if r.get("ok")]
+            try:
+                if ok:
                     fresh = sp.load(hub, game["id"])
                     sp.save(hub, {**fresh, "installed": sp.summary(pack), "launchers": sorted({r["launcher"] for r in ok})})
-            try:
-                while not ui.done.wait(2):
-                    note()
-                    if not ui.running and time.monotonic() - ui.last_seen > joinui.IDLE_SECONDS:
-                        break
-                note()
             except sp.SingleplayerError:
                 pass  # (the game was deleted meanwhile)
+        ui.note = note
+
+        def run():
+            try:
+                ui.wait()
             finally:
                 ui.stop()
         threading.Thread(target=run, daemon=True, name="singleplayer-install").start()
@@ -5512,10 +5512,6 @@ class Api:
         from . import joinui
         if not self.m.lock.installed:
             raise ApiError(400, "the server isn't installed yet")
-        old = getattr(self.web.hub, "_play_ui", None)
-        if old is not None and not old.done.is_set():
-            old.reopen("")  # already open: show it again
-            return {"ok": True, "url": old.url}
         port = read_properties(self.m.server_dir / "server.properties").get("server-port", "25565") or "25565"
         try:
             pack = PackBuilder(self.m).build("localhost" if port == "25565" else f"localhost:{port}")
@@ -5524,9 +5520,13 @@ class Api:
         if pack.get("problems"):  # (as for friends: not until Minecraft would start with these mods)
             raise ApiError(409, "Minecraft wouldn't start with these mods yet (" + pack["problems"][0]["text"].rstrip(".") +
                            "). Fix it in Manage Mods (Mods page) first.")
+        pages = self.web.hub.__dict__.setdefault("_play_pages", {})  # (as in sp_install)
+        old = pages.get(f"server:{self.sid}")
+        if old is not None and old.show(pack):  # already open: that page again, with the server's mods as they are now
+            return {"ok": True, "url": old.url}
         ui = joinui.JoinUI(None, pack=pack, http=self.m.http)
         url = ui.start()
-        self.web.hub._play_ui = ui
+        self.web.hub._play_ui = pages[f"server:{self.sid}"] = ui
 
         def run():
             try:

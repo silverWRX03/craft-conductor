@@ -53,7 +53,7 @@ def test_play_on_this_computer(hub_env, monkeypatch):
         assert built == ["localhost"]  # this computer's Minecraft joins at localhost
         wait_for(lambda: opened)
         assert c.post("/api/servers/alpha/play-here", {})[1]["url"] == body["url"]  # pressed again: the same page
-        assert len(built) == 1
+        assert len(built) == 2 and hub._play_ui.info()["need_invite"] is False  # for this server, as it is now (#596)
         away = {"X-Forwarded-For": "203.0.113.9"}
         assert c.call("GET", "/api/servers/alpha/play-here", headers=away)[0] == 403
         assert c.post("/api/servers/alpha/play-here", {}, headers=away)[0] == 403

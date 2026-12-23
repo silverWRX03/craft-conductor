@@ -10658,5 +10658,45 @@
       "friends"
     ],
     "source": "added-in-git"
+  },
+  {
+    "id": 1232,
+    "section": "0.31.5 candidate fixes",
+    "step": "Friend's PC: set a server up from an invite, then on the owner's side do each of these in turn and open Craft Conductor on the friend's PC after each: pick another way for friends to connect (a new port or a playit.gg address); update a modpack whose settings or scripts changed; put in a new version of a mod that's downloaded by hand. Servers you've joined says changed: update each time, and up to date after pressing Update. Also: update the friend's Craft Conductor from 0.31.4 to this version with servers already joined and nothing changed on them: they all still say up to date. (#592)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1233,
+    "section": "0.31.5 candidate fixes",
+    "step": "On the server's own computer press Play on this computer: its page opens for that server. Leave the tab open and press it again: the same page, for the same server. Add a mod to the server, update it and press it again: the page lists the new mod. Press it on another server: the page is for that one. Close the tab, wait 4 minutes and press it again: a page opens and works. Set Minecraft up from the last page. Then, on a single-player game that isn't installed, press Put it in my launcher and leave its page alone; press Play on this computer on a server and set that up: the game still isn't shown as installed. Open a friend's invite on this computer while a page is open, press Play on this computer again and set it up: Servers you've joined doesn't get your own server. (#596)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1234,
+    "section": "0.31.5 candidate fixes",
+    "step": "Friend's PC: start an Update for a server with several new mods and pull the network cable (or switch Wi-Fi off) half-way, so it fails. On the server, update or roll back one of the mods that had already come in. Connect again and press Update: the game's mods folder has one file of each mod, the server's version, and a mod file the friend put there themselves is still there. Then, for a mod the friend downloads by hand, put a new version on the server and update the friend: at the end the page names the old file to delete, and again at the next Update until it's gone. (#598)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1235,
+    "section": "0.31.5 candidate fixes",
+    "step": "Friend's PC: join a server from an invite link made for 1 day, on this version at both ends, then open Craft Conductor once more so the list says up to date. After the day is over, open Craft Conductor again: Servers you've joined says the link has probably run out and to ask the server's owner for a new one (when the owner shares nothing else), or that the invite has expired (when another server is still shared). It doesn't say can't reach it right now. The owner presses New links meanwhile: the old one says the server doesn't recognise this invite any more. With the owner's computer off and a link that still works: can't reach it right now. (#599)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1236,
+    "section": "0.31.5 candidate fixes",
+    "step": "On an iPad with Safari as it comes (not switched to the mobile site), open a friend's invite link: the page says to open it on the computer you play Minecraft on, and offers no Mac download as the main button. Open the control panel on the same iPad: the line at the top says to press Share, then Add to Home Screen, and once notifications are on, Connections → Phone app names the device iPad. On a Mac the invite page still offers Craft Conductor for Mac, and on a Windows PC with a touch screen the one for Windows. (#600)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

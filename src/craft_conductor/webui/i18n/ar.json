@@ -4891,5 +4891,9 @@
   "dependency": "اعتمادية",
   "Stopped.": "توقف.",
   "modpack": "حزمة إضافات",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "يواصل هذا المتصفح استخدام عنوان إشعارات توقف عن العمل. أزل التطبيق من هذا الجهاز وثبّته من جديد، ثم شغّل الإشعارات."
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "يواصل هذا المتصفح استخدام عنوان إشعارات توقف عن العمل. أزل التطبيق من هذا الجهاز وثبّته من جديد، ثم شغّل الإشعارات.",
+  "Delete these files yourself: ": "احذف هذه الملفات بنفسك: ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "لم يعد الخادم يستخدمها، وسيظل Minecraft يحمّلها. توجد في مجلد mods الخاص بالنسخة.",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "تعذّر الوصول إلى الخادم، ومن المرجّح أن صلاحية رابطك قد انتهت: اطلب رابطًا جديدًا من مالك الخادم",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "احذف {file} بنفسك من {folder}: لم يعد الخادم يستخدمه"
 }

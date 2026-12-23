@@ -324,8 +324,9 @@ async function checkRemembered() {
   for (const s of (r && r.servers) || []) {
     const el = document.querySelector(`[data-code="${CSS.escape(s.code)}"]`);
     if (!el) continue;
-    el.className = "tag " + (s.error ? "" : s.changed ? "warn" : "ok");
-    el.textContent = s.error ? t("can't reach it right now") : s.changed ? tf("changed: update (Minecraft {minecraft})", { minecraft: s.minecraft }) : t("up to date");
+    // (what the server answered, or that the link has probably run out: said as it is, #599)
+    el.className = "tag " + (s.error ? (s.told ? "warn" : "") : s.changed ? "warn" : "ok");
+    el.textContent = s.told ? t(s.error) : s.error ? t("can't reach it right now") : s.changed ? tf("changed: update (Minecraft {minecraft})", { minecraft: s.minecraft }) : t("up to date");
     const btn = el.closest("li") && el.closest("li").querySelector("button");
     if (btn && s.changed) btn.classList.add("primary");
   }
@@ -458,6 +459,7 @@ function showResults(results) {
   const head = $(".join-head h1");
   if (head) head.textContent = nameHere();  // (the name it was given here, now it's set up: #410)
   const ok = results.filter((r) => r.ok);
+  const old = [...new Set(ok.flatMap((r) => r.old_files || []))];  // (put there by hand, so theirs to delete: #598)
   $("#results").replaceChildren(...[
     h("ul", { class: "list" }, results.map((r) => h("li", {},
       h("div", { class: "grow" }, h("strong", {}, r.label), h("span", { class: "tag " + (r.ok ? "ok" : "bad") }, r.ok ? "ready" : "failed"),
@@ -467,6 +469,9 @@ function showResults(results) {
     p.manual.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Download these yourself: "),
       "their authors don't allow automatic downloads. Put them in the instance's mods folder.",
       h("ul", {}, p.manual.map((m) => h("li", {}, h("a", { href: m.url, target: "_blank", rel: "noopener noreferrer", translate: "no" }, m.name))))) : null,
+    old.length ? h("div", { class: "notice warn mt" }, h("strong", {}, "Delete these files yourself: "),
+      "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.",
+      h("ul", {}, old.map((name) => h("li", { translate: "no" }, name)))) : null,
     ok.length ? h("div", { class: "notice mt" }, h("strong", {}, "Next: "), !p.address
       // (a single-player game: no server to join; its updates come through its own page, #400)
       ? t("pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.").replace("{name}", nameHere())

@@ -4891,5 +4891,9 @@
   "dependency": "依赖项",
   "Stopped.": "已停止。",
   "modpack": "整合包",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "此浏览器一直在使用一个已失效的推送地址。请从此设备上移除该应用，重新安装，然后开启通知。"
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "此浏览器一直在使用一个已失效的推送地址。请从此设备上移除该应用，重新安装，然后开启通知。",
+  "Delete these files yourself: ": "请自行删除这些文件： ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "服务器已不再使用它们，但 Minecraft 仍会加载它们。它们在实例的 mods 文件夹里。",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "无法连接服务器，而且你的链接很可能已过期：请向服务器主人索取新链接",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "请自行从 {folder} 删除 {file}：服务器已不再使用它"
 }

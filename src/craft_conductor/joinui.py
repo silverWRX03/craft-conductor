@@ -25,7 +25,7 @@ from . import launchers, private
 from .http import HttpError
 from .mods.base import ModError
 from .friendextras import ExtrasError
-from .join import Invite, Joiner, JoinError, _supports_quick_play, validate_pack
+from .join import Invite, Joiner, JoinError, Unreachable, _supports_quick_play, validate_pack
 from .opener import open_url
 
 log = logging.getLogger(__name__)
@@ -145,14 +145,32 @@ def remembered(mc_dir: Path) -> list[dict]:
         return []
 
 
-def pack_digest(pack: dict) -> str:
-    """A short fingerprint of what a server asks players to have (Minecraft, loader, mods), to
-    tell later whether the server changed since this computer was set up for it."""
+def _digest(pack: dict, manual: list[str], **more) -> str:
     import hashlib
     key = {"minecraft": pack.get("minecraft"), "loader": pack.get("loader"), "loader_version": pack.get("loader_version"),
            "mods": sorted(f"{m.get('filename')}|{m.get('sha1') or m.get('sha512')}" for m in pack.get("mods", [])),
-           "manual": sorted(str(m.get("name")) for m in pack.get("manual", []))}
+           "manual": sorted(manual), **more}
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:20]
+
+
+def pack_digest(pack: dict) -> str:
+    """A short fingerprint of what setting this server up puts in a friend's game (Minecraft, loader, mods, the
+    server's address, the modpack's own files), to tell later whether it changed since (changed_since())."""
+    manual = [f"{m.get('filename') or m.get('name')}|{m.get('sha1')}" for m in pack.get("manual", [])]
+    files = (pack.get("pack_files") or {}).get("sha1") or ""
+    return f"2:{_digest(pack, manual, address=pack.get('address'))}:{files[:12]}"
+
+
+def changed_since(digest: object, pack: dict) -> bool:
+    """Whether pressing Update would change the friend's game: ``digest`` is the pack_digest() it was set up with."""
+    if not isinstance(digest, str) or not digest:
+        return False
+    if not digest.startswith("2:"):  # (from before 0.31.5, without the address and the files: compared as it was then,
+        return digest != _digest(pack, [str(m.get("name")) for m in pack.get("manual", [])])  # or every server looks changed)
+    now = pack_digest(pack)
+    if now.endswith(":"):  # (no modpack's files: the owner's side may just not have been able to look them up now)
+        return digest.rpartition(":")[0] != now[:-1]
+    return digest != now
 
 
 def _host(code: str) -> str:
@@ -176,18 +194,51 @@ def _same_server(x: dict, name: str, code: str, server_id: str | None) -> bool:
     return x["name"] == name and _host(x["code"]) == _host(code)
 
 
+_invites_lock = threading.Lock()
+
+
+def _write_invites(mc_dir: Path, items: list[dict]) -> None:
+    path = _invites_file(mc_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    private.write_text(path, json.dumps(items[:20], indent=2))  # (the invites hold each server's secret)
+
+
+def _note_heard(mc_dir: Path, heard: dict[str, dict]) -> None:
+    """Keep what servers joined before just said: ``heard`` is invite code -> what changes in its entry (None: gone)."""
+    with _invites_lock:
+        items = remembered(mc_dir)
+        now = [{k: v for k, v in {**x, **heard.get(x["code"], {})}.items() if v is not None} for x in items]
+        if now != items:
+            try:
+                _write_invites(mc_dir, now)
+            except OSError as e:  # (only for later: never in the way of setting up now)
+                log.debug("couldn't keep what the servers said: %s", e)
+
+
+# When nothing answers and the link's time has passed. Not said as a fact: the owner can give the same link more time,
+# and their computer may just be off.
+LINK_OVER = "can't reach the server, and your link has probably run out: ask the server's owner for a new one"
+
+
+def _why_not(e: Exception, entry: dict) -> str:
+    """Why a server's details didn't come. ``entry``: what's remembered about it (its link's end, as it last said)."""
+    until = entry.get("link_until")
+    if isinstance(e, Unreachable) and not e.answered and isinstance(until, int) and time.time() > until:
+        return LINK_OVER
+    return str(e)
+
+
 def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: str | None = None,
-             launchers_used: list[str] | None = None) -> None:
-    items = [x for x in remembered(mc_dir) if not _same_server(x, name, code, server_id)]
+             launchers_used: list[str] | None = None, link_until: int | None = None) -> None:
     entry = {"name": name[:100], "code": code, "at": time.time(), "digest": digest}
+    if link_until:
+        entry["link_until"] = link_until
     if launchers_used:  # (the launchers it was set up with: an Update starts with those ticked, #476)
         entry["launchers"] = [k for k in launchers_used if k in launchers.KEYS][:10]
     if isinstance(server_id, str) and server_id:
         entry["server_id"] = server_id[:100]
-    items.insert(0, entry)
-    path = _invites_file(mc_dir)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    private.write_text(path, json.dumps(items[:20], indent=2))  # (the invites hold each server's secret)
+    with _invites_lock:
+        _write_invites(mc_dir, [entry, *(x for x in remembered(mc_dir) if not _same_server(x, name, code, server_id))])
 
 
 def clean_label(text: str) -> str:
@@ -217,6 +268,7 @@ class JoinUI:
         self.httpd: ThreadingHTTPServer | None = None
         self.url = ""
         self.open_browser = open_url
+        self.note = None  # (called with the results, for a single-player game: not when it was an invite's server)
 
     # ------------------------------------------------------------ state
     def _say(self, line: str) -> None:
@@ -227,11 +279,14 @@ class JoinUI:
     def load_pack(self) -> None:
         if self.pack is not None or self.invite is None:
             return
+        code = self.invite.code
         try:
             self.pack = self.joiner.fetch_pack()
             self.pack_error = ""
         except JoinError as e:
-            self.pack_error = str(e)
+            self.pack_error = _why_not(e, next((x for x in remembered(self.joiner.mc) if x["code"] == code), {}))
+        else:
+            _note_heard(self.joiner.mc, {code: {"link_until": self.pack["link_until"]}})
 
     def use_invite(self, text: str) -> None:
         """An invite pasted on the page (craft-conductor was opened without one)."""
@@ -245,27 +300,35 @@ class JoinUI:
             raise ValueError(self.pack_error or "couldn't reach the server")
 
     def check_remembered(self) -> list[dict]:
-        """Whether each server joined before has changed (Minecraft or mods) since: asked of each
-        server at once, briefly, over its pinned HTTPS."""
+        """Whether each server joined before has changed (Minecraft, mods, address...) since: asked of each
+        server at once, briefly, over its pinned HTTPS. ``told``: ``error`` is a reason for the friend to read."""
         from concurrent.futures import ThreadPoolExecutor
         from .http import HttpClient
         from .join import parse_invite
 
+        heard: dict[str, dict] = {}
+
         def one(entry: dict) -> dict:
-            out = {"code": entry["code"], "changed": None, "minecraft": None, "error": None}
+            out = {"code": entry["code"], "changed": None, "minecraft": None, "error": None, "told": False}
             try:
                 http = self._http or HttpClient(retries=1, timeout=8, cache_ttl=0)
                 pack = Joiner(parse_invite(entry["code"]), mc_dir=self._mc_dir, http=http, say=lambda _: None).fetch_pack()
                 out["minecraft"] = pack.get("minecraft")
-                out["changed"] = bool(entry.get("digest")) and pack_digest(pack) != entry["digest"]
+                out["changed"] = changed_since(entry.get("digest"), pack)
+                heard[entry["code"]] = {"link_until": pack["link_until"]}
+                if entry.get("digest") and not entry["digest"].startswith("2:") and not out["changed"]:
+                    heard[entry["code"]]["digest"] = pack_digest(pack)  # (so the next new address is noticed)
             except (JoinError, HttpError, OSError, ValueError) as e:
-                out["error"] = str(e)
+                out["error"] = _why_not(e, entry)
+                out["told"] = out["error"] == LINK_OVER or isinstance(e, JoinError) and not isinstance(e, Unreachable)
             return out
         items = remembered(self.joiner.mc)[:10]
         if not items:
             return []
         with ThreadPoolExecutor(max_workers=4) as pool:
-            return list(pool.map(one, items))
+            answers = list(pool.map(one, items))
+        _note_heard(self.joiner.mc, heard)
+        return answers
 
     def ask_to_join(self, name: str) -> str:
         if self.invite is None:
@@ -409,7 +472,9 @@ class JoinUI:
                 self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
                 if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
                     remember(self.joiner.mc, label, self.invite.code, pack_digest(self.pack),
-                             self.pack.get("server_id"), targets)  # to update it next time
+                             self.pack.get("server_id"), targets, self.pack.get("link_until"))  # to update it next time
+                elif self.note and self.invite is None:
+                    self.note(self.results)
             except HttpError as e:
                 self._say(f"A download failed: {e}. Check your internet connection and try again.")
             except Exception as e:  # keep the page informed whatever happens
@@ -664,10 +729,28 @@ class JoinUI:
                     self.joiner = self._joiner_for(new)
             except JoinError as e:
                 log.debug("ignored an invite handed over: %s", e)
+        self.open_page()
+
+    def show(self, pack: dict) -> bool:
+        """Play on this computer, pressed again on the same server (#596): this page once more, with ``pack``, the server
+        as it is now (or how far it is, when it's being set up). False when the page isn't this server's any more: it has
+        closed, or an invite was opened in it since (reopen())."""
+        pack = validate_pack(pack)
+        with self._lock:
+            if self.done.is_set() or self.invite is not None or self.pack is None:
+                return False
+            if not self.running:
+                self.pack, self.pack_error, self.results, self.lines = pack, "", [], []
+            self.last_seen = time.monotonic()
+        self.open_page()
+        return True
+
+    def open_page(self) -> None:
         self.last_seen = time.monotonic()
         threading.Thread(target=self.open_browser, args=(self.url,), daemon=True).start()
 
     def stop(self) -> None:
+        self.done.set()  # (closed after a while of no page, too: nothing answers here any more, #596)
         if self.httpd:
             try:
                 path = _running_file(self.joiner.mc)
@@ -680,8 +763,9 @@ class JoinUI:
 
     def wait(self) -> None:
         while not self.done.wait(2):
-            if not self.running and time.monotonic() - self.last_seen > IDLE_SECONDS:
-                break
+            with self._lock:
+                if not self.running and time.monotonic() - self.last_seen > IDLE_SECONDS:
+                    self.done.set()
 
 
 def _system_gb() -> int | None:
