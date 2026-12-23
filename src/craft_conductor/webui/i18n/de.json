@@ -3650,5 +3650,14 @@
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "Deine Welten, Einstellungen und Sicherungen bleiben auf diesem Computer. Nichts wird hochgeladen, außer dem, was du selbst einschaltest: Kopien von Sicherungen in einer Cloud, die du verbindest, und Nachrichten an Discord, wenn du einen Webhook einrichtest. Wenn du einen Download für Freunde einschaltest, kann jeder mit dem Link den Namen, die Adresse, die Minecraft-Version und die Mod-Liste des Servers sehen.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "Handys und andere Computer kommen weiterhin über Tailscale hinein: Es hat einen eigenen Schalter.",
   "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "Handys und andere Computer kommen weiterhin über den Cloudflare-Link hinein: Er hat einen eigenen Schalter.",
-  "left out (couldn't be read): {files}": "weggelassen (konnte nicht gelesen werden): {files}"
+  "left out (couldn't be read): {files}": "weggelassen (konnte nicht gelesen werden): {files}",
+  "A mod needs {mod}, which isn't installed": "Ein Mod braucht {mod}, das nicht installiert ist",
+  "Add {mod} (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.": "Füge {mod} hinzu (Craft Conductor sucht es auf Modrinth) oder entferne den Mod, der es braucht.",
+  "Needed mods aren't installed: {mods}": "Benötigte Mods sind nicht installiert: {mods}",
+  "Add them (Craft Conductor looks for each one on Modrinth), or remove the mods that need them.": "Füge sie hinzu (Craft Conductor sucht jeden auf Modrinth) oder entferne die Mods, die sie brauchen.",
+  "Add all {n} mods": "Alle {n} Mods hinzufügen",
+  "Added {mods}: they're installed with the next update check or start": "{mods} hinzugefügt: Sie werden bei der nächsten Update-Prüfung oder dem nächsten Start installiert",
+  "Put back with the next start: {mods}": "Wird beim nächsten Start zurückgelegt: {mods}",
+  "Nothing was installed or updated before this start:": "Vor diesem Start wurde nichts installiert oder aktualisiert:",
+  "Craft Conductor doesn't know where {mod} came from: add its file again on the Mods page": "Craft Conductor weiß nicht, woher {mod} kommt: Füge die Datei auf der Seite Mods erneut hinzu"
 }

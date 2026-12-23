@@ -237,6 +237,8 @@ class Daemon:
         self.meter = None        # recent TPS samples (perf.Meter), made when first asked for
         self.crashed_at = None   # when the server last stopped unexpectedly
         self.problem: dict | None = None  # what went wrong last (explain.py), until it starts fine
+        self.add_missing = False     # the Dashboard's Add was pressed: the next start installs what it added
+        self.put_back: set[str] = set()  # installed mods (keys) whose file is gone: put back with the next start
         self.moved_to_players: dict[str, str] = {}  # mods moved to Players by themselves (key -> name), until Got it
         self.tunnel_status = None  # the last playit.gg tunnel check (tunnel.check)
         self.started_at: float | None = None
@@ -352,13 +354,9 @@ class Daemon:
             if self.proc and self.proc.running:  # the install left it running
                 self._started()
                 return "installed and started"
-        elif not self.autostart and self.m.config.updates.auto_upgrade:
-            # Started by hand after sitting stopped: bring it up to date on the way up.
-            try:
-                self.check_for_updates(allow_stopped=True)
-            except Exception as e:
-                log.warning("update before starting failed (%s); starting the current version", e)
-                self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
+            why = ""
+        else:
+            why = self._before_start()
             if self.proc and self.proc.running:
                 self._started()
                 return "updated and started"
@@ -366,10 +364,39 @@ class Daemon:
             self.m.start_server()
         except Exception:
             self._explain(getattr(self.m, "last_start_lines", None) or [], "start")
+            if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
+                self.problem = {**self.problem, "update": why}
             raise
         self._started()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
         return "started"
+
+    def _before_start(self) -> str:
+        """What goes in on the way up: an update (a server started by hand after sitting stopped), and what the
+        Dashboard's Add promised (#582). Returns why it didn't, if it didn't: the server starts as it is."""
+        why = ""
+        added, back = self.add_missing, self.put_back
+        self.add_missing, self.put_back = False, set()
+        update = not self.autostart and self.m.config.updates.auto_upgrade
+        if update or added:
+            try:
+                if update:
+                    said = self.check_for_updates(allow_stopped=True)
+                else:  # (updates wait for the owner: only what was added goes in)
+                    said = self.check_for_updates(allow_stopped=True, target=self.m.lock.minecraft, only_new=True)
+                if added and not (self.proc and self.proc.running) and said != "up to date":
+                    why = said
+            except Exception as e:
+                log.warning("update before starting failed (%s); starting the current version", e)
+                why = str(e)
+                self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
+        if back and not (self.proc and self.proc.running):  # (an update that went in wrote every mod's file)
+            try:
+                self.m.put_back(back)
+            except Exception as e:
+                log.warning("couldn't put a mod's file back: %s", e)
+                why = e.friendly if isinstance(e, HttpError) else str(e)
+        return why.strip().split("\n")[0][:400]
 
     def _started(self) -> None:
         """The server is up, however it got there (a plain start, or after an install or update):
@@ -935,7 +962,8 @@ class Daemon:
         return "no installable combination found"
 
     def check_for_updates(self, force: bool = False, target: str | None = None,
-                          allow_stopped: bool = False) -> str:
+                          allow_stopped: bool = False, only_new: bool = False) -> str:
+        """``only_new``: install the mods that aren't there yet, and leave the rest as it is (automatic updates off)."""
         cfg = self.m.config.updates
         self.next_check = time.monotonic() + cfg.check_interval
         try:
@@ -955,12 +983,17 @@ class Daemon:
                 self.m.notifier.send(f"Minecraft {plan.minecraft} is out; waiting on: {waiting}")
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
+        if only_new:
+            decision.plan = decision.plan.only_new(self.m.lock)
+            changes = decision.plan.changes(self.m.lock)
+            if changes.empty:
+                return "up to date"
         summary = "\n".join(changes.summary())
         running = bool(self.proc and self.proc.running)
         if not (force or allow_stopped or self.autostart or running):
             # A server you start by hand isn't booted just to update it; it updates when you start it.
             return "update available (applies the next time the server starts)"
-        if not (cfg.auto_upgrade or force):
+        if not (cfg.auto_upgrade or force or only_new):
             if decision.plan.fingerprint not in self.announced:
                 self.announced.add(decision.plan.fingerprint)
                 self.m.notifier.send(f"Update available (run `craft-conductor update` to apply):\n{summary}")

@@ -16,6 +16,7 @@ its fix will say which version it's in.
 - On Windows, every backup of a running server with LuckPerms failed ("Permission denied"), scheduled ones too, because LuckPerms keeps its database locked. So did an export, and the copy an update is tried on. The database is now in all three. A file that disappears while a backup is being made (a web map's pictures, say) no longer stops it either, and one that really can't be read is left out and named, unless it's part of a world (#572).
 - People you've invited to the control panel no longer see where this computer keeps its folders on a server's Java page, or in error messages: your home folder shows as `~`, and the server's as "[server folder]", as in the console.
 - The control panel's and the friends' downloads' connections are shared out more evenly between the devices using them.
+- When a server didn't start because mods were missing, the Dashboard's **Add** button didn't always get it going (#582). It named and added only the first missing mod, though Minecraft listed them all, and then Start failed with the same message. It now names and adds every one. An installed mod whose file was gone from the mods folder is put back. With **Auto-update** off, Start now installs what you added, and nothing else. When something can't be installed, the Dashboard says why.
 
 ## 0.31.4 (2026-12-19)
 

@@ -146,6 +146,18 @@ DID = {"kick": "kicked {name}", "ban": "banned {name}", "pardon": "unbanned {nam
        "whitelist-on": "turned the whitelist on", "whitelist-off": "turned the whitelist off"}
 
 
+def _is_mod(mod, mod_id: str, name: str) -> bool:
+    """Whether an installed mod whose file is gone is the one the loader misses: it names the mod by the id inside the
+    file, which isn't there to be read, so by its name or its file's ("balm": balm-fabric-26.3.0.4.jar)."""
+    def plain(x):
+        return re.sub(r"[^a-z0-9]", "", x.lower())
+    if plain(mod.name) in (plain(mod_id), plain(name)):
+        return True
+    words = [re.escape(w) for w in re.split(r"[^a-z0-9]+", mod_id.lower()) if w]
+    return bool(words) and re.match("[-_. ]?".join(words) + r"[-_. +]*(?:fabric|neoforge|forge|quilt|mc|v?\d)",
+                                    mod.filename.lower()) is not None
+
+
 def did(path: str, body: dict) -> str:
     """An invited person's request in the activity's plain words: "kicked Steve", not "players/action"."""
     def clean(value, n=60):  # (text they typed: one line, short)
@@ -5378,11 +5390,16 @@ class Api:
             self.m.reload_config()
             message = "Craft Conductor picks the Java version Minecraft needs from the next start"
         elif kind == "add-mod":
-            try:
-                self.add_mod(q, {"source": "modrinth", "id": action["id"]})
-            except (ApiError, ModError, HttpError) as e:
-                raise ApiError(400, f"couldn't add {action['name']} ({e}): look for it in Download mods") from None
-            message = f"Added {action['name']}: it's installed with the next update check or start"
+            added, back = self._add_missing(q, problem, action.get("mods") or [action])
+            names, kept = ", ".join(added), ", ".join(back)
+            if not added:
+                message = f"Put back with the next start: {kept}"
+            elif len(added) == 1:  # (written out: the page translates each line)
+                message = (f"Added {names}: it's installed with the next update check or start\nPut back with the next start: {kept}"
+                           if back else f"Added {names}: it's installed with the next update check or start")
+            else:
+                message = (f"Added {names}: they're installed with the next update check or start\nPut back with the next start: {kept}"
+                           if back else f"Added {names}: they're installed with the next update check or start")
         elif kind == "remove-mod":
             mf = next((m for m in self.m.lock.mods if m.filename == action["filename"]), None)
             if mf is None:
@@ -5426,6 +5443,38 @@ class Api:
         self.d.problem = {**problem, "fixed": message}
         log.info("what went wrong: %s", message)
         return {"ok": True, "message": message}
+
+    def _add_missing(self, q, problem: dict, mods: list[dict]) -> tuple[list[str], list[str]]:
+        """Get every mod Minecraft said is missing: (the names added to the mod list, the names of the ones installed
+        already whose file is gone from the mods folder: put back). When one can't be had, that's said, and the
+        Dashboard goes on offering only what's still missing."""
+        from .explain import missing_problem
+        gone = self.m.gone_mods()
+        added, back, left, why = [], [], [], ""
+        for mod in mods:
+            try:
+                here = next((m for m in gone if _is_mod(m, mod["id"], mod["name"])), None)
+                if here is None:
+                    if not re.fullmatch(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}", mod["id"]):  # (it's in the address asked)
+                        raise ApiError(400, "invalid mod id")
+                    project = self.m.providers["modrinth"].project(mod["id"])
+                    here = next((m for m in gone if m.key == project.key), None)
+                if here is not None:
+                    self.d.put_back.add(here.key)
+                    back.append(here.name)
+                    continue
+                if not any(s.source == "modrinth" and s.id in (mod["id"], project.id, project.slug) for s in self.m.config.mods):
+                    self.add_mod(q, {"source": "modrinth", "id": mod["id"]})  # (listed: it only has to go in)
+                self.d.add_missing = True
+                added.append(project.name)
+            except (ApiError, ModError, HttpError) as e:
+                left.append(mod)
+                why = why or str(e)
+        if left:
+            if added or back:
+                self.d.problem = {**problem, **missing_problem([{"line": problem.get("evidence", ""), **m} for m in left]), "time": time.time()}
+            raise ApiError(400, f"couldn't add {', '.join(m['name'] for m in left)} ({why}): look for it in Download mods")
+        return added, back
 
     def doctor_report(self) -> bytes:
         from . import doctor
