@@ -121,7 +121,7 @@ class SetupSpec:
     client_mods: list[str] = field(default_factory=list)   # friends' Minecraft only: Modrinth slugs, or curseforge:<id>
     client_local: list[str] = field(default_factory=list)  # uploaded jars for friends, in the staging area
     manual_files: list[str] = field(default_factory=list)  # mods downloaded by hand from CurseForge, in the staging area
-    mod_channels: dict = field(default_factory=dict)  # slug -> "beta"/"alpha": mods picked with only early builds
+    mod_channels: dict = field(default_factory=dict)  # slug -> "beta"/"alpha": mods picked with only early builds (friends' too)
     datapacks: list[str] = field(default_factory=list)  # of the mods, ones installed as their datapack build
     pins: dict = field(default_factory=dict)  # mods held at one build (Change version): "source:id" -> Pin
     world: str = ""                # an existing world: an upload's staging id, or "save:<id>" (singleplayer)
@@ -358,7 +358,7 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
         configmod.set_value(path, "client", "enabled", "true")
         make_link(path)  # (working for the usual 3 days)
         if spec.client_mods:
-            configmod.set_value(path, "client", "mods", json.dumps(spec.client_mods))
+            configmod.set_client_mods(path, spec.client_mods, spec.mod_channels)
     for slug in spec.mods:
         configmod.append_mod(path, _mod_spec(slug, required=True, channel=spec.mod_channels.get(slug),
                                              datapack=slug in spec.datapacks))

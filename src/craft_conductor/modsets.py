@@ -55,7 +55,7 @@ def current(cfg, name: str, minecraft: str | None = None) -> dict:
     return {"name": name, "saved": time.time(), "minecraft": minecraft,
             "mods": [{"source": m.source, "id": m.id, "required": m.required, "channel": m.channel, "datapack": m.datapack}
                      for m in cfg.mods],
-            "client_mods": list(cfg.client.mods)}
+            "client_mods": list(cfg.client.mods), "client_channels": dict(cfg.client.channels)}
 
 
 def check(entry: dict) -> dict:
@@ -74,8 +74,14 @@ def check(entry: dict) -> dict:
         mods.append({"source": source, "id": str(m["id"]), "required": bool(m.get("required", True)), "channel": channel,
                      "datapack": m.get("datapack") is True and source == "modrinth"})  # (its datapack build: Modrinth only)
     client = [str(x) for x in entry.get("client_mods", []) if configmod.CLIENT_MOD.fullmatch(str(x))]
+    # The early builds agreed to for players' mods. None: a list saved before they were kept (#585) doesn't say.
+    channels = entry.get("client_channels")
+    if channels is not None:
+        if not isinstance(channels, dict):
+            raise ModSetError("the list's mods aren't written right")
+        channels = {k: v for k, v in channels.items() if k in client and v in ("beta", "alpha")}
     return {"name": name, "saved": float(entry.get("saved") or time.time()), "minecraft": entry.get("minecraft"),
-            "mods": mods, "client_mods": client}
+            "mods": mods, "client_mods": client, "client_channels": channels}
 
 
 def save(cfg, name: str, minecraft: str | None = None) -> dict:
@@ -114,7 +120,8 @@ def restore(cfg, name: str, minecraft: str | None = None) -> str:
     try:
         configmod.set_mods(path, [ModSpec(m["source"], m["id"], required=m["required"], channel=m["channel"],
                                           datapack=m["datapack"]) for m in entry["mods"]])
-        configmod.set_value(path, "client", "mods", json.dumps(entry["client_mods"]))
+        early = entry["client_channels"]  # (not said: a mod that has the choice now keeps it)
+        configmod.set_client_mods(path, entry["client_mods"], cfg.client.channels if early is None else early)
         configmod.parse(cfg.root, tomllib.loads(configmod.read_text(path)))  # still a valid config
     except Exception:
         path.write_bytes(original)

@@ -205,6 +205,33 @@ def trim(m, plan) -> None:
                      for k, why in away.items()]
 
 
+# ------------------------------------------------- mods picked with only early builds
+def picked_channels(m, mods: list) -> dict[str, str]:
+    """The early builds ("beta" or "alpha") the server's mods were picked with (Show beta/alpha builds), so
+    that friends get the same: "source:id" -> channel, for each mod craft-conductor.toml lists with one (by
+    the name it has there) and each of ``mods`` (the server's ModFiles, by its key). A mod another one
+    brought along has the choice of that one, as the planner installs it. Release builds only: not in it."""
+    listed = {s.label: s.channel for s in m.config.mods}
+    out = {label: channel for label, channel in listed.items() if channel in ("beta", "alpha")}
+    if not out:
+        return out
+    by_key = {x.key: x for x in mods}
+    for x in mods:
+        at, seen = x, set()
+        while at is not None and at.key not in seen:
+            seen.add(at.key)
+            label = next((n for n in (at.key, at.listed_as) if n in listed), None)
+            if label:
+                if label in out:
+                    out[x.key] = out[label]
+                break
+            at = by_key.get(at.dependency_of)
+    for key, label in m.lock.left_out_as.items():  # (left off the server, listed by its slug)
+        if label in out:
+            out.setdefault(key, out[label])
+    return out
+
+
 # ------------------------------------------------------------- a mod's side, set by hand
 SIDES = ("server", "both", "players")
 
@@ -221,8 +248,9 @@ def _slug(m, pid: str) -> set[str]:
 def set_side(m, key: str, side: str, name: str = "") -> str:
     """Put a server mod on one side (the Mods page's Server / Both / Players, or a fix after it stopped
     the server): ``players`` takes it off the server and keeps it in friends' download (client.only,
-    and client.mods so the download has it), ``server`` keeps it off friends' download (client.skip),
-    ``both`` undoes either. Returns what happens, in plain words."""
+    and client.mods so the download has it, with its early builds when it was picked with those: #585),
+    ``server`` keeps it off friends' download (client.skip), ``both`` undoes either. Returns what
+    happens, in plain words."""
     import json
     from . import config as configmod
     if side not in SIDES:
@@ -239,13 +267,16 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
         source, pid = key.split(":", 1)
         names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
         if names & set(cfg.client.mods):
-            configmod.set_value(cfg.path, "client", "mods", json.dumps([x for x in cfg.client.mods if x not in names]))
+            configmod.set_client_mods(cfg.path, [x for x in cfg.client.mods if x not in names], cfg.client.channels)
     if side == "players":
         source, pid = key.split(":", 1)
         entry = f"curseforge:{pid}" if source == "curseforge" else pid
         names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
-        if not names & set(cfg.client.mods):
-            configmod.set_value(cfg.path, "client", "mods", json.dumps(cfg.client.mods + [entry]))
+        entry = next((x for x in cfg.client.mods if x in names), entry)
+        early = picked_channels(m, lk.mods + lk.players)
+        channel = early.get(key) or next((early[f"{source}:{n}"] for n in names if f"{source}:{n}" in early), None)
+        configmod.set_client_mods(cfg.path, list(dict.fromkeys([*cfg.client.mods, entry])),
+                                  {**cfg.client.channels, **({entry: channel} if channel else {})})
     m.reload_config()
     log.info("%s: %s", {"players": "moved to players' mods", "server": "server only", "both": "on the server and players'"}[side], name)
     return {"players": f"{name} is for players now: it comes off the server at the next update check or start, "

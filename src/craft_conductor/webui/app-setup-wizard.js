@@ -25,6 +25,7 @@ views.setup = () => {
     const c = setupPlayersOnlyMod(error);
     if (!c) return null;
     const apply = (toPlayers) => {
+      const { channel } = c.pack || st.mods.get(c.key) || {};
       if (c.pack) {
         const removed = st.modpack.removed instanceof Set ? st.modpack.removed : new Set();
         removed.add(c.pack.path);
@@ -32,7 +33,11 @@ views.setup = () => {
       } else {
         st.mods.delete(c.key);
       }
-      if (toPlayers) { st.clientMods.set(c.key, c.name); st.friends = true; }
+      if (toPlayers) {
+        st.clientMods.set(c.key, c.name);
+        if (channel && channel !== "release") st.clientMeta.set(c.key, { ...st.clientMeta.get(c.key), channel });  // (its early builds: #585)
+        st.friends = true;
+      }
       st.playersOnlyDone = { name: c.name, toPlayers };
       setupChanged();
       renderForm(error);
@@ -472,7 +477,7 @@ views.setup = () => {
         client_mods: st.friends ? [...st.clientMods.keys()] : [],
         client_local: st.friends ? st.clientLocal.filter((m) => !sent.ids.has(m.id)).map((m) => m.id) : [],
         manual_files: (st.hand || []).filter((m) => st.handGot.has(m.filename)).map((m) => st.handGot.get(m.filename)).filter((id) => !sent.ids.has(id)),
-        mod_channels: Object.fromEntries([...st.mods].filter(([, m]) => m.explicit && m.channel).map(([k, m]) => [k, m.channel])), datapacks: setupDatapacks(),
+        mod_channels: setupModChannels(), datapacks: setupDatapacks(),
         pins: setupPins() };
       if (isNew && st.reach !== "home") {  // (reachable from the internet: the whitelist is sent either way, and off only when still wanted)
         if (st.ownerName && !NAME_OK.test(st.ownerName)) { toast("Your Minecraft name is 1 to 16 letters, numbers or _.", true); return; }

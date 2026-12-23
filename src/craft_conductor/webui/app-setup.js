@@ -28,6 +28,11 @@ function resetSetup() {
 const setupModKey = (m) => (m.source === "curseforge" ? `curseforge:${m.id}` : m.slug || m.id);
 function setupChanged() { if (setupState.onChange) setupState.onChange(); setupScheduleCheck(); }
 const earlyChannels = () => Object.fromEntries([...setupState.mods].filter(([, m]) => m.channel).map(([k, m]) => [k, m.channel]));
+// What the new server is made with: the early builds agreed to for the mods picked, the players' too (#585).
+const setupModChannels = () => Object.fromEntries([
+  ...[...setupState.clientMods.keys()].map((k) => [k, (setupState.clientMeta.get(k) || {}).channel]),
+  ...[...setupState.mods].filter(([, m]) => m.explicit).map(([k, m]) => [k, m.channel]),
+].filter(([, c]) => c && c !== "release"));
 // The mods picked to use as their datapack build (in the world, not the mods folder).
 const setupDatapacks = () => [...setupState.mods].filter(([, m]) => m.explicit && m.datapack).map(([k]) => k);
 // A world from a newer Minecraft than the server's (#233): its version, or null. Releases only (26.2, 1.21.1).
@@ -121,14 +126,14 @@ function setupAlsoForFriends(key) {
   const st = setupState;
   const e = st.mods.get(key);
   if (!e || !e.explicit || e.environment !== "both" || key.startsWith("curseforge:") || !st.loader || runsPlugins(st.loader)) return;
-  const put = (k, name, projectKey, channel) => {
+  const put = (k, name, projectKey, resolvedChannel) => {
     if (st.clientMods.has(k)) return false;
     st.clientMods.set(k, name);
-    st.clientMeta.set(k, { channel, environment: "both", projectKey });
+    st.clientMeta.set(k, { channel: e.channel, resolvedChannel, environment: "both", projectKey });  // (what it needs: its early builds too)
     return true;
   };
-  const picked = put(key, e.name, e.projectKey, e.channel);
-  const needs = (e.bothDeps || []).filter((d) => put(d.slug || d.id, d.name, `modrinth:${d.id}`, null)).map((d) => d.name);
+  const picked = put(key, e.name, e.projectKey, e.resolvedChannel);
+  const needs = (e.bothDeps || []).filter((d) => put(d.slug || d.id, d.name, `modrinth:${d.id}`, d.channel)).map((d) => d.name);
   if (picked || needs.length) toast(alsoForFriendsMessage(e.name, needs, !st.friends));
 }
 // Mods from the mod browser's "Add selected": each checked (as it always is), then into friends'
@@ -507,7 +512,7 @@ function setupFriendModItems() {
   for (const [key, name] of st.clientMods) {
     const meta = st.clientMeta.get(key) || {};
     items.push({
-      key, name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth", channel: meta.channel || "release",
+      key, name, source: key.startsWith("curseforge:") ? "curseforge" : "modrinth", channel: meta.resolvedChannel || meta.channel || "release",
       minecraft: setupModVersion(), loader: st.loader,
       origin: meta.fromPack ? tf("{name} modpack", { name: meta.fromPack }) : "selected by you", side: { value: st.mods.has(key) ? "both" : "players" },
       warning: meta.bad || "",
@@ -695,6 +700,7 @@ function setupCheckFriendMods() {
       (v ? `&version=${encodeURIComponent(v)}` : "") + (meta.channel && meta.channel !== "release" ? `&channel=${meta.channel}` : "")).catch(() => null);
     if (r && st.clientMods.has(key)) {
       meta.bad = r.compatible ? "" : r.reason;
+      meta.resolvedChannel = r.channel || null;
       meta.projectKey = r.project && r.project.id ? `${key.startsWith("curseforge:") ? "curseforge" : "modrinth"}:${r.project.id}` : null;
     }
   }));
@@ -788,7 +794,7 @@ function setupCheckBody() {
     mods: [...st.mods].filter(([, m]) => m.explicit && m.required).map(([k]) => k),
     optional_mods: [...st.mods].filter(([, m]) => m.explicit && !m.required).map(([k]) => k),
     client_mods: st.friends ? [...st.clientMods.keys()] : [],
-    mod_channels: Object.fromEntries([...st.mods].filter(([, m]) => m.explicit && m.channel).map(([k, m]) => [k, m.channel])),
+    mod_channels: setupModChannels(),
     datapacks: setupDatapacks(), pins: setupPins() };
   if (st.modpack) {
     body.modpack_version = st.modpack.version_id;
