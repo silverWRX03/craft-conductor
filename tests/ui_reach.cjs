@@ -23,7 +23,8 @@ const assert = require('node:assert/strict');
 
   // A server's Friends page: nothing chosen yet (made before), then playit.gg: its steps, nothing downloaded.
   await page.goto(base + '/#s/alpha/friends');
-  const card = page.locator('.card', { hasText: 'Friends outside your home' });
+  // (by its heading: the Invite links card has these words in its ⓘ, so once that's drawn too there'd be two)
+  const card = page.locator('.card', { has: page.getByRole('heading', { name: 'Friends outside your home' }) });
   await card.waitFor({ timeout: 20000 });
   await card.getByText('Not chosen yet').waitFor();
   await card.locator('[data-reach="playit"]').click();
