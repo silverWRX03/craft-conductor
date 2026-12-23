@@ -27,6 +27,7 @@ import json
 import logging
 import re
 import tempfile
+import tomllib
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -283,6 +284,8 @@ def plan(m, new: Pack) -> Plan:
     cfg, lk = m.config, m.lock
     if new.loader != cfg.server.loader:
         raise ModpackError(f"{new.name} runs on {new.loader}, not {cfg.server.loader} like this server: make a new server from it")
+    from . import packrecord
+    packrecord.ensure(m)  # (a server from an export made before it held the record: made again, or it stops here, #589)
     state = load_state(cfg.root)
     old, old_friends = state["mods"], state["friends"]
     listed = {f"{s.source}:{s.id}": s for s in cfg.mods}
@@ -337,6 +340,7 @@ class Change:
             pack_before = None
         # (what the update's backup notes as the server's settings: these, not the new ones, #358)
         self.settings_before = {"toml": self.before, "pack": pack_before}
+        self.after = None                          # the settings with the pack's new version, once settings() wrote them
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
         self.written = 0
@@ -376,11 +380,16 @@ class Change:
         configmod.hold_loader(path, new.loader_version)  # (held at the new version's build)
         configmod.set_value(path, "modpack", "version", json.dumps(new.version))
         configmod.set_value(path, "modpack", "name", configmod.toml_string(new.name[:200]))
+        self.after = configmod.read_text(path)
         self.m.reload_config()
 
     def undo(self) -> None:
+        """The settings as before the update: only what was set meanwhile, and the invite links, stay as they are now."""
+        from .snapshots import _links, _with_links
         self.m.settings_before = None
-        configmod.write_text(self.path, self.before)
+        links = _links(self.m.config.root, self.m)
+        text = self.before if self.after is None else _set_since(self.before, self.after, self.path)
+        configmod.write_text(self.path, _with_links(text, links))
         if self.managed is not None:
             self.m.lock.mods = self.managed
             lockmod.save(self.m.config.root, self.m.lock, touch=False)
@@ -460,6 +469,22 @@ class Change:
             if sha1 and sha1 != now.get(f"mods/{jar.name}") and sha1_file(jar) == sha1:
                 jar.unlink()
                 log.info("%s was the pack's old file: taken out of your own files for players", jar.name)
+
+
+def _set_since(before: str, after: str, path: Path) -> str:
+    """``before`` (a craft-conductor.toml's text) with each single value that was changed since ``after``: a text,
+    a number, on or off. Not a list or the mods: the pack's update changes those itself."""
+    try:
+        old, new = tomllib.loads(after), tomllib.loads(configmod.read_text(path))
+    except (configmod.ConfigError, OSError, ValueError):  # (can't be read right now: as it was before the update)
+        return before
+    for table, values in new.items():
+        for key, value in values.items() if isinstance(values, dict) else ():
+            if (isinstance(value, (str, int)) and value != old.get(table, {}).get(key)
+                    and re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", f"{table}.{key}")):
+                text = configmod.toml_string(value) if isinstance(value, str) else json.dumps(value)
+                before = configmod.with_value(before, table, key, text)
+    return before
 
 
 def _download_pack(m, new: Pack, folder: Path) -> Path:
@@ -546,8 +571,8 @@ def _update(d, change: Change) -> str:
     from . import backup
     m, p = d.m, change.p
     stopped = False  # (stopped to put its files back after a failed update: started again after)
-    change.settings()
     try:
+        change.settings()
         decision, changes = m.check(p.minecraft, retry_failed=True)
         if decision.plan is None:
             blocked = decision.blocked[0] if decision.blocked else None

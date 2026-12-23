@@ -5013,5 +5013,8 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "请检查 playit 程序是否在这台电脑上运行，并查看 playit.gg 的状态页面：那边的故障不是 Craft Conductor 能处理的。",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "隧道有响应，但连到的是另一个服务器（\"{motd}\"）：请在 playit.gg 中把它指向此服务器的端口。",
   "Working: friends can join through playit.gg.": "正常：好友可以通过 playit.gg 加入。",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg 是外部服务：请检查它的程序是否在这里运行，并查看 status.playit.gg。"
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg 是外部服务：请检查它的程序是否在这里运行，并查看 status.playit.gg。",
+  "Not in this backup, so kept but switched off: {file}": "不在此备份中，因此已保留但处于关闭状态：{file}",
+  "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "未做任何更改：Craft Conductor 无法判断哪些模组和文件来自整合包，因为无法再次获取 {pack}：{why}",
+  "the modpack's file doesn't match its checksum": "整合包的文件与其校验和不符"
 }

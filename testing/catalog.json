@@ -10724,6 +10724,38 @@
     "source": "added-in-git"
   },
   {
+    "id": 1237,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from an older version of a modpack, leaving one of its mods out on the setup page. Once it's installed, stop it, change a line in one of the pack's config files, and Export server…. Import that export (another computer, or this one), and on the imported server update the modpack to its newest version: the mod you left out stays out, mods the pack dropped go, your config is as you changed it and the message names it. Then do the same with an export made by 0.31.4: the same happens. (#589)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1238,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server, add a .jar of your own under Players on the Mods page. Make a backup, set the file to Server, stop the server and Roll back the whole server to that backup: the file is under Players again, not under Server. Now set it to Server, back up, set it to Players and roll back: it's only on the server. Then add another .jar of your own to the server's mods and roll back once more: that one is still on the Mods page, switched off, and the message names it. `craft-conductor restore` on the command line (with the control panel closed) keeps and names such a file too. (#595)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1239,
+    "section": "0.31.5 candidate fixes",
+    "step": "With the whitelist on and a friend's request to join waiting: press Start, and press Allow on the Players page while the server is still starting. It says to try again in a moment, and the request stays. Allow it again once the server runs: the friend can join. If Discord's /whitelist is set to Let them in, use it during a start too: it says the friend wasn't let in and to try again in a moment. (#597)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1240,
+    "section": "0.31.5 candidate fixes",
+    "step": "Rolling back a server leaves your invite links as they are. Make an invite link and a backup, then press New links. Stop the server and roll it back to that backup: the Friends page still shows the newest links, and a friend can set up with them. Press Stop these links, roll back again: they're still stopped. Then start a modpack update on a server made from a pack, change the server's memory on the Settings page while the update runs, and end the server's Java in Task Manager when it starts: the update fails and is undone, the pack is at its old version again, and the memory is what you set.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1241,
     "section": "0.31.5 candidate fixes",
     "step": "With German picked, open a server's Dashboard → Check my setup: every line's title, what it found, what to do and its button are in German; your server's name, mods' names, ports and folders stay as they are. Press Test from the internet, and a fix button if there is one: the answers are in German too. (#602)",

@@ -36,6 +36,12 @@ its fix will say which version it's in.
 - With the beta choices for friends' mods written by hand in `craft-conductor.toml` as a table of their own, adding a beta mod that only players run could leave a file that Craft Conductor couldn't read any more (#585).
 - **Make a modpack…** could leave out or mark wrongly a mod you had changed in the last five minutes (its **Server**, **Both** or **Players**, or its beta builds) after looking at the pack once.
 - **Check my setup** was almost all in English, whatever the language: what it found, what to do about it, and its buttons. All of it is in the language picked now, and when mods don't fit together, each one has a line of its own. The report for a bug report stays in English, for whoever reads it (#602).
+- **Allow** on a friend's request to join, or Discord's `/whitelist`, pressed while the server was starting said the friend was let in, but they couldn't join until the server was restarted: Minecraft had already read its whitelist. You're now told to try again in a moment, as on the **Players** page, and the request stays (#597).
+- Rolling back a server leaves your invite links as they are.
+- Rolling back the whole server could delete a mod file of your own for good: one you had moved from **Players** to **Server** after that backup. Moved the other way, it ended up on both sides. It now goes back to the side it was on. One the backup hasn't got (you added it later, or the backup is from before this version, which doesn't say) is kept in the mods folder, switched off, and the message names it. The same goes for `craft-conductor restore` on the command line (#595).
+- A server made from a modpack, moved to another computer with **Export server…**, forgot what the pack had put where. The next pack update there kept the mods the pack had dropped, brought back the ones you had left out, and wrote over configs you had changed without saying so. The export now takes that along; for one made by an older version, it's worked out again from the pack before its next update (#589).
+- **Test it on a copy first**, on the page of an update that's ready, could say that a modpack's server wouldn't start because of the pack's own mods, though the update itself doesn't mind them (#589).
+- A modpack update that couldn't be finished put all settings back as they were before it, also the ones you had changed while it ran. Those stay as you set them now.
 
 ## 0.31.4 (2026-12-19)
 

@@ -11,15 +11,17 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import filecmp
 import json
 import logging
 import os
 import re
+import shutil
 import time
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from . import backup, config as configmod, lock as lockmod, lockbox, parts, private
+from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, parts, private
 from .config import CONFIG_NAME
 from .properties import SECRET_KEYS, read_properties
 
@@ -80,6 +82,7 @@ def describe(m) -> dict:
         "mods": {x.key: {"name": x.name, "version": x.version_number} for x in lk.mods},
         "properties": props, "configs": configs, "world_bytes": _folder_size(sd / level) if (sd / level).is_dir() else 0,
         "toml": toml, "lock": text(lockmod.LOCK_NAME),
+        "client_mods": [p.name for p in clientpack.local_jars(m.config)],  # (your own files for players, #595)
     }
 
 
@@ -252,9 +255,105 @@ def _listing(archives: list[Path]) -> dict[str, dict]:
     return out
 
 
+LINK_SETTINGS = ("enabled", "token", "expires")  # ([client]: the friends' download, its link and until when it works)
+
+
+def _links(root: Path, m) -> dict:
+    """The invite link's settings as they are now."""
+    try:
+        client = configmod.load(root).client
+    except (configmod.ConfigError, OSError):
+        client = m.config.client
+    return {key: getattr(client, key) for key in LINK_SETTINGS}
+
+
+def _with_links(text: str, links: dict) -> str:
+    """A craft-conductor.toml's text with the invite link as in ``links``: only what differs is written."""
+    try:
+        then = tomllib.loads(text).get("client")
+    except tomllib.TOMLDecodeError:
+        then = None
+    then = then if isinstance(then, dict) else {}
+    for key, value in links.items():
+        if then.get(key, type(value)()) != value:
+            text = configmod.with_value(text, "client", key, json.dumps(value))
+    return text
+
+
+def _own_files(m) -> list[str]:
+    """The owner's own mod files in the server folder, on or off (paths in it): not what Craft Conductor manages, nor
+    the modpack's own files as the pack has them (it can have both again)."""
+    from .http import sha1_file
+    from .packupdate import load_state
+    packs = load_state(m.config.root)["files"]
+    folder = m.mods_dir.relative_to(m.server_dir).as_posix()
+
+    def the_packs(rel: str) -> bool:
+        theirs = packs.get(rel.removesuffix(backup.OFF))
+        try:
+            return theirs is not None and sha1_file(m.server_dir / rel) == str(theirs).lower()
+        except OSError:
+            return False
+    names = [*m.unmanaged_jars(), *(x + backup.OFF for x in m.disabled_jars())]
+    return [rel for rel in (f"{folder}/{name}" for name in names) if not the_packs(rel)]
+
+
+def _own_files_as_then(m, players_had: object, result: dict, managed: set[str] | frozenset = frozenset()) -> list[str]:
+    """After a restore: each of the owner's own mod files back on the side it was on at the backup, the server's or
+    players' (#595). The names of the ones the backup hasn't got: they're in the mods folder, switched off.
+    ``players_had``: the names of the files players had then. ``managed``: names of more files on the server that
+    aren't the owner's."""
+    kept = dict(result["own"])
+    # (A backup from before the fix doesn't say who had what; one without the mods left them as they are now.)
+    if isinstance(players_had, list) and m.loader.mods_folder == "mods" and "mods" not in result["kept"]:
+        players = clientpack.client_dir(m.config)
+        in_backup = {PurePosixPath(rel).name.removesuffix(backup.OFF) for rel in _own_files(m) if rel not in kept.values()} - managed
+        for rel, as_file in list(kept.items()):
+            jar, theirs = m.server_dir / as_file, players / PurePosixPath(rel).name.removesuffix(backup.OFF)
+            if theirs.name not in players_had:
+                continue
+            if not theirs.exists():
+                players.mkdir(parents=True, exist_ok=True)
+                shutil.move(jar, theirs)
+            elif filecmp.cmp(jar, theirs, shallow=False):
+                jar.unlink()
+            else:
+                continue
+            del kept[rel]
+        for jar in clientpack.local_jars(m.config):
+            if jar.name in in_backup and jar.name not in players_had:
+                as_file = backup.keep_switched_off(jar, m.mods_dir / jar.name)  # (None: the server has this very file)
+                jar.unlink()
+                if as_file is not None:
+                    kept[jar.name] = as_file
+    return _own_names(kept)
+
+
+def _own_names(kept: dict[str, str]) -> list[str]:
+    return sorted(PurePosixPath(as_file).name.removesuffix(backup.OFF) for as_file in kept.values())
+
+
+def _kept(own: list[str]) -> str:
+    return f"Not in this backup, so kept but switched off: {', '.join(own[:5]) + (', …' if len(own) > 5 else '')}"
+
+
+def restore_files(archive: Path, m) -> tuple[dict, str]:
+    """Put only the server's files back (the command line's restore; its settings and mod list stay as they are now):
+    backup.restore's answer, and what to say about the owner's own mod files, treated as in roll_back ("": nothing)."""
+    note = load(archive) or {}
+    result = backup.restore(archive, m.server_dir, _own_files(m))
+    own = _own_names(result["own"])
+    try:  # (the mod list isn't put back: the backup's says which of its files were Craft Conductor's)
+        managed = {x.filename for x in lockmod.Lock.from_dict(json.loads(note.get("lock") or "{}")).mods}
+        own = _own_files_as_then(m, note.get("client_mods"), result, managed)
+    except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
+        log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
+    return result, _kept(own) if own else ""
+
+
 def roll_back(archive: Path, m) -> str:
     """Put the whole server back as it was in ``archive``: its files, and (for a snapshot) its
-    craft-conductor settings and mod list. The server must be stopped."""
+    craft-conductor settings and mod list. Its invite links stay as they are now. The server must be stopped."""
     note = load(archive)
     root = m.config.root
     toml_path = root / CONFIG_NAME
@@ -266,13 +365,20 @@ def roll_back(archive: Path, m) -> str:
         backups_dir = tomllib.loads(current).get("backups", {}).get("dir") if current is not None else _UNKNOWN
     except tomllib.TOMLDecodeError:
         backups_dir = _UNKNOWN  # (can't tell: the backup's own setting stays)
-    result = backup.restore(archive, m.server_dir)
+    links = _links(root, m)
+    result = backup.restore(archive, m.server_dir, _own_files(m))
+    own, also = _own_names(result["own"]), []  # (``also``: each on a line of its own, as the page translates a message)
     forget = getattr(m, "forget_interrupted_update", lambda: None)  # (this backup was chosen: an interrupted
     if note is None:                                                 # update mustn't put another one back)
         forget()
-        return f"restored {archive.name} (an older backup: only the files; run an update check to re-sync the mods)"
+        if own:
+            also.append(_kept(own))
+        return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
+                          "re-sync the mods)", *also])
     for name, text in ((CONFIG_NAME, note.get("toml")), (lockmod.LOCK_NAME, note.get("lock"))):
         if text is not None:
+            if name == CONFIG_NAME:
+                text = _with_links(text, links)
             tmp = root / (name + ".rollback")
             configmod.write_text(tmp, text)
             os.replace(tmp, root / name)
@@ -296,12 +402,21 @@ def roll_back(archive: Path, m) -> str:
     left = _secrets(note.get("toml"), {})["toml"]  # (a note from before: they're in its text)
     for dotted, value in (theirs if theirs is not None else {**mine, **left}).items():
         table, key = dotted.split(".", 1)
+        if (table, key) == ("client", "token"):
+            continue  # (as it is now: _with_links)
         configmod.set_value(toml_path, table, key, json.dumps(value))
     m.lock = lockmod.load(root)
     forget()
+    try:
+        own = _own_files_as_then(m, note.get("client_mods"), result)
+    except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
+        log.warning("rolling back: couldn't put a mod file of your own back where it was: %s", e)
     m.reload_config()
     locked = set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None)
     # (the note about passwords a sentence of its own: the page translates a message sentence by sentence, #542)
-    return f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s)." + (
+    message = f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s)." + (
         " Its passwords, keys and IP bans were locked on another computer or account, so the server's own were kept."
         if locked else "")
+    if own:
+        also.append(_kept(own))
+    return "\n".join([message, *also])

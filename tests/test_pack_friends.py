@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import tomllib
 from types import SimpleNamespace
 
 import pytest
@@ -168,12 +169,59 @@ def test_a_roll_back_brings_back_what_friends_got(make_config, http, modrinth):
     from craft_conductor import backup
     good = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")
     m = server(http, make_config, [good, players_only(http, modrinth, "MINIMAPA", "MINIV001", "Mini Map"), elsewhere(http, HUB.format("1.0"))])
-    was = files(m), by_hand(m)
+    was, record = (files(m), by_hand(m)), packupdate.load_state(m.config.root)
     move_to(m, http, "PACKV002", [build(http, modrinth, "GOODMODA", "GOODV002", "Good Mod"),
                                   players_only(http, modrinth, "MINIMAPA", "MINIV002", "Mini Map"), elsewhere(http, HUB.format("1.1"))])
     assert "MiniMap-MINIV002.jar" in files(m)
+    assert set(packupdate.load_state(m.config.root)["players"]) == {"mods/hubmod-1.1.jar"}
     snapshots.roll_back(backup.list_backups(m.config.backups.dir)[-1], m)
     assert (files(m), by_hand(m)) == was
+    assert packupdate.load_state(m.config.root) == record  # (all of it, the players' part too)
+
+
+def test_a_failed_pack_update_puts_back_only_its_own_settings(make_config, http, modrinth, monkeypatch):
+    """It put the whole settings file back as it was: what was set while it ran was lost. Your invite links stay as
+    they are now."""
+    good = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")
+    m = server(http, make_config, [good])
+    configmod.set_value(m.config.path, "client", "token", '"' + "a" * 24 + '"')
+    configmod.set_value(m.config.path, "client", "enabled", "true")
+    m.reload_config()
+    before = configmod.read_text(m.config.path)
+    apply = m.apply
+
+    def meanwhile(*a, **k):
+        for table, key, value in (("client", "token", '"' + "b" * 24 + '"'), ("client", "expires", "2000000000"),
+                                  ("server", "memory", '"5G"'), ("backups", "keep", "7"), ("web", "tls_key", '"C:/\\U0001f600.pem"')):
+            configmod.set_value(m.config.path, table, key, value)
+        return apply(*a, **k)
+    monkeypatch.setattr(m, "apply", meanwhile)
+    crash = build(http, modrinth, "CRASHMOD", "CRASHV01", "crash")
+    with pytest.raises(modpack.ModpackError, match="rolled back"):
+        move_to(m, http, "PACKV002", [good, crash, players_only(http, modrinth, "MINIMAPA", "MINIV001", "Mini Map")])
+    cfg = m.config
+    assert (cfg.client.token, cfg.client.expires, cfg.client.enabled) == ("b" * 24, 2000000000, True)
+    now = tomllib.loads(configmod.read_text(cfg.path))
+    assert (now["server"]["memory"], now["backups"]["keep"], now["web"]["tls_key"]) == ("5G", 7, "C:/\U0001f600.pem")
+    # The pack's own changes are gone, all of them.
+    was = tomllib.loads(before)
+    assert now["modpack"] == was["modpack"] and now["mods"] == was["mods"] and now["pins"] == was["pins"]
+    assert now["server"] == {**was["server"], "memory": "5G"} and now["client"].get("mods", []) == was["client"].get("mods", [])
+
+    # A settings file that can't be read any more: as it was before the update.
+    before = configmod.read_text(cfg.path)
+    monkeypatch.setattr(m, "apply", lambda *a, **k: cfg.path.write_text("[server\n") and None)
+    with pytest.raises(AttributeError):
+        move_to(m, http, "PACKV004", [good, crash], "2026-02-15T00:00:00Z")
+    assert configmod.read_text(cfg.path) == before
+
+    # Stopped while it was still writing its own changes: those don't count as set by you.
+    def full(*a):
+        raise OSError("No space left on device")
+    monkeypatch.setattr(configmod, "toml_string", full)
+    with pytest.raises((modpack.ModpackError, OSError)):
+        move_to(m, http, "PACKV003", [good], "2026-03-01T00:00:00Z")
+    assert tomllib.loads(configmod.read_text(cfg.path)) == tomllib.loads(before)
 
 
 @pytest.mark.parametrize("when", ["before it was made", "since"])

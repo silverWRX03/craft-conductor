@@ -1,8 +1,12 @@
 """Snapshots: backups that say what changed, and roll the whole server back."""
 
+import json
+import shutil
 import tomllib
 
-from craft_conductor import backup, config as configmod, snapshots
+import pytest
+
+from craft_conductor import backup, clientpack, config as configmod, snapshots
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
 
@@ -103,6 +107,229 @@ def test_rolling_back_keeps_where_the_backups_are_kept(make_config, http, modrin
     assert "rolled back" in snapshots.roll_back(cfg.root / "backups" / newer.name, m)
     assert m.config.backups.dir == cfg.root / "backups"
     assert "dir" not in tomllib.loads(configmod.read_text(cfg.path)).get("backups", {})
+
+
+def links_now(m) -> tuple:
+    m.reload_config()
+    c = m.config.client
+    return c.enabled, c.token, c.expires
+
+
+@pytest.mark.parametrize("kind", ["with its secrets", "without them", "with them in its settings' text", "files only"])
+def test_rolling_back_leaves_the_invite_links_as_they_are(make_config, http, modrinth, kind):
+    cfg = make_config()
+    m = manager(cfg, http, ["1.21.1"])
+    assert update(m).ok
+
+    def set_enabled(on: bool) -> None:
+        configmod.set_value(cfg.path, "client", "enabled", "true" if on else "false")
+
+    def back_up(name: str):
+        m.reload_config()
+        assert "created" in Daemon(m, autostart=False).backup_now(name)
+        archive = backup.list_backups(cfg.backups.dir)[-1]
+        assert name in archive.name
+        path = snapshots.note_path(archive)
+        note = json.loads(path.read_text(encoding="utf-8"))
+        if kind != "with its secrets":
+            note.pop("secrets", None)
+        if kind == "with them in its settings' text":
+            note["toml"] = configmod.read_text(cfg.path)
+        path.write_text(json.dumps(note), encoding="utf-8") if kind != "files only" else path.unlink()
+        return archive
+
+    none = back_up("none-yet")
+    set_enabled(True)
+    clientpack.make_link(cfg.path)
+    first = back_up("first")
+    clientpack.make_link(cfg.path)
+    now = links_now(m)
+    for archive in (none, first):  # the newest stays the newest
+        snapshots.roll_back(archive, m)
+        assert links_now(m) == now
+    clientpack.stop_link(cfg.path)
+    now = links_now(m)
+    snapshots.roll_back(first, m)  # stopped stays stopped
+    assert links_now(m) == now and not m.config.client.link_works(now[2] + 1)
+    set_enabled(False)
+    now = links_now(m)
+    snapshots.roll_back(first, m)
+    assert links_now(m) == now and not now[0]
+
+
+@pytest.fixture
+def own_files(make_config, http, modrinth):
+    """A server, with ways to see and set which side a mod file of your own is on, and to back up and roll back."""
+    modrinth.project("AAA", "goodmod", "Good Mod")
+    modrinth.version("AAA", "1.0", ["1.21.1"])
+    cfg = make_config([ModSpec("modrinth", "goodmod")])
+    m = manager(cfg, http, ["1.21.1"])
+    assert update(m).ok
+    (cfg.root / "client-mods").mkdir()
+    sides = {"players": cfg.root / "client-mods", "server": cfg.server.dir / "mods"}
+
+    class Own:
+        root = cfg.root
+        manager = m
+        backups = cfg.backups.dir
+
+        @staticmethod
+        def files() -> dict:
+            return {side: {p.name: p.read_text() for p in folder.glob("*.jar*") if p.name != "AAA-1.0.jar"}
+                    for side, folder in sides.items()}
+
+        @staticmethod
+        def put(**files) -> None:
+            for side, folder in sides.items():
+                for name in Own.files()[side]:
+                    (folder / name).unlink()
+                for name, text in files.get(side, {}).items():
+                    (folder / name).write_text(text)
+
+        @staticmethod
+        def back_up(old: bool = False):
+            assert "created" in Daemon(m, autostart=False).backup_now("then")
+            archive = backup.list_backups(cfg.backups.dir)[-1]
+            if old:  # (made before the fix: it doesn't say what was with players' mods)
+                path = snapshots.note_path(archive)
+                note = json.loads(path.read_text(encoding="utf-8"))
+                del note["client_mods"]
+                path.write_text(json.dumps(note), encoding="utf-8")
+            return archive
+    return Own
+
+
+KEPT = "\nNot in this backup, so kept but switched off: "
+
+
+def test_rolling_back_puts_your_own_mod_file_on_the_side_it_was_on(own_files):
+    """Set from Players to Server after the backup, a mod file of your own was gone for good after a roll back; the
+    other way round it was on both sides (#595)."""
+    tweaks = {"My Tweaks-1.0.jar": "homemade"}
+    for then, now in (("players", "server"), ("server", "players"), ("players", "players"), ("server", "server")):
+        own_files.put(**{then: tweaks})
+        archive = own_files.back_up()
+        own_files.put(**{now: tweaks})
+        assert KEPT not in snapshots.roll_back(archive, own_files.manager), (then, now)
+        assert own_files.files() == {"players": {}, "server": {}, then: tweaks}, (then, now)
+    own_files.put(players=tweaks, server=tweaks)  # (on both sides then: on both again)
+    archive = own_files.back_up()
+    own_files.put(server=tweaks)
+    own_files.put(players=tweaks)
+    snapshots.roll_back(archive, own_files.manager)
+    assert own_files.files() == {"players": tweaks, "server": tweaks}
+    # On both sides now, on players' only then.
+    own_files.put(players=tweaks)
+    archive = own_files.back_up()
+    own_files.put(players=tweaks, server=tweaks)
+    assert KEPT not in snapshots.roll_back(archive, own_files.manager)
+    assert own_files.files() == {"players": tweaks, "server": {}}
+    # Players' mods that came after the backup stay, as ever: also when the server got the file too.
+    own_files.put()
+    archive = own_files.back_up()
+    own_files.put(players=tweaks, server=tweaks)
+    assert snapshots.roll_back(archive, own_files.manager).endswith(KEPT + "My Tweaks-1.0.jar")
+    assert own_files.files() == {"players": tweaks, "server": {"My Tweaks-1.0.jar.disabled": "homemade"}}
+    own_files.put()
+    snapshots.roll_back(archive, own_files.manager)
+    own_files.put(players={"New.jar": "new"})
+    snapshots.roll_back(archive, own_files.manager)
+    assert own_files.files()["players"] == {"New.jar": "new"}
+    # Nor does one go because Craft Conductor put a mod with that file name on the server.
+    folder = own_files.root / "client-mods"
+    shutil.copy2(own_files.manager.mods_dir / "AAA-1.0.jar", folder)
+    snapshots.roll_back(archive, own_files.manager)
+    assert (folder / "AAA-1.0.jar").is_file()
+
+
+def test_your_own_mod_file_the_backup_hasnt_got_is_kept_switched_off(own_files):
+    own_files.put(server={"Mine.jar": "one", "Off.jar.disabled": "off"})
+    archive = own_files.back_up()
+    # One that came after it, one with other content, one switched off since, one switched on since.
+    own_files.put(server={"Late.jar": "late", "Mine.jar": "two", "Off.jar": "off", "Later.jar.disabled": "later"})
+    message = snapshots.roll_back(archive, own_files.manager)
+    assert message.endswith(KEPT + "Late.jar, Later.jar, Mine (2).jar"), message
+    after = {"Mine.jar": "one", "Off.jar.disabled": "off", "Late.jar.disabled": "late", "Later.jar.disabled": "later",
+             "Mine (2).jar.disabled": "two"}
+    assert own_files.files() == {"players": {}, "server": after}
+    assert KEPT not in snapshots.roll_back(own_files.back_up(), own_files.manager)  # (nothing new to say, nothing doubled)
+    assert own_files.files()["server"] == after
+    # Another file of the same name with players' mods now: it doesn't replace the backup's either.
+    own_files.put(server={"Mine.jar": "one"})
+    archive = own_files.back_up()
+    own_files.put(players={"Mine.jar": "two"})
+    assert snapshots.roll_back(archive, own_files.manager).endswith(KEPT + "Mine (2).jar")
+    assert own_files.files() == {"players": {}, "server": {"Mine.jar": "one", "Mine (2).jar.disabled": "two"}}
+
+
+def test_an_older_backup_never_loses_your_own_mod_file(own_files):
+    """A backup from before the fix doesn't say which files were with players' mods."""
+    own_files.put(players={"Mine.jar": "one"})
+    archive = own_files.back_up(old=True)
+    own_files.put(server={"Mine.jar": "one"})
+    assert snapshots.roll_back(archive, own_files.manager).endswith(KEPT + "Mine.jar")
+    assert own_files.files() == {"players": {}, "server": {"Mine.jar.disabled": "one"}}
+    # One without a note at all (only the files).
+    own_files.put(server={"Mine.jar": "one"})
+    snapshots.note_path(archive).unlink()
+    message = snapshots.roll_back(archive, own_files.manager)
+    assert "only the files" in message and message.endswith(KEPT + "Mine.jar")
+
+
+def test_the_command_lines_restore_keeps_your_own_mod_files_too(own_files, monkeypatch, capsys):
+    from types import SimpleNamespace
+
+    from craft_conductor import cli
+    m = own_files.manager
+    monkeypatch.setattr(cli, "_manager", lambda args: m)
+    monkeypatch.setattr(cli, "running_pid", lambda m: None)
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)
+
+    def restore(archive) -> str:
+        assert cli.cmd_restore(SimpleNamespace(archive=archive.name, yes=True)) == 0
+        return capsys.readouterr().out
+    own_files.put(players={"Theirs.jar": "theirs"}, server={"Mine.jar": "one"})
+    archive = own_files.back_up()
+    settings = m.config.path.read_bytes()
+    own_files.put(players={"Mine.jar": "one"}, server={"Theirs.jar": "theirs", "Late.jar": "late"})
+    assert "Not in this backup, so kept but switched off: Late.jar\n" in restore(archive)
+    assert own_files.files() == {"players": {"Theirs.jar": "theirs"}, "server": {"Mine.jar": "one", "Late.jar.disabled": "late"}}
+    assert m.config.path.read_bytes() == settings  # (only the files, as before)
+    # A file with players' mods stays there when the server has a mod Craft Conductor put in with that name.
+    m.lock.mods[0].filename = "AAA-2.0.jar"  # (updated since that backup)
+    shutil.copy2(m.mods_dir / "AAA-1.0.jar", own_files.root / "client-mods")
+    assert "so kept but switched off: Late.jar\n" in restore(archive)
+    assert (own_files.root / "client-mods" / "AAA-1.0.jar").is_file()
+    # A backup without a note: only what would be gone.
+    own_files.put(server={"Mine.jar": "two"})
+    snapshots.note_path(archive).unlink()
+    assert "switched off: Mine (2).jar\n" in restore(archive)
+
+
+def test_what_a_roll_back_doesnt_keep(own_files):
+    """Only the owner's own files: not the modpack's (it has them), nor anything after a failed update's own
+    way back; and a backup without the mods leaves the ones there now as they are."""
+    from craft_conductor import packupdate
+    from craft_conductor.http import sha1_file
+    m = own_files.manager
+    own_files.put()
+    archive = own_files.back_up()
+    own_files.put(server={"Pack.jar": "the pack's", "Changed.jar": "changed by you"})
+    state = packupdate.state_path(own_files.root)
+    state.parent.mkdir(exist_ok=True)
+    state.write_text(json.dumps({"files": {"mods/Pack.jar": sha1_file(m.mods_dir / "Pack.jar"), "mods/Changed.jar": "0" * 40}}))
+    assert snapshots.roll_back(archive, m).endswith(KEPT + "Changed.jar")
+    assert own_files.files()["server"] == {"Changed.jar.disabled": "changed by you"}
+    own_files.put(server={"Late.jar": "late"})
+    backup.restore(archive, m.server_dir)  # (as after a failed update)
+    assert own_files.files()["server"] == {}
+    own_files.put(players={"Mine.jar": "one"})
+    configmod.set_value(m.config.path, "backups", "include", '["world"]')
+    m.reload_config()
+    archive = own_files.back_up()
+    own_files.put(server={"Mine.jar": "one"})
+    assert KEPT not in snapshots.roll_back(archive, m)
+    assert own_files.files() == {"players": {}, "server": {"Mine.jar": "one"}}
 
 
 def test_an_older_backup_restores_its_files(make_config, http, modrinth):

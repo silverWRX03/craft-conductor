@@ -23,6 +23,7 @@ from pathlib import Path
 from . import config as configmod, livefiles, perf
 from .properties import write_properties
 from .removal import rmtree
+from .snapshots import PACK_STATE
 
 log = logging.getLogger(__name__)
 
@@ -235,8 +236,10 @@ class Rehearsal:
         finally:
             if proc:
                 proc.resume_saving()
-        for name in (configmod.CONFIG_NAME, "craft-conductor.lock.json"):
+        # (what the modpack put where, too: without it its own mods are checked as if you had added them, #589)
+        for name in (configmod.CONFIG_NAME, "craft-conductor.lock.json", PACK_STATE):
             if (cfg.root / name).is_file():
+                (self.root / name).parent.mkdir(exist_ok=True)
                 shutil.copy2(cfg.root / name, self.root / name)
         path = self.root / configmod.CONFIG_NAME
         configmod.set_value(path, "server", "dir", '"server"')

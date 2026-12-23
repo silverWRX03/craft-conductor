@@ -923,6 +923,7 @@ def _panel_pid(m, pid: int) -> bool:
 
 
 def cmd_restore(args) -> int:
+    from . import snapshots
     m = _manager(args)
     pid = running_pid(m)
     if _server_port_open(m) or (pid and not _panel_pid(m, pid)):
@@ -944,7 +945,7 @@ def cmd_restore(args) -> int:
     if not args.yes and input(f"replace {m.server_dir} with {archive.name}? [y/N] ").strip().lower() != "y":
         return 1
     try:
-        result = backup.restore(archive, m.server_dir)
+        result, own = snapshots.restore_files(archive, m)
     except backup.RestoreError as e:
         print(e)
         return 1
@@ -953,6 +954,8 @@ def cmd_restore(args) -> int:
     if set(result["locked"]) - set(result["opened"]):
         print(f"its {' and '.join(sorted(set(result['locked']) - set(result['opened'])))} couldn't be opened "
               f"({result['why']}): the server's own were kept")
+    if own:
+        print(own)
     print("note: craft-conductor.lock.json was not changed; run `craft-conductor update` to re-sync mods with craft-conductor.toml")
     return 0
 

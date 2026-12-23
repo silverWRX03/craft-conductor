@@ -5,9 +5,9 @@ server folder (worlds, mods, configs, server.properties, ops and whitelist, the
 installed Minecraft and loader), your own mod files for players, plus backups if asked; the
 parts chosen when it's made (parts.py). Left out: logs, crash reports, craft-conductor's own
 ``.craft-conductor`` folder (the Java it downloaded suits only this computer; the new one downloads
-its own on first start), and the passwords, keys and IP bans (parts.SENSITIVE), except those
-chosen to go along: they're locked with a password made for the export (secretzip.py), which the
-import asks for.
+its own on first start) except its record of what a modpack put where (packupdate.py), and the
+passwords, keys and IP bans (parts.SENSITIVE), except those chosen to go along: they're locked with
+a password made for the export (secretzip.py), which the import asks for.
 """
 
 from __future__ import annotations
@@ -25,10 +25,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import __version__, clientpack, config as configmod, lock as lockmod, parts, private, safearchive, secretzip
+from . import (__version__, clientpack, config as configmod, lock as lockmod, modpack, packupdate, parts, private,
+               safearchive, secretzip)
 from .properties import SECRET_KEYS
 from .config import ConfigError
 from .livefiles import LiveFile
+from .mods.base import safe_file_name
 from .removal import rmtree
 
 log = logging.getLogger(__name__)
@@ -38,6 +40,8 @@ MANIFEST = "craft-conductor-export.json"
 SKIP_IN_SERVER = {"logs", "crash-reports", "debug", ".craft-conductor"}
 LOCKED_ZIP = "craft-conductor-locked.zip"  # the secrets chosen to go along, locked with a password (secretzip.py)
 CLIENT_MODS = "client-mods"                 # (clientpack.CLIENT_DIR: your own mod files for players)
+PACK_RECORD = packupdate.STATE              # what the modpack put where: without it, updating the pack can't tell (#589)
+MAX_PACK_RECORD = 50 << 20                  # (a big pack's is a few megabytes)
 SKIP_NAMES = {"session.lock"}  # the running world's lock; Minecraft makes a new one
 MAX_IMPORT = 1 << 40          # unpacked (worlds and backups included); the disk's free space decides first
 MAX_IMPORT_FILES = 500_000
@@ -174,6 +178,8 @@ def export(manager, dest: Path, include_backups: bool = False, say: Callable[[st
             z.writestr(configmod.CONFIG_NAME, settings)
             if (cfg.root / lockmod.LOCK_NAME).exists():
                 z.write(cfg.root / lockmod.LOCK_NAME, lockmod.LOCK_NAME)
+            if cfg.modpack is not None and (record := packupdate.state_path(cfg.root)).is_file():
+                z.write(record, PACK_RECORD)
             if locked:
                 z.writestr(LOCKED_ZIP, secretzip.encrypt(locked_files, password))
             last = time.monotonic()
@@ -272,6 +278,8 @@ def _member_parts(name: str) -> tuple[str, ...]:
     """Where a member of an export goes, relative to the new server's folder; raises
     safearchive.UnsafeName for anything outside the places an export holds."""
     found = safearchive.parts(name)
+    if name == PACK_RECORD:
+        return (configmod.STATE_DIR, PACK_RECORD)
     if found[0] not in ("server", "backups", CLIENT_MODS) and name not in (configmod.CONFIG_NAME, lockmod.LOCK_NAME):
         raise safearchive.UnsafeName("it isn't a place Craft Conductor writes to")
     return found
@@ -332,6 +340,7 @@ def import_into(archive: Path, root: Path, say: Callable[[str], None] = log.info
         _new_rcon_password(root / "server" / "server.properties")
         cfg = configmod.load(root)  # it must still make sense
         _fix_launch(root)
+        _check_pack_record(cfg)
         if manifest.get("friends_id"):  # (its id for friends' computers: hub.import_archive makes a new one for a copy)
             cfg.state_dir.mkdir(parents=True, exist_ok=True)
             (cfg.state_dir / clientpack.FRIENDS_ID).write_text(manifest["friends_id"] + "\n", encoding="ascii")
@@ -363,6 +372,40 @@ def _apply_locked(root: Path, files: dict[str, bytes]) -> None:
         private.write_bytes(props, parts.properties_with_secrets(text, secrets_found).encode("latin-1"))
     if "server/banned-ips.json" in files:
         private.write_bytes(root / "server" / "banned-ips.json", files["server/banned-ips.json"])
+
+
+def _check_pack_record(cfg) -> None:
+    """An export can come from anyone: its record of the modpack is kept only when it's what one looks like. A
+    damaged one read as an empty one would have the next pack update take the pack's mods for the owner's own."""
+    path = packupdate.state_path(cfg.root)
+    if path.exists() and not (cfg.modpack is not None and path.stat().st_size <= MAX_PACK_RECORD
+                              and _is_pack_record(path.read_bytes())):
+        log.warning("the export's record of its modpack can't be used: it was left out")
+        path.unlink()
+
+
+def _is_pack_record(raw: bytes) -> bool:
+    try:
+        data = json.loads(raw)
+        mods, friends, files, removed = (data[k] for k in ("mods", "friends", "files", "removed"))
+        players = data.get("players", {})  # (not in one from before 0.31.5)
+        for name in [*files, *players]:
+            safearchive.parts(name)
+        return (all(configmod.PIN_KEY.fullmatch(k) and isinstance(v, str) for k, v in [*mods.items(), *friends.items()])
+                and all(re.fullmatch(r"[0-9a-fA-F]{40}", v) for v in files.values())
+                and isinstance(removed, list) and all(configmod.PIN_KEY.fullmatch(k) for k in removed)
+                and all(_is_players_file(name, f) for name, f in players.items()))
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):  # (of another kind somewhere)
+        return False
+
+
+def _is_players_file(name: str, f: dict) -> bool:
+    """One of a pack's mods for players that aren't on its site (modpack.players_files), as friends are sent to it."""
+    folder, _, jar = name.rpartition("/")
+    hashes = {k: v for k, v in f.items() if k not in ("url", "server")}
+    return (folder == "mods" and safe_file_name(jar) and jar.endswith(".jar") and modpack.pack_download(f["url"])
+            and isinstance(f["server"], bool) and bool(hashes)
+            and all(re.fullmatch({"sha1": r"[0-9a-f]{40}", "sha512": r"[0-9a-f]{128}"}[k], v) for k, v in hashes.items()))
 
 
 def _new_rcon_password(props: Path) -> None:
