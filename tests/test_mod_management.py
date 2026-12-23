@@ -149,7 +149,7 @@ def test_mod_summary_and_management_drawer_in_a_real_browser(hub_env, modrinth):
 
     result = subprocess.run(
         [os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mod_management.cjs")), client.base],
-        capture_output=True, text=True, timeout=180,
+        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -172,5 +172,5 @@ def test_a_mod_you_picked_that_another_needs_is_listed_once_in_a_real_browser(hu
         assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": mod})[0] == 200
     assert update(hub.get("alpha").m).ok
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mods_picked_and_needed.cjs")), c.base],
-                            capture_output=True, text=True, timeout=180)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr

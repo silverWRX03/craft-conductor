@@ -30,7 +30,7 @@ def test_the_friend_names_a_second_server_of_the_same_name(tmp_path, http):
     url = ui.start()
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_join_name.cjs")), url],
-                                capture_output=True, text=True, timeout=300)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
         assert result.returncode == 0, result.stdout + result.stderr
         wait_for(lambda: installed)
     finally:

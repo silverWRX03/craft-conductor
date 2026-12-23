@@ -21,7 +21,7 @@ def test_the_icon_card_and_the_webhook_link(hub_env, tmp_path):
     picture = tmp_path / "wide.png"
     picture.write_bytes(png(100, 50))
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_server_icon.cjs")),
-                             client.base, str(picture)], capture_output=True, text=True, timeout=300)
+                             client.base, str(picture)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     saved = (hub.get("alpha").m.server_dir / "server-icon.png").read_bytes()
     assert saved.startswith(b"\x89PNG") and struct.unpack(">II", saved[16:24]) == (64, 64)

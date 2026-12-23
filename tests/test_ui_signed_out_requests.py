@@ -17,5 +17,5 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
 def test_the_sign_in_page_asks_craft_conductor_itself_after_signing_out_of_a_server(hub_env):
     hub, client = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_signed_out_requests.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

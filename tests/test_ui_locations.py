@@ -20,7 +20,7 @@ def test_choosing_where_files_are_kept(hub_env, tmp_path):
     elsewhere = tmp_path / "Elsewhere"
     elsewhere.mkdir()
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_locations.cjs")), client.base,
-                             str(hub.home), str(elsewhere)], capture_output=True, text=True, timeout=300)
+                             str(hub.home), str(elsewhere)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     places = hub.locations()
     assert places["chosen"] and places["exports"] == Path(os.path.realpath(elsewhere / "Exports here"))
@@ -36,7 +36,7 @@ def test_the_folder_browser_with_a_slow_answer(hub_env, tmp_path):
     elsewhere = tmp_path / "Elsewhere"
     elsewhere.mkdir()
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_folder_browser_slow.cjs")),
-                             client.base, str(elsewhere)], capture_output=True, text=True, timeout=300)
+                             client.base, str(elsewhere)], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert (elsewhere / "Made here").is_dir()
     assert not (hub.locations()["exports"] / "Made here").exists()
@@ -52,5 +52,5 @@ def test_a_move_put_back_at_the_start_is_said_once(hub_env, monkeypatch):
     hub.recover_move()
     assert hub.moving()["recovered"] and hub.moving()["ok"] is False
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_move_put_back.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

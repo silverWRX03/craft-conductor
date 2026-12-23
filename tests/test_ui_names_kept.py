@@ -20,7 +20,7 @@ def test_a_server_called_like_a_text_keeps_its_name(hub_env):
     hub, client = hub_env
     write_properties(hub.get("alpha").m.server_dir / "server.properties", {"motd": "A Minecraft server"})
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_names_kept.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "alpha" in hub.daemons  # (the window was only looked at)
 
@@ -46,7 +46,7 @@ def test_the_pages_say_it_in_the_language_and_keep_names(hub_env):
     d.job = {"name": "backup", "started": time.time()}
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_translated_pages.cjs")),
-                                 client.base], capture_output=True, text=True, timeout=300)
+                                 client.base], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     finally:
         d.job = None
         d.ops.release()

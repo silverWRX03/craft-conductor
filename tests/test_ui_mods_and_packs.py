@@ -16,5 +16,5 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
 def test_setup_steps_and_make_a_modpack(hub_env, http):
     hub, client = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mods_and_packs.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

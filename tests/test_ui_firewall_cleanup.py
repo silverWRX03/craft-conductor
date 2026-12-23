@@ -30,6 +30,6 @@ def test_old_rules_are_offered_above_the_panel(hub_env, monkeypatch):
     monkeypatch.setattr(firewall, "read", lambda timeout=30, fresh=False: state)
     monkeypatch.setattr(firewall, "remove", lambda names, timeout=300: removed.append(names))
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_firewall_cleanup.cjs")), client.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert removed == [["Craft Conductor: Old (TCP 25611)"]]

@@ -26,7 +26,7 @@ def test_on_a_phone_the_panel_leaves_the_computers_downloads_out(hub_env):
     d.waiting_for_manual = True
     try:
         result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_hand_downloads_phone.cjs")),
-                                 client.base], capture_output=True, text=True, timeout=300)
+                                 client.base], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     finally:
         d.job, d.waiting_for_manual = None, False
     assert result.returncode == 0, result.stdout + result.stderr

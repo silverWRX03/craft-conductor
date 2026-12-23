@@ -24,7 +24,7 @@ def test_removing_a_pack_mod_checks_the_pack_again(hub_env, source):
     packupdate.record(d.m.config.root, source, ids[0], ids[1], "Test Pack 1.0", {f"{source}:{ids[2]}": ids[3]}, [], {}, {})
     d.m.reload_config()
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_pack_recheck.cjs")), client.base, source],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout.strip().splitlines()[-1])["modpack_exclude"] == ["mods/cut-1.0.jar"]
 

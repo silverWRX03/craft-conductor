@@ -83,5 +83,5 @@ def test_the_guide_in_a_real_browser(hub_env):
         pytest.skip("optional browser verification")
     hub, c = hub_env
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_guide.cjs")), c.base],
-                            capture_output=True, text=True, timeout=300)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

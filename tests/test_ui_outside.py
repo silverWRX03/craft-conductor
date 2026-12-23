@@ -43,7 +43,7 @@ def test_the_chooser_a_safety_rule_and_the_reset_code(hub_env, monkeypatch):
     downloads = []
     monkeypatch.setattr(cloudflare, "download", lambda *a, **kw: downloads.append(1))
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_outside.cjs")), client.base,
-                             STRONG, CF_NAME, TS_NAME], capture_output=True, text=True, timeout=300)
+                             STRONG, CF_NAME, TS_NAME], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
     assert served == [(hub.ui.doors.saved_tailscale().get("port") or served[0][0], False)]
     assert downloads == []   # (cloudflared was there already: nothing downloaded)
