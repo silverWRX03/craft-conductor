@@ -434,6 +434,25 @@ def test_the_quick_tunnel_opens_for_hours_and_its_requests_are_from_elsewhere(cl
         urllib.request.urlopen(f"http://127.0.0.1:{port}/api/auth", timeout=3)
 
 
+def test_the_ways_in_left_open_are_told(cloudflare_door, monkeypatch):
+    """"Allow access from phones and other computers" switches off the home network only: Tailscale and the Cloudflare
+    link have switches of their own, so the page is told which of them still let devices in (#569)."""
+    hub, c = cloudflare_door
+    off = []
+    monkeypatch.setattr(tailscale, "unserve", lambda funnel=False: off.append(funnel) or True)
+    ways = lambda: c.get("/api/hub/remote")[1]["ways_in"]
+    assert ways() == []
+    hub.ui.doors.tailscale_on(TS_NAME, False, lambda port, funnel: {"ok": True})
+    assert c.post("/api/hub/cloudflare/start", {})[0] == 200
+    assert ways() == ["tailscale", "cloudflare"]
+    assert c.post("/api/hub/network", {"enabled": False})[0] == 200
+    assert ways() == ["tailscale", "cloudflare"] and c.get("/api/hub/remote")[1]["configured"] is False
+    assert c.post("/api/hub/phone/tailscale", {"on": False})[0] == 200
+    assert off == [False] and ways() == ["cloudflare"]
+    assert c.post("/api/hub/cloudflare/stop", {})[0] == 200
+    wait_for(lambda: ways() == [])
+
+
 def test_the_quick_tunnel_closes_by_itself_after_its_hours(cloudflare_door, tmp_path):
     hub, c = cloudflare_door
     ended = []

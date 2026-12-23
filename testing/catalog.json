@@ -10562,9 +10562,33 @@
     "source": "added-in-git"
   },
   {
+    "id": 1217,
+    "section": "0.31.5 candidate fixes",
+    "step": "With remote access and the secure Tailscale address both on: Craft Conductor settings → Remote access & phones, untick Allow access from phones and other computers. A notice under it says that phones and other computers can still get in through Tailscale, with the button Stop using Tailscale for this. Press it: the notice goes, and a phone on Tailscale can't open the control panel any more. Tick the box and set up the Tailscale address again: no notice, and the phone gets in after signing in. (#569)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1218,
+    "section": "0.31.5 candidate fixes",
+    "step": "Update a Craft Conductor whose first-run notice was accepted before 0.31.5. It asks once to accept the notice again; the line on worlds, settings and backups names copies of backups in a cloud you connect, next to Discord. In Español the line is in Spanish. After accepting, it doesn't come back at the next start. (#570)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1220,
     "section": "0.31.5 candidate fixes",
     "step": "With a server running, freeze its Java (Resource Monitor → CPU → right-click its java.exe → Suspend Process). On its Console page, send a long command (a few thousand letters) again and again until the page says the server isn't reading its console and may be frozen. Press Stop: after about two minutes (stop_timeout in craft-conductor.toml) the server has stopped, and it can be started again. (#574)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1222,
+    "section": "0.31.5 candidate fixes",
+    "step": "Craft Conductor settings, Connections, Remote access & phones, with Tailscale running and not used yet: press Use Tailscale and, as soon as its message shows, pick Cloudflare quick tunnel. Cloudflare stays picked with its downsides under it, and doesn't jump back to Tailscale. Pick Tailscale again: it says Ready, with the address. (#579)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
