@@ -3650,5 +3650,14 @@
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "你的世界、设置和备份都留在这台电脑上。不会上传任何东西，除非是你自己开启的：复制到你所连接云端的备份，以及设置 webhook 后发送到 Discord 的消息。如果你开启好友下载，任何拿到链接的人都能看到服务器的名称、地址、Minecraft 版本和模组列表。",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "手机和其他电脑仍可通过 Tailscale 进入：它有自己的开关。",
   "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "手机和其他电脑仍可通过 Cloudflare 链接进入：它有自己的开关。",
-  "left out (couldn't be read): {files}": "未包含（无法读取）：{files}"
+  "left out (couldn't be read): {files}": "未包含（无法读取）：{files}",
+  "A mod needs {mod}, which isn't installed": "有模组需要 {mod}，但它尚未安装",
+  "Add {mod} (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.": "添加 {mod}（Craft Conductor 会在 Modrinth 上查找），或移除需要它的模组。",
+  "Needed mods aren't installed: {mods}": "缺少所需的模组：{mods}",
+  "Add them (Craft Conductor looks for each one on Modrinth), or remove the mods that need them.": "添加它们（Craft Conductor 会在 Modrinth 上逐个查找），或移除需要它们的模组。",
+  "Add all {n} mods": "添加全部 {n} 个模组",
+  "Added {mods}: they're installed with the next update check or start": "已添加 {mods}：它们会在下次检查更新或启动时安装",
+  "Put back with the next start: {mods}": "下次启动时放回：{mods}",
+  "Nothing was installed or updated before this start:": "这次启动前没有安装或更新任何内容：",
+  "Craft Conductor doesn't know where {mod} came from: add its file again on the Mods page": "Craft Conductor 不知道 {mod} 的来源：请在“模组”页面重新添加它的文件"
 }

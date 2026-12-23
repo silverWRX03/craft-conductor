@@ -40,6 +40,7 @@ MISSING = [
     re.compile(r"requires [^\n]*?\bof ([\w.-]+), which is missing", re.I),
     re.compile(r"Mod ID: '([\w.-]+)', Requested by: '[\w.-]+', Expected range: '[^']*', Actual version: '\[MISSING\]'"),
 ]
+MISSING_LINES = 12  # (of what Minecraft said, shown with them)
 SKIP = {"minecraft", "java", "fabricloader", "fabric", "forge", "neoforge", "quilt_loader"}
 # A mod that only runs on players' computers, on a server: it reached for the parts of Minecraft only
 # players' computers have (its menus, its graphics), or said it's for players only.
@@ -55,6 +56,36 @@ def _line(text: str, pos: int) -> str:
     return text[start:end if end != -1 else len(text)].strip()[:300]
 
 
+def missing_mods(text: str) -> list[dict]:
+    """The mods the loader says other mods need and aren't there: each once, in its order ({"id", "name", "line"})."""
+    found = sorted(((m.start(), i, m) for i, p in enumerate(MISSING) for m in p.finditer(text)), key=lambda x: x[:2])
+    out: dict[str, dict] = {}
+    for start, _, m in found:
+        name, mod_id = (m.group(1), m.group(2)) if m.re.groups == 2 else (m.group(1), m.group(1))
+        if mod_id.lower() not in SKIP:
+            out.setdefault(mod_id.lower(), {"id": mod_id, "name": name, "line": _line(text, start)})
+    return list(out.values())
+
+
+def missing_problem(mods: list[dict]) -> dict:
+    """What the Dashboard says when ``mods`` (missing_mods) are missing, with one button that adds them all: the
+    loader names every one, and with only the first added the server still didn't start (#582)."""
+    lines = list(dict.fromkeys(m["line"] for m in mods))
+    evidence = "\n".join(lines[:MISSING_LINES])
+    if len(mods) == 1:
+        name = mods[0]["name"]
+        return {"cause": "missing", "title": f"A mod needs {name}, which isn't installed",
+                "words": f"Add {name} (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.",
+                "evidence": evidence,
+                "actions": [{"kind": "add-mod", "id": mods[0]["id"], "name": name, "label": f"Add {name}"}]}
+    names, n = ", ".join(m["name"] for m in mods), len(mods)
+    return {"cause": "missing", "title": f"Needed mods aren't installed: {names}",
+            "words": "Add them (Craft Conductor looks for each one on Modrinth), or remove the mods that need them.",
+            "evidence": evidence,
+            "actions": [{"kind": "add-mod", "mods": mods, "name": names,
+                         "label": f"Add {names}" if n <= 3 else f"Add all {n} mods"}]}
+
+
 def explain(lines: list[str], server_dir=None, mods=(), since: float | None = None, kind: str = "crash") -> dict | None:
     """What went wrong, with buttons; None when nothing is recognised."""
     text = "\n".join(lines)
@@ -64,15 +95,9 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
         m = pattern.search(text)
         if m:
             return {**base, "cause": cause, "title": title, "words": words, "evidence": _line(text, m.start()), "actions": [action]}
-    for pattern in MISSING:
-        for m in pattern.finditer(text):
-            name, mod_id = (m.group(1), m.group(2)) if pattern.groups == 2 else (m.group(1), m.group(1))
-            if mod_id.lower() in SKIP:
-                continue
-            return {**base, "cause": "missing", "title": f"A mod needs {name}, which isn't installed",
-                    "words": f"Add {name} (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.",
-                    "evidence": _line(text, m.start()),
-                    "actions": [{"kind": "add-mod", "id": mod_id, "name": name, "label": f"Add {name}"}]}
+    missing = missing_mods(text)
+    if missing:
+        return {**base, **missing_problem(missing)}
     d = diagnose(lines, server_dir, mods, since=since)
     if d.suspects:
         by_file = {m.filename: m for m in mods}

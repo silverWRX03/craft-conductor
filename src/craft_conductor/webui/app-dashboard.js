@@ -71,8 +71,9 @@ views.dashboard = () => {
       h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
         h("span", { class: "muted small" }, ago(p.time))),
       h("p", { class: "small" }, p.words),
+      p.update ? h("p", { class: "small" }, "Nothing was installed or updated before this start: ", p.update) : null,
       p.evidence ? h("details", { class: "small" }, h("summary", {}, "What Minecraft said"), h("pre", { class: "log" }, p.evidence)) : null,
-      p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text" }, `✓ ${p.fixed}`),
+      p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, `✓ ${p.fixed}`),
         h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
         : h("div", { class: "row mt-s" }, (p.actions || []).map((a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label)),
           h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));

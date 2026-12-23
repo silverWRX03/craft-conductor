@@ -343,6 +343,36 @@ class Manager:
             return level_dir(self.server_dir) / "datapacks" / mod.filename  # (never outside the server)
         return self.mods_dir / mod.filename
 
+    def gone_mods(self) -> list[ModFile]:
+        """The installed mods (in the lock file) whose file isn't there any more: deleted or moved by hand. An update
+        check doesn't see it (it compares versions), and putting it back unasked would undo what someone did."""
+        return [m for m in self.lock.mods if not self.mod_path(m).is_file()]
+
+    def put_back(self, keys) -> list[str]:
+        """Put the files of these installed mods back (the same builds), with the mods they need whose file is gone
+        too; returns their names. Only what's gone is written."""
+        gone = {m.key: m for m in self.gone_mods()}
+        todo, wanted = [k for k in keys if k in gone], []
+        while todo:
+            mod = gone.pop(todo.pop(0), None)
+            if mod is not None:
+                wanted.append(mod)
+                todo += [f"{mod.source}:{d}" for d in mod.dependencies]
+        for mod in wanted:
+            dest = self.mod_path(mod)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            local = self._local_copy(mod)  # (one downloaded by hand: still in its folder)
+            if local is not None:
+                shutil.copy2(local, dest)
+            elif mod.manual:
+                raise ManualDownloadRequired([mod], self.config.manual_dir)
+            elif self.mod_files is None or not self.mod_files.copy_to(mod.sha1, dest):
+                if not mod.url:  # (a mod found in the folder, not downloaded by Craft Conductor)
+                    raise UpgradeError(f"Craft Conductor doesn't know where {mod.name} came from: add its file again on the Mods page")
+                self.http.download(mod.url, dest, sha1=mod.sha1, sha512=mod.sha512, sha256=mod.sha256)
+            log.info("put back %s %s: its file was gone from the mods folder", mod.name, mod.version_number)
+        return [m.name for m in wanted]
+
     def unmanaged_jars(self) -> list[str]:
         mods_dir = self.mods_dir
         if not mods_dir.is_dir():

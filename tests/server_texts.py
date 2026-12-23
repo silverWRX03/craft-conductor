@@ -34,6 +34,8 @@ VALUES = {
 # was turned on, "...reached from the internet ({reason})": (file, function whose out.append(...) texts, or None for
 # the texts given to the function named).
 FILLS = (("reach.py", "why_reachable"), (None, "whitelist_when_reachable"))
+# What the Dashboard's box says, by the function that writes it: (file, function), its dict's title, words and label.
+BOXES = (("explain.py", "missing_problem"),)  # (the other causes in explain.py have no entries yet)
 RECORDED = ("daemon.py", "outcome.get('message') or 'Craft Conductor was updated.'")  # (an update's result: rollback.record_result's)
 
 
@@ -132,6 +134,11 @@ def server_texts() -> Texts:
                         and isinstance(node.value, ast.Subscript) and isinstance(node.value.value, ast.Dict)):
                     for v in node.value.value.values:
                         keep(out.replies, file, code.enclosing(node), v, f"{file}:{node.lineno}")
+    for file, fn in BOXES:
+        for node in ast.walk(code.methods[(file, fn)]):
+            for k, v in zip(node.keys, node.values) if isinstance(node, ast.Dict) else ():
+                if isinstance(k, ast.Constant) and k.value in ("title", "words", "label"):
+                    keep(out.replies, file, code.enclosing(node), v, f"{file}:{node.lineno}")
     for file, fn in FILLS:
         for f, tree in code.trees.items():
             for node in ast.walk(tree):

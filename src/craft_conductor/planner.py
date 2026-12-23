@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from .config import Config, ModSpec
 from .loaders import Loader
@@ -142,6 +142,12 @@ class Plan:
         parts = [self.minecraft, self.loader, self.loader_version or ""]
         parts += sorted(f"{m.key}@{m.version_id}" for m in self.mods)
         return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:16]
+
+    def only_new(self, lock: Lock) -> Plan:
+        """This plan with everything installed kept as it is: only the mods that aren't there yet go in."""
+        have = {m.key for m in lock.mods}
+        return replace(self, minecraft=lock.minecraft, loader=lock.loader, loader_version=lock.loader_version,
+                       mods=[*lock.mods, *(m for m in self.mods if m.key not in have)])
 
     def changes(self, lock: Lock) -> Changes:
         c = Changes()

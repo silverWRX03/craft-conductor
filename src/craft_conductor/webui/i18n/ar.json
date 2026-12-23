@@ -3650,5 +3650,14 @@
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "تبقى عوالمك وإعداداتك ونسخك الاحتياطية على هذا الكمبيوتر. لا يُرفع شيء، باستثناء ما تشغّله بنفسك: نسخ من النسخ الاحتياطية في سحابة تربطها، ورسائل إلى Discord إن ضبطت webhook. إن شغّلت تنزيلًا للأصدقاء، يمكن لأي شخص لديه رابطه رؤية اسم الخادم وعنوانه وإصدار Minecraft وقائمة المودات.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "لا يزال بإمكان الهواتف والحواسيب الأخرى الدخول عبر Tailscale: فله مفتاح تشغيل خاص به.",
   "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "لا يزال بإمكان الهواتف والحواسيب الأخرى الدخول عبر رابط Cloudflare: فله مفتاح تشغيل خاص به.",
-  "left out (couldn't be read): {files}": "مستبعد (تعذّرت قراءته): {files}"
+  "left out (couldn't be read): {files}": "مستبعد (تعذّرت قراءته): {files}",
+  "A mod needs {mod}, which isn't installed": "تحتاج إحدى الإضافات إلى {mod}، وهي غير مثبَّتة",
+  "Add {mod} (Craft Conductor looks for it on Modrinth), or remove the mod that needs it.": "أضف {mod} (يبحث عنها Craft Conductor في Modrinth)، أو أزل الإضافة التي تحتاج إليها.",
+  "Needed mods aren't installed: {mods}": "إضافات مطلوبة غير مثبَّتة: {mods}",
+  "Add them (Craft Conductor looks for each one on Modrinth), or remove the mods that need them.": "أضفها (يبحث Craft Conductor عن كل منها في Modrinth)، أو أزل الإضافات التي تحتاج إليها.",
+  "Add all {n} mods": "إضافة كل الإضافات ({n})",
+  "Added {mods}: they're installed with the next update check or start": "تمت إضافة {mods}: تُثبَّت عند البحث عن التحديثات أو التشغيل القادم",
+  "Put back with the next start: {mods}": "تعود إلى مكانها عند التشغيل القادم: {mods}",
+  "Nothing was installed or updated before this start:": "لم يُثبَّت أو يُحدَّث شيء قبل هذا التشغيل:",
+  "Craft Conductor doesn't know where {mod} came from: add its file again on the Mods page": "لا يعرف Craft Conductor من أين جاءت {mod}: أضف ملفها مرة أخرى في صفحة الإضافات"
 }

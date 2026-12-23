@@ -10608,5 +10608,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1223,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a stopped Fabric server (Minecraft 26.3) without Balm and Shogi, put Waystones' jar in its mods folder by hand and press Start. The Dashboard names both balm and shogi; press the Add button, then Start: both are in the mods folder and the server runs. Stop it, delete Balm's jar from the mods folder, Start, press Add balm, Start: the jar is back and the server runs. Turn Auto-update off (Settings), take Shogi off on the Mods page and update, then Start, Add shogi, Start: it runs. (#582)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
