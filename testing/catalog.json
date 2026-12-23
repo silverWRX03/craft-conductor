@@ -10560,5 +10560,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1220,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a server running, freeze its Java (Resource Monitor → CPU → right-click its java.exe → Suspend Process). On its Console page, send a long command (a few thousand letters) again and again until the page says the server isn't reading its console and may be frozen. Press Stop: after about two minutes (stop_timeout in craft-conductor.toml) the server has stopped, and it can be started again. (#574)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

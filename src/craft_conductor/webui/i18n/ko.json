@@ -3646,5 +3646,6 @@
   "Menu": "메뉴",
   "Waiting for sign-in… (up to {minutes} minutes)": "로그인 기다리는 중… (최대 {minutes}분)",
   "The sign-in took longer than {minutes} minutes: start it again.": "로그인이 {minutes}분을 넘었습니다. 다시 시작하세요.",
-  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google에 \"rate_limit_exceeded\"가 표시되었나요? 그렇다면 나중에 다시 시도하거나, 내 Google 클라이언트 ID를 사용하세요(고급)."
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google에 \"rate_limit_exceeded\"가 표시되었나요? 그렇다면 나중에 다시 시도하거나, 내 Google 클라이언트 ID를 사용하세요(고급).",
+  "the server isn't reading its console: it may be frozen": "서버가 콘솔을 읽지 않습니다. 멈춘 것일 수 있습니다"
 }

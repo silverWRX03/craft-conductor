@@ -45,7 +45,7 @@ from . import peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, set_current_server
-from .process import check_command
+from .process import ConsoleStuck, check_command
 from .hub import Hub
 from .minecraft import Mojang
 from .http import HttpError, sha1_file
@@ -4590,6 +4590,8 @@ class Api:
             raise ApiError(409, "the server isn't running, so nobody can hear it")
         try:
             self.d.send_command(f"say {text}")
+        except ConsoleStuck as e:
+            raise ApiError(409, str(e)) from None
         except RuntimeError:  # (stopped just now)
             raise ApiError(409, "the server isn't running, so nobody can hear it") from None
         log.info("broadcast to everyone online (%d characters)", len(text))
@@ -6052,8 +6054,10 @@ class Api:
         return {"ok": True, "count": sum(1 for f in found if f.info)}
 
     def java_install(self, q, b) -> dict:
-        major = int(b.get("major", 0))
-        if not 8 <= major <= 99:
+        major = b.get("major")
+        if isinstance(major, str) and re.fullmatch(r"[0-9]{1,2}", major):
+            major = int(major)
+        if type(major) is not int or not 8 <= major <= 99:
             raise ApiError(400, "invalid Java version")
         return self._job(f"install Java {major}", lambda: f"installed {self.m.java.install(major).release}")
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import re
 import subprocess
 import threading
@@ -26,6 +27,7 @@ _PLAYER = r"((?:[^\sA-Za-z0-9_\[\]<>]{1,3})?[A-Za-z0-9_]{1,16})"
 JOINED = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" joined the game$")
 LEFT = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" left the game$")
 MAX_COMMAND = 32767  # Minecraft's own limit for a command's text
+SEND_WAIT = 5  # seconds the server has to take a command from its console (it does at once, unless it hangs)
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")  # (tabs are fine; line breaks are refused first)
 # Terminal colour codes (ESC [ ... m, 38;2;r;g;b too) that Paper's plugins write even to a program (#132).
 _ESCAPES = re.compile(r"\x1b\[[0-9;:?]*[ -/]*[@-~]")
@@ -60,6 +62,63 @@ def exit_words(code: int | None) -> str:
     return f"exit code {code}"
 
 
+class ConsoleStuck(RuntimeError):
+    """The server doesn't read its console any more (it hangs), so a command couldn't be given to it."""
+
+    def __init__(self):
+        super().__init__("the server isn't reading its console: it may be frozen")
+
+
+class _Console:
+    """Writes commands to the server's console, one at a time, on a thread of its own. A server that hangs stops
+    reading them; once what's waiting fills the pipe, a write waits forever, and Stop waited with it (#574)."""
+
+    def __init__(self, stdin):
+        self._stdin = stdin
+        self._waiting: queue.SimpleQueue = queue.SimpleQueue()
+        self._since: float | None = None  # (when the write going on now began)
+        self._closed = False
+        threading.Thread(target=self._run, daemon=True, name="server-console").start()
+
+    def write(self, command: str, keep: bool = False) -> None:
+        """Returns once the server's pipe has it. ConsoleStuck after SEND_WAIT seconds: the command is dropped
+        then, or, with ``keep``, still written if the server reads on."""
+        since = self._since
+        stuck = since is not None and time.monotonic() - since > SEND_WAIT
+        if self._closed:
+            raise BrokenPipeError("the server's console is closed")
+        if stuck and not keep:
+            raise ConsoleStuck()
+        item = {"text": command + "\n", "done": threading.Event(), "error": None, "dropped": False}
+        self._waiting.put(item)
+        if not item["done"].wait(timeout=0 if stuck else SEND_WAIT):
+            item["dropped"] = not keep
+            raise ConsoleStuck()
+        if item["error"] is not None:
+            raise item["error"]
+
+    def close(self) -> None:
+        self._waiting.put(None)
+
+    def _run(self) -> None:
+        while (item := self._waiting.get()) is not None:
+            if item["dropped"]:
+                continue
+            self._since = time.monotonic()
+            try:
+                self._stdin.write(item["text"])
+                self._stdin.flush()
+            except Exception as e:  # (it exited: whoever sent it is told)
+                item["error"] = e
+            self._since = None
+            item["done"].set()
+        self._closed = True
+        while not self._waiting.empty():
+            if (item := self._waiting.get()) is not None:
+                item["error"] = BrokenPipeError("the server's console is closed")
+                item["done"].set()
+
+
 class ServerProcess:
     def __init__(self, argv: list[str], cwd: Path, echo: bool = True,
                  on_line: Callable[[str], None] | None = None, cpu_cores: int = 0, priority: str = "normal"):
@@ -73,7 +132,9 @@ class ServerProcess:
         self.line_count = 0
         self.ready = threading.Event()
         self._line_cond = threading.Condition()
-        self._stdin_lock = threading.Lock()  # (one command at a time into the console)
+        self._console: _Console | None = None  # (made with the first command)
+        self._console_lock = threading.Lock()
+        self._console_over = False
         self._reader: threading.Thread | None = None
         self.stopping = False
 
@@ -102,6 +163,8 @@ class ServerProcess:
             self.argv, cwd=self.cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, bufsize=1, encoding="utf-8", errors="replace", env=child_env(),
             **options)
+        with self._console_lock:
+            self._console, self._console_over = None, False
         if self.cpu_cores or self.priority != "normal":
             limits.after_start(self.proc.pid, self.cpu_cores)
             log.info("limits: %s, %s priority", f"{self.cpu_cores} CPU core(s)" if self.cpu_cores else "all CPU cores", self.priority)
@@ -109,8 +172,9 @@ class ServerProcess:
         self._reader.start()
 
     def _read(self) -> None:
-        assert self.proc and self.proc.stdout
-        for raw in self.proc.stdout:
+        proc = self.proc
+        assert proc and proc.stdout
+        for raw in proc.stdout:
             line = raw.rstrip("\r\n")
             if self.echo:
                 print(line, flush=True)  # (a terminal shows the colours)
@@ -127,6 +191,11 @@ class ServerProcess:
                     self.on_line(line)
                 except Exception:  # never let a callback kill the reader
                     log.exception("output callback failed")
+        with self._console_lock:
+            if self.proc is proc:  # (not the console of one started since)
+                self._console_over = True
+                if self._console:
+                    self._console.close()
         with self._line_cond:
             self._line_cond.notify_all()
 
@@ -140,19 +209,27 @@ class ServerProcess:
                 return False
         return False
 
-    def send(self, command: str) -> None:
+    def send(self, command: str, keep: bool = False) -> None:
+        """Type a command into the server's console. ConsoleStuck when the server doesn't take it (see _Console)."""
         if not self.running or not self.proc or not self.proc.stdin:
             raise RuntimeError("server is not running")
         check_command(command)
-        with self._stdin_lock:  # (the console, a scheduled message and a backup can send at once: lines would mix)
-            self.proc.stdin.write(command + "\n")
-            self.proc.stdin.flush()
+        with self._console_lock:
+            if self._console_over:
+                raise RuntimeError("server is not running")
+            if self._console is None:
+                self._console = _Console(self.proc.stdin)
+            console = self._console
+        console.write(command, keep)
 
     def say(self, message: str) -> None:
         """Tell everyone on the server. Messages are often built from names Craft Conductor didn't
         choose (mods, versions, reasons): line breaks and control characters become spaces."""
         if self.running:
-            self.send("say " + " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", message).split())[:1000])
+            try:
+                self.send("say " + " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", message).split())[:1000])
+            except ConsoleStuck as e:  # (a warning before a stop mustn't keep a frozen server from being stopped)
+                log.warning("couldn't tell the players: %s", e)
 
     def players_online(self, timeout: float = 5) -> int | None:
         """Ask the server how many players are online (None if it doesn't answer)."""
@@ -204,8 +281,11 @@ class ServerProcess:
         on): saving off, so nothing changes them meanwhile, and the whole world written out first,
         waiting for the server to say it's done (a fixed pause could be too short for a big world on
         a slow disk). If it doesn't say so in time the copy still goes ahead, with a warning."""
-        self.send("save-off")
-        saved = self.save_all()
+        try:
+            self.send("save-off")
+            saved = self.save_all()
+        except ConsoleStuck:  # (its files can still be copied)
+            saved = False
         if not saved:
             log.warning("the server didn't say it had saved the world within %d seconds; copying its files anyway",
                         SAVE_TIMEOUT)
@@ -214,7 +294,10 @@ class ServerProcess:
     def resume_saving(self) -> None:
         """Saving on again, after pause_saving (if the server is still running)."""
         if self.running:
-            self.send("save-on")
+            try:
+                self.send("save-on", keep=True)
+            except ConsoleStuck as e:
+                log.warning("saving isn't back on yet: %s", e)
 
     def stop(self, timeout: float = 120) -> int | None:
         """Stop gracefully with ``stop``; terminate, then kill, if it hangs."""
@@ -224,7 +307,7 @@ class ServerProcess:
         if self.running:
             starting = not self.ready.is_set()
             try:
-                self.send("stop")
+                self.send("stop", keep=True)
             except (RuntimeError, BrokenPipeError, OSError):
                 pass
             deadline = time.monotonic() + timeout
@@ -237,7 +320,7 @@ class ServerProcess:
                         if self.running:
                             log.info("the server is up now: stopping it")
                             try:
-                                self.send("stop")
+                                self.send("stop", keep=True)
                             except (RuntimeError, BrokenPipeError, OSError):
                                 pass
                         deadline = time.monotonic() + timeout  # (as long to stop as one that was up)

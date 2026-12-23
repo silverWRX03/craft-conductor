@@ -4,6 +4,13 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
+## 0.31.5 (not released yet)
+
+**Fixed**
+- **Stop** could wait forever when a server had frozen so badly that it no longer read its console: Craft Conductor waited to type "stop" and never got to ending it by force. It now does, after the server's stop time-out. Typing a command to such a server says that it may be frozen (#574).
+- A friend who asked to join again while their first request was still waiting sent you another message each time. You get one per request now (#575).
+- Asking the control panel's API to install Java without saying which version answered "internal error" (#576).
+
 ## 0.31.4 (2026-12-19)
 
 **Fixed**
