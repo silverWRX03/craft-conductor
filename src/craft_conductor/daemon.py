@@ -462,7 +462,8 @@ class Daemon:
         try:
             if proc:
                 proc.pause_saving()
-            path = backup.create(self.m.server_dir, cfg.backups.dir, label, cfg.backups.exclude, cfg.backups.include)
+            left_out: list[str] = []
+            path = backup.create(self.m.server_dir, cfg.backups.dir, label, cfg.backups.exclude, cfg.backups.include, left_out)
             from . import snapshots
             snapshots.record(path, self.m, cfg.backups.include)
         finally:
@@ -480,7 +481,8 @@ class Daemon:
             self.m.notifier.send(f"The backup {path.name} doesn't look right: {checked['detail']}")
         copied = backup.send_copies(path, cfg.backups, cfg.root)
         return f"created {path.name}" + (" (checked)" if checked["ok"] else " (but it doesn't look right: " + checked["detail"] + ")") + \
-            (f" (copied to {copied.parent})" if copied else "")
+            (f" (copied to {copied.parent})" if copied else "") + \
+            (f"\nleft out (couldn't be read): {', '.join(left_out)}" if left_out else "")
 
     # --------------------------------------------------- playit.gg tunnel
     TUNNEL_FRESH = 60  # seconds a check is reused for (however many pages ask)

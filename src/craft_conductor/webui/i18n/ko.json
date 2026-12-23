@@ -3649,5 +3649,6 @@
   "the server isn't reading its console: it may be frozen": "서버가 콘솔을 읽지 않습니다. 멈춘 것일 수 있습니다",
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "월드, 설정, 백업은 이 컴퓨터에 남습니다. 직접 켠 것 말고는 아무것도 업로드하지 않습니다. 연결한 클라우드로 복사하는 백업과, 웹훅을 설정했을 때 Discord로 보내는 메시지입니다. 친구 다운로드를 켜면 링크가 있는 누구나 서버 이름, 주소, Minecraft 버전, 모드 목록을 볼 수 있습니다.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "휴대폰과 다른 컴퓨터가 아직 Tailscale로 들어올 수 있습니다. Tailscale에는 별도의 스위치가 있습니다.",
-  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "휴대폰과 다른 컴퓨터가 아직 Cloudflare 링크로 들어올 수 있습니다. 이 링크에는 별도의 스위치가 있습니다."
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "휴대폰과 다른 컴퓨터가 아직 Cloudflare 링크로 들어올 수 있습니다. 이 링크에는 별도의 스위치가 있습니다.",
+  "left out (couldn't be read): {files}": "제외함(읽을 수 없음): {files}"
 }

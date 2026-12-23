@@ -10578,6 +10578,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1219,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows: add LuckPerms to a Fabric server and start it. While it runs, press Back up now: the backup is made, and its file holds mods/luckperms/luckperms-h2-v2.mv.db. Export the server while it runs: that works, too. Try an update on a copy first (Updates page): the copy is made and starts. Stop the server, restore the backup and start it: LuckPerms loads with its groups. (#572)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1220,
     "section": "0.31.5 candidate fixes",
     "step": "With a server running, freeze its Java (Resource Monitor → CPU → right-click its java.exe → Suspend Process). On its Console page, send a long command (a few thousand letters) again and again until the page says the server isn't reading its console and may be frozen. Press Stop: after about two minutes (stop_timeout in craft-conductor.toml) the server has stopped, and it can be started again. (#574)",

@@ -3649,5 +3649,6 @@
   "the server isn't reading its console: it may be frozen": "الخادم لا يقرأ وحدة التحكم الخاصة به: ربما تجمّد",
   "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "تبقى عوالمك وإعداداتك ونسخك الاحتياطية على هذا الكمبيوتر. لا يُرفع شيء، باستثناء ما تشغّله بنفسك: نسخ من النسخ الاحتياطية في سحابة تربطها، ورسائل إلى Discord إن ضبطت webhook. إن شغّلت تنزيلًا للأصدقاء، يمكن لأي شخص لديه رابطه رؤية اسم الخادم وعنوانه وإصدار Minecraft وقائمة المودات.",
   "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "لا يزال بإمكان الهواتف والحواسيب الأخرى الدخول عبر Tailscale: فله مفتاح تشغيل خاص به.",
-  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "لا يزال بإمكان الهواتف والحواسيب الأخرى الدخول عبر رابط Cloudflare: فله مفتاح تشغيل خاص به."
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "لا يزال بإمكان الهواتف والحواسيب الأخرى الدخول عبر رابط Cloudflare: فله مفتاح تشغيل خاص به.",
+  "left out (couldn't be read): {files}": "مستبعد (تعذّرت قراءته): {files}"
 }
