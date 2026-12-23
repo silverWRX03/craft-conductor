@@ -1919,11 +1919,13 @@ class Hub:
                         return "already allowed"
                 except Exception:  # an unreadable whitelist: ask the owner anyway
                     pass
-            waiting = [r for r in self.join_requests.get(sid, []) if r["name"].lower() != name.lower()]
+            before = self.join_requests.get(sid, [])
+            waiting = [r for r in before if r["name"].lower() != name.lower()]
+            again = len(waiting) < len(before)
             waiting.append({"name": name, "time": now})
             self.join_requests[sid] = waiting[-self.JOIN_REQUESTS_KEPT:]
         log.info("%s asks to join %s", name, sid)
-        if d is not None:
+        if d is not None and not again:  # (one message for a request that's waiting, however often they ask, #575)
             d.m.notifier.send(f"{name} asks to join: allow them on the Players page in Craft Conductor.")
         return "asked"
 

@@ -252,11 +252,19 @@ def no_real_relay(monkeypatch):
     monkeypatch.setenv("CRAFT_CONDUCTOR_CONFLICTS_URL", "off")
 
 
+def _no_tailscale():
+    return None
+
+
 @pytest.fixture(autouse=True)
 def no_real_tailscale(monkeypatch):
-    """Tests never ask this computer's Tailscale (its name would show in screenshots); a test that
-    needs Tailscale sets its own status."""
+    """Tests never ask this computer's Tailscale (its name would show in screenshots), and never change it; a
+    test that needs Tailscale sets its own status."""
     from craft_conductor import tailscale
+    # Its program isn't found, for good rather than for one test: a control panel looks at its Tailscale address
+    # in the background as it starts, and on a busy computer that can be after the test's stand-ins are gone. One
+    # test's door then became the address of the real Tailscale.
+    tailscale.exe = _no_tailscale
     monkeypatch.setattr(tailscale, "status", lambda port: {"installed": False, "running": False, "name": "",
                                                            "serving": False, "funnel": False})
 

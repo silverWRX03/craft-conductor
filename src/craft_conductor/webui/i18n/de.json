@@ -3646,5 +3646,6 @@
   "Menu": "Menü",
   "Waiting for sign-in… (up to {minutes} minutes)": "Warte auf die Anmeldung… (bis zu {minutes} Minuten)",
   "The sign-in took longer than {minutes} minutes: start it again.": "Die Anmeldung hat länger als {minutes} Minuten gedauert: Starte sie noch einmal.",
-  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Hat Google \"rate_limit_exceeded\" gemeldet? Dann versuch es später noch einmal, oder nutze deine eigene Google-Client-ID (Erweitert)."
+  "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Hat Google \"rate_limit_exceeded\" gemeldet? Dann versuch es später noch einmal, oder nutze deine eigene Google-Client-ID (Erweitert).",
+  "the server isn't reading its console: it may be frozen": "der Server liest seine Konsole nicht: vielleicht ist er eingefroren"
 }
