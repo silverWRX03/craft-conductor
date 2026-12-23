@@ -42,6 +42,7 @@ from urllib.parse import quote, urlparse
 from . import nbt
 from .desktop import child_env, outside_bundle
 from .clientpack import FORMAT, allowed_url
+from .config import LINK_DAYS
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .loaders.fabric import FABRIC_META, QUILT_META
 from .loaders.forge import FORGE_MAVEN, NEOFORGE_MAVEN
@@ -51,14 +52,26 @@ INVITE_IN_NAME = re.compile(r"\(craft-conductor-([A-Za-z0-9_-]{8,200})\)")
 LOADERS = ("vanilla", "fabric", "quilt", "neoforge", "forge")
 MANIFEST = ".craft-conductor-client.json"
 FOLDERS = ("mods", "resourcepacks", "shaderpacks")  # where a pack's files go in the game directory
+_JAR = re.compile(r"(?!\.)[^/\\:*?\"<>|]{1,200}\.jar")  # a mod's file name, from a server: never a path
 
 
 def folder_of(m: dict) -> str:
     return m.get("folder") if m.get("folder") in FOLDERS else "mods"
 
 
+LINK_SECONDS = max(LINK_DAYS) * 86400  # the longest a link can work
+
+
 class JoinError(Exception):
     pass
+
+
+class Unreachable(JoinError):
+    """The server's details couldn't be got. ``answered``: something did answer there, with an error."""
+
+    def __init__(self, message: str, answered: bool = False):
+        super().__init__(message)
+        self.answered = answered
 
 
 @dataclass(frozen=True)
@@ -290,8 +303,7 @@ def validate_pack(pack: object, base: str | None = None) -> dict:
     if not own:  # no invite (a server folder on this computer): its own files can't be fetched
         pack["mods"] = [m for m in pack.get("mods", []) if not (isinstance(m, dict) and m.get("local"))]
     for m in pack.get("mods", []):
-        if not isinstance(m, dict) or not re.fullmatch(r"[^/\\:*?\"<>|]{1,200}\.jar", str(m.get("filename", ""))) \
-                or str(m["filename"]).startswith("."):
+        if not isinstance(m, dict) or not _JAR.fullmatch(str(m.get("filename", ""))):
             raise JoinError("the server's mod list has a bad file name in it")
         if m.get("local") and own and str(m.get("url", "")).startswith(own) and m.get("sha1"):
             continue  # one of the server owner's own files, from the server itself
@@ -320,6 +332,7 @@ class Joiner:
         self.say = say
         self.run_cmd = run
         self.java_probe = java_probe
+        self.old_files: list[str] = []  # (what sync_mods found the friend has to delete themselves)
 
     # ------------------------------------------------------------ steps
     def fetch_pack(self) -> dict:
@@ -333,9 +346,14 @@ class Joiner:
             if e.status == 423:
                 raise JoinError("the server's owner is fixing its mods so that Minecraft starts with them. "
                                 "Try again later (the same invite works)") from e
-            raise JoinError(f"couldn't reach the server at {self.invite.host}:{self.invite.port} ({e}). "
-                            "Is Craft Conductor running there, and is the share port forwarded?") from e
-        return validate_pack(pack, self.invite.url)
+            raise Unreachable(f"couldn't reach the server at {self.invite.host}:{self.invite.port} ({e}). "
+                              "Is Craft Conductor running there, and is the share port forwarded?",
+                              answered=e.status is not None) from e
+        pack = validate_pack(pack, self.invite.url)
+        # When the link runs out, by this computer's clock (the server says how long it still works): by then its
+        # download port may be closed, and nothing there can say why (#599). None: not said (an older version), or odd.
+        left = pack.get("link_seconds")
+        return {**pack, "link_until": int(time.time()) + left if type(left) is int and 0 < left <= LINK_SECONDS else None}
 
     def ask_to_join(self, name: str) -> str:
         """Ask the server's owner to let this Minecraft name in (for a server with a whitelist)."""
@@ -417,7 +435,8 @@ class Joiner:
 
     def sync_mods(self, pack: dict, game_dir: Path) -> tuple[int, int]:
         """Download what's missing or changed; remove files craft-conductor put here that are no longer wanted
-        (the server dropped a mod, or the friend removed one of their extras)."""
+        (the server dropped a mod, or the friend removed one of their extras). Each file is noted as soon as it's
+        here, so an update cut off half-way leaves nothing the next one doesn't know about (#598)."""
         mods_dir = game_dir / "mods"
         mods_dir.mkdir(parents=True, exist_ok=True)
         manifest_path = game_dir / MANIFEST
@@ -425,14 +444,16 @@ class Joiner:
             state = json.loads(manifest_path.read_text())
             state = state if isinstance(state, dict) else {}
             placed = {x for x in state.get("mods") or [] if isinstance(x, str)}
+            by_hand = {x for x in state.get("by_hand") or [] if isinstance(x, str)}
         except (OSError, ValueError):
-            state, placed = {}, set()
+            state, placed, by_hand = {}, set(), set()
         wanted, fetched = set(), 0
         for m in pack.get("mods", []):
             folder = folder_of(m)
             dest = game_dir / folder / m["filename"]
             dest.parent.mkdir(parents=True, exist_ok=True)
-            wanted.add(m["filename"] if folder == "mods" else f"{folder}/{m['filename']}")
+            here = m["filename"] if folder == "mods" else f"{folder}/{m['filename']}"
+            wanted.add(here)
             if dest.exists() and m.get("sha1") and sha1_file(dest) == m["sha1"]:
                 continue
             self.say(f"  downloading {m['name']}")
@@ -441,6 +462,10 @@ class Joiner:
             except HashMismatch as e:
                 raise JoinError(f"{m['name']} didn't match its checksum, so it wasn't installed") from e
             fetched += 1
+            if here not in placed:
+                placed.add(here)
+                state["mods"] = sorted(placed)
+                _write_json(manifest_path, state)
         removed = 0
         gone_packs = []
         for old in placed - wanted:
@@ -450,6 +475,12 @@ class Joiner:
             if (folder or "mods") in FOLDERS and name and "\\" not in name and (game_dir / (folder or "mods") / name).is_file():
                 (game_dir / (folder or "mods") / name).unlink()
                 removed += 1
+        # A mod to download by hand is the friend's own file: one the server doesn't use any more is named, not deleted.
+        asked = {n for n in (str(m.get("filename") or "") for m in pack.get("manual", [])) if _JAR.fullmatch(n)}
+        self.old_files = sorted(n for n in by_hand - asked - wanted if _JAR.fullmatch(n) and (mods_dir / n).is_file())
+        for name in self.old_files:
+            self.say(f"  delete {name} yourself, from {mods_dir}: the server doesn't use it any more")
+        state["by_hand"] = sorted(asked.union(self.old_files))
         # The modpack's own configs and scripts, from the pack's file on its site (#288)
         from . import packfiles
         from .modpack import ModpackError
@@ -557,6 +588,7 @@ class Joiner:
         results = []
         for key in [t for t in launchers.KEYS if t in targets]:
             label = launchers.LABELS[key]
+            self.old_files = []
             self.say(f"{label}:")
             try:
                 if key == "minecraft":
@@ -577,7 +609,7 @@ class Joiner:
                 r["ok"] = True
             except (JoinError, HttpError, OSError) as e:
                 r = {"launcher": key, "ok": False, "message": str(e)}
-            r["label"] = label
+            r["label"], r["old_files"] = label, self.old_files
             self.say(f"  {'done: ' if r['ok'] else 'failed: '}{r['message']}")
             results.append(r)
         return results

@@ -4891,5 +4891,9 @@
   "dependency": "종속 모드",
   "Stopped.": "중지되었습니다.",
   "modpack": "모드팩",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "이 브라우저가 더 이상 작동하지 않는 푸시 주소를 계속 사용하고 있습니다. 이 기기에서 앱을 제거하고 다시 설치한 다음 알림을 켜세요."
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "이 브라우저가 더 이상 작동하지 않는 푸시 주소를 계속 사용하고 있습니다. 이 기기에서 앱을 제거하고 다시 설치한 다음 알림을 켜세요.",
+  "Delete these files yourself: ": "이 파일들은 직접 삭제하세요: ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "서버가 더 이상 사용하지 않지만 Minecraft는 계속 불러옵니다. 인스턴스의 mods 폴더에 있습니다.",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "서버에 연결할 수 없고, 링크가 만료되었을 가능성이 큽니다. 서버 주인에게 새 링크를 요청하세요",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{folder}에서 {file}을(를) 직접 삭제하세요: 서버가 더 이상 사용하지 않습니다"
 }

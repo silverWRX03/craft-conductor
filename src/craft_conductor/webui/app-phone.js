@@ -80,14 +80,14 @@ async function pushForget() {
 }
 function deviceName() {
   const ua = navigator.userAgent;
-  return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android phone" : "Android tablet")
+  return /iPhone/.test(ua) ? "iPhone" : IPAD ? "iPad" : /Android/.test(ua) ? (/Mobile/.test(ua) ? "Android phone" : "Android tablet")
     : /Windows/.test(ua) ? "Windows computer" : /Mac/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux computer" : "A device";
 }
 // On a phone, a line at the top says how to get the app: why it's a browser tab on a plain address
 // (phones only install web apps from a secure one), Install the app on a secure one, then
 // notifications once it's installed. Paired phones can't open Craft Conductor settings, so this is
 // how they get there. "Not now" hides it for two weeks.
-const PHONE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+const PHONE = IOS || /Android|Mobile/i.test(navigator.userAgent);
 const PHONE_BANNER_KEY = "craft-conductor-phone-banner";
 async function phoneBanner() {
   if (!PHONE || $("#phone-banner")) return;
@@ -106,7 +106,6 @@ async function phoneBanner() {
     try { localStorage.setItem(`${PHONE_BANNER_KEY}-${kind}`, String(Date.now() + 14 * 86400e3)); } catch (_) { /* private mode */ }
     box.remove();
   };
-  const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
   const box = h("div", { class: "notice phone-banner small", id: "phone-banner", role: "region", "aria-label": "Phone app" });
   const openSettings = () => {
     const close = () => { const m = $("#phone-dialog"); if (m) m.remove(); };
@@ -126,7 +125,7 @@ async function phoneBanner() {
       : t("On the computer: Craft Conductor settings → Connections → Phone app → Use Tailscale for the phone app. Then open the https://….ts.net address it shows."),
     h("div", { class: "row mt-s" }, notNow));
   else if (kind === "install") fill(box, h("strong", {}, "Put Craft Conductor on your home screen."), " ",
-    iOS ? t("Press Share, then Add to Home Screen, and open it from there. It signs in separately: with your password, or Pair with a code.")
+    IOS ? t("Press Share, then Add to Home Screen, and open it from there. It signs in separately: with your password, or Pair with a code.")
       : installPrompt ? t("It opens like an app, and can tell you when a server needs you.")
         : t("In the browser's menu (⋮), choose Install app or Add to Home screen."),
     h("div", { class: "row mt-s" },
@@ -316,7 +315,6 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
   const secure = window.isSecureContext && "serviceWorker" in navigator;
   const pushOk = secure && "PushManager" in window && "Notification" in window;
   const standalone = window.matchMedia && window.matchMedia("(display-mode: standalone)").matches;
-  const iOS = /iPhone|iPad/.test(navigator.userAgent);
   let info = null, mine = null, prefs = null, ts = null;
   const tsOut = h("div", { class: "mt-s" });
   const subscription = async () => {
@@ -426,7 +424,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
     const here = !secure
       ? h("div", { class: "notice small" }, "This page isn't on a secure address, so this device can't install the app or get notifications here. Open Craft Conductor on your phone at a secure address (see below), and turn them on there.")
       : !pushOk
-        ? h("div", { class: "notice small" }, iOS && !standalone
+        ? h("div", { class: "notice small" }, IOS && !standalone
           ? "On iPhone and iPad, first add Craft Conductor to the Home Screen: press Share, then Add to Home Screen. Open it from there, and turn notifications on here."
           : "This browser can't get notifications from web apps.")
         : h("div", {},  // (the words above the buttons: beside them, a phone squeezes them to a sliver, #117)

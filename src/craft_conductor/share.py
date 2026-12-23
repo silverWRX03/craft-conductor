@@ -211,7 +211,11 @@ class ShareHandler(BaseHTTPRequestHandler):
             mods = [{**x, "url": f"{base}/mods/{quote(x['filename'])}"} if x.get("local") else x
                     for x in pack.get("mods", [])]
             whitelist = read_properties(d.m.server_dir / "server.properties").get("white-list", "false") == "true"
-            return self._send(200, json.dumps({**pack, "mods": mods, "whitelist": whitelist}).encode(), "application/json")
+            answer = {**pack, "mods": mods, "whitelist": whitelist}
+            left = int(d.m.config.client.expires - time.time())
+            if left > 0:  # (how long this link still works: once it doesn't, this port may be closed, #599)
+                answer["link_seconds"] = left
+            return self._send(200, json.dumps(answer).encode(), "application/json")
         from .clientpack import JAR_NAME, local_jars
         name = unquote(m.group(3))
         jar = next((p for p in local_jars(d.m.config) if p.name == name), None) if JAR_NAME.fullmatch(name) else None

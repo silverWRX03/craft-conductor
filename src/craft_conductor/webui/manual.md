@@ -700,7 +700,8 @@ After that, double-clicking the file works.
 
 - Click the invite link again and press **Open in Craft Conductor**. Or open Craft Conductor and press **Update** next to the server under **Servers you've joined**.
 - **Update** starts with the launchers you set the server up in ticked.
-- Craft Conductor checks your servers when it opens, and marks the ones that **changed** (a new Minecraft or different mods), so you know when to update.
+- Craft Conductor checks your servers when it opens, and marks the ones that **changed** (a new Minecraft, different mods, a newer modpack or a new address), so you know when to update.
+- Mods you downloaded by hand are your own files, so Craft Conductor doesn't delete them. When the server doesn't use one any more, the page names the old file at the end: delete it from the mods folder yourself.
 - If some of your extras don't work on the new Minecraft yet, it tells you first. **Continue** removes those mods and switches those shaders or resource packs off (you can switch them back on, but the game may crash). **Cancel** keeps everything as it is, but you can't join the updated server until you continue.
 
 #### Good to know
@@ -912,7 +913,7 @@ Nothing outside what Craft Conductor made is deleted: every file and folder come
 
 **"That invite is from an older Craft Conductor."** Invites changed in Craft Conductor 0.9 (to HTTPS). Update Craft Conductor on the server, then send friends the new invite from the Friends page.
 
-**"This invite has expired."** The invite link's time ran out, or the server's owner stopped it. Ask them for a new link (on their Friends page: **New links**). You can still play on the server; the new link is only needed to set up or update your game.
+**"This invite has expired."** The invite link's time ran out, or the server's owner stopped it. Ask them for a new link (on their Friends page: **New links**). You can still play on the server; the new link is only needed to set up or update your game. **Servers you've joined** says it too. When the server's computer doesn't answer and your link's time is over, it says the link has probably run out.
 
 **"The server's security certificate doesn't match the invite."** Craft Conductor refused to connect because the server isn't the one the invite is for. Ask for a new invite; if it happens again, someone may be interfering with the connection (on public Wi-Fi, say).
 

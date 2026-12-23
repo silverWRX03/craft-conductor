@@ -514,7 +514,9 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
 // The page a phone opens from the QR code (or Pair with a code on the sign-in page): name it, and
 // it's paired; then it offers the app. An iPhone's Home Screen app doesn't share Safari's sign-in,
 // so on an iPhone the app is added first and paired there by typing the code.
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+// (An iPad calls itself a Mac, but has a touch screen: no Mac does, #600.)
+const IPAD = /iPad/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const IOS = IPAD || /iPhone|iPod/.test(navigator.userAgent);
 function standaloneApp() { return !!(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
 function secureAddress() { return window.isSecureContext && "serviceWorker" in navigator; }
 function pairingScreen(...children) {

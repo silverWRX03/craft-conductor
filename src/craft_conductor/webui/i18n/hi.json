@@ -4891,5 +4891,9 @@
   "dependency": "निर्भरता",
   "Stopped.": "रोका गया।",
   "modpack": "मॉडपैक",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "यह ब्राउज़र ऐसा पुश पता इस्तेमाल करता जा रहा है जो अब काम नहीं करता। इस डिवाइस से ऐप हटाएँ, उसे दोबारा इंस्टॉल करें, फिर सूचनाएँ चालू करें।"
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "यह ब्राउज़र ऐसा पुश पता इस्तेमाल करता जा रहा है जो अब काम नहीं करता। इस डिवाइस से ऐप हटाएँ, उसे दोबारा इंस्टॉल करें, फिर सूचनाएँ चालू करें।",
+  "Delete these files yourself: ": "इन फ़ाइलों को खुद हटाएँ: ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "सर्वर अब इनका इस्तेमाल नहीं करता, और Minecraft इन्हें फिर भी लोड करेगा। ये इंस्टेंस के mods फ़ोल्डर में हैं।",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "सर्वर तक नहीं पहुँच सकते, और शायद आपके लिंक की समय-सीमा खत्म हो गई है: सर्वर के मालिक से नया लिंक माँगें",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{file} को {folder} से खुद हटाएँ: सर्वर अब इसका इस्तेमाल नहीं करता"
 }

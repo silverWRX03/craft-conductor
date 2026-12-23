@@ -4891,5 +4891,9 @@
   "dependency": "mod phụ thuộc",
   "Stopped.": "Đã dừng.",
   "modpack": "modpack",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Trình duyệt này vẫn dùng một địa chỉ thông báo không còn hoạt động. Hãy gỡ ứng dụng khỏi thiết bị này, cài lại, rồi bật thông báo."
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Trình duyệt này vẫn dùng một địa chỉ thông báo không còn hoạt động. Hãy gỡ ứng dụng khỏi thiết bị này, cài lại, rồi bật thông báo.",
+  "Delete these files yourself: ": "Hãy tự xóa những tệp này: ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "máy chủ không còn dùng chúng nữa, nhưng Minecraft vẫn sẽ tải chúng. Chúng nằm trong thư mục mods của bản cài đặt.",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "không kết nối được với máy chủ, và liên kết của bạn có lẽ đã hết hạn: hãy xin chủ máy chủ liên kết mới",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "hãy tự xóa {file} khỏi {folder}: máy chủ không còn dùng tệp này nữa"
 }

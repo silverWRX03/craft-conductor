@@ -4891,5 +4891,9 @@
   "dependency": "dependencia",
   "Stopped.": "Detenido.",
   "modpack": "modpack",
-  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Este navegador sigue usando una dirección de notificaciones que ya no funciona. Quita la app de este dispositivo, vuelve a instalarla y luego activa las notificaciones."
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Este navegador sigue usando una dirección de notificaciones que ya no funciona. Quita la app de este dispositivo, vuelve a instalarla y luego activa las notificaciones.",
+  "Delete these files yourself: ": "Elimina estos archivos tú mismo: ",
+  "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "el servidor ya no los usa, y Minecraft los seguiría cargando. Están en la carpeta mods de la instancia.",
+  "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "no se puede acceder al servidor, y es probable que tu enlace haya caducado: pide uno nuevo al dueño del servidor",
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "elimina {file} tú mismo, de {folder}: el servidor ya no lo usa"
 }
