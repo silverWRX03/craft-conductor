@@ -4890,5 +4890,6 @@
   "mod": "إضافة",
   "dependency": "اعتمادية",
   "Stopped.": "توقف.",
-  "modpack": "حزمة إضافات"
+  "modpack": "حزمة إضافات",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "يواصل هذا المتصفح استخدام عنوان إشعارات توقف عن العمل. أزل التطبيق من هذا الجهاز وثبّته من جديد، ثم شغّل الإشعارات."
 }

@@ -20,6 +20,8 @@ import shutil
 import subprocess
 import sys
 
+from .desktop import outside_bundle
+
 INSTALLER = "https://raw.githubusercontent.com/silverWRX03/craft-conductor/main/packaging/install.sh"
 PANEL_PORT = 8765
 HOST = re.compile(r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*\.?")
@@ -122,7 +124,8 @@ def launch(host: str, user: str, port: int, popen=subprocess.Popen, rented: bool
     title = f"Craft Conductor: {'control panel of' if tunnel else 'installing on'} {host}"
     if os.name == "nt":
         # A console of its own that stays open afterwards (cmd /k), so the address and password can be read.
-        popen(["cmd", "/k", "title", title, "&", *args], creationflags=0x00000010)  # CREATE_NEW_CONSOLE
+        with outside_bundle():
+            popen(["cmd", "/k", "title", title, "&", *args], creationflags=0x00000010)  # CREATE_NEW_CONSOLE
         return
     line = " ".join(shlex.quote(a) for a in args) + "; echo; echo 'You can close this window.'"
     if sys.platform == "darwin":
@@ -133,7 +136,8 @@ def launch(host: str, user: str, port: int, popen=subprocess.Popen, rented: bool
     for term in (["x-terminal-emulator", "-e"], ["gnome-terminal", "--"], ["konsole", "-e"],
                  ["xfce4-terminal", "-x"], ["xterm", "-e"]):
         if shutil.which(term[0]):
-            popen([*term, "sh", "-c", keep_open], start_new_session=True)
+            with outside_bundle():
+                popen([*term, "sh", "-c", keep_open], start_new_session=True)
             return
     raise RemoteInstallError("couldn't open a terminal window; run the command below in one yourself")
 

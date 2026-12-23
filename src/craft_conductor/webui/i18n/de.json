@@ -4890,5 +4890,6 @@
   "mod": "Mod",
   "dependency": "Abhängigkeit",
   "Stopped.": "Gestoppt.",
-  "modpack": "Modpack"
+  "modpack": "Modpack",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Dieser Browser verwendet weiter eine Push-Adresse, die nicht mehr funktioniert. Entferne die App von diesem Gerät, installiere sie neu und schalte dann die Benachrichtigungen ein."
 }

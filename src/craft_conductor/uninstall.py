@@ -1912,15 +1912,16 @@ class SystemRunner:
         # (elsewhere ``elevated`` is the caller's: it passes sudo or pkexec in argv when it needs them)
         command = _command_line(argv)
         if detached:
+            from .desktop import outside_bundle
             if os.name == "nt":
                 # (a console of its own with no window, so what it runs opens none either; not
                 # DETACHED_PROCESS: a console-less cmd gives every command it starts a window)
-                flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
-                subprocess.Popen(command, creationflags=flags, close_fds=True, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                how: dict = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
             else:
-                subprocess.Popen(command, start_new_session=True, close_fds=True, stdin=subprocess.DEVNULL,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                how = {"start_new_session": True}
+            with outside_bundle():
+                subprocess.Popen(command, close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, **how)
             return 0
         from .desktop import NO_WINDOW
         return subprocess.run(command, stdin=subprocess.DEVNULL, capture_output=True, timeout=self.timeout,

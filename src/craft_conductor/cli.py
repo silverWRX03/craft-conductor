@@ -9,11 +9,10 @@ import re
 import secrets
 import socket
 import sys
-import webbrowser
 from pathlib import Path
 
 from . import __version__, backup, config as configmod, licenses, lock as lockmod, notice, selfupdate
-from . import setup as setupmod
+from . import opener, setup as setupmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, request_path, request_stop, running_pid, self_update_request_path
 from .manager import Manager, UpgradeError
@@ -406,7 +405,7 @@ def cmd_start(args) -> int:
         url = running_panel(home) or url  # (its port may not be the usual one)
         print(f"Craft Conductor is already running (pid {pid}): {url}")
         if browser:
-            webbrowser.open(url)
+            opener.open_url(url)
         return 0
     # A server kept in the home folder by craft-conductor 0.1-0.3 that never finished installing
     # goes back to its setup page instead of trying (and failing) to install again.
@@ -1370,11 +1369,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from . import rollback
+    from . import desktop, rollback
+    desktop.leave_bundle()  # (first: whatever is started from here on)
     guarded = rollback.run_guard_from_env()  # (the watcher of an update's restart: see rollback.py)
     if guarded is not None:
         return guarded
-    from . import desktop
     desktop.setup()  # the Windows executable has no command window of its own
     from .mods.curseforge import use_bundled_key
     use_bundled_key()  # release builds may carry craft-conductor's own CurseForge key

@@ -4890,5 +4890,6 @@
   "mod": "mod",
   "dependency": "mod phụ thuộc",
   "Stopped.": "Đã dừng.",
-  "modpack": "modpack"
+  "modpack": "modpack",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Trình duyệt này vẫn dùng một địa chỉ thông báo không còn hoạt động. Hãy gỡ ứng dụng khỏi thiết bị này, cài lại, rồi bật thông báo."
 }

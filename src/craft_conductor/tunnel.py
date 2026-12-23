@@ -319,5 +319,6 @@ def open_installer(path, check=check_signature, popen=subprocess.Popen) -> None:
     full path, with an argument list): playit.gg's installer asks Windows for permission itself."""
     check(path)
     msiexec = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "msiexec.exe")
-    from .desktop import child_env
-    popen([msiexec, "/i", str(path)], env=child_env(), close_fds=True)
+    from .desktop import child_env, outside_bundle
+    with outside_bundle():
+        popen([msiexec, "/i", str(path)], env=child_env(), close_fds=True)

@@ -9,13 +9,20 @@ browser. Its output goes, in order of preference:
 
 Programs craft-conductor starts (Java, Minecraft, loader installers) are started without a
 window too, via ``NO_WINDOW``, and without Craft Conductor's secrets, via ``child_env()``.
+
+The standalone download unpacks itself into a temporary folder (PyInstaller's ``_MEI…``) and looks for its
+libraries there. Programs it starts mustn't: ``leave_bundle()`` takes that folder out of the environment they
+get, and the ones that can stay open after Craft Conductor closes are started inside ``outside_bundle()``.
 """
 
 from __future__ import annotations
 
+import contextlib
 import io
 import os
+import re
 import sys
+import threading
 from pathlib import Path
 
 #: pass to subprocess calls: on Windows, don't open a console window for the child
@@ -31,6 +38,78 @@ def windows_powershell() -> str:
     """Windows' own PowerShell, by its full path: never a powershell.exe in the current folder, the
     program's own folder or on PATH (someone could put one there, and some of it runs as administrator)."""
     return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+
+
+WINDOWS = os.name == "nt"
+_BUNDLE_FOLDER = re.compile(r"(^|[\\/])_MEI\w+([\\/]|$)")
+
+
+def bundled() -> bool:
+    """Whether this is the standalone download, running from the folder it unpacked itself into."""
+    return bool(getattr(sys, "frozen", False) and getattr(sys, "_MEIPASS", ""))
+
+
+def leave_bundle() -> None:
+    """Take the standalone download's own folder out of this process's environment, before it starts anything:
+    another program (Java, the browser, xdg-open) would load Craft Conductor's libraries instead of its own.
+    On Linux PyInstaller's starter puts it in LD_LIBRARY_PATH, and keeps what was there in LD_LIBRARY_PATH_ORIG
+    (which can name the copy before an update's restart: also out). Craft Conductor's own libraries are still
+    found: Linux reads that variable when a program starts, and not again."""
+    if not bundled():
+        return
+    env = os.environ
+    if "LD_LIBRARY_PATH_ORIG" in env:
+        env["LD_LIBRARY_PATH"] = env.pop("LD_LIBRARY_PATH_ORIG")
+    for name in ("PATH", "LD_LIBRARY_PATH"):
+        folders = env.get(name, "").split(os.pathsep)
+        kept = [f for f in folders if not _BUNDLE_FOLDER.search(f)]
+        if len(kept) < len(folders):
+            env[name] = os.pathsep.join(kept)
+            if not env[name]:
+                del env[name]
+
+
+def _dll_folder() -> str:
+    """The extra folder Windows looks for this process's DLLs in ("" when none is set)."""
+    import ctypes
+    text = ctypes.create_unicode_buffer(32768)
+    return text.value if ctypes.WinDLL("kernel32").GetDllDirectoryW(len(text), text) else ""
+
+
+def _set_dll_folder(folder: str | None) -> None:
+    import ctypes
+    ctypes.WinDLL("kernel32").SetDllDirectoryW(ctypes.c_wchar_p(folder))
+
+
+_dll_lock = threading.Lock()
+_dll_starts = 0      # how many programs are being started right now (more than one thread can)
+_dll_before = ""     # what the first of them found, put back by the last
+
+
+@contextlib.contextmanager
+def outside_bundle():
+    """Around starting a program that can stay open after Craft Conductor closes (a launcher, the browser).
+    On Windows the standalone download's starter makes its temporary folder the place to look for DLLs, and
+    every program started inherits that: one that loaded a DLL from there kept the folder from being deleted, and
+    closing Craft Conductor ended in a "Warning" window (#580). Craft Conductor's own libraries are found without
+    it too, however long the start takes. Nothing changes when it isn't that download."""
+    global _dll_starts, _dll_before
+    if not WINDOWS or not bundled():
+        yield
+        return
+    with _dll_lock:
+        if not _dll_starts:
+            _dll_before = _dll_folder()
+            if _dll_before:
+                _set_dll_folder(None)
+        _dll_starts += 1
+    try:
+        yield
+    finally:
+        with _dll_lock:
+            _dll_starts -= 1
+            if not _dll_starts and _dll_before:
+                _set_dll_folder(_dll_before)
 
 
 def child_env() -> dict[str, str]:

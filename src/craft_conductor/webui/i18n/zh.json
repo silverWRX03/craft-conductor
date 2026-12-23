@@ -4890,5 +4890,6 @@
   "mod": "模组",
   "dependency": "依赖项",
   "Stopped.": "已停止。",
-  "modpack": "整合包"
+  "modpack": "整合包",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "此浏览器一直在使用一个已失效的推送地址。请从此设备上移除该应用，重新安装，然后开启通知。"
 }

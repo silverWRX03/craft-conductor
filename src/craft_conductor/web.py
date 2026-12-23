@@ -33,7 +33,6 @@ import threading
 import time
 import tomllib
 import urllib.parse
-import webbrowser
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
@@ -41,7 +40,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import __version__, access, backup, config as configmod, configs, licenses, limits, notice, passkeys, pinghelper, safearchive, selfupdate, serverprops, setup as setupmod, stats, webauth
-from . import peer, private, servericon, tunnels, uninstall
+from . import opener, peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, set_current_server
@@ -2152,7 +2151,7 @@ class HubApi:
             finally:
                 ui.stop()
         threading.Thread(target=run, daemon=True, name="singleplayer-install").start()
-        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        threading.Thread(target=opener.open_url, args=(url,), daemon=True).start()
         return {"ok": True, "url": url}
 
     # ------------------------------------------------- the phone app (push)
@@ -5535,7 +5534,7 @@ class Api:
             finally:
                 ui.stop()
         threading.Thread(target=run, daemon=True, name="play-here").start()
-        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+        threading.Thread(target=opener.open_url, args=(url,), daemon=True).start()
         return {"ok": True, "url": url}
 
     def _invite_link(self) -> str | None:

@@ -4890,5 +4890,6 @@
   "mod": "मॉड",
   "dependency": "निर्भरता",
   "Stopped.": "रोका गया।",
-  "modpack": "मॉडपैक"
+  "modpack": "मॉडपैक",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "यह ब्राउज़र ऐसा पुश पता इस्तेमाल करता जा रहा है जो अब काम नहीं करता। इस डिवाइस से ऐप हटाएँ, उसे दोबारा इंस्टॉल करें, फिर सूचनाएँ चालू करें।"
 }

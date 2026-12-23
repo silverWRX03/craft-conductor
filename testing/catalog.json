@@ -10626,6 +10626,22 @@
     "source": "added-in-git"
   },
   {
+    "id": 1225,
+    "section": "0.31.5 candidate fixes",
+    "step": "A phone (or browser) whose push address has died: one where Send a test fails with HTTP 410 on 0.31.4, or make one on a PC with a throwaway browser profile: open the control panel at http://localhost, turn notifications on under Craft Conductor settings → Sounds & notifications, untick The server keeps lagging, close the browser and copy its profile folder; open it again, press Turn off, close it, and put the copied folder back. Then open the control panel there and press Send a test once (Turn on notifications here first, if it's offered): it says Sent, and the notification arrives. The choices under Notify this device about are the ones from before, and Connections → Phone app lists the device once. Craft Conductor's log has at most one HTTP 410 for it. (#581)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1226,
+    "section": "0.31.5 candidate fixes",
+    "step": "Windows, a friend's PC, with every browser window closed: open the standalone Craft Conductor for friends from an invite (its page opens in the browser it starts), set the server up for Prism Launcher and press Launch in Prism. With Prism and the browser still open (open another tab first), press I'm done: the page closes, no window titled Warning appears, both craft-conductor processes end within a few seconds (Task Manager), and the newest _MEI... folder in %TEMP% is gone. Do the same with the Minecraft Launcher. Then, with the standalone Craft Conductor running, open a server's folder and a text file from it, and quit Craft Conductor with both still open: no Warning window either. Close Prism (and Minecraft) afterwards. (#580)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1227,
     "section": "0.31.5 candidate fixes",
     "step": "With the control panel in Español and two test servers: read each message. 1) On the sign-in page, a wrong password. 2) Craft Conductor settings → Advanced: switch off the safety rule that Craft Conductor picks the forwarded port. A server's Friends outside your home → port forwarding → Choose the port yourself: 80, then the other server's port, then a free port while the server runs. 3) In a second browser, sign in as someone who may start that server; have both windows side by side. In the first, take that permission away, then press Start in the second one at once, without reloading: within two seconds the page takes the button away. 4) On the running server's Dashboard, Why am I lagging?: what it found. On New server, pick two Fabric mods, then Test these mods: its lines and its result. Every message is in Spanish, with the ports and the names of servers and mods in it as they are, and no English sentence or half sentence. Do 2) and 4) again in Deutsch and in 中文. Switch the safety rule on again. (#550)",

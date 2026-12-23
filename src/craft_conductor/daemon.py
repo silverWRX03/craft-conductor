@@ -694,8 +694,8 @@ class Daemon:
                 self.ui = ui
                 self.web_enabled = True
                 if self.open_browser:
-                    import webbrowser
-                    threading.Timer(1.0, webbrowser.open, args=(ui.url,)).start()
+                    from .opener import open_url
+                    threading.Timer(1.0, open_url, args=(ui.url,)).start()
             if not self.hub_managed:
                 self._settle_update()
             try:  # (a restore, world swap or update Craft Conductor was closed in the middle of: said now, not at the next start)
