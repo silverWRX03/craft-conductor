@@ -72,8 +72,8 @@ views.dashboard = () => {
         h("span", { class: "muted small" }, ago(p.time))),
       h("p", { class: "small" }, p.words),
       p.update ? h("p", { class: "small" }, "Nothing was installed or updated before this start: ", p.update) : null,
-      p.evidence ? h("details", { class: "small" }, h("summary", {}, "What Minecraft said"), h("pre", { class: "log" }, p.evidence)) : null,
-      p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, `✓ ${p.fixed}`),
+      p.evidence ? h("details", { class: "small" }, h("summary", {}, "What Minecraft said"), h("pre", { class: "log", translate: "no" }, p.evidence)) : null,
+      p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, "✓ ", p.fixed),
         h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
         : h("div", { class: "row mt-s" }, (p.actions || []).map((a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label)),
           h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
@@ -150,7 +150,7 @@ function laggingNotice(lag, installed, always = false) {
     h("p", { class: "small" }, tf("The server stays on Minecraft {installed} until every mod supports {version}, so nothing breaks. ", { installed, version: lag.version }) +
       (lag.due ? t("You can wait longer, or remove these mods and update now:") : tf("Craft Conductor reminds you {days} days after the release if they still haven't. These are:", { days: lag.remind_days }))),
     h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", { translate: "no" }, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
-      h("span", { class: "muted" }, ` — ${m.reason}`)))),
+      h("span", { class: "muted" }, " — ", m.reason)))),
     h("div", { class: "row" },
       removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), onclick: async () => {
         const names = removable.map((m) => m.name).join(", ");
@@ -241,13 +241,13 @@ function rehearsalCard(c, applyNow, applyBtn) {
           h("summary", {}, h("strong", { translate: "no" }, m.name), " ",
             m.errors ? h("span", { class: "tag bad" }, tf("{errors} error(s)", { errors: m.errors })) : null, " ",
             m.warnings ? h("span", { class: "tag" }, tf("{warnings} warning(s)", { warnings: m.warnings })) : null),
-          h("pre", { class: "rehearsal-lines" }, m.examples.join("\n"))))))) : null,
+          h("pre", { class: "rehearsal-lines", translate: "no" }, m.examples.join("\n"))))))) : null,
       cm.other.warnings + cm.other.errors ? h("details", { class: "mt-s" },
         h("summary", { class: "muted small" }, tf("{n} other warning(s) not about a particular mod", { n: cm.other.warnings + cm.other.errors })),
-        h("pre", { class: "rehearsal-lines" }, cm.other.examples.join("\n"))) : null,
+        h("pre", { class: "rehearsal-lines", translate: "no" }, cm.other.examples.join("\n"))) : null,
       r.diagnosis && r.diagnosis.suspects && r.diagnosis.suspects.length ? h("p", { class: "small" }, t("Suspects:") + " " + r.diagnosis.suspects.map((x) => x.name).join(", ")) : null,
       r.last_lines ? h("details", { class: "mt-s" }, h("summary", { class: "muted small" }, "The copy's last lines"),
-        h("pre", { class: "rehearsal-lines" }, r.last_lines.join("\n"))) : null,
+        h("pre", { class: "rehearsal-lines", translate: "no" }, r.last_lines.join("\n"))) : null,
       r.note ? h("p", { class: "muted small" }, r.note) : null,
       cur ? h("div", { class: "row mt-s" },
         h("button", { class: r.verdict === "bad" ? "btn danger" : "btn primary", onclick: applyNow }, r.verdict === "bad" ? "Update anyway" : "Update for real"),
@@ -271,7 +271,7 @@ function rehearsalCard(c, applyNow, applyBtn) {
           if (job.progress !== null) bar.firstChild.style.width = `${Math.round(job.progress * 100)}%`; return bar; })())
         : h("div", { class: "row" }, h("label", { class: "row small" }, "Watch it for", minutes),
           h("button", { class: "btn", onclick: start }, st.report ? "Test again" : "Test the update")),
-      last && last.result ? h("div", { class: "notice bad mt-s" }, t("The test couldn't be done:") + " " + last.result.error) : null,
+      last && last.result ? h("div", { class: "notice bad mt-s" }, t("The test couldn't be done:") + " " + t(last.result.error)) : null,
       st.report && !job ? h("div", { class: "mt-s" }, report(st.report)) : null);
     if (job && !timer) timer = setInterval(poll, 2000);
     if (!job && timer) { clearInterval(timer); timer = null; }

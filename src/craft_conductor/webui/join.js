@@ -9,17 +9,18 @@ function safeUrl(u, image = false) {
 
 function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
+  const keep = !!attrs && attrs.translate === "no";  // (a name, shown as it is: a mod called "Create" stays "Create")
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v === null || v === undefined || v === false) continue;
     if ((k === "href" || k === "src") && !safeUrl(String(v), tag === "img")) continue;  // (links from mod sites: web addresses only)
     if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "class") el.className = v;
     else if (k === "checked") el.checked = !!v;
-    else el.setAttribute(k, v === true ? "" : k === "placeholder" || k === "title" || k === "aria-label" ? t(String(v)) : v);
+    else el.setAttribute(k, v === true ? "" : !keep && (k === "placeholder" || k === "title" || k === "aria-label") ? t(String(v)) : v);
   }
   for (const c of children.flat(Infinity)) {
     if (c === null || c === undefined || c === false) continue;
-    el.append(c instanceof Node ? c : document.createTextNode(typeof c === "string" ? t(c) : String(c)));  // (i18n.js)
+    el.append(c instanceof Node ? c : document.createTextNode(typeof c === "string" && !keep ? t(c) : String(c)));  // (i18n.js)
   }
   return el;
 }
@@ -90,7 +91,7 @@ function extrasCard() {
   renderList();
   extrasCard.refresh = renderList;
   const buttons = Object.entries(KIND).filter(([k]) => extras.kinds[k]).map(([k, [label, icon]]) =>
-    h("button", { type: "button", class: "btn", onclick: () => openPicker(k) }, `${icon} ${label}`));
+    h("button", { type: "button", class: "btn", onclick: () => openPicker(k) }, icon, " ", label));
   return h("div", { class: "card" },
     h("h2", {}, "Make it yours (optional)"),
     h("p", { class: "muted small" }, "Add shaders, resource packs or other mods that only run on your computer. They're installed with the server's mods, " +
@@ -135,7 +136,7 @@ function openPicker(kind) {
     const extra = [...new Set([...st.selected.values()].flatMap((m) => m.deps || []))];
     const bad = [...st.selected.values()].filter((m) => m.bad);
     count.textContent = n ? tf("{n} selected: {names}", { n, names: [...st.selected.values()].map((m) => m.name).slice(0, 3).join(", ") + (n > 3 ? "…" : "") }) +
-      (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => m.bad).join("; ")}` : "")
+      (extra.length ? " · " + tf("also adds {names} (needed)", { names: extra.join(", ") }) : "") + (bad.length ? ` · ⚠ ${bad.map((m) => t(m.bad)).join("; ")}` : "")
       : { shader: t("Tick the shaders you want."), resourcepack: t("Tick the resource packs you want."), mod: t("Tick the mods you want.") }[kind];
     addBtn.disabled = n === 0;
   };
@@ -208,7 +209,7 @@ function openPicker(kind) {
       try {
         extras = await api("api/extras/add", { kind, id: m.id, slug: m.slug, name: m.name });
         added.push(m.name);
-      } catch (err) { toast(`${m.name}: ${err.message}`, true); }
+      } catch (err) { toast(`${m.name}: ${t(err.message)}`, true); }
     }
     const adds = (extras.deps || []).filter((d) => !before.has(d.name));  // what came along this time
     if (added.length) {
@@ -394,10 +395,10 @@ function render() {
   fill(root,
     h("div", { class: "join-head" },
       p.icon ? h("img", { src: p.icon, alt: "" }) : h("div", { class: "noicon" }),
-      h("div", {}, h("h1", {}, nameHere()), h("div", { class: "muted" }, p.address || t("Single-player game")))),
+      h("div", {}, h("h1", { translate: "no" }, nameHere()), h("div", { class: "muted" }, p.address || t("Single-player game")))),
     h("div", { class: "card" },
       h("p", {}, gameSentence(p)),
-      p.mods.length ? h("details", {}, h("summary", {}, "Show the mods"), h("ul", { class: "small" }, p.mods.map((m) => h("li", {}, m)))) : null,
+      p.mods.length ? h("details", {}, h("summary", {}, "Show the mods"), h("ul", { class: "small" }, p.mods.map((m) => h("li", { translate: "no" }, m)))) : null,
       h("p", { class: "muted small" }, "Craft Conductor downloads Minecraft's mods straight from Modrinth and CurseForge, checks every file, " +
         "and keeps them in a folder of their own: your other worlds and installations aren't touched. It never asks for your " +
         "Microsoft password; your launcher signs you in.")),
@@ -444,7 +445,7 @@ async function poll() {
     seen = r.next;
     const log = $("#log");
     if (r.run !== runId) { log.textContent = ""; runId = r.run; }
-    log.textContent += r.lines.map((x) => x + "\n").join("");
+    log.textContent += r.lines.map((x) => t(x) + "\n").join("");
     log.scrollTop = log.scrollHeight;
     setupRunning = r.running;
     if (!r.running) { info.joined_before = !!r.joined_before; showResults(r.results); return; }

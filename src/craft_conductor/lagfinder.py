@@ -43,15 +43,15 @@ _STOPPED = re.compile(r"Stopped (?:debug |tick )?profiling after ([\d.]+) second
 _TICKS_PER_SECOND = re.compile(r"\(([\d.]+) tick(?:s|\(s\))? per second\)", re.I)
 _LAG_LINE = re.compile(r"Can't keep up!.*?Running (\d+)ms", re.I)
 
-KINDS = {  # profiler section -> (kind, words)
+KINDS = {  # profiler section -> (kind, words: no brackets or colon in them, the page looks for the ones after, #550)
     "entities": ("entities", "Mobs, animals, items on the ground and other entities"),
-    "blockEntities": ("machines", "Machines: hoppers, furnaces, chests with hoppers, modded machines (block entities)"),
-    "chunkSource": ("chunks", "Loading, making and saving land (chunks)"),
-    "chunks": ("chunks", "Loading, making and saving land (chunks)"),
-    "chunkLoad": ("chunks", "Loading, making and saving land (chunks)"),
+    "blockEntities": ("machines", "Hoppers, furnaces, chests with hoppers and modded machines"),
+    "chunkSource": ("chunks", "Loading, making and saving chunks of land"),
+    "chunks": ("chunks", "Loading, making and saving chunks of land"),
+    "chunkLoad": ("chunks", "Loading, making and saving chunks of land"),
     "randomTick": ("random", "Crops growing, leaves decaying and other random ticks"),
-    "raid": ("raids", "Raids"),
-    "connection": ("players", "Talking to the players' games (the network)"),
+    "raid": ("raids", "A raid on a village"),
+    "connection": ("players", "Talking to the players' games over the network"),
     "save": ("save", "Saving the world"),
     "autoSave": ("save", "Saving the world"),
 }
@@ -223,7 +223,8 @@ def report(profile: dict, places: dict, tps: float | None, lag_lines: int, mods=
         mods_named = sorted({names.get(t.split(":")[0], t.split(":")[0]) for t, _ in types if not t.startswith("minecraft:")})
         detail = ""
         if types:
-            detail = "Costing most: " + ", ".join(f"{_name(t)} ({s}% of the tick)" for t, s in types) + "."
+            # (names and numbers alone after the words: the page translates a sentence with its values in it, #550)
+            detail = f"Costing most, in shares of the tick: {', '.join(f'{_name(t)} {s}%' for t, s in types)}."
         findings.append({"kind": kind, "share": entry["share"], "title": f"{entry['words']}: {entry['share']}% of each tick",
                          "detail": detail, "places": [_place(p) for p in places.get(kind, [])],
                          "tip": TIPS.get(kind, ""), "mods": mods_named})
@@ -235,14 +236,15 @@ def report(profile: dict, places: dict, tps: float | None, lag_lines: int, mods=
     if findings:
         first = findings[0]
         words = first["title"].split(":")[0]
+        words = words[0].lower() + words[1:]
         cost = f" ({first['share']}% of each tick)" if first["share"] is not None else ""
         where = f" The busiest place is {first['places'][0]}." if first["places"] else ""
         if tps is not None and tps >= 19.5 and not lag_lines:
             # (the profile always has a biggest share; it's no "cost" when the server kept up and never logged lag)
             summary = (f"It kept up fine while it was being looked at ({tps:g} ticks per second), so nothing is wrong right now. "
-                       f"If it lags later, most of the time goes to {words[0].lower()}{words[1:]}{cost}.{where}")
+                       f"If it lags later, most of the time goes to {words}{cost}.{where}")
         else:
-            summary = f"The biggest cost: {words[0].lower()}{words[1:]}{cost}.{where}"
+            summary = f"The biggest cost: {words}{cost}.{where}"
     elif paused:
         summary = ("Nobody was online, so Minecraft had paused the server (it stops an empty server's clock after a "
                    "minute): there was nothing to measure. Look again while players are on.")

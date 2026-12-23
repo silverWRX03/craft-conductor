@@ -37,7 +37,7 @@ def test_the_profile_in_plain_words():
     r = lagfinder.report(s, {}, 12.5, 3, mods)
     kinds = [f["kind"] for f in r["findings"]]
     assert kinds == ["entities", "machines"]  # chunks (4%) and the network (2%) are too small to mention
-    assert "cow (35.6% of the tick)" in r["findings"][0]["detail"] and r["findings"][0]["mods"] == ["Create"]
+    assert "cow 35.6%" in r["findings"][0]["detail"] and r["findings"][0]["mods"] == ["Create"]
     assert r["summary"].startswith("The biggest cost: mobs") and "51.9%" in r["summary"]
     assert "hoppers" in r["findings"][1]["tip"]
 

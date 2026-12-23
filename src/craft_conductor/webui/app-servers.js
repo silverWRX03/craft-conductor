@@ -424,7 +424,7 @@ function openSpEditor(game, done) {
       closeBrowser();
       toast(game ? "Saved. Check for updates to put the changes into your launcher." : "Made. Press Install… to put it into your launcher.");
       done();
-    } catch (err) { if (!(err instanceof Unauthorized)) error.textContent = err.message; }
+    } catch (err) { if (!(err instanceof Unauthorized)) error.textContent = t(err.message); }
   };
   openSidePane(h("form", { class: "browse sp-editor", onsubmit: save },
     h("div", { class: "browse-left" },
@@ -565,7 +565,7 @@ function routerBox() {
     const opened = !!st.enabled && !st.error && (st.ports || []).some((p) => p.ok);
     const risk = st.exposure || UPNP_WARNING;
     const ports = (st.ports || []).map((p) => h("li", {}, p.ok ? "✓ " : "✗ ", h("strong", {}, `${p.protocol} ${p.port}`),
-      h("span", { class: "muted" }, ` · ${p.label}`), p.ok ? null : h("span", { class: "bad-text" }, ` · ${p.error}`)));
+      h("span", { class: "muted" }, ` · ${p.label}`), p.ok ? null : h("span", { class: "bad-text" }, ` · ${t(p.error)}`)));
     fill(box, h("h3", {}, "Router", infoTip("Asks your router to open the game and download ports, and closes them again when off. No UPnP? Forward them by hand (Help → Router setup) or use playit.gg.")),
       h("label", { class: "row check-row" }, on, h("span", {}, "Automatic port forwarding (UPnP)")),
       busy ? h("p", { class: "small" }, busy) : null,
@@ -742,7 +742,7 @@ function discordWhitelistBox(r, after) {
       : h("button", { class: "btn small primary", onclick: () => save(true) }, "Turn on")),
     roleRow,
     w.enabled && st ? h("p", { class: `small ${st.state === "connected" ? "ok-text" : st.state === "stopped" ? "bad-text" : "muted"}` },
-      t(DISCORD_STATE[st.state] || st.state), st.state === "connected" ? ` (${st.guilds} ${t("Discord server(s)")})` : "", st.error && st.state !== "connected" ? ` · ${st.error}` : "") : null,
+      t(DISCORD_STATE[st.state] || st.state), st.state === "connected" ? ` (${st.guilds} ${t("Discord server(s)")})` : "", st.error && st.state !== "connected" ? ` · ${t(st.error)}` : "") : null,
     w.enabled ? h("p", { class: "muted small" }, "Don't see /whitelist in Discord? Add the bot again with “Add it to another Discord server” above, then restart Discord.") : null);
 }
 

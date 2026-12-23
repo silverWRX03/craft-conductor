@@ -33,7 +33,7 @@ async function showInvite(token) {
       try { localStorage.setItem(USERNAME_KEY, "1"); } catch (_) {}
       toast("Welcome! You're signed in.");
       start();
-    } catch (e) { error.textContent = e.message; go.disabled = false; }
+    } catch (e) { error.textContent = t(e.message); go.disabled = false; }
   } }, info.username ? "Set my new password" : "Create my sign-in");
   pairingScreen(h("h2", {}, t("Welcome, {name}").replace("{name}", info.name)),
     h("p", {}, info.username ? t("Choose a new password for your Craft Conductor sign-in.")
@@ -400,7 +400,7 @@ function openTester(opts) {
   const toastText = h("span", { class: "small" }, "Starting…");
   const toastBar = h("div", { class: "bar" }, h("span", { class: "bar-fill" }));
   const setStep = (text, fraction = null) => {
-    stepText.textContent = toastText.textContent = text;
+    stepText.textContent = toastText.textContent = t(text);
     for (const b of [bar, toastBar]) {
       b.classList.toggle("indeterminate", fraction === null);
       b.firstChild.style.width = fraction === null ? "" : `${Math.round(fraction * 100)}%`;
@@ -442,8 +442,8 @@ function openTester(opts) {
       h("button", { class: "btn small ghost", onclick: hide }, "Hide the dialog"))], { blocking: false });
 
   const issues = (r) => [
-    ...r.conflicts.map((c) => h("li", {}, h("strong", {}, c.mods.join(" + ")), h("div", { class: "small muted" }, c.reason))),
-    ...r.problems.map((p) => h("li", {}, h("strong", {}, p.mod), h("div", { class: "small muted" }, p.reason)))];
+    ...r.conflicts.map((c) => h("li", {}, h("strong", { translate: "no" }, c.mods.join(" + ")), h("div", { class: "small muted" }, c.reason))),
+    ...r.problems.map((p) => h("li", {}, h("strong", { translate: "no" }, p.mod), h("div", { class: "small muted" }, p.reason)))];
 
   const runTrial = async (bisect) => {
     const log = h("pre", { class: "log" });
@@ -458,21 +458,21 @@ function openTester(opts) {
     running = r.id;
     let seen = 0;
     poll = setInterval(oneAtATime(async () => {
-      const t = await api(`/api/hub/trial?id=${running}&since=${seen}`).catch(() => null);
-      if (!t) return;
-      seen = t.next;
-      log.textContent += t.log.map((x) => x + "\n").join("");
+      const job = await api(`/api/hub/trial?id=${running}&since=${seen}`).catch(() => null);  // (not t: that's the translator)
+      if (!job) return;
+      seen = job.next;
+      log.textContent += job.log.map((x) => t(x) + "\n").join("");
       log.scrollTop = log.scrollHeight;
-      box.querySelector(".tester-time").textContent = clock(t.elapsed);
-      const last = t.log.filter((x) => x.startsWith("Test ")).pop();
-      if (last) setStep(last + (bisect ? " " + tf(t.tests === 1 ? "({n} test so far)" : "({n} tests so far)", { n: t.tests }) : ""));
-      if (t.state === "running") return;
+      box.querySelector(".tester-time").textContent = clock(job.elapsed);
+      const last = job.log.filter((x) => x.startsWith("Test ")).pop();
+      if (last) setStep(t(last) + (bisect ? " " + tf(job.tests === 1 ? "({n} test so far)" : "({n} tests so far)", { n: job.tests }) : ""));
+      if (job.state === "running") return;
       clearInterval(poll);
       running = null;
       idle();
-      report(t, log.textContent);
-      const res = t.result || {};
-      finished(t.state === "cancelled" ? "The test was stopped." : res.ok ? "✓ The server started with these mods."
+      report(job, log.textContent);
+      const res = job.result || {};
+      finished(job.state === "cancelled" ? "The test was stopped." : res.ok ? "✓ The server started with these mods."
         : res.bisected ? tf("{n} mod(s) don't work.", { n: (res.outliers || []).length }) : "✗ The server didn't start.");
     }), 1500);
   };
@@ -491,7 +491,7 @@ function openTester(opts) {
     const diag = res.diagnosis && res.diagnosis.summary;
     if (!res.bisected) {
       fill(body,
-        h("div", { class: "notice bad" }, h("strong", {}, "✗ The server didn't start. "), diag || res.reason),
+        h("div", { class: "notice bad pre-line" }, h("strong", {}, "✗ The server didn't start. "), diag || res.reason),
         h("p", {}, "Craft Conductor can find which mods are the problem: it starts test servers with the mods added back a group at a time, splitting any group that fails, until it knows which mods work together."),
         dismissible("test-takes-a-while", h("div", { class: "notice warn" }, "This can take a while: each test starts a server (usually 1 to 3 minutes each), and a long mod list can need a dozen tests or more.")),
         h("div", { class: "row mt-s" },
@@ -502,9 +502,9 @@ function openTester(opts) {
     }
     fill(body,
       res.outliers.length ? h("div", { class: "notice warn" }, h("strong", {}, tf("{working} of {total} mods work together. ", { working: res.working.length, total: res.working.length + res.outliers.length })),
-        "These don't:") : h("div", { class: "notice bad" }, res.reason),
+        "These don't:") : h("div", { class: "notice bad pre-line" }, res.reason),
       res.outliers.length ? h("ul", { class: "list" }, res.outliers.map((o) => h("li", {},
-        h("div", { class: "grow" }, h("strong", {}, o.id), h("div", { class: "small muted" }, o.reason))))) : null,
+        h("div", { class: "grow" }, h("strong", { translate: "no" }, o.id), h("div", { class: "small muted pre-line" }, o.reason))))) : null,
       res.working.length ? h("div", { class: "mt-s" }, h("strong", {}, "Working together: "), res.working.join(", ")) : null,
       quickResult && (quickResult.conflicts.length || quickResult.problems.length) ? h("div", { class: "mt-s" },
         h("strong", {}, "Known problems (from the mods' own information):"), h("ul", { class: "list" }, issues(quickResult))) : null,

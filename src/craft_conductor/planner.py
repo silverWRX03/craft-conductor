@@ -45,6 +45,9 @@ CREATE = "create"    # a new server: its Minecraft version and loader are fixed
 UPGRADE = "upgrade"  # an installed server: newer Minecraft versions are considered (updates.strategy)
 
 
+FAILED_BEFORE = "craft-conductor:failed"  # (a blocker's key: the update itself failed before)
+
+
 @dataclass
 class Blocker:
     key: str
@@ -62,22 +65,23 @@ class Blocker:
     cause: str = ""  # why the last mod in the chain can't be used (``reason`` says it for this one)
 
     def explain(self, minecraft: str, loader: str) -> str:
-        """In words, for people: what needs what, and where Craft Conductor looked."""
+        """In words, for people: what needs what, and where Craft Conductor looked. Whole sentences, each with its
+        values in it: the page translates them one by one (#550)."""
         chain = self.chain or [self.name]
         cause = self.cause or self.reason
-        if len(chain) == 1:
-            text = cause if cause.startswith(chain[0]) else f"{chain[0]}: {cause}"
+        if self.key == FAILED_BEFORE:
+            text = f"This update was tried before: {cause}."
+        elif len(chain) == 1:
+            text = f"Can't use {chain[0]}: {cause}."
         else:
-            needs = "".join(f", which requires {name}" for name in chain[2:])
-            text = (f"{chain[0]} requires {chain[1]}{needs}, but no compatible {chain[-1]} release was found "
-                    f"for Minecraft {minecraft} using {LOADER_NAMES.get(loader, loader)}")
-            if " has no " not in cause:
-                text += f" ({cause})"
+            needs = ", which requires ".join(chain[1:])
+            why = "" if " has no " in cause else f" ({cause})"
+            text = (f"{chain[0]} requires {needs}, but no compatible {chain[-1]} release was found "
+                    f"for Minecraft {minecraft} using {LOADER_NAMES.get(loader, loader)}{why}.")
         if self.checked:
-            text += f". Craft Conductor checked {' and '.join(self.checked)}"
-        if self.unchecked:
-            text += f" ({'; '.join(self.unchecked)})"
-        return text + "."
+            unasked = f" ({'; '.join(self.unchecked)})" if self.unchecked else ""
+            text += f" Craft Conductor checked {' and '.join(self.checked)}{unasked}."
+        return text
 
 
 @dataclass
@@ -445,7 +449,7 @@ class Planner:
             plan = self.plan_for(version)
             if skip_failed and plan.complete and plan.fingerprint in self.lock.failed_plans:
                 log.info("not retrying Minecraft %s automatically: the same update failed before", version)
-                plan.blockers.append(Blocker("craft-conductor:failed", "an earlier attempt",
+                plan.blockers.append(Blocker(FAILED_BEFORE, "an earlier attempt",
                                              f"it failed ({self.lock.failed_plans[plan.fingerprint]}); "
                                              "update manually to try again", True))
             if plan.complete:

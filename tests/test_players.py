@@ -408,7 +408,7 @@ def test_a_busy_mojang_is_never_no_such_account(server, http):
     # A running server's "That player does not exist" while Mojang was busy for it.
     said = ["[12:00:00] [Server thread/INFO]: That player does not exist"]
     running = Players(server, http, lambda c: None, lambda command, parse, timeout: parse(said))
-    with pytest.raises(PlayerError, match="the server couldn't find 'Steve' because mojang is busy"):
+    with pytest.raises(PlayerError, match="the server couldn't find 'Steve': Mojang is busy"):
         running.act("whitelist-add", "Steve")    # (the account is there: Mojang was only busy)
     with pytest.raises(PlayerError, match="Mojang is busy right now"):
         running.act("whitelist-add", "Alex")     # (busy for us too)

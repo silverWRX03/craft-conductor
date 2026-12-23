@@ -144,15 +144,15 @@ def verdict(result: dict) -> tuple[str, str]:
         return "bad", "The copy started but then stopped by itself: " + (result.get("error") or "see the details")
     errors = sum(m["errors"] for m in result["complaints"]["mods"])
     tps = result.get("tps_avg")
-    problems = []
+    problems = []  # (a sentence each: the page translates a message sentence by sentence, #550)
     if errors:
-        problems.append(f"{errors} error(s) from mods")
+        problems.append(f"Mods logged {errors} error(s).")
     if tps is not None and tps < 18:
-        problems.append(f"it kept up at only {tps} TPS (20 is perfect)")
+        problems.append(f"It kept up at only {tps} TPS (20 is perfect).")
     if result["complaints"]["lag"]["count"] >= 3:
-        problems.append(f"it fell behind {result['complaints']['lag']['count']} times")
+        problems.append(f"It fell behind {result['complaints']['lag']['count']} times.")
     if problems:
-        return "warn", "It worked, but " + "; ".join(problems) + ". Look at the details before updating."
+        return "warn", " ".join(["It worked, but not without problems.", *problems, "Look at the details before updating."])
     return "good", "It worked: the copy started and ran without problems."
 
 

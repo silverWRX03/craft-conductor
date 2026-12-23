@@ -209,7 +209,8 @@ class Trial:
             return False, f"couldn't work out the versions: {e}", None
         if decision.plan is None:
             blocked = decision.blocked[0] if decision.blocked else None
-            why = "; ".join(f"{b.name}: {b.reason}" for b in blocked.blockers) if blocked else "nothing installable"
+            # (a line each: the page translates them line by line, #550)
+            why = "\n".join(f"can't use {b.name}: {b.reason}" for b in blocked.blockers) if blocked else "nothing installable"
             if blocked and blocked.loader_version is None:
                 why = blocked.loader_problem
             self.say(f"  ✗ can't be installed: {why}")

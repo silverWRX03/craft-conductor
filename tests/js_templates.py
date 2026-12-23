@@ -55,10 +55,71 @@ def string_literals(src: str) -> list[tuple[int, int]]:
     return found
 
 
-def h_templates(src: str, spans: bool = False, every: bool = False, literals: list | None = None) -> list[tuple]:
+# What an answer, an error or a job says, as the scripts read it: err.message, d.error, x.reason...
+SAID = ("message", "error", "reason", "problem", "failure", "fixed", "warning", "hint", "bad")
+
+
+def untranslated_messages(src: str) -> list[tuple[int, str]]:
+    """[(line, what)] for each message (err.message, x.reason: see SAID) put on the page as it is (#550): set as an
+    element's text, joined to other text (`${…}`, + or .join()), or a value of tf(), none of which translate it,
+    without t() around it. (h(), toast(), ask() and the like translate the text they're given.)"""
+    words: list[tuple[int, int, list]] = []
+    h_templates(src, words=words)
+    found = []
+    for start, end, stack in words:
+        m = re.search(r"(?:[\w$]+(?:\((?:[^()]|\([^()]*\))*\)|\[[^\[\]]*\])*\??\.)+$", src[max(0, start - 200):start])
+        if not m or re.match(r"\s*(?:=(?![=>])|\()|\??\.(?:%s)\b" % "|".join(SAID), src[end:]):
+            continue  # (not of something, being set, or it's the job.error of job.error.message)
+        begin, stop, stack = start - len(m.group(0)), end, list(stack)
+        raw = False
+        while True:
+            before, after = src[:begin].rstrip(), src[stop:].lstrip()
+            # (x ? e.message : "…", e.message || "…": the choice goes where its parts go)
+            level = src[stack[-1][3] + 1 if stack else 0:begin]
+            statement = re.split(r"[;{}]", level)[-1]
+            raw = raw or bool(re.search(r"\.(?:textContent|innerText|innerHTML|title|placeholder)\s*\+?=(?!=)", statement))
+            raw = raw or bool(re.search(r"(?<!\+)\+$", before)) or bool(re.match(r"\+(?!\+)", after))
+            if not stack:
+                break
+            kind, name, _, at = stack[-1]
+            if kind == "(" and name in ("t", "if", "while", "switch"):
+                raw = False
+                break
+            if kind == "${":
+                raw = True
+            elif kind == "{" and len(stack) > 1 and stack[-2][0] == "(" and stack[-2][1] in ("tf", "tfNodes"):
+                raw = True
+            elif kind == "(" and name.endswith(".map") and before.endswith("=>") and re.match(r"\)\s*\.join\(", after):
+                raw = True
+            if raw or kind != "(" or name:
+                break
+            stack.pop()  # (brackets of its own: look at what's around them)
+            begin, stop = at, stop + src[stop:].index(")") + 1
+        if raw and not re.match(r"\s*(?:[=!]==?|&&|\?(?![.?]))", src[end:]):  # (not one that's only compared or asked for)
+            found.append((src.count("\n", 0, start) + 1, src[start - len(m.group(0)):end]))
+    return found
+
+
+def single_words(src: str) -> list[tuple[int, str]]:
+    """[(line, word)] for each lower-case word of its own that h() shows: h("span", {…}, ok ? "ready" : "failed")."""
+    strings: list[tuple[int, int, list]] = []
+    h_templates(src, strings=strings)
+    found = []
+    for start, end, stack in strings:
+        while stack and stack[-1][0] == "(" and not stack[-1][1]:
+            stack.pop()  # (brackets of its own)
+        if (re.fullmatch(r"[a-z]{3,}", src[start + 1:end - 1]) and stack and stack[-1][:2] == ["(", "h"] and stack[-1][2] >= 2
+                and not re.search(r"[=!]==?\s*$", src[:start][-9:]) and not re.match(r"\s*(?:[=!]==?|in\b)", src[end:])):
+            found.append((src.count("\n", 0, start) + 1, src[start + 1:end - 1]))
+    return found
+
+
+def h_templates(src: str, spans: bool = False, every: bool = False, literals: list | None = None,
+                words: list | None = None, strings: list | None = None) -> list[tuple]:
     """[(line, the template's text, where)] for each template literal with a ${…} given straight to h() or a message
     box (with spans: and where it starts and ends in src; with every: the others too, where = ""). literals: a list
-    to put where each string is (see string_literals)."""
+    to put where each string is (see string_literals); words: one to put each message in (see untranslated_messages);
+    strings: one for each string with the calls and brackets it's in (see single_words)."""
     out: list[tuple[int, str, str]] = []
     stack: list[list] = []  # [kind ( [ { ${ `, the called name before a "(", commas so far, start]
     last, word = "", ""  # (the last thing in the code: a regex can follow an operator, not a value)
@@ -92,6 +153,8 @@ def h_templates(src: str, spans: bool = False, every: bool = False, literals: li
             j = _skip_string(src, i)
             if literals is not None:
                 literals.append((i, j))
+            if strings is not None:
+                strings.append((i, j, [list(x) for x in stack]))
             i, last, word = j, "x", ""
         elif c == "/" and (last == "" or last in "(,=:[!&|?{};+-*%<>~^" or word in _BEFORE_A_REGEX):
             i, last, word = _skip_regex(src, i), "x", ""
@@ -100,6 +163,8 @@ def h_templates(src: str, spans: bool = False, every: bool = False, literals: li
             in_template, i = True, i + 1
         elif c.isalnum() or c in "_$":
             m = re.match(r"[\w$]+", src[i:])
+            if words is not None and m.group(0) in SAID:
+                words.append((i, i + len(m.group(0)), [list(x) for x in stack]))
             word, last, i = m.group(0), "x", i + len(m.group(0))
         else:
             if c in "([{":

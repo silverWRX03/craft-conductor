@@ -241,7 +241,7 @@ views.manual = (target = $("#main")) => {
       manualJump = null;
       if (jump) jump.scrollIntoView();  // (from the help drawer's Open the full manual)
     })
-    .catch((e) => fill(body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({a}). It's also on ", { a: e.message }),
+    .catch((e) => fill(body, h("div", { class: "notice bad" }, tf("Couldn't load the manual ({a}). It's also on ", { a: t(e.message) }),
       h("a", { href: MANUAL_ON_GITHUB, target: "_blank", rel: "noopener noreferrer" }, "GitHub ↗"), ".")));
   return {};
 };

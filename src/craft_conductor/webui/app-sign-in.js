@@ -142,7 +142,7 @@ async function showLogin() {
       await api("/api/auth/reset-local", { method: "POST", body: { code } });
       toast("The password is PASSWORD again");
       showLogin();
-    } catch (err) { $("#login-error").textContent = err.message; }
+    } catch (err) { $("#login-error").textContent = t(err.message); }
   } }, "Reset it to PASSWORD");
   fill($("#login-hint"), ...(  // (fill(): its text translated, #539)
     !a ? [] :
@@ -192,7 +192,7 @@ async function signInWithPasskey() {
       auth_data: b64uOf(cred.response.authenticatorData), signature: b64uOf(cred.response.signature) } });
     start();
   } catch (err) {
-    $("#login-error").textContent = err.name === "NotAllowedError" ? t("Cancelled, or this device has no passkey for Craft Conductor.") : err.message;
+    $("#login-error").textContent = err.name === "NotAllowedError" ? t("Cancelled, or this device has no passkey for Craft Conductor.") : t(err.message);
   }
 }
 function passkeyCard() {
@@ -271,7 +271,7 @@ $("#login-form").addEventListener("submit", async (e) => {
     $("#login-password").value = "";
     try { sessionStorage.removeItem(PROMPT_KEY); } catch (_) {}
     start();
-  } catch (err) { $("#login-error").textContent = err.message; }
+  } catch (err) { $("#login-error").textContent = t(err.message); }
 });
 
 $("#logout").addEventListener("click", async () => {

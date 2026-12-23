@@ -55,7 +55,7 @@ function offerSelfUpdate(u, manual = false) {
     blurb ? h("div", { class: "small mt-s" }, blurb) : null,
     u.can_install ? h("p", { class: "small" }, "Craft Conductor installs the update, stops your Minecraft servers cleanly (with a 1-minute warning if players are online) and restarts on the new version. This page reconnects by itself; you'll need to sign in again.") : null,
     u.can_install ? null : h("div", { class: "small" }, u.reason),
-    u.failure ? h("div", { class: "small bad-text" }, tf("The last attempt failed: {message}", { message: u.failure.message })) : null,
+    u.failure ? h("div", { class: "small bad-text" }, tf("The last attempt failed: {message}", { message: t(u.failure.message) })) : null,
     h("div", { class: "row mt-s" },
       u.can_install ? h("button", { class: "btn primary small", onclick: () => startSelfUpdate(u) }, "Update now") : null,
       h("button", { class: "btn small", onclick: () => deferSelfUpdate(u) }, "Later")),

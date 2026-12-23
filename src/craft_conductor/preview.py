@@ -853,7 +853,8 @@ class Preview:
             decision, _ = m.check(retry_failed=True)
             if decision.plan is None:
                 blocked = decision.blocked[0] if decision.blocked else None
-                why = "; ".join(f"{b.name}: {b.reason}" for b in blocked.blockers) if blocked else "nothing to install"
+                # (a line each: the page translates them line by line, #550)
+                why = "\n".join(f"can't use {b.name}: {b.reason}" for b in blocked.blockers) if blocked else "nothing to install"
                 raise PreviewError(f"these mods can't be installed together: {why}")
             if not supports(decision.plan.minecraft):
                 raise PreviewError(f"map previews need Minecraft 1.18 or newer (this is {decision.plan.minecraft})")
