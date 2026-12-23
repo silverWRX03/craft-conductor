@@ -17,6 +17,7 @@ its fix will say which version it's in.
 - People you've invited to the control panel no longer see where this computer keeps its folders on a server's Java page, or in error messages: your home folder shows as `~`, and the server's as "[server folder]", as in the console.
 - The control panel's and the friends' downloads' connections are shared out more evenly between the devices using them.
 - When a server didn't start because mods were missing, the Dashboard's **Add** button didn't always get it going (#582). It named and added only the first missing mod, though Minecraft listed them all, and then Start failed with the same message. It now names and adds every one. An installed mod whose file was gone from the mods folder is put back. With **Auto-update** off, Start now installs what you added, and nothing else. When something can't be installed, the Dashboard says why.
+- With another language picked, the red messages that say why something can't be done ("you don't have permission to do that on this server", "stop the server first", "choose playit.gg, port forwarding, or only friends at home") were still in English. They're in your language now, with names, addresses and numbers as they are (#550).
 
 ## 0.31.4 (2026-12-19)
 

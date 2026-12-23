@@ -74,9 +74,9 @@ def test_the_text_translated_is_on_the_pages():
     def written(k):  # as a page script writes it, with \" and \n
         return {k, k.replace('"', '\\"'), json.dumps(k, ensure_ascii=False)[1:-1]}
     from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
-    from server_texts import server_texts  # (and the server's notices and answers: #549)
+    from server_texts import server_texts  # (and the server's notices, answers and errors: #549, #550)
     said = server_texts()
-    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies]
+    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors]
             for line in x.split("\n") for piece in SENTENCE.split(line)}
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
@@ -703,8 +703,11 @@ def test_a_blank_at_each_end_holds_values_not_sentences():
     (#534). Such an entry fills its blanks with values (a number, a name, a list of names) or words that have
     their own translation: no whole text on the pages is taken apart by one ("TCP port 25565" still is translated:
     test_filled_in_text_is_translated)."""
+    # (filled with values: "{setting} must be between {min} and {max}"; the page uses its own entry)
+    values = {"memory must be between 1 and 32 GB"}
     for code, got in i18n_rules().items():
-        assert got["loose"] == [], (code, got["loose"][:5])
+        loose = [x for x in got["loose"] if x[0] not in values]
+        assert loose == [], (code, loose[:5])
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
@@ -819,7 +822,21 @@ def _untranslated(texts, code):
 
 
 NAMES = {"craft", "conductor", "minecraft", "playit", "gg", "discord", "geyser", "bedrock", "tailscale", "cloudflare",
-         "windows", "java", "eula", "tcp", "udp", "tps", "ip", "gb", "whitelist", "dashboard"}
+         "windows", "java", "eula", "tcp", "udp", "tps", "ip", "gb", "whitelist", "dashboard", "fabric", "quilt", "neoforge",
+         "forge", "paper", "modrinth", "curseforge", "hangar", "mojang", "bluemap", "dynmap", "google", "drive", "dropbox",
+         "onedrive", "apple", "mozilla", "microsoft", "github"}
+SAMPLES = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555"]  # what the blanks are filled in with
+
+
+def _english_left(text, out) -> str | None:
+    """Three English words in a row of ``text`` that are still in ``out``, two of them not names (German says "in Craft
+    Conductor" too); None when there are none. Commands, addresses, files and settings stay as they are."""
+    words = re.findall(r"[A-Za-z']+", re.sub(r"\{v\d\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
+    for i in range(len(words) - 2):
+        three = words[i:i + 3]
+        if sum(w.lower() not in NAMES for w in three) >= 2 and re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out):
+            return " ".join(three)
+    return None
 
 
 def test_every_notice_and_answer_from_the_server_is_translated():
@@ -840,9 +857,8 @@ def test_every_notice_and_answer_from_the_server_is_translated():
     for code in web.LANGUAGES:
         missing = [(x, texts[x]) for x in _untranslated(texts, code)]
         assert not missing, (code, missing)
-    samples = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555"]
     worded = [x for x in texts if _pieces(x)]  # (not one that's only values: the folder move's error, made a sentence)
-    filled = {x: re.sub(r"\{v(\d)\}", lambda m: samples[int(m.group(1)) - 1], x) for x in worded}
+    filled = {x: re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x) for x in worded}
     r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps([*filled.values()])],
                        capture_output=True, text=True, encoding="utf-8", timeout=60,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -851,17 +867,9 @@ def test_every_notice_and_answer_from_the_server_is_translated():
         for x, text in filled.items():
             out = got[text]
             assert out != text, (code, text)
-            for v in samples[:x.count("{v")]:
+            for v in SAMPLES[:x.count("{v")]:
                 assert v in out, (code, text, out)  # (the values, as they are)
-            # (no three English words in a row left from the text, two of them not names or commands: German says
-            # "in Craft Conductor" too)
-            fixed = re.sub(r"`[^`]*`", " ", re.sub(r"\{v\d\}", " ", x))
-            words = re.findall(r"[A-Za-z']+", fixed)
-            for i in range(len(words) - 2):
-                three = words[i:i + 3]
-                if sum(w.lower() not in NAMES for w in three) < 2:
-                    continue
-                assert not re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out), (code, text, out)
+            assert _english_left(x, out) is None, (code, text, out)
 
 
 def _in_each_language(texts, fn="t"):
@@ -979,8 +987,8 @@ UNTRANSLATED_ERRORS = Path(__file__).with_name("i18n_untranslated_errors.json")
 
 
 def test_error_messages_are_translated_or_listed():
-    """The server's error messages, and those of the errors it passes on, are still mostly English in other languages:
-    the ones a language hasn't got are listed in tests/i18n_untranslated_errors.json (#549), and the list may only get
+    """The server's error messages, and those of the errors it passes on, are in every language (#550): the ones a
+    language hasn't got yet are listed in tests/i18n_untranslated_errors.json (#549), and the list may only get
     shorter. A new error message needs its entries in every language; one translated, changed or gone comes off it."""
     from server_texts import server_texts
     errors = server_texts().errors
@@ -991,6 +999,39 @@ def test_error_messages_are_translated_or_listed():
     assert not new, ("translate these, in every language", new[:10])
     done = [x for x in listed if x not in left]
     assert not done, ("translated, changed or gone: take them off tests/i18n_untranslated_errors.json", done[:10])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_error_messages_are_shown_in_the_language():
+    """With Español picked, a red message still said "you don't have permission to do that on this server" (#550). Each
+    error message that isn't on the list of those left, filled in as the server sends it, comes out of the page's t() in
+    the language, with its values as they are."""
+    from server_texts import server_texts
+    listed = json.loads(UNTRANSLATED_ERRORS.read_text(encoding="utf-8"))
+    texts = [x for x in server_texts().errors if x not in listed and _pieces(x)]
+    assert "you don't have permission to do that on this server" in texts and len(texts) > 150
+    filled = {x: re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x) for x in texts}
+    for code, got in _in_each_language(filled.values()).items():
+        for x, text in filled.items():
+            out = got[text]
+            assert out != text and _english_left(x, out) is None, (code, text, out, _english_left(x, out))
+            for v in SAMPLES[:x.count("{v")]:
+                assert v in out, (code, text, out)  # (the values, as they are)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_reason_inside_an_error_is_translated():
+    """An error often ends with another's words, or starts with a warning ("couldn't look up X: Mojang is busy right
+    now..."): those are in the language too, not half of the message (#550)."""
+    from craft_conductor import http, players, reach, upnp, webauth
+    busy = http.HttpError("https://api.modrinth.com/v2/project/x", 503, "HTTP 503").friendly
+    texts = [f"couldn't look up 'Alpha_1': {players.MOJANG_BUSY}", f"couldn't reach Modrinth or Mojang: {busy}",
+             f"couldn't check Alpha-1's required mods: {busy}", f"confirm first: {upnp.EXPOSURE_WARNING}",
+             reach.WHITELIST_OFF_WARNING + " Turn the whitelist back on, or confirm that you want it off.",
+             f"first set a strong password ({webauth.STRONG_RULES}): anyone on the internet can reach the sign-in page"]
+    for code, got in _in_each_language(texts).items():
+        for text in texts:
+            assert _english_left(text, got[text]) is None, (code, text, got[text], _english_left(text, got[text]))
 
 
 HELP_BUTTONS = ("Post to Discord", "Connect with SSH", "Check Minecraft")
