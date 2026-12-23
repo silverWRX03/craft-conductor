@@ -10616,5 +10616,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1227,
+    "section": "0.31.5 candidate fixes",
+    "step": "With the control panel in Español and two test servers: read each red message. 1) On the sign-in page, a wrong password. 2) Craft Conductor settings → Advanced: switch off the safety rule that Craft Conductor picks the forwarded port. A server's Friends outside your home → port forwarding → Choose the port yourself: 80, then the other server's port, then a free port while the server runs. 3) In a second browser, sign in as someone who may start that server; in the first, take that permission away; then press Start in the second one without reloading. Every message is in Spanish, with the ports and names in it as they are, and no English sentence or half sentence. Do 2) again in Deutsch and in 中文. Switch the safety rule on again. (#550)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

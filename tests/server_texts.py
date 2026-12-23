@@ -36,6 +36,8 @@ VALUES = {
 FILLS = (("reach.py", "why_reachable"), (None, "whitelist_when_reachable"))
 # What the Dashboard's box says, by the function that writes it: (file, function), its dict's title, words and label.
 BOXES = (("explain.py", "missing_problem"),)  # (the other causes in explain.py have no entries yet)
+# Texts an error is, or has in a blank ("couldn't look up {name}: {why}"): what a function returns, or a constant.
+ERROR_PARTS = (("http.py", "friendly"), ("players.py", "MOJANG_BUSY"))
 RECORDED = ("daemon.py", "outcome.get('message') or 'Craft Conductor was updated.'")  # (an update's result: rollback.record_result's)
 
 
@@ -148,6 +150,10 @@ def server_texts() -> Texts:
                 if (f == file and isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
                         and node.func.attr == "append" and node.args and getattr(code.enclosing(node), "name", "") == fn):
                     keep(out.notices, f, code.enclosing(node), node.args[0], f"{f}:{node.lineno}")
+    for file, name in ERROR_PARTS:
+        fn = code.methods.get((file, name))
+        for text in reader.returns(file, fn) if fn else [x for v in reader.assigned(code.trees[file], name) for x in reader.texts(file, None, v)]:
+            out.errors.setdefault(_numbered(text), file)
     return out
 
 
