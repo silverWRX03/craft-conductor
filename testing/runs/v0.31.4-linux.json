@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "id": "v0.31.4-linux",
+  "cc_version": "0.31.4",
+  "minecraft_version": "",
+  "os": "Linux x64 (Ubuntu 24.04 on WSL2) + Docker",
+  "kind": "patch",
+  "created_at": "2026-12-19T17:11:10+00:00",
+  "features": [],
+  "fixes": [
+    1201
+  ],
+  "changes": [],
+  "required_ids": [
+    737,
+    738,
+    739,
+    740,
+    741,
+    742,
+    743,
+    744,
+    745,
+    754,
+    755,
+    756,
+    757,
+    758,
+    759,
+    760,
+    761,
+    802,
+    803,
+    804,
+    810,
+    811,
+    815,
+    820,
+    1201
+  ],
+  "results": {
+    "737": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:08+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Downloaded with the join build; both match SHA256SUMS.txt; --version says 0.31.4.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "738": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:08+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Started as a systemd user service (see 744); the panel answers.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "739": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:08+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Made in the panel's API: a vanilla 26.1.2 server and a Fabric 26.4 server with 4 mods. A Fabric 26.4.1 server with Krypton was refused with the reason (no Krypton build for 26.4.1; 26.4 offered), as it should be.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "740": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:08+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Both servers started: Done in their logs.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "741": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. A test player (mineflayer) on the Windows PC joined the vanilla 26.1.2 server through WSL's port forwarding (offline mode). Not a separate physical computer.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "742": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. The Ubuntu system was ended (wsl --terminate) and started again: systemd brought the service's panel back by itself, and the Docker container too. WSL's kernel kept running, so not a full computer restart.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "743": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. After that restart: the same password, servers, settings and backup; the Fabric server started (47 mods) with its world as left.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "744": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. service install --panel: installed and started a systemd user service, printed a one-time password and the SSH line.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "745": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Listens on 127.0.0.1:8765 only (ss), before and after the restart; refused on the machine's network address.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "754": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:09+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. docker compose up -d: started, later healthy; the one-time password from docker logs only allows choosing your own.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "755": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. The panel is published on 127.0.0.1 only, as the compose file says; refused on the machine's network address.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "756": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. A vanilla 26.1.2 server made in the container.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "757": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. It started: running 26.1.2.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "758": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:10+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. A test player (mineflayer) on the Windows PC joined it.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "759": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. Stopped, docker compose down, up -d: a new container.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "760": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. In the new container: the same password and server; a gold block set before is still in the world.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "761": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Docker image ghcr.io/silverwrx03/craft-conductor:v0.31.4 with the repo's docker-compose.yml (image tag set, other host ports: this PC uses the usual ones), Ubuntu 24.04 on WSL2. The backup made before docker compose down is still listed after it.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "802": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. No Craft Conductor on it before. The one-time password opens nothing until your own is chosen; then the panel works. The first-run notice was accepted on the command line here (--accept-notice) and in the panel in the Docker run. Through the API, no browser.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "803": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:11+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Fabric 0.20.1, Minecraft 26.4: started in 22 s, restarted, stopped; 0 warnings and 0 errors in its activity.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "804": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:12+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Fabric API 0.170.1, Lithium 0.27.1, FerriteCore 9.0.0 and Krypton 0.3.3: Loading 47 mods, Done, 0 ERROR and WARN lines at start.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "810": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:12+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft. Running server: gold block set, backup made, block removed, stopped, rolled back, started: the block is back.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "811": {
+      "status": "pass",
+      "tested_at": "2026-12-23T05:25:12+00:00",
+      "tester": "Claude Code",
+      "notes": "Release file craft-conductor-linux-x64 v0.31.4 (sha256 f9d5a2f7, matches SHA256SUMS), Ubuntu 24.04 on WSL2, user minecraft, a separate home. update -y (1.21.1 to 26.4.1) killed four times (SIGKILL, the whole process group): twice in the Java download, once in the Fabric API download, once in the backup before the update. Each time the server's files were unchanged and the update was offered again; the old version then ran and stopped; a last update -y finished.",
+      "evidence": "helpers/linux0314/*.py; results/v0.31.4/c10/linux/"
+    },
+    "815": {
+      "status": "na",
+      "tested_at": "2026-12-23T05:25:12+00:00",
+      "tester": "Claude Code",
+      "notes": "Not applicable: Microsoft Defender is for Windows.",
+      "evidence": ""
+    }
+  },
+  "notes": "Linux x64 standalone and Docker on Ubuntu 24.04 under WSL2 on the Windows 11 test PC (0.31.4 candidate files). This release's Linux build and Docker image now carry Craft Conductor's own Google Drive client (#473), so 1201 runs here too. The gate's areas and the screen-reader check are in the Windows run (v0.31.4-win11)."
+}
