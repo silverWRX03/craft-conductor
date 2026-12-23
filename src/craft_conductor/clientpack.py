@@ -157,7 +157,8 @@ class PackBuilder:
             raise ModError("the server isn't installed yet")
         key = (lk.updated_at, lk.minecraft, tuple(cfg.client.mods), cfg.client.memory_gb, address,
                cfg.server.dir, tuple((p.name, p.stat().st_mtime) for p in local_jars(cfg)), tuple(sorted(cfg.pins.items())),
-               cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only))
+               cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only), tuple(sorted(cfg.client.channels.items())),
+               cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods))
         cached = self._cache.get(address)
         if cached and cached[0] == key and time.monotonic() - cached[1] < CACHE_SECONDS:
             return cached[2]
@@ -223,7 +224,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
     client_mods = cfg.client.mods if client_mods is None else client_mods
     mods: list[dict] = []
     manual: list[dict] = []
-    skipped: list[dict] = []
+    missed: list[tuple] = []  # players' mods without a build: (provider, its id there, why)
     included: set[str] = set()
 
     # The server's own mods, unless they only run on servers. (A datapack build never: players
@@ -265,6 +266,13 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
     # Mods the server's mods need on players' computers only, that the mod files said (sides.py).
     for_players = m.lock.players if players is None else players
     names = {x.key: x.name for x in [*server_mods, *for_players]}  # (a players' mod can need another: #144)
+    # The early builds a mod may have: what the players' list says, else as the server's own list has it
+    # (for the same mod, and for what a server's mod needs on players' computers).
+    from .sides import picked_channels
+    picked = picked_channels(m, [*server_mods, *for_players])
+
+    def early(item: str) -> str | None:
+        return cfg.client.channels.get(item) or picked.get(item if item.startswith("curseforge:") else f"modrinth:{item}")
     for x in for_players:
         if x.key in included or not loaders:
             continue
@@ -279,10 +287,11 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
 
     # Mods the server's mods need on players' computers only (the server skips those),
     # then the extras you picked for players; each with its required dependencies.
-    todo = [ModSpec("modrinth", dep, dependency_of=names.get(x.key, x.name))
+    # What a mod needs is looked for with that mod's early builds, as on the server (planner.py).
+    todo = [ModSpec("modrinth", dep, dependency_of=names.get(x.key, x.name), channel=picked.get(x.key))
             for x in server_mods if x.source == "modrinth"
             for dep in x.dependencies if f"modrinth:{dep}" not in included]
-    todo += [ModSpec("modrinth", slug, channel=cfg.client.channels.get(slug)) for slug in client_mods if not slug.startswith("curseforge:")]
+    todo += [ModSpec("modrinth", slug, channel=early(slug)) for slug in client_mods if not slug.startswith("curseforge:")]
     pending = {x.id for x in cfg.mods if x.source == "modrinth"} - {k for x in server_mods for k in (x.project_id, x.key)}
     while todo and loaders:
         spec = todo.pop(0)
@@ -290,7 +299,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             f = modrinth.resolve(spec, minecraft, loaders, lowest(cfg.updates.mod_channel, spec.channel), side="client")
         except (Unavailable, ModError) as e:
             if spec.dependency_of is None:
-                skipped.append({"name": spec.id, "reason": str(e)})
+                missed.append((modrinth, spec, str(e)))
             continue
         if f.key in included:
             continue
@@ -301,23 +310,23 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         if spec.dependency_of:
             entry["needed_by"] = spec.dependency_of  # a companion another mod needs
         (mods if allowed_url(f.url) else manual).append(entry)
-        todo += [ModSpec("modrinth", dep, dependency_of=f.name) for dep in f.dependencies
+        todo += [ModSpec("modrinth", dep, dependency_of=f.name, channel=spec.channel) for dep in f.dependencies
                  if f"modrinth:{dep}" not in included]
 
     # CurseForge mods for players' computers only (a modpack's, or ones moved off the server), with
     # the mods they need that aren't here yet (a modpack's are, unless one was left out).
     curseforge = m.providers.get("curseforge")
-    cf_todo = [ModSpec("curseforge", item.split(":", 1)[1]) for item in (client_mods if loaders else [])
+    cf_todo = [ModSpec("curseforge", item.split(":", 1)[1], channel=early(item)) for item in (client_mods if loaders else [])
                if item.startswith("curseforge:")]
     while cf_todo:
         spec = cf_todo.pop(0)
         try:
             if curseforge is None:
                 raise ModError("CurseForge mods need a CurseForge API key")
-            f = curseforge.resolve(spec, minecraft, loaders, cfg.updates.mod_channel)
+            f = curseforge.resolve(spec, minecraft, loaders, lowest(cfg.updates.mod_channel, spec.channel))
         except (Unavailable, ModError, HttpError) as e:
             if spec.dependency_of is None:
-                skipped.append({"name": f"curseforge:{spec.id}", "reason": str(e)})
+                missed.append((curseforge, spec, str(e)))
             continue
         mine = Project("curseforge", f.project_id, "", f.name)
         if f.key in included or any(same_project(mine, Project(e.get("source") or "", "", "", e.get("name") or ""))
@@ -331,8 +340,13 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             if spec.dependency_of:
                 entry["needed_by"] = spec.dependency_of
             mods.append(entry)
-        cf_todo += [ModSpec("curseforge", dep, dependency_of=f.name) for dep in f.dependencies
+        cf_todo += [ModSpec("curseforge", dep, dependency_of=f.name, channel=spec.channel) for dep in f.dependencies
                     if f"curseforge:{dep}" not in included]
+
+    # Left out: what has no build here, unless friends get that mod anyway (from the server, #585).
+    given = included | {x.listed_as for x in [*server_mods, *for_players] if x.listed_as and x.key in included}
+    skipped = [{"name": spec.id if spec.source == "modrinth" else spec.label, "reason": why}
+               for provider, spec, why in missed if not _given(provider, spec, given, mods + manual)]
 
     # Your own files for players (the share server hands them out).
     for jar in ([] if plugins else local_jars(cfg)):
@@ -341,6 +355,20 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
 
     problems = _check_players(m, mods, manual, left_out, minecraft, loader_version, java_major)
     return {"mods": mods, "manual": manual, "skipped": skipped, "problems": problems}
+
+
+def _given(provider, spec: ModSpec, given: set[str], entries: list[dict]) -> bool:
+    """Whether players get this mod though it couldn't be looked up for them: by its key or the name it's
+    listed by (``given``), or the same mod from the other mod site."""
+    if spec.label in given:
+        return True
+    try:
+        project = provider.project(spec.id)
+    except Exception:  # (no such mod, or its site can't be asked)
+        return False
+    return project.key in given or any(
+        same_project(project, Project(e.get("source") or "", "", "", e.get("name") or ""))
+        for e in entries if e.get("source") != project.source)
 
 
 def _here(m, mod) -> str | None:

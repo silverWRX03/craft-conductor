@@ -545,6 +545,21 @@ def channels_table(channels: dict[str, str]) -> str:
     return "{" + ", ".join(f"{toml_string(k)} = {toml_string(v)}" for k, v in sorted(channels.items())) + "}"
 
 
+@_one_edit_at_a_time
+def set_client_mods(path: Path, mods: list[str], channels: dict[str, str]) -> None:
+    """Write the players' list (``client.mods``) with the early builds agreed to for its mods
+    (``client.channels``), in one go. A choice for a mod that isn't on the list is left out (#585)."""
+    before = read_text(path)
+    text = with_value(before, "client", "mods", json.dumps(mods))
+    channels = {k: v for k, v in channels.items() if k in mods}
+    if channels != tomllib.loads(text)["client"].get("channels", {}):
+        # (written by hand as a table of its own: it can't be there twice, so it becomes the one line)
+        text = re.sub(r"(?m)^[ \t]*\[client\.channels\][^\n]*\n?(?:(?![ \t]*\[)[^\n]*(?:\n|\Z))*", "", text)
+        text = with_value(text, "client", "channels", channels_table(channels))
+    if text != before:
+        write_text(path, text)
+
+
 @dataclass(frozen=True)
 class Modpack:
     """The modpack a server was made from (``[modpack]``): its site, project and the version it's on.

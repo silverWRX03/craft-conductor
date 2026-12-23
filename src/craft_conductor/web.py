@@ -4110,6 +4110,7 @@ class Api:
         channels = {s.id: s.channel for s in self.m.config.mods if s.channel}
         if client:
             mods += [x for x in self.m.config.client.mods if not x.startswith("curseforge:")]  # (a Modrinth check)
+            channels = {**self.m.config.client.channels, **channels}
         minecraft = self.m.lock.minecraft or (None if self.m.config.server.minecraft == "latest" else self.m.config.server.minecraft)
         provider = self._modrinth()
         channel = self.m.config.updates.mod_channel
@@ -4206,6 +4207,10 @@ class Api:
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
             raise ApiError(409, f"{project.name} is already listed")
         early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None  # picked with only early builds
+        if early is None:  # (one of the players' mods, agreed to there: the choice comes along, #585)
+            c = self.m.config.client
+            names = [f"curseforge:{project.id}"] if source == "curseforge" else [mod_id, project.slug, project.id]
+            early = next((c.channels[x] for x in names if x in c.mods and x in c.channels), None)
         deps = self._list_server_mod(source, project, bool(b.get("required", True)), early)
         out = {"ok": True, "name": project.name, "deps": [d["name"] for d in deps], "key": project.key}
         from .browse import environment
@@ -4215,8 +4220,9 @@ class Api:
             # their project ids (the ids the installed mods are known by).
             listed = next((s.id for s in reversed(self.m.config.mods) if s.source == "modrinth" and s.id in (project.slug, project.id)),
                           project.id)
-            out["for_players"] = [{"id": listed, "name": project.name, "ids": [project.id, project.slug]}] + [
-                {"id": d["id"], "name": d["name"], "ids": [d["id"], d["slug"]]}
+            # What it needs has its early builds too, as on the server (#585).
+            out["for_players"] = [{"id": listed, "name": project.name, "ids": [project.id, project.slug], "channel": early}] + [
+                {"id": d["id"], "name": d["name"], "ids": [d["id"], d["slug"]], "channel": early}
                 for d in deps if d.get("source") == "modrinth" and d.get("environment") == "both" and d.get("id")]
         return out
 
@@ -4336,22 +4342,28 @@ class Api:
         if self.web.hub.is_single or not self.m.loader.mod_loaders or self.m.loader.mods_folder != "mods":
             return {}
         c = self.m.config.client
-        mods = list(c.mods)
+        mods, channels = list(c.mods), dict(c.channels)
         announced = []
         for group in picked:
             new = []
             for x in group:
-                if not configmod.CLIENT_MOD.fullmatch(x["id"]) or any(i and i in mods for i in (x["id"], *x["ids"])):
-                    continue  # (already one of the players' mods)
-                mods.append(x["id"])
-                new.append(x)
+                if not configmod.CLIENT_MOD.fullmatch(x["id"]):
+                    continue
+                there = next((i for i in (x["id"], *x["ids"]) if i and i in mods), None)  # (one of the players' mods already)
+                if there is None:
+                    mods.append(x["id"])
+                    new.append(x)
+                if x["channel"] and (there is None or x is group[0]):  # (early builds agreed to: for players too, #585)
+                    channels[there or x["id"]] = lowest(x["channel"], channels.get(there or x["id"]))
             if new:
                 announced.append({"name": group[0]["name"], "deps": [x["name"] for x in new if x is not group[0]]})
-        if mods == c.mods:
+        if mods == c.mods and channels == c.channels:
             return {}
-        configmod.set_value(self.m.config.path, "client", "mods", json.dumps(mods))
+        configmod.set_client_mods(self.m.config.path, mods, channels)
         self.m.reload_config()
         self.web.hub.update_share()
+        if not announced:
+            return {}
         log.info("added %s to the players' mods too (they run on both sides)", ", ".join(x["name"] for x in announced))
         return {"for_players": announced, "friends_on": c.enabled}
 
@@ -5646,9 +5658,7 @@ class Api:
                                                       for k, v in asked.items()):
                 raise ApiError(400, "channels must be mod names with beta or alpha")
             channels = {k: v for k, v in {**c.channels, **asked}.items() if k in mods}
-            configmod.set_value(path, "client", "mods", json.dumps(mods))
-            if channels != c.channels:
-                configmod.set_value(path, "client", "channels", configmod.channels_table(channels))
+            configmod.set_client_mods(path, mods, channels)
             self.m.reload_config()
             also, skipped = self._also_on_server([x for x in mods if x not in before and not x.startswith("curseforge:")], channels)
             drop = b.get("remove_from_server")

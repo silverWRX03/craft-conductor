@@ -10618,6 +10618,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1224,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server for the newest Minecraft whose friends' download is on: Mods → Download mods, tick Show beta/alpha builds and add a mod that only has beta builds there and runs on both sides (Simple Voice Chat, say). The Friends page doesn't say a mod is left out. On the Mods page set it to Players: it stays in friends' mods, still nothing is left out, and the friends' pack has it. Save the current mods as a list, take the mod out of friends' mods, then Switch to the list: the mod is back and friends get it. Make another server with a beta-only mod that only players run ticked on its setup page: friends of that server get it too. (#585)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1227,
     "section": "0.31.5 candidate fixes",
     "step": "With the control panel in Español and two test servers: read each message. 1) On the sign-in page, a wrong password. 2) Craft Conductor settings → Advanced: switch off the safety rule that Craft Conductor picks the forwarded port. A server's Friends outside your home → port forwarding → Choose the port yourself: 80, then the other server's port, then a free port while the server runs. 3) In a second browser, sign in as someone who may start that server; have both windows side by side. In the first, take that permission away, then press Start in the second one at once, without reloading: within two seconds the page takes the button away. 4) On the running server's Dashboard, Why am I lagging?: what it found. On New server, pick two Fabric mods, then Test these mods: its lines and its result. Every message is in Spanish, with the ports and the names of servers and mods in it as they are, and no English sentence or half sentence. Do 2) and 4) again in Deutsch and in 中文. Switch the safety rule on again. (#550)",
