@@ -75,7 +75,7 @@ def test_pages_load_only_their_own_scripts_and_styles():
 def test_the_website_has_its_own_font_and_license(built):
     out, _ = built
     source = ROOT / "src" / "craft_conductor" / "webui" / "fonts"
-    for name in ("roboto-latin.woff2", "roboto-symbols.woff2", "OFL.txt"):
+    for name in ("roboto-latin.woff2", "roboto-latin-ext.woff2", "roboto-vietnamese.woff2", "roboto-symbols.woff2", "OFL.txt"):
         assert (out / "fonts" / name).read_bytes() == (source / name).read_bytes()
     for page in ("index.html", "testing/index.html"):
         assert "fonts.googleapis.com" not in (out / page).read_text(encoding="utf-8")

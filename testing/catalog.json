@@ -10648,5 +10648,15 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1228,
+    "section": "Feature: the invite page in the Modern look",
+    "step": "Open a real invite link on a computer and on a phone, with the device set to dark and then to light: the page has the app's rounded Modern look and font, and follows the device. The download, 'Open in Craft Conductor', 'Copy the invite' and 'For power users' all work, every button is easy to tap, and nothing scrolls sideways. Pick another language at the bottom: the page changes to it.",
+    "type": "Core",
+    "tags": [
+      "friends"
+    ],
+    "source": "added-in-git"
   }
 ]

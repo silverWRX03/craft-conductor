@@ -65,6 +65,13 @@ under `/craft-conductor/` can't have the `robots.txt` that would point to it (th
 site is verified by `googlef2c4a8b5e575e76a.html`. A page added to the sitemap must exist and not be
 `noindex` (the tests check).
 
+## The invite page
+
+`site/join/` has the app's Modern look in one style file of its own, `join.css`: the same colours
+(`tests/test_invite_page.py` compares them with the app's), rounded cards, Roboto from the website itself, and
+buttons at least 44 pixels high. It has no Light/Dark switch: it follows the computer's setting. It sends
+nothing anywhere, and its CSP allows only its own script, style, pictures and fonts.
+
 ## The demo: the real control panel, with made-up data
 
 The demo is Craft Conductor's own control panel, **unchanged**: the release's `index.html`, `app.js` (and

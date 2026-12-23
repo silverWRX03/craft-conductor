@@ -6,6 +6,9 @@ its fix will say which version it's in.
 
 ## 0.31.5 (not released yet)
 
+**Changed**
+- The page your friends see when they open your invite link has the same Modern look as the app now, dark or light like their computer. It's on the website, so it works for links you've already sent.
+
 **Fixed**
 - **Stop** could wait forever when a server had frozen so badly that it no longer read its console: Craft Conductor waited to type "stop" and never got to ending it by force. It now does, after the server's stop time-out. Typing a command to such a server says that it may be frozen (#574).
 - A friend who asked to join again while their first request was still waiting sent you another message each time. You get one per request now (#575).
