@@ -40,7 +40,7 @@ from typing import Callable
 from urllib.parse import quote, urlparse
 
 from . import nbt
-from .desktop import child_env
+from .desktop import child_env, outside_bundle
 from .clientpack import FORMAT, allowed_url
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .loaders.fabric import FABRIC_META, QUILT_META
@@ -518,8 +518,9 @@ class Joiner:
                 candidates.append(["flatpak", "run", "com.mojang.Minecraft"])
         for cmd in candidates:
             try:
-                subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 env=child_env())
+                with outside_bundle():
+                    subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     env=child_env())
                 return True
             except OSError:
                 continue

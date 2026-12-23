@@ -22,22 +22,36 @@ function b64uBytes(text) {
 }
 const PUSH_OK = () => window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // This device's notifications for whoever is signed in, with this Craft Conductor's key: a subscription the
-// browser kept from an earlier install (another key) is made again (#309).
+// browser kept from an earlier install (another key) is made again (#309), and so is one whose push service
+// closed its address for good (Craft Conductor remembers those), once: what it had chosen comes along (#581).
 async function pushSubscribe(reg) {
   const key = b64uBytes((await api("/api/hub/phone")).public_key);
+  const make = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+  const handIn = () => {
+    const j = sub.toJSON();
+    return api("/api/hub/phone/subscribe", { method: "POST", body: { endpoint: j.endpoint, keys: j.keys, name: deviceName() } });
+  };
   let sub = await reg.pushManager.getSubscription();
   const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
   if (sub && had && (had.length !== key.length || had.some((b, i) => b !== key[i]))) { await sub.unsubscribe(); sub = null; }
   if (!sub) {
-    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).catch(async (e) => {
+    sub = await make().catch(async (e) => {
       const old = await reg.pushManager.getSubscription();  // (another key the browser didn't name: start again)
       if (!old) throw e;
       await old.unsubscribe();
-      return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      return make();
     });
   }
-  const j = sub.toJSON();
-  return api("/api/hub/phone/subscribe", { method: "POST", body: { endpoint: j.endpoint, keys: j.keys, name: deviceName() } });
+  let r = await handIn();
+  if (r.device && r.device.gone) {
+    const kinds = r.device.kinds;
+    await sub.unsubscribe();
+    sub = await make();
+    r = await handIn();
+    if (r.device && r.device.gone) throw new Error(t("This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on."));
+    if (kinds) await api("/api/hub/phone/prefs", { method: "POST", body: { endpoint: sub.endpoint, kinds } }).catch(() => null);
+  }
+  return r;
 }
 // After signing in: notifications allowed on this device go to the person signed in now. Craft Conductor not
 // knowing this device (a fresh install, #309), or it being the person's before (#313), is put right by
@@ -354,11 +368,26 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
     load();
   };
   const test = async () => {
-    const sub = await subscription();
-    if (!sub) return;
-    const r = await api("/api/hub/phone/test", { method: "POST", body: { endpoint: sub.endpoint } }).catch((e) => { toast(e.message, true); return null; });
+    const send = async () => {
+      const sub = await subscription();
+      if (!sub) return null;
+      mine = sub;
+      return api("/api/hub/phone/test", { method: "POST", body: { endpoint: sub.endpoint } });
+    };
+    const isGone = (x) => !!x && !x.ok && [404, 410].includes((x.results[0] || {}).status);
+    let r = null, off = false;  // (off: Craft Conductor doesn't have this device any more)
+    try {
+      r = await send();
+      off = isGone(r);
+      if (off) {  // its push service closed its address for good: a new one, and once more (#581)
+        await pushSubscribe(await navigator.serviceWorker.getRegistration());
+        r = await send();
+        off = isGone(r);
+      }
+    } catch (e) { toast(e.message, true); r = null; off = off || e.status === 404; }
     if (r) toast(r.ok ? "Sent: it should appear in a moment"
       : tf("It didn't go through: {error}", { error: (r.results[0] || {}).error || t("the push service said no") }), !r.ok);
+    if (off) load();
   };
   const useTailscale = async () => {
     const r = await api("/api/hub/phone/tailscale", { method: "POST", body: { on: true } }).catch((e) => { toast(e.message, true); return null; });

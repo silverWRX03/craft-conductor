@@ -16,7 +16,6 @@ import re
 import secrets
 import threading
 import time
-import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
@@ -27,6 +26,7 @@ from .http import HttpError
 from .mods.base import ModError
 from .friendextras import ExtrasError
 from .join import Invite, Joiner, JoinError, _supports_quick_play, validate_pack
+from .opener import open_url
 
 log = logging.getLogger(__name__)
 
@@ -216,7 +216,7 @@ class JoinUI:
         self._lock = threading.Lock()
         self.httpd: ThreadingHTTPServer | None = None
         self.url = ""
-        self.open_browser = webbrowser.open
+        self.open_browser = open_url
 
     # ------------------------------------------------------------ state
     def _say(self, line: str) -> None:
@@ -696,7 +696,7 @@ def launchers_slug(pack: dict, mc: Path) -> str:
 
 
 def run(invite: Invite | None, pack: dict | None = None, mc_dir: Path | None = None,
-        open_browser=webbrowser.open) -> int | None:
+        open_browser=open_url) -> int | None:
     """Show the page; ``None`` when no browser could be opened (use the console instead)."""
     ui = JoinUI(invite, pack=pack, mc_dir=mc_dir)
     if pack is None and hand_over(ui.joiner.mc, invite):

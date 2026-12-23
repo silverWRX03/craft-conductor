@@ -212,3 +212,81 @@ def test_an_invited_person_cant_fill_the_owners_devices(tmp_path):
     with pytest.raises(push.PushError, match="up to 5"):
         p.subscribe(f"{FCM}sam-more", key, auth, "Sam's", who="user:sam")
     assert p.subscribe(f"{FCM}owner", key, auth, "Owner's")["name"] == "Owner's"
+
+
+def gone(monkeypatch, p, status=410):
+    """The push service says every address with "gone" in it is closed for good."""
+    monkeypatch.setattr(p, "_post", lambda k, sub, payload, tag: status if "gone" in sub["endpoint"] else 201)
+
+
+@pytest.mark.parametrize("status", [404, 410])
+def test_an_address_that_is_gone_isnt_taken_again(tmp_path, monkeypatch, status):
+    """A phone whose push address had died handed the same one in each time notifications were turned on: "on",
+    and every notification failed (HTTP 410). Craft Conductor says so now, and the page makes a new one (#581)."""
+    p = push.Push(tmp_path)
+    gone(monkeypatch, p, status)
+    _, key, auth = phone()
+    p.subscribe(FCM + "gone", key, auth, "Phone")
+    p.set_kinds(FCM + "gone", ["crash", "status"])
+    assert p.send_now({"title": "t", "body": "b"})[0]["status"] == status
+    assert p.subscriptions() == [] and FCM not in p.path.read_text()   # (remembered as a hash, not the address)
+    again = push.Push(tmp_path)   # (also after a restart)
+    assert again.subscribe(FCM + "gone", key, auth, "Phone") == {"gone": True, "kinds": ["crash", "status"]}
+    assert again.subscriptions() == []
+    assert again.subscribe(FCM + "new", key, auth, "Phone")["name"] == "Phone"
+    # Someone else signing in there isn't told what the person before them had chosen.
+    assert again.subscribe(FCM + "gone", key, auth, "Phone", who="user:sam") == {"gone": True, "kinds": None}
+
+
+def test_an_error_that_isnt_for_good_keeps_the_device(tmp_path, monkeypatch):
+    p = push.Push(tmp_path)
+    _, key, auth = phone()
+    p.subscribe(FCM, key, auth, "Phone")
+    for status in (400, 403, 413, 429, 500, 503):
+        monkeypatch.setattr(p, "_post", lambda k, sub, payload, tag, status=status: status)
+        assert p.send_now({"title": "t", "body": "b"})[0]["ok"] is False
+    assert len(p.subscriptions()) == 1 and "id" in p.subscribe(FCM, key, auth, "Phone")
+
+
+def test_the_addresses_that_are_gone_are_a_short_list_for_each_person(tmp_path, monkeypatch):
+    p = push.Push(tmp_path)
+    gone(monkeypatch, p)
+    _, key, auth = phone()
+    p.subscribe(FCM + "gone-owner", key, auth, "Phone")
+    p.send_now({"title": "t", "body": "b"})
+    for n in range(push.GONE_KEPT + 3):   # (an invited person's can't push the owner's out)
+        made = p.subscribe(f"{FCM}gone{n}", key, auth, "Sam's", who="user:sam")
+        p.send_now({"title": "t", "body": "b"}, only=made["id"])
+    assert len(p._load()["gone"]) == push.GONE_KEPT + 1
+    assert "gone" in p.subscribe(FCM + "gone-owner", key, auth, "Phone")
+    assert "gone" in p.subscribe(f"{FCM}gone{push.GONE_KEPT + 2}", key, auth, "Sam's", who="user:sam")
+    assert "id" in p.subscribe(f"{FCM}gone0", key, auth, "Sam's", who="user:sam")   # (the oldest is forgotten)
+
+
+def test_a_device_turned_on_again_while_a_notification_was_on_its_way(tmp_path, monkeypatch):
+    """The same dead address handed in again (a new id) before the push service's answer came: it goes too, with
+    what it has chosen by then."""
+    p = push.Push(tmp_path)
+    _, key, auth = phone()
+    p.subscribe(FCM, key, auth, "Phone")
+
+    def post(k, sub, payload, tag):
+        p.subscribe(FCM, key, auth, "Phone")
+        p.set_kinds(FCM, ["join"])
+        return 410
+    monkeypatch.setattr(p, "_post", post)
+    p.send_now({"title": "t", "body": "b"})
+    assert p.subscriptions() == [] and p.subscribe(FCM, key, auth, "Phone") == {"gone": True, "kinds": ["join"]}
+
+
+def test_an_older_or_damaged_push_file_still_loads(tmp_path):
+    _, key, auth = phone()
+    device = {"id": "a1", "endpoint": FCM, "p256dh": key, "auth": auth, "name": "Phone", "created": 1.0,
+              "service": "fcm.googleapis.com", "who": "owner"}
+    for extra in ({}, {"gone": None}, {"gone": 5}, {"gone": [7, {}, {"hash": 3}]}):   # ({}: from before 0.31.5)
+        p = push.Push(tmp_path)
+        p.path.write_text(json.dumps({"vapid": "1f", "subscriptions": [device], **extra}))
+        assert [d["name"] for d in p.subscriptions()] == ["Phone"]
+        assert p.subscribe(FCM + "2", key, auth, "Tablet")["name"] == "Tablet"
+        p._forget_gone([device])
+        assert "gone" in p.subscribe(FCM, key, auth, "Phone") and [d["name"] for d in p.subscriptions()] == ["Tablet"]

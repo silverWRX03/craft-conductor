@@ -2170,8 +2170,8 @@ class Hub:
             hub_panel_path(self.home).write_text(ui.url, encoding="utf-8")  # (opening Craft Conductor again finds it)
             self.settle_update()
             if self.open_browser:
-                import webbrowser
-                threading.Timer(1.0, webbrowser.open, args=(ui.url,)).start()
+                from .opener import open_url
+                threading.Timer(1.0, open_url, args=(ui.url,)).start()
             next_scan, next_self_check = 0.0, time.monotonic() + 30
             next_status = time.monotonic() + 20
             next_tunnels = time.monotonic() + 60

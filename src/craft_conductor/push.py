@@ -5,13 +5,15 @@ Apple, Mozilla or Microsoft) and two keys. Every message Craft Conductor would p
 crash, a friend asking to join, an update held back, lag...) is then encrypted for each device and
 handed to its push service, which delivers it even when the app is closed.
 
-Kept in ``<hub state>/push.json`` (readable by its owner only): this computer's VAPID key, and the
-subscriptions. Only the push services' own addresses are accepted, so a subscription can't make
+Kept in ``<hub state>/push.json`` (readable by its owner only): this computer's VAPID key, the
+subscriptions, and the addresses a push service said are gone for good (as hashes: a browser can hand such an
+address in again, and must make a new one, #581). Only the push services' own addresses are accepted, so a subscription can't make
 Craft Conductor send requests anywhere else.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import queue
@@ -32,6 +34,7 @@ log = logging.getLogger(__name__)
 FILE = "push.json"
 MAX_SUBSCRIPTIONS = 20         # the owner's devices
 PERSON_SUBSCRIPTIONS = 5       # each invited person's (their own: they can't fill the owner's)
+GONE_KEPT = 10                 # addresses that are gone for good, remembered for each person
 SUBJECT = "https://github.com/silverWRX03/craft-conductor"
 TTL = 24 * 3600          # a phone that's off gets it when it's back on, within a day
 PUSH_HOSTS = re.compile(
@@ -92,6 +95,10 @@ def allowed_endpoint(endpoint: str) -> bool:
         bool(PUSH_HOSTS.fullmatch(u.hostname.lower())) and len(endpoint) <= 1000
 
 
+def _hash(endpoint: str) -> str:
+    return hashlib.sha256(endpoint.encode()).hexdigest()
+
+
 class Push:
     def __init__(self, state_dir: Path):
         self.path = state_dir / FILE
@@ -117,6 +124,9 @@ class Push:
             subs = subs if isinstance(subs, list) else []
             data["subscriptions"] = [x for x in subs if isinstance(x, dict)
                                      and all(isinstance(x.get(k), str) for k in ("id", "endpoint", "name"))]
+        if "gone" in data:
+            gone = data["gone"] if isinstance(data["gone"], list) else []
+            data["gone"] = [g for g in gone if isinstance(g, dict) and isinstance(g.get("hash"), str)]
         return data
 
     def _save(self, data: dict) -> None:
@@ -172,6 +182,9 @@ class Push:
         return chosen
 
     def subscribe(self, endpoint: str, p256dh: str, auth: str, name: str, who: str = "owner") -> dict:
+        """Turn notifications on for a device. An address its push service said is gone for good isn't taken
+        again: ``{"gone": True, "kinds": what this person's device had chosen, or None}``, and the page makes a
+        new one (#581)."""
         if not isinstance(endpoint, str) or not allowed_endpoint(endpoint):
             raise PushError("that isn't a push service Craft Conductor knows (Google, Apple, Mozilla or Microsoft)")
         try:
@@ -183,6 +196,10 @@ class Push:
         name = re.sub(r"[^\w .,'()-]", "", str(name or ""))[:40].strip() or "A device"
         with self.lock:
             data = self._load()
+            gone = next((g for g in data.get("gone", []) if g["hash"] == _hash(endpoint)), None)
+            if gone:
+                log.info("the push address of %s is gone for good; its browser has to make a new one", name)
+                return {"gone": True, "kinds": gone.get("kinds") if gone.get("who") == who else None}
             self._key(data)
             subs = [s for s in data.get("subscriptions", []) if s["endpoint"] != endpoint]
             limit = MAX_SUBSCRIPTIONS if who == "owner" else PERSON_SUBSCRIPTIONS
@@ -211,6 +228,24 @@ class Push:
             data["subscriptions"] = keep
             self._save(data)
             return len(subs) - len(keep)
+
+    def _forget_gone(self, devices: list[dict]) -> None:
+        """Their push service said these addresses are gone for good: forget the devices, and remember the
+        addresses (as hashes) with whose device it was and what it had chosen to hear about."""
+        with self.lock:
+            data = self._load()
+            subs, gone = data.get("subscriptions", []), data.get("gone", [])
+            for device in devices:
+                s = next((s for s in subs if s["endpoint"] == device["endpoint"]), device)  # (as it is now)
+                who, digest = s.get("who") or "owner", _hash(s["endpoint"])
+                gone = [g for g in gone if g["hash"] != digest]
+                theirs = [g for g in gone if g.get("who") == who]
+                if len(theirs) >= GONE_KEPT:
+                    gone.remove(theirs[0])  # (the oldest)
+                gone.append({"hash": digest, "who": who, "kinds": s.get("kinds", DEFAULT_KINDS)})
+            dead = {d["endpoint"] for d in devices}
+            data["subscriptions"], data["gone"] = [s for s in subs if s["endpoint"] not in dead], gone
+            self._save(data)
 
     # ---------------------------------------------------------------- sending
     def notify(self, title: str, body: str, url: str = "/", tag: str = "", kind: str | None = None,
@@ -268,7 +303,7 @@ class Push:
             else:
                 err = ""
             if status in (404, 410):
-                gone.append(s["id"])
+                gone.append(s)
             ok = status is not None and 200 <= status < 300
             if ok:
                 self.sent += 1
@@ -276,8 +311,8 @@ class Push:
                 self.last_error = err or f"HTTP {status}"
                 log.warning("phone notification to %s failed: %s", s["name"], self.last_error)
             results.append({"id": s["id"], "name": s["name"], "ok": ok, "status": status, "error": err})
-        for sub_id in gone:
-            self.unsubscribe(sub_id=sub_id)
+        if gone:
+            self._forget_gone(gone)
         return results
 
     def _post(self, key: int, sub: dict, payload: bytes, tag: str) -> int:

@@ -4890,5 +4890,6 @@
   "mod": "모드",
   "dependency": "종속 모드",
   "Stopped.": "중지되었습니다.",
-  "modpack": "모드팩"
+  "modpack": "모드팩",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "이 브라우저가 더 이상 작동하지 않는 푸시 주소를 계속 사용하고 있습니다. 이 기기에서 앱을 제거하고 다시 설치한 다음 알림을 켜세요."
 }

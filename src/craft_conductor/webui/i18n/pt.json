@@ -4890,5 +4890,6 @@
   "mod": "mod",
   "dependency": "dependência",
   "Stopped.": "Parado.",
-  "modpack": "modpack"
+  "modpack": "modpack",
+  "This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on.": "Este navegador continua usando um endereço de notificações que não funciona mais. Remova o app deste dispositivo, instale-o de novo e depois ative as notificações."
 }
