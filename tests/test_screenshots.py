@@ -61,6 +61,7 @@ def test_documentation_screenshots(tmp_path, http, modrinth, fake_java, monkeypa
         site = tmp_path / "_site"
         shutil.copytree(ROOT / "site", site)
         shutil.copy2(ROOT / "src" / "craft_conductor" / "webui" / "icon.png", site / "icon.png")
+        shutil.copytree(ROOT / "src" / "craft_conductor" / "webui" / "fonts", site / "fonts")
         invite = join.Invite("203.0.113.25", 8766, "A" * 24, "F" * 43)
         mods = [{"name": title, "filename": filename, "url": f"https://cdn.modrinth.com/data/{slug.upper()}/{filename}",
                  "sha1": "0" * 40, "side": "both"} for slug, title, _, filename, _ in MODS

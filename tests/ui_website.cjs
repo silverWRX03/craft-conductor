@@ -194,8 +194,28 @@ const base = process.argv[2];
       assert.ok(await testing.locator('section#download').isVisible(), 'its links go back to the homepage');
       await testing.close();
       const join = await ctx.newPage();
+      watch(join, base, problems, `${name} invite page`);
       await join.goto(base + 'join/');
       assert.ok((await join.textContent('body')).length > 50, 'the invite page shows');
+      // A made-up invite: the page a friend sees, in the app's Modern look, with nothing blocked by its CSP.
+      const code = 'craft-conductor-' + Buffer.from(`203.0.113.25|8766|${'A'.repeat(24)}|${'F'.repeat(43)}`).toString('base64url');
+      await join.goto(base + 'join/#' + code + '/Family%20Survival');
+      await join.getByRole('heading', { name: "You're invited to play on Family Survival" }).waitFor();
+      const look = await join.evaluate(async () => {
+        await document.fonts.load('16px Roboto');
+        const css = (s) => getComputedStyle(document.querySelector(s));
+        return { font: css('body').fontFamily, loaded: document.fonts.check('16px Roboto'), title: css('h1').textTransform, card: parseFloat(css('.card').borderRadius),
+          low: [...document.querySelectorAll('a.btn, button, select, summary')].filter((e) => e.getClientRects().length && e.getBoundingClientRect().height < 44).map((e) => e.textContent) };
+      });
+      assert.match(look.font, /^"?Roboto/, 'the invite page has the app\'s font');
+      assert.ok(look.loaded, 'the font is served and allowed');
+      assert.equal(look.title, 'none', 'no capitals');
+      assert.ok(look.card >= 14, 'rounded cards');
+      assert.deepEqual(look.low, [], 'every button is at least 44 pixels high');
+      await noSidewaysScroll(join, 'the invite page');
+      await shot(join, `${name}-invite`);
+      await join.setViewportSize({ width: 360, height: 780 });
+      await noSidewaysScroll(join, 'the invite page on a phone');
       await join.close();
     });
 

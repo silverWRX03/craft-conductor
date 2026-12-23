@@ -53,7 +53,19 @@ function languagePicker() {
     try { localStorage.setItem(LANG_KEY, sel.value); } catch (_) { /* private mode */ }
     location.reload();
   } }, Object.entries(LANG_NAMES).map(([code, name]) => h("option", { value: code, selected: code === LANG }, name)));
-  return h("p", { class: "muted small center" }, "🌐 ", sel);
+  return h("p", { class: "muted small language" }, icon("globe"), sel);
+}
+
+// The app's own line icons (webui/app-core.js), drawn in the text's colour.
+const ICONS = {
+  download: ["M12 3v12m0 0-4-4m4 4 4-4", "M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"],
+  globe: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0", "M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"],
+};
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", class: "icon", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const d of ICONS[name]) svg.append(document.createElementNS(svg.namespaceURI, "path")), svg.lastChild.setAttribute("d", d);
+  return svg;
 }
 
 function h(tag, attrs, ...children) {
@@ -154,7 +166,7 @@ function render() {
   };
   const link = (key) => h("a", { href: `${RELEASES}/download/${DOWNLOADS[key][1]}`, onclick: download(key) }, DOWNLOADS[key][0]);
   const main = os ? h("a", { class: "btn big", href: `${RELEASES}/download/${DOWNLOADS[os][1]}`, onclick: download(os) },
-    t("⬇ Download Craft Conductor for {os}", { os: t(DOWNLOADS[os][0]) })) : null;
+    icon("download"), h("span", {}, t("⬇ Download Craft Conductor for {os}", { os: t(DOWNLOADS[os][0]) }).replace(/^⬇\s*/, ""))) : null;
 
   root.replaceChildren(
     h("div", { class: "card" },
