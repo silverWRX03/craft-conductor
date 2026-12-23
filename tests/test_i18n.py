@@ -703,10 +703,10 @@ def test_a_blank_at_each_end_holds_values_not_sentences():
     (#534). Such an entry fills its blanks with values (a number, a name, a list of names) or words that have
     their own translation: no whole text on the pages is taken apart by one ("TCP port 25565" still is translated:
     test_filled_in_text_is_translated)."""
-    # (filled with values: "{setting} must be between {min} and {max}"; the page uses its own entry)
-    values = {"memory must be between 1 and 32 GB"}
     for code, got in i18n_rules().items():
-        loose = [x for x in got["loose"] if x[0] not in values]
+        # ("{setting} must be between {min} and {max}" is filled with values; "the port must be between..." has its own,
+        # as "that isn't a version of this modpack" does beside "{version} isn't a version of {pack}")
+        loose = [x for x in got["loose"] if " must be between " not in x[0] and x[0] != "that isn't a version of this modpack"]
         assert loose == [], (code, loose[:5])
 
 
@@ -773,7 +773,7 @@ def test_every_job_is_shown_in_words():
 
 # Lines of a job's message that are only values (the shared Java's "Java 21: 21.0.5+11"), shown as they are.
 JOB_VALUES = {"Java {v1}: {v2}"}
-SENTENCE = re.compile(r"(?<=[.!?]) (?=[A-Z])")
+SENTENCE = re.compile(r"(?<=[.!?])(?<!e\.g\.) (?=[A-Z])")  # ("e.g. D:\\backups" is one sentence)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
@@ -818,20 +818,22 @@ def _pieces(text):
 
 def _untranslated(texts, code):
     keys = {re.sub(r"\{\w+\}", "{}", k) for k in catalog(code)}
-    return [x for x in texts if any(re.sub(r"\{\w+\}", "{}", p) not in keys for p in _pieces(x))]
+    has = lambda p: re.sub(r"\{\w+\}", "{}", p) in keys
+    return [x for x in texts if not has(x) and not all(map(has, _pieces(x)))]
 
 
 NAMES = {"craft", "conductor", "minecraft", "playit", "gg", "discord", "geyser", "bedrock", "tailscale", "cloudflare",
          "windows", "java", "eula", "tcp", "udp", "tps", "ip", "gb", "whitelist", "dashboard", "fabric", "quilt", "neoforge",
          "forge", "paper", "modrinth", "curseforge", "hangar", "mojang", "bluemap", "dynmap", "google", "drive", "dropbox",
-         "onedrive", "apple", "mozilla", "microsoft", "github"}
-SAMPLES = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555"]  # what the blanks are filled in with
+         "onedrive", "apple", "mozilla", "microsoft", "github", "homebrew", "brew", "cloudflared", "sudo",
+         "reset", "token"}  # (Reset Token: a button on Discord's own page)
+SAMPLES = ["Alpha-1", "B-22", "C-333", "D-4444", "E-55555", "F-666666"]  # what the blanks are filled in with
 
 
 def _english_left(text, out) -> str | None:
     """Three English words in a row of ``text`` that are still in ``out``, two of them not names (German says "in Craft
     Conductor" too); None when there are none. Commands, addresses, files and settings stay as they are."""
-    words = re.findall(r"[A-Za-z']+", re.sub(r"\{v\d\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
+    words = re.findall(r"[A-Za-z']+", re.sub(r"\{[^{}]*\}|`[^`]*`|\[[^\]]*\]|\S*[._/\\]\w\S*", " ", text))
     for i in range(len(words) - 2):
         three = words[i:i + 3]
         if sum(w.lower() not in NAMES for w in three) >= 2 and re.search(r"\b" + r"\W+".join(map(re.escape, three)) + r"\b", out):
@@ -874,11 +876,16 @@ def test_every_notice_and_answer_from_the_server_is_translated():
 
 def _in_each_language(texts, fn="t"):
     """What the page's t() (or another function of i18n.js) makes of each text, in each language."""
-    r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI), json.dumps(list(texts)), fn],
-                       capture_output=True, text=True, encoding="utf-8", timeout=60,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    assert r.returncode == 0, r.stderr
-    return json.loads(r.stdout)
+    texts, out = list(texts), {}
+    for i in range(0, len(texts), 150):  # (a command line on Windows holds 32,000 characters)
+        r = subprocess.run(["node", str(Path(__file__).with_name("i18n_filled.cjs")), str(WEBUI),
+                            json.dumps(texts[i:i + 150]), fn],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert r.returncode == 0, r.stderr
+        for code, got in json.loads(r.stdout).items():
+            out.setdefault(code, {}).update(got)
+    return out
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
@@ -1008,7 +1015,8 @@ def test_error_messages_are_shown_in_the_language():
     the language, with its values as they are."""
     from server_texts import server_texts
     listed = json.loads(UNTRANSLATED_ERRORS.read_text(encoding="utf-8"))
-    texts = [x for x in server_texts().errors if x not in listed and _pieces(x)]
+    # (a setting's name and another error's words, "tunnel.address: {v1}", is the same in most languages)
+    texts = [x for x in server_texts().errors if x not in listed and _pieces(x) and not re.fullmatch(r"\w+\.[\w{}]+(: \{v\d\})?", x)]
     assert "you don't have permission to do that on this server" in texts and len(texts) > 150
     filled = {x: re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x) for x in texts}
     for code, got in _in_each_language(filled.values()).items():
