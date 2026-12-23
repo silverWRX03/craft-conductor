@@ -2781,6 +2781,7 @@ class HubApi:
         return {"available": not self.hub.is_single, "network_access": self.web.remote_on(),
                 "configured": self.hub.web.host not in ("127.0.0.1", "localhost", "::1"),
                 "running_on_network": self.web.host not in ("127.0.0.1", "localhost", "::1"),
+                "ways_in": [] if self.hub.is_single else self.web.doors.ways_in(),
                 "strong": self.web.remote_ok(), "mode": auth.mode, "rules": webauth.STRONG_RULES,
                 "port": self.web.httpd.server_address[1] if self.web.httpd else self.web.port,
                 "tls": self.web.tls, "tls_cert": self.hub.web.tls_cert, "tls_key": self.hub.web.tls_key,

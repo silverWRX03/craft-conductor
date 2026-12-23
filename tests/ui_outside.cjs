@@ -24,8 +24,20 @@ const fs = require('node:fs');
   assert.equal(await chooser.locator('[data-outside="tailscale"]').getAttribute('aria-pressed'), 'true');   // (pre-selected: private)
   await dialog.getByText('Never:').waitFor();
   assert.match(await dialog.innerText(), /point playit\.gg at it: anyone on the internet could reach it/);
+  // Another option picked while the window reloads after that stays picked (the reload is held back here).
+  let release; const held = new Promise((r) => { release = r; });
+  await page.route('**/api/hub/remote', async (route) => { await held; await route.continue(); });
   await dialog.getByRole('button', { name: 'Use Tailscale', exact: true }).click();
   await page.locator('.toast', { hasText: 'Ready: your devices can open https://' + tsName }).waitFor();
+  await chooser.locator('[data-outside="cloudflare"]').click();
+  const reloaded = page.waitForResponse('**/api/hub/cloudflare');
+  release();
+  await reloaded;
+  await page.unroute('**/api/hub/remote');
+  await dialog.getByText(/Cloudflare, another company, sits in the middle/).waitFor();
+  assert.equal(await chooser.locator('[data-outside="cloudflare"]').getAttribute('aria-pressed'), 'true');
+  await chooser.locator('[data-outside="tailscale"]').click();
+  await dialog.getByText('Ready. On your devices').waitFor();
   await dialog.getByText('Let the people you invited in, too').click();
   await dialog.getByText('Share just this computer (simplest):').waitFor();
 

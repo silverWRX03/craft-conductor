@@ -374,6 +374,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
   if ($("#remote")) return;
   const body = h("div", {});
   let timer = null;
+  const outside = {};   // (the way in from outside that's picked: kept when this reloads)
   const close = () => { clearInterval(timer); $("#remote").remove(); };
   document.body.append(h("div", { class: "modal-backdrop", id: "remote", role: "dialog", "aria-modal": "true", "aria-labelledby": "remote-title" },
     h("div", { class: "modal remote" },
@@ -419,8 +420,15 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
       setup ? "Finish creating your server first. Craft Conductor will apply remote access automatically, then return here for phone setup before Friends. Your setup and servers stay open."
         : ["Apply this change without closing Craft Conductor. Your servers and work stay open. ",
           h("button", { class: "btn small", onclick: async () => { await act(() => api("/api/hub/network/apply", { method: "POST" })); load(); } }, "Apply remote access")]) : null;
+    // Switched off, but a tunnel with a switch of its own still lets devices in: said here, with its Stop button (#569)
+    const stopWay = (path, body) => async () => { await act(() => api(path, { method: "POST", body }), "Stopped"); load(); };
+    const stillOpen = r.configured ? [] : r.ways_in.map((way) => h("div", { class: "notice small mt-s", role: "status" },
+      way === "tailscale" ? "Phones and other computers can still get in through Tailscale: it has a switch of its own. "
+        : "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own. ",
+      way === "tailscale" ? h("button", { class: "btn small", onclick: stopWay("/api/hub/phone/tailscale", { on: false }) }, "Stop using Tailscale for this")
+        : h("button", { class: "btn small", onclick: stopWay("/api/hub/cloudflare/stop", {}) }, "Stop now")));
     // 3. away from home: Tailscale, or Cloudflare's quick tunnel for a few hours
-    const away = [outsideChooser(r.strong, load)];  // (Use Tailscale changes the pairing addresses below too, #213)
+    const away = [outsideChooser(r.strong, load, outside)];  // (Use Tailscale changes the pairing addresses below too, #213)
     // HTTPS (optional)
     const cert = h("input", { value: r.tls_cert || "", placeholder: "Certificate file (.crt / .pem)", "aria-label": "Certificate file" });
     const key = h("input", { value: r.tls_key || "", placeholder: "Key file (.key / .pem)", "aria-label": "Key file" });
@@ -485,7 +493,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
     fill(body,
       step(1, "A strong password", pw),
       step(2, "Let other devices connect", h("label", { class: "row check-row" }, toggle, h("span", {}, "Allow access from phones and other computers")),
-        !r.strong ? h("p", { class: "small muted" }, "Set a strong password first.") : null, restartNote),
+        !r.strong ? h("p", { class: "small muted" }, "Set a strong password first.") : null, restartNote, stillOpen),
       step(3, "Away from home", ...away, https),
       step(4, "People, and their phones",
         h("p", { class: "small" }, "Invite helpers with their own login and per-server permissions. Paired phones match their permissions."),

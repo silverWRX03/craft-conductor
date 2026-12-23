@@ -3174,7 +3174,6 @@
   "Craft Conductor runs your Minecraft server on this computer and keeps it and its mods up to date.": "Craft Conductor는 이 컴퓨터에서 Minecraft 서버를 실행하고, 서버와 모드를 최신으로 유지합니다.",
   "It connects to the internet to download Minecraft, mod loaders, mods, Java and its own updates (from Mojang, Modrinth, CurseForge, Fabric, Quilt, NeoForge, Forge, Adoptium and GitHub).": "Minecraft, 모드 로더, 모드, Java, 자체 업데이트를 내려받기 위해 인터넷에 연결합니다(Mojang, Modrinth, CurseForge, Fabric, Quilt, NeoForge, Forge, Adoptium, GitHub).",
   "It does not collect usage data. There is no analytics, tracking, advertising or account.": "사용 데이터를 수집하지 않습니다. 분석, 추적, 광고, 계정이 없습니다.",
-  "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "월드, 설정, 백업은 이 컴퓨터에 남습니다. 웹훅을 설정했을 때 Discord로 보내는 메시지 말고는 아무것도 업로드하지 않습니다. 친구 다운로드를 켜면 링크가 있는 누구나 서버 이름, 주소, Minecraft 버전, 모드 목록을 볼 수 있습니다.",
   "It changes files in your server folder: it replaces the mods and loader files it installed, and makes a backup first.": "서버 폴더의 파일을 바꿉니다. 자신이 설치한 모드와 로더 파일을 교체하며, 먼저 백업합니다.",
   "Moving a world to a newer Minecraft version can't be undone. Restoring a backup is the only way back.": "월드를 더 새로운 Minecraft 버전으로 옮기면 되돌릴 수 없습니다. 백업 복원만이 되돌리는 유일한 방법입니다.",
   "Minecraft belongs to Mojang, and each mod belongs to its author. You accept Minecraft's EULA separately.": "Minecraft는 Mojang의 것이고, 각 모드는 제작자의 것입니다. Minecraft EULA는 따로 동의합니다.",
@@ -3647,5 +3646,8 @@
   "Waiting for sign-in… (up to {minutes} minutes)": "로그인 기다리는 중… (최대 {minutes}분)",
   "The sign-in took longer than {minutes} minutes: start it again.": "로그인이 {minutes}분을 넘었습니다. 다시 시작하세요.",
   "Did Google say \"rate_limit_exceeded\"? Then try again later, or use your own Google client ID (Advanced).": "Google에 \"rate_limit_exceeded\"가 표시되었나요? 그렇다면 나중에 다시 시도하거나, 내 Google 클라이언트 ID를 사용하세요(고급).",
-  "the server isn't reading its console: it may be frozen": "서버가 콘솔을 읽지 않습니다. 멈춘 것일 수 있습니다"
+  "the server isn't reading its console: it may be frozen": "서버가 콘솔을 읽지 않습니다. 멈춘 것일 수 있습니다",
+  "Your worlds, settings and backups stay on this computer. Nothing is uploaded, except what you turn on yourself: copies of backups in a cloud you connect, and messages to Discord if you set up a webhook. If you switch on a friend download, anyone with its link can see the server's name, address, Minecraft version and mod list.": "월드, 설정, 백업은 이 컴퓨터에 남습니다. 직접 켠 것 말고는 아무것도 업로드하지 않습니다. 연결한 클라우드로 복사하는 백업과, 웹훅을 설정했을 때 Discord로 보내는 메시지입니다. 친구 다운로드를 켜면 링크가 있는 누구나 서버 이름, 주소, Minecraft 버전, 모드 목록을 볼 수 있습니다.",
+  "Phones and other computers can still get in through Tailscale: it has a switch of its own.": "휴대폰과 다른 컴퓨터가 아직 Tailscale로 들어올 수 있습니다. Tailscale에는 별도의 스위치가 있습니다.",
+  "Phones and other computers can still get in through the Cloudflare link: it has a switch of its own.": "휴대폰과 다른 컴퓨터가 아직 Cloudflare 링크로 들어올 수 있습니다. 이 링크에는 별도의 스위치가 있습니다."
 }

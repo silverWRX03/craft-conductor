@@ -134,16 +134,17 @@ const OUTSIDE_TEXT = {
   never: "Don't forward the control panel's port or point playit.gg at it: anyone on the internet could reach it.",
 };
 // `changed`: after Use Tailscale or Stop, the dialog around it reloads (its pairing addresses change too).
-function outsideChooser(strong, changed = null) {
+// `kept` belongs to that dialog: the option picked stays picked when it reloads.
+function outsideChooser(strong, changed = null, kept = {}) {
   const box = h("div", { class: "outside" });
-  let ts = null, cf = null, funnelAllowed = false, pick = null, polls = 0, pollTimer = null, endTimer = null;
+  let ts = null, cf = null, funnelAllowed = false, polls = 0, pollTimer = null, endTimer = null;
   const out = h("div", { class: "mt-s" });
   const load = async () => {
     const [p, c] = await Promise.all([api("/api/hub/phone?tailscale=1").catch(() => null), api("/api/hub/cloudflare").catch(() => null)]);
     ts = p && p.tailscale;
     funnelAllowed = !!(p && p.funnel_allowed);
     cf = c;
-    if (pick === null) pick = cf && cf.running ? "cloudflare" : "tailscale";
+    if (!kept.pick) kept.pick = cf && cf.running ? "cloudflare" : "tailscale";
     render();
     clearTimeout(pollTimer);
     // (while cloudflared downloads, or the tunnel opens: a few times, then it stops asking)
@@ -243,15 +244,15 @@ function outsideChooser(strong, changed = null) {
   };
   const render = () => {
     // (the same kind of chooser as Friends outside your home: one button each, the one picked pressed)
-    const choice = (id, title, tag) => h("button", { type: "button", class: "choice" + (pick === id ? " selected" : ""),
-      "aria-pressed": String(pick === id), "data-outside": id, onclick: () => { pick = id; fill(out); render(); } },
+    const choice = (id, title, tag) => h("button", { type: "button", class: "choice" + (kept.pick === id ? " selected" : ""),
+      "aria-pressed": String(kept.pick === id), "data-outside": id, onclick: () => { kept.pick = id; fill(out); render(); } },
       h("strong", {}, title, tag ? [" ", h("span", { class: "tag" }, tag)] : null), h("span", { class: "small muted" }, OUTSIDE_TEXT[id]));
     fill(box,
       h("p", { class: "small" }, "Home Wi-Fi connects directly. Away from home, pick a free option (control panel only):"),
       h("div", { class: "choices", role: "group", "aria-label": "Reach the control panel from outside" },
         choice("tailscale", "Tailscale", "recommended"), choice("cloudflare", "Cloudflare quick tunnel, for a few hours")),
       !strong ? h("div", { class: "notice warn small" }, "First set a strong password (step 1): anyone using these signs in from another device.") : null,
-      pick === "tailscale" ? tailscalePart() : cloudflarePart(),
+      kept.pick === "tailscale" ? tailscalePart() : cloudflarePart(),
       h("div", { class: "notice warn small mt-s" }, h("strong", {}, "Never: "), t(OUTSIDE_TEXT.never)));
   };
   fill(box, h("p", { class: "muted small" }, "Loading…"));

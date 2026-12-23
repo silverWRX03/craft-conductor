@@ -10,6 +10,9 @@ its fix will say which version it's in.
 - **Stop** could wait forever when a server had frozen so badly that it no longer read its console: Craft Conductor waited to type "stop" and never got to ending it by force. It now does, after the server's stop time-out. Typing a command to such a server says that it may be frozen (#574).
 - A friend who asked to join again while their first request was still waiting sent you another message each time. You get one per request now (#575).
 - Asking the control panel's API to install Java without saying which version answered "internal error" (#576).
+- Switching off **Allow access from phones and other computers** left the secure Tailscale address and the Cloudflare link open, as they have switches of their own, without saying so. It now says which one still lets devices in, with the button that stops it (#569).
+- The notice you accept before the first use said nothing is uploaded except Discord messages. It now names backups copied to a cloud you connect, too. Everyone is asked to accept the new wording once (#570).
+- In **Remote access & phones**, picking Cloudflare right after pressing **Use Tailscale** jumped back to Tailscale by itself when the window reloaded. The option you pick now stays picked (#579).
 
 ## 0.31.4 (2026-12-19)
 
