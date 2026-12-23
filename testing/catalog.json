@@ -10594,6 +10594,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1221,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with the Java permission on one server (Craft Conductor settings → People). Signed in as them on another device, open that server's Java page: folders start with ~ or [server folder], and your Windows user name isn't shown anywhere. Choose one of the Javas found: it's used from the next start. As the owner, the full folders still show.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1222,
     "section": "0.31.5 candidate fixes",
     "step": "Craft Conductor settings, Connections, Remote access & phones, with Tailscale running and not used yet: press Use Tailscale and, as soon as its message shows, pick Cloudflare quick tunnel. Cloudflare stays picked with its downsides under it, and doesn't jump back to Tailscale. Pick Tailscale again: it says Ready, with the address. (#579)",
