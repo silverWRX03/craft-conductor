@@ -51,14 +51,14 @@ def joiner(http, tmp_path):
                        say=lambda s: None)
 
 
-def test_the_server_names_its_modpack_file(http):
+def test_the_server_names_its_modpack_file(http, tmp_path):
     """CurseForge: the pack's file by CurseForge's API (its download and checksum); Modrinth: the version's
     primary file. Nothing is named for an author who keeps the pack to CurseForge's own app."""
     data = cf_pack()
     http.posts[f"{cf.API}/mods/files"] = lambda body: {"data": [{"id": 9001, "downloadUrl": CF_URL, "fileLength": len(data),
                                                                   "hashes": [{"value": hashlib.sha1(data).hexdigest(), "algo": 1}]}]}
     packfiles._known.clear()
-    m = SimpleNamespace(config=SimpleNamespace(modpack=configmod.Modpack("curseforge", "500", "9001", "Big Pack 1.0")),
+    m = SimpleNamespace(config=SimpleNamespace(modpack=configmod.Modpack("curseforge", "500", "9001", "Big Pack 1.0"), state_dir=tmp_path),
                         loader=SimpleNamespace(mods_folder="mods"), http=http,
                         providers={"curseforge": SimpleNamespace(api_key="test-key-not-real")})
     assert packfiles.describe(m) == {"kind": "curseforge", "name": "Big Pack 1.0", "url": CF_URL,

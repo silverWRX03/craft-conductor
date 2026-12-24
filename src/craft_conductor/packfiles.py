@@ -12,11 +12,18 @@ the way launchers import a pack: CurseForge's overrides folder; Modrinth's overr
 client-overrides/. The friend's own settings files (options.txt...) are only put there when missing.
 What was unpacked is remembered, so the next version of the pack replaces it and what it no longer
 has is removed.
+
+While the pack's site can't be reached, the server names the file it found last (kept on disk). When
+there's none, it says so (``UNKNOWN``) and friends' files stay as they are: naming nothing means the
+server isn't on a pack any more, and their copies of its files go (#618).
 """
 
 from __future__ import annotations
 
+import contextlib
+import json
 import logging
+import os
 import re
 import shutil
 import tempfile
@@ -27,6 +34,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import safearchive
+from .http import HttpError
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +42,11 @@ KINDS = ("curseforge", "modrinth")
 #: the friend's own settings: put there from the pack only when there's none yet, never replaced or removed
 KEEP_THEIRS = frozenset({"options.txt", "optionsof.txt", "optionsshaders.txt", "servers.dat"})
 CACHE_SECONDS = 3600
+#: ``pack_files`` when the server is on a pack whose file can't be looked up now, and never was. An older friend's
+#: app (before 0.31.5) refuses it with an error, before it changes anything.
+UNKNOWN = {"kind": "unknown"}
+KEPT = "pack-files.json"  # (in the server's state folder: what describe() found, by the pack's version)
+KEPT_VERSIONS = 10
 _SHA1 = re.compile(r"[0-9a-f]{40}")
 _known: dict[tuple[str, str], tuple[float, dict | None]] = {}
 _lock = threading.Lock()
@@ -42,45 +55,92 @@ _lock = threading.Lock()
 # ----------------------------------------------------------------- the server's side
 def describe(m) -> dict | None:
     """The modpack file the server ``m`` is on, for the friends' download: {kind, name, url, sha1,
-    size}; None when it wasn't made from a pack, or the file can't be downloaded by other apps."""
+    size}; None when it isn't on a pack, or the file can't be downloaded by other apps. While it can't be
+    looked up: what was found last, else UNKNOWN (never None: a friend's Update would remove the files, #618)."""
     rec = m.config.modpack
     if rec is None or rec.source not in KINDS or m.loader.mods_folder != "mods":
         return None
     key, now = (rec.source, rec.version), time.monotonic()
     with _lock:
         hit = _known.get(key)
-        if hit and now - hit[0] < CACHE_SECONDS:
-            return hit[1]
-    try:
-        found = _curseforge(m, rec) if rec.source == "curseforge" else _modrinth(m, rec)
-    except Exception as e:  # (friends still get the mods; asked again next time)
-        log.warning("couldn't look up the modpack's file for friends (%s): they get its mods only for now", e)
-        return None
-    with _lock:
-        if len(_known) > 200:
-            _known.clear()
-        _known[key] = (now, found)
+    if hit and now - hit[0] < CACHE_SECONDS:
+        found = hit[1]
+    else:
+        try:
+            found, why = _curseforge(m, rec) if rec.source == "curseforge" else _modrinth(m, rec), "no answer about it"
+        except Exception as e:  # (asked again next time)
+            found, why = UNKNOWN, e
+        if found == UNKNOWN:
+            log.warning("couldn't look up the modpack's file for friends (%s): they get what was found last", why)
+            kept = _kept(m, rec)
+            return kept[rec.version] if rec.version in kept else next(reversed(kept.values()), None) or dict(UNKNOWN)
+        with _lock:
+            if len(_known) > 200:
+                _known.clear()
+            _known[key] = (now, found)
+    _keep(m, rec, found)
     return found
 
 
+def note_soon(m) -> None:
+    """In the background: look up the file of the pack ``m`` is on now, when what it is isn't kept yet. So there's
+    something to name when its site can't be reached on the day a friend updates (#618)."""
+    rec = m.config.modpack
+    if rec is not None and rec.source in KINDS and rec.version not in _kept(m, rec):
+        threading.Thread(target=describe, args=(m,), daemon=True, name="pack-file").start()
+
+
+def _kept(m, rec) -> dict[str, dict | None]:
+    """What was found for this pack's versions, the last one friends were told about last."""
+    try:
+        data = json.loads((m.config.state_dir / KEPT).read_text(encoding="utf-8"))
+        if (data["source"], data["project"]) != (rec.source, rec.project):  # (another pack's)
+            return {}
+        return {version: checked(info) for version, info in data["versions"].items()}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError):  # (none yet, or damaged)
+        return {}
+
+
+def _keep(m, rec, found: dict | None) -> None:
+    with _lock:
+        before = list(_kept(m, rec).items())
+        now = [*(x for x in before if x[0] != rec.version), (rec.version, found)][-KEPT_VERSIONS:]
+        if now == before:
+            return
+        path = m.config.state_dir / KEPT
+        tmp = path.with_name(f".{KEPT}.{os.getpid()}.tmp")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(json.dumps({"source": rec.source, "project": rec.project, "versions": dict(now)}, indent=1),
+                           encoding="utf-8")
+            os.replace(tmp, path)
+        except OSError as e:
+            log.info("couldn't keep what the modpack's file is: %s", e)
+            with contextlib.suppress(OSError):
+                tmp.unlink(missing_ok=True)
+
+
+# (Each: the file; None when other apps can't download it; UNKNOWN when the answer doesn't say.)
 def _curseforge(m, rec) -> dict | None:
     from .curseforgepack import _Api, _sha1
     provider = m.providers.get("curseforge")
     key = getattr(provider, "api_key", "") if provider is not None else ""
     if not key or not rec.version.isdigit():
-        return None
-    f = _Api(m.http, key).files([int(rec.version)]).get(int(rec.version)) or {}
+        return UNKNOWN
+    f = _Api(m.http, key).files([int(rec.version)]).get(int(rec.version))
+    if not f:
+        return UNKNOWN
     return _entry("curseforge", rec.name, f.get("downloadUrl"), _sha1(f), f.get("fileLength"))
 
 
 def _modrinth(m, rec) -> dict | None:
     from .mods.modrinth import API
     if not re.fullmatch(r"[A-Za-z0-9]{1,64}", rec.version):
-        return None
+        return UNKNOWN
     files = (m.http.get_json(f"{API}/version/{rec.version}") or {}).get("files") or []
     f = next((x for x in files if isinstance(x, dict) and x.get("primary")), files[0] if files else {})
     f = f if isinstance(f, dict) else {}
-    return _entry("modrinth", rec.name, f.get("url"), (f.get("hashes") or {}).get("sha1"), f.get("size"))
+    return _entry("modrinth", rec.name, f.get("url"), (f.get("hashes") or {}).get("sha1"), f.get("size")) or UNKNOWN
 
 
 def _entry(kind: str, name, url, sha1, size) -> dict | None:
@@ -97,6 +157,8 @@ def checked(info: object) -> dict | None:
     from .clientpack import allowed_url
     if info is None:
         return None
+    if isinstance(info, dict) and info.get("kind") == UNKNOWN["kind"]:
+        return dict(UNKNOWN)
     if not isinstance(info, dict) or info.get("kind") not in KINDS or not allowed_url(str(info.get("url", ""))) \
             or not _SHA1.fullmatch(str(info.get("sha1", ""))):
         raise ValueError("the modpack's file isn't one Craft Conductor downloads")
@@ -106,9 +168,20 @@ def checked(info: object) -> dict | None:
             "size": size if isinstance(size, int) and size >= 0 else 0}
 
 
-def _download(http, info: dict, folder: Path) -> Path:
+def _not_now(say: Callable[[str], None]) -> None:
+    say("  couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later")
+
+
+def _download(http, info: dict, folder: Path) -> Path | None:
+    """The pack's file; None when its site doesn't have it any more."""
     from .modpack import MAX_PACK
-    return http.download(info["url"], folder / "pack.zip", sha1=info["sha1"], max_bytes=MAX_PACK)
+    try:
+        return http.download(info["url"], folder / "pack.zip", sha1=info["sha1"], max_bytes=MAX_PACK)
+    except HttpError as e:
+        if e.status not in (404, 410):
+            raise
+        log.warning("the modpack's file is gone from its site (%s)", e)
+        return None
 
 
 def _members(path: Path, kind: str, base: Path) -> tuple[zipfile.ZipFile, list[tuple[zipfile.ZipInfo, tuple[str, ...]]]]:
@@ -132,22 +205,26 @@ def _members(path: Path, kind: str, base: Path) -> tuple[zipfile.ZipFile, list[t
         raise
 
 
-def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[str], None] = print) -> int:
+def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[str], None] = print) -> int | None:
     """Put the pack's own files in ``game_dir`` (``info``: checked()). ``state`` is the game folder's
     record (join.MANIFEST): its ``pack_files`` says what was put there before, and is updated. Returns
-    how many files were written (0: up to date)."""
+    how many files were written (0: up to date), or None when they couldn't be had now."""
     before = state.get("pack_files") if isinstance(state.get("pack_files"), dict) else {}
     placed_before = {p for p in before.get("files") or [] if isinstance(p, str)}
     if info is None:  # (the server isn't on a pack any more)
         _remove(game_dir, placed_before)
         state.pop("pack_files", None)
         return 0
+    if info == UNKNOWN:  # (it is on one: what's here stays, and stays noted)
+        return _not_now(say)
     if before.get("sha1") == info["sha1"] and all(_inside(game_dir, p) and _inside(game_dir, p).is_file() for p in placed_before):
         return 0
     say(f"  downloading {info['name']}'s settings and scripts")
     placed: set[str] = set()
     with tempfile.TemporaryDirectory() as tmp:
-        z, members = _members(_download(http, info, Path(tmp)), info["kind"], game_dir)
+        if (path := _download(http, info, Path(tmp))) is None:
+            return _not_now(say)
+        z, members = _members(path, info["kind"], game_dir)
         with z:
             from .packupdate import copy_member
             for member, parts in members:
@@ -194,15 +271,19 @@ def _remove(game_dir: Path, rels: set[str]) -> None:
             log.info("couldn't remove the modpack's old %s: %s", rel, e)
 
 
-def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str], None] = print) -> int:
+def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str], None] = print) -> int | None:
     """Put the pack's own files in a modpack zip made for a launcher to import (its overrides/ folder).
-    Names already in ``out`` stay as they are (the server's address in servers.dat, the mods)."""
+    Names already in ``out`` stay as they are (the server's address in servers.dat, the mods). Returns as sync() does."""
     if info is None:
         return 0
+    if info == UNKNOWN:
+        return _not_now(say)
     say(f"  downloading {info['name']}'s settings and scripts")
     taken, added = set(out.namelist()), 0
     with tempfile.TemporaryDirectory() as tmp:
-        z, members = _members(_download(http, info, Path(tmp)), info["kind"], Path(tmp))
+        if (path := _download(http, info, Path(tmp))) is None:
+            return _not_now(say)
+        z, members = _members(path, info["kind"], Path(tmp))
         with z:
             for member, parts in members:
                 name = "overrides/" + "/".join(parts)

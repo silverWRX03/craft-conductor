@@ -5016,5 +5016,7 @@
   "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg خدمة خارجية: تأكد من أن برنامجها يعمل هنا وراجع status.playit.gg.",
   "Not in this backup, so kept but switched off: {file}": "غير موجود في هذه النسخة الاحتياطية، لذا أُبقي عليه لكنه متوقف: {file}",
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "لم يتغير شيء: لا يستطيع Craft Conductor معرفة الإضافات والملفات التي جاءت من الحزمة، لأنه لم يتمكن من الحصول على {pack} مجددًا: {why}",
-  "the modpack's file doesn't match its checksum": "ملف الحزمة لا يطابق المجموع الاختباري الخاص به"
+  "the modpack's file doesn't match its checksum": "ملف الحزمة لا يطابق المجموع الاختباري الخاص به",
+  "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "تعذّر الآن الحصول على إعدادات الحزمة وبرامجها النصية: لم يتغيّر أي منها. اضغط على تحديث مرة أخرى لاحقًا",
+  "downloading {name}'s settings and scripts": "جارٍ تنزيل إعدادات {name} وبرامجه النصية"
 }

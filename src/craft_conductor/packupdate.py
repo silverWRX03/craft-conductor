@@ -32,7 +32,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import config as configmod, lock as lockmod, ownfiles, safearchive
+from . import config as configmod, lock as lockmod, ownfiles, packfiles, safearchive
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
@@ -628,6 +628,7 @@ def _update(d, change: Change) -> str:
                 log.warning("couldn't start the server again after the failed pack update: %s", e)
         raise
     change.done()
+    packfiles.note_soon(m)
     try:
         from .daemon import decision_to_dict
         d.last_check = decision_to_dict(m, *m.check())

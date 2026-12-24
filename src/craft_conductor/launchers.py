@@ -151,12 +151,14 @@ def fetch_mods(joiner: "Joiner", pack: dict, dest: Path) -> list[tuple[dict, Pat
 
 
 def pack_files_into(joiner: "Joiner", pack: dict, z: zipfile.ZipFile) -> None:
-    """The modpack's own configs and scripts, in a zip a launcher imports (packfiles.py, #288)."""
+    """The modpack's own configs and scripts, in a zip a launcher imports (packfiles.py, #288). ``pack`` as after
+    Joiner.sync_mods."""
     from . import packfiles
     from .join import JoinError
     from .modpack import ModpackError
     try:
-        packfiles.add_to_zip(joiner.http, pack.get("pack_files"), z, joiner.say)
+        if packfiles.add_to_zip(joiner.http, pack.get("pack_files"), z, joiner.say) is None:
+            pack["pack_files"] = dict(packfiles.UNKNOWN)
     except HashMismatch as e:
         raise JoinError(f"{pack['pack_files']['name']} didn't match its checksum, so its files weren't added") from e
     except (ModpackError, HttpError, OSError) as e:
