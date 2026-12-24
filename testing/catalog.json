@@ -10948,6 +10948,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1268,
+    "section": "0.31.5 candidate fixes",
+    "step": "Stop a server with two mods and quit Craft Conductor. In the server's craft-conductor.toml, write a comment behind the first mod's heading: [[mods]]  # for the farm. Start Craft Conductor, open the server's Mods page, save the mod list, press Remove on that mod: it's gone from the page. Put the saved list back: both mods are there, each once. Quit again, take both [[mods]] blocks out of the file and write near the top, above the first heading, on one line: mods = [{ id = \"sodium\" }, { id = \"lithium\", required = false }]  # mine. Start Craft Conductor and add a third mod on the Mods page: all three are listed, lithium still as optional, and the server's other settings are as they were. (#638)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1269,
     "section": "0.31.5 candidate fixes",
     "step": "On a busy Windows PC (a video being made, or a big game loading), open a friend's invite with Craft Conductor for friends, and open the page's address in four more tabs quickly after each other: each one shows the server and its launchers within a few seconds, and none stays at 'Loading the server's details…' (#639).",

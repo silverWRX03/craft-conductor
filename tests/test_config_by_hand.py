@@ -8,6 +8,7 @@ import zipfile
 import pytest
 
 from craft_conductor import backup, clientpack, config as configmod, snapshots, transfer
+from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
 
 from test_manager import manager, update
@@ -110,3 +111,150 @@ def test_a_server_with_one_goes_on(make_config, http, modrinth, tmp_path, how):
     assert "rolled back" in snapshots.roll_back(archive, m)
     after = configmod.load(m.config.root).client
     assert after.enabled and after.token == new != TOKEN and after.mods == ["sodium"]
+
+
+# ------------------------------------------------------------------ the mods (#638)
+MODS = {
+    "as Craft Conductor writes them": '''
+[[mods]]
+source = "modrinth"
+id = "sodium"
+required = true
+
+[[mods]]
+source = "curseforge"
+id = 238222
+required = false  # nice to have
+''',
+    "a comment behind the heading": '''
+[[mods]]  # for the farm
+id = "sodium"
+
+[[mods]] # maps
+source = "curseforge"
+id = 238222
+required = false  # nice to have
+''',
+    "spaces and quotes": '''
+[[ mods ]]
+id = "sodium"  # fast
+  [[ "mods" ]]
+  source = "curseforge"
+  id = 238222
+  "required" = false  # nice to have
+''',
+    "one line": '''mods = [{ id = "sodium" }, { source = "curseforge", id = 238222, required = false }]  # mine, [all] of them
+''',
+    "one list": '''mods = [  # mine
+  # the "#1"
+  { id = "sodium" },  # fast, {really}
+  # maps
+  { source = "curseforge", id = 238222, required = false },
+  # that's all
+]
+''',
+}
+REST = '''
+# the server
+[server]  # it
+loader = "fabric"
+
+[web]
+# its door
+port = 8770
+'''
+
+
+def of(path) -> list[tuple]:
+    data = tomllib.loads(path.read_text(encoding="utf-8"))
+    assert {k: v for k, v in data.items() if k != "mods"} == tomllib.loads(REST)
+    text = path.read_text(encoding="utf-8")
+    assert all(line in text.splitlines() for line in REST.strip().splitlines() if line)
+    return [(x.get("source", "modrinth"), str(x["id"]), x.get("required", True)) for x in data.get("mods", [])]
+
+
+@pytest.fixture(params=MODS)
+def by_hand(request, tmp_path):
+    """A craft-conductor.toml with two mods, written each way they may be."""
+    path, mods = tmp_path / "craft-conductor.toml", MODS[request.param]
+    path.write_text(mods + REST if mods.startswith("mods =") else REST + mods, encoding="utf-8")
+    assert of(path) == [("modrinth", "sodium", True), ("curseforge", "238222", False)]
+    return path
+
+
+def test_a_mod_is_taken_out_whichever_way_it_is_written(by_hand):
+    before = by_hand.read_bytes()
+    assert not configmod.remove_mod(by_hand, "curseforge", "sodium") and by_hand.read_bytes() == before
+    assert configmod.remove_mod(by_hand, "modrinth", "sodium")
+    assert of(by_hand) == [("curseforge", "238222", False)]
+    assert configmod.remove_mod(by_hand, "curseforge", "238222") and not configmod.remove_mod(by_hand, "curseforge", "238222")
+    assert of(by_hand) == []
+
+
+def test_a_mod_is_added_whichever_way_the_others_are_written(by_hand):
+    configmod.append_mod(by_hand, ModSpec("modrinth", "lithium", channel="beta"))
+    assert of(by_hand) == [("modrinth", "sodium", True), ("curseforge", "238222", False), ("modrinth", "lithium", True)]
+
+
+def test_a_mod_becomes_optional_or_required_whichever_way_it_is_written(by_hand):
+    before = by_hand.read_bytes()
+    assert not configmod.set_mod_required(by_hand, "modrinth", "238222", True) and by_hand.read_bytes() == before
+    assert configmod.set_mod_required(by_hand, "modrinth", "sodium", False)
+    assert configmod.set_mod_required(by_hand, "curseforge", "238222", True)
+    assert of(by_hand) == [("modrinth", "sodium", False), ("curseforge", "238222", True)]
+
+
+def test_a_saved_list_is_put_back_whichever_way_the_mods_are_written(by_hand):
+    for _ in range(2):
+        configmod.set_mods(by_hand, [ModSpec("modrinth", "sodium"), ModSpec("modrinth", "lithium", required=False)])
+        assert of(by_hand) == [("modrinth", "sodium", True), ("modrinth", "lithium", False)]
+    configmod.set_mods(by_hand, [])
+    assert of(by_hand) == []
+
+
+def test_comments_stay_with_the_mods_and_the_tables_they_are_about(tmp_path):
+    path = tmp_path / "craft-conductor.toml"
+    path.write_text(MODS["one list"] + 'client.enabled = true  # friends\n' + REST, encoding="utf-8")
+    assert configmod.remove_mod(path, "modrinth", "sodium")
+    assert path.read_text(encoding="utf-8") == "# that's all\nclient.enabled = true  # friends\n" + REST + '''
+# mine
+# the "#1"
+# maps
+[[mods]]
+source = "curseforge"
+id = 238222
+required = false
+'''
+
+    path.write_text('''[server]
+loader = "fabric"
+
+# the farm
+[[mods]]  # big
+id = "a"  # one
+# version 2 is slow
+required = true
+
+# the maps
+[[mods]]
+id = "b"
+
+# its door
+[web]
+port = 8770
+''', encoding="utf-8")
+    assert configmod.remove_mod(path, "modrinth", "b") and configmod.set_mod_required(path, "modrinth", "a", False)
+    assert path.read_text(encoding="utf-8") == '''[server]
+loader = "fabric"
+
+# the farm
+[[mods]]  # big
+id = "a"  # one
+# version 2 is slow
+required = false
+
+# the maps
+# its door
+[web]
+port = 8770
+'''

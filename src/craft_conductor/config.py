@@ -836,62 +836,97 @@ def mod_block(spec: ModSpec) -> str:
     return f'\n[[mods]]\nsource = "{spec.source}"\nid = {ident}\nrequired = {str(spec.required).lower()}\n{channel}{datapack}{pack}'
 
 
+_MODS_HEADING = re.compile(r"""\s*\[\[\s*(?:mods|"mods"|'mods')\s*\]\]\s*(#.*)?$""")
+_PIECES = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|#[^\n]*|[\[\]{}\n]""")  # (a text, a comment, a bracket, a line's end)
+
+
+def _mod_lines(path: Path) -> list[str]:
+    """craft-conductor.toml's lines, each mod in a ``[[mods]]`` block. Written by hand as ``mods = [ … ]``, they become
+    blocks at the end of the file: both can't be there. A comment beside or above a mod stays with it."""
+    lines = read_text(path).splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    end = next((i for i, line in enumerate(lines) if re.match(r"\s*\[", line)), len(lines))
+    at, to, mods = next(((i, j, found["mods"]) for i, j, found in _statements(lines, 0, end) if "mods" in found), (0, 0, None))
+    if not isinstance(mods, list) or not all(isinstance(x, dict) for x in mods):
+        return lines
+    above, behind, stay = [[] for _ in mods], [""] * len(mods), []
+    depth = done = 0
+    beside = False  # (a mod ended on this line)
+    for piece in _PIECES.findall("".join(lines[at:to])):
+        if piece in ("[", "{"):
+            depth += 1
+        elif piece in ("]", "}"):
+            depth -= 1
+            if piece == "}" and depth == 1:
+                done, beside = done + 1, True
+        elif piece == "\n":
+            beside = False
+        elif piece.startswith("#"):
+            if depth and beside:
+                behind[done - 1] = f"  {piece}"
+            else:
+                (above[done] if depth and done < len(mods) else stay).append(f"{piece}\n")
+    lines[at:to] = stay
+    for mod, before, comment in zip(mods, above, behind):
+        lines += ["\n", *before, f"[[mods]]{comment}\n", *(f"{_key(k)} = {_literal(v)}\n" for k, v in mod.items())]
+    return lines
+
+
+def _mod_blocks(lines: list[str]) -> list[tuple[int, int, dict]]:
+    """Each ``[[mods]]`` block: its first line, the one after its last value, and what it says."""
+    heads = [i for i, line in enumerate(lines) if re.match(r"\s*\[", line)] + [len(lines)]
+    out = []
+    for i, end in zip(heads, heads[1:]):
+        if _MODS_HEADING.match(lines[i]):
+            values = _statements(lines, i + 1, end)
+            out.append((i, values[-1][1] if values else i + 1, {k: v for _, _, found in values for k, v in found.items()}))
+    return out
+
+
+def _mod_at(lines: list[str], source: str, mod_id: str) -> list[tuple[int, int]]:
+    return [(i, j) for i, j, mod in _mod_blocks(lines) if str(mod.get("id")) == mod_id and mod.get("source", "modrinth") == source]
+
+
+def _without(lines: list[str], blocks: list[tuple[int, int]]) -> list[str]:
+    """``lines`` without these mod blocks, and the empty lines under them. A comment above the next heading stays."""
+    for i, j in reversed(blocks):
+        while j < len(lines) and not lines[j].strip():
+            j += 1
+        del lines[i:j]
+    return lines
+
+
 @_one_edit_at_a_time
 def append_mod(path: Path, spec: ModSpec) -> None:
-    text = read_text(path)
-    if not text.endswith("\n"):
-        text += "\n"
-    write_text(path, text + mod_block(spec))
+    write_text(path, "".join(_mod_lines(path)) + mod_block(spec))
 
 
 @_one_edit_at_a_time
 def remove_mod(path: Path, source: str, mod_id: str) -> bool:
     """Remove a ``[[mods]]`` block, leaving the rest of the file (and its comments) intact."""
-    lines = read_text(path).splitlines(keepends=True)
-    # Split into chunks that each start at a table header.
-    chunks: list[list[str]] = [[]]
-    for line in lines:
-        if re.match(r"^\s*\[", line):
-            chunks.append([])
-        chunks[-1].append(line)
-    kept, removed = [], False
-    for chunk in chunks:
-        if chunk and chunk[0].strip() == "[[mods]]":
-            body = tomllib.loads("".join(chunk[1:]))
-            if str(body.get("id")) == mod_id and body.get("source", "modrinth") == source:
-                removed = True
-                continue
-        kept.append(chunk)
-    if removed:
-        write_text(path, "".join(line for chunk in kept for line in chunk))
-    return removed
+    lines = _mod_lines(path)
+    blocks = _mod_at(lines, source, mod_id)
+    if blocks:
+        write_text(path, "".join(_without(lines, blocks)))
+    return bool(blocks)
 
 
 @_one_edit_at_a_time
 def set_mod_required(path: Path, source: str, mod_id: str, required: bool) -> bool:
     """Set ``required`` in a ``[[mods]]`` block in place: the rest of the block (its channel, its
     datapack, comments) and its place in the list stay as they are. False if it isn't listed."""
-    lines = read_text(path).splitlines(keepends=True)
-    chunks: list[list[str]] = [[]]
-    for line in lines:
-        if re.match(r"^\s*\[", line):
-            chunks.append([])
-        chunks[-1].append(line)
-    literal = "true" if required else "false"
-    for chunk in chunks:
-        if not (chunk and chunk[0].strip() == "[[mods]]"):
-            continue
-        body = tomllib.loads("".join(chunk[1:]))
-        if str(body.get("id")) != mod_id or body.get("source", "modrinth") != source:
-            continue
-        for i, line in enumerate(chunk):
-            if i and re.match(r"^\s*required\s*=", line):
-                chunk[i] = re.sub(r"^(\s*required\s*=\s*)[^#\s]+", lambda m: m.group(1) + literal, line, count=1)
+    lines = _mod_lines(path)
+    for i, j in _mod_at(lines, source, mod_id)[:1]:
+        literal = "true" if required else "false"
+        for at, to, found in _statements(lines, i + 1, j):
+            if "required" in found:
+                indent = re.match(r"[ \t]*", lines[at])[0]
+                lines[at:to] = [f"{indent}required = {literal}{_comment(''.join(lines[at:to]))}\n"]
                 break
         else:  # (written by hand without it: it was required)
-            at = max(i for i, line in enumerate(chunk) if line.strip())
-            chunk.insert(at + 1, f"required = {literal}\n" if chunk[at].endswith("\n") else f"\nrequired = {literal}\n")
-        write_text(path, "".join(line for c in chunks for line in c))
+            lines.insert(j, f"required = {literal}\n")
+        write_text(path, "".join(lines))
         return True
     return False
 
@@ -899,16 +934,9 @@ def set_mod_required(path: Path, source: str, mod_id: str, required: bool) -> bo
 @_one_edit_at_a_time
 def set_mods(path: Path, specs: list[ModSpec]) -> None:
     """Replace every ``[[mods]]`` block with ``specs``, keeping the rest of the file as it is."""
-    lines = read_text(path).splitlines(keepends=True)
-    chunks: list[list[str]] = [[]]
-    for line in lines:
-        if re.match(r"^\s*\[", line):
-            chunks.append([])
-        chunks[-1].append(line)
-    kept = "".join(line for chunk in chunks if not (chunk and chunk[0].strip() == "[[mods]]") for line in chunk)
-    if kept and not kept.endswith("\n"):
-        kept += "\n"
-    write_text(path, kept + "".join(mod_block(spec) for spec in specs))
+    lines = _mod_lines(path)
+    kept = _without(lines, [(i, j) for i, j, _ in _mod_blocks(lines)])
+    write_text(path, "".join(kept) + "".join(mod_block(spec) for spec in specs))
 
 
 @_one_edit_at_a_time
