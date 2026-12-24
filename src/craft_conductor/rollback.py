@@ -30,6 +30,7 @@ import time
 from importlib import metadata
 from pathlib import Path
 
+from .java import process_mark
 from .removal import rmtree
 
 log = logging.getLogger(__name__)
@@ -152,8 +153,10 @@ def check_new_version(expected: str, runner=subprocess.run, timeout: int = PREFL
 
 # ------------------------------------------------------------------ the pending update
 def write_pending(state_dir: Path, old: str, new: str, argv: list[str], pid: int | None = None) -> None:
-    (Path(state_dir) / NEW_COPY).unlink(missing_ok=True)
-    _write(Path(state_dir) / PENDING, {"from": old, "to": new, "argv": argv, "pid": pid or os.getpid(),
+    from .daemon import drop_pid
+    drop_pid(Path(state_dir) / NEW_COPY)
+    pid = pid or os.getpid()
+    _write(Path(state_dir) / PENDING, {"from": old, "to": new, "argv": argv, "pid": pid, "mark": process_mark(pid),
                                        "started": time.time(), "restart_at": None, "confirmed": None})
 
 
@@ -172,18 +175,22 @@ def mark_restarting(state_dir: Path) -> None:
 def note_new_copy(state_dir: Path, pid: int | None) -> None:
     """The restart started the new copy as ``pid``: if it's gone before it says it's up, the guard puts
     the previous version back at once instead of waiting out ``GUARD_SECONDS`` (#194)."""
+    from .daemon import note_pid
     if pid:
         try:
-            (Path(state_dir) / NEW_COPY).write_text(str(int(pid)))
+            note_pid(Path(state_dir) / NEW_COPY, int(pid))
         except OSError:
             pass  # (the guard then waits the full time, as before)
 
 
-def _new_copy(state_dir: Path) -> int | None:
+def _new_copy_ended(state_dir: Path) -> bool:
+    """The process the restart started was noted, and it's gone (never so when the note can't be read)."""
+    from .daemon import noted_pid
+    path = Path(state_dir) / NEW_COPY
     try:
-        return int((Path(state_dir) / NEW_COPY).read_text().strip())
+        return int(path.read_text().strip()) > 0 and not noted_pid(path)
     except (OSError, ValueError):
-        return None
+        return False
 
 
 def result(state_dir: Path) -> dict | None:
@@ -211,7 +218,7 @@ def confirm(state_dir: Path, version: str) -> dict | None:
     data = pending(state_dir)
     if not data or data.get("confirmed") or not selfupdate.same_version(data.get("to", ""), version):
         return None  # (not the version being installed, or it already said so)
-    data["confirmed"] = {"at": time.time(), "pid": os.getpid()}
+    data["confirmed"] = {"at": time.time(), "pid": os.getpid(), "mark": process_mark(os.getpid())}
     _write(Path(state_dir) / PENDING, data)
     return record_result(state_dir, True, data.get("from", ""), version, f"Craft Conductor was updated to {version}")
 
@@ -258,6 +265,32 @@ def spawn_guard(state_dir: Path, backup: Path, popen=subprocess.Popen) -> None:
     popen(argv, **kwargs)
 
 
+def _runs(said: dict | None, when: str, unsure: bool = True) -> int | None:
+    """The process an update's note names (its number, its start, and ``when`` it was noted), while it runs and is that
+    very Craft Conductor: another program can have its number by now (#611). ``unsure``: whether one that can't be
+    told apart counts. It does when it's only looked for; it never does when it would be ended."""
+    from .daemon import is_noted
+    pid = (said or {}).get("pid")
+    return pid if pid and is_noted(pid, said.get("mark"), said.get(when), unsure) else None
+
+
+def _noted(path: Path, unsure: bool = True) -> int | None:
+    """The same for a Craft Conductor's note of its own (hub.pid), and the one the restart leaves of the new copy."""
+    from .daemon import noted_pid
+    try:
+        return noted_pid(path, unsure)
+    except OSError:
+        return None
+
+
+def _to_end(state_dir: Path, data: dict):
+    """What still runs of an update that didn't work, each looked at when it's its turn to be ended."""
+    yield _noted(state_dir / "hub.pid", unsure=False)
+    yield _runs(data.get("confirmed"), "at", unsure=False)
+    yield _noted(state_dir / NEW_COPY, unsure=False)  # (one that hangs before it notes itself in hub.pid)
+    yield _runs(data, "started", unsure=False)
+
+
 def _alive(pid: int | None) -> bool:
     if not pid:
         return False
@@ -290,11 +323,12 @@ def guard(state_dir: Path, now=time.time, sleep=time.sleep, popen=subprocess.Pop
     Waits for the running copy to restart (it records the moment); then the new copy has
     ``guard_seconds`` to confirm it's up and ``stable_seconds`` to stay up. Otherwise it's replaced by the
     previous version, which is started again with the same command line."""
+    from .daemon import drop_pid
     state_dir = Path(state_dir)
     try:
         return _guard(state_dir, backup_dir(state_dir), now, sleep, popen, poll, guard_seconds, stable_seconds)
     finally:
-        (state_dir / NEW_COPY).unlink(missing_ok=True)
+        drop_pid(state_dir / NEW_COPY)
 
 
 def _guard(state_dir: Path, backup: Path, now, sleep, popen, poll: float, guard_seconds: float,
@@ -305,16 +339,16 @@ def _guard(state_dir: Path, backup: Path, now, sleep, popen, poll: float, guard_
             return "abandoned"  # (cleared by someone else: nothing to guard)
         restart_at, confirmed = data.get("restart_at"), data.get("confirmed")
         if confirmed:
-            if not _alive(confirmed.get("pid")):
+            if not _runs(confirmed, "at"):
                 return _revert(state_dir, backup, data, "the new version stopped right after starting", now, sleep, popen)
             if now() - confirmed["at"] >= stable_seconds:
                 (state_dir / PENDING).unlink(missing_ok=True)
                 forget(backup)
                 return "confirmed"
         elif restart_at is None:
-            if not _alive(data.get("pid")):
+            if not _runs(data, "started"):
                 return "abandoned"  # (Craft Conductor was closed before restarting: the new files wait for the next start)
-        elif (new := _new_copy(state_dir)) and not _alive(new) and not (pending(state_dir) or {}).get("confirmed"):
+        elif _new_copy_ended(state_dir) and not (pending(state_dir) or {}).get("confirmed"):
             return _revert(state_dir, backup, data, "the new version stopped right after starting", now, sleep, popen)
         elif now() - restart_at > guard_seconds:
             return _revert(state_dir, backup, data, "the new version didn't start in time", now, sleep, popen)
@@ -325,8 +359,8 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
     from . import selfupdate
     old, new = data.get("from", ""), data.get("to", "")
     log.error("update to %s didn't work (%s); putting %s back", new, why, old)
-    for candidate in (_hub_pid(state_dir), (data.get("confirmed") or {}).get("pid"), data.get("pid")):
-        _stop(candidate, sleep=sleep)
+    for ours in _to_end(state_dir, data):
+        _stop(ours, sleep=sleep)
     (state_dir / PENDING).unlink(missing_ok=True)
     try:
         restore(backup)
@@ -345,14 +379,6 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
         kwargs["start_new_session"] = True
     popen(list(data.get("argv") or []), **kwargs)
     return "reverted"
-
-
-def _hub_pid(state_dir: Path) -> int | None:
-    from .daemon import noted_pid
-    try:
-        return noted_pid(Path(state_dir) / "hub.pid")  # (never another program that has its number by now, #611)
-    except OSError:
-        return None
 
 
 def run_guard_from_env() -> int | None:

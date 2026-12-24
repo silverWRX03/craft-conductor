@@ -426,14 +426,15 @@ def _started(pid: int) -> float | None:
     return None  # (macOS: not read; the note counts as long as the process number is in use)
 
 
-def same_process(pid: int, noted: float | None) -> bool:
+def same_process(pid: int, noted: float | None, unsure: bool = True) -> bool:
     """Whether process ``pid`` is still the one that wrote its note (at ``noted``). A note left by a Java that
     ended can name a process number Windows has since given to another program (Chrome): that program
-    started after the note was written, and the note is stale (#315). When it can't be told, it counts."""
+    started after the note was written, and the note is stale (#315). When it can't be told, it counts
+    (``unsure``)."""
     if noted is None:
-        return True
+        return unsure
     started = _started(pid)
-    return started is None or started <= noted + 5  # (the note is written just after the process starts)
+    return unsure if started is None else started <= noted + 5  # (the note is written just after the process starts)
 
 
 def process_mark(pid: int) -> str | None:

@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import cli, config as configmod, hub as hubmod, rollback
+from craft_conductor import cli, config as configmod, daemon, hub as hubmod, rollback
 from craft_conductor.daemon import drop_pid, note_pid, noted_pid, running_pid_in
 from craft_conductor.uninstall import run_elsewhere
 from test_hub import login
@@ -149,3 +149,86 @@ def test_an_update_put_back_ends_nobody_else(tmp_path, program, monkeypatch, ear
     assert put_back() == []
     copy = program(tmp_path / "hub.pid")  # (the new copy itself is still found, and ended)
     assert put_back() == [copy.pid]
+
+
+ago = time.time() - 3600
+
+
+def an_update(state, **said):
+    """An update to 0.31.5 that restarted a while ago, as its file says it."""
+    rollback._write(state / rollback.PENDING, {"from": "0.31.4", "to": "0.31.5", "argv": ["craft-conductor"], "started": ago,
+                                               "restart_at": time.time() - 20, "confirmed": None, **said})
+
+
+@pytest.fixture
+def guard(monkeypatch):
+    """guard(state): the guard of an update, with the version before it "put back". What it did, the numbers it ended,
+    and the seconds it took."""
+    monkeypatch.setattr(rollback, "restore", lambda backup: None)
+
+    def run(state, **kw):
+        ended, clock = [], [time.time()]
+        monkeypatch.setattr(rollback, "_stop", lambda pid, **kw: ended.append(pid))
+        said = rollback.guard(state, now=lambda: clock[0], sleep=lambda s: clock.append(clock.pop() + s), popen=lambda *a, **kw: None, **kw)
+        return said, [pid for pid in ended if pid], clock[0] - time.time()
+    return run
+
+
+@OLD
+@pytest.mark.parametrize("which", ["the copy that restarted", "the new copy", "the new copy, up"])
+def test_an_updates_own_numbers_are_checked_too(tmp_path, program, guard, which, earlier_version):
+    """The copy that restarted has ended since, and so has the new one: another program that got its number is left alone,
+    and isn't taken for the new copy."""
+    other = program()
+    mark = {} if earlier_version else {"mark": "that one's start"}
+    if which == "the copy that restarted":
+        an_update(tmp_path, pid=other.pid, **mark)
+        said, ended, took = guard(tmp_path)
+        assert took > 150  # (nothing is known of the new copy: it had its time)
+    elif which == "the new copy":
+        an_update(tmp_path, pid=0)
+        before_it_went_off(tmp_path / rollback.NEW_COPY, other.pid, earlier_version)
+        said, ended, took = guard(tmp_path)
+        assert took < 10
+    else:
+        an_update(tmp_path, pid=0, confirmed={"at": ago, "pid": other.pid, **mark})
+        said, ended, took = guard(tmp_path)
+        assert took < 10
+    assert said == "reverted" and ended == [] and other.poll() is None
+    assert not list(tmp_path.glob(rollback.NEW_COPY + "*"))
+
+
+def test_a_new_copy_that_hangs_before_its_note_is_ended(tmp_path, program, guard):
+    """It never got as far as hub.pid: the restart noted which process it started."""
+    new = program()
+    an_update(tmp_path, pid=0)
+    rollback.note_new_copy(tmp_path, new.pid)
+    said, ended, took = guard(tmp_path)
+    assert (said, ended) == ("reverted", [new.pid]) and took > 150
+
+
+def test_the_copy_that_never_restarted_is_ended(tmp_path, program, guard):
+    old = program()
+    rollback.write_pending(tmp_path, "0.31.4", "0.31.5", ["craft-conductor"], pid=old.pid)
+    rollback.mark_restarting(tmp_path)  # (it hung there)
+    assert guard(tmp_path)[:2] == ("reverted", [old.pid])
+
+
+def test_one_that_cannot_be_told_apart_is_not_ended(tmp_path, program, guard, monkeypatch):
+    new = program()
+    an_update(tmp_path, pid=new.pid, mark="its start")
+    (tmp_path / "hub.pid").write_text(str(new.pid))
+    rollback.note_new_copy(tmp_path, new.pid)
+    monkeypatch.setattr("craft_conductor.daemon.process_mark", lambda pid: None)
+    monkeypatch.setattr("craft_conductor.java._started", lambda pid: None)
+    said, ended, took = guard(tmp_path)
+    assert (said, ended) == ("reverted", []) and took > 150  # (looked for, it counts as running: the new copy has its time)
+    an_update(tmp_path, pid=0, confirmed={"at": time.time(), "pid": new.pid, "mark": "its start"})
+    assert guard(tmp_path)[0] == "confirmed"
+
+
+def test_a_restart_into_a_new_version_is_the_same_process(monkeypatch):
+    """Outside Windows the process stays the same, but macOS then says another program's name after its start."""
+    monkeypatch.setattr("craft_conductor.daemon.process_mark", lambda pid: "macos Thu Dec 24 09:46:01 2026 /venv/bin/python3.12")
+    assert daemon.is_noted(os.getpid(), "macos Thu Dec 24 09:46:01 2026 /venv/bin/python", time.time())
+    assert not daemon.is_noted(os.getpid(), "macos Thu Dec 24 09:46:00 2026 /venv/bin/python3.12", time.time())
