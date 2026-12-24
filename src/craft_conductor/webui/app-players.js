@@ -23,7 +23,8 @@ views.players = () => {
   };
   // (data-fkey: where the focus goes when the list is rebuilt; Op and De-op, Ban and Pardon, are one place)
   const SLOT = { kick: "kick", op: "op", deop: "op", "whitelist-add": "wl", "whitelist-remove": "wl", ban: "ban", pardon: "ban", "ban-ip": "banip", "pardon-ip": "banip" };
-  const btn = (label, action, target, cls = "", where = "") => h("button", { class: `btn small ${cls}`, "data-act": "player", "data-action": action,
+  // (nothing can be changed while its Minecraft from before still runs, `left`: the notice says so, #609)
+  const btn = (label, action, target, cls = "", where = "") => h("button", { class: `btn small ${cls}`, disabled: data.left, "data-act": "player", "data-action": action,
     "data-target": target, "data-fkey": `${where}:${target}:${SLOT[action] || action}` }, label);
   delegate(body, {
     player: (b) => run(b.dataset.action, b.dataset.target),
@@ -90,10 +91,12 @@ views.players = () => {
     searchStatus.textContent = term ? tf("{n} matching", { n: totalMatches }) : "";
 
     refill(body, JSON.stringify([r, term, expanded]),   // (rebuilt when the lists, filter, or expanded row changed: see refill)
-      r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
+      r.left ? h("div", { class: "notice warn" }, "Its Minecraft is still running from before. Players may still be on it, but they can't be seen here, and nothing here can be changed until it has stopped.")
+        : r.running ? null : h("div", { class: "notice" }, "The server is stopped. Changes are written to its player files and apply when it starts. Kicking needs the server running."),
       !r.online_mode ? dismissible("offline-mode", h("div", { class: "notice warn" }, "online-mode is off: anyone can join with any name, so bans and the whitelist only match names, not accounts.")) : null,
       h("div", { class: "grid mt" },
-        card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
+        r.left ? card(tf("Online now ({count})", { count: "—" }), h("p", { class: "empty" }, "Players may still be on it, but they can't be seen here."))
+          : card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
         card(tf("Operators ({count})", { count: countLabel(opList.length, r.ops.length) }), opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
           h("div", { class: "grow" }, h("strong", { translate: "no" }, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
@@ -102,7 +105,7 @@ views.players = () => {
           h("div", { class: "row mb" },
             h("span", { class: "grow" }, "Whitelist is ", h("strong", {}, r.whitelist_enabled ? "on" : "off"),
               h("span", { class: "muted small" }, r.whitelist_enabled ? ": only listed players can join" : ": anyone can join")),
-            h("button", { class: "btn small", "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
+            h("button", { class: "btn small", disabled: r.left, "data-act": "whitelist", "data-fkey": "wl-toggle" }, r.whitelist_enabled ? "Turn off" : "Turn on")),
           wlList.length ? h("ul", { class: "list" }, wlList.map((w) => h("li", {}, h("div", { class: "grow", translate: "no" }, w.name), btn("Remove", "whitelist-remove", w.name, "", "wl"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody whitelisted"),
           r.bedrock_prefix ? h("p", { class: "muted small mt-s" }, tf("Bedrock players: type {bedrock_prefix} and their Xbox gamertag (not a Java name) in Add or manage a player, then press Whitelist.", { bedrock_prefix: r.bedrock_prefix })) : null),
@@ -122,6 +125,7 @@ views.players = () => {
     const r = await api("/api/players").catch(() => null);
     if (!r) return;
     data = r;
+    for (const b of manage.querySelectorAll("button")) b.disabled = r.left;
     renderLists();
   };
 

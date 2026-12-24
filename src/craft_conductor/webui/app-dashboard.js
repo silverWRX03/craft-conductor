@@ -25,7 +25,7 @@ views.dashboard = () => {
       hubInfo && hubInfo.local ? play : null,
       r && r.running && (r.status === "bad" || r.status === "warn") ? slowTips() : null);
   };
-  const loadPerf = async () => { const r = await perf.load(); if (r) lag.setUp(!!r.running); renderTools(); };
+  const loadPerf = async () => { const r = await perf.load(); if (r) lag.setUp(!!r.running, !!r.left); renderTools(); };
   const pc = playersCard(con);
   const lagBanner = h("div");
   const problemBox = h("div");

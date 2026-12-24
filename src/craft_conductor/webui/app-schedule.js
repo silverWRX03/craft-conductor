@@ -497,7 +497,12 @@ function worldTools() {
     const r = await api("/api/world/tools").catch(() => null);
     if (!r) return;
     clearTimeout(poll);
-    if (!r.running) { fill(body, h("p", { class: "muted small" }, "Start the server to change game rules, world border, or terrain pre-generation.")); return; }
+    if (!r.running) {
+      fill(body, h("p", { class: "muted small" }, r.left
+        ? "Its Minecraft is still running from before. Stop it and start the server again to change game rules, world border, or terrain pre-generation."
+        : "Start the server to change game rules, world border, or terrain pre-generation."));
+      return;
+    }
     const rule = (x) => {
       const input = x.kind === "bool" ? h("input", { type: "checkbox", checked: x.value === "true" }) : h("input", { type: "number", value: x.value, class: "narrow" });
       input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), tf("{id} changed", { id: x.id })));

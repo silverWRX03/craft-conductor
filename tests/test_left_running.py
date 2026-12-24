@@ -329,6 +329,7 @@ def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
     row = next(x for x in c.get("/api/hub")[1]["servers"] if x["id"] == "alpha")
     assert row["state"] == "still running" and "still running" in row["problem"]
     assert "🟢 **Alpha**" in status_embed([row])["description"]  # (people can join it)
+    assert status_embed([row])["color"] == status_embed([{**row, "state": "running"}])["color"]
     assert row["players"] is None  # (not known: 0 would be nobody, and Stop wouldn't ask)
 
     # Nothing that writes the server's files, or copies them, whatever the page sends (an old one that's still open too)
@@ -346,6 +347,16 @@ def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
     assert c.post("/api/servers/alpha/updates/check", {})[0] == 200  # (looking is fine)
     wait_for(lambda: not d.job)
 
+    # The pages that only knew "running" and "stopped" are told; what has to reach it says why it can't
+    for page in ("players", "world/tools", "performance"):
+        got = c.get(f"/api/servers/alpha/{page}")[1]
+        assert got["left"] is True and got["running"] is False, (page, got)
+    assert c.get("/api/servers/alpha/webmap")[1]["running"]  # (a map that doesn't answer isn't waiting for Start)
+    for path, sent in (("command", {"command": "list"}), ("broadcast", {"message": "hi"}), ("world/rule", {"rule": "keepInventory", "value": "true"}),
+                       ("world/border", {"diameter": 1000}), ("world/chunky", {"action": "start"}), ("performance/lag", {}), ("performance/spark", {})):
+        status, body, _ = c.post(f"/api/servers/alpha/{path}", sent)
+        assert status == 409 and body["error"] == LeftRunning.WORDS, (path, status, body)
+
     port = next(x for x in c.get("/api/servers/alpha/doctor")[1]["checks"] if x["id"] == "port")
     assert not port["action"] and "still running from before" in port["detail"]
     assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 409
@@ -357,6 +368,7 @@ def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
     assert d.last_job["ok"], d.last_job
     s = c.get("/api/servers/alpha/status")[1]
     assert s["state"] == "stopped" and s["problem"] is None
+    assert not any(c.get(f"/api/servers/alpha/{page}")[1]["left"] for page in ("players", "world/tools", "performance"))
     assert (root / "server" / "world" / "level.dat").read_text() == "saved as it ended"
     assert c.post("/api/servers/alpha/server/start", {})[0] == 200
     wait_for(lambda: not d.job, 60)
@@ -476,6 +488,7 @@ def test_the_command_uninstalls_with_one_left_running(home, leave, monkeypatch, 
     assert "Players may still be on the server in" in asked[1] and "alpha" in asked[1]
     out = capsys.readouterr().out
     assert "still running from before: its players can't be told first" in out and "Nothing was changed" in out
+    assert "(players on them are told in game and given a minute, except where it says they can't be told):" in out
     assert process_mark(pid) and home.runner.calls == []
     assert cli.main(["uninstall", "--yes", "--delete-servers"]) == int(deaf)
     assert bool(process_mark(pid)) == deaf and home.runner.gone(home.alpha / "server" / "world") != deaf

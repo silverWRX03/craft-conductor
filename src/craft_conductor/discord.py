@@ -136,7 +136,7 @@ def status_embed(servers: list[dict], address: str = "", off: bool = False) -> d
         else:
             lines.append(f"🔴 **{name}**: offline")
     return {"title": "Minecraft servers", "description": "\n".join(lines)[:3500] or "No servers.",
-            "color": 0x3BA55C if any(s.get("state") == "running" for s in servers) and not off else 0x747F8D,
+            "color": 0x3BA55C if any(s.get("state") in ("running", "still running") for s in servers) and not off else 0x747F8D,
             "footer": {"text": "Kept up to date by Craft Conductor"}}
 
 

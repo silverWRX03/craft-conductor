@@ -50,12 +50,34 @@ const assert = require('node:assert/strict');
   assert.ok(seen.every((s) => /—/.test(s) && !/Nobody online|\d+ *\/ *\d+/.test(s)), seen.join(' | '));
   await shot('left-dashboard');
   await asked(() => page.locator('#btn-stop').click(), 'Stop');
+  const before = 'Its Minecraft is still running from before';
+  await page.locator(`.cc-perf-card[title="${before}"]`).waitFor({ timeout: 20000 });
+  await page.locator(`[data-fkey="find-lag"][title="${before}"]:disabled`).waitFor({ timeout: 20000 });
+  assert.equal(await page.locator('#pc-broadcast input').getAttribute('title'), before);
+  await page.getByRole('textbox', { name: 'Server command' }).fill('list');
+  await page.locator('.cc-send-btn').click();
+  await page.locator('.toast', { hasText: /still running from before .*: stop it first/ }).waitFor({ timeout: 15000 });
+
+  // The Players page: not stopped, no number, and nothing to press that would be refused
+  await page.goto(base + '/#s/alpha/players');
+  await page.locator('.notice', { hasText: "nothing here can be changed until it has stopped." }).waitFor({ timeout: 20000 });
+  const players = await page.locator('#main').innerText();
+  assert.ok(/Online now \(—\)/.test(players) && /they can't be seen here\./.test(players), players);
+  assert.ok(!/Online now \(\d|[Ss]erver is stopped|when it starts|Nobody online/.test(players), players);
+  for (const name of ['Op', 'De-op', 'Whitelist', 'Un-whitelist', 'Kick', 'Pardon', 'Ban', 'Ban IP', 'Turn on'])
+    assert.equal(await page.locator('#main').getByRole('button', { name, exact: true }).first().isDisabled(), true, name);
+  await shot('left-players');
+
+  await page.goto(base + '/#s/alpha/settings');
+  await page.getByText(/^Its Minecraft is still running from before\. Stop it and start the server again to change game rules/).waitFor({ timeout: 20000 });
+  assert.equal(await page.getByText(/^Start the server to/).count(), 0);
 
   await page.goto(base + '/#craft-conductor');
   await page.getByRole('button', { name: 'About & updates' }).click();
   await page.getByRole('button', { name: 'Uninstall Craft Conductor…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Uninstall Craft Conductor' });
   await dialog.getByText("Alpha (still running from before: its players can't be told first)").waitFor({ timeout: 20000 });
+  await dialog.getByText("(players on them are told in game and given a minute, except where it says they can't be told):").waitFor({ timeout: 5000 });
   assert.equal(await dialog.getByRole('checkbox', { name: "Stop them anyway, also where players can't be told first" }).isChecked(), false);
   await shot('left-uninstall');
   await dialog.getByLabel('Type your PIN again').fill('2468');

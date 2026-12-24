@@ -537,7 +537,7 @@
     "GET /api/players": (r) => {
       const p = r.s.players;
       const uuid = (name) => (p.known.find((k) => k.name === name) || { uuid: sim.uuid(name) }).uuid;
-      return { running: running(r.s), online: running(r.s) ? p.online.slice() : [], ops: p.ops.map((o) => ({ name: o.name, uuid: uuid(o.name), level: o.level })),
+      return { running: running(r.s), left: false, online: running(r.s) ? p.online.slice() : [], ops: p.ops.map((o) => ({ name: o.name, uuid: uuid(o.name), level: o.level })),
         whitelist_enabled: p.whitelist_enabled, whitelist: p.whitelist.map((name) => ({ name, uuid: uuid(name) })),
         bans: p.bans.map((b) => ({ name: b.name, uuid: uuid(b.name), reason: b.reason, created: b.created, source: b.source })), ip_bans: p.ip_bans.slice(),
         known: p.known.map((k) => ({ name: k.name, uuid: k.uuid })), online_mode: r.s.properties["online-mode"] !== "false",
@@ -679,8 +679,8 @@
     "GET /api/world/tools": (r) => {
       const s = r.s;
       const chunky = sim.hasMod(s, "chunky");
-      if (!running(s)) return { running: false, chunky };
-      return { running: true, rules: (rel().gamerules || []).map((x) => ({ id: x.id, kind: x.kind, value: String(s.world.rules[x.id] ?? x.default), words: x.words })),
+      if (!running(s)) return { running: false, left: false, chunky };
+      return { running: true, left: false, rules: (rel().gamerules || []).map((x) => ({ id: x.id, kind: x.kind, value: String(s.world.rules[x.id] ?? x.default), words: x.words })),
         border: s.world.border, chunky, progress: s.world.progress ? { ...s.world.progress, percent: sim.round(100 * s.world.progress.done / s.world.progress.total) } : null };
     },
     "POST /api/world/rule": (r) => {
@@ -743,7 +743,7 @@
       const s = r.s;
       const cur = running(s) && s.perf.samples.length ? s.perf.samples[s.perf.samples.length - 1] : null;
       const bad = cur && cur.tps < 18;
-      return { supported: true, running: running(s), current: cur, status: !running(s) ? "stopped" : bad ? "behind" : "ok",
+      return { supported: true, running: running(s), left: false, current: cur, status: !running(s) ? "stopped" : bad ? "behind" : "ok",
         words: !running(s) ? "stopped" : bad ? "falling behind now and then" : "running smoothly", samples: s.perf.samples.slice(), spark: sim.hasMod(s, "spark"), spark_url: null };
     },
     "GET /api/performance/lag": (r) => ({ finder: sim.lagFinder(r.s), report: r.s.lag && r.s.lag.report || null }),
