@@ -577,6 +577,20 @@ class Daemon:
             self.stop_requested.set()
         return True
 
+    def stays_off(self, proc) -> bool:
+        """For everything that stops a server and starts it again (a restart, an update): whether "stop" was used on
+        ``proc`` before that, in its console or in the game. The server is off then. Asked once ``proc`` has ended: a
+        big world takes its time to be saved, and it's still running meanwhile (#626)."""
+        if proc is None or proc.running or proc.typed_stop.by is None:
+            return False
+        self.stop_server()  # (an update has started it again, with what it put in)
+        proc.stopping = False
+        return self._stopped_by_command(proc)
+
+    def _start_again(self, proc) -> str:
+        self.stop_server()
+        return "stopped" if self.stays_off(proc) else self.start_server()
+
     def stop_server(self) -> str:
         self._stay_off()
         if not self.proc or not self.proc.running:
@@ -593,12 +607,15 @@ class Daemon:
     def restart_server(self, warn: bool = False) -> str:
         """``warn``: with players on, they're told in game and given a minute first (#205). Stop pressed
         meanwhile stops the server instead; Craft Conductor closing meanwhile stops it as it closes."""
+        proc = self.proc
+        if proc is not None and proc.typed_stop.by is not None:
+            self.stop_server()  # (it was stopping when Restart was pressed: what was asked for last counts)
+            return self.start_server()
         if warn and self.proc and self.proc.running and self.players:
             self.proc.say(f"Server restarting in {RESTART_WARNING} seconds")
             self.restart_warning = called_off = threading.Event()
             if self.job:
                 self.job["can_stop"] = True  # (the page keeps Stop pressable)
-            proc = self.proc
             try:
                 end = time.monotonic() + RESTART_WARNING
                 while not (called_off.is_set() or self.stop_requested.is_set()) and proc.running and time.monotonic() < end:
@@ -611,12 +628,9 @@ class Daemon:
                 return "not restarted: Craft Conductor is closing"
             if called_off.is_set():
                 return self.stop_server()
-            if not proc.running and self._stopped_by_command(proc):
-                return "stopped"
             if self.proc and self.proc.running:
                 self.proc.say("Restarting now!")
-        self.stop_server()
-        return self.start_server()
+        return self._start_again(proc)
 
     def call_off_restart(self) -> bool:
         """Stop pressed while a restart warns players: it stops instead of restarting (True)."""
@@ -725,9 +739,7 @@ class Daemon:
         def scheduled_restart():
             proc = self.proc
             self.m.countdown(proc, "Scheduled restart")
-            if self._stopped_by_command(proc):
-                return "stopped"
-            return self.restart_server()
+            return self._start_again(proc)
         if not self.submit("scheduled restart", scheduled_restart):
             self._restart_owed = due_at  # (something else started just now: next time)
 
@@ -1220,9 +1232,8 @@ class Daemon:
         elif self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False
-        if was_running and before.typed_stop.by is not None and self.proc.running:
-            log.info("stop was used before the update went in: the server stays off")
-            self.stop_server()
+        if was_running:
+            self.stays_off(before)
         try:
             self.last_check = decision_to_dict(self.m, *self.m.check())
         except Exception:

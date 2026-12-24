@@ -5311,7 +5311,6 @@
   "server stopped: stop was typed in its console": "đã dừng máy chủ: stop được gõ trong bảng điều khiển của nó",
   "server stopped: {name} used /stop in the game": "đã dừng máy chủ: {name} đã dùng /stop trong trò chơi",
   "server stopped over RCON: another program sent it stop": "đã dừng máy chủ qua RCON: một chương trình khác đã gửi stop cho nó",
-  "stop was used before the update went in: the server stays off": "stop được dùng trước khi cài bản cập nhật: máy chủ vẫn tắt",
   "Added since the update began, so kept but switched off: {file}": "Được thêm sau khi cập nhật bắt đầu nên được giữ lại nhưng đã tắt: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Trùng tên với tệp của bản cập nhật nên được giữ lại nhưng đã tắt: {file}"
 }

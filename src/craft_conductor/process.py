@@ -147,6 +147,11 @@ class TypedStop:
         elif self._soon() and STOPPING.fullmatch(line):
             self._going = True
 
+    def ends(self) -> None:
+        """Craft Conductor stops it now, to start it again: a stop from just before that counts, however long it takes to
+        save the world."""
+        self._going = self._going or self._soon()
+
     def _told(self, by: str) -> None:
         self._at, self._by, self._going = time.monotonic(), by, False
 
@@ -360,6 +365,8 @@ class ServerProcess:
         """Stop gracefully with ``stop``; terminate, then kill, if it hangs."""
         if not self.proc:
             return None
+        if not self.stopping:
+            self.typed_stop.ends()
         self.stopping = True
         if self.running:
             starting = not self.ready.is_set()

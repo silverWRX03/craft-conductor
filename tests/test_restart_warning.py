@@ -8,7 +8,7 @@ from craft_conductor import daemon
 
 class FakeProc:
     def __init__(self):
-        self.running, self.said = True, []
+        self.running, self.said, self.typed_stop = True, [], SimpleNamespace(by=None)
 
     def say(self, message):
         self.said.append(message)
@@ -35,6 +35,8 @@ def fake_daemon(players):
                         restart_warning=None, job={"name": "restart"})
     d.stop_server = lambda: d.steps.append("stop") or "stopped"
     d.start_server = lambda: d.steps.append("start") or "started"
+    d.stays_off = lambda proc: False
+    d._start_again = lambda proc: daemon.Daemon._start_again(d, proc)
     d.call_off_restart = lambda: daemon.Daemon.call_off_restart(d)
     return d
 
