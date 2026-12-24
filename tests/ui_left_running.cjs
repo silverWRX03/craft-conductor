@@ -14,7 +14,7 @@ const assert = require('node:assert/strict');
   assert.equal((await page.request.post(base + '/api/auth/change', { data: { mode: 'pin', secret: '2468' }, headers: H })).status(), 200);
   await page.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); });
   const posts = [];
-  page.on('request', (r) => { if (r.method() === 'POST' && /server\/stop|hub\/(quit|delete|uninstall)$/.test(r.url())) posts.push(r.url()); });
+  page.on('request', (r) => { if (r.method() === 'POST' && /(server\/stop|hub\/(quit|delete|uninstall))$/.test(r.url())) posts.push(r.url()); });
   const shot = async (name) => { if (process.env.CRAFT_UI_SHOTS) await page.screenshot({ path: `${process.env.CRAFT_UI_SHOTS}/${name}.png` }); };
   const maybe = /still running from before, and players may still be on it/;
   const asked = async (press, button) => {  // (what's asked, and Cancel)
@@ -46,8 +46,8 @@ const assert = require('node:assert/strict');
 
   await page.goto(base + '/#s/alpha/dashboard');
   await page.locator('.players-card', { hasText: "Players may still be on it, but they can't be seen here." }).waitFor({ timeout: 20000 });
-  const dashboard = await page.locator('main').innerText();
-  assert.ok(!/Nobody online/.test(dashboard) && !/\b0 \/ \d+/.test(dashboard), dashboard);
+  const seen = [await page.locator('.players-card').innerText(), await page.locator('.meter', { hasText: 'Players' }).innerText()];
+  assert.ok(seen.every((s) => /—/.test(s) && !/Nobody online|\d+ *\/ *\d+/.test(s)), seen.join(' | '));
   await shot('left-dashboard');
   await asked(() => page.locator('#btn-stop').click(), 'Stop');
 
