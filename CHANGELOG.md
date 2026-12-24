@@ -46,7 +46,6 @@ its fix will say which version it's in.
 - **Test it on a copy first**, on the page of an update that's ready, could say that a modpack's server wouldn't start because of the pack's own mods, though the update itself doesn't mind them (#589).
 - A modpack update that couldn't be finished put all settings back as they were before it, also the ones you had changed while it ran. Those stay as you set them now.
 - On a busy Windows PC, a server's **Friends** page could take 10 seconds to say how friends reach the server, and then couldn't tell whether playit.gg's program runs. It knows at once now (#629).
-- On your Mods page, setting a mod from **Players** to **Both** took it out of your friends' download until an update had put it on the server, for good if that update failed, and its tag said **Server** meanwhile. Friends keep it the whole time now, and the tag says **Both** (#627).
 - When a modpack's site couldn't be reached from the owner's computer, a friend's **Update** in **Servers you've joined** deleted the pack's scripts and settings from the friend's game, with the settings the friend had changed in them. Friends keep them now, whatever version of Craft Conductor they have. If the pack's site has never been reached since this version was installed, a friend's older version says an error instead: they need this one (#618).
 - With a table of `craft-conductor.toml` written by hand as `client = { … }` or `client.enabled = …`, changing one of its settings or rolling the server back left a file that couldn't be read any more. Both ways of writing it work now.
 - A whitelist that Craft Conductor turns on by itself while the server is starting is in use as soon as the server is up.
@@ -65,6 +64,7 @@ its fix will say which version it's in.
 - When an update of Craft Conductor didn't work and the version before it was put back, another program could be closed: one that had got the number Craft Conductor's process had before the computer was switched off (#611).
 - When Craft Conductor was closed or the computer went off in the last seconds of a new server's setup, that server could never be used: its setup page said it was already set up, and offered nothing else. The same could happen when something failed just after everything was installed. The server's Dashboard opens now, and you can start it (#623).
 - **Remove** for a library mod under **What went wrong** on the Dashboard also removed the mods that need it, without asking, and the next start ran the world without them. It names them and asks first now, like **Manage Mods** (#622).
+- On your Mods page, setting a mod from **Players** to **Both** took it out of your friends' download until an update had put it on the server, for good if that update failed, and its tag said **Server** meanwhile. Friends keep it the whole time now, and the tag says **Both**. The same goes for a saved mod list that brings a mod back from **Players** (#627).
 
 ## 0.31.4 (2026-12-19)
 

@@ -117,11 +117,29 @@ def _packs_mods(cfg) -> set[str]:
     return set(packupdate.load_state(cfg.root)["mods"]) | {m.label for m in cfg.mods if m.pack}
 
 
+def _slugs(cfg) -> dict[str, str]:
+    """What the mods that were seen are listed as, the ones listed by their slug (key -> label)."""
+    lk = lockmod.load(cfg.root)
+    return {**{x.key: x.listed_as for x in lk.mods + lk.players if x.listed_as}, **lk.left_out_as}
+
+
+def _players_before(cfg, entry: dict, only: list[str]) -> list[str]:
+    """The players' mods the server doesn't have now, that ``entry`` puts on it (``only``: client.only with it). A mod
+    set to Players is still among the server's mods, with its key in client.only."""
+    names: dict[str, set[str]] = {}
+    for key, label in _slugs(cfg).items():
+        names[key] = names[label] = names.get(key, set()) | names.get(label, set()) | {key, label}
+
+    def on_server(labels: list[str], off: list[str]) -> set[str]:
+        return {n for x in labels if not names.get(x, {x}) & set(off) for n in names.get(x, {x})}
+    new = on_server([f"{m['source']}:{m['id']}" for m in entry["mods"]], only) - on_server([m.label for m in cfg.mods], cfg.client.only)
+    return [x for x in cfg.client.mods if names.get(k := x if ":" in x else f"modrinth:{x}", {k}) & new]
+
+
 def _still_players(cfg, entry: dict) -> list[str]:
     """The mods that stay off the server (client.only) with a list that doesn't say: not the ones it has on the
     server. A mod set to Players is still among the server's mods, but among the players' too."""
-    lk = lockmod.load(cfg.root)
-    label = {**{x.key: x.listed_as for x in lk.mods + lk.players if x.listed_as}, **lk.left_out_as}  # (listed by its slug)
+    label = _slugs(cfg)
     on_server, players = {f"{m['source']}:{m['id']}" for m in entry["mods"]}, set(entry["client_mods"])
 
     def moved_back(key: str) -> bool:
@@ -156,15 +174,13 @@ def restore(cfg, name: str, minecraft: str | None = None) -> str:
     only = _still_players(cfg, entry) if entry["client_only"] is None else entry["client_only"]
     skip = cfg.client.skip if entry["client_skip"] is None else entry["client_skip"]
     save(cfg, f"Before {name}"[:60], minecraft)
+    theirs = _players_before(cfg, entry, only)  # (it goes on the server too now: friends keep it, #627)
     path = cfg.path
     original = path.read_bytes()  # (put back exactly as it was if anything goes wrong)
     try:
         configmod.set_mods(path, [ModSpec(m["source"], m["id"], required=m["required"], channel=m["channel"],
                                           datapack=m["datapack"], pack=from_pack(m)) for m in entry["mods"]])
         early = entry["client_channels"]  # (not said: a mod that has the choice now keeps it)
-        # (one only players had, that goes on the server too now: friends keep it, #627)
-        new = {f"{m['source']}:{m['id']}" for m in entry["mods"]} - {m.label for m in cfg.mods}
-        theirs = [x for x in cfg.client.mods if (x if ":" in x else f"modrinth:{x}") in new]
         configmod.set_client_mods(path, entry["client_mods"], cfg.client.channels if early is None else early, kept=theirs)
         for key, now, then in (("only", cfg.client.only, only), ("skip", cfg.client.skip, skip)):
             if now != then:
