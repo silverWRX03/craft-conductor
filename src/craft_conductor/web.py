@@ -40,7 +40,7 @@ from importlib import resources
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, access, backup, config as configmod, configs, licenses, limits, notice, passkeys, pinghelper, safearchive, selfupdate, serverprops, setup as setupmod, stats, webauth
+from . import __version__, access, backup, config as configmod, configs, licenses, limits, lock as lockmod, notice, passkeys, pinghelper, safearchive, selfupdate, serverprops, setup as setupmod, stats, webauth
 from . import opener, peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
 from .config import ConfigError, ModSpec
@@ -51,7 +51,7 @@ from .minecraft import Mojang
 from .http import HttpError, sha1_file
 from .java import JavaError
 from .manager import LeftRunning
-from .mods import ModError, Unavailable
+from .mods import ModError, ModFile, Unavailable
 from .mods.base import safe_file_name
 from .mods.curseforge import CurseForgeProvider
 from .mods.modrinth import ModrinthProvider, keep_buildable
@@ -4463,23 +4463,36 @@ class Api:
             raise ApiError(400, "only .jar files can be added as mods")
         if name.startswith(pinghelper.PREFIX):
             raise ApiError(400, "that file name is kept for Craft Conductor's own ping helper: rename the file")
-        dest, already = self.m.mods_dir / name, {"ok": True, "name": name, "managed": True, "already": True}
+        dest, removed, same = self.m.mods_dir / name, None, False
         new = receive(handler, dest.with_name(f".upload-{secrets.token_hex(8)}"), MAX_UPLOAD)  # (that name may be another mod's)
         try:
             theirs = ownfiles.not_yours(self.m, name)
             if theirs is not None:
-                there, sha1 = theirs
-                if sha1 != sha1_file(new):
+                dest, sha1 = theirs
+                same, removed = sha1 == sha1_file(new), self._removed_mod(name)
+                if not same and removed is None:
                     raise ApiError(409, f"a mod on the list, or the modpack, has a file named {name}: rename yours first")
-                if not there.exists():  # (a listed mod's that had gone)
-                    private.replace(new, there)
-                return already
+                if same and not dest.exists():  # (a listed mod's that had gone)
+                    private.replace(new, dest)
+                if same and removed is None:
+                    return {"ok": True, "name": name, "managed": True, "already": True}
+                if same:  # (back on the list, and it stays as it is)
+                    source, ident = (removed.listed_as or removed.key).split(":", 1)
+                    try:
+                        r = self.add_mod(q, {"source": source, "id": ident, "required": removed.required, "channel": removed.channel})
+                        return {"ok": True, "name": r["name"], "managed": True}
+                    except (ApiError, ModError, HttpError) as e:
+                        log.info("%s can't be put back on the mod list (%s); keeping its file as a local one", removed.name, e)
             if not dest.exists() and dest.with_name(name + backup.OFF).exists():
                 raise ApiError(409, f"{name} is in the {dest.parent.name} folder already, switched off: remove or rename that one first")
-            with self._let_go(dest):
-                private.replace(new, dest)
+            if not same:
+                with self._let_go(dest):
+                    private.replace(new, dest)
         finally:
             new.unlink(missing_ok=True)
+        if removed is not None:  # (that file is yours now: the next start doesn't take it off with the mod)
+            self.m.lock.mods.remove(removed)
+            lockmod.save(self.m.config.root, self.m.lock, touch=False)
         try:
             found = self._modrinth().identify([sha1_file(dest)])
         except Exception:
@@ -4493,10 +4506,16 @@ class Api:
             except ApiError as e:
                 if e.status == 409 and not e.confirm:  # already one of the server's mods (not: it only has early builds)
                     dest.unlink(missing_ok=True)
-                    return already
+                    return {"ok": True, "name": name, "managed": True}
                 log.info("%s is on Modrinth but can't be added (%s); keeping it as a local file", name, e)
         log.info("added %s as a local mod (Craft Conductor won't update it)", name)
         return {"ok": True, "name": name, "managed": False}
+
+    def _removed_mod(self, name: str) -> ModFile | None:
+        """The mod with this file that was removed, or that came along for one that was: it's there until the next start (#646)."""
+        off = {x.key for x in self.m.unlisted_mods()}
+        return next((x for x in self.m.lock.mods if not x.datapack and x.filename.lower() == name.lower()
+                     and {x.key, x.dependency_of} & off and x.key not in self.m.config.client.only), None)
 
     # ------------------------------------------------------ the modpack it was made from
     def modpack(self, q, b) -> dict:

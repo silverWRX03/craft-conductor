@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+import tarfile
 import zipfile
 from types import SimpleNamespace
 
@@ -403,6 +404,28 @@ def test_a_pack_update_leaves_the_world_that_is_played(world_pack, http, modrint
         snapshots.roll_back(backup.list_backups(m.config.backups.dir)[-3], m)
         now.pop("datapacks/b.zip")
         assert texts(world) == {**now, "serverconfig/theirs.toml": "one", "datapacks/a.zip": "a1"}
+
+
+@pytest.mark.parametrize("how", ["its files", "its mods too"])
+def test_a_file_of_yours_by_the_name_of_one_the_pack_brings_newly(world_pack, http, modrinth, how):
+    """The pack's is used, and nothing said that yours was replaced (#649)."""
+    from craft_conductor import backup
+    m, move = world_pack
+    good = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")
+    names = [f"config/n{i}.txt" for i in range(5)] + ["world/datapacks/b.zip"]
+    for rel in [*names, "config/same.txt"]:
+        (m.server_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (m.server_dir / rel).write_text("same" if "same" in rel else "MINE")
+    own = {**{f"overrides/{x}": "pack" for x in names}, "overrides/config/same.txt": "same", "overrides/config/new.txt": "new"}
+    said = move("PACKW002", own, [good, build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")] if "mods" in how else [good])
+    replaced = f"replaced by the pack's: {', '.join(names[:5])}, … (yours are in the backup made just before)"
+    assert replaced in said.split("\n"), said
+    assert all((m.server_dir / x).read_text() == "pack" for x in names)
+    with tarfile.open(backup.list_backups(m.config.backups.dir)[-1]) as tar:
+        files = {x.name.split("server/")[-1]: x for x in tar.getmembers()}
+        assert all(tar.extractfile(files[x]).read() == b"MINE" for x in names)
+    own = {k: "newer" for k in own}
+    assert "replaced" not in move("PACKW003", own, [good]) and (m.server_dir / names[0]).read_text() == "newer"  # (the pack's now)
 
 
 def test_a_pack_update_with_another_world_than_the_packs(world_pack):

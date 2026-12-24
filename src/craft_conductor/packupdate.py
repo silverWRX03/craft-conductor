@@ -348,6 +348,7 @@ class Change:
         self.after = None                          # the settings with the pack's new version, once settings() wrote them
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
+        self.replaced: list[str] = []  # files that were there by the name of one it brings newly: the pack's are used (#649)
         self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
@@ -453,6 +454,8 @@ class Change:
                 continue
             self.files[rel] = sha1
             target = server_dir.joinpath(*PurePosixPath(rel).parts)
+            # (a mod's file: yours is switched off, below, and any other was one of the server's mods)
+            replaces = target.is_file() and rel not in old and not (rel.startswith("mods/") and rel.endswith(".jar"))
             if target.is_file():
                 here = sha1_file(target)
                 if here == sha1:
@@ -475,6 +478,8 @@ class Change:
                     moved.rename(target)
                 continue
             self.written += 1
+            if replaces:
+                self.replaced.append(rel)
             if moved is not None:
                 self.aside.append(moved.name)
         # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
@@ -679,6 +684,9 @@ def run(d, version: str) -> str:
     if change.kept:
         files = ", ".join(change.kept[:5]) + (", …" if len(change.kept) > 5 else "")
         details.append(f"kept your changes to {files}")
+    if change.replaced:
+        files = ", ".join(change.replaced[:5]) + (", …" if len(change.replaced) > 5 else "")
+        details.append(f"replaced by the pack's: {files} (yours are in the backup made just before)")
     if change.world:
         details.append("the world stays as you play it: the pack's own files for it weren't used")
     if p.kept_removed:

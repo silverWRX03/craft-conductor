@@ -3992,6 +3992,8 @@
   "changing the loader of an installed server isn't supported": "이미 설치된 서버의 로더는 바꿀 수 없습니다",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod}은(는) Craft Conductor가 관리합니다. 대신 목록에서 제거하세요",
   "there's no {file} in the {folder} folder": "{folder} 폴더에 {file}이(가) 없습니다",
+  "{name} is on this server already": "{name}은(는) 이미 이 서버에 있습니다",
+  "replaced by the pack's: {files} (yours are in the backup made just before)": "팩의 파일로 바뀜: {files} (원래 파일은 바로 전에 만든 백업에 있습니다)",
   "{name} is off the list already: it's gone at the next start": "{name}은(는) 이미 목록에서 빠졌습니다: 다음에 시작할 때 사라집니다",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor가 모드팩을 {name}(으)로 업데이트하는 도중에 멈췄습니다: 모드팩을 다시 업데이트하세요",
   "the server is using {file}: stop the server first": "서버가 {file}을(를) 사용 중입니다. 먼저 서버를 중지하세요",

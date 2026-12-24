@@ -430,7 +430,7 @@ views.mods = () => {
     for (const f of [...picker.files]) {
       const r = await api(`/api/mods/local?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
         .catch((e) => { toast(`${f.name}: ${t(e.message)}`, true); return null; });
-      if (r) toast(r.managed ? tf("{name}: found on Modrinth, so Craft Conductor will keep it up to date", { name: r.name }) : tf("{name} added as your own file (Craft Conductor won't update it)", { name: r.name }));
+      if (r) toast(r.already ? tf("{name} is on this server already", { name: r.name }) : r.managed ? tf("{name}: found on Modrinth, so Craft Conductor will keep it up to date", { name: r.name }) : tf("{name} added as your own file (Craft Conductor won't update it)", { name: r.name }));
     }
     picker.value = "";
     load();
