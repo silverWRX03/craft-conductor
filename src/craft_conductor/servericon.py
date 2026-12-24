@@ -14,6 +14,8 @@ import struct
 import zlib
 from pathlib import Path
 
+from . import private
+
 FILE = "server-icon.png"
 MAX_BYTES = 64 * 1024   # (a 64 × 64 picture is a few KB; Minecraft refuses big ones anyway)
 SIGNATURE = b"\x89PNG\r\n\x1a\n"
@@ -47,7 +49,7 @@ def save(server_dir: Path, data: bytes) -> None:
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0), 0o600)
         with os.fdopen(fd, "wb") as f:
             f.write(data)
-        os.replace(tmp, dest)
+        private.replace(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
 

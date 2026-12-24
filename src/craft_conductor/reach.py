@@ -26,6 +26,8 @@ import socket
 import threading
 from pathlib import Path
 
+from . import private
+
 log = logging.getLogger(__name__)
 
 WAYS = ("playit", "forward", "home")
@@ -62,7 +64,7 @@ def read_state(state_dir: Path) -> dict:
     """{"guarded", "opted_out", "port_test": {"port", "ok", "at"}} (missing keys: false/none)."""
     try:
         with _state_lock:
-            data = json.loads(_state_path(state_dir).read_text(encoding="utf-8"))
+            data = json.loads(private.read_text(_state_path(state_dir)))
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -75,7 +77,7 @@ def write_state(state_dir: Path, **changes) -> dict:
         path = _state_path(state_dir)
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-        tmp.replace(path)
+        private.replace(tmp, path)
     return data
 
 
@@ -288,7 +290,7 @@ def set_geyser_both(server_dir: Path, webrtc_port: int, replace: bool = False) -
         return False
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(new, encoding="utf-8", newline="")
-    tmp.replace(path)
+    private.replace(tmp, path)
     log.info("Bedrock players can join by address with both connection methods (UDP port %s for the new one; %s)",
              webrtc_port, path.name)
     return True
@@ -314,7 +316,7 @@ def set_geyser_port(server_dir: Path, port: int) -> bool:
     if new != text:
         tmp = path.with_name(path.name + ".tmp")
         tmp.write_text(new, encoding="utf-8", newline="")
-        tmp.replace(path)
+        private.replace(tmp, path)
         log.info("Bedrock players now use UDP port %s (%s)", port, path.name)
     return True
 

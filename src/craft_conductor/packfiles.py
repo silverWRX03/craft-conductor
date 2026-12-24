@@ -33,7 +33,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable
 
-from . import safearchive
+from . import private, safearchive
 from .http import HttpError
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,7 @@ def note_soon(m) -> None:
 def _kept(m, rec) -> dict[str, dict | None]:
     """What was found for this pack's versions, the last one friends were told about last."""
     try:
-        data = json.loads((m.config.state_dir / KEPT).read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(m.config.state_dir / KEPT))
         if (data["source"], data["project"]) != (rec.source, rec.project):  # (another pack's)
             return {}
         return {version: checked(info) for version, info in data["versions"].items()}
@@ -113,7 +113,7 @@ def _keep(m, rec, found: dict | None) -> None:
             path.parent.mkdir(exist_ok=True)  # (a server deleted while it was looked up: its folder stays gone)
             tmp.write_text(json.dumps({"source": rec.source, "project": rec.project, "versions": dict(now)}, indent=1),
                            encoding="utf-8")
-            os.replace(tmp, path)
+            private.replace(tmp, path)
         except OSError as e:
             log.info("couldn't keep what the modpack's file is: %s", e)
             with contextlib.suppress(OSError):

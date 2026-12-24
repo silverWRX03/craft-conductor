@@ -32,7 +32,7 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import config as configmod, lock as lockmod, ownfiles, packfiles, safearchive
+from . import config as configmod, lock as lockmod, ownfiles, packfiles, private, safearchive
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
@@ -49,7 +49,7 @@ def state_path(root: Path) -> Path:
 
 def load_state(root: Path) -> dict:
     try:
-        data = json.loads(state_path(root).read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(state_path(root)))
     except (OSError, ValueError):
         data = {}
     data = data if isinstance(data, dict) else {}
@@ -91,7 +91,7 @@ def record(root: Path, source: str, project: str, version: str, name: str, mods:
     tmp = state.with_name(STATE + ".tmp")
     tmp.write_text(json.dumps({"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files,
                                "players": players or {}}, indent=1, sort_keys=True), encoding="utf-8")
-    tmp.replace(state)
+    private.replace(tmp, state)
 
 
 def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, parts: tuple[str, ...]) -> str:
@@ -335,7 +335,7 @@ class Change:
         self.path = m.config.path
         self.before = configmod.read_text(self.path)
         try:
-            pack_before = state_path(m.config.root).read_text(encoding="utf-8")
+            pack_before = private.read_text(state_path(m.config.root))
         except OSError:
             pack_before = None
         # (what the update's backup notes as the server's settings: these, not the new ones, #358)

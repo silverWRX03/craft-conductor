@@ -67,16 +67,20 @@ def write_bytes(path: Path, data: bytes) -> None:
     replace(tmp, path)
 
 
-def replace(src: Path, dest: Path) -> None:
-    """os.replace(), waiting a moment on Windows while ``dest`` is open elsewhere (see _BUSY_WAITS)."""
+def _once_free(act):
     for wait in (*_BUSY_WAITS, None):
         try:
-            os.replace(src, dest)
-            return
+            return act()
         except PermissionError:
             if os.name != "nt" or wait is None:
                 raise
             time.sleep(wait)
+
+
+def replace(src: Path, dest: Path) -> None:
+    """os.replace(), waiting a moment on Windows while ``dest`` is open elsewhere (see _BUSY_WAITS). For every file
+    Craft Conductor keeps and reads again; read with read_text() or read_bytes()."""
+    _once_free(lambda: os.replace(src, dest))
 
 
 def read_json(path: Path):
@@ -90,14 +94,12 @@ def read_json(path: Path):
 
 def read_text(path: Path) -> str:
     """path.read_text(), waiting a moment on Windows while the file is being replaced (_BUSY_WAITS)."""
-    for wait in (*_BUSY_WAITS, None):
-        try:
-            return Path(path).read_text(encoding="utf-8")
-        except PermissionError:
-            if os.name != "nt" or wait is None:
-                raise
-            time.sleep(wait)
-    raise AssertionError("unreachable")
+    return _once_free(lambda: Path(path).read_text(encoding="utf-8"))
+
+
+def read_bytes(path: Path) -> bytes:
+    """read_text() for bytes."""
+    return _once_free(lambda: Path(path).read_bytes())
 
 
 def protect_once(path: Path) -> None:

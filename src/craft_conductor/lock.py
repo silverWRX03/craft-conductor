@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import private
 from .mods.base import ModFile
 
 LOCK_NAME = "craft-conductor.lock.json"
@@ -93,7 +94,7 @@ def load(root: Path) -> Lock:
     if not path.exists():
         return Lock()
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(private.read_text(path))
         if not isinstance(data, dict):
             raise TypeError("not an object")
         return Lock.from_dict(data)
@@ -110,4 +111,4 @@ def save(root: Path, lock: Lock, touch: bool = True) -> None:
         f.write("\n")
         f.flush()
         os.fsync(f.fileno())  # (an update counts as finished once this is on disk: manager.py)
-    os.replace(tmp, root / LOCK_NAME)
+    private.replace(Path(tmp), root / LOCK_NAME)

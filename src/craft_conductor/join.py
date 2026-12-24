@@ -39,7 +39,7 @@ from types import SimpleNamespace
 from typing import Callable
 from urllib.parse import quote, urlparse
 
-from . import nbt
+from . import nbt, private
 from .desktop import child_env, outside_bundle
 from .clientpack import FORMAT, allowed_url
 from .config import LINK_DAYS
@@ -264,7 +264,7 @@ def _write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.tmp")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    private.replace(tmp, path)
 
 
 def validate_pack(pack: object, base: str | None = None) -> dict:
@@ -506,7 +506,7 @@ class Joiner:
             data = nbt.add_server(None, pack["name"], pack["address"])  # unreadable: start a fresh list
         tmp = path.with_name(".servers.dat.tmp")
         tmp.write_bytes(data)
-        os.replace(tmp, path)
+        private.replace(tmp, path)
 
     def write_profiles(self, files: list[Path], pack: dict, slug: str, version: str, game_dir: Path) -> None:
         for f in files:

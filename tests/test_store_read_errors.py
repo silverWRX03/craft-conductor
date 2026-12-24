@@ -1,6 +1,7 @@
 """A people, paired-phone, passkey or notification file that can't be read for a moment (Windows: another
 program has it open) is an error, not "there are none": inviting someone, pairing a phone, adding a
 passkey or turning notifications on then wrote only the new one, and everyone else's were gone."""
+import ast
 import json
 from pathlib import Path
 
@@ -71,3 +72,41 @@ def test_no_file_yet_is_still_none(tmp_path):
     assert users.Users(tmp_path).list(0.0) == []
     assert webauth.Devices(tmp_path).list() == []
     assert passkeys.Passkeys(tmp_path).list(None) == []
+
+
+#: what may replace a file without private.replace's wait, and why (#640)
+WITHOUT_THE_WAIT = {
+    "private.replace": "it is the wait",
+    "config.write_text": "has its own, longer wait",
+    "http._replace": "has its own, longer wait",
+    "backup.copy_out": "a whole backup, under a name of its own",
+    "backup._complete": "moved into a folder that was just unpacked",
+    "backup._put_back_kept": "moved back to where there's none",
+    "cloud.download": "a program",
+    "cloudflare.download": "a program",
+    "rollback.restore": "a program",
+    "selfupdate.install_binary": "a program",
+    "cloud.fetch": "a big download",
+    "handdownload.take": "a big download",
+    "hub.receive": "a big upload",
+    "transfer._put_in_place": "a new name",
+    "desktop._log_file": "the log, which another Craft Conductor has open as long as it runs",
+    "world.install": "a world's folder",
+    "world.replace": "a world's folder",
+    "world.recover": "a world's folder",
+}
+
+
+def test_files_kept_and_read_again_are_replaced_with_a_wait():
+    """Windows refuses to replace a file that's open anywhere: an update that had worked was undone for that (#640)."""
+    found = set()
+
+    def look(node, where):
+        for x in ast.iter_child_nodes(node):
+            if isinstance(x, ast.Call) and isinstance(x.func, ast.Attribute) and x.func.attr == "replace" and (
+                    ast.unparse(x.func.value) == "os" or len(x.args) == 1 and not x.keywords):  # (or Path.replace)
+                found.add(where)
+            look(x, f"{where.partition('.')[0]}.{x.name}" if isinstance(x, ast.FunctionDef) else where)
+    for path in Path(private.__file__).parent.rglob("*.py"):
+        look(ast.parse(path.read_text(encoding="utf-8")), path.stem)
+    assert found == set(WITHOUT_THE_WAIT)

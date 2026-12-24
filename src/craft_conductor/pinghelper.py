@@ -21,7 +21,7 @@ import shutil
 import stat
 from pathlib import Path
 
-from . import folders
+from . import folders, private
 from .preview import _version_key
 
 log = logging.getLogger(__name__)
@@ -162,7 +162,7 @@ def _sync(m, lock) -> None:
             try:
                 part.unlink(missing_ok=True)               # (a link planted at this name is removed, not written through)
                 shutil.copyfile(jar, part)
-                os.replace(part, dest)
+                private.replace(part, dest)
                 log.info("put the ping helper %s into %s", jar.name, mods_dir.name)
             except OSError as e:
                 # Whatever helper is there may be the wrong one (Fabric refuses to start with it): take every one out.

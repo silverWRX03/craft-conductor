@@ -22,7 +22,7 @@ import time
 import zipfile
 from pathlib import Path, PurePosixPath
 
-from . import pinghelper, safearchive
+from . import pinghelper, private, safearchive
 from .properties import read_properties
 
 EXTENSIONS = {".toml": "toml", ".json": "json", ".json5": "json", ".jsonc": "json", ".mcmeta": "json",
@@ -196,7 +196,7 @@ def read(server_dir: Path, rel: str) -> dict:
         raise ConfigFileError("that file doesn't exist (any more)")
     if path.stat().st_size > MAX_SIZE:
         raise ConfigFileError("that file is too big to edit here")
-    raw = path.read_bytes()
+    raw = private.read_bytes(path)
     try:
         text = raw.decode("utf-8")
     except UnicodeDecodeError as e:
@@ -228,7 +228,7 @@ def write(server_dir: Path, backups: Path, rel: str, text: str, expected_modifie
     for old in olds[:-KEEP_BACKUPS]:
         old.unlink(missing_ok=True)
     # keep the file's own line endings
-    original = path.read_bytes()
+    original = private.read_bytes(path)
     if b"\r\n" in original and "\r\n" not in text:
         text = text.replace("\n", "\r\n")
     tmp = path.with_name(f".{path.name}.craft-conductor-tmp")
@@ -238,7 +238,7 @@ def write(server_dir: Path, backups: Path, rel: str, text: str, expected_modifie
         with os.fdopen(os.open(tmp, flags, 0o600), "wb") as out:
             out.write(text.encode("utf-8"))
         os.chmod(tmp, path.stat().st_mode & 0o777)  # (saving never changes who can read the file)
-        os.replace(tmp, path)
+        private.replace(tmp, path)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise

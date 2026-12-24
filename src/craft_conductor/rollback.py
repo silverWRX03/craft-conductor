@@ -30,6 +30,7 @@ import time
 from importlib import metadata
 from pathlib import Path
 
+from . import private
 from .java import process_mark
 from .removal import rmtree
 
@@ -51,7 +52,7 @@ class RollbackError(Exception):
 
 def _read(path: Path) -> dict | None:
     try:
-        data = json.loads(path.read_text("utf-8"))
+        data = json.loads(private.read_text(path))
         return data if isinstance(data, dict) else None
     except (OSError, ValueError):
         return None
@@ -61,7 +62,7 @@ def _write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=1), "utf-8")
-    os.replace(tmp, path)
+    private.replace(tmp, path)
 
 
 def backup_dir(state_dir: Path) -> Path:

@@ -15,12 +15,13 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-import os
 import struct
 import tarfile
 import time
 import zlib
 from pathlib import Path, PurePosixPath
+
+from . import private
 
 log = logging.getLogger(__name__)
 
@@ -74,7 +75,7 @@ def verify(archive: Path, level: str = "world") -> dict:
 
 def load_checks(backups_dir: Path) -> dict:
     try:
-        data = json.loads((backups_dir / CHECKS).read_text())
+        data = json.loads(private.read_text(backups_dir / CHECKS))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -88,7 +89,7 @@ def check(backups_dir: Path, name: str, level: str = "world") -> dict:
     checks = {k: v for k, v in checks.items() if (backups_dir / k).is_file()}
     tmp = backups_dir / (CHECKS + ".tmp")
     tmp.write_text(json.dumps(checks, indent=1))
-    os.replace(tmp, backups_dir / CHECKS)
+    private.replace(tmp, backups_dir / CHECKS)
     return result
 
 
@@ -200,7 +201,7 @@ def restore_area(archive: Path, server_dir: Path, level: str, dimension: str,
             live_path.parent.mkdir(parents=True, exist_ok=True)
             tmp = live_path.with_name(live_path.name + ".tmp")
             tmp.write_bytes(write_region(live))
-            os.replace(tmp, live_path)
+            private.replace(tmp, live_path)
             touched += 1
     if not touched:
         raise AreaError("there's nothing of that area in the backup or the world")

@@ -11,12 +11,12 @@ Each game is ``<hub state>/singleplayer/<id>.json``: the recipe (name, loader, M
 from __future__ import annotations
 
 import json
-import os
 import re
 import secrets
 import time
 from pathlib import Path
 
+from . import private
 from .clientpack import FORMAT, _entry, allowed_url
 from .config import ModSpec
 from .mods.base import ModError, Unavailable
@@ -49,7 +49,7 @@ def games(hub) -> list[dict]:
     d = folder(hub)
     for p in sorted(d.glob("*.json")) if d.is_dir() else []:
         try:
-            out.append(json.loads(p.read_text()))
+            out.append(json.loads(private.read_text(p)))
         except (OSError, ValueError):
             continue
     return sorted(out, key=lambda g: g.get("created", 0))
@@ -57,7 +57,7 @@ def games(hub) -> list[dict]:
 
 def load(hub, game_id: str) -> dict:
     try:
-        return json.loads(_path(hub, game_id).read_text())
+        return json.loads(private.read_text(_path(hub, game_id)))
     except (OSError, ValueError):
         raise SingleplayerError("no such game") from None
 
@@ -67,7 +67,7 @@ def save(hub, game: dict) -> dict:
     d.mkdir(parents=True, exist_ok=True)
     tmp = d / f".{game['id']}.tmp"
     tmp.write_text(json.dumps(game, indent=1))
-    os.replace(tmp, d / f"{game['id']}.json")
+    private.replace(tmp, d / f"{game['id']}.json")
     return game
 
 

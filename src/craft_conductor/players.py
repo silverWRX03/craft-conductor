@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
+from . import private
 from .http import HttpClient, HttpError
 from .pinghelper import VANILLA_REASON   # (why there is no ping, when nothing says more: pinghelper.card gives the real reason)
 from .properties import read_properties, write_properties
@@ -228,7 +229,7 @@ class Players:
         change can't wipe every op, ban or name on it."""
         path = self.server_dir / FILES[key]
         try:
-            data = json.loads(path.read_text(encoding="utf-8-sig"))
+            data = json.loads(private.read_bytes(path).decode("utf-8-sig"))
         except FileNotFoundError:
             return []
         except ValueError as e:  # (not JSON, or not UTF-8)
@@ -248,7 +249,7 @@ class Players:
         fd, tmp = tempfile.mkstemp(dir=self.server_dir, prefix=".players-")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(entries, f, indent=2, ensure_ascii=False)
-        os.replace(tmp, self.server_dir / FILES[key])
+        private.replace(tmp, self.server_dir / FILES[key])
 
     def _entries(self, key: str) -> list[dict]:
         """The list's well-formed entries (ones typed in by hand may not be), for showing."""
