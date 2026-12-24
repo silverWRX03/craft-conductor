@@ -38,10 +38,12 @@ from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
 from .parts import IP_FILES, PLAYER_FILES
+from .planner import installed
 
 log = logging.getLogger(__name__)
 
 STATE = "modpack.json"
+UPDATE = "pack-update.json"  # (an update of the pack that runs, or was cut off: see Change._note)
 NEWER = 10   # versions offered at most
 YOURS = {"server.properties", *PLAYER_FILES, *IP_FILES}  # (its world's name, its whitelist: never the pack's once they're there)
 
@@ -353,9 +355,18 @@ class Change:
         self.lost: list[str] = []                  # its files gone from Modrinth that couldn't be downloaded
         self.aside: list[str] = []                 # your own mod files with the name of one of its files: switched off
         self.managed: list | None = None           # the server's installed mods, when write() changed them
+        self.only_files = False                    # no mod from a mod site changes: write() is all there's to do
+
+    def _note(self, **more) -> None:
+        """What to put right if Craft Conductor is stopped before this is done: the settings (``recover``), or only the
+        pack's record, once the mods are in (``went_in``). It holds what craft-conductor.toml does: this account's only."""
+        path = _update_path(self.m.config.root)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        private.write_text(path, json.dumps({"name": self.p.new.name, "before": self.before, "after": self.after, **more}))
 
     def settings(self) -> None:
         cfg, p, path = self.m.config, self.p, self.path
+        self._note()
         self.m.settings_before = self.settings_before
         new = p.new
         for mod in p.add:
@@ -386,15 +397,13 @@ class Change:
         configmod.set_value(path, "modpack", "version", json.dumps(new.version))
         configmod.set_value(path, "modpack", "name", configmod.toml_string(new.name[:200]))
         self.after = configmod.read_text(path)
+        self._note()
         self.m.reload_config()
 
     def undo(self) -> None:
-        """The settings as before the update: only what was set meanwhile, and the invite links, stay as they are now."""
-        from .snapshots import _links, _with_links
+        """The settings as before the update."""
         self.m.settings_before = None
-        links = _links(self.m.config.root, self.m)
-        text = self.before if self.after is None else _set_since(self.before, self.after, self.path)
-        configmod.write_text(self.path, _with_links(text, links))
+        _settings_back(self.m, self.before, self.after)
         if self.managed is not None:
             self.m.lock.mods = self.managed
             lockmod.save(self.m.config.root, self.m.lock, touch=False)
@@ -413,19 +422,29 @@ class Change:
     def changes_mods(self) -> bool:
         """Whether a mod file that's there goes, or is replaced by one of the pack's own: not while the server uses it
         (Windows doesn't let go of it)."""
-        server_dir, old = self.m.server_dir, load_state(self.m.config.root)["files"]
+        server_dir, old = self.m.server_dir, self._had()
         new = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone)}
         return any(rel.startswith("mods/") and rel.endswith(".jar") and old.get(rel) != new.get(rel)
                    and (server_dir / rel).is_file() for rel in {*old, *new})
+
+    def _had(self) -> dict[str, str]:
+        """The pack's own files the server has (path -> sha1): the ones in its record, and what an update of it that was cut
+        off left there (#644)."""
+        return {**load_state(self.m.config.root)["files"], **ownfiles.the_packs_left(self.m)}
 
     def write(self) -> None:
         """The pack's own files (configs, scripts, mods that aren't on a mod site), into the server folder:
         called once the update's backup is made (Manager.apply's ``prepare``), so a failed update puts
         them back too."""
-        server_dir = self.m.server_dir
-        old = load_state(self.m.config.root)["files"]
+        server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else installed(self.m.lock).fingerprint
         self.files = {}
         worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")}  # (not one that only comes in now)
+        coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)}
+        # Your own mod files by the name of one that comes (asked before those are noted).
+        jars = {t.name: sha1 for rel, sha1 in coming.items()
+                if rel not in old and (t := server_dir / rel).parent == self.m.mods_dir and t.suffix == ".jar"}
+        mine = {p.name.lower(): p for p in ownfiles.in_the_way(self.m, jars)}
+        ownfiles.expect_the_packs(self.m, coming)
         for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
             if _in_a_world(rel, worlds):
                 self.world |= sha1 != old.get(rel)
@@ -441,11 +460,8 @@ class Change:
                 if here != old.get(rel) and (rel in old or rel in YOURS):
                     self.kept.append(rel)  # (you changed it since the pack put it there)
                     continue
-            moved = None  # (your own mod file by this name)
-            if rel not in old and target.parent == self.m.mods_dir and target.suffix == ".jar":
-                for mine in ownfiles.in_the_way(self.m, {target.name: sha1}):
-                    moved = ownfiles.put_aside(mine)
-            ownfiles.expect_the_packs(self.m, target, sha1)
+            yours = mine.pop(target.name.lower(), None) if target.parent == self.m.mods_dir else None
+            moved = ownfiles.put_aside(yours) if yours else None
             try:
                 put()
             except (HttpError, HashMismatch, OSError) as e:
@@ -476,29 +492,94 @@ class Change:
                 continue
             if target.is_file() and not safearchive.is_link(target) and sha1_file(target) == sha1:
                 target.unlink()
+        self._note(had=had, record=self._record())
+
+    def _record(self) -> dict:
+        """What ``record`` is told once this is done."""
+        new, state = self.p.new, load_state(self.m.config.root)
+        removed = sorted(set(state["removed"]) | {x.key for x in self.p.kept_removed})
+        return {"source": new.source, "project": new.project, "version": new.version, "name": new.name,
+                "mods": {x.key: x.version for x in new.server.values() if x.key not in removed}, "removed": removed,
+                "friends": {x.key: x.version for x in new.friends.values()},
+                "files": state["files"] if self.files is None else self.files, "players": self.players}
 
     def done(self) -> None:
         self.m.settings_before = None
-        new, p = self.p.new, self.p
-        state = load_state(self.m.config.root)
-        removed = sorted(set(state["removed"]) | {x.key for x in p.kept_removed})
-        if self.files is not None:
-            self._players_copies(state["files"], self.files)
-        record(self.m.config.root, new.source, new.project, new.version, new.name,
-               {x.key: x.version for x in new.server.values() if x.key not in removed}, removed,
-               {x.key: x.version for x in new.friends.values()},
-               state["files"] if self.files is None else self.files, self.players)
-        ownfiles.settle(self.m)
+        _finish(self.m, self._record())
 
-    def _players_copies(self, before: dict, now: dict) -> None:
-        """A pack's own mod you also added to your files for players, so friends got it (#590): the old version's
-        file goes from there too when the pack has another now, or friends would get that one beside the new one."""
-        from .clientpack import local_jars
-        for jar in local_jars(self.m.config):
-            sha1 = before.get(f"mods/{jar.name}")
-            if sha1 and sha1 != now.get(f"mods/{jar.name}") and sha1_file(jar) == sha1:
-                jar.unlink()
-                log.info("%s was the pack's old file: taken out of your own files for players", jar.name)
+
+def _finish(m, new: dict) -> None:
+    """The pack is updated: remember it (``new``: Change._record)."""
+    _players_copies(m, load_state(m.config.root)["files"], new["files"])
+    record(m.config.root, **new)
+    forget(m)
+    ownfiles.settle(m)
+
+
+def _players_copies(m, before: dict, now: dict) -> None:
+    """A pack's own mod you also added to your files for players, so friends got it (#590): the old version's
+    file goes from there too when the pack has another now, or friends would get that one beside the new one."""
+    from .clientpack import local_jars
+    for jar in local_jars(m.config):
+        sha1 = before.get(f"mods/{jar.name}")
+        if sha1 and sha1 != now.get(f"mods/{jar.name}") and sha1_file(jar) == sha1:
+            jar.unlink()
+            log.info("%s was the pack's old file: taken out of your own files for players", jar.name)
+
+
+# --------------------------------------------------------------- one that was cut off
+def _update_path(root: Path) -> Path:
+    return root / configmod.STATE_DIR / UPDATE
+
+
+def _cut_off(m) -> dict:
+    """The note of an update of the pack that Craft Conductor was stopped in (not of one that runs now)."""
+    if getattr(m, "settings_before", None):
+        return {}
+    try:
+        note = json.loads(private.read_text(_update_path(m.config.root)))
+    except (OSError, ValueError):
+        return {}
+    return note if isinstance(note, dict) and isinstance(note.get("before"), str) else {}
+
+
+def went_in(m) -> bool:
+    """Whether an update that was cut off had only the pack's record left to write: the pack's own files were all there,
+    and what's installed isn't what it was then (``had``; None: nothing of it changes). Asked before anything is put right."""
+    note = _cut_off(m)
+    return isinstance(note.get("record"), dict) and note.get("had") != installed(m.lock).fingerprint
+
+
+def recover(m, went_in: bool) -> str | None:
+    """Put an update of the pack that was cut off right, after the server's files were (Manager.recover). The settings said
+    the new version from its first moment on: it was never offered again, and the version after it took its mods for ones
+    held by hand (#644). What was done, in words."""
+    note = _cut_off(m)
+    if not note:
+        return None
+    if went_in:
+        _finish(m, note["record"])
+        return None
+    _settings_back(m, note["before"], note.get("after"))
+    m.reload_config()
+    name = note.get("name")
+    return f"Craft Conductor was stopped while it updated the modpack to {name}: update the pack again"
+
+
+def forget(m) -> None:
+    try:
+        private.unlink(_update_path(m.config.root))
+    except OSError as e:
+        log.warning("couldn't remove %s: %s", UPDATE, e)
+
+
+def _settings_back(m, before: str, after: str | None) -> None:
+    """The settings as ``before`` the update: only what was set since (``after``: as the update wrote them), and the invite
+    links, stay as they are now."""
+    from .snapshots import _links, _with_links
+    links, path = _links(m.config.root, m), m.config.path
+    configmod.write_text(path, _with_links(before if after is None else _set_since(before, after, path), links))
+    forget(m)
 
 
 def _set_since(before: str, after: str, path: Path) -> str:
@@ -585,6 +666,8 @@ def run(d, version: str) -> str:
     """The update, as a job of the server's (daemon.py): settings, then the usual update with the
     pack's files put in after its backup. Everything goes back as it was when it fails."""
     m = d.m
+    if not (d.proc and d.proc.running):
+        m.recover()  # (one that was cut off is put right first, as in Manager.apply: the settings are planned from)
     p = plan(m, open_version(m, version))
     with tempfile.TemporaryDirectory() as tmp:
         change = Change(m, p)
@@ -639,6 +722,7 @@ def _update(d, change: Change) -> str:
                     proc.resume_saving()
             from . import snapshots
             snapshots.record(archive, m)  # (so Roll back to this puts the pack's version back too, #358)
+            change.only_files = True
             try:
                 change.write()
             except Exception as e:

@@ -358,9 +358,11 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
     own = _own_names(result["own"])
     try:  # (the mod list isn't put back: the backup's says which of its files were Craft Conductor's, or its pack's)
         then = {x.filename for x in lockmod.Lock.from_dict(json.loads(note.get("lock") or "{}")).mods}
-        then |= {PurePosixPath(rel).name for rel in json.loads(note.get("pack") or "{}").get("files") or ()}
+        packs = json.loads(note.get("pack") or "{}").get("files") or ()
         if m.loader.mods_folder not in result["kept"]:
-            ownfiles.replace(m, {p.name: sha1_file(p) for p in m.mods_dir.glob("*.jar") if p.name in then})
+            here = {p.name: sha1_file(p) for p in m.mods_dir.glob("*.jar")}
+            ownfiles.replace(m, {name: sha1 for name, sha1 in here.items() if name in then},
+                             {rel: sha1 for name, sha1 in here.items() if (rel := f"{m.loader.mods_folder}/{name}") in packs})
         own = _own_files_as_then(m, note.get("client_mods"), result)
     except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
         log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
@@ -370,6 +372,7 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
 def roll_back(archive: Path, m) -> str:
     """Put the whole server back as it was in ``archive``: its files, and (for a snapshot) its
     craft-conductor settings and mod list. Its invite links stay as they are now. The server must be stopped."""
+    from . import packupdate
     note = load(archive)
     root = m.config.root
     toml_path = root / CONFIG_NAME
@@ -426,6 +429,7 @@ def roll_back(archive: Path, m) -> str:
             continue  # (as it is now: _with_links)
         configmod.set_value(toml_path, table, key, json.dumps(value))
     m.lock = lockmod.load(root)
+    packupdate.forget(m)  # (the settings are the backup's now, also when an update of the pack was interrupted)
     forget()
     try:
         own = _own_files_as_then(m, note.get("client_mods"), result)

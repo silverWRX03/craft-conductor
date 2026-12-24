@@ -3992,6 +3992,7 @@
   "changing the loader of an installed server isn't supported": "تغيير مُحمّل خادم مثبّت غير مدعوم",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "يدير Craft Conductor {mod}: أزله من القائمة بدلًا من ذلك",
   "there's no {file} in the {folder} folder": "لا يوجد {file} في المجلد {folder}",
+  "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "أُوقف Craft Conductor أثناء تحديث الحزمة إلى {name}: حدّث الحزمة مجددًا",
   "the server is using {file}: stop the server first": "الخادم يستخدم {file}: أوقف الخادم أولًا",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} مفتوح في برنامج آخر (أو أن Windows لا يسمح لـ Craft Conductor بتغييره): أغلقه وحاول مرة أخرى",
   "a mod on the list, or the modpack, has a file named {file}: rename yours first": "لدى إضافة في القائمة أو لدى حزمة الإضافات ملف باسم {file}: غيّر اسم ملفك أولًا",
