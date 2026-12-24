@@ -59,6 +59,37 @@ def test_a_busy_port_is_found(hub_env):
     assert tight.status == "bad" and "less memory" in tight.fix
 
 
+def test_a_starting_servers_port_is_its_own(hub_env, monkeypatch):
+    """Minecraft opens its port well before it's up: Check my setup called it another program's, and its button
+    gave the server another port while it was starting (#612)."""
+    from craft_conductor.properties import read_properties, write_properties
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    props = d.m.server_dir / "server.properties"
+    now = ["starting"]
+    monkeypatch.setattr(type(d), "state", property(lambda self: now[0] if self is d else "stopped"))
+    port_line = lambda: next(x for x in c.get("/api/servers/alpha/doctor")[1]["checks"] if x["id"] == "port")  # noqa: E731
+    with socket.socket() as s:  # (its own Minecraft, taking connections already)
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        write_properties(props, {"server-port": str(port)})
+        line = port_line()
+        assert line["status"] == "info" and not line["action"] and "The server is starting" in line["detail"]
+        assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 409
+        now[0] = "running"
+        assert port_line()["status"] == "ok"
+        # offered while it was stopped, pressed as somebody else starts it
+        monkeypatch.setattr(type(hub.ui.api_for("alpha")), "_doctor_checks", lambda self: [doctor.Check("port", "", "bad", "", "", "port")])
+        now[0] = "starting"
+        assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 409
+        assert read_properties(props)["server-port"] == str(port)
+        now[0] = "stopped"  # (another program has it: a free one, as before)
+        assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 200
+    assert int(read_properties(props)["server-port"]) > port
+
+
 def test_the_internet_test(http):
     http.json[doctor.PORT_CHECK.format(port=25565)] = {"ip": "203.0.113.7", "port": 25565, "reachable": False}
     r = doctor.internet_check(http, 25565, running=True)

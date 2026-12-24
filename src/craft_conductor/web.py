@@ -5365,7 +5365,7 @@ class Api:
             gone = backup.prune(self.m.config.backups.dir, doctor.KEEP_WHEN_FULL)
             message = f"Deleted {len(gone)} old backup(s); the newest {doctor.KEEP_WHEN_FULL} are kept"
         elif action == "port":
-            if self.d.state == "running":
+            if self.d.state != "stopped":  # (starting, too: it has its port from the settings it started with, #612)
                 raise ApiError(409, "stop the server first")
             port = hub.free_port(number(read_properties(props), "server-port", 25565) + 1)
             write_properties(props, {"server-port": str(port)})

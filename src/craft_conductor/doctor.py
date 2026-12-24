@@ -187,6 +187,8 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
         checks.append(Check("port", f"Port {port}", WARN, f"This server's own Minecraft uses port {port}: it's still running from before, "
                             "when Craft Conductor was closed before it could stop it.",
                             "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again."))
+    elif state == "starting":  # (Minecraft opens its port well before it's done: it isn't another program's, #612)
+        checks.append(Check("port", f"Port {port}", INFO, f"The server is starting: it takes connections on port {port} once it's up."))
     elif state == "running":
         checks.append(Check("port", f"Port {port}", OK if listening else BAD,
                             "The server is taking connections on this computer." if listening else "The server is running but not taking connections yet.",

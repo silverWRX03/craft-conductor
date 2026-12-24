@@ -5285,5 +5285,6 @@
   "Stopping it: this can take a minute": "جارٍ إيقافه: قد يستغرق ذلك دقيقة",
   "This server's own Minecraft uses port {port}: it's still running from before, when Craft Conductor was closed before it could stop it.": "يستخدم Minecraft الخاص بهذا الخادم نفسه المنفذ {port}: ما زال يعمل من قبل، حين أُغلق Craft Conductor قبل أن يتمكن من إيقافه.",
   "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again.": "اضغط إيقاف (أو الزر في لوحة المعلومات): سيحفظ العالم ويتوقف. ثم شغّل الخادم من جديد.",
-  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "ما زال Minecraft الخاص به يعمل من قبل: أُغلق Craft Conductor قبل أن يتمكن من إيقافه. زر إيقاف يحفظ عالمه وينهيه."
+  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "ما زال Minecraft الخاص به يعمل من قبل: أُغلق Craft Conductor قبل أن يتمكن من إيقافه. زر إيقاف يحفظ عالمه وينهيه.",
+  "The server is starting: it takes connections on port {port} once it's up.": "الخادم قيد التشغيل: سيقبل الاتصالات على المنفذ {port} بمجرد أن يعمل."
 }

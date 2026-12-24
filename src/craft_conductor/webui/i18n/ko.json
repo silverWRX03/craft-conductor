@@ -5285,5 +5285,6 @@
   "Stopping it: this can take a minute": "중지하는 중: 1분 정도 걸릴 수 있습니다",
   "This server's own Minecraft uses port {port}: it's still running from before, when Craft Conductor was closed before it could stop it.": "이 서버 자체의 Minecraft가 포트 {port}을(를) 사용합니다: Craft Conductor가 중지하기 전에 닫힌 때부터 아직 실행 중입니다.",
   "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again.": "중지(또는 대시보드의 버튼)를 누르세요: 월드를 저장하고 멈춥니다. 그런 다음 서버를 다시 시작하세요.",
-  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "이 서버의 Minecraft가 이전부터 아직 실행 중입니다: Craft Conductor가 중지하기 전에 닫혔습니다. 중지를 누르면 월드를 저장하고 종료합니다."
+  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "이 서버의 Minecraft가 이전부터 아직 실행 중입니다: Craft Conductor가 중지하기 전에 닫혔습니다. 중지를 누르면 월드를 저장하고 종료합니다.",
+  "The server is starting: it takes connections on port {port} once it's up.": "서버가 시작하는 중입니다: 다 켜지면 포트 {port}에서 연결을 받습니다."
 }

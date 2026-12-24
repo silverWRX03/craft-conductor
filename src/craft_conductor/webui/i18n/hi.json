@@ -5285,5 +5285,6 @@
   "Stopping it: this can take a minute": "इसे रोका जा रहा है: इसमें एक मिनट लग सकता है",
   "This server's own Minecraft uses port {port}: it's still running from before, when Craft Conductor was closed before it could stop it.": "इसी सर्वर का Minecraft पोर्ट {port} इस्तेमाल कर रहा है: यह पहले से अब भी चल रहा है, जब Craft Conductor इसे रोक पाने से पहले बंद हो गया था।",
   "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again.": "रोकें (या डैशबोर्ड का बटन) दबाएँ: यह दुनिया सहेजकर रुक जाएगा। फिर सर्वर दोबारा शुरू करें।",
-  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "इसका Minecraft पहले से अब भी चल रहा है: Craft Conductor इसे रोक पाता, उससे पहले ही बंद हो गया। रोकें दबाने पर इसकी दुनिया सहेजी जाती है और यह ख़त्म हो जाता है।"
+  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "इसका Minecraft पहले से अब भी चल रहा है: Craft Conductor इसे रोक पाता, उससे पहले ही बंद हो गया। रोकें दबाने पर इसकी दुनिया सहेजी जाती है और यह ख़त्म हो जाता है।",
+  "The server is starting: it takes connections on port {port} once it's up.": "सर्वर शुरू हो रहा है: चालू होते ही यह पोर्ट {port} पर कनेक्शन लेगा।"
 }
