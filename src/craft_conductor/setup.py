@@ -687,7 +687,8 @@ def write_settings(root: Path, spec: SetupSpec) -> configmod.Config:
     cfg = configmod.load(root)
     cfg.server.dir.mkdir(parents=True, exist_ok=True)
     from . import reach
-    reach.write_state(cfg.state_dir, guarded=True)  # (its whitelist follows reach.py's rule from now on)
+    # Its whitelist follows reach.py's rule from now on: off through the warning, it isn't turned on again by itself (#633).
+    reach.write_state(cfg.state_dir, guarded=True, opted_out=spec.reachable and whitelist["white-list"] == "false")
     write_properties(cfg.server.dir / "server.properties", {
         **spec.properties,
         **whitelist,

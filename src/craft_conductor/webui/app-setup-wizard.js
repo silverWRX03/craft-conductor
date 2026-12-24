@@ -447,6 +447,13 @@ views.setup = () => {
         if (typeof st.renderCreate === "function") st.renderCreate();  // (gone once a new server's setup was reset)
       }
     };
+    // Friends can reach the server: the whitelist off is asked about at every try (#633).
+    const whitelistOff = async () => {
+      if (await ask(t("Make the server with the whitelist off?") + "\n\n" + (REACH_TEXT.whitelist), { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true })) return true;
+      st.properties["white-list"] = "true";
+      renderForm();
+      return false;
+    };
     const create = async () => {
       if (!st.accept_eula) { toast("Please read and accept the Minecraft EULA first.", true); return; }
       if (st.fileCheck && st.fileCheck.running) { toast("Checking that the mods start together; a moment…"); return; }
@@ -493,11 +500,7 @@ views.setup = () => {
         if (st.ownerName && !NAME_OK.test(st.ownerName)) { toast("Your Minecraft name is 1 to 16 letters, numbers or _.", true); return; }
         body.properties["white-list"] = st.properties["white-list"];
         if (st.properties["white-list"] === "false") {
-          if (!(await ask(t("Make the server with the whitelist off?") + "\n\n" + (REACH_TEXT.whitelist), { ok: "Make it with the whitelist off", cancel: "Keep it on", danger: true, safe: true }))) {
-            st.properties["white-list"] = "true";
-            renderForm();
-            return;
-          }
+          if (!(await whitelistOff())) return;
           body.whitelist_off_ok = true;
         }
       }
@@ -531,7 +534,10 @@ views.setup = () => {
         }
         return;
       }
-      const r = await act(() => api("/api/setup", { method: "POST", body }));
+      const r = await act(() => api("/api/setup", { method: "POST", body }).catch(async (e) => {
+        if (e.confirm !== "whitelist-off") throw e;  // (the server knows whether friends can reach it)
+        return (await whitelistOff()) ? api("/api/setup", { method: "POST", body: { ...body, whitelist_off_ok: true } }) : null;
+      }));
       if (r) {
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
         st.submitted = true;

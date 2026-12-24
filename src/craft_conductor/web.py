@@ -4065,6 +4065,10 @@ class Api:
             raise ApiError(409, "this server is already set up")
         spec = setupmod.SetupSpec.from_dict(b)
         self._setup_port(spec)
+        from . import reach
+        spec.reachable = spec.reach in ("playit", "forward") or bool(self.web.hub.why_reachable(self.d))
+        if spec.reachable and spec.properties.get("white-list") == "false" and not spec.whitelist_off_ok:
+            raise ApiError(409, reach.WHITELIST_OFF_WARNING, confirm="whitelist-off")  # (at every try, as for a new server: #633)
         root, server_dir = self.m.config.root, self.m.server_dir
         note = setupmod.noted(root)
         spec.owner_name = spec.owner_name or note.get("owner_name", "")

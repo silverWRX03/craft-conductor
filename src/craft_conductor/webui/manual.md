@@ -610,7 +610,7 @@ The whitelist is on whenever the internet can reach the server: with playit.gg o
 
 - A new server made that way starts with the whitelist on. Type **Your Minecraft name** in New server and you're on it, so you can join (or add yourself on the **Players** page).
 - A server that becomes reachable later gets its whitelist turned on by itself, and the bell says so. (Servers made with Craft Conductor 0.28 or earlier are left as they are.)
-- You can still turn it off, but Craft Conductor asks every time: bots look for Minecraft servers all day, and strangers can grief your world. **Turn it off anyway** turns it off; **Keep it on** leaves it on.
+- You can still turn it off, but Craft Conductor asks every time: bots look for Minecraft servers all day, and strangers can grief your world. **Turn it off anyway** turns it off; **Keep it on** leaves it on. **New server** asks the same, each time you press **Create my server**. Once you've said yes, Craft Conductor doesn't turn it on again by itself.
 
 #### playit.gg
 

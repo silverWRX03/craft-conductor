@@ -74,6 +74,17 @@ def test_a_setting_put_back_to_the_usual_one_is(failed):
     assert (props["pvp"], props["view-distance"], props["hardcore"], props["level-seed"]) == ("true", "10", "true", "424242")
 
 
+def test_the_whitelist_off_is_asked_about_on_the_next_try(setup):  # noqa: F811
+    """As for a new server friends can reach (#633): kept on, nothing is made; off, it's made and stays off."""
+    setup.first_try(reach="playit")
+    setup.restart()
+    got = page(setup, "whitelist")
+    assert got["answers"] == [409, 409, 200] and got["kept"] == "true"
+    assert [bool(b.get("whitelist_off_ok")) for b in got["sent"]] == [False, False, True]
+    setup.wait()
+    assert read_properties(setup.server / "server.properties")["white-list"] == "false" and setup.hub.whitelist_when_reachable() == []
+
+
 def test_the_imported_world_is_still_chosen_on_the_next_try(setup, tmp_path, monkeypatch):  # noqa: F811
     """Both tries in one visit: the first one failed before the world was brought in."""
     from craft_conductor import world
