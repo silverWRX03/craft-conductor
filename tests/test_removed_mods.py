@@ -116,10 +116,18 @@ def test_the_mod_sites_are_only_asked_when_a_mod_goes(server, monkeypatch):
     assert server.start()["state"] == "running" and server.jars() == before
 
 
-def test_it_comes_back_when_the_server_does_not_start_without_it(server):
-    """As for an update: what doesn't start is undone."""
+def test_it_comes_back_when_the_server_does_not_start_without_it(server, monkeypatch):
+    """As for an update: what doesn't start is undone, and isn't tried again at each start."""
     before = server.jars()
     (server.d.m.server_dir / "fake_server.py").write_text(
         "import pathlib, sys\nif not (pathlib.Path('mods') / 'badmod-1.0.jar').exists(): sys.exit('it is needed')\n" + conftest.FAKE_SERVER)
     assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
     assert server.start()["state"] == "running" and server.jars() == before
+    tried = []
+    apply = server.d.m.apply
+    monkeypatch.setattr(server.d.m, "apply", lambda plan, *a, **kw: tried.append(plan) or apply(plan, *a, **kw))
+    server.d.stop_server()
+    assert server.start()["state"] == "running" and server.jars() == before and not tried
+    server.d.stop_server()  # (another one is taken off: that's a new try)
+    assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "extra"})[0] == 200
+    assert server.start()["state"] == "running" and server.jars() == before and len(tried) == 1
