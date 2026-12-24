@@ -3424,6 +3424,7 @@
   "Updated the pack to {name}: its files": "पैक {name} पर अपडेट किया गया: उसकी फ़ाइलें",
   "{added} mod(s) added, {removed} removed, {moved} moved to the pack's new file": "{added} मॉड जोड़े, {removed} हटाए, {moved} पैक की नई फ़ाइल पर ले जाए गए",
   "kept your changes to {files}": "{files} में आपके बदलाव रखे गए",
+  "the world stays as you play it: the pack's own files for it weren't used": "दुनिया वैसी ही रहती है जैसी आप खेलते हैं: उसके लिए मॉडपैक की अपनी फ़ाइलें इस्तेमाल नहीं की गईं",
   "left out as before: {names}": "पहले की तरह छोड़े गए: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "आपका सर्वर तैयार है (Minecraft {minecraft}); खेलने के लिए शुरू करें दबाएँ",
   "your server is ready: Minecraft {minecraft}": "आपका सर्वर तैयार है: Minecraft {minecraft}",

@@ -11010,5 +11010,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1280,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from a modpack that has a world of its own, or put a file world/region/r.50.50.mca in such a pack's next version. Play on the server: build something and put things in a chest. Go to the Dashboard and press Update the pack. The result says that the world stays as you play it and that the pack's own files for it weren't used. Join: what you built, your inventory and the chest are as they were. A data pack that's new in the pack is in the world's datapacks folder. Roll back to the backup from before the update: the server is on the pack's earlier version and the world as it was then. On a server made from such a pack that has no world yet, the pack's world is the one you play on. (#649)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

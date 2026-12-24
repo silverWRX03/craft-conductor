@@ -334,3 +334,114 @@ def test_a_pack_update_backs_up_a_running_server_safely_and_stops_it_to_put_file
     with pytest.raises(OSError):
         packupdate.run(d, "PACKS002")
     assert said == ["save-off", "backup", "save-on", "stopped", "restore", "stays off"]
+
+
+# ------------------------------------------------------------------ the world that's played (#649)
+WORLD = "overrides/world/"
+SAID = "the world stays as you play it: the pack's own files for it weren't used"
+
+
+def texts(folder) -> dict[str, str]:
+    return {p.relative_to(folder).as_posix(): p.read_text() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+@pytest.fixture
+def world_pack(make_config, http, modrinth):
+    """A server made from a pack with a world of its own, and ``move(vid, own files)``: the update to a version with those."""
+    good = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")
+    publish(http, "PACKW001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [good], {
+        WORLD + "level.dat": "L1", WORLD + "region/r.0.0.mca": "start", WORLD + "serverconfig/mine.toml": "one",
+        WORLD + "serverconfig/theirs.toml": "one", WORLD + "datapacks/a.zip": "a1"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKW001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok and texts(m.server_dir / "world")["region/r.0.0.mca"] == "start"  # (none yet: all of it comes in)
+
+    def move(vid, own, mods=(good,), proc=None):
+        publish(http, vid, f"Test {vid}", f"2026-02-{int(vid[-2:]):02}T00:00:00Z", list(mods), own)
+        return packupdate.run(SimpleNamespace(m=m, proc=proc, want_running=False, last_check=None), vid)
+    return m, move
+
+
+NEXT = {WORLD + "level.dat": "L2", WORLD + "region/r.0.0.mca": "start 2", WORLD + "region/r.1.0.mca": "the pack's",
+        WORLD + "region/r.2.0.mca": "new", WORLD + "playerdata/steve.dat": "the pack's", WORLD + "serverconfig/mine.toml": "two",
+        WORLD + "serverconfig/theirs.toml": "two", WORLD + "datapacks/a.zip": "a2", WORLD + "datapacks/b.zip": "b",
+        "overrides/world_nether/DIM-1/region/r.0.0.mca": "the pack's", "overrides/config/a.txt": "two"}
+
+
+def play(world) -> None:
+    for rel, text in {"level.dat": "PLAYED", "region/r.1.0.mca": "MY HOUSE", "playerdata/steve.dat": "MY THINGS",
+                      "serverconfig/mine.toml": "MINE", "../world_nether/DIM-1/region/r.0.0.mca": "MY FARM"}.items():
+        (world / rel).parent.mkdir(parents=True, exist_ok=True)
+        (world / rel).write_text(text)
+
+
+@pytest.mark.parametrize("how", ["its files", "its files, while it runs", "its mods too"])
+def test_a_pack_update_leaves_the_world_that_is_played(world_pack, http, modrinth, how):
+    """The parts of the map and the players' things made while playing were replaced by the pack's."""
+    from craft_conductor import backup, snapshots
+    m, move = world_pack
+    world, record = m.server_dir / "world", packupdate.load_state(m.config.root)["files"]
+    play(world)
+    proc = SimpleNamespace(running=True, pause_saving=lambda: None, resume_saving=lambda: None) if "runs" in how else None
+    new = [build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")] if "mods" in how else []
+    said = move("PACKW002", NEXT, [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), *new], proc).split("\n")
+    assert SAID in said and "kept your changes to world/serverconfig/mine.toml" in said
+    assert ("New Mod" in {x.name for x in m.lock.mods}) == bool(new)
+    now = {"level.dat": "PLAYED", "region/r.0.0.mca": "start", "region/r.1.0.mca": "MY HOUSE", "playerdata/steve.dat": "MY THINGS",
+           "serverconfig/mine.toml": "MINE", "serverconfig/theirs.toml": "two", "datapacks/a.zip": "a2", "datapacks/b.zip": "b"}
+    assert texts(world) == now and texts(m.server_dir / "world_nether") == {"DIM-1/region/r.0.0.mca": "MY FARM"}
+    assert (m.server_dir / "config" / "a.txt").read_text() == "two"
+    # What's remembered as the pack's: nothing of the new version's that didn't come in.
+    files = packupdate.load_state(m.config.root)["files"]
+    assert {k: v for k, v in files.items() if "region" in k or "level" in k or "playerdata" in k} == {
+        k: record[k] for k in ("world/level.dat", "world/region/r.0.0.mca")}
+    # The same world in the next version isn't news; and back to before the first update, as it was then.
+    if how == "its files":
+        assert SAID in move("PACKW003", NEXT) and texts(world) == now
+        assert SAID not in move("PACKW004", {k: v for k, v in NEXT.items() if "world" not in k or "datapacks" in k})
+        snapshots.roll_back(backup.list_backups(m.config.backups.dir)[-3], m)
+        now.pop("datapacks/b.zip")
+        assert texts(world) == {**now, "serverconfig/theirs.toml": "one", "datapacks/a.zip": "a1"}
+
+
+def test_a_pack_update_with_another_world_than_the_packs(world_pack):
+    """The server plays a world by another name, and the pack's own is there from before, played or not."""
+    m, move = world_pack
+    play(m.server_dir / "world")
+    home = m.server_dir / "home"
+    home.mkdir()
+    (home / "level.dat").write_text("BROUGHT IN")
+    (m.server_dir / "server.properties").write_text("level-name=home\nwhite-list=true\n")
+    (m.server_dir / "whitelist.json").write_text("mine")
+    before = texts(m.server_dir / "world")
+    said = move("PACKW002", {**NEXT, "overrides/Home/level.dat": "the pack's", "overrides/home/region/r.0.0.mca": "the pack's",
+                             "overrides/server.properties": "level-name=lobby\n", "overrides/whitelist.json": "[]",
+                             "overrides/lobby/level.dat": "L", "overrides/lobby/region/r.0.0.mca": "lobby"})
+    assert SAID in said and texts(home) == {"level.dat": "BROUGHT IN"}
+    assert {k: v for k, v in texts(m.server_dir / "world").items() if "region" in k or "level" in k} == {
+        k: v for k, v in before.items() if "region" in k or "level" in k}
+    # Its settings, and so the world that's played, stay the server's; a world nobody has yet comes in whole.
+    assert "level-name=home\nwhite-list=true" in (m.server_dir / "server.properties").read_text() and "server.properties" in said
+    assert (m.server_dir / "whitelist.json").read_text() == "mine"
+    assert texts(m.server_dir / "lobby") == {"level.dat": "L", "region/r.0.0.mca": "lobby"}
+
+
+def test_a_curseforge_pack_update_leaves_the_world_too(make_config, http, tmp_path):
+    m = manager(make_config(), http, ["1.21.1"])
+    packupdate.record(m.config.root, "curseforge", "500", "9001", "Big Pack 1.0", {}, [], {}, {})
+    m.reload_config()
+    play(m.server_dir / "world")
+    before = texts(m.server_dir / "world")
+    pack = tmp_path / "pack.zip"
+    with zipfile.ZipFile(pack, "w") as z:
+        z.writestr("manifest.json", json.dumps({"minecraft": {"version": "1.21.1"}, "files": [], "overrides": "Over"}))
+        for path, text in NEXT.items():
+            z.writestr(path.replace("overrides/", "Over/"), text)
+    change = packupdate.Change(m, packupdate.Plan(packupdate.Pack("curseforge", "500", "9002", "Big Pack 1.1", "1.21.1", "fabric")))
+    change.archive = pack
+    change.write()
+    assert change.world and texts(m.server_dir / "world") == {
+        **before, "serverconfig/mine.toml": "two", "serverconfig/theirs.toml": "two", "datapacks/a.zip": "a2", "datapacks/b.zip": "b"}
+    assert set(change.files) == {"config/a.txt", *(f"world/{x}" for x in (
+        "serverconfig/mine.toml", "serverconfig/theirs.toml", "datapacks/a.zip", "datapacks/b.zip"))}

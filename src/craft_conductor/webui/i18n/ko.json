@@ -3424,6 +3424,7 @@
   "Updated the pack to {name}: its files": "팩을 {name}(으)로 업데이트했습니다: 팩의 파일",
   "{added} mod(s) added, {removed} removed, {moved} moved to the pack's new file": "모드 {added}개 추가, {removed}개 제거, {moved}개를 팩의 새 파일로 옮김",
   "kept your changes to {files}": "{files}에 대한 변경 사항을 유지함",
+  "the world stays as you play it: the pack's own files for it weren't used": "월드는 플레이하던 그대로 유지됩니다. 모드팩에 들어 있는 월드 파일은 사용하지 않았습니다",
   "left out as before: {names}": "이전처럼 제외함: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "서버가 준비되었습니다(Minecraft {minecraft}). 플레이하려면 시작을 누르세요",
   "your server is ready: Minecraft {minecraft}": "서버가 준비되었습니다: Minecraft {minecraft}",
