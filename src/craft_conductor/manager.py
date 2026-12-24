@@ -24,6 +24,7 @@ import logging
 import os
 import re
 import shutil
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -138,6 +139,7 @@ class Manager:
         self.echo = echo
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
+        self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
         #: called with every line of server output (the web UI's console uses this)
         self.on_line: Callable[[str], None] | None = None
         #: called with each server process as soon as it has been launched
@@ -186,8 +188,38 @@ class Manager:
 
     def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
         """Note, before the first server file changes, what to put back if this run is cut off."""
-        self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
-                             "plan": plan.fingerprint, "started": time.time()})
+        with self._noting:
+            self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
+                                 "plan": plan.fingerprint, "undone": self._new_in(plan), "started": time.time()})
+
+    def _new_in(self, plan: Plan) -> dict[str, list[str]]:
+        """The mods ``plan`` adds to the server, as ``Lock.undone`` keeps them if it's undone: each one that
+        craft-conductor.toml lists, with the mods that come along for it and that nothing else here needs."""
+        have, listed = {x.key for x in self.lock.mods}, {s.label for s in self.config.mods}
+        new = {x.key: x.listed_as or x.key for x in plan.mods if x.key not in have}
+
+        def needed_by(keys: list[str]) -> list[str]:
+            out, todo = [], list(keys)
+            while todo:
+                for k in plan.needs.get(todo.pop(0), []):
+                    if k in new and k not in out:
+                        out.append(k)
+                        todo.append(k)
+            return out
+        others = {*needed_by([x.key for x in plan.mods if x.key in have]), *(k for k, label in new.items() if label in listed)}
+        return {label: [key, *(k for k in needed_by([key]) if k not in others)] for key, label in new.items() if label in listed}
+
+    def _forget_undone(self) -> None:
+        """A mod of an update that was undone isn't on the list any more: added again, it's one waiting for its
+        first update, as any other."""
+        listed = {s.label for s in self.config.mods}
+        left = {k: v for k, v in self.lock.undone.items() if k in listed}
+        if left == self.lock.undone:
+            return
+        self.lock.undone = left
+        with self._noting:
+            if self.lock.installed and not self.journal_path.exists():  # (while an update runs: it saves the file itself)
+                lockmod.save(self.config.root, self.lock, touch=False)
 
     def _journal_end(self) -> None:
         try:
@@ -200,12 +232,13 @@ class Manager:
         put another backup back, and isn't tried again by itself either."""
         try:
             journal = json.loads(self.journal_path.read_text(encoding="utf-8"))
-            plan = str(journal.get("plan") or "")
+            plan, new = str(journal.get("plan") or ""), lockmod.undone_mods(journal.get("undone"))
         except (OSError, ValueError, TypeError, AttributeError):
-            plan = ""
+            plan, new = "", {}
         if plan:
             self.lock = lockmod.load(self.config.root)
             self.lock.failed_plans[plan] = str(journal.get("error") or INTERRUPTED)[:300]
+            self.lock.undone.update(new)
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
 
@@ -267,6 +300,7 @@ class Manager:
         self.lock = lockmod.load(self.config.root)
         if plan:  # (not tried again by itself; a manual update still can)
             self.lock.failed_plans[plan] = str(journal.get("error") or INTERRUPTED)[:300]
+            self.lock.undone.update(lockmod.undone_mods(journal.get("undone")))
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         return f"the update ({title}) was interrupted, so the backup {archive.name} was put back"
@@ -290,6 +324,7 @@ class Manager:
             cf.api_key = new.curseforge_api_key
         hold(self.providers, new.pins)
         self.config_stamp = stamp
+        self._forget_undone()
 
     # ------------------------------------------------------------- planning
     def planner(self) -> Planner:
@@ -718,6 +753,8 @@ class Manager:
                     proc.stop(self.config.server.stop_timeout)
                     proc = None
             new_lock.failed_plans.pop(plan.fingerprint, None)
+            here = {x.key for x in new_lock.mods}
+            new_lock.undone = {k: v for k, v in new_lock.undone.items() if v[0] not in here}
             self.lock = new_lock
             lockmod.save(self.config.root, self.lock)
         except Exception as e:
@@ -761,6 +798,7 @@ class Manager:
                 return Result(False, message, None, archive)
         # Remember this exact combination so it is not retried until something changes.
         self.lock.failed_plans[plan.fingerprint] = reason
+        self.lock.undone.update(self._new_in(plan))
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         message = f"Update failed and was rolled back ({title}): {error}"

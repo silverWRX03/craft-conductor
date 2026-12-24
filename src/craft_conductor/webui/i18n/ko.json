@@ -1875,7 +1875,6 @@
   "the push service said no": "푸시 서비스가 거부했습니다",
   "the server isn't running, so nobody can hear it": "서버가 실행 중이 아니어서 아무도 들을 수 없습니다",
   "the server's computer": "서버 컴퓨터",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "제작자가 자동 다운로드를 허용하지 않습니다. 인스턴스의 mods 폴더에 넣으세요.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "그다음 여기에 붙여 넣으세요(링크 전체도 됩니다). Craft Conductor가 정말 그 사람의 서버인지 확인한 뒤 게임을 준비합니다.",
   "this computer": "이 컴퓨터",
   "this computer has {size}": "이 컴퓨터: {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "이 파일들은 직접 삭제하세요: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "서버가 더 이상 사용하지 않지만 Minecraft는 계속 불러옵니다. 인스턴스의 mods 폴더에 있습니다.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "서버에 연결할 수 없고, 링크가 만료되었을 가능성이 큽니다. 서버 주인에게 새 링크를 요청하세요",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{folder}에서 {file}을(를) 직접 삭제하세요: 서버가 더 이상 사용하지 않습니다"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "{folder}에서 {file}을(를) 직접 삭제하세요: 서버가 더 이상 사용하지 않습니다",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor가 대신 다운로드할 수 없습니다. 인스턴스의 mods 폴더에 넣으세요.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "이 모드들은 함께 들어온 업데이트가 되돌려져서 지금은 친구에게 전달되지 않습니다: {names}. 서버가 이 모드들을 실행하면 친구도 받습니다.",
+  "left out, gone from Modrinth: {names}": "제외함, Modrinth에서 사라짐: {names}"
 }

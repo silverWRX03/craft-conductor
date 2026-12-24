@@ -1854,7 +1854,6 @@
   "the push service said no": "der Push-Dienst hat abgelehnt",
   "the server isn't running, so nobody can hear it": "der Server läuft nicht, also kann niemand es hören",
   "the server's computer": "dem Computer des Servers",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "ihre Autoren erlauben keine automatischen Downloads. Lege sie in den mods-Ordner der Instanz.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "dort und füge sie hier ein (oder füge den ganzen Link ein). Craft Conductor prüft, ob es wirklich sein Server ist, und richtet dann dein Spiel ein.",
   "this computer": "diesem Computer",
   "this computer has {size}": "dieser Computer hat {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "Lösche diese Dateien selbst: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "der Server benutzt sie nicht mehr, und Minecraft würde sie trotzdem laden. Sie liegen im mods-Ordner der Instanz.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "der Server ist nicht erreichbar, und dein Link ist wahrscheinlich abgelaufen: bitte den Besitzer des Servers um einen neuen",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "lösche {file} selbst, aus {folder}: der Server benutzt sie nicht mehr"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "lösche {file} selbst, aus {folder}: der Server benutzt sie nicht mehr",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor kann sie nicht für dich herunterladen. Lege sie in den mods-Ordner der Instanz.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "Freunde bekommen diese vorerst nicht, weil das Update, mit dem sie kamen, zurückgenommen wurde: {names}. Sie bekommen sie, sobald der Server sie nutzt.",
+  "left out, gone from Modrinth: {names}": "weggelassen, nicht mehr auf Modrinth: {names}"
 }

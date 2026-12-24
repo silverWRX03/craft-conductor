@@ -1876,7 +1876,6 @@
   "the push service said no": "رفضت خدمة الإشعارات",
   "the server isn't running, so nobody can hear it": "الخادم لا يعمل، لذا لا يستطيع أحد سماعها",
   "the server's computer": "كمبيوتر الخادم",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "لا يسمح مؤلفوها بالتنزيل التلقائي. ضعها في مجلد mods الخاص بالنسخة.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "هناك، والصقها هنا (أو الصق الرابط كاملًا). يتحقق Craft Conductor من أنه خادمه فعلًا، ثم يُعدّ لعبتك.",
   "this computer": "هذا الكمبيوتر",
   "this computer has {size}": "لدى هذا الكمبيوتر {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "احذف هذه الملفات بنفسك: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "لم يعد الخادم يستخدمها، وسيظل Minecraft يحمّلها. توجد في مجلد mods الخاص بالنسخة.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "تعذّر الوصول إلى الخادم، ومن المرجّح أن صلاحية رابطك قد انتهت: اطلب رابطًا جديدًا من مالك الخادم",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "احذف {file} بنفسك من {folder}: لم يعد الخادم يستخدمه"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "احذف {file} بنفسك من {folder}: لم يعد الخادم يستخدمه",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "لا يستطيع Craft Conductor تنزيلها نيابةً عنك. ضعها في مجلد mods الخاص بالنسخة.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "لا يحصل الأصدقاء على هذه حاليًا، لأن التحديث الذي جاءت معه تم التراجع عنه: {names}. سيحصلون عليها عندما يشغّلها الخادم.",
+  "left out, gone from Modrinth: {names}": "مستبعدة لأنها لم تعد موجودة على Modrinth: {names}"
 }

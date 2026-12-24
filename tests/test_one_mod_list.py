@@ -2,7 +2,9 @@
 automatically and changeable by hand (sides.set_side); a client-only mod added on the Mods page goes
 to Players; a mod that stops the server by reaching for players' parts of Minecraft moves by itself."""
 
-from craft_conductor import config as configmod
+import json
+
+from craft_conductor import config as configmod, packupdate
 from craft_conductor.clientpack import PackBuilder
 from craft_conductor.config import ModSpec
 
@@ -87,6 +89,9 @@ def test_the_one_mod_list_in_a_real_browser(hub_env, modrinth):
     configmod.set_value(d.m.config.path, "client", "enabled", "true")
     configmod.set_value(d.m.config.path, "client", "mods", '["minimap"]')
     d.m.reload_config()
+    # (a mod for players that the server's modpack has from GitHub: the Friends page names it, #590)
+    packupdate.state_path(d.m.config.root).write_text(json.dumps({"players": {"mods/hubmod.jar": {
+        "url": "https://github.com/someone/hubmod/releases/download/1/hubmod.jar", "sha1": "a" * 40, "server": False}}}))
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_one_mod_list.cjs")), c.base],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

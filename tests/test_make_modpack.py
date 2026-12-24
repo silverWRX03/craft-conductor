@@ -152,3 +152,29 @@ def test_the_routes_and_permission(hub_env, http):
     from craft_conductor import access
     assert access.SERVER_ROUTES[("GET", "/api/modpack/make")] == "mods.view"
     assert access.SERVER_ROUTES[("GET", "/api/modpack/make/download")] == "mods.view"
+
+
+def test_the_pack_is_as_the_mods_are_now(server, modrinth):
+    """The dialog's look is kept for a few minutes: a side changed since, or a mod added with its beta builds,
+    was missing from the pack that was downloaded then."""
+    from craft_conductor import sides
+    m = server
+
+    def inside():
+        got = {x["name"]: x["side"] for x in makepack.contents(m, "mrpack")["included"]}
+        index = json.loads(unzip(makepack.build(m, "mrpack")[1]).read("modrinth.index.json"))
+        assert len(index["files"]) == len(got)
+        return got
+    assert inside()["Optional Mod"] == "both"
+    sides.set_side(m, "modrinth:OPTMODAA", "server")
+    assert inside()["Optional Mod"] == "server"
+    sides.set_side(m, "modrinth:OPTMODAA", "both")
+    assert inside()["Optional Mod"] == "both"
+    modrinth.project("BETAMODA", "betamod", "Beta Mod", server_side="unsupported")
+    modrinth.version("BETAMODA", "1.0-beta", ["1.21.1"], version_type="beta")
+    configmod.set_client_mods(m.config.path, ["climod", "betamod"], {})
+    m.reload_config()
+    assert "Beta Mod" not in inside()
+    configmod.set_client_mods(m.config.path, ["climod", "betamod"], {"betamod": "beta"})
+    m.reload_config()
+    assert inside()["Beta Mod"] == "client"

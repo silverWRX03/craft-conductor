@@ -1871,7 +1871,6 @@
   "the push service said no": "dịch vụ thông báo đã từ chối",
   "the server isn't running, so nobody can hear it": "máy chủ không chạy nên không ai nghe thấy",
   "the server's computer": "máy của máy chủ",
-  "their authors don't allow automatic downloads. Put them in the instance's mods folder.": "tác giả của chúng không cho phép tải tự động. Hãy đặt chúng vào thư mục mods của bản cài đặt.",
   "there, and paste it here (or paste the whole link). Craft Conductor checks it's really their server, then sets up your game.": "ở đó, rồi dán vào đây (hoặc dán cả liên kết). Craft Conductor kiểm tra đó đúng là máy chủ của họ, rồi thiết lập trò chơi cho bạn.",
   "this computer": "máy này",
   "this computer has {size}": "máy này có {size}",
@@ -4895,5 +4894,8 @@
   "Delete these files yourself: ": "Hãy tự xóa những tệp này: ",
   "the server doesn't use them any more, and Minecraft would still load them. They're in the instance's mods folder.": "máy chủ không còn dùng chúng nữa, nhưng Minecraft vẫn sẽ tải chúng. Chúng nằm trong thư mục mods của bản cài đặt.",
   "can't reach the server, and your link has probably run out: ask the server's owner for a new one": "không kết nối được với máy chủ, và liên kết của bạn có lẽ đã hết hạn: hãy xin chủ máy chủ liên kết mới",
-  "delete {file} yourself, from {folder}: the server doesn't use it any more": "hãy tự xóa {file} khỏi {folder}: máy chủ không còn dùng tệp này nữa"
+  "delete {file} yourself, from {folder}: the server doesn't use it any more": "hãy tự xóa {file} khỏi {folder}: máy chủ không còn dùng tệp này nữa",
+  "Craft Conductor can't download them for you. Put them in the instance's mods folder.": "Craft Conductor không thể tải chúng giúp bạn. Hãy đặt chúng vào thư mục mods của bản cài đặt.",
+  "Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.": "Bạn bè tạm thời không nhận được những mod này, vì bản cập nhật mang chúng đến đã được hoàn tác: {names}. Họ sẽ nhận được khi máy chủ chạy chúng.",
+  "left out, gone from Modrinth: {names}": "bỏ ra vì không còn trên Modrinth: {names}"
 }

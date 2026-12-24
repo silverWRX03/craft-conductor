@@ -55,9 +55,21 @@ const path = require('node:path');
   await drawer.waitFor({ state: 'detached' });
 
   // The Friends page: no separate players' list, a link to this one.
+  // (one left out for another reason, and one whose update was undone: #594)
+  await page.route('**/api/servers/alpha/client', async (route) => {
+    const r = await route.fetch(), d = await r.json();
+    if (d.pack) d.pack.skipped = [{ name: 'Gone Mod', reason: 'x' }, { name: 'New <b>Mod</b>', reason: 'x', undone: true }];
+    await route.fulfill({ response: r, json: d });
+  });
   await page.goto(base + '/#s/alpha/friends');
   await page.getByRole('link', { name: 'Edit on Mods page →' }).waitFor({ timeout: 20000 });
   assert.equal(await page.getByText('Mods for players', { exact: true }).count(), 0);
+  // A mod friends have to download by hand: which one, and where it is.
+  const byHand = page.getByRole('link', { name: 'hubmod (github.com)', exact: true });
+  await byHand.waitFor();
+  assert.equal(await byHand.getAttribute('href'), 'https://github.com/someone/hubmod/releases/download/1/hubmod.jar');
+  await page.getByText('because the update they came with was undone: New <b>Mod</b>. They get them').waitFor();
+  await page.getByText('1 mod(s) are currently left out.').waitFor();
   if (shots) await page.screenshot({ path: path.join(shots, 'one-list-friends.png'), fullPage: true });
 
   // A phone: the same list fits.

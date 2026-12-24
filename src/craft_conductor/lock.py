@@ -34,6 +34,10 @@ class Lock:
     #: mods only players need, that the server's mods ask for (sides.py): in the friends' download
     players: list[ModFile] = field(default_factory=list)
     failed_plans: dict[str, str] = field(default_factory=dict)  # plan fingerprint -> error
+    #: the mods that were new in an update that was undone (#594): "source:id" as craft-conductor.toml lists the mod ->
+    #: its key, then the keys of the mods that only came along for it. Friends don't get them (clientpack.py) until
+    #: an update installs the mod, or it's taken off the list.
+    undone: dict[str, list[str]] = field(default_factory=dict)
     updated_at: str | None = None
 
     @property
@@ -54,6 +58,7 @@ class Lock:
             "left_out_as": self.left_out_as,
             "players": [m.to_dict() for m in self.players],
             "failed_plans": self.failed_plans,
+            "undone": self.undone,
             "updated_at": self.updated_at,
         }
 
@@ -72,8 +77,15 @@ class Lock:
             left_out_as=d.get("left_out_as", {}),
             players=[ModFile.from_dict(m) for m in d.get("players", [])],
             failed_plans=d.get("failed_plans", {}),
+            undone=undone_mods(d.get("undone")),
             updated_at=d.get("updated_at"),
         )
+
+
+def undone_mods(data: object) -> dict[str, list[str]]:
+    """``Lock.undone`` as read from a file: what isn't written right is left out."""
+    return {k: v for k, v in data.items() if isinstance(v, list) and v and all(isinstance(x, str) for x in v)} \
+        if isinstance(data, dict) else {}
 
 
 def load(root: Path) -> Lock:

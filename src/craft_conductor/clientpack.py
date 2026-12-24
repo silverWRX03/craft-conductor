@@ -13,8 +13,10 @@ Conductor downloads it from CurseForge or Modrinth and takes the pack's configs 
 Which mods go in: every mod the server runs that also runs on clients (Modrinth's
 ``client_side`` isn't "unsupported"; CurseForge doesn't say, so those are included),
 plus client-only extras the server's admin picked (a minimap, JEI, Sodium ...) and
-their required dependencies, and a CurseForge modpack's mods that only run on players' computers
-(``curseforge:<id>`` entries; the pack lists their dependencies itself).
+their required dependencies, and a modpack's mods that only run on players' computers (held at the
+pack's versions; the pack lists their dependencies itself). A Modrinth pack's mods that aren't on
+Modrinth come from the address the pack gives if players may download from there, else they're named with
+that address as a download by hand (#590).
 """
 
 from __future__ import annotations
@@ -25,13 +27,14 @@ import re
 import secrets
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import urlparse
 
 from . import modcheck
 from .config import DEFAULT_LINK_DAYS, LINK_DAYS, ConfigError, ModSpec
 from .http import HttpError, sha1_file
-from .mods.base import ModError, ModFile, Project, Unavailable, same_project
+from .mods.base import ModError, ModFile, Project, Unavailable, safe_file_name, same_project
 from .mods.modrinth import ModrinthProvider
 from .planner import lowest
 
@@ -145,6 +148,26 @@ def _entry(m: ModFile, side: str, path: str | None = None) -> dict:
     return out
 
 
+def _changed(path: Path) -> int:
+    """When a file or folder last changed (0: there's none)."""
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def players_key(m) -> tuple:
+    """What players_mods() goes by: while it's the same, what it said a moment ago still holds."""
+    from . import packupdate
+    lk, cfg = m.lock, m.config
+    return (lk.updated_at, lk.minecraft, tuple(cfg.client.mods), cfg.server.dir,
+            tuple((p.name, p.stat().st_mtime) for p in local_jars(cfg)), tuple(sorted(cfg.pins.items())),
+            cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only), tuple(sorted(cfg.client.channels.items())),
+            cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods),
+            tuple((x.key, x.version_id) for x in lk.players), tuple(sorted((k, *v) for k, v in lk.undone.items())),
+            _changed(packupdate.state_path(cfg.root)), _changed(m.mods_dir))  # (a pack's own files: _packs_files)
+
+
 class PackBuilder:
     def __init__(self, manager):
         self.m = manager
@@ -155,10 +178,7 @@ class PackBuilder:
         lk, cfg = m.lock, m.config
         if not lk.installed:
             raise ModError("the server isn't installed yet")
-        key = (lk.updated_at, lk.minecraft, tuple(cfg.client.mods), cfg.client.memory_gb, address,
-               cfg.server.dir, tuple((p.name, p.stat().st_mtime) for p in local_jars(cfg)), tuple(sorted(cfg.pins.items())),
-               cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only), tuple(sorted(cfg.client.channels.items())),
-               cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods))
+        key = (address, cfg.client.memory_gb, *players_key(m))
         cached = self._cache.get(address)
         if cached and cached[0] == key and time.monotonic() - cached[1] < CACHE_SECONDS:
             return cached[2]
@@ -239,10 +259,11 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             log.warning("couldn't look up which mods players need (%s); including all of them", e)
     # CurseForge doesn't say: the same mod on Modrinth does (sides.py); one Modrinth doesn't know is
     # included, marked "guessed" for the Mods page.
-    curse = [x for x in server_mods if x.source == "curseforge"]
+    for_players = m.lock.players if players is None else players
+    curse = [x for x in [*server_mods, *for_players] if x.source == "curseforge"]
     matched = {}
+    from . import sides as sidesmod
     if curse:
-        from . import sides as sidesmod
         try:
             matched = sidesmod.on_modrinth(modrinth, curse)
         except Exception as e:
@@ -255,6 +276,8 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             left_out.append(x)
             continue
         included.add(x.key)
+        if x.key in matched:
+            included.add(matched[x.key].key)  # (this copy is the one players get, not Modrinth's too: #591)
         if x.manual or not allowed_url(x.url):
             manual.append({"name": x.name, "filename": x.filename, "url": x.manual_url or x.url, "sha1": x.sha1})
         else:
@@ -264,7 +287,6 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             mods.append(entry)
 
     # Mods the server's mods need on players' computers only, that the mod files said (sides.py).
-    for_players = m.lock.players if players is None else players
     names = {x.key: x.name for x in [*server_mods, *for_players]}  # (a players' mod can need another: #144)
     # The early builds a mod may have: what the players' list says, else as the server's own list has it
     # (for the same mod, and for what a server's mod needs on players' computers).
@@ -277,6 +299,8 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         if x.key in included or not loaders:
             continue
         included.add(x.key)
+        if x.key in matched:
+            included.add(matched[x.key].key)
         if x.manual or not allowed_url(x.url):
             manual.append({"name": x.name, "filename": x.filename, "url": x.manual_url or x.url, "sha1": x.sha1})
         else:
@@ -291,11 +315,16 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
     todo = [ModSpec("modrinth", dep, dependency_of=names.get(x.key, x.name), channel=picked.get(x.key))
             for x in server_mods if x.source == "modrinth"
             for dep in x.dependencies if f"modrinth:{dep}" not in included]
+    undone = _undone(m, client_mods, [*server_mods, *for_players], modrinth)
+    client_mods = [x for x in client_mods if x not in undone]
     todo += [ModSpec("modrinth", slug, channel=early(slug)) for slug in client_mods if not slug.startswith("curseforge:")]
     pending = {x.id for x in cfg.mods if x.source == "modrinth"} - {k for x in server_mods for k in (x.project_id, x.key)}
+    sites = {"modrinth": modrinth, "curseforge": m.providers.get("curseforge")}
     while todo and loaders:
         spec = todo.pop(0)
         try:
+            if in_download(modrinth.project(spec.id), mods + manual, sites):
+                continue  # (here already from CurseForge: two copies of one mod stop the game, #591)
             f = modrinth.resolve(spec, minecraft, loaders, lowest(cfg.updates.mod_channel, spec.channel), side="client")
         except (Unavailable, ModError) as e:
             if spec.dependency_of is None:
@@ -315,7 +344,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
 
     # CurseForge mods for players' computers only (a modpack's, or ones moved off the server), with
     # the mods they need that aren't here yet (a modpack's are, unless one was left out).
-    curseforge = m.providers.get("curseforge")
+    curseforge, more = sites["curseforge"], []
     cf_todo = [ModSpec("curseforge", item.split(":", 1)[1], channel=early(item)) for item in (client_mods if loaders else [])
                if item.startswith("curseforge:")]
     while cf_todo:
@@ -328,11 +357,10 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             if spec.dependency_of is None:
                 missed.append((curseforge, spec, str(e)))
             continue
-        mine = Project("curseforge", f.project_id, "", f.name)
-        if f.key in included or any(same_project(mine, Project(e.get("source") or "", "", "", e.get("name") or ""))
-                                    for e in mods + manual):
+        if f.key in included or in_download(Project("curseforge", f.project_id, "", f.name), mods + manual, sites):
             continue  # (here already, perhaps from Modrinth: two copies of one mod stop the game)
         included.add(f.key)
+        more.append(f)
         if f.manual or not allowed_url(f.url):
             manual.append({"name": f.name, "filename": f.filename, "url": f.manual_url or f.url, "sha1": f.sha1})
         else:
@@ -343,10 +371,29 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         cf_todo += [ModSpec("curseforge", dep, dependency_of=f.name, channel=spec.channel) for dep in f.dependencies
                     if f"curseforge:{dep}" not in included]
 
+    # Which mod on Modrinth each CurseForge one is: friends' own extras from there don't bring it again
+    # (friendextras.py, #591).
+    if more:
+        matched = {**matched, **sidesmod.on_modrinth(modrinth, more)}  # (finds nothing when Modrinth can't be asked)
+    same = {x.filename: matched[x.key].key for x in curse + more if x.key in matched}
+    for e in mods + manual:
+        if e["filename"] in same:
+            e["same_as"] = same[e["filename"]]
+
     # Left out: what has no build here, unless friends get that mod anyway (from the server, #585).
     given = included | {x.listed_as for x in [*server_mods, *for_players] if x.listed_as and x.key in included}
     skipped = [{"name": spec.id if spec.source == "modrinth" else spec.label, "reason": why}
                for provider, spec, why in missed if not _given(provider, spec, given, mods + manual)]
+    skipped += [{"name": project.name, "reason": "the update it came with was undone", "undone": True}
+                for project in undone.values() if project.key not in included]  # (another mod they get may need it)
+
+    # The modpack's own mods that aren't on its site: from there, or named to download by hand.
+    for f in _packs_files(m) if loaders else ():
+        if allowed_url(f["url"]):
+            mods.append(f)
+        else:  # (named with the site it's on: the link is the pack maker's)
+            manual.append({"name": f"{f['name']} ({urlparse(f['url']).hostname})", "filename": f["filename"],
+                           "url": f["url"], "sha1": f["sha1"]})
 
     # Your own files for players (the share server hands them out).
     for jar in ([] if plugins else local_jars(cfg)):
@@ -355,6 +402,77 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
 
     problems = _check_players(m, mods, manual, left_out, minecraft, loader_version, java_major)
     return {"mods": mods, "manual": manual, "skipped": skipped, "problems": problems}
+
+
+def _undone(m, client_mods: list[str], here: list, modrinth: ModrinthProvider) -> dict[str, Project]:
+    """The players' mods (as client.mods lists them) that came with an update that was undone: they were
+    picked for the server and for players at once, and the server doesn't run them (#594). A mod that's only
+    waiting for its first update isn't one (#380), nor is one set to Players since. What came along for such a
+    mod is listed after it (web.py, _also_for_players): one listed before it was the players' already."""
+    installed, listed = {x.key for x in here}, {x.label for x in m.config.mods}
+    came = {label: keys for label, keys in m.lock.undone.items()
+            if label in listed and keys[0] not in installed and keys[0] not in m.config.client.only}
+    out: dict[str, Project] = {}
+    along: set[str] = set()
+    for item in client_mods if came else ():
+        source, pid = item.split(":", 1) if ":" in item else ("modrinth", item)
+        try:
+            project = (modrinth if source == "modrinth" else m.providers[source]).project(pid)
+        except Exception:  # (gone, or its site can't be asked: by the id it's listed with)
+            project = Project(source, pid, pid, pid)
+        mine = [keys for label, keys in came.items() if {label, keys[0]} & {project.key, f"{source}:{project.slug}"}]
+        if mine or project.key in along:
+            out[item] = project
+            along.update(k for keys in mine for k in keys[1:] if k not in installed)
+    return out
+
+
+def in_download(project: Project, entries: list[dict], sites: dict | None = None) -> bool:
+    """Whether players get this mod already, from another place than its own site: ``entries`` (of the
+    download) says it's that mod, it has the same name, or one name is inside the other and the slug is the
+    same, as the server's own list tells them apart (planner.py): "Cloth Config API" and "Cloth Config API
+    (Fabric)". ``sites`` (name -> provider) are asked for the slugs, only for names that are alike."""
+    def slugged(p: Project) -> Project:
+        return p if p.slug or not p.id or p.source not in sites or sites[p.source] is None else sites[p.source].project(p.id)
+
+    for e in entries:
+        other = Project(str(e.get("source") or ""), str(e.get("project") or "").partition(":")[2], "", str(e.get("name") or ""))
+        if other.source == project.source:
+            continue
+        if e.get("same_as") == project.key or same_project(project, other):
+            return True
+        if sites and same_project(replace(project, slug="x"), replace(other, slug="x")):
+            try:
+                if same_project(slugged(project), slugged(other)):
+                    return True
+            except Exception as err:  # (can't tell: another mod, as far as anyone knows)
+                log.info("couldn't compare %s with %s: %s", project.name, other.name, err)
+    return False
+
+
+def _packs_files(m) -> list[dict]:
+    """The modpack's mods for players that aren't on its site (packupdate.py remembers them), as entries of
+    the download: a server mod while the server has that file (removed, switched off or replaced by hand: it's
+    yours now), and none that you added to your own files for players."""
+    from .modpack import pack_download
+    from .packupdate import load_state
+    mine = {p.name.lower() for p in local_jars(m.config)}
+    out = []
+    for rel, f in load_state(m.config.root)["players"].items():
+        name = rel.rpartition("/")[2]
+        # (checked again here: the record can come from another computer)
+        if name.lower() in mine or not safe_file_name(name) or not name.endswith(".jar") or not isinstance(f, dict) \
+                or not pack_download(f.get("url")) or not (f.get("sha1") or f.get("sha512")):
+            continue
+        entry = {"name": name.removesuffix(".jar"), "filename": name, "url": f["url"], "sha1": f.get("sha1"),
+                 "sha512": f.get("sha512"), "project": f"local:{name}", "source": "local", "side": "client"}
+        if f.get("server"):
+            jar = m.mods_dir / name
+            if not jar.is_file() or (f.get("sha1") and sha1_file(jar) != f["sha1"]):
+                continue
+            entry.update(side="both", path=str(jar))
+        out.append(entry)
+    return out
 
 
 def _given(provider, spec: ModSpec, given: set[str], entries: list[dict]) -> bool:

@@ -4196,10 +4196,8 @@ class Api:
             c = self.m.config.client
             if entry in c.mods or project.id in c.mods:
                 raise ApiError(409, f"{project.name} only runs on players' computers: it stays with Players")
-            configmod.set_value(self.m.config.path, "client", "mods", json.dumps(c.mods + [entry]))
-            early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None
-            if early and source == "modrinth":
-                configmod.set_value(self.m.config.path, "client", "channels", configmod.channels_table({**c.channels, entry: early}))
+            early = b.get("channel") if b.get("channel") in ("beta", "alpha") and source == "modrinth" else None
+            configmod.set_client_mods(self.m.config.path, c.mods + [entry], {**c.channels, **({entry: early} if early else {})})
             self.m.reload_config()
             log.info("added %s for players (it only runs on their computers)", project.name)
             return {"ok": True, "name": project.name, "deps": [], "side": "players", "key": project.key}

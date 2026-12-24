@@ -10660,6 +10660,30 @@
     "source": "added-in-git"
   },
   {
+    "id": 1229,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a CurseForge key set: on a Fabric server add a library from CurseForge (Cloth Config API, say) and a mod from Modrinth that needs the same library, then update. The server's mods folder has the library once. Set a new Prism instance up with the friends' invite: its mods folder has the library once too, the same file as the server's, and Minecraft starts and joins. Add Iris from CurseForge under Players (Sodium comes with it), and on the friend's page add a shader, then set up again: one Iris and one Sodium, the ones from CurseForge, and the shader works. (#591)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1230,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with a few mods that run on both sides: Mods → Save the current mods as a list. Set one of them to Players and check for updates: it comes off the server. Switch to the saved list and install it: the mod is on the server again and shows Both. Switch to the Before… list: it's for Players again. Then, on a server made from a Modrinth pack with one of its mods removed on the setup page: save the list, switch to another list and install it, switch back and install that. The mods are the same as before, without the one you removed. Update the pack to a newer version: mods that version dropped are gone. Do the first part once more with a list saved by 0.31.4, if there is one. (#593)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1231,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a stopped test server with friends' download on, add two mods from the mod browser that run on both sides. Before the update, the Friends page counts both under Both. Update, and while it starts the server to try it, end that server's Java in Task Manager: the update fails and is undone. The Friends page now says friends don't get these for now, because the update they came with was undone, with both names; a friend who sets up gets neither, and joins. Restart Craft Conductor: the same. Remove one of the two and add it again: the Friends page counts it under Both, and still names the other one. Update again and let it finish: both are on the server and friends get both. (#594)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1232,
     "section": "0.31.5 candidate fixes",
     "step": "Friend's PC: set a server up from an invite, then on the owner's side do each of these in turn and open Craft Conductor on the friend's PC after each: pick another way for friends to connect (a new port or a playit.gg address); update a modpack whose settings or scripts changed; put in a new version of a mod that's downloaded by hand. Servers you've joined says changed: update each time, and up to date after pressing Update. Also: update the friend's Craft Conductor from 0.31.4 to this version with servers already joined and nothing changed on them: they all still say up to date. (#592)",
@@ -10696,6 +10720,14 @@
     "section": "0.31.5 candidate fixes",
     "step": "On an iPad with Safari as it comes (not switched to the mobile site), open a friend's invite link: the page says to open it on the computer you play Minecraft on, and offers no Mac download as the main button. Open the control panel on the same iPad: the line at the top says to press Share, then Add to Home Screen, and once notifications are on, Connections → Phone app names the device iPad. On a Mac the invite page still offers Craft Conductor for Mac, and on a Windows PC with a touch screen the one for Windows. (#600)",
     "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1244,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from a Modrinth pack that has mods only players run and at least one mod from GitHub or GitLab (its page on Modrinth lists them, or open the .mrpack as a zip and look in modrinth.index.json), with friends' download on. The mods only players run aren't on the server; the Friends page counts them under Players, and names each mod from another site as a link, with the site in brackets. On a second computer, or in a new Prism instance, set the server up with the invite: the players' mods are there at the pack's versions, and the last page lists the links under Download these yourself. Put those files in the instance's mods folder: Minecraft joins. Add one of the files under Players on the Mods page: its link is gone and friends get the file. Take the server from an older version of a pack to a newer one (Updates → Modpack): friends get the new version's mods, and the old ones go. (#590)",
+    "type": "Extra",
     "tags": [],
     "source": "added-in-git"
   }
