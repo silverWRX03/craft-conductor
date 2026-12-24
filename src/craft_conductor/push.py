@@ -6,9 +6,10 @@ crash, a friend asking to join, an update held back, lag...) is then encrypted f
 handed to its push service, which delivers it even when the app is closed.
 
 Kept in ``<hub state>/push.json`` (readable by its owner only): this computer's VAPID key, the
-subscriptions, and the addresses a push service said are gone for good (as hashes: a browser can hand such an
-address in again, and must make a new one, #581). Only the push services' own addresses are accepted, so a subscription can't make
-Craft Conductor send requests anywhere else.
+subscriptions, and a short list of devices that aren't on any more (``past``, their addresses as hashes): what each had
+chosen, whether its push service said the address is gone for good (a browser can hand such an address in again, and
+must make a new one, #581), and whether it was turned off or removed (it doesn't come back by itself, #605). Only the
+push services' own addresses are accepted, so a subscription can't make Craft Conductor send requests anywhere else.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ log = logging.getLogger(__name__)
 FILE = "push.json"
 MAX_SUBSCRIPTIONS = 20         # the owner's devices
 PERSON_SUBSCRIPTIONS = 5       # each invited person's (their own: they can't fill the owner's)
-GONE_KEPT = 10                 # addresses that are gone for good, remembered for each person
+PAST_KEPT = 20                 # devices that aren't on any more, remembered for each person
 SUBJECT = "https://github.com/silverWRX03/craft-conductor"
 TTL = 24 * 3600          # a phone that's off gets it when it's back on, within a day
 PUSH_HOSTS = re.compile(
@@ -96,7 +97,7 @@ def allowed_endpoint(endpoint: str) -> bool:
 
 
 def _hash(endpoint: str) -> str:
-    return hashlib.sha256(endpoint.encode()).hexdigest()
+    return hashlib.sha256(endpoint.encode("utf-8", "replace")).hexdigest()
 
 
 class Push:
@@ -124,9 +125,10 @@ class Push:
             subs = subs if isinstance(subs, list) else []
             data["subscriptions"] = [x for x in subs if isinstance(x, dict)
                                      and all(isinstance(x.get(k), str) for k in ("id", "endpoint", "name"))]
-        if "gone" in data:
-            gone = data["gone"] if isinstance(data["gone"], list) else []
-            data["gone"] = [g for g in gone if isinstance(g, dict) and isinstance(g.get("hash"), str)]
+        if "past" in data:
+            past = data["past"] if isinstance(data["past"], list) else []
+            data["past"] = [p for p in past if isinstance(p, dict) and isinstance(p.get("kinds"), list)
+                            and all(isinstance(p.get(k), str) for k in ("hash", "who"))]
         return data
 
     def _save(self, data: dict) -> None:
@@ -181,10 +183,24 @@ class Push:
             self._save(data)
         return chosen
 
-    def subscribe(self, endpoint: str, p256dh: str, auth: str, name: str, who: str = "owner") -> dict:
-        """Turn notifications on for a device. An address its push service said is gone for good isn't taken
-        again: ``{"gone": True, "kinds": what this person's device had chosen, or None}``, and the page makes a
-        new one (#581)."""
+    @staticmethod
+    def _remember(data: dict, digest: str, who: str | None, kinds: list, gone: bool = False, off: bool = False) -> None:
+        """A device that isn't on any more (its address as a hash): what this person had chosen on it, and why it isn't."""
+        who = who or "owner"
+        past = [p for p in data.get("past", []) if (p["hash"], p["who"]) != (digest, who)]
+        if gone or off or kinds != DEFAULT_KINDS:
+            theirs = [p for p in past if p["who"] == who]
+            if len(theirs) >= PAST_KEPT:
+                past.remove(theirs[0])  # (the oldest)
+            past.append({"hash": digest, "who": who, "kinds": kinds, **({"gone": True} if gone else {}), **({"off": True} if off else {})})
+        data["past"] = past
+
+    def subscribe(self, endpoint: str, p256dh: str, auth: str, name: str, who: str = "owner", auto: bool = False,
+                  was: object = None) -> dict:
+        """Turn notifications on for a device, with what this person had chosen there before. ``auto``: the page
+        does it by itself, nobody pressed the button. ``was``: the address this device had before this one.
+        ``{"gone": True}``: its push service said this address is gone for good, so the page makes a new one (#581).
+        ``{"off": True}``: it was turned off or removed, and only comes back when someone asks for it (#605)."""
         if not isinstance(endpoint, str) or not allowed_endpoint(endpoint):
             raise PushError("that isn't a push service Craft Conductor knows (Google, Apple, Mozilla or Microsoft)")
         try:
@@ -194,29 +210,49 @@ class Push:
         except (ValueError, TypeError):
             raise PushError("the browser's notification keys aren't right; try turning notifications on again") from None
         name = re.sub(r"[^\w .,'()-]", "", str(name or ""))[:40].strip() or "A device"
+        digest, old = _hash(endpoint), _hash(was) if isinstance(was, str) and was != endpoint else None
         with self.lock:
             data = self._load()
-            gone = next((g for g in data.get("gone", []) if g["hash"] == _hash(endpoint)), None)
-            if gone:
+            if any(p["hash"] == digest and p.get("gone") for p in data.get("past", [])):
                 log.info("the push address of %s is gone for good; its browser has to make a new one", name)
-                return {"gone": True, "kinds": gone.get("kinds") if gone.get("who") == who else None}
-            self._key(data)
+                return {"gone": True}
+            # What's remembered about this device goes along to its new address; once someone turns notifications on
+            # there, it isn't off any more for anyone. (This address's own last: it's the newer.)
+            here = [p for p in data.get("past", []) if p["hash"] in (digest, old)]
+            for p in sorted(here, key=lambda p: p["hash"] == digest):
+                if not p.get("gone"):
+                    data["past"].remove(p)
+                self._remember(data, digest, p["who"], p["kinds"], off=auto and p.get("off") is True)
+            before = next((s for s in data.get("subscriptions", []) if s["endpoint"] == endpoint), None)
+            if before and (before.get("who") or who) != who:  # (someone else's until now: their choices stay theirs)
+                self._remember(data, digest, before["who"], before.get("kinds", DEFAULT_KINDS))
+            mine = next((p for p in data.get("past", []) if (p["hash"], p["who"]) == (digest, who)), {})
             subs = [s for s in data.get("subscriptions", []) if s["endpoint"] != endpoint]
+            if mine.get("off"):
+                if before or old:
+                    data["subscriptions"] = subs
+                    self._save(data)
+                return {"off": True}
+            self._key(data)
             limit = MAX_SUBSCRIPTIONS if who == "owner" else PERSON_SUBSCRIPTIONS
             if sum((s.get("who") or "owner") == who for s in subs) >= limit:
                 raise PushError(f"up to {limit} devices can get notifications; turn one off first")
-            before = next((s for s in data.get("subscriptions", []) if s["endpoint"] == endpoint), None)
+            if before and (before.get("who") or who) == who:
+                mine = before
             sub = {"id": secrets.token_hex(6), "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "name": name,
                    "created": time.time(), "service": urlparse(endpoint).hostname,
-                   "kinds": before.get("kinds", DEFAULT_KINDS) if before else DEFAULT_KINDS, "who": who}
+                   "kinds": mine.get("kinds", DEFAULT_KINDS), "who": who}
             data["subscriptions"] = subs + [sub]
+            data["past"] = [p for p in data.get("past", []) if (p["hash"], p["who"]) != (digest, who)]
             self._save(data)
         log.info("phone notifications turned on for %s", name)
         return {k: sub[k] for k in ("id", "name", "created", "service", "kinds")}
 
-    def unsubscribe(self, endpoint: str | None = None, sub_id: str | None = None, who: str | None = None) -> int:
+    def unsubscribe(self, endpoint: str | None = None, sub_id: str | None = None, who: str | None = None,
+                    off: bool = False) -> int:
         """Stop notifications for a device (by its push address or id), or all of one person's
-        (only ``who``); with ``who`` and a device, only if it's theirs."""
+        (only ``who``); with ``who`` and a device, only if it's theirs. ``off``: turned off or removed, so it
+        doesn't come back by itself (#605); not when someone signs out there."""
         with self.lock:
             data = self._load()
             subs = data.get("subscriptions", [])
@@ -225,26 +261,33 @@ class Push:
             else:
                 keep = [s for s in subs if not ((s["endpoint"] == endpoint or s["id"] == sub_id)
                                                 and (who is None or s.get("who") == who))]
+            for s in subs:
+                if s not in keep:
+                    self._remember(data, _hash(s["endpoint"]), s.get("who"), s.get("kinds", DEFAULT_KINDS), off=off)
             data["subscriptions"] = keep
             self._save(data)
             return len(subs) - len(keep)
 
-    def _forget_gone(self, devices: list[dict]) -> None:
-        """Their push service said these addresses are gone for good: forget the devices, and remember the
-        addresses (as hashes) with whose device it was and what it had chosen to hear about."""
+    def forget_person(self, who: str) -> None:
+        """Someone was removed from Craft Conductor: nothing about their devices is kept."""
         with self.lock:
             data = self._load()
-            subs, gone = data.get("subscriptions", []), data.get("gone", [])
+            data["past"] = [p for p in data.get("past", []) if p["who"] != who]
+            data["subscriptions"] = [s for s in data.get("subscriptions", []) if s.get("who") != who]
+            self._save(data)
+
+    def _forget_gone(self, devices: list[dict]) -> None:
+        """Their push service said these addresses are gone for good: forget the devices, and remember that."""
+        with self.lock:
+            data = self._load()
+            subs = data.get("subscriptions", [])
             for device in devices:
                 s = next((s for s in subs if s["endpoint"] == device["endpoint"]), device)  # (as it is now)
                 who, digest = s.get("who") or "owner", _hash(s["endpoint"])
-                gone = [g for g in gone if g["hash"] != digest]
-                theirs = [g for g in gone if g.get("who") == who]
-                if len(theirs) >= GONE_KEPT:
-                    gone.remove(theirs[0])  # (the oldest)
-                gone.append({"hash": digest, "who": who, "kinds": s.get("kinds", DEFAULT_KINDS)})
+                off = any(p.get("off") for p in data.get("past", []) if (p["hash"], p["who"]) == (digest, who))  # (removed meanwhile)
+                self._remember(data, digest, who, s.get("kinds", DEFAULT_KINDS), gone=True, off=off)
             dead = {d["endpoint"] for d in devices}
-            data["subscriptions"], data["gone"] = [s for s in subs if s["endpoint"] not in dead], gone
+            data["subscriptions"] = [s for s in subs if s["endpoint"] not in dead]
             self._save(data)
 
     # ---------------------------------------------------------------- sending

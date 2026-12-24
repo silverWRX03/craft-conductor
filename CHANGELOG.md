@@ -42,6 +42,8 @@ its fix will say which version it's in.
 - A server made from a modpack, moved to another computer with **Export server…**, forgot what the pack had put where. The next pack update there kept the mods the pack had dropped, brought back the ones you had left out, and wrote over configs you had changed without saying so. The export now takes that along; for one made by an older version, it's worked out again from the pack before its next update (#589).
 - **Test it on a copy first**, on the page of an update that's ready, could say that a modpack's server wouldn't start because of the pack's own mods, though the update itself doesn't mind them (#589).
 - A modpack update that couldn't be finished put all settings back as they were before it, also the ones you had changed while it ran. Those stay as you set them now.
+- A phone or browser you took out of the list of devices that get notifications (**Remove**, under **Connections** → **Phone app**) was back on it the next time Craft Conductor was opened there. It now stays off until someone turns notifications on there again (#605).
+- Turning a device's notifications off and on again forgot what it should hear about: everything but "a server started" was ticked again. Its choices are kept now, for each person who signs in on it, and nobody gets someone else's (#606).
 
 ## 0.31.4 (2026-12-19)
 

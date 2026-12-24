@@ -2186,13 +2186,15 @@ class HubApi:
         keys = b.get("keys") if isinstance(b.get("keys"), dict) else {}
         try:
             sub = self.hub.push.subscribe(b.get("endpoint"), keys.get("p256dh", ""), keys.get("auth", ""), b.get("name", ""),
-                                          who=(b.get("__subject") or access.OWNER_SUBJECT).key)
+                                          who=(b.get("__subject") or access.OWNER_SUBJECT).key,
+                                          auto=b.get("auto") is True, was=b.get("was"))
         except PushError as e:
             raise ApiError(400, str(e)) from None
         return {"ok": True, "device": sub}
 
     def phone_unsubscribe(self, q, b) -> dict:
-        return {"ok": True, "removed": self.hub.push.unsubscribe(endpoint=str(b.get("endpoint", "")), who=self._who(b))}
+        return {"ok": True, "removed": self.hub.push.unsubscribe(endpoint=str(b.get("endpoint", "")), who=self._who(b),
+                                                                 off=b.get("signing_out") is not True)}
 
     def phone_test(self, q, b) -> dict:
         """A test notification to this device (it names itself by its push address)."""
@@ -2228,7 +2230,7 @@ class HubApi:
         return {"kinds": kinds, "all": KINDS, "yours": self.hub.push.who_of(endpoint) == mine}
 
     def phone_remove(self, q, b) -> dict:
-        n = self.hub.push.unsubscribe(sub_id=str(b.get("id", "")))
+        n = self.hub.push.unsubscribe(sub_id=str(b.get("id", "")), off=True)
         if not n:
             raise ApiError(404, "no such device")
         return {"ok": True, "devices": self.hub.push.subscriptions()}
@@ -2963,6 +2965,7 @@ class HubApi:
         except usersmod.UserError as e:
             raise ApiError(404, str(e)) from None
         self.web.sign_out_person(person["id"])
+        self.hub.push.forget_person(f"user:{person['id']}")
         log.info("removed %s from the control panel (signed out everywhere)", person.get("name"))
         return {"ok": True, "people": self.web.users.list(time.time()), "devices": self.web.devices.list()}
 

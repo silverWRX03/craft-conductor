@@ -39,7 +39,18 @@ let browser;
   const on = page.getByText('✓ Notifications are on for this device.');
   const turnOn = page.getByRole('button', { name: 'Turn on notifications here', exact: true });
   const said = (text) => page.locator('#toasts .toast', { hasText: text });
-  if (scenario === 'press-turn-on') {
+  if (scenario === 'removed') {  // (it stays off however often the page opens, until someone turns it on: #605)
+    await turnOn.waitFor({ timeout: 20000 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Sounds & notifications', exact: true }).click();
+    await turnOn.waitFor({ timeout: 20000 });
+    assert.equal(await on.count(), 0);
+  }
+  if (scenario === 'off-and-on') {  // (another address, the same choices: #606)
+    await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+    await said('Notifications are off for this device').waitFor({ timeout: 20000 });
+  }
+  if (scenario === 'press-turn-on' || scenario === 'removed' || scenario === 'off-and-on') {
     await turnOn.click();
     await said('Notifications are on for this device').waitFor({ timeout: 20000 });
   }
@@ -54,6 +65,11 @@ let browser;
     await turnOn.waitFor({ timeout: 20000 });
   } else {
     await on.waitFor({ timeout: 20000 });
+    if (scenario === 'background') {  // (a notification finds the address dead while the page is open)
+      const r = await page.evaluate(async (endpoint) => (await (await fetch('/api/hub/phone/test', { method: 'POST',
+        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), dead);
+      assert.equal(r.ok, false);
+    }
     if (scenario === 'page-load' || scenario === 'invited') assert.deepEqual(handedIn, [dead, `${fresh}1`]);  // (no press)
     await page.getByRole('button', { name: 'Send a test', exact: true }).click();
     await said(/^.?Sent: it should appear in a moment/).waitFor({ timeout: 20000 });
@@ -65,7 +81,7 @@ let browser;
       assert.equal(await page.getByLabel('The server keeps lagging').isChecked(), false);
       await crash.click();
       const prefs = () => page.evaluate(async (endpoint) => (await (await fetch('/api/hub/phone/prefs', { method: 'POST',
-        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), `${fresh}1`);
+        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), scenario === 'removed' ? dead : `${fresh}1`);
       const saved = async (kinds) => {
         const end = Date.now() + 20000;
         while (String((await prefs()).kinds) !== String(kinds) && Date.now() < end) await page.waitForTimeout(100);

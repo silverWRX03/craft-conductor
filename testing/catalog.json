@@ -10764,6 +10764,22 @@
     "source": "added-in-git"
   },
   {
+    "id": 1242,
+    "section": "0.31.5 candidate fixes",
+    "step": "Turn on notifications on a phone (or a second browser) and check it's listed under Craft Conductor settings, Connections, Phone app. Press Remove for it there. Close Craft Conductor on the phone and open it again, twice: notifications stay off there (Turn on notifications here), it isn't in the list, and nothing arrives. Press Turn on notifications here, then Send a test: it's on again and the test arrives (#605).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1243,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a device with notifications on, untick all but two choices under Notify this device about. Press Turn off, reload the page, press Turn on notifications here: the same two are ticked. Sign out and sign in there as an invited person: notifications come on by themselves with the usual choices, not yours. Sign out and in again as the owner: yours are back (#606).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1244,
     "section": "0.31.5 candidate fixes",
     "step": "Make a server from a Modrinth pack that has mods only players run and at least one mod from GitHub or GitLab (its page on Modrinth lists them, or open the .mrpack as a zip and look in modrinth.index.json), with friends' download on. The mods only players run aren't on the server; the Friends page counts them under Players, and names each mod from another site as a link, with the site in brackets. On a second computer, or in a new Prism instance, set the server up with the invite: the players' mods are there at the pack's versions, and the last page lists the links under Download these yourself. Put those files in the instance's mods folder: Minecraft joins. Add one of the files under Players on the Mods page: its link is gone and friends get the file. Take the server from an older version of a pack to a newer one (Updates → Modpack): friends get the new version's mods, and the old ones go. (#590)",
