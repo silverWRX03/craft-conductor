@@ -348,9 +348,10 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
 
 
 def _hub_pid(state_dir: Path) -> int | None:
+    from .daemon import noted_pid
     try:
-        return int((Path(state_dir) / "hub.pid").read_text().strip())
-    except (OSError, ValueError):
+        return noted_pid(Path(state_dir) / "hub.pid")  # (never another program that has its number by now, #611)
+    except OSError:
         return None
 
 
