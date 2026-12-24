@@ -173,4 +173,6 @@ def test_a_page_load_takes_a_handful_of_connections(hub_env):
     assert result.returncode == 0, result.stdout + result.stderr
     files = int(result.stdout.strip().splitlines()[-1])
     assert files >= 30, result.stdout  # (what the page asked for)
-    assert len(used) <= 12, f"{len(used)} connections for {files} requests"
+    # (how many a browser opens at once depends on how busy the computer is: 14 were seen on GitHub's; without
+    # keep-alive it's one for each)
+    assert len(used) <= files // 2, f"{len(used)} connections for {files} requests"
