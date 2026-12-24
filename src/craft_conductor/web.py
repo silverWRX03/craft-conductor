@@ -11,6 +11,7 @@ computer.
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import functools
 import hashlib
@@ -4139,13 +4140,39 @@ class Api:
                 lk.loader or self.m.config.server.loader, lk.minecraft or "", [s.id for s in self.m.config.mods]),
         }
 
+    @contextlib.contextmanager
+    def _let_go(self, jar: Path):
+        """Windows doesn't let go of a mod file that's open, and its own error is one with the whole path (#647)."""
+        try:
+            yield
+        except PermissionError as e:
+            if getattr(e, "winerror", None) not in (5, 32):
+                raise
+            log.info("%s is in use: %s", jar.name, e)
+            if jar.parent == self.m.mods_dir and self.d.proc and self.d.proc.running:
+                raise ApiError(409, f"the server is using {jar.name}: stop the server first") from None
+            raise ApiError(409, f"{jar.name} is open in another program (or Windows won't let Craft Conductor change it): "
+                                "close it and try again") from None
+
+    def _move_jar(self, jar: Path, dest: Path) -> None:
+        """Between the server's mods folder and the players' files (there's none by its name there), whole or not at all."""
+        with self._let_go(jar):
+            try:
+                shutil.move(str(jar), str(dest))
+            except OSError:  # (Windows lets one that's open be copied, but not deleted: it was in both)
+                if jar.exists():
+                    dest.unlink(missing_ok=True)
+                raise
+
     def set_jar(self, q, b) -> dict:
         from .manager import UpgradeError
         action = str(b.get("action", ""))
         if action not in ("enable", "disable", "remove"):
             raise ApiError(400, "unknown action")
+        name = str(b.get("name", ""))
         try:
-            message = self.m.set_jar(str(b.get("name", "")), action, bool(b.get("off")))
+            with self._let_go(self.m.mods_dir / name):
+                message = self.m.set_jar(name, action, bool(b.get("off")))
         except UpgradeError as e:
             raise ApiError(400, str(e)) from None
         log.info("%s", message)
@@ -4449,7 +4476,8 @@ class Api:
                 return already
             if not dest.exists() and dest.with_name(name + backup.OFF).exists():
                 raise ApiError(409, f"{name} is in the {dest.parent.name} folder already, switched off: remove or rename that one first")
-            private.replace(new, dest)
+            with self._let_go(dest):
+                private.replace(new, dest)
         finally:
             new.unlink(missing_ok=True)
         try:
@@ -5157,7 +5185,8 @@ class Api:
             raise ApiError(400, "only .jar files can be added for players")
         folder = client_dir(self.m.config)
         folder.mkdir(parents=True, exist_ok=True)
-        receive(handler, folder / name, MAX_UPLOAD)
+        with self._let_go(folder / name):
+            receive(handler, folder / name, MAX_UPLOAD)
         log.info("added %s for players", name)
         return {"ok": True, "name": name}
 
@@ -5166,7 +5195,8 @@ class Api:
         jar = next((p for p in local_jars(self.m.config) if p.name == str(b.get("name", ""))), None)
         if jar is None:
             raise ApiError(404, "no such file")
-        jar.unlink()
+        with self._let_go(jar):
+            jar.unlink()
         log.info("removed %s for players", jar.name)
         return {"ok": True}
 
@@ -5183,7 +5213,7 @@ class Api:
         if dest.exists() or dest.with_name(dest.name + ".disabled").exists():
             raise ApiError(409, f"the server's mods folder already has {jar.name}")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(jar), str(dest))
+        self._move_jar(jar, dest)
         log.info("moved %s from players' mods back to the server's mods", jar.name)
         return {"ok": True, "message": f"{jar.name} is back on the server (from its next start), and out of your friends' download"}
 
@@ -5198,7 +5228,7 @@ class Api:
         if (folder / name).exists():
             raise ApiError(409, f"friends' download already has {name}")
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.move(str(self.m.mods_dir / name), str(folder / name))
+        self._move_jar(self.m.mods_dir / name, folder / name)
         log.info("moved %s from the server's mods to players' mods", name)
         return {"ok": True, "message": f"{name} is for players now: off the server (from its next start), in your friends' download"}
 
@@ -5518,7 +5548,8 @@ class Api:
         elif kind == "disable-jar":
             from .manager import UpgradeError
             try:
-                message = self.m.set_jar(action["filename"], "disable")
+                with self._let_go(self.m.mods_dir / action["filename"]):
+                    message = self.m.set_jar(action["filename"], "disable")
             except UpgradeError as e:
                 raise ApiError(400, str(e)) from None
         elif kind == "jar-to-players":  # (a file of your own: it goes to the friends' own files)
@@ -5530,7 +5561,7 @@ class Api:
             if (folder / name).exists():
                 raise ApiError(409, f"friends' download already has {name}")
             folder.mkdir(parents=True, exist_ok=True)
-            shutil.move(str(self.m.mods_dir / name), str(folder / name))
+            self._move_jar(self.m.mods_dir / name, folder / name)
             log.info("moved %s from the server's mods to players' mods", name)
             message = f"{action['name']} is off the server and in your friends' download (Friends → players' mods)"
         elif kind == "ping-off":   # (Craft Conductor's own ping helper to blame: the player_ping setting off)

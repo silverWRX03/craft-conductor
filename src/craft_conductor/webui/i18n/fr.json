@@ -3991,6 +3991,8 @@
   "changing the loader of an installed server isn't supported": "changer le chargeur d'un serveur installé n'est pas possible",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} est géré par Craft Conductor : retirez-le plutôt de la liste",
   "there's no {file} in the {folder} folder": "il n'y a pas de {file} dans le dossier {folder}",
+  "the server is using {file}: stop the server first": "le serveur utilise {file} : arrête d'abord le serveur",
+  "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} est ouvert dans un autre programme (ou Windows empêche Craft Conductor de le modifier) : ferme-le et réessaie",
   "a mod on the list, or the modpack, has a file named {file}: rename yours first": "un mod de la liste, ou le modpack, a déjà un fichier nommé {file} : renomme d'abord le tien",
   "{file} is in the {folder} folder already, switched off: remove or rename that one first": "{file} est déjà dans le dossier {folder}, désactivé : supprime-le ou renomme-le d'abord",
   "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{file} est deux fois dans le dossier {folder}, activé et désactivé : supprime ou renomme d'abord l'un des deux",

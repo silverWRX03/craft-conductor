@@ -792,3 +792,47 @@ def test_a_file_of_a_mod_with_only_early_builds_isnt_thrown_away(uploads, monkey
     d.m.lock.mods.clear()
     (d.m.mods_dir / "AAA-9.0.jar").unlink()
     assert add("AAA-9.0.jar", jar("9.0")) == (200, {"managed": False}) and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds on to a file that's open")
+@pytest.mark.parametrize("running", [True, False], ids=["the server runs", "another program"])
+def test_a_mod_file_that_is_in_use(hub_env, monkeypatch, running):
+    """Windows' own error was shown, with the whole path; and a move left the file on both sides (#647)."""
+    hub, c = hub_env
+    login(c)
+    d, url = hub.get("alpha"), "/api/servers/alpha/"
+    theirs = clientpack.client_dir(d.m.config)
+    for path in (d.m.mods_dir / "Mine.jar", d.m.mods_dir / "Off.jar.disabled", theirs / "Friends.jar"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(jar("mine"))
+    monkeypatch.setattr(d, "proc", SimpleNamespace(running=running))
+    problem = {"actions": [{"kind": k, "filename": "Mine.jar", "name": "Mine"} for k in ("jar-to-players", "disable-jar")]}
+
+    def everything():
+        return {p.name: p.read_bytes() for folder in (d.m.mods_dir, theirs) for p in folder.iterdir()}
+    before = everything()
+
+    def fix(kind):
+        d.problem = problem
+        return c.post(url + "problem/fix", {"kind": kind, "filename": "Mine.jar"})
+    tries = {"Mine.jar": [
+        lambda: c.post(url + "mods/jar", {"name": "Mine.jar", "action": "disable"}),
+        lambda: c.post(url + "mods/jar", {"name": "Mine.jar", "action": "remove"}),
+        lambda: c.post(url + "mods/jar/to-players", {"name": "Mine.jar"}),
+        lambda: fix("jar-to-players"), lambda: fix("disable-jar"),
+        lambda: c.call("POST", url + "mods/local?filename=Mine.jar", raw=jar("newer"))],
+        "Off.jar": [lambda: c.post(url + "mods/jar", {"name": "Off.jar", "action": "enable", "off": True})],
+        "Friends.jar": [
+            lambda: c.post(url + "client/local/remove", {"name": "Friends.jar"}),
+            lambda: c.post(url + "client/local/to-server", {"name": "Friends.jar"}),
+            lambda: c.call("POST", url + "client/local?filename=Friends.jar", raw=jar("newer"))]}
+    with open(d.m.mods_dir / "Mine.jar", "rb"), open(d.m.mods_dir / "Off.jar.disabled", "rb"), open(theirs / "Friends.jar", "rb"):
+        for name, asked in tries.items():
+            why = (f"the server is using {name}: stop the server first" if running and name != "Friends.jar" else
+                   f"{name} is open in another program (or Windows won't let Craft Conductor change it): close it and try again")
+            for n, ask in enumerate(asked):
+                code, answer, _ = ask()
+                assert (code, answer.get("error"), everything()) == (409, why, before), (name, n)
+    monkeypatch.setattr(d, "proc", None)
+    assert all(ask()[0] == 200 for ask in (tries["Mine.jar"][3], tries["Off.jar"][0], tries["Friends.jar"][1]))  # (let go: it works)
+    assert everything() == {"Mine.jar": jar("mine"), "Off.jar": jar("mine"), "Friends.jar": jar("mine")}

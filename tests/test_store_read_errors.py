@@ -88,7 +88,6 @@ WITHOUT_THE_WAIT = {
     "selfupdate.install_binary": "a program",
     "cloud.fetch": "a big download",
     "handdownload.take": "a big download",
-    "hub.receive": "a big upload",
     "transfer._put_in_place": "a new name",
     "desktop._log_file": "the log, which another Craft Conductor has open as long as it runs",
     "world.install": "a world's folder",

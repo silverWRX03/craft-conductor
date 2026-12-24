@@ -94,7 +94,7 @@ def receive(handler, dest: Path, max_bytes: int) -> Path:
                     raise ValueError("the upload was interrupted")
                 out.write(chunk)
                 remaining -= len(chunk)
-        os.replace(tmp, dest)
+        private.replace(tmp, dest)
     finally:
         tmp.unlink(missing_ok=True)
     return dest

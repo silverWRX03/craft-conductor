@@ -11002,5 +11002,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1278,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, on a server with a mod file of your own, start the server. On the Mods page press Switch off on that file: a message says that the server is using it and to stop the server first, with no folder or path in it. The same with Remove, with moving it from Server to Players, and with choosing a file by the same name under Local files. The file is still there each time, still on, and not in the friends' download. Stop the server: Switch off, Switch on, moving it to Players and back, and Remove all work. (#647)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
