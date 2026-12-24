@@ -40,7 +40,7 @@ views.dashboard = () => {
       s.disk ? tf("used / total on this drive ({free} free)", { free: gb(s.disk.free_bytes) }) : "Disk usage unavailable");
     const r = s.resources;
     if (!r) {
-      const idle = s.state === "starting" ? "starting…" : "server stopped";
+      const idle = s.state === "starting" ? "starting…" : s.state === "still running" ? "still running" : "server stopped";
       cpu.set(0, "—", idle); mem.set(0, "—", idle);
       return;
     }
@@ -52,7 +52,7 @@ views.dashboard = () => {
 
   // What went wrong (a crash or a failed start), in plain words with the fixes Craft Conductor can do.
   const renderProblem = (p) => {
-    const key = p ? JSON.stringify([p.time, p.fixed]) : "";
+    const key = p ? JSON.stringify([p.time, p.title, p.fixed]) : "";
     if (key === problemShown) return;
     problemShown = key;
     if (!p) { fill(problemBox); return; }
@@ -68,7 +68,7 @@ views.dashboard = () => {
       if (r) { toast(r.message); refreshStatus(); }
     };
     fill(problemBox, h("div", { class: "notice bad mt problem" },
-      h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
+      h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "left" ? null : p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
         h("span", { class: "muted small" }, ago(p.time))),
       h("p", { class: "small" }, p.words),
       p.update ? h("p", { class: "small" }, "Nothing was installed or updated before this start: ", p.update) : null,
@@ -76,7 +76,7 @@ views.dashboard = () => {
       p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, "✓ ", p.fixed),
         h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
         : h("div", { class: "row mt-s" }, (p.actions || []).map((a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label)),
-          h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
+          p.kind === "left" ? null : h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
   };
 
   const render = (s) => {

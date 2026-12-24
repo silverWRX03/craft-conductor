@@ -560,6 +560,15 @@ def cmd_stop(args) -> int:
     m = _manager(args)
     pid = running_pid(m)
     if not pid:
+        if left := m.left_running():
+            print(f"telling its Minecraft, still running from before (process {left.pid}), to save the world and stop...")
+            try:
+                Daemon(m).end_left_running()
+            except RuntimeError:
+                print("it didn't stop: open the control panel, which can end it anyway")
+                return 1
+            print("stopped")
+            return 0
         print("craft-conductor run is not running")
         return 1
     request_stop(m)
@@ -573,6 +582,8 @@ def cmd_status(args) -> int:
     pid = running_pid(m)
     print(f"server dir: {m.server_dir}")
     print(f"daemon:     {'running (pid %s)' % pid if pid else 'not running'}")
+    if left := m.left_running():
+        print(f"server:     its Minecraft is still running from before (process {left.pid}); `craft-conductor stop` stops it")
     print(f"minecraft:  {lk.minecraft or '(not installed)'}")
     print(f"loader:     {lk.loader or m.config.server.loader} {lk.loader_version or ''}")
     print(f"java:       {lk.java_major and f'Java {lk.java_major} required' or '-'}"
@@ -1372,11 +1383,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    from . import desktop, rollback
+    from . import desktop, leftover, rollback
     desktop.leave_bundle()  # (first: whatever is started from here on)
     guarded = rollback.run_guard_from_env()  # (the watcher of an update's restart: see rollback.py)
     if guarded is not None:
         return guarded
+    asked = leftover.ask_from_env()  # (the helper that tells a Minecraft left running to stop: see leftover.py)
+    if asked is not None:
+        return asked
     desktop.setup()  # the Windows executable has no command window of its own
     from .mods.curseforge import use_bundled_key
     use_bundled_key()  # release builds may carry craft-conductor's own CurseForge key

@@ -436,6 +436,40 @@ def _same_process(pid: int, noted: float | None) -> bool:
     return started is None or started <= noted + 5  # (the note is written just after the process starts)
 
 
+def process_mark(pid: int) -> str | None:
+    """Which process ``pid`` is: text that's the same each time it's asked for the same process, and never the
+    same for another one that gets its number later (after a restart of the computer or a container, where the
+    low numbers come back). "" when no such process runs; None when that can't be told.
+
+    Told by its start: on Linux in ticks since that boot, not by the clock (a Raspberry Pi's is wrong until
+    it's online); macOS says it to the second, so there its program counts too."""
+    if not _alive(pid):
+        return ""
+    if os.name == "nt":
+        started = _started(pid)
+        return None if started is None else f"windows {started!r}"
+    if sys.platform.startswith("linux"):
+        try:
+            with open(f"/proc/{int(pid)}/stat") as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+            with open("/proc/sys/kernel/random/boot_id") as f:
+                boot = f.read().strip()
+        except FileNotFoundError:
+            return "" if not _alive(pid) else None
+        except (OSError, ValueError, IndexError):
+            return None
+        return "" if fields[0] in "ZX" else f"linux {boot} {fields[19]}"  # (Z, X: it ended, and nobody has asked how yet)
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["/bin/ps", "-ww", "-o", "lstart=", "-o", "comm=", "-p", str(int(pid))], capture_output=True,
+                                 text=True, timeout=10, env={"LC_ALL": "C", "TZ": "UTC"})
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+        words = " ".join(out.stdout.split())
+        return f"macos {words}" if words else ""
+    return None
+
+
 class Store:
     """The folder of downloaded runtimes every server on this computer shares."""
 

@@ -43,12 +43,13 @@ from . import __version__, access, backup, config as configmod, configs, license
 from . import opener, peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
 from .config import ConfigError, ModSpec
-from .daemon import Daemon, set_current_server
+from .daemon import STILL_RUNNING, Daemon, set_current_server
 from .process import ConsoleStuck, check_command
 from .hub import Hub
 from .minecraft import Mojang
 from .http import HttpError, sha1_file
 from .java import JavaError
+from .manager import LeftRunning
 from .mods import ModError, Unavailable
 from .mods.base import safe_file_name
 from .mods.curseforge import CurseForgeProvider
@@ -3632,6 +3633,16 @@ class HubApi:
                 "self_update": self.hub.self_update_info()}
 
 
+# What writes the server's files, or copies them (nothing can pause that Minecraft's saving): not while one left
+# running by an earlier Craft Conductor has them (leftover.py, #609).
+NOT_WHILE_LEFT_RUNNING = (
+    "/api/server/start", "/api/server/restart", "/api/updates/apply", "/api/updates/remove-and-upgrade", "/api/updates/rehearsal",
+    "/api/beta/test", "/api/modpack/update", "/api/setup", "/api/mods/jar", "/api/mods/jar/to-players", "/api/mods/local",
+    "/api/client/local/to-server", "/api/backups/create", "/api/backups/restore", "/api/backups/area", "/api/world/replace",
+    "/api/export", "/api/configs/file", "/api/settings", "/api/server-icon", "/api/server-icon/remove", "/api/players/action",
+    "/api/reach", "/api/webmap/add", "/api/webmap/accept", "/api/webmap/port")
+
+
 class Api:
     """One server's part of the API: /api/servers/<id>/... (or /api/... with a single server)."""
 
@@ -3774,6 +3785,8 @@ class Api:
         post("/api/client/local/to-server", self.client_jar_to_server)
         post("/api/mods/jar/to-players", self.server_jar_to_players)
         get("/api/client/search", self.client_search)
+        for path in NOT_WHILE_LEFT_RUNNING:
+            r["POST", path] = self._unless_left_running(r["POST", path])
         self.routes = r
         self.sampler = stats.Sampler()
         self._skins: Skins | None = None
@@ -3810,6 +3823,16 @@ class Api:
     @property
     def m(self):
         return self.d.m
+
+    def _check_left_running(self) -> None:
+        if self.d.left_running():
+            raise ApiError(409, LeftRunning.WORDS)
+
+    def _unless_left_running(self, fn):
+        def ask(q, b):
+            self._check_left_running()
+            return fn(q, b)
+        return ask
 
     def _job(self, name: str, fn, *args) -> dict:
         if not self.d.submit(name, fn, *args):
@@ -3850,7 +3873,7 @@ class Api:
             "auth": self.web.auth.info(),
             "resources": self._resources(),
             "disk": self._disk_usage(),
-            "problem": d.problem,
+            "problem": d.shown_problem,
             # Setup paused for mods downloaded by hand: the page's manual downloads panel.
             "manual_wait": (d.last_check or {}).get("manual") or [] if d.waiting_for_manual else None,
         }
@@ -5044,6 +5067,7 @@ class Api:
         if b.get("allow") is True:
             if self.web.hub.reading_players(self.d):  # (as in player_action; the request stays, #597)
                 raise ApiError(409, "the server is starting; try again in a moment")
+            self._check_left_running()
             message = self._players().act("whitelist-add", name)
             log.info("let %s in (whitelist)", name)
         self.web.hub.answer_join_request(self.sid, name)
@@ -5302,7 +5326,7 @@ class Api:
         if self.m.config.reach_way == "playit" or self.m.config.tunnel_address:
             # (friends join through playit.gg's address: testing this home's address told them nothing, #308)
             return asdict(doctor.playit_internet_check(self.m.config.tunnel_address, port))
-        check = doctor.internet_check(self.m.http, port, self.d.state == "running")
+        check = doctor.internet_check(self.m.http, port, self.d.state in ("running", STILL_RUNNING))
         if check.status == doctor.OK:  # (remembered: it can be reached from the internet, so its whitelist goes on)
             reach.write_state(self.m.config.state_dir, port_test={"port": port, "ok": True, "at": int(time.time())})
             self.web.hub.whitelist_when_reachable("Check my setup reached it from the internet")
@@ -5318,6 +5342,8 @@ class Api:
         offered = {c.action for c in self._doctor_checks()}
         if action not in offered:
             raise ApiError(409, "that's already fine: press Check again")
+        if action in ("eula", "port", "online-mode"):  # (they write the server's files)
+            self._check_left_running()
         props = self.m.server_dir / "server.properties"
         hub = self.web.hub
         if action == "eula":
@@ -5395,7 +5421,7 @@ class Api:
 
     def problem_fix(self, q, b) -> dict:
         """The Dashboard's "What went wrong" buttons (only the ones it offered)."""
-        problem = self.d.problem
+        problem = self.d.shown_problem
         kind = str(b.get("kind", ""))
         if kind == "dismiss":
             self.d.problem = None
@@ -5406,6 +5432,8 @@ class Api:
         action = offered[0] if len(offered) == 1 else next((a for a in offered if a.get("filename") == b.get("filename")), None)
         if action is None:
             raise ApiError(400, "which one?")
+        if kind in ("end-left", "end-left-now"):  # (a Minecraft left running from before)
+            return {**self._job("stop", self.d.end_left_running, kind == "end-left-now"), "message": "Stopping it: this can take a minute"}
         if kind in ("eula", "port"):
             if kind == "eula" and b.get("accept") is not True:
                 raise ApiError(400, "accept the EULA first")

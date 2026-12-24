@@ -23,7 +23,7 @@ from typing import Any, Callable
 
 from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
 from .http import HttpError, sha1_file
-from .manager import Manager, ManualDownloadRequired
+from .manager import LeftRunning, Manager, ManualDownloadRequired
 from .process import JOINED, LEFT, READY, ServerProcess, check_command, exit_words
 
 log = logging.getLogger(__name__)
@@ -38,6 +38,7 @@ RESTART_WARNING = 60     # seconds players are given when Restart is pressed wit
 STOP_WARNING = 60        # seconds players are given when a stop request asks for a warning (the uninstall)
 STOP_REQUEST = "stop-requested"
 PID_FILE = "daemon.pid"
+STILL_RUNNING = "still running"  # Daemon.state: its Minecraft was left running by an earlier Craft Conductor (leftover.py)
 
 
 # Which server the current thread is working for, so that with several servers in one
@@ -237,6 +238,7 @@ class Daemon:
         self.meter = None        # recent TPS samples (perf.Meter), made when first asked for
         self.crashed_at = None   # when the server last stopped unexpectedly
         self.problem: dict | None = None  # what went wrong last (explain.py), until it starts fine
+        self._left_stuck: str | None = None  # the Minecraft left running that didn't end when it was asked to
         self.add_missing = False     # the Dashboard's Add was pressed: the next start installs what it added
         self.put_back: set[str] = set()  # installed mods (keys) whose file is gone: put back with the next start
         self.moved_to_players: dict[str, str] = {}  # mods moved to Players by themselves (key -> name), until Got it
@@ -269,7 +271,24 @@ class Daemon:
     def state(self) -> str:
         if self.proc and self.proc.running:
             return "running" if self.proc.ready.is_set() else "starting"
-        return "stopped"
+        return STILL_RUNNING if self.left_running() else "stopped"
+
+    def left_running(self):
+        """The server's Minecraft that an earlier Craft Conductor, ended by force, left running (#609): it can't be
+        seen or controlled from here, only ended. None while this one runs the server."""
+        if self.proc and self.proc.running:
+            return None
+        look = getattr(self.m, "left_running", None)
+        return look() if look else None
+
+    @property
+    def shown_problem(self) -> dict | None:
+        """What the Dashboard says is wrong: a Minecraft left running comes before what went wrong last."""
+        left = self.left_running()
+        if left is None:
+            return self.problem
+        from .explain import left_running
+        return left_running(left.started, stuck=self._left_stuck == left.mark)
 
     def _on_process(self, proc: ServerProcess) -> None:
         self.proc = proc
@@ -319,6 +338,9 @@ class Daemon:
             ok, message = True, ""
             try:
                 message = fn(*args) or "done"
+            except LeftRunning as e:  # (nothing was touched, and the Dashboard says what to do: no report)
+                ok, message = False, str(e)
+                log.warning("%s: %s", name, message)
             except Exception as e:
                 ok, message = False, e.friendly if isinstance(e, HttpError) else str(e)
                 report = self.failure_report(name, e)
@@ -337,6 +359,7 @@ class Daemon:
         if self.proc and self.proc.running:
             self.want_running = True
             return "already running"
+        self._check_left_running()  # (first: its port in use, its files held, aren't what went wrong)
         hub = getattr(self, "hub", None)
         if hub is not None:
             hub.check_port(self)
@@ -370,6 +393,39 @@ class Daemon:
         self._started()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
         return "started"
+
+    def _check_left_running(self) -> None:
+        if self.left_running():
+            raise LeftRunning()
+
+    def _ended(self) -> None:
+        """The server this one started has stopped: the note about its process goes (leftover.py)."""
+        ended = getattr(self.m, "ended", None)
+        if ended:
+            ended(self.proc)
+
+    def end_left_running(self, now: bool = False) -> str:
+        """End the Minecraft left running from before: told to, as its own console would, it saves the world first.
+        ``now`` (asked for on the Dashboard, once it didn't end that way): at once, whatever it's doing."""
+        from . import leftover
+        left = self.left_running()
+        if left is None:
+            return "already stopped"
+        state, server = self.m.config.state_dir, self.m.server_dir
+        if now:
+            log.warning("ending the Minecraft left running from before (process %d) without waiting for it", left.pid)
+            leftover.end_now(left)
+        else:
+            log.info("telling the Minecraft left running from before (process %d) to stop", left.pid)
+        if (not now and not leftover.ask(left, state, server)) \
+                or not leftover.wait(left, 30 if now else self.m.config.server.stop_timeout):
+            self._left_stuck = left.mark
+            raise RuntimeError("its Minecraft didn't stop when it was told to: the Dashboard says what you can do")
+        self._left_stuck = None
+        self.left_running()  # (its note goes)
+        log.info("the Minecraft left running from before has ended")
+        return ("its Minecraft was ended: what it hadn't saved is lost. Press Start to run it again" if now else
+                "its Minecraft saved the world and stopped. Press Start to run it again")
 
     def _before_start(self) -> str:
         """What goes in on the way up: an update (a server started by hand after sitting stopped), and what the
@@ -441,8 +497,12 @@ class Daemon:
         self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
         self._hours_stop_owed = None
         if not self.proc or not self.proc.running:
+            if self.left_running():
+                self._hours_was_on = True  # (stopped by hand: its hours don't start it again, as after any Stop)
+                return self.end_left_running()
             return "already stopped"
         self.proc.stop(self.m.config.server.stop_timeout)
+        self._ended()
         self.activity.all_left()
         log.info("server stopped")
         return "stopped"
@@ -484,6 +544,7 @@ class Daemon:
         """A backup of the server folder, taken safely while it runs (saving paused), then pruned
         and copied to the backup copy folder if one is set."""
         from . import backup
+        self._check_left_running()  # (its saving can't be paused: the copy could catch the world half-written)
         cfg = self.m.config
         proc = self.proc if self.proc is not None and self.proc.running else None
         try:
@@ -525,7 +586,7 @@ class Daemon:
         if old and not force and time.time() - old["checked"] < self.TUNNEL_FRESH and old.get("address") == address:
             return old
         motd = read_properties(self.m.server_dir / "server.properties").get("motd", "")
-        new = {**tunnel.check(address, motd, self.state == "running"), "address": address}
+        new = {**tunnel.check(address, motd, self.state in ("running", STILL_RUNNING)), "address": address}
         if old and old.get("address") == address and old["status"] != new["status"]:
             if new["status"] in ("down", "wrong") and old["status"] == "ok":
                 log.warning("playit.gg tunnel stopped working: %s", new["words"])
@@ -551,6 +612,8 @@ class Daemon:
         try:
             if schedule.due(sch.backup, last, now):
                 self._backup_owed = True
+                if self.left_running():
+                    log.warning("the scheduled backup waits: its Minecraft is still running from before")
             if schedule.due(sch.restart, last, now) and self._restart_owed is None:
                 self._restart_owed = now.timestamp()
         except schedule.CronError as e:  # (checked when saved; a hand-edited file could still be wrong)
@@ -559,7 +622,7 @@ class Daemon:
         self._run_hours(now, idle)
         if not idle:
             return
-        if self._backup_owed:
+        if self._backup_owed and not self.left_running():
             self._backup_owed = not self.submit("scheduled backup", self.backup_now, "scheduled")
             return  # (a restart due too comes once the backup is made)
         if self._restart_owed is None:
@@ -597,7 +660,9 @@ class Daemon:
             if was is not True:  # the hours begin (an hour or two asked for gives way; "until I stop it" doesn't)
                 if isinstance(self.keep_on, float):
                     self.keep_on = None
-                if not running:
+                if self.left_running():
+                    self._hours_was_on = was  # (started once its Minecraft from before has ended)
+                elif not running:
                     if not idle or not self.submit("scheduled start", self.start_server):
                         self._hours_was_on = was  # (busy: started as soon as the job is done)
                     else:
@@ -699,7 +764,12 @@ class Daemon:
             if not self.hub_managed:
                 self._settle_update()
             try:  # (a restore, world swap or update Craft Conductor was closed in the middle of: said now, not at the next start)
-                self.m.recover()
+                left = self.left_running()
+                if left:
+                    log.warning("its Minecraft is still running from before (process %d): Craft Conductor was closed before it "
+                                "could stop it. Stop it first: it saves the world, and then the server can start again", left.pid)
+                else:
+                    self.m.recover()
             except Exception as e:
                 log.warning("couldn't finish what was interrupted when Craft Conductor closed: %s", e)
             return self._loop()
@@ -709,6 +779,7 @@ class Daemon:
             if self.proc and self.proc.running:
                 log.info("stopping server")
                 self.proc.stop(self.m.config.server.stop_timeout)
+                self._ended()
             self.activity.all_left()
             logging.getLogger("craft_conductor").removeHandler(handler)
             pid_path(self.m).unlink(missing_ok=True)
@@ -811,6 +882,12 @@ class Daemon:
             words = ""
         path.unlink(missing_ok=True)
         words = "".join(c for c in words if c.isprintable()).strip()[:120]
+        if self.left_running():  # (it can't be told anything first: only to save and stop)
+            try:
+                self.end_left_running()
+            except RuntimeError as e:
+                log.error("%s", e)
+            return
         if words and self.proc and self.proc.running and self.players:
             self.proc.say(f"Server stopping in 1 minute: {words}")
             self._wait_stop(STOP_WARNING)
@@ -895,6 +972,7 @@ class Daemon:
 
     def _handle_crash(self) -> None:
         self.crashed_at = time.time()
+        self._ended()
         self.activity.all_left(self.crashed_at)
         now = time.monotonic()
         self.crashes.append(now)
@@ -989,6 +1067,10 @@ class Daemon:
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:
                 return "up to date"
+        if self.left_running():
+            if force:
+                raise LeftRunning()
+            return "update available: it waits until its Minecraft from before has stopped"
         summary = "\n".join(changes.summary())
         running = bool(self.proc and self.proc.running)
         if not (force or allow_stopped or self.autostart or running):

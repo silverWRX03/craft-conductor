@@ -54,7 +54,7 @@ function deleteServer(s, after) {
       onclick: () => { everything = value; render(); } }, h("strong", {}, title), h("span", { class: "small muted" }, desc));
     fill(box,
       h("h2", { id: "delete-title" }, tf("Delete {name}?", { name: s.name })),
-      s.state === "running" || s.state === "starting" ? h("div", { class: "notice warn" }, "Stop the server first.") : null,
+      s.state === "running" || s.state === "starting" || s.state === "still running" ? h("div", { class: "notice warn" }, "Stop the server first.") : null,
       h("p", {}, "Would you also like to delete its world, mods and everything else that belongs to it?"),
       firewallNote,
       h("div", { class: "choices" },

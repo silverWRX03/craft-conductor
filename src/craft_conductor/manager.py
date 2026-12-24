@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import backup, lock as lockmod, ownfiles, pinghelper, private
+from . import backup, leftover, lock as lockmod, ownfiles, pinghelper, private
 from .config import Config
 from .http import HttpClient, sha1_file
 from .java import JavaManager
@@ -51,6 +51,16 @@ INTERRUPTED = "Craft Conductor stopped in the middle of this update"
 
 class UpgradeError(Exception):
     pass
+
+
+class LeftRunning(UpgradeError):
+    """The server's Minecraft still runs, left by a Craft Conductor that was ended by force (leftover.py): nothing
+    may write (or copy) the server's files until it has ended."""
+    WORDS = ("its Minecraft is still running from before (Craft Conductor was closed before it could stop it): "
+             "stop it first")
+
+    def __init__(self):
+        super().__init__(self.WORDS)
 
 
 class ManualDownloadRequired(UpgradeError):
@@ -186,6 +196,19 @@ class Manager:
             os.fsync(f.fileno())
         os.replace(tmp, self.journal_path)
 
+    def left_running(self) -> leftover.Leftover | None:
+        """The server's Minecraft, left running by a Craft Conductor that was ended by force."""
+        return leftover.find(self.config.state_dir, self.server_dir)
+
+    def check_left_running(self) -> None:
+        if self.left_running():
+            raise LeftRunning()
+
+    def ended(self, proc: ServerProcess | None) -> None:
+        """The server was stopped (or ended by itself): the note about its process goes."""
+        if proc is not None and not proc.running:
+            leftover.forget(self.config.state_dir)
+
     def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
         """Note, before the first server file changes, what to put back if this run is cut off."""
         ready = self.staging_dir / "mods"
@@ -250,6 +273,7 @@ class Manager:
         update (its backup is put back), a restore or a world swap (the old folder is put back).
         Run before starting the server or updating it. Returns what was done, if anything."""
         from . import world
+        self.check_left_running()  # (its files are in use: and what's put back would be written over)
         done = []
         restored = backup.recover(self.server_dir)
         if restored:
@@ -295,6 +319,7 @@ class Manager:
                       "half-updated; restore a backup on the Backups page", title, archive.name)
             return (f"the update ({title}) was interrupted and its backup {archive.name} is gone, so the server may be "
                     "half-updated: restore a backup on the Backups page")
+        kept = self._keep_played(journal, title, archive)
         log.warning("the update (%s) was interrupted; putting the backup %s back", title, archive.name)
         try:
             backup.restore(archive, self.server_dir)
@@ -307,7 +332,54 @@ class Manager:
             self.lock.undone.update(lockmod.undone_mods(journal.get("undone")))
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
-        return f"the update ({title}) was interrupted, so the backup {archive.name} was put back"
+        return (f"the update ({title}) was interrupted, so the backup {archive.name} was put back"
+                + (f". The world had changed since: as it was, it's in the backup {kept.name}" if kept else ""))
+
+    def _keep_played(self, journal: dict, title: str, archive: Path) -> Path | None:
+        """Before the backup made before an interrupted update is put back: a backup of the world as it is now, if
+        it has been written to since. A Minecraft the update had started, left running when Craft Conductor was
+        ended by force, may have been played on for hours (#609). None when the world is as it was then. Made
+        once: when putting the backup back then fails, the next go finds it noted."""
+        try:
+            since, made = float(journal.get("started") or 0), float(journal.get("kept_at") or 0)
+        except (TypeError, ValueError):
+            since = made = 0.0
+        before = self.config.backups.dir / Path(str(journal.get("kept") or "-")).name
+        if not self._world_changed(max(since, made)):
+            return before if made and before.is_file() else None
+        at = time.time()
+        from . import snapshots
+        cfg = self.config.backups
+        try:
+            kept = backup.create(self.server_dir, cfg.dir, "world-before-putting-back", cfg.exclude, ["world"])
+        except Exception as e:  # (the note stays: the next start tries again, and nothing is lost)
+            raise UpgradeError(f"Craft Conductor was stopped in the middle of an update ({title}), and the world was "
+                               f"played on since. It couldn't be backed up, so the backup {archive.name} wasn't put "
+                               f"back: {e}") from e
+        snapshots.record(kept, self, ["world"])
+        self._journal_write({**journal, "kept": kept.name, "kept_at": at})
+        log.warning("the world was written to since that update: as it is now, it's in the backup %s", kept.name)
+        return kept
+
+    def _world_changed(self, since: float) -> bool:
+        """Whether Minecraft wrote to the world after ``since`` (its datapacks aren't Minecraft's: an update puts
+        those there)."""
+        from . import world
+        try:
+            level = world.level_dir(self.server_dir)
+        except world.WorldError:
+            return False
+        for folder in (level, *(level.with_name(level.name + x) for x in ("_nether", "_the_end"))):  # (Paper's three)
+            for here, folders, files in os.walk(folder):
+                if Path(here) == level and "datapacks" in folders:
+                    folders.remove("datapacks")
+                for name in files:
+                    try:
+                        if os.stat(os.path.join(here, name)).st_mtime > since:
+                            return True
+                    except OSError:
+                        continue
+        return False
 
     def reload_config(self) -> None:
         """Re-read craft-conductor.toml (after it was edited, e.g. from the web UI)."""
@@ -477,11 +549,14 @@ class Manager:
         if not self.eula_accepted():
             raise UpgradeError(f"the Minecraft EULA has not been accepted ({self.server_dir / 'eula.txt'}); "
                                "run `craft-conductor init --accept-eula` or set eula=true yourself")
+        self.check_left_running()
         proc = self.new_process(lock)
         started = time.time()
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
+        leftover.hear_ctrl_c()
         proc.start()
         if proc.proc is not None:
+            leftover.note(self.config.state_dir, self.server_dir, proc.proc.pid)
             self.java.lease(proc.argv[0], proc.proc.pid)  # (its Java isn't removed while it runs)
         if self.on_process:
             self.on_process(proc)
@@ -489,6 +564,7 @@ class Manager:
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
             proc.stop(self.config.server.stop_timeout)
+            self.ended(proc)
             from .diagnose import diagnose
             self.last_diagnosis = diagnose(lines, self.server_dir, (lock or self.lock).mods, since=started)
             blame = self.last_diagnosis.summary
@@ -712,6 +788,7 @@ class Manager:
         if was_running:
             self.countdown(server, title)
             server.stop(self.config.server.stop_timeout)
+            self.ended(server)
 
         archive = None
         # A first install with no world yet has only the setup's own files: its backup is only for
@@ -756,6 +833,7 @@ class Manager:
                 proc = self.start_server(new_lock)
                 if not restart:
                     proc.stop(self.config.server.stop_timeout)
+                    self.ended(proc)
                     proc = None
             new_lock.failed_plans.pop(plan.fingerprint, None)
             here = {x.key for x in new_lock.mods}
@@ -766,6 +844,7 @@ class Manager:
             log.exception("update failed; rolling back")
             if proc is not None and proc.running:
                 proc.stop(self.config.server.stop_timeout)
+                self.ended(proc)
             return self._rollback(plan, title, e, archive, (restart or was_running) and make_backup)
         finally:
             rmtree(self.staging_dir, ignore_errors=True)
