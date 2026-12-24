@@ -396,7 +396,7 @@ class Daemon:
         threading.Thread(target=runner, daemon=True, name=f"job:{name}").start()
         return True
 
-    def start_server(self) -> str:
+    def start_server(self, after_crash: bool = False) -> str:
         if self.proc and self.proc.running:
             self.want_running = True
             return "already running"
@@ -429,7 +429,7 @@ class Daemon:
         except ClosingDown:
             raise
         except Exception:
-            self._explain(getattr(self.m, "last_start_lines", None) or [], "start")
+            self._explain(getattr(self.m, "last_start_lines", None) or [], "start", move=not after_crash)
             if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
                 self.problem = {**self.problem, "update": why}
             raise
@@ -504,18 +504,20 @@ class Daemon:
         if self.problem and self.problem.get("kind") == "start":  # (a crash's explanation stays until dismissed)
             self.problem = None
 
-    def _explain(self, lines: list[str], kind: str) -> None:
-        """Keep what went wrong, in plain words with fix buttons, for the Dashboard."""
+    def _explain(self, lines: list[str], kind: str, move: bool = False) -> None:
+        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``move``: a mod that only players
+        run moves to Players by itself. Not after a crash of a server that had started: the world may need it (#620)."""
         from .explain import explain
         try:
             self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=time.time() - 900, kind=kind)
         except Exception:
             log.exception("couldn't work out what went wrong")
             return
-        self._players_only_fix()
+        if move:
+            self._players_only_fix()
 
     def _players_only_fix(self) -> None:
-        """A mod that stopped the server because only players' computers can run it moves to Players by
+        """A mod that kept the server from starting because only players' computers can run it moves to Players by
         itself (one mod list: the side was a guess, or the mod site was wrong). The Dashboard says so;
         the next start runs without it."""
         p = self.problem
@@ -1063,7 +1065,7 @@ class Daemon:
             if self.stop_requested.is_set() or not self.want_running:
                 return "cancelled"
             try:
-                return self.start_server()
+                return self.start_server(after_crash=True)
             except Exception:
                 if self.proc:
                     self.proc.stopping = False  # let crash handling try again

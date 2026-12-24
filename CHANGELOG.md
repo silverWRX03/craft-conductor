@@ -8,6 +8,7 @@ its fix will say which version it's in.
 
 **Changed**
 - The page your friends see when they open your invite link has the same Modern look as the app now, dark or light like their computer. It's on the website, so it works for links you've already sent.
+- A mod is only moved to **Players** by itself when the server couldn't start because of it. When a server that was running crashes, Craft Conductor doesn't take a mod off any more: it restarts the server with all of its mods, says on the Dashboard which mod it was, and has a button there to move it (with a backup first). The mod may have added blocks and items to your world (#620).
 
 **Fixed**
 - **Stop** could wait forever when a server had frozen so badly that it no longer read its console: Craft Conductor waited to type "stop" and never got to ending it by force. It now does, after the server's stop time-out. Typing a command to such a server says that it may be frozen (#574).
@@ -56,6 +57,7 @@ its fix will say which version it's in.
 - With **Auto-update** off, a mod you had removed, or that was moved to **Players**, stayed on the server. When it had stopped the server from starting, **Remove** on the Dashboard didn't help: the next start failed the same way. The next start now runs without it, and nothing else is updated with it (#610).
 - **Quit** right after **Start** or **Restart** could leave that server's Minecraft running after Craft Conductor had closed. So could Quit while an update, a mod test or a map was starting its server. Quit now stops those too, and an update that was being tried is taken back (#619).
 - On a busy Windows PC, the page your friends see when they open your invite could now and then stay at "Loading the server's details…", and only reloading it helped. It opens every time now (#639).
+- When a mod stopped the server from starting, for example over a mistake in its settings, Craft Conductor could say it "only runs on players' computers" and take it off the server, because of a harmless message from another mod. The next start then ran without the mod's blocks and items. A mod is judged by its own error now (#620).
 
 ## 0.31.4 (2026-12-19)
 

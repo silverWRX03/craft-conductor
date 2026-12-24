@@ -5289,5 +5289,8 @@
   "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "ما زال Minecraft الخاص به يعمل من قبل: أُغلق Craft Conductor قبل أن يتمكن من إيقافه. زر إيقاف يحفظ عالمه وينهيه.",
   "The server is starting: it takes connections on port {port} once it's up.": "الخادم قيد التشغيل: سيقبل الاتصالات على المنفذ {port} بمجرد أن يعمل.",
   "not started: Craft Conductor is closing": "لم يتم التشغيل: Craft Conductor يُغلَق",
-  "Update not done ({what}): Craft Conductor is closing.": "لم يتم التحديث ({what}): Craft Conductor يُغلَق."
+  "Update not done ({what}): Craft Conductor is closing.": "لم يتم التحديث ({what}): Craft Conductor يُغلَق.",
+  "{mod} reached for parts of Minecraft that only players' computers have.": "حاولت {mod} استخدام أجزاء من Minecraft لا توجد إلا على أجهزة اللاعبين.",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "إذا كان اللاعبون وحدهم يحتاجون إليها، فانقلها إلى إضافات اللاعبين: لن تكون على الخادم ابتداءً من التشغيل التالي، وتبقى في تنزيل الأصدقاء.",
+  "Blocks and items it added to the world would go too (a backup is made first).": "ستختفي أيضًا الكتل والعناصر التي أضافتها إلى العالم (تُنشأ نسخة احتياطية أولًا)."
 }
