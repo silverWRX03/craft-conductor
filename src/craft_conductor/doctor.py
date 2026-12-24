@@ -137,12 +137,15 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
 
     # Java
     if lk.installed:
-        from .java import JavaError
+        from .java import JavaError, NeedsRosetta
         try:
             c = m.java.choose(lk.java_major or 8)
             if c.binary is None:
                 raise JavaError(c.note)
+            m.java.check_rosetta(c.binary, c.wanted, m.java.inspect)
             checks.append(Check("java", "Java", OK, f"Java {c.wanted} is ready: {c.note}."))
+        except NeedsRosetta as e:  # (it's there, and the start says the same: nothing to download, #648)
+            checks.append(Check("java", "Java", BAD, str(e)))
         except (JavaError, OSError) as e:
             checks.append(Check("java", "Java", WARN, str(e) if isinstance(e, JavaError) else  # (it says which Java, and why)
                                 f"Java {lk.java_major or 8} isn't on this computer yet ({e}).",
