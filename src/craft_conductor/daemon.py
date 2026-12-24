@@ -21,7 +21,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, notice, rollback, selfupdate, setup as setupmod
+from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
 from .http import HttpError, sha1_file
 from .manager import Manager, ManualDownloadRequired
 from .process import JOINED, LEFT, READY, ServerProcess, check_command, exit_words
@@ -773,6 +773,7 @@ class Daemon:
                 if idle and (requested or time.monotonic() >= self.next_check):
                     target = (req.read_text().strip() or None) if requested else None
                     req.unlink(missing_ok=True)
+                    packfiles.note_soon(self.m)  # (a minute after the server is opened, then with each check until it's kept)
                     self.submit("update check", self.check_for_updates, requested, target)
                 if idle:
                     self._watch_config()
@@ -1278,6 +1279,7 @@ class Daemon:
             if not self.m.lock.installed:
                 raise RuntimeError("the server couldn't be installed; see the activity log")
         setupmod.clear_pending(self.m.config.root)
+        packfiles.note_soon(self.m)
         self.next_check = time.monotonic() + self.m.config.updates.check_interval
         if self.autostart:
             return f"your server is ready: Minecraft {self.m.lock.minecraft}"

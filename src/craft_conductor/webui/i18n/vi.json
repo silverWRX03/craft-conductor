@@ -5016,5 +5016,7 @@
   "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg là dịch vụ bên ngoài: hãy kiểm tra chương trình của nó có chạy ở đây không và xem status.playit.gg.",
   "Not in this backup, so kept but switched off: {file}": "Không có trong bản sao lưu này nên được giữ lại nhưng đã tắt: {file}",
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "không có gì thay đổi: Craft Conductor không biết mod và tệp nào đến từ modpack, vì không tải lại được {pack}: {why}",
-  "the modpack's file doesn't match its checksum": "tệp của modpack không khớp với mã kiểm tra của nó"
+  "the modpack's file doesn't match its checksum": "tệp của modpack không khớp với mã kiểm tra của nó",
+  "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "hiện chưa lấy được cài đặt và script riêng của modpack: không có gì trong đó bị thay đổi. Hãy nhấn Cập nhật lại sau",
+  "downloading {name}'s settings and scripts": "đang tải cài đặt và script của {name}"
 }

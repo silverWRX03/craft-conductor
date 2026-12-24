@@ -157,8 +157,9 @@ def pack_digest(pack: dict) -> str:
     """A short fingerprint of what setting this server up puts in a friend's game (Minecraft, loader, mods, the
     server's address, the modpack's own files), to tell later whether it changed since (changed_since())."""
     manual = [f"{m.get('filename') or m.get('name')}|{m.get('sha1')}" for m in pack.get("manual", [])]
-    files = (pack.get("pack_files") or {}).get("sha1") or ""
-    return f"2:{_digest(pack, manual, address=pack.get('address'))}:{files[:12]}"
+    files = pack.get("pack_files") or {}
+    last = "?" if files.get("kind") == "unknown" else (files.get("sha1") or "")[:12]  # (packfiles.UNKNOWN)
+    return f"2:{_digest(pack, manual, address=pack.get('address'))}:{last}"
 
 
 def changed_since(digest: object, pack: dict) -> bool:
@@ -168,8 +169,8 @@ def changed_since(digest: object, pack: dict) -> bool:
     if not digest.startswith("2:"):  # (from before 0.31.5, without the address and the files: compared as it was then,
         return digest != _digest(pack, [str(m.get("name")) for m in pack.get("manual", [])])  # or every server looks changed)
     now = pack_digest(pack)
-    if now.endswith(":"):  # (no modpack's files: the owner's side may just not have been able to look them up now)
-        return digest.rpartition(":")[0] != now[:-1]
+    if now.endswith((":", "?")):  # (no modpack's files: the owner's side may just not have been able to look them up now)
+        return digest.rpartition(":")[0] != now.rpartition(":")[0]
     return digest != now
 
 
@@ -238,7 +239,15 @@ def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: st
     if isinstance(server_id, str) and server_id:
         entry["server_id"] = server_id[:100]
     with _invites_lock:
-        _write_invites(mc_dir, [entry, *(x for x in remembered(mc_dir) if not _same_server(x, name, code, server_id))])
+        others, before = [], ""
+        for x in remembered(mc_dir):
+            if _same_server(x, name, code, server_id):
+                before = before or str(x.get("digest") or "")
+            else:
+                others.append(x)
+        if digest.endswith("?") and before.startswith("2:"):  # (the modpack's files stayed as they were: #618)
+            entry["digest"] = digest[:-1] + before.rpartition(":")[2]
+        _write_invites(mc_dir, [entry, *others])
 
 
 def _known_site(url: str) -> bool:
@@ -323,8 +332,9 @@ class JoinUI:
                 out["minecraft"] = pack.get("minecraft")
                 out["changed"] = changed_since(entry.get("digest"), pack)
                 heard[entry["code"]] = {"link_until": pack["link_until"]}
-                if entry.get("digest") and not entry["digest"].startswith("2:") and not out["changed"]:
-                    heard[entry["code"]]["digest"] = pack_digest(pack)  # (so the next new address is noticed)
+                now = pack_digest(pack)
+                if entry.get("digest") and not entry["digest"].startswith("2:") and not out["changed"] and not now.endswith("?"):
+                    heard[entry["code"]]["digest"] = now  # (so the next new address is noticed)
             except (JoinError, HttpError, OSError, ValueError) as e:
                 out["error"] = _why_not(e, entry)
                 out["told"] = out["error"] == LINK_OVER or isinstance(e, JoinError) and not isinstance(e, Unreachable)
@@ -478,7 +488,9 @@ class JoinUI:
                     self._say(note)
                 self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
                 if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
-                    remember(self.joiner.mc, label, self.invite.code, pack_digest(self.pack),
+                    # (install_pack: without the modpack's file when it couldn't be had, so it's something new later, #618)
+                    done = {**self.pack, "pack_files": install_pack.get("pack_files")}
+                    remember(self.joiner.mc, label, self.invite.code, pack_digest(done),
                              self.pack.get("server_id"), targets, self.pack.get("link_until"))  # to update it next time
                 elif self.note and self.invite is None:
                     self.note(self.results)

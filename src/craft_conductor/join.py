@@ -436,7 +436,8 @@ class Joiner:
     def sync_mods(self, pack: dict, game_dir: Path) -> tuple[int, int]:
         """Download what's missing or changed; remove files craft-conductor put here that are no longer wanted
         (the server dropped a mod, or the friend removed one of their extras). Each file is noted as soon as it's
-        here, so an update cut off half-way leaves nothing the next one doesn't know about (#598)."""
+        here, so an update cut off half-way leaves nothing the next one doesn't know about (#598). ``pack`` names no
+        modpack's file afterwards when it couldn't be had: what's noted about the update is what's there (#618)."""
         mods_dir = game_dir / "mods"
         mods_dir.mkdir(parents=True, exist_ok=True)
         manifest_path = game_dir / MANIFEST
@@ -485,7 +486,8 @@ class Joiner:
         from . import packfiles
         from .modpack import ModpackError
         try:
-            packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say)
+            if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say) is None:
+                pack["pack_files"] = dict(packfiles.UNKNOWN)
         except HashMismatch as e:
             raise JoinError(f"{pack['pack_files']['name']} didn't match its checksum, so its files weren't installed") from e
         except (ModpackError, HttpError, OSError) as e:

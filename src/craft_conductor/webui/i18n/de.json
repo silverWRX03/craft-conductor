@@ -5016,5 +5016,7 @@
   "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg ist ein fremder Dienst: Prüfe, ob sein Programm hier läuft, und sieh auf status.playit.gg nach.",
   "Not in this backup, so kept but switched off: {file}": "Nicht in diesem Backup, daher behalten, aber ausgeschaltet: {file}",
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "es wurde nichts geändert: Craft Conductor kann nicht erkennen, welche Mods und Dateien aus dem Modpack stammen, weil es {pack} nicht erneut laden konnte: {why}",
-  "the modpack's file doesn't match its checksum": "die Datei des Modpacks passt nicht zu ihrer Prüfsumme"
+  "the modpack's file doesn't match its checksum": "die Datei des Modpacks passt nicht zu ihrer Prüfsumme",
+  "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "die eigenen Einstellungen und Skripte des Modpacks konnten gerade nicht geholt werden: Nichts davon wurde geändert. Drücke später noch einmal auf Aktualisieren",
+  "downloading {name}'s settings and scripts": "Einstellungen und Skripte von {name} werden heruntergeladen"
 }
