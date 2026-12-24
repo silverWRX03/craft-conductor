@@ -63,7 +63,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Callable, Iterable, Mapping, Protocol
 
-from . import config as configmod, folders, locations, lockbox, osinfo
+from . import config as configmod, folders, locations, lockbox, osinfo, private
 
 README = locations.README
 PLAYERS_TOLD = "Craft Conductor is being removed from this computer"  # (told in game to players on a server)
@@ -2151,7 +2151,7 @@ class SystemRunner:
         path = Path(path)
         tmp = path.with_name(f".{path.name}.tmp")
         tmp.write_text(text, encoding="utf-8")
-        os.replace(tmp, path)
+        private.replace(tmp, path)
 
     def own_unit(self) -> str | None:
         """The systemd unit this process runs in (Linux: the last part of its cgroup), or None."""

@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
+from . import private
 from .browse import MAX_RESULTS, PAGE, paging, side_facets
 from .config import ModSpec
 from .http import HttpClient, HttpError
@@ -59,7 +60,7 @@ class Store:
     def load(self) -> dict:
         try:
             with _lock:  # (not while a save replaces it: Windows refuses that)
-                data = json.loads(self.path.read_text())
+                data = json.loads(private.read_text(self.path))
             if isinstance(data, dict) and isinstance(data.get("items"), list):
                 return data
         except (OSError, ValueError):
@@ -71,7 +72,7 @@ class Store:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(".tmp")
             tmp.write_text(json.dumps(data, indent=2))
-            tmp.replace(self.path)
+            private.replace(tmp, self.path)
 
     def change(self, edit: Callable[[dict], object]) -> dict:
         """Read the choices, let ``edit`` change them, write them back, all as one step, so two

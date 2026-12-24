@@ -37,7 +37,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
-from . import osinfo
+from . import osinfo, private
 from .config import Config
 from .http import HttpClient
 from .removal import rmtree
@@ -251,7 +251,7 @@ class _Checked:
     def _load(self) -> dict:
         if self.data is None:
             try:
-                data = json.loads(self.file.read_text()) if self.file else {}
+                data = json.loads(private.read_text(self.file)) if self.file else {}
             except (OSError, ValueError):
                 data = {}
             self.data = data if isinstance(data, dict) else {}
@@ -296,7 +296,7 @@ class _Checked:
                     self.file.parent.mkdir(parents=True, exist_ok=True)
                     tmp = self.file.with_name(f"{CHECKED}.{os.getpid()}.tmp")
                     tmp.write_text(json.dumps(data, indent=1))
-                    os.replace(tmp, self.file)
+                    private.replace(tmp, self.file)
                 except OSError as e:
                     log.debug("couldn't remember what %s is: %s", real, e)
         return info
@@ -571,7 +571,7 @@ class Store:
         entry = {"root": str(root), "name": name, "major": major, "java": binary, "shared": shared}
         file = self._user_file(root)
         try:
-            if json.loads(file.read_text()) == entry:
+            if json.loads(private.read_text(file)) == entry:
                 return
         except (OSError, ValueError):
             pass
@@ -579,14 +579,14 @@ class Store:
             file.parent.mkdir(parents=True, exist_ok=True)
             tmp = file.with_name(f"{file.name}.{os.getpid()}.tmp")
             tmp.write_text(json.dumps(entry))
-            os.replace(tmp, file)
+            private.replace(tmp, file)
         except OSError as e:
             log.warning("couldn't note which Java %s uses: %s", name, e)
 
     def forget(self, root: Path) -> dict | None:
         file = self._user_file(root)
         try:
-            entry = json.loads(file.read_text())
+            entry = json.loads(private.read_text(file))
         except (OSError, ValueError):
             entry = None
         file.unlink(missing_ok=True)
@@ -601,7 +601,7 @@ class Store:
             return out
         for file in sorted(folder.glob("*.json")):
             try:
-                entry = json.loads(file.read_text())
+                entry = json.loads(private.read_text(file))
                 if isinstance(entry, dict) and (Path(entry["root"]) / CONFIG_NAME).is_file():
                     out.append(entry)
             except (OSError, ValueError, KeyError, TypeError):

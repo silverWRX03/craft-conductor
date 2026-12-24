@@ -51,7 +51,7 @@ _lock = threading.Lock()
 
 def _read_lines(path: Path) -> tuple[list[str], str, str]:
     """The file's lines, and the encoding and line ending it has (to write it back with)."""
-    raw = path.read_bytes()
+    raw = private.read_bytes(path)
     try:
         text, encoding = raw.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
@@ -148,4 +148,4 @@ def write_properties(path: Path, updates: dict[str, str]) -> None:
             os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
             private.protect(tmp)  # (this account's only, before the secret goes in)
         tmp.write_text(newline.join(lines) + newline, encoding=encoding, newline="")  # (the file's own line endings)
-        os.replace(tmp, path)
+        private.replace(tmp, path)

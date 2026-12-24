@@ -3,6 +3,7 @@ noted in craft-conductor.lock.json, and friends' mods leave them out until an up
 only waiting for its first update is on Both, as before (#380, test_one_mod_list.py)."""
 
 import json
+import os
 import threading
 
 import pytest
@@ -102,6 +103,47 @@ def saved_as_here(m) -> dict:
     """The mods of undone updates, the same in the lock file as here."""
     assert lockmod.load(m.config.root).undone == m.lock.undone
     return m.lock.undone
+
+
+def open_elsewhere(m, seconds=0.2):
+    """craft-conductor.lock.json open in another program for a moment (an antivirus, OneDrive)."""
+    f = open(m.config.root / lockmod.LOCK_NAME, encoding="utf-8")
+    threading.Timer(seconds, f.close).start()
+
+
+only_windows = pytest.mark.skipif(os.name != "nt", reason="only Windows refuses to replace a file that's open")
+
+
+@only_windows
+def test_removing_a_mod_waits_for_the_lock_file(alpha):
+    m, c = alpha
+    add(c, "newmod", "othermod")
+    undone(m)
+    open_elsewhere(m)
+    assert c.post(f"{BASE}/mods/remove", {"source": "modrinth", "id": "newmod"})[0] == 200
+    assert set(saved_as_here(m)) == {"modrinth:othermod"}
+
+
+@only_windows
+def test_an_update_that_worked_waits_for_the_lock_file(alpha, monkeypatch):
+    """(It was undone.)"""
+    m, c = alpha
+    add(c, "othermod")
+    save = lockmod.save
+
+    def held(*a, **k):
+        monkeypatch.setattr(lockmod, "save", save)
+        open_elsewhere(m)
+        save(*a, **k)
+    start = m.start_server
+
+    def started(lock):
+        proc = start(lock)
+        monkeypatch.setattr(lockmod, "save", held)
+        return proc
+    monkeypatch.setattr(m, "start_server", started)
+    assert update(m).ok and (m.mods_dir / "OTH-1.0.jar").exists()
+    assert "modrinth:OTH" in {x.key for x in lockmod.load(m.config.root).mods}
 
 
 def test_a_removed_mod_is_forgotten_the_next_time_when_that_cant_be_saved(alpha, monkeypatch):

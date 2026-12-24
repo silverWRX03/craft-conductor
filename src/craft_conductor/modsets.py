@@ -13,7 +13,7 @@ import time
 import tomllib
 from pathlib import Path
 
-from . import config as configmod, lock as lockmod, packupdate
+from . import config as configmod, lock as lockmod, packupdate, private
 from .config import ModSpec
 
 FILE = "mod-sets.json"
@@ -37,7 +37,7 @@ def _path(cfg) -> Path:
 def load(cfg) -> list[dict]:
     try:
         with _lock:
-            data = json.loads(_path(cfg).read_text())
+            data = json.loads(private.read_text(_path(cfg)))
         return [x for x in data if isinstance(x, dict) and isinstance(x.get("name"), str) and isinstance(x.get("mods"), list)]
     except (OSError, ValueError):
         return []
@@ -48,7 +48,7 @@ def _write(cfg, sets: list[dict]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(sets[:KEEP], indent=2))
-    tmp.replace(path)
+    private.replace(tmp, path)
 
 
 def current(cfg, name: str, minecraft: str | None = None) -> dict:

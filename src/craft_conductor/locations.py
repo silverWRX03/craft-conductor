@@ -77,7 +77,7 @@ def servers_folder(home: Path) -> Path:
     """Where the servers are kept, read from hub.json without a Hub (cli: is this computer running servers?)."""
     from .config import STATE_DIR
     try:
-        data = json.loads((home / STATE_DIR / "hub.json").read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(home / STATE_DIR / "hub.json"))
     except (OSError, ValueError):
         data = {}
     return read(data if isinstance(data, dict) else {}, home)["servers"]
@@ -502,7 +502,7 @@ class Mover:
         self.journal.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.journal.with_name(JOURNAL + ".tmp")
         tmp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-        os.replace(tmp, self.journal)
+        private.replace(tmp, self.journal)
 
     def progress(self) -> float:
         return min(1.0, self.copied / self.total)
@@ -563,7 +563,7 @@ def recover(state_dir: Path, put_back: Callable[[dict], None]) -> str | None:
     or, when it had already switched, its leftovers are named. What happened, in a sentence, for the log and the page."""
     path = state_dir / JOURNAL
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(path))
     except FileNotFoundError:
         return None
     except (OSError, ValueError):

@@ -10,10 +10,11 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
-import os
 import threading
 import time
 from pathlib import Path
+
+from . import private
 
 log = logging.getLogger(__name__)
 
@@ -77,12 +78,12 @@ class Activity:
             return
         tmp = self.path.with_name(FILE + ".tmp")
         tmp.write_text("".join(json.dumps(r) + "\n" for r in keep), encoding="utf-8")
-        os.replace(tmp, self.path)
+        private.replace(tmp, self.path)
 
     def _read(self) -> list[dict]:
         rows = []
         try:
-            text = self.path.read_text(encoding="utf-8") if self.path else ""
+            text = private.read_text(self.path) if self.path else ""
         except OSError:
             return rows
         for line in text.splitlines():

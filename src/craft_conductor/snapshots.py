@@ -146,7 +146,7 @@ def secure_notes_once(folder: Path) -> None:
         return
     for path in notes:
         try:
-            note = json.loads(path.read_text(encoding="utf-8"))
+            note = json.loads(private.read_text(path))
             if not isinstance(note, dict) or not isinstance(note.get("properties", {}), dict):
                 continue
             found = _secrets(note.get("toml"), note.get("properties") or {})
@@ -182,7 +182,7 @@ def record(archive: Path, m, holds=None) -> None:
 
 def load(archive: Path) -> dict | None:
     try:
-        return json.loads(note_path(archive).read_text())
+        return json.loads(private.read_text(note_path(archive)))
     except (OSError, ValueError):
         return None
 
@@ -401,7 +401,7 @@ def roll_back(archive: Path, m) -> str:
                 text = _with_links(text, links)
             tmp = root / (name + ".rollback")
             configmod.write_text(tmp, text)
-            os.replace(tmp, root / name)
+            private.replace(tmp, root / name)
     if "pack" in note:  # (the pack's record as it was: its version, files and mods, #358)
         pack_state = root / PACK_STATE
         if note["pack"] is None:

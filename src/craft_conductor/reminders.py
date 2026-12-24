@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import time
+
+from . import private
 
 log = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ def lagging(m, decision, now: float | None = None) -> dict | None:
 
 def _load(path) -> dict:
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(private.read_text(path))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
@@ -73,5 +74,5 @@ def remind(m, info: dict | None) -> str | None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(STATE + ".tmp")
     tmp.write_text(json.dumps(state))
-    os.replace(tmp, path)
+    private.replace(tmp, path)
     return message

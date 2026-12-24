@@ -17,6 +17,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import private
+
 log = logging.getLogger(__name__)
 
 # Craft Conductor's relay (relay/worker.js); CRAFT_CONDUCTOR_CONFLICTS_URL points elsewhere (or "off").
@@ -84,7 +86,7 @@ class Known:
     def _load(self) -> list[dict]:
         if self._items is None:
             try:
-                data = json.loads(self.path.read_text())
+                data = json.loads(private.read_text(self.path))
                 self._items = _usable(data.get("conflicts"))
             except (OSError, ValueError, AttributeError):
                 self._items = []
@@ -111,7 +113,7 @@ class Known:
                 self.path.parent.mkdir(parents=True, exist_ok=True)
                 tmp = self.path.with_suffix(".tmp")
                 tmp.write_text(json.dumps({"fetched": time.time(), "conflicts": items}))
-                os.replace(tmp, self.path)
+                private.replace(tmp, self.path)
                 self._items = items
             else:
                 try:

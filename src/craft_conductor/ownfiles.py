@@ -13,7 +13,7 @@ import os
 import zipfile
 from pathlib import Path
 
-from . import backup, removal
+from . import backup, private, removal
 from .http import sha1_file
 
 log = logging.getLogger(__name__)
@@ -56,7 +56,7 @@ def _note(m) -> Path:
 def _put(m) -> dict[str, str]:
     """The files updates that aren't done put in the mods folder: name -> sha1."""
     try:
-        files = json.loads(_note(m).read_text(encoding="utf-8"))
+        files = json.loads(private.read_text(_note(m)))
         return {str(k): str(v) for k, v in files.items()} if isinstance(files, dict) else {}
     except FileNotFoundError:
         pass
@@ -76,7 +76,7 @@ def _write(m, files: dict[str, str]) -> None:
         json.dump(files, f)
         f.flush()
         os.fsync(f.fileno())  # (as Manager's note: it's for when the power goes)
-    os.replace(tmp, path)
+    private.replace(tmp, path)
 
 
 def _packs(m) -> dict[str, str]:

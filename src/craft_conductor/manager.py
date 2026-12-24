@@ -205,7 +205,7 @@ class Manager:
     def _lock_stamp(self) -> str:
         """craft-conductor.lock.json as it is on disk, in short."""
         try:
-            return hashlib.sha256((self.config.root / lockmod.LOCK_NAME).read_bytes()).hexdigest()
+            return hashlib.sha256(private.read_bytes(self.config.root / lockmod.LOCK_NAME)).hexdigest()
         except OSError:
             return ""
 
@@ -216,7 +216,7 @@ class Manager:
             json.dump(data, f)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(tmp, self.journal_path)
+        private.replace(tmp, self.journal_path)
 
     def left_running(self) -> leftover.Leftover | None:
         """The server's Minecraft, left running by a Craft Conductor that was ended by force."""
@@ -287,7 +287,7 @@ class Manager:
         """The server was restored by hand (after its lock file was): an interrupted update must not
         put another backup back, and isn't tried again by itself either."""
         try:
-            journal = json.loads(self.journal_path.read_text(encoding="utf-8"))
+            journal = json.loads(private.read_text(self.journal_path))
             plan, new = str(journal.get("plan") or ""), lockmod.undone_mods(journal.get("undone"))
         except (OSError, ValueError, TypeError, AttributeError):
             plan, new = "", {}
@@ -331,7 +331,7 @@ class Manager:
         """What was done about the update that was cut off. The owner's own mod files kept, switched off, go in ``own``."""
         ownfiles.keep_note(self)
         try:
-            journal = json.loads(self.journal_path.read_text(encoding="utf-8"))
+            journal = json.loads(private.read_text(self.journal_path))
             title, plan = str(journal.get("title") or "an update"), str(journal.get("plan") or "")
             archive = Path(journal["archive"]) if journal.get("archive") else None
             if archive is not None and archive.resolve().parent != self.config.backups.dir.resolve():
@@ -959,7 +959,7 @@ class Manager:
                            "Craft Conductor puts the backup back first.")
                 log.error("%s", message)
                 try:  # (the reason goes into the lock file once the backup is back)
-                    self._journal_write({**json.loads(self.journal_path.read_text(encoding="utf-8")), "error": reason})
+                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason})
                 except (OSError, ValueError, TypeError):
                     pass
                 self.notifier.send(message)

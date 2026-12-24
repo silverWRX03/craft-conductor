@@ -28,6 +28,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import private
 from .desktop import NO_WINDOW, child_env
 from .java import process_mark
 
@@ -72,7 +73,7 @@ def note(state_dir: Path, server_dir: Path, pid: int) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps(data), encoding="utf-8")
-        os.replace(tmp, path)
+        private.replace(tmp, path)
     except OSError as e:
         log.warning("couldn't note the server's process: %s", e)
 
@@ -93,7 +94,7 @@ def _remove(state_dir: Path) -> None:
 
 def _read(state_dir: Path) -> dict | None:
     try:
-        data = json.loads((Path(state_dir) / NOTE).read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(Path(state_dir) / NOTE))
         return {"pid": int(data["pid"]), "mark": str(data["mark"]), "program": str(data["program"]),
                 "folder": str(data["folder"]), "started": float(data["started"]), "by": dict(data["by"])}
     except (OSError, ValueError, TypeError, KeyError):
