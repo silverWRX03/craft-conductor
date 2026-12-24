@@ -11,6 +11,8 @@ from __future__ import annotations
 import re
 import time
 import zipfile
+import zlib
+from pathlib import Path
 
 from . import pinghelper
 from .diagnose import Suspect, diagnose
@@ -80,6 +82,7 @@ CLOSING = re.compile(r"crash report|Stopping (?:the )?server|Saving (?:players|w
 # Mixin says this of every class a mod looked for and didn't need: servers that work fine print it too.
 HARMLESS = re.compile(r"\bError loading class: ")
 NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version")  # (the class Java refused)
+CLASS_VERSION = re.compile(r"\(class file version (\d+)")
 
 
 def _line(text: str, pos: int) -> str:
@@ -165,16 +168,23 @@ def _needs_newer_java(text: str, pattern: re.Pattern, server_dir, mods) -> Suspe
     for x in filter(pattern.search, _messages(text)):
         m = NEWER_CLASS.search(x)
         name = m and m.group(1).replace(".", "/") + ".class"
+        version = CLASS_VERSION.search(x)
+        have: list[Path] = []
         for jar in jars(server_dir) if name and server_dir is not None else []:
             try:
-                with zipfile.ZipFile(jar) as z:
-                    z.getinfo(name)
-            except (OSError, KeyError, zipfile.BadZipFile):
+                with zipfile.ZipFile(jar) as z, z.open(name) as f:
+                    built_for = int.from_bytes(f.read(8)[6:], "big")
+            except (OSError, KeyError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error):  # (not there, or damaged)
                 continue
+            if not version or built_for == int(version.group(1)):  # (else another mod's copy of it, for an older Java)
+                have.append(jar)
+        named = _named(x, server_dir, mods)
+        if have:  # (more than one has it: the one that the error names)
+            jar = next((j for s in named for j in have if j.name == s.filename), have[0])
             called = next((mod.name for mod in mods if mod.filename == jar.name), None) or next((n for _, n in jar_mods(jar)), jar.stem)
             return Suspect(called, "", _line(x, m.start()), filename=jar.name)
-        if found := _named(x, server_dir, mods):
-            return found[0]
+        if named:
+            return named[0]
     return None
 
 

@@ -536,6 +536,13 @@ def test_which_mod_needs_the_newer_java(tmp_path):
     e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
              "Caused by: java.lang.UnsupportedClassVersionError: org/mine/Main has been compiled by a more recent version of the Java Runtime")
     assert e["title"] == "Mine needs a newer Java" and [a["kind"] for a in e["actions"]] == ["disable-jar"]
+    # Two mods with a copy of the same class: the one built for the newer Java is meant, or the one that the error names.
+    _with_class(tmp_path / "mods" / "berry.jar", "berry", "Berry", "org/shared/Json")
+    shared = REFUSED.replace("com/example/good/GoodMod", "org/shared/Json")
+    for major, trace in ((61, []), (69, ["\tat com.berry.Main.init(Main.java:3) ~[berry.jar:?]"])):
+        _with_class(tmp_path / "mods" / "apple.jar", "apple", "Apple", "org/shared/Json", major=major)
+        e = says("[main/ERROR]: Failed to start the minecraft server", shared, *trace)
+        assert e["title"] == "Berry needs a newer Java" and e["actions"][0]["filename"] == "berry.jar"
     # A class in none of the files (one of a library inside a mod): the mod the error is about.
     e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
              "Caused by: java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime")
