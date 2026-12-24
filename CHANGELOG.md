@@ -35,6 +35,7 @@ its fix will say which version it's in.
 - When an update was undone because the server didn't start with a new mod, friends still got that mod, marked as one of the server's. They get what the server runs now, and your **Friends** page names the mods they don't get for now. A server whose update was undone before this: from its next update on (#594).
 - With the beta choices for friends' mods written by hand in `craft-conductor.toml` as a table of their own, adding a beta mod that only players run could leave a file that Craft Conductor couldn't read any more (#585).
 - **Make a modpack…** could leave out or mark wrongly a mod you had changed in the last five minutes (its **Server**, **Both** or **Players**, or its beta builds) after looking at the pack once.
+- **Check my setup** was almost all in English, whatever the language: what it found, what to do about it, and its buttons. All of it is in the language picked now, and when mods don't fit together, each one has a line of its own. The report for a bug report stays in English, for whoever reads it (#602).
 
 ## 0.31.4 (2026-12-19)
 

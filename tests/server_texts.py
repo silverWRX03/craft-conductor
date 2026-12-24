@@ -80,15 +80,22 @@ CHOICES = {
     ("web.py", "' and '.join(checked)"): ["{v}", "CurseForge and Modrinth", "Modrinth and CurseForge"],
     ("trial.py", "b.reason"): ["{v}", "needs {v}: {v}"],  # (a mod's name can have a colon in it, like the text after it)
     ("preview.py", "why"): ["{v}", "nothing to install"],  # (planner.py's reasons, a line each: trial.py has the same)
+    ("modcheck.py", "who"): ["{v}"],                      # (a mod's name, with its version)
+    ("java.py", "why"): ["", " ({v})"],                   # (what's wrong with the Java picked in the settings: broken)
+    ("java.py", "broken"): ["{v}"],
     ("web.py", "needs"): [""],  # (the rest of the chain, a part of the blank before it: planner.py's '{v}, which requires {v}')
 }
 # Functions given words for their error's text (``what="cloudflared"``): the words of each call.
 GIVEN = ("check_signature", "ensure_space", "_download")
 # The functions whose every text is shown on a page, as it is or in a part of it.
 SHOWN = {
+    "modcheck.py": ("check", "wanted"),                        # (why a mod loader won't start a server or a game)
+    "java.py": ("_pick",),                                     # (which Java a server runs on)
+    "tunnel.py": ("check",),                                   # (whether playit.gg's address works)
     "explain.py": ("missing_problem", "explain"),              # (the Dashboard's box: what went wrong)
     "daemon.py": ("_players_only_fix", "_setup_conflict"),
     "diagnose.py": ("summary",),
+    "doctor.py": ("firewall_check", "run", "internet_check", "playit_internet_check"),  # (Check my setup)
     "health.py": ("check",),                                   # (the computer's warnings, on the server list)
     "lagfinder.py": ("report", "_place", "_dimensions", "run"),
     "rehearsal.py": ("verdict", "_manager", "_copy", "_watch", "run"),  # (an update tried on a copy)
@@ -97,8 +104,8 @@ SHOWN = {
     "sides.py": ("trim",),
     "mods/base.py": ("not_checked",),
     "loaders/forge.py": ("missing_reason",),
-    "web.py": ("mod_requirements",),
-    "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations"),
+    "web.py": ("mod_requirements", "doctor"),
+    "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations", "update_share"),
     "locations.py": ("check_place",),
     "join.py": ("run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
     "joinui.py": ("setup", "check_extras"),
@@ -112,9 +119,11 @@ SHOWN_WORDS = {
     ("explain.py", "CAUSES"): lambda x: [x],
     ("lagfinder.py", "KINDS"): lambda x: [x, x[0].lower() + x[1:]],
     ("lagfinder.py", "TIPS"): lambda x: [x],
+    ("doctor.py", "NETWORKS"): lambda x: [x],
 }
 # Texts in those functions that no page shows by themselves: (file, text) -> why.
 NOT_ON_A_PAGE = {
+    **{("doctor.py", x): "a name" for x in ("craft-conductor", "Java", "Windows Firewall")},
     ("rehearsal.py", "craft-conductor update rehearsal"): "the test server's name in Minecraft's own server list",
     ("web.py", ", which requires {v}"): "a part of the reason (CHOICES' needs)",
     ("planner.py", "{v} and {v}"): "the sites, a part of the sentence (CHOICES)",
@@ -324,9 +333,9 @@ def server_texts() -> Texts:
                         and isinstance(node.value, ast.Subscript) and isinstance(node.value.value, ast.Dict)):
                     for v in node.value.value.values:
                         keep(out.replies, file, code.enclosing(node), v, f"{file}:{node.lineno}")
-    def shown(file, scope, node):
+    def shown(file, scope, node, words=r"\w \S|\S \w|^[A-Z][a-z]+\.$"):
         for text in errors.texts(file, scope, node) or []:
-            if re.search(r"\w \S|\S \w|^[A-Z][a-z]+\.$", text) and re.search(r"[A-Za-z]{3}", text.replace("{v}", "")) and (file, text) not in NOT_ON_A_PAGE:
+            if re.search(words, text) and re.search(r"[A-Za-z]{3}", text.replace("{v}", "")) and (file, text) not in NOT_ON_A_PAGE:
                 out.shown.setdefault(_numbered(SHOWN_AS.get(file, str)(text.strip())), f"{file}:{node.lineno}")
 
     for file, names in SHOWN.items():
@@ -336,6 +345,9 @@ def server_texts() -> Texts:
                 left.discard(fn.name)
                 for node in _texts_in(fn, file):
                     shown(file, code.enclosing(node), node)
+                for node in ast.walk(fn):  # (Check my setup's lines: a title can be one word, "Accounts")
+                    if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Check":
+                        shown(file, fn, node.args[1], ".")
         assert not left, (file, left)  # (renamed: rename it in SHOWN)
     for (file, name), ways in SHOWN_WORDS.items():
         for node in _texts_in(errors.constant(file, ast.Name(name)), file):
