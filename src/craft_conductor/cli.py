@@ -15,7 +15,7 @@ from . import __version__, backup, config as configmod, licenses, lock as lockmo
 from . import opener, setup as setupmod
 from .config import ConfigError, ModSpec
 from .daemon import Daemon, request_path, request_stop, running_pid, self_update_request_path
-from .manager import Manager, UpgradeError
+from .manager import LeftRunning, Manager, UpgradeError
 from .planner import CREATE
 from .mods import ModError, providers_for
 from .http import HttpClient, HttpError
@@ -40,6 +40,15 @@ def _server_port_open(manager: Manager) -> bool:
         return s.connect_ex(("127.0.0.1", port)) == 0
 
 
+def _left_running(manager: Manager) -> bool:
+    """Its Minecraft still runs from before (leftover.py, #609): said as on the pages. Its port alone doesn't tell: it's
+    closed while Minecraft starts, and while it saves the world at the end. Nothing writes or copies its files then."""
+    if not manager.left_running():
+        return False
+    print(f"{LeftRunning.WORDS} (`craft-conductor stop` saves the world and stops it)")
+    return True
+
+
 # ---------------------------------------------------------------- commands
 EULA_NOTE = ("read https://aka.ms/MinecraftEULA, then accept it with --accept-eula "
              "or by writing eula=true to eula.txt in the server directory")
@@ -52,6 +61,12 @@ def scaffold(root: Path, loader: str, minecraft: str, server_dir: str | None = N
     if path.exists() and not force:
         print(f"{path} already exists (use --force to overwrite)")
         return None
+    if path.exists():
+        try:
+            if _left_running(Manager(configmod.load(root))):
+                return None
+        except ConfigError:  # (one that can't be read is what --force is for)
+            pass
     root.mkdir(parents=True, exist_ok=True)
     path.write_text(configmod.render_template(loader, minecraft))
     if server_dir:
@@ -251,6 +266,8 @@ def cmd_update(args) -> int:
         request_path(m).write_text(args.to or "")
         print("craft-conductor run is managing this server; it will check for updates now and apply them")
         return 0
+    if _left_running(m):
+        return 1
     if _server_port_open(m):
         print("the server port is in use - stop the server first (or let `craft-conductor run` manage it)")
         return 1
@@ -677,7 +694,8 @@ def cmd_java(args) -> int:
 
 def cmd_player(args) -> int:
     m = _manager(args)
-    running = bool(running_pid(m)) or _server_port_open(m)
+    left = m.left_running()
+    running = bool(left) or bool(running_pid(m)) or _server_port_open(m)
     rcon = None
 
     def send(command: str) -> None:
@@ -692,6 +710,8 @@ def cmd_player(args) -> int:
         try:
             rcon = Rcon.from_server_dir(m.server_dir).__enter__()
         except (RconError, OSError) as e:
+            if left and _left_running(m):  # (it may be starting, or saving its world at the end)
+                return 1
             print(f"the server is running but Craft Conductor can't reach its console: {e}\n"
                   "enable RCON in server.properties, or use the web UI's Players page")
             return 1
@@ -906,6 +926,8 @@ def cmd_backup(args) -> int:
         for path in backup.list_backups(m.config.backups.dir):
             print(f"{path.name}  ({path.stat().st_size / 1e6:.1f} MB)")
         return 0
+    if _left_running(m):
+        return 1
     if running_pid(m) or _server_port_open(m):
         print("warning: the server is running; the backup may catch the world mid-save")
     path = backup.create(m.server_dir, m.config.backups.dir, args.label, m.config.backups.exclude,
@@ -936,6 +958,8 @@ def _panel_pid(m, pid: int) -> bool:
 def cmd_restore(args) -> int:
     from . import snapshots
     m = _manager(args)
+    if _left_running(m):
+        return 1
     pid = running_pid(m)
     if _server_port_open(m) or (pid and not _panel_pid(m, pid)):
         print("stop the server first")
@@ -1031,13 +1055,14 @@ def _stop_for_uninstall(roots: list[Path], check_ports: bool = True, unanswered:
                                  status=lambda root: _server_status(root), say=lambda line: print(line, flush=True))
 
 
-def _uninstall_plan_text(home: Path, classic: bool, parts: list, running: dict[Path, int | None]) -> str:
+def _uninstall_plan_text(home: Path, classic: bool, parts: list, running: dict[Path, int | None], left=()) -> str:
     lines = [f"Removing Craft Conductor from this computer: {home}"
              + (" (a server run with `craft-conductor run`)" if classic else ""), ""]
     if running:
         lines.append("First, the running servers are stopped cleanly (players on them are told in game and given a minute):")
         for root, online in running.items():
-            lines.append(f"  - {root}" + (f" ({online} player{'s' if online != 1 else ''} on)" if online else ""))
+            lines.append(f"  - {root}" + (f" ({online} player{'s' if online != 1 else ''} on)" if online else "")
+                         + (" (still running from before: its players can't be told first)" if root in left else ""))
         lines.append("")
     lines.append("What happens:")
     for p in parts:
@@ -1086,11 +1111,12 @@ def cmd_uninstall(args) -> int:
         parts = _keep_shared(parts, default_home())
     servers = uninstall.servers_of(home)
     running: dict[Path, int | None] = {}
+    left = [root for root in servers.values() if uninstall.left_running(root)]  # (their Minecraft runs on from before, #609)
     for root in servers.values():
-        if uninstall.run_elsewhere(root):  # (a pid file that can't be read counts as running)
-            status = _server_status(root)
+        if root in left or uninstall.run_elsewhere(root):  # (a pid file that can't be read counts as running)
+            status = _server_status(root) if root not in left else None  # (not known: there may be players on)
             running[root] = status.get("online") if status else None
-    print(_uninstall_plan_text(home, classic, parts, running))
+    print(_uninstall_plan_text(home, classic, parts, running, left))
     if not args.yes:
         if not interactive():
             print(f"\n{NOTHING_CHANGED} To do it, run it again with --yes (and the same options).")
@@ -1106,6 +1132,10 @@ def cmd_uninstall(args) -> int:
                 print(NOTHING_CHANGED)
                 return 1
         for root, online in running.items():
+            if root in left and _ask(f"Players may still be on the server in {root}: its Minecraft is still running from before, "
+                                     "so they can't be told first. Stop it? (y/n)", "n", ("y", "n")) != "y":
+                print(f"{NOTHING_CHANGED} Run `craft-conductor uninstall` again when they've left.")
+                return 1
             if online and _ask(f"{online} player{' is' if online == 1 else 's are'} on the server in {root}. Stop it? "
                                "They're told in game and given a minute first (y/n)", "n", ("y", "n")) != "y":
                 print(f"{NOTHING_CHANGED} Run `craft-conductor uninstall` again when they've left.")

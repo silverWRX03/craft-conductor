@@ -1896,19 +1896,28 @@ def stop_timeout(root: Path) -> int:
         return 120
 
 
+def left_running(root: Path):
+    """The Minecraft of the server in ``root`` that a Craft Conductor ended by force left running (leftover.py), or None."""
+    from . import leftover
+    return leftover.find(root / configmod.STATE_DIR, game_dir(root))
+
+
 def stop_others(roots: Iterable[Path], *, check_ports: bool = True, unanswered: float = STOP_UNANSWERED,
                 poll: float = STOP_POLL, status: Callable[[Path], dict | None] | None = None,
-                say: Callable[[str], None] | None = None, own_pid: int | None = None) -> list[Path]:
+                say: Callable[[str], None] | None = None, own_pid: int | None = None, told: Iterable[Path] = ()) -> list[Path]:
     """Stop every server in ``roots`` that a `craft-conductor run` or another Craft Conductor looks after
     (a pid other than ``own_pid`` in its state folder), the usual way (its stop request, as
     `craft-conductor stop`): cleanly, with players on told in game and given a minute. Returns the
     folders (as given) of those still running: one that didn't stop in time, one whose request nothing
     took, and (``check_ports``) one answering on its port (``status``) with nothing looking after it.
+    A Minecraft left running from before is told to save its world and stop too (but for ``told``: those have
+    been), and is still running when it doesn't (#609).
     Used by the command and by the control panel (after it has stopped its own servers)."""
     import time
+    from . import leftover
     from .daemon import STOP_REQUEST, STOP_WARNING, request_stop_in, running_pid_in
     status = status or server_status
-    roots = list(roots)
+    roots, told = list(roots), set(told)
 
     def other(state: Path) -> bool:
         try:
@@ -1930,6 +1939,12 @@ def stop_others(roots: Iterable[Path], *, check_ports: bool = True, unanswered: 
                 still.append(root)  # (it couldn't be asked to stop: kept)
                 continue
             asked[root] = started + STOP_WARNING + stop_timeout(root) + 30
+    left = {root: x for root in roots if root not in asked and root not in still and root not in told and (x := left_running(root))}
+    for root, x in left.items():
+        if say:
+            say(f"  Stopping the server in {root}...")
+        if leftover.ask(x, root / configmod.STATE_DIR, game_dir(root)):
+            leftover.wait(x, stop_timeout(root))
     while asked:
         time.sleep(poll)
         now = time.monotonic()
@@ -1947,9 +1962,8 @@ def stop_others(roots: Iterable[Path], *, check_ports: bool = True, unanswered: 
             elif now > deadline:
                 still.append(root)
                 del asked[root]
-    if check_ports:
-        still += [root for root in roots if root not in still and status(root) is not None]
-    return still
+    return still + [root for root in roots if root not in still
+                    and (left_running(root) or (check_ports and status(root) is not None))]
 
 
 def run_elsewhere(root: Path, own_pid: int | None = None) -> bool:

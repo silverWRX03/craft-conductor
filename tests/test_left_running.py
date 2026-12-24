@@ -14,16 +14,18 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import access, backup, cli, config as configmod, doctor, leftover, lock as lockmod, schedule, snapshots
+from craft_conductor import access, backup, cli, config as configmod, doctor, leftover, lock as lockmod, schedule, snapshots, uninstall
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon, stop_request_path
 from craft_conductor.discord import status_embed
 from craft_conductor.java import process_mark
 from craft_conductor.manager import LeftRunning, UpgradeError
 from craft_conductor.web import NOT_WHILE_LEFT_RUNNING
+from test_cli_uninstall import TOML, _answers, home  # noqa: F401  (home: the fixture)
 from test_hub import login
 from test_manager import manager, update
 from test_web import wait_for
+from test_web_uninstall import _finish, uhub  # noqa: F401  (uhub: the fixture)
 
 SRC = Path(leftover.__file__).parents[1]
 NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
@@ -327,6 +329,7 @@ def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
     row = next(x for x in c.get("/api/hub")[1]["servers"] if x["id"] == "alpha")
     assert row["state"] == "still running" and "still running" in row["problem"]
     assert "🟢 **Alpha**" in status_embed([row])["description"]  # (people can join it)
+    assert row["players"] is None  # (not known: 0 would be nobody, and Stop wouldn't ask)
 
     # Nothing that writes the server's files, or copies them, whatever the page sends (an old one that's still open too)
     for path in NOT_WHILE_LEFT_RUNNING:
@@ -411,6 +414,72 @@ def test_on_the_command_line(server, leave, capsys):
     assert cli.cmd_stop(args) == 0
     assert "stopped" in capsys.readouterr().out and find(root) is None
     assert cli.cmd_stop(args) == 1  # (as before: nothing runs)
+
+
+def test_commands_leave_its_files_alone(server, modrinth, http, leave, capsys, monkeypatch):
+    """This one has no port open, as Minecraft while it starts, and while it saves the world at the end."""
+    root = server.config.root
+    first = backup.create(server.server_dir, server.config.backups.dir, "day-one", [])
+    leave(root)
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    monkeypatch.setattr(cli, "_manager", lambda args: manager(configmod.load(root), http, ["1.21.1"]))
+    new = dict(loader="fabric", minecraft="1.21.1", accept_eula=True, force=True)
+    before = files(root)
+    for command, args in ((cli.cmd_update, dict(to=None, dry_run=False, yes=True)), (cli.cmd_restore, dict(archive=first.name, yes=True)),
+                          (cli.cmd_backup, dict(list=False, label="manual")), (cli.cmd_player, dict(action="whitelist-on", name="", reason="")),
+                          (cli.cmd_init, dict(server_dir=None, **new)), (cli.cmd_create, dict(dir=root, **new))):
+        assert command(SimpleNamespace(root=root, quiet=True, **args)) == 1, command
+        assert LeftRunning.WORDS in capsys.readouterr().out, command
+        assert files(root) == before, command
+    assert cli.cmd_backup(SimpleNamespace(root=root, quiet=True, list=True)) == 0  # (looking is fine)
+    assert first.name in capsys.readouterr().out and find(root)
+    assert cli.cmd_stop(SimpleNamespace(root=root, quiet=True)) == 0
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)  # (another server may run on this computer)
+    assert cli.cmd_restore(SimpleNamespace(root=root, quiet=True, archive=first.name, yes=True)) == 0
+
+
+# ------------------------------------------------------------------ an uninstall
+@pytest.mark.parametrize("deaf", [False, True])
+def test_the_page_uninstalls_with_one_left_running(uhub, leave, monkeypatch, deaf):
+    """Listed, asked about, stopped so that its world is saved; one that doesn't stop is kept, whatever is ticked."""
+    hub, c, runner, env, _ = uhub
+    login(c)
+    d = hub.get("alpha")
+    root = d.m.config.root
+    configmod.set_value(d.m.config.path, "server", "stop_timeout", '"2s"')
+    d.m.config.server.stop_timeout = 2
+    pid = leave(root, *(["deaf"] if deaf else []))
+    plan = c.get("/api/hub/uninstall")[1]
+    assert plan["running"] == [{"id": "alpha", "name": "Alpha", "players": None, "left": True}]
+    ticked = {"password": "PASSWORD", "servers": True, "backups": True}
+    status, body, _ = c.post("/api/hub/uninstall", ticked)
+    assert status == 409 and body["confirm"] == "players" and body["error"].startswith("Players may still be on Alpha: "), body
+    assert process_mark(pid) and not runner.calls
+    monkeypatch.setattr(uninstall, "server_status", lambda root: None)  # (no port answers for it: what's noted decides)
+    status, started, _ = c.post("/api/hub/uninstall", {**ticked, "stop_players": True})
+    assert status == 200, started
+    done = _finish(c, started["id"])
+    assert done["state"] == "done", done
+    assert bool(process_mark(pid)) == deaf == any(str(root) in line for line in done["report"]["failed"]), done
+    assert runner.gone(root / "server" / "world") != deaf
+    if not deaf:
+        assert (root / "server" / "world" / "level.dat").read_text() == "saved as it ended"
+
+
+@pytest.mark.parametrize("deaf", [False, True])
+def test_the_command_uninstalls_with_one_left_running(home, leave, monkeypatch, capsys, deaf):
+    (home.alpha / "craft-conductor.toml").write_text(TOML + '\n[server]\nstop_timeout = "2s"\n' if "[server]" not in TOML else
+                                                     TOML.replace("[server]", '[server]\nstop_timeout = "2s"'), encoding="utf-8")
+    pid = leave(home.alpha, *(["deaf"] if deaf else []))
+    asked = _answers(monkeypatch, "y", "n")
+    assert cli.main(["uninstall"]) == 1
+    assert "Players may still be on the server in" in asked[1] and "alpha" in asked[1]
+    out = capsys.readouterr().out
+    assert "still running from before: its players can't be told first" in out and "Nothing was changed" in out
+    assert process_mark(pid) and home.runner.calls == []
+    assert cli.main(["uninstall", "--yes", "--delete-servers"]) == int(deaf)
+    assert bool(process_mark(pid)) == deaf and home.runner.gone(home.alpha / "server" / "world") != deaf
+    assert (f"the server in {home.alpha} is still running" in capsys.readouterr().out) == deaf
 
 
 def test_check_my_setup_still_warns_about_another_program(server, monkeypatch):

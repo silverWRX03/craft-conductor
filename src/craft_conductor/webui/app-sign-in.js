@@ -282,8 +282,11 @@ $("#logout").addEventListener("click", async () => {
 // There's no command window to close, so Craft Conductor is quit from here.
 $("#quit").addEventListener("click", async () => {
   const running = ((hubInfo && hubInfo.servers) || []).filter((s) => s.state === "running" || s.state === "starting");
-  if (!(await ask(running.length ? tf("Quit Craft Conductor? {x} will be stopped (players get disconnected).", { x: running.map((s) => s.name).join(", ") })
-    : "Quit Craft Conductor? Open it again from its icon when you want it back.", { id: running.length ? "quit-running" : "quit", ok: "Quit" }))) return;
+  const left = ((hubInfo && hubInfo.servers) || []).filter((s) => s.state === "still running");  // (from before: it's not stopped by this either, #609)
+  if (!(await ask((running.length ? tf("Quit Craft Conductor? {x} will be stopped (players get disconnected).", { x: running.map((s) => s.name).join(", ") })
+    : t("Quit Craft Conductor? Open it again from its icon when you want it back."))
+    + (left.length ? "\n\n" + tf("This doesn't stop {x}: its Minecraft is still running from before, and players may still be on it.", { x: left.map((s) => s.name).join(", ") }) : ""),
+  { id: left.length ? "quit-left" : running.length ? "quit-running" : "quit", ok: "Quit" }))) return;
   try { await api("/api/hub/quit", { method: "POST", body: {} }); } catch (e) { if (!(e instanceof Unauthorized)) { toast(e.message, true); return; } }
   clearTimers();
   document.body.replaceChildren(h("div", { class: "login" }, h("div", { class: "login-card" },

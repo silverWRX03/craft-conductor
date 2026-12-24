@@ -1973,7 +1973,8 @@ class Hub:
             out.append({
                 "id": sid, "name": server_name(props, sid), "state": state,
                 "setup_pending": d.setup_pending, "job": d.job, "minecraft": lk.minecraft,
-                "loader": lk.loader or d.m.config.server.loader, "players": len(d.players),
+                "loader": lk.loader or d.m.config.server.loader,
+                "players": None if state == STILL_RUNNING else len(d.players),  # (None: not known, there may be some, #609)
                 "max_players": number(props, "max-players", 20),
                 "port": props.get("server-port", "25565"), "folder": str(d.m.config.root),
                 "update": bool(d.last_check and not d.last_check.get("up_to_date") and d.last_check.get("target")),

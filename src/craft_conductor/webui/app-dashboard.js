@@ -34,7 +34,8 @@ views.dashboard = () => {
 
   const gb = (n) => n < 1024 ** 3 ? Math.round(n / 1024 ** 2) + " MB" : (n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1) + " GB";
   const renderMeters = (s) => {
-    players.set(s.max_players ? 100 * s.players.length / s.max_players : 0, `${s.players.length} / ${s.max_players}`, "Connected players");
+    if (s.state === "still running") players.set(0, "—", "still running");  // (who's on can't be seen, #609)
+    else players.set(s.max_players ? 100 * s.players.length / s.max_players : 0, `${s.players.length} / ${s.max_players}`, "Connected players");
     disk.set(s.disk && s.disk.total_bytes ? 100 * s.disk.used_bytes / s.disk.total_bytes : null,
       s.disk ? `${gb(s.disk.used_bytes)} / ${gb(s.disk.total_bytes)}` : "—",
       s.disk ? tf("used / total on this drive ({free} free)", { free: gb(s.disk.free_bytes) }) : "Disk usage unavailable");

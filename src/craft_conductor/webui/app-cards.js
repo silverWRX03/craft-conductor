@@ -715,7 +715,9 @@ function playersCard(con) {
 
   // ---- the list, brought up to date in place
   const sync = () => {
-    count.textContent = `${names.length} / ${max}`;
+    const unseen = state === "still running";  // (left running by an earlier Craft Conductor, #609)
+    count.textContent = unseen ? "—" : `${names.length} / ${max}`;
+    empty.textContent = t(unseen ? "Players may still be on it, but they can't be seen here." : "Nobody online right now.");
     announce();
     if (names.length && !info) poll();   // (the first look at who is on: roles now, not at the next poll)
     const here = new Set(names);

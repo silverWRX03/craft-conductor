@@ -54,7 +54,8 @@ function deleteServer(s, after) {
       onclick: () => { everything = value; render(); } }, h("strong", {}, title), h("span", { class: "small muted" }, desc));
     fill(box,
       h("h2", { id: "delete-title" }, tf("Delete {name}?", { name: s.name })),
-      s.state === "running" || s.state === "starting" || s.state === "still running" ? h("div", { class: "notice warn" }, "Stop the server first.") : null,
+      s.state === "running" || s.state === "starting" || s.state === "still running" ? h("div", { class: "notice warn" },
+        s.state === "still running" ? h("p", {}, LEFT_PLAYERS) : null, "Stop the server first.") : null,
       h("p", {}, "Would you also like to delete its world, mods and everything else that belongs to it?"),
       firewallNote,
       h("div", { class: "choices" },
@@ -91,7 +92,7 @@ views.servers = () => {
   delegate(list, { start: (b) => { const s = named(b); if (s) control(s, "start"); }, stop: (b) => { const s = named(b); if (s) control(s, "stop"); },
     delete: (b) => { const s = named(b); if (s) deleteServer(s, refreshStatus); } });
   const control = async (s, action) => {
-    if (action === "stop" && !(await confirmStop(s.players, s.name))) return;
+    if (action === "stop" && !(await confirmStop(s.players, s.name, s.state === "still running"))) return;
     if (action === "start" && !(await memoryOkToStart(s.id, s.name))) return;
     const keep = action === "start" ? await startChoice(s.id) : {};  // (outside the Schedule's hours: how long to keep it on)
     if (!keep) return;
@@ -123,7 +124,8 @@ views.servers = () => {
           ? h("div", { class: "notice warn small", role: "status" }, s.problem) : null,
         h("div", { class: "muted" }, (s.state === "unavailable" && s.problem) || (s.minecraft ? `Minecraft ${s.minecraft} · ${s.loader}` : `${s.loader} · ${t("not installed yet")}`)),
         s.state === "unavailable" || s.setup_pending ? null
-          : h("div", { class: "muted small" }, tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }) + (s.port ? " · " + tf("port {port}", { port: s.port }) : ""), s.update ? " · update ready" : ""),
+          : h("div", { class: "muted small" }, [s.players === null ? "" : tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }),  // (null: left running, not known, #609)
+            s.port ? tf("port {port}", { port: s.port }) : ""].filter(Boolean).join(" · "), s.update ? " · update ready" : ""),
         s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), jobName(s.job.name) + "…") : null,
         s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
           ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
