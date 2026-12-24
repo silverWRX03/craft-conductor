@@ -124,12 +124,12 @@ def agent_running() -> bool | None:
     """Whether playit.gg's agent program runs on this computer (None if it can't be told)."""
     try:
         if os.name == "nt":
-            out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=10,
-                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+            from .desktop import running_programs
+            names = running_programs()
             # (playit.gg's agent: playitd.exe as a service, or playit*.exe run by hand; its tray icon,
             # playitd-tray.exe, can run without the agent, so it doesn't count)
-            return any(not name.lower().endswith("-tray.exe")
-                       for name in re.findall(r'^"(playit[^"]*\.exe)"', out, re.I | re.M))
+            return None if names is None else any(
+                x.startswith("playit") and x.endswith(".exe") and not x.endswith("-tray.exe") for x in names)
         proc = "/proc"
         if os.path.isdir(proc):
             for pid in os.listdir(proc):

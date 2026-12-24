@@ -44,6 +44,7 @@ its fix will say which version it's in.
 - A server made from a modpack, moved to another computer with **Export server…**, forgot what the pack had put where. The next pack update there kept the mods the pack had dropped, brought back the ones you had left out, and wrote over configs you had changed without saying so. The export now takes that along; for one made by an older version, it's worked out again from the pack before its next update (#589).
 - **Test it on a copy first**, on the page of an update that's ready, could say that a modpack's server wouldn't start because of the pack's own mods, though the update itself doesn't mind them (#589).
 - A modpack update that couldn't be finished put all settings back as they were before it, also the ones you had changed while it ran. Those stay as you set them now.
+- On a busy Windows PC, a server's **Friends** page could take 10 seconds to say how friends reach the server, and then couldn't tell whether playit.gg's program runs. It knows at once now (#629).
 
 ## 0.31.4 (2026-12-19)
 
