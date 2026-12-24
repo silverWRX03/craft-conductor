@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "Actualización no hecha ({what}): Craft Conductor se está cerrando.",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} buscó partes de Minecraft que solo tienen los equipos de los jugadores.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Si solo lo necesitan los jugadores, muévelo a los mods de los jugadores: sale del servidor en el próximo inicio y sigue en la descarga para amigos.",
-  "Blocks and items it added to the world would go too (a backup is made first).": "Los bloques y objetos que añadió al mundo también desaparecerían (antes se hace una copia de seguridad)."
+  "Blocks and items it added to the world would go too (a backup is made first).": "Los bloques y objetos que añadió al mundo también desaparecerían (antes se hace una copia de seguridad).",
+  "The server is set to an address this computer doesn't have": "El servidor está configurado con una dirección que este equipo no tiene",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "server-ip, en los ajustes del servidor, tiene una dirección que no es de este equipo: puede que un router nuevo le haya dado otra.",
+  "Without an address there, the server uses every one this computer has.": "Sin una dirección ahí, el servidor usa todas las que tiene este equipo.",
+  "Clear the address": "Vaciar la dirección",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "server-ip, en los ajustes del servidor, tiene una dirección que no es de este equipo, así que este servidor no puede iniciarse.",
+  "A new router may have given this computer another address.": "Puede que un router nuevo le haya dado otra dirección a este equipo.",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip está vacío ahora: el servidor usa todas las direcciones de este equipo desde su próximo inicio"
 }

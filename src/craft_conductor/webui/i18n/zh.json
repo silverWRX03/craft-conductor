@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "未进行更新（{what}）：Craft Conductor 正在关闭。",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} 调用了只有玩家电脑才有的 Minecraft 内容。",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "如果只有玩家需要它，就把它移到玩家的模组中：从下次启动起它不在服务器上，但仍保留在朋友的下载里。",
-  "Blocks and items it added to the world would go too (a backup is made first).": "它加到世界里的方块和物品也会消失（会先做一个备份）。"
+  "Blocks and items it added to the world would go too (a backup is made first).": "它加到世界里的方块和物品也会消失（会先做一个备份）。",
+  "The server is set to an address this computer doesn't have": "服务器设置了这台电脑没有的地址",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "服务器设置中的 server-ip 填的不是这台电脑的地址：可能是新路由器给了它另一个地址。",
+  "Without an address there, the server uses every one this computer has.": "如果那里不填地址，服务器会使用这台电脑的所有地址。",
+  "Clear the address": "清空地址",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "服务器设置中的 server-ip 填的不是这台电脑的地址，因此这个服务器无法启动。",
+  "A new router may have given this computer another address.": "可能是新路由器给了这台电脑另一个地址。",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip 现在是空的：服务器从下次启动起使用这台电脑的所有地址"
 }

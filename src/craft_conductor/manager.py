@@ -579,6 +579,7 @@ class Manager:
             self.closing = True
 
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
+        self.last_start_lines = []  # (what this start says, once Minecraft runs: never the last one's, #625)
         if not self.eula_accepted():
             raise UpgradeError(f"the Minecraft EULA has not been accepted ({self.server_dir / 'eula.txt'}); "
                                "run `craft-conductor init --accept-eula` or set eula=true yourself")

@@ -774,8 +774,9 @@ def test_every_job_is_shown_in_words():
     assert not shown, shown
 
 
-# Lines of a job's message that are only values (the shared Java's "Java 21: 21.0.5+11"), shown as they are.
-JOB_VALUES = {"Java {v1}: {v2}"}
+# Lines of a job's message that are only values (the shared Java's "Java 21: 21.0.5+11"), shown as they are, or another
+# job's message (why the update on the way up didn't go in), read where it's written.
+JOB_VALUES = {"Java {v1}: {v2}", "started\n{v1}"}
 SENTENCE = re.compile(r"(?<=[.!?])(?<!e\.g\.) (?=[A-Z])")  # ("e.g. D:\\backups" is one sentence)
 
 

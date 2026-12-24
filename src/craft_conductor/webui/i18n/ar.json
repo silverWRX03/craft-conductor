@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "لم يتم التحديث ({what}): Craft Conductor يُغلَق.",
   "{mod} reached for parts of Minecraft that only players' computers have.": "حاولت {mod} استخدام أجزاء من Minecraft لا توجد إلا على أجهزة اللاعبين.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "إذا كان اللاعبون وحدهم يحتاجون إليها، فانقلها إلى إضافات اللاعبين: لن تكون على الخادم ابتداءً من التشغيل التالي، وتبقى في تنزيل الأصدقاء.",
-  "Blocks and items it added to the world would go too (a backup is made first).": "ستختفي أيضًا الكتل والعناصر التي أضافتها إلى العالم (تُنشأ نسخة احتياطية أولًا)."
+  "Blocks and items it added to the world would go too (a backup is made first).": "ستختفي أيضًا الكتل والعناصر التي أضافتها إلى العالم (تُنشأ نسخة احتياطية أولًا).",
+  "The server is set to an address this computer doesn't have": "الخادم مضبوط على عنوان لا يملكه هذا الكمبيوتر",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "يحتوي server-ip في إعدادات الخادم على عنوان ليس لهذا الكمبيوتر: ربما أعطاه جهاز توجيه جديد عنوانًا آخر.",
+  "Without an address there, the server uses every one this computer has.": "عند عدم وجود عنوان هناك، يستخدم الخادم كل عناوين هذا الكمبيوتر.",
+  "Clear the address": "إفراغ العنوان",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "يحتوي server-ip في إعدادات الخادم على عنوان ليس لهذا الكمبيوتر، لذلك لا يمكن تشغيل هذا الخادم.",
+  "A new router may have given this computer another address.": "ربما أعطى جهاز توجيه جديد هذا الكمبيوتر عنوانًا آخر.",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "أصبح server-ip فارغًا الآن: يستخدم الخادم كل عناوين هذا الكمبيوتر ابتداءً من تشغيله التالي"
 }

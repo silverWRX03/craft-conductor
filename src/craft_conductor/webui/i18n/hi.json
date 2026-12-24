@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "अपडेट नहीं हुआ ({what}): Craft Conductor बंद हो रहा है।",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} ने Minecraft के वे हिस्से माँगे जो सिर्फ़ खिलाड़ियों के कंप्यूटर में होते हैं।",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "अगर इसकी ज़रूरत सिर्फ़ खिलाड़ियों को है, तो इसे खिलाड़ियों के मॉड्स में ले जाएँ: अगली बार शुरू होने पर यह सर्वर पर नहीं रहेगा और दोस्तों के डाउनलोड में बना रहेगा।",
-  "Blocks and items it added to the world would go too (a backup is made first).": "इसने दुनिया में जो ब्लॉक और चीज़ें जोड़ी हैं, वे भी चली जाएँगी (पहले एक बैकअप बनाया जाता है)।"
+  "Blocks and items it added to the world would go too (a backup is made first).": "इसने दुनिया में जो ब्लॉक और चीज़ें जोड़ी हैं, वे भी चली जाएँगी (पहले एक बैकअप बनाया जाता है)।",
+  "The server is set to an address this computer doesn't have": "सर्वर ऐसे पते पर सेट है जो इस कंप्यूटर का नहीं है",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "सर्वर की सेटिंग्स में server-ip में ऐसा पता है जो इस कंप्यूटर का नहीं है: हो सकता है नए राउटर ने इसे दूसरा पता दिया हो।",
+  "Without an address there, the server uses every one this computer has.": "वहाँ कोई पता न होने पर सर्वर इस कंप्यूटर के सभी पतों का इस्तेमाल करता है।",
+  "Clear the address": "पता खाली करें",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "सर्वर की सेटिंग्स में server-ip में ऐसा पता है जो इस कंप्यूटर का नहीं है, इसलिए यह सर्वर शुरू नहीं हो सकता।",
+  "A new router may have given this computer another address.": "हो सकता है नए राउटर ने इस कंप्यूटर को दूसरा पता दिया हो।",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip अब खाली है: अगली बार शुरू होने से सर्वर इस कंप्यूटर के सभी पतों का इस्तेमाल करेगा"
 }

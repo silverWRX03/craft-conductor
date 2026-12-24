@@ -13,10 +13,12 @@ import time
 
 from . import pinghelper
 from .diagnose import diagnose
+from .doctor import foreign_address
+from .properties import read_properties
 
 # (pattern, id, title, words, action) for problems that aren't one mod's fault
 CAUSES = [
-    (re.compile(r"You need to agree to the EULA", re.I), "eula", "The Minecraft EULA hasn't been accepted",
+    (re.compile(r"You need to agree to the EULA|the Minecraft EULA has not been accepted", re.I), "eula", "The Minecraft EULA hasn't been accepted",
      "Minecraft won't start a server until its EULA (Mojang's terms) is accepted.", {"kind": "eula", "label": "Read and accept the EULA"}),
     (re.compile(r"OutOfMemoryError|Java heap space|GC overhead limit exceeded", re.I), "memory", "The server ran out of memory",
      "Minecraft used all the memory it was given and stopped. More mods, players and loaded chunks need more.",
@@ -33,6 +35,12 @@ CAUSES = [
      "Minecraft couldn't read part of the world. Restoring the last backup made before this is the safest fix.",
      {"kind": "backups", "label": "Open Backups"}),
 ]
+# "FAILED TO BIND TO PORT" too, but no other program has the port: server-ip isn't an address of this computer (#625).
+NOT_OUR_ADDRESS = {
+    "cause": "server-ip", "title": "The server is set to an address this computer doesn't have",
+    "words": "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it "
+             "another one. Without an address there, the server uses every one this computer has.",
+    "actions": [{"kind": "server-ip", "label": "Clear the address"}]}
 # A mod that another mod needs is missing.
 MISSING = [
     re.compile(r"requires [^\n]*?of (?:mod )?'([^']+)' \(([\w.-]+)\)[^\n]*?(?:missing|isn't installed|is not installed)", re.I),
@@ -148,6 +156,8 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
     for pattern, cause, title, words, action in CAUSES:
         m = pattern.search(text)
         if m:
+            if cause == "port" and server_dir is not None and foreign_address(read_properties(server_dir / "server.properties").get("server-ip", "")):
+                return {**base, **NOT_OUR_ADDRESS, "evidence": _line(text, m.start())}
             return {**base, "cause": cause, "title": title, "words": words, "evidence": _line(text, m.start()), "actions": [action]}
     missing = missing_mods(text)
     if missing:

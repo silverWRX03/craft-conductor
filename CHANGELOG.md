@@ -58,6 +58,7 @@ its fix will say which version it's in.
 - **Quit** right after **Start** or **Restart** could leave that server's Minecraft running after Craft Conductor had closed. So could Quit while an update, a mod test or a map was starting its server. Quit now stops those too, and an update that was being tried is taken back (#619).
 - On a busy Windows PC, the page your friends see when they open your invite could now and then stay at "Loading the server's details…", and only reloading it helped. It opens every time now (#639).
 - When a mod stopped the server from starting, for example over a mistake in its settings, Craft Conductor could say it "only runs on players' computers" and take it off the server, because of a harmless message from another mod. The next start then ran without the mod's blocks and items. A mod is judged by its own error now (#620).
+- After a start that failed, the Dashboard could give a wrong reason (#625). It kept the last start's when the new one was refused before Minecraft ran ("ran out of memory", when the EULA wasn't accepted). It said "updated and started" after an update that had failed and was undone; it now says why the update didn't go in. And with an address in `server-ip` that this computer doesn't have, it blamed another program for using the port: it now names the setting and has a button to clear it, as does **Check my setup**.
 
 ## 0.31.4 (2026-12-19)
 

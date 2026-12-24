@@ -5342,7 +5342,7 @@ class Api:
         offered = {c.action for c in self._doctor_checks()}
         if action not in offered:
             raise ApiError(409, "that's already fine: press Check again")
-        if action in ("eula", "port", "online-mode"):  # (they write the server's files)
+        if action in ("eula", "port", "server-ip", "online-mode"):  # (they write the server's files)
             self._check_left_running()
         props = self.m.server_dir / "server.properties"
         hub = self.web.hub
@@ -5370,6 +5370,9 @@ class Api:
             port = hub.free_port(number(read_properties(props), "server-port", 25565) + 1)
             write_properties(props, {"server-port": str(port)})
             message = f"The server now uses port {port}" + ("" if port == 25565 else f": friends connect with your address followed by :{port}")
+        elif action == "server-ip":
+            write_properties(props, {"server-ip": ""})
+            message = "server-ip is empty now: the server uses every address this computer has from its next start"
         elif action == "online-mode":
             write_properties(props, {"online-mode": "true"})
             message = "Accounts are checked again from the next start"
@@ -5434,7 +5437,7 @@ class Api:
             raise ApiError(400, "which one?")
         if kind in ("end-left", "end-left-now"):  # (a Minecraft left running from before)
             return {**self._job("stop", self.d.end_left_running, kind == "end-left-now"), "message": "Stopping it: this can take a minute"}
-        if kind in ("eula", "port"):
+        if kind in ("eula", "port", "server-ip"):
             if kind == "eula" and b.get("accept") is not True:
                 raise ApiError(400, "accept the EULA first")
             message = self.doctor_fix(q, {"action": kind, "accept": True})["message"]
