@@ -277,7 +277,7 @@ def _mac(port: int, server_port: int) -> Program | None:
         return None
     try:
         out = subprocess.run([lsof, "-nP", f"-iTCP:{port}", "-sTCP:ESTABLISHED", "-Fpcun"],
-                             capture_output=True, text=True, timeout=3).stdout
+                             capture_output=True, text=True, errors="replace", timeout=3).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     pid = cmd = uid = None

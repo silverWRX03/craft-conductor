@@ -167,7 +167,7 @@ def agent_installed() -> bool:
                 if base and os.path.isdir(os.path.join(base, "playit_gg")):
                     return True
             done = subprocess.run(["sc", "query", WINDOWS_SERVICE], capture_output=True, text=True, timeout=10,
-                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                  errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             return done.returncode == 0
         return bool(shutil.which("playit")) or any(os.path.isfile(u) for u in LINUX_UNITS)
     except (OSError, subprocess.SubprocessError):

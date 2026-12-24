@@ -404,7 +404,7 @@ class Joiner:
             self.http.download(url, jar)
             from .desktop import NO_WINDOW
             proc = self.run_cmd([java, "-jar", str(jar), "--installClient", str(self.mc)], cwd=tmp, **NO_WINDOW,
-                                capture_output=True, text=True, env=child_env())
+                                capture_output=True, text=True, errors="replace", env=child_env())
             if proc.returncode != 0:
                 tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-15:])
                 raise JoinError(f"the {loader} installer failed:\n{tail}")

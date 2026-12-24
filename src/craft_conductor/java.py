@@ -193,7 +193,7 @@ def probe(binary: str) -> int | None:
 def _rosetta() -> bool:
     """Python itself running translated (x86) on an Apple silicon Mac."""
     try:
-        out = subprocess.run(["sysctl", "-in", "sysctl.proc_translated"], capture_output=True, text=True, timeout=5)
+        out = subprocess.run(["sysctl", "-in", "sysctl.proc_translated"], capture_output=True, text=True, errors="replace", timeout=5)
     except (OSError, subprocess.SubprocessError):
         return False
     return out.stdout.strip() == "1"
@@ -466,7 +466,7 @@ def process_mark(pid: int) -> str | None:
     if sys.platform == "darwin":
         try:
             out = subprocess.run(["/bin/ps", "-ww", "-o", "lstart=", "-o", "comm=", "-p", str(int(pid))], capture_output=True,
-                                 text=True, timeout=10, env={"LC_ALL": "C", "TZ": "UTC"})
+                                 text=True, errors="replace", timeout=10, env={"LC_ALL": "C", "TZ": "UTC"})
         except (OSError, ValueError, subprocess.SubprocessError):
             return None
         words = " ".join(out.stdout.split())

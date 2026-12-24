@@ -81,7 +81,7 @@ def total_ram_gb() -> float | None:
             return None
         if sys.platform == "darwin":
             import subprocess
-            out = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, timeout=5)
+            out = subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True, errors="replace", timeout=5)
             return int(out.stdout.strip()) / 1024 ** 3
         return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 1024 ** 3
     except (OSError, ValueError, AttributeError):

@@ -105,7 +105,7 @@ Runner = Callable[..., subprocess.CompletedProcess]
 
 
 def _run(runner: Runner, args: list[str], check: bool = True) -> subprocess.CompletedProcess:
-    proc = runner(args, capture_output=True, text=True)
+    proc = runner(args, capture_output=True, text=True, errors="replace")
     if check and proc.returncode != 0:
         raise ServiceError(f"`{' '.join(args)}` failed: {(proc.stderr or proc.stdout).strip()}")
     return proc

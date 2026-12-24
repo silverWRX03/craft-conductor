@@ -2142,7 +2142,7 @@ class SystemRunner:
         from .desktop import NO_WINDOW
         try:
             r = subprocess.run([exe, "serve", "status", "--json"], stdin=subprocess.DEVNULL, capture_output=True,
-                               text=True, timeout=15, **NO_WINDOW)
+                               text=True, encoding="utf-8", errors="replace", timeout=15, **NO_WINDOW)
         except (OSError, subprocess.SubprocessError):
             return None
         return tailscale.serves_https(r.stdout) if r.returncode == 0 else None
@@ -2226,7 +2226,7 @@ def _process_names() -> list[str] | None:
                         continue
             return out
         done = subprocess.run(["ps", "-A", "-o", "comm="], capture_output=True, text=True, timeout=15,
-                              stdin=subprocess.DEVNULL)
+                              errors="replace", stdin=subprocess.DEVNULL)
         return [line.strip().lower() for line in done.stdout.splitlines()] if done.returncode == 0 else None
     except (OSError, subprocess.SubprocessError):
         return None
