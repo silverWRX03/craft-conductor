@@ -1023,11 +1023,9 @@ class Manager:
         self._journal_end()  # (the new lock file is saved: the update is done)
 
         if archive is not None and not worth_keeping:
-            from . import snapshots
-            log.info("the install worked, so the copy of the setup's files made before it (%s) was removed: "
-                     "it was only there to put them back if the install failed", archive.name)
-            archive.unlink(missing_ok=True)
-            snapshots.note_path(archive).unlink(missing_ok=True)
+            if backup.discard(archive):
+                log.info("the install worked, so the copy of the setup's files made before it (%s) was removed: "
+                         "it was only there to put them back if the install failed", archive.name)
             archive = None
         backup.prune(self.config.backups.dir, self.config.backups.keep)
         lines = "\n".join(changes.summary(minecraft=False))  # (the title says Minecraft's version: once, #555)

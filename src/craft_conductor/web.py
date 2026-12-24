@@ -5444,7 +5444,7 @@ class Api:
             self.m.reload_config()
             message = f"The server gets {gb} GB from its next start"
         elif action == "prune-backups":
-            gone = backup.prune(self.m.config.backups.dir, doctor.KEEP_WHEN_FULL)
+            gone = backup.prune(self.m.config.backups.dir, doctor.KEEP_WHEN_FULL, asked=True)
             message = f"Deleted {len(gone)} old backup(s); the newest {doctor.KEEP_WHEN_FULL} are kept"
         elif action == "port":
             if self.d.state != "stopped":  # (starting, too: it has its port from the settings it started with, #612)

@@ -896,6 +896,16 @@ let finishingSetup = false;
 async function setupFinished() {
   if (!location.hash.endsWith("/setup")) return;  // already on its way (status and job-done both call this)
   if (finishingSetup) return;
+  const job = status && status.last_job;
+  if (job && job.name === "set up server" && !job.ok) {  // (it failed, though everything is installed: only its message, and the Dashboard, #623)
+    if (setupFollowup && setupFollowup.id === server) {
+      saveSetupFollowup(null);
+      setupState.remoteAfterCreate = false;
+    }
+    setupState.friendsFor = null;
+    location.hash = link("dashboard");
+    return;
+  }
   if (setupFollowup && setupFollowup.id === server && setupFollowup.remote) {
     finishingSetup = true;
     saveSetupFollowup({ ...setupFollowup, phase: "phones" });
