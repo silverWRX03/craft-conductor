@@ -71,4 +71,4 @@ def test_tasklist_is_never_started():
     """It takes seconds to a minute on a busy computer (#629): desktop.running_programs() has the names at once."""
     source = Path(desktop.__file__).parent
     asks = [p.name for p in source.rglob("*.py") if re.search(r"""["']tasklist(\.exe)?["' ]""", p.read_text(encoding="utf-8"), re.I)]
-    assert set(asks) <= {"uninstall.py"}  # (its _process_names is the next to change: then none)
+    assert set(asks) == set()
