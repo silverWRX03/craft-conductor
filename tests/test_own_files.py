@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import backup, clientpack, config as configmod, modpack, ownfiles, packupdate, snapshots
+from craft_conductor import backup, clientpack, config as configmod, modpack, ownfiles, packupdate, sides, snapshots
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
 from craft_conductor.http import HttpError
@@ -901,6 +901,49 @@ def test_the_file_of_a_mod_that_was_just_removed(uploads, http, monkeypatch, sit
     for _ in range(2):
         d.start_server()
         assert mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+        d.stop_server()
+
+
+@pytest.mark.parametrize("removed", [False, True], ids=["moved", "moved and removed"])
+@pytest.mark.parametrize("auto", [True, False], ids=["auto-on", "auto-off"])
+def test_the_file_of_a_mod_that_was_just_moved_to_players(uploads, auto, removed):
+    """"Already on this server", the page said, and the next start took it off (#646)."""
+    d, add = uploads
+    configmod.set_value(d.m.config.path, "updates", "auto_upgrade", "true" if auto else "false")
+    sides.set_side(d.m, "modrinth:AAA", "players")
+    if removed:
+        configmod.remove_mod(d.m.config.path, "modrinth", "goodmod")
+        d.m.reload_config()
+    assert add("AAA-9.0.jar", jar("another"))[0] == 409 and d.m.config.client.only == ["modrinth:AAA"]
+    assert add("AAA-9.0.jar", jar("9.0")) == (200, {"managed": True})
+    assert d.m.config.client.only == [] and [s.id for s in d.m.config.mods] == ["goodmod"]
+    for _ in range(2):
+        d.start_server()
+        assert mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+        d.stop_server()
+
+
+@pytest.mark.parametrize("how", ["removed", "moved to Players"])
+def test_the_file_of_a_mod_from_curseforge_isnt_said_to_be_on_modrinth(uploads, http, how):
+    from test_sides import serve_curseforge
+    d, add = uploads
+    serve_curseforge(http, {"cfmap": (4242, "Cf Map")})
+    configmod.set_value(d.m.config.path, "curseforge", "api_key", '"k"')
+    configmod.append_mod(d.m.config.path, ModSpec("curseforge", "4242"))
+    d.m.reload_config()
+    d.check_for_updates(allow_stopped=True)
+    assert "cfmap.jar" in mods(d.m)
+    if how == "removed":
+        configmod.remove_mod(d.m.config.path, "curseforge", "4242")
+        d.m.reload_config()
+    else:
+        sides.set_side(d.m, "curseforge:4242", "players")
+    assert add("cfmap.jar", b"cfmap jar") == (200, {"managed": True, "already": True})
+    for auto in ("false", "true"):
+        configmod.set_value(d.m.config.path, "updates", "auto_upgrade", auto)
+        d.m.reload_config()
+        d.start_server()
+        assert "cfmap.jar" in mods(d.m)
         d.stop_server()
 
 

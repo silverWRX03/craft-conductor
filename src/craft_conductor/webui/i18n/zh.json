@@ -3994,6 +3994,7 @@
   "changing the loader of an installed server isn't supported": "不支持更改已安装服务器的加载器",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} 由 Craft Conductor 管理：请改为从列表中移除",
   "there's no {file} in the {folder} folder": "{folder} 文件夹中没有 {file}",
+  "replaced by the pack's; yours are kept as {files} (backups leave that folder out)": "已被整合包的文件替换；你的文件保留为 {files}（备份不包含该文件夹）",
   "{name} is on this server already": "{name} 已在此服务器上",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "已被整合包的文件替换：{files}（你的文件在刚刚创建的备份中）",
   "{name} is off the list already: it's gone at the next start": "{name} 已不在列表中：下次启动时会移除",

@@ -3994,6 +3994,7 @@
   "changing the loader of an installed server isn't supported": "تغيير مُحمّل خادم مثبّت غير مدعوم",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "يدير Craft Conductor {mod}: أزله من القائمة بدلًا من ذلك",
   "there's no {file} in the {folder} folder": "لا يوجد {file} في المجلد {folder}",
+  "replaced by the pack's; yours are kept as {files} (backups leave that folder out)": "استُبدلت بملفات الحزمة؛ وملفاتك محفوظة باسم {files} (النسخ الاحتياطية لا تشمل ذلك المجلد)",
   "{name} is on this server already": "{name} موجود على هذا الخادم بالفعل",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "استُبدلت بملفات الحزمة: {files} (ملفاتك موجودة في النسخة الاحتياطية التي أُنشئت قبل ذلك مباشرة)",
   "{name} is off the list already: it's gone at the next start": "{name} ليس في القائمة بالفعل: سيختفي عند التشغيل التالي",

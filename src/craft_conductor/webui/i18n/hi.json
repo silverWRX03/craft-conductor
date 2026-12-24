@@ -3994,6 +3994,7 @@
   "changing the loader of an installed server isn't supported": "इंस्टॉल हो चुके सर्वर का लोडर बदलना संभव नहीं है",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} को Craft Conductor सँभालता है: इसके बजाय इसे सूची से हटाएँ",
   "there's no {file} in the {folder} folder": "{folder} फ़ोल्डर में {file} नहीं है",
+  "replaced by the pack's; yours are kept as {files} (backups leave that folder out)": "पैक की फ़ाइलों से बदली गईं; आपकी फ़ाइलें {files} नाम से रखी गई हैं (बैकअप में वह फ़ोल्डर शामिल नहीं होता)",
   "{name} is on this server already": "{name} इस सर्वर पर पहले से है",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "पैक की फ़ाइलों से बदली गईं: {files} (आपकी फ़ाइलें ठीक पहले बनाए गए बैकअप में हैं)",
   "{name} is off the list already: it's gone at the next start": "{name} पहले से ही सूची में नहीं है: अगली बार शुरू होने पर यह हट जाएगा",
