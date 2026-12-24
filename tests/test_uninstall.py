@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -1740,6 +1741,17 @@ def test_the_system_runner_tells_whether_a_launcher_is_open(monkeypatch):
     assert runner.launcher_running("prism") is True
     monkeypatch.setattr(uninstall, "_process_names", lambda: None)  # (the process list can't be read)
     assert runner.launcher_running("minecraft") is None
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows' list of programs")
+def test_on_windows_the_open_programs_are_known_without_starting_one(monkeypatch):
+    """Windows' tasklist took so long on a busy computer that an open launcher couldn't be told (#629)."""
+    def start(self, args, *a, **k):
+        raise AssertionError(f"started {args}")
+    monkeypatch.setattr(subprocess.Popen, "__init__", start)
+    assert Path(sys.executable).name.lower() in uninstall._process_names()
+    monkeypatch.setattr("craft_conductor.desktop.running_programs", lambda: None)
+    assert uninstall.SystemRunner().launcher_running("minecraft") is None
 
 
 # ------------------------------------------------------------------ final review: the Windows shared Java in ProgramData (Important 2)

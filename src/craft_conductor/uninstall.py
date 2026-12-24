@@ -2160,12 +2160,8 @@ def _process_names() -> list[str] | None:
     None when they can't be read."""
     try:
         if os.name == "nt":
-            from .desktop import NO_WINDOW
-            done = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=15,
-                                  stdin=subprocess.DEVNULL, **NO_WINDOW)
-            if done.returncode != 0:
-                return None
-            return [line.split('","')[0].strip('"').lower() for line in done.stdout.splitlines() if line.startswith('"')]
+            from .desktop import running_programs
+            return running_programs()
         if os.path.isdir("/proc") and sys.platform != "darwin":
             out = []
             for pid in os.listdir("/proc"):
