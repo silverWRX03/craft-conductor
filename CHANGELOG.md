@@ -9,6 +9,7 @@ its fix will say which version it's in.
 **Changed**
 - The page your friends see when they open your invite link has the same Modern look as the app now, dark or light like their computer. It's on the website, so it works for links you've already sent.
 - A mod is only moved to **Players** by itself when the server couldn't start because of it. When a server that was running crashes, Craft Conductor doesn't take a mod off any more: it restarts the server with all of its mods, says on the Dashboard which mod it was, and has a button there to move it (with a backup first). The mod may have added blocks and items to your world (#620).
+- `stop` typed in a server's console, or used by an operator in the game, now keeps the server off, just like the **Stop** button. It used to count as a crash: the server was back a few seconds later, and you got a message that it had crashed. Activity says that it was stopped, and by whom (#626).
 
 **Fixed**
 - **Stop** could wait forever when a server had frozen so badly that it no longer read its console: Craft Conductor waited to type "stop" and never got to ending it by force. It now does, after the server's stop time-out. Typing a command to such a server says that it may be frozen (#574).

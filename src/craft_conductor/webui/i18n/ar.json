@@ -5305,5 +5305,9 @@
   "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "شيء ما على هذا الخادم صُنع لإصدار Java أحدث من الذي يستخدمه Minecraft هذا، وعلى الأرجح إضافة.",
   "What Minecraft said may name it: remove it, or use another version of it.": "قد يذكر ما قاله Minecraft اسمها: أزلها، أو استخدم إصدارًا آخر منها.",
   "{mod} was built for a newer Java than the one this Minecraft uses.": "صُنعت {mod} لإصدار Java أحدث من الذي يستخدمه Minecraft هذا.",
-  "Remove it (or switch it off), or use another version of it.": "أزلها (أو أوقفها)، أو استخدم إصدارًا آخر منها."
+  "Remove it (or switch it off), or use another version of it.": "أزلها (أو أوقفها)، أو استخدم إصدارًا آخر منها.",
+  "server stopped: stop was typed in its console": "توقف الخادم: كُتب stop في وحدة التحكم الخاصة به",
+  "server stopped: {name} used /stop in the game": "توقف الخادم: استخدم {name} الأمر /stop في اللعبة",
+  "server stopped over RCON: another program sent it stop": "توقف الخادم عبر RCON: أرسل إليه برنامج آخر الأمر stop",
+  "stop was used before the update went in: the server stays off": "استُخدم stop قبل تثبيت التحديث: يبقى الخادم متوقفًا"
 }

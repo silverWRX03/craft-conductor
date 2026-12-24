@@ -5305,5 +5305,9 @@
   "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "这个服务器上有东西是为比这个 Minecraft 所用的更新的 Java 制作的，很可能是某个模组。",
   "What Minecraft said may name it: remove it, or use another version of it.": "Minecraft 的输出里可能有它的名字：移除它，或换用它的其他版本。",
   "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} 是为比这个 Minecraft 所用的更新的 Java 制作的。",
-  "Remove it (or switch it off), or use another version of it.": "移除它（或将它关闭），或换用它的其他版本。"
+  "Remove it (or switch it off), or use another version of it.": "移除它（或将它关闭），或换用它的其他版本。",
+  "server stopped: stop was typed in its console": "服务器已停止：有人在它的控制台输入了 stop",
+  "server stopped: {name} used /stop in the game": "服务器已停止：{name} 在游戏里使用了 /stop",
+  "server stopped over RCON: another program sent it stop": "服务器已通过 RCON 停止：另一个程序向它发送了 stop",
+  "stop was used before the update went in: the server stays off": "更新安装前有人使用了 stop：服务器保持关闭"
 }
