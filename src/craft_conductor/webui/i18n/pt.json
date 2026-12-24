@@ -5339,5 +5339,7 @@
   "Added since the update began, so kept but switched off: {file}": "Adicionado depois do início da atualização, por isso foi mantido, mas desligado: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Tem o mesmo nome de um arquivo da atualização, por isso foi mantido, mas desligado: {file}",
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} leva a {target} (um link ou uma junção), e nada foi excluído lá; exclua você mesmo se não quiser mais",
-  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} tem cópias dos backups do servidor de {root}, feitas antes de se chegar a essa pasta por um link ou junção, então não foi excluído; exclua-o você mesmo se não o quiser"
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} tem cópias dos backups do servidor de {root}, feitas antes de se chegar a essa pasta por um link ou junção, então não foi excluído; exclua-o você mesmo se não o quiser",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "Não foi possível salvar o que você escolheu, então a configuração parou: {error}.",
+  "If the disk is full, free some space, then try again.": "Se o disco estiver cheio, libere espaço e tente de novo."
 }

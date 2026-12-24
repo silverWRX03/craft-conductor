@@ -7,8 +7,10 @@ nothing is downloaded or started until the person submits it.
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
+import logging
 import os
 import re
 import shutil
@@ -23,6 +25,8 @@ from . import safearchive, serverprops
 from .properties import number as prop_number, read_properties, write_properties
 from .removal import rmtree
 
+log = logging.getLogger(__name__)
+
 PENDING = "setup-pending"
 # A new server is open to anyone with the address until you turn the whitelist on yourself,
 # whatever a modpack or Minecraft's own defaults say, unless it can be reached from the internet
@@ -30,6 +34,8 @@ PENDING = "setup-pending"
 OPEN_BY_DEFAULT = {"white-list": "false", "enforce-whitelist": "false"}
 CLOSED_BY_DEFAULT = {"white-list": "true", "enforce-whitelist": "true"}
 NAME_LIMIT = 59  # server.properties motd is shown in the server list; keep it short
+WORLD_CHOICE = r"(save:)?[a-f0-9]{16}"  # an upload's staging id, or a singleplayer world's
+PACK_VERSION = r"[A-Za-z0-9]{8}|curseforge:\d{1,10}"  # Modrinth's id of it, or CurseForge's of its file
 RELEASE = re.compile(r"\d{1,3}(\.\d{1,3}){1,2}")  # a Minecraft release (1.21.1, 26.2): not a snapshot
 
 LOADER_INFO = [
@@ -53,10 +59,23 @@ def is_pending(root: Path) -> bool:
     return pending_path(root).exists()
 
 
-def mark_pending(root: Path) -> None:
+@contextlib.contextmanager
+def _saving_choices():
+    """Nothing is made, or downloaded, for a setup whose choices can't be kept for the next try."""
+    try:
+        yield
+    except OSError as e:
+        raise ConfigError(f"What you chose couldn't be saved, so setup stopped: {e.strerror or e}. "
+                          "If the disk is full, free some space, then try again.") from e
+
+
+def mark_pending(root: Path, spec: SetupSpec | None = None) -> None:
+    """``spec``: what a new server is asked for, known from here on however little of it gets made (_choices)."""
     path = pending_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("waiting for setup in the web UI\n")
+    note = json.dumps(_choices(spec, _chosen_world(spec) if spec.world_source else None)) if spec else "waiting for setup in the web UI\n"
+    with _saving_choices():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(note, encoding="utf-8")
 
 
 def clear_pending(root: Path) -> None:
@@ -65,20 +84,38 @@ def clear_pending(root: Path) -> None:
 
 
 def noted(root: Path) -> dict:
-    """What a setup that hasn't finished was asked for and its files don't say (_note): {} for nothing (it's
-    only marked as pending, as by versions before 0.31.5)."""
+    """What a setup that hasn't finished was asked for and its files don't say (_choices): {} for nothing (it's
+    only marked as pending, as by versions before 0.31.5). Whatever isn't of the right kind (a damaged file) is left out."""
     try:
         data = json.loads(pending_path(root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
-    return data if isinstance(data, dict) and isinstance(data.get("world") or {}, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+
+    def text(d: dict, key: str, like: str = r"(?s).*") -> str:
+        value = d.get(key)
+        return value if isinstance(value, str) and re.fullmatch(like, value) else ""
+
+    def texts(d: dict, key: str) -> list[str]:
+        value = d.get(key)
+        return [x for x in value if isinstance(x, str)] if isinstance(value, list) else []
+    from .players import NAME_RE
+    w = data.get("world") if isinstance(data.get("world"), dict) else {}
+    chosen_world = {"world": text(w, "world", WORLD_CHOICE), "name": text(w, "name"), "version": text(w, "version") or None,
+                    "mods": texts(w, "mods"), "older_ok": w.get("older_ok") is True,
+                    "folder": f if safearchive.plain_name(f := text(w, "folder")) else ""}
+    return {"world": chosen_world if chosen_world["world"] else None, "modpack": text(data, "modpack", PACK_VERSION),
+            "modpack_name": text(data, "modpack_name"), "modpack_exclude": texts(data, "modpack_exclude"),
+            "owner_name": text(data, "owner_name", NAME_RE.pattern)}
 
 
 def _write_note(root: Path, note: dict) -> None:
     path = pending_path(root)
     tmp = path.with_name(path.name + ".part")
-    tmp.write_text(json.dumps(note), encoding="utf-8")
-    os.replace(tmp, path)  # (never half a note)
+    with _saving_choices():
+        tmp.write_text(json.dumps(note), encoding="utf-8")
+        os.replace(tmp, path)  # (never half a note)
 
 
 def _kept_world_dir(root: Path) -> Path:
@@ -87,8 +124,8 @@ def _kept_world_dir(root: Path) -> Path:
 
 def kept_world(root: Path) -> Path | None:
     """The uploaded world of a setup that hasn't finished: it's needed again when what failed came before it."""
-    choice = (noted(root).get("world") or {}).get("world")
-    if not isinstance(choice, str) or not re.fullmatch(r"[a-f0-9]{16}", choice):
+    choice = (noted(root).get("world") or {}).get("world", "")
+    if not choice or choice.startswith("save:"):
         return None
     return next(iter((_kept_world_dir(root) / choice).glob("*.zip")), None)
 
@@ -114,33 +151,159 @@ def _keep_upload(root: Path, choice: str, source: Path) -> Path:
     return there / source.name
 
 
-def _note(root: Path, spec: SetupSpec) -> None:
+def _is_upload(spec: SetupSpec) -> bool:
+    """Whether the world chosen is an uploaded one (else it's one of the person's own, which is only ever read)."""
+    return spec.world_source.is_file() and spec.world_source.parent.name == spec.world
+
+
+def _chosen_world(spec: SetupSpec) -> dict:
+    """The world to bring in, as it's noted. ``folder``: the one it was put in, in the server's (_world_in_its_place)."""
+    from . import world
+    source, upload = spec.world_source, _is_upload(spec)
+    try:
+        info = world.inspect_zip(source) if upload else world.level_info((source / "level.dat").read_bytes())
+    except (OSError, world.WorldError):
+        info = {}  # (said when it's brought in)
+    return {"world": spec.world, "name": source.stem if upload else info.get("name") or source.name,
+            "version": info.get("version"), "mods": info.get("mods") or [], "older_ok": spec.world_older_ok, "folder": ""}
+
+
+def _choices(spec: SetupSpec, chosen_world: dict | None) -> dict:
     """Kept until setup is done, for trying again (#613): the modpack (its download may be what failed), the world
     to bring in, and the person's own name for the whitelist."""
-    if not is_pending(root):
-        return  # (a mod check's or a trial's copy, or the terminal wizard)
-    chosen_world, source = noted(root).get("world"), spec.world_source
-    new = source is not None and source != kept_world(root)
-    upload = new and source.is_file() and source.parent.name == spec.world  # (else one of the person's own: only read)
-    if new:
-        from . import world
-        try:
-            info = world.inspect_zip(source) if upload else world.level_info((source / "level.dat").read_bytes())
-        except (OSError, world.WorldError):
-            info = {}  # (said when it's brought in)
-        chosen_world = {"world": spec.world, "name": source.stem if upload else info.get("name") or source.name,
-                        "version": info.get("version"), "mods": info.get("mods") or [], "older_ok": spec.world_older_ok}
-    _write_note(root, {"world": chosen_world, "modpack": spec.modpack_version, "modpack_name": spec.modpack_name,
-                       "modpack_exclude": spec.modpack_exclude, "owner_name": spec.owner_name})
-    if upload:  # (after the note: when it can't be moved, the next try still knows a world was chosen)
+    return {"world": chosen_world, "modpack": spec.modpack_version, "modpack_name": spec.modpack_name,
+            "modpack_exclude": spec.modpack_exclude, "owner_name": spec.owner_name}
+
+
+def _note(root: Path, server_dir: Path, spec: SetupSpec) -> None:
+    """Note what this try is asked for, before anything is made of it: a try that can't be noted stops here."""
+    before, source = noted(root).get("world"), spec.world_source
+    if source is None:  # (none, or the one of the try before, which is in the server already)
+        chosen_world = before and {**before, "older_ok": before["older_ok"] or spec.world_older_ok}
+    elif source == kept_world(root):
+        chosen_world = {**before, "older_ok": before["older_ok"] or spec.world_older_ok}
+    else:
+        chosen_world = _chosen_world(spec)
+    if before and chosen_world["world"] != before["world"]:
+        forget_world(root, server_dir)
+    _write_note(root, _choices(spec, chosen_world))
+    if source is not None and source != kept_world(root) and _is_upload(spec):
+        # (after the note: when it can't be moved, the next try still knows a world was chosen)
         spec.world_source = _keep_upload(root, spec.world, source)
 
 
-def forget_world(root: Path) -> None:
-    """Another world (or a new one) was chosen for the next try."""
+# The world a try brought in stays the person's, whatever the next try does: it's set aside before a modpack's files go
+# in (they'd be written over it) and then goes where the server's settings say by then.
+_SIDES = ("_nether", "_the_end", "")  # (a Paper server's Nether and End; the world last: once that's moved, all of it is)
+
+
+def _aside(root: Path) -> Path:
+    return _kept_world_dir(root) / "brought-in" / "world"
+
+
+def brought_in(root: Path, server_dir: Path) -> Path | None:
+    """The world chosen for a setup that hasn't finished, when a try before brought it in."""
+    chosen = noted(root).get("world")
+    if not chosen:
+        return None
+    places = [_aside(root), *([server_dir / chosen["folder"]] if chosen["folder"] else [])]
+    return next((p for p in places if (p / "level.dat").is_file()), None)
+
+
+def _sides(there: Path) -> list[Path]:
+    """The folders of the world at ``there`` that exist."""
+    return [f for side in _SIDES if (f := there.with_name(there.name + side)).is_dir() and not safearchive.is_link(f)]
+
+
+def _move_world(there: Path, to: Path) -> None:
+    from . import world
+    to.parent.mkdir(parents=True, exist_ok=True)
+    for folder in _sides(there):
+        world.put(folder, to.with_name(to.name + folder.name[len(there.name):]))
+
+
+def _remove_world(there: Path) -> None:
+    if there in (folders := _sides(there)):
+        (there / "level.dat").unlink(missing_ok=True)  # (first: what's left of it when this is cut off is no world)
+    for folder in folders:
+        rmtree(folder)
+
+
+def _make_way(level: Path, packs: dict) -> None:
+    """The chosen world is about to come to ``level``. A modpack's own world gives way to it, and leaves what it brings
+    for any world. A world setup doesn't know (the first try's test start made it, or it was put there by hand) is
+    kept, under another name. ``packs``: the modpack's own files (packupdate)."""
+    from . import world
+    theirs = [p[len(level.name) + 1:] for p in packs if p.lower().startswith(level.name.lower() + "/")]
+    if "level.dat" in theirs:
+        for folder in _sides(level):
+            (folder / "level.dat").unlink(missing_ok=True) if folder == level else rmtree(folder)
+        return
+    known = {p.split("/")[0] for p in theirs}
+    if not any(world.of_a_world(p.name) and (folder != level or p.name not in known) for folder in _sides(level) for p in folder.iterdir()):
+        return
+    n, kept = 2, level.with_name(level.name + "-old")
+    while _sides(kept) or kept.exists():
+        n, kept = n + 1, level.with_name(f"{level.name}-old{n}")
+    for folder in _sides(level):
+        os.rename(folder, kept.with_name(kept.name + folder.name[len(level.name):]))
+    for p in theirs:
+        if not world.of_a_world(p.split("/")[0]) and (kept / p).is_file():
+            (level / p).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(kept / p, level / p)
+    log.info("there was a world in the server's folder already: it's kept as %s", kept.name)
+
+
+def world_back(root: Path, server_dir: Path) -> None:
+    """A try stopped while the world was set aside: it goes back to where it was, without what that try's modpack was
+    putting there."""
+    from . import packupdate
+    there = brought_in(root, server_dir)
+    if there == _aside(root):
+        place = server_dir / (noted(root)["world"]["folder"] or "world")
+        _make_way(place, packupdate.load_state(root)["files"])
+        _remove_world(place)
+        _move_world(there, place)
+
+
+def forget_world(root: Path, server_dir: Path) -> None:
+    """Another world (or a new one) was chosen for the next try: the one before goes, wherever setup put it."""
+    if there := brought_in(root, server_dir):
+        _remove_world(there)
+        log.info("removed the world %s from the first try: another was chosen on the setup page", there.name)
     if data := noted(root):
         _write_note(root, {**data, "world": None})
     rmtree(_kept_world_dir(root), ignore_errors=True)
+
+
+def let_go(root: Path, server_dir: Path) -> None:
+    """The unfinished server is taken off the list and its files stay: not the uploaded world's copy, which only setup
+    knew of (what was chosen from the person's own folders was only ever read)."""
+    try:
+        world_back(root, server_dir)
+    except (OSError, ValueError) as e:
+        log.warning("couldn't put the world back in the server's folder, so it stays in %s: %s", _aside(root), e)
+        return
+    rmtree(_kept_world_dir(root), ignore_errors=True)
+
+
+def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
+    """After the modpack: the server's settings now say which folder its world is in. The chosen one goes there, or
+    (spec.world_source) is about to be brought in there."""
+    from . import packupdate, world
+    root = spec.unfinished
+    if root is None or not (chosen := noted(root).get("world")):
+        return
+    level, there = world.level_dir(server_dir), _aside(root)
+    if not (there / "level.dat").is_file():
+        there = None
+        if spec.world_source is None:  # (never a new world instead)
+            raise ConfigError("the uploaded world isn't here any more; upload it again")
+    _make_way(level, packupdate.load_state(root)["files"])
+    _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name}})
+    if there:
+        spec.world_source = None
+        _move_world(there, level)
 
 
 def as_chosen(cfg: configmod.Config) -> dict:
@@ -178,7 +341,7 @@ def as_chosen(cfg: configmod.Config) -> dict:
         pins={k: {"version": p.version, "minecraft": p.minecraft} for k, p in cfg.pins.items() if held.get(k) != p.version},
         # (downloaded by hand and loaded: they needn't be again)
         manual=sorted(p.name for p in cfg.manual_dir.glob("*.jar")) if cfg.manual_dir and cfg.manual_dir.is_dir() else [],
-        world=note.get("world") or None)
+        world={k: v for k, v in note["world"].items() if k != "folder"} if note.get("world") else None)
     return out
 
 
@@ -253,6 +416,7 @@ class SetupSpec:
     world_older_ok: bool = False    # the person was warned the imported world is from a newer Minecraft, and imports it anyway
     owner_name: str = ""           # the person's own Minecraft name, put on the whitelist so they aren't locked out
     reachable: bool = False        # it can be reached from the internet (decided by the hub, never from the form)
+    unfinished: Path | None = None  # the server's folder, while its setup isn't done (configure; never from the form)
 
     @classmethod
     def from_dict(cls, d: dict) -> SetupSpec:
@@ -348,9 +512,9 @@ class SetupSpec:
         from .players import NAME_RE
         if spec.owner_name and not NAME_RE.fullmatch(spec.owner_name):
             raise ConfigError("a Minecraft name is 1 to 16 letters, numbers or _")
-        if spec.modpack_version and not re.fullmatch(r"[A-Za-z0-9]{8}|curseforge:\d{1,10}", spec.modpack_version):
+        if spec.modpack_version and not re.fullmatch(PACK_VERSION, spec.modpack_version):
             raise ConfigError("that isn't a Modrinth or CurseForge modpack version")
-        if spec.world and not re.fullmatch(r"(save:)?[a-f0-9]{16}", spec.world):
+        if spec.world and not re.fullmatch(WORLD_CHOICE, spec.world):
             raise ConfigError("that world choice isn't valid; pick the world again")
         if not all(re.fullmatch(r"[a-f0-9]{16}", x) for x in spec.local_mods + spec.client_local + spec.manual_files):
             raise ConfigError("bad uploaded file reference")
@@ -428,9 +592,10 @@ def whitelist_defaults(spec: SetupSpec) -> dict[str, str]:
 
 
 def whitelist_as_chosen(server_dir: Path, spec: SetupSpec) -> None:
-    """Put the whitelist back to what was picked on the setup page (whitelist_defaults), after a
-    modpack's files may have changed server.properties."""
+    """After a modpack's files: put the whitelist back to what was picked on the setup page
+    (whitelist_defaults), which its server.properties may have changed, and the chosen world in its place."""
     write_properties(server_dir / "server.properties", whitelist_defaults(spec))
+    _world_in_its_place(server_dir, spec)
 
 
 def _kept_backups_dir(path: Path) -> str | None:
@@ -458,6 +623,17 @@ def _kept_reach(path: Path) -> str:
 def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     """Write craft-conductor.toml, server.properties and eula.txt for a new server (downloads nothing).
     What's written here comes back in the form when setup fails and is opened again: ``as_chosen``."""
+    if is_pending(root):  # (not a mod check's or a trial's copy, or the terminal wizard)
+        spec.unfinished = root
+        server_dir = configmod.load(root).server.dir if (root / configmod.CONFIG_NAME).exists() else root / "server"
+        _note(root, server_dir, spec)
+        world_back(root, server_dir)
+        if there := brought_in(root, server_dir):
+            _move_world(there, _aside(root))
+    return write_settings(root, spec)
+
+
+def write_settings(root: Path, spec: SetupSpec) -> configmod.Config:
     path = root / configmod.CONFIG_NAME
     web_password = configmod.load(root).web.password if path.exists() else ""
     backups_dir = _kept_backups_dir(path)
@@ -507,5 +683,4 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     if spec.accept_eula:
         (cfg.server.dir / "eula.txt").write_text(
             "# Accepted in the craft-conductor setup (https://aka.ms/MinecraftEULA)\neula=true\n")
-    _note(root, spec)
     return cfg
