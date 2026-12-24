@@ -6,6 +6,7 @@ import json
 import os
 import random
 import re
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -196,6 +197,43 @@ def test_each_way_of_becoming_reachable_turns_the_whitelist_on(hub_env, how, mon
         upnp_on(hub)
         hub.before_start(d)
     assert props(d)["white-list"] == "true"
+
+
+def test_a_server_that_becomes_reachable_while_it_starts(hub_env):
+    """Minecraft has read its settings by then: the whitelist goes on once it's up, and is said to be on only then."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    go_on, sent = d.m.server_dir / "go-on", []
+    (d.m.server_dir / "fake_server.py").write_text(textwrap.dedent("""\
+        import pathlib, sys, time
+        on = "white-list=true" in pathlib.Path("server.properties").read_text()
+        print("[12:00:00] [Server thread/INFO]: Preparing level", flush=True)
+        while not pathlib.Path("go-on").exists():
+            time.sleep(0.05)
+        print("[12:00:00] [Server thread/INFO]: Done (9.1s)! For help, type 'help'", flush=True)
+        for line in sys.stdin:
+            on = on or line.strip() == "whitelist on"
+            print(f"[12:00:00] [Server thread/INFO]: {line.strip()}: whitelist {'in use' if on else 'off'}", flush=True)
+            if line.strip() == "stop":
+                sys.exit(0)
+        """))
+    d.m.notifier.send = lambda text, *a, **k: sent.append(text)
+
+    def said(text: str) -> bool:
+        return any(text in x["text"] for x in d.console.since(0)[0])
+    try:
+        assert c.post("/api/servers/alpha/server/start", {})[0] == 200
+        wait_for(lambda: d.state == "starting" and said("Preparing level"))
+        assert c.post("/api/servers/alpha/settings", {"tunnel_address": "fox-lake.gl.joinmc.link"})[0] == 200
+        assert not any("whitelist" in x for x in sent)
+        go_on.write_text("")
+        wait_for(lambda: any("whitelist of Alpha is now on" in x for x in sent))
+        wait_for(lambda: said("whitelist on: whitelist in use"))
+    finally:
+        go_on.write_text("")
+        c.post("/api/servers/alpha/server/stop", {})
+        wait_for(lambda: d.state == "stopped", timeout=40)
 
 
 @pytest.mark.parametrize("way", ["home", ""])

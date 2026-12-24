@@ -951,8 +951,13 @@ class Hub:
         return changed
 
     def after_ready(self, daemon: Daemon) -> None:
-        """A server finished starting. Geyser writes its config on its first start, with only the
-        new Bedrock connection method: it's set to both now, for the next start, and the owner told."""
+        """A server finished starting: its whitelist goes on if it could be reached meanwhile. Geyser writes
+        its config on its first start, with only the new Bedrock connection method: it's set to both now, for
+        the next start, and the owner told."""
+        try:
+            self.whitelist_when_reachable()
+        except Exception:
+            log.exception("couldn't look at the whitelist")
         try:
             if self.bedrock_both_ways(daemon):
                 daemon.m.notifier.send("Bedrock players: Geyser was set up so they can join by address. "
@@ -972,13 +977,16 @@ class Hub:
             state = reach.read_state(d.m.config.state_dir)
             if not state.get("guarded") or state.get("opted_out"):
                 continue
+            state = d.state
+            if state == "starting":  # (it has read its settings already: turned on as soon as it's up, after_ready)
+                continue
+            running = state == "running"
             props = read_properties(d.m.server_dir / "server.properties")
             if props.get("white-list", "false") == "true":
                 continue
             reasons = self.why_reachable(d)
             if not reasons:
                 continue
-            running = d.state == "running"
             try:
                 Players(d.m.server_dir, d.m.http, d.send_command if running else None).act("whitelist-on", "")
             except (PlayerError, OSError) as e:

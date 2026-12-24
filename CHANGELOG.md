@@ -48,6 +48,7 @@ its fix will say which version it's in.
 - On your Mods page, setting a mod from **Players** to **Both** took it out of your friends' download until an update had put it on the server, for good if that update failed, and its tag said **Server** meanwhile. Friends keep it the whole time now, and the tag says **Both** (#627).
 - When a modpack's site couldn't be reached from the owner's computer, a friend's **Update** in **Servers you've joined** deleted the pack's scripts and settings from the friend's game, with the settings the friend had changed in them. Friends keep them now, whatever version of Craft Conductor they have. If the pack's site has never been reached since this version was installed, a friend's older version says an error instead: they need this one (#618).
 - With a table of `craft-conductor.toml` written by hand as `client = { … }` or `client.enabled = …`, changing one of its settings or rolling the server back left a file that couldn't be read any more. Both ways of writing it work now.
+- A whitelist that Craft Conductor turns on by itself while the server is starting is in use as soon as the server is up.
 
 ## 0.31.4 (2026-12-19)
 
