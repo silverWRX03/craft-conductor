@@ -4170,6 +4170,7 @@
   "a server is running on Java {major}: stop it first": "有服务器正在使用 Java {major} 运行：请先停止它",
   "a program still has Java {major}'s files open ({folder})": "仍有程序打开着 Java {major} 的文件（{folder}）",
   "Temurin has no Java {major} build for {system}/{arch}; install one yourself and set it under [java.versions]": "Temurin 没有适用于 {system}/{arch} 的 Java {major}；请自行安装并在 [java.versions] 下设置",
+  "This Java {major} is built for Intel Macs, and this Mac needs Apple's Rosetta to run it: open Terminal, run `softwareupdate --install-rosetta`, then try again": "这个 Java {major} 是为 Intel 芯片的 Mac 构建的，这台 Mac 需要 Apple 的 Rosetta 才能运行它：请打开“终端”，运行 `softwareupdate --install-rosetta`，然后重试",
   "{folder} isn't this account's own folder any more, so Java isn't put in it: delete it, or install Java {major} yourself (adoptium.net): Craft Conductor finds it": "{folder} 已不是此账户自己的文件夹，因此不会把 Java 放进去：请删除它，或自行安装 Java {major}（adoptium.net）：Craft Conductor 会找到它",
   "Java can't start from {folder}: Windows' Java finds its own files only in folders whose names use your Windows language's letters, and this one has others (and no other folder could be made for it).": "Java 无法从 {folder} 启动：Windows 上的 Java 只能在名称使用你的 Windows 语言字符的文件夹中找到自己的文件，而此文件夹含有其他字符（也无法为它创建别的文件夹）。",
   "Choose a folder for Craft Conductor with such a name (CRAFT_CONDUCTOR_HOME), or install Java {major} yourself (adoptium.net): Craft Conductor finds it": "请为 Craft Conductor 选择一个名称符合要求的文件夹（CRAFT_CONDUCTOR_HOME），或自行安装 Java {major}（adoptium.net）：Craft Conductor 会找到它",

@@ -148,6 +148,9 @@ def parse_info(output: str) -> JavaInfo | None:
 _JAVA_ENV = ("JAVA_TOOL_OPTIONS", "_JAVA_OPTIONS", "JDK_JAVA_OPTIONS", "JAVA_OPTIONS", "CLASSPATH")
 
 
+BAD_CPU_TYPE = 86  # macOS' EBADARCH, "Bad CPU type in executable" (Python's errno has no name for it)
+
+
 class NoAnswer(Exception):
     """A Java that couldn't be run just now (it timed out, or Windows had the file in use, an antivirus
     scanning it say): unlike one that ran and isn't Java, it isn't remembered, so a look a minute later asks again."""
@@ -722,8 +725,9 @@ class JavaManager:
 
     def latest_release(self, major: int) -> dict:
         os_name, arch = self.platform()
-        # (Temurin has only some Java versions for Windows on ARM, which runs the x64 ones too: #637)
-        for built_for in [arch, "x64"] if (os_name, arch) == ("windows", "aarch64") else [arch]:
+        # (Temurin has only some Java versions for Windows on ARM, which runs the x64 ones too: #637; and no Java 8
+        # and 16 for Macs with Apple silicon, which run the x64 ones with Rosetta: #648)
+        for built_for in [arch, "x64"] if arch == "aarch64" and os_name in ("windows", "mac") else [arch]:
             for image in dict.fromkeys([self.config.java_image, "jre", "jdk"]):
                 assets = self.http.get_json(
                     f"{ADOPTIUM}/assets/latest/{major}/hotspot",
@@ -784,6 +788,7 @@ class JavaManager:
                 if binary is None:
                     raise JavaError(f"no bin/java in {pkg_name}")
                 binary.chmod(binary.stat().st_mode | 0o111)
+                self._check_rosetta(str(binary), major)  # (one that can't start isn't kept: it's tried again next time)
                 size = folder_size(extract)
                 (extract / META).write_text(json.dumps({
                     "major": major, "release": release["release_name"],
@@ -806,6 +811,19 @@ class JavaManager:
         if j is None:
             raise JavaError(f"Java {major} didn't install into {target}")
         return j
+
+    def _check_rosetta(self, binary: str, major: int, known: Callable[[str], JavaInfo | None] = lambda binary: None) -> None:
+        """A Java built for Intel Macs starts on an Apple silicon Mac only once Apple's Rosetta is there (#648).
+        Asked anew each time, unless it's ``known`` to be built for this Mac: Rosetta can go again, or the Java
+        came from an older Mac with everything else."""
+        if self.platform() != ("mac", "aarch64") or getattr(known(binary), "arch", None) == "aarch64":
+            return
+        try:
+            self._run(binary)
+        except NoAnswer as e:
+            if getattr(e.__cause__, "errno", None) == BAD_CPU_TYPE:
+                raise JavaError(f"This Java {major} is built for Intel Macs, and this Mac needs Apple's Rosetta to run it: "
+                                "open Terminal, run `softwareupdate --install-rosetta`, then try again") from e
 
     def update(self) -> list[tuple[int, str, str]]:
         """Bring every downloaded Java version to its newest patch release. Servers move to it at their
@@ -973,6 +991,8 @@ class JavaManager:
             pinned = _home_java(self.inspect(c.binary))  # ([java] default = "java": the one it is today, kept)
             if pinned:
                 c.source, c.binary = "found", pinned
+        if c.binary:
+            self._check_rosetta(c.binary, c.wanted, self.inspect)
         if c.source == "found":
             self._remember(c.wanted, c.binary)
             log.info("using the Java %s already on this computer: %s", c.wanted, c.binary)
