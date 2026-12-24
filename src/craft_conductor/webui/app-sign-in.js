@@ -24,6 +24,8 @@ const VIEW_NEEDS = { dashboard: ["status.view"], console: ["logs.view"], players
 function canView(view, sid = server) { return isOwner() || canAny(VIEW_NEEDS[view] || [], sid); }
 const USERNAME_KEY = "craft-conductor-sign-in-with-username";
 let lastJobSeen = null;
+let jobsSeen = new Map();     // server id -> when the last of its jobs this page knows of ended (tellFailedJobs)
+let jobsAsked = new Set();    // servers started or stopped from their card here, until what came of it is known
 let current = null;           // current view
 let timers = [];
 
@@ -113,7 +115,7 @@ async function showLogin() {
   // (a request answered "signed out" while a pairing link's page shows: that page stays, #356)
   if ($("#pairing") && linkCode("pair") !== null) return;
   clearTimers();
-  server = null; status = null; lastJobSeen = null;  // (signed out: no server is being looked at, its calls aren't the sign-in page's)
+  server = null; status = null; lastJobSeen = null; jobsSeen = new Map(); jobsAsked = new Set();  // (signed out: no server is being looked at, its calls aren't the sign-in page's)
   hideGuide();
   bellSignedOut();
   styleSignedOut();
