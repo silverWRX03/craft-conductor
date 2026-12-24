@@ -10786,5 +10786,21 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1250,
+    "section": "0.31.5 candidate fixes",
+    "step": "Take a server made from a modpack with its own configs or scripts, with friends' download on, and set it up on a second computer with the invite. There, change a line in one of the pack's config files. On the server's computer, quit Craft Conductor, unplug its internet (the second computer in the same home still reaches it), start it again, and press Update in Servers you've joined on the second computer: it finishes or says why not, the pack's configs and scripts are all still there, and your line too. Plug the internet back in, wait five minutes, and open Servers you've joined: it doesn't say there's something new because of this. Update once more: your line is still there. (#618)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1251,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric or NeoForge server, open Make a modpack… and look at the list, then go back without making the pack. On the Mods page set one mod from Server to Both, and another from Both to Server. Open Make a modpack… again right away (within five minutes): both mods have their new side in the list. Make the pack and import it in a launcher: the first mod is in it, the second isn't. (#617)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

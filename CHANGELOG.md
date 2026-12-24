@@ -44,6 +44,7 @@ its fix will say which version it's in.
 - A modpack update that couldn't be finished put all settings back as they were before it, also the ones you had changed while it ran. Those stay as you set them now.
 - A phone or browser you took out of the list of devices that get notifications (**Remove**, under **Connections** → **Phone app**) was back on it the next time Craft Conductor was opened there. It now stays off until someone turns notifications on there again (#605).
 - Turning a device's notifications off and on again forgot what it should hear about: everything but "a server started" was ticked again. Its choices are kept now, for each person who signs in on it, and nobody gets someone else's (#606).
+- When a modpack's site couldn't be reached from the owner's computer, a friend's **Update** in **Servers you've joined** deleted the pack's scripts and settings from the friend's game, with the settings the friend had changed in them. Friends keep them now, whatever version of Craft Conductor they have (#618).
 
 ## 0.31.4 (2026-12-19)
 

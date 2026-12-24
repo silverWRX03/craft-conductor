@@ -5016,5 +5016,7 @@
   "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg 是外部服务：请检查它的程序是否在这里运行，并查看 status.playit.gg。",
   "Not in this backup, so kept but switched off: {file}": "不在此备份中，因此已保留但处于关闭状态：{file}",
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "未做任何更改：Craft Conductor 无法判断哪些模组和文件来自整合包，因为无法再次获取 {pack}：{why}",
-  "the modpack's file doesn't match its checksum": "整合包的文件与其校验和不符"
+  "the modpack's file doesn't match its checksum": "整合包的文件与其校验和不符",
+  "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "暂时无法获取整合包自带的设置和脚本：没有更改其中任何内容。请稍后再按一次更新",
+  "downloading {name}'s settings and scripts": "正在下载 {name} 的设置和脚本"
 }
