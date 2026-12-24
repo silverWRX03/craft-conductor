@@ -175,7 +175,8 @@ def asset_name(friend: bool | None = None) -> str:
     (``craft-conductor-join-...`` for the friends' download, which updates to the same)."""
     system = {"Windows": "windows", "Darwin": "macos"}.get(osinfo.system(), "linux")
     machine = osinfo.machine().lower()
-    arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
+    # (Windows has one download, x64: Windows on ARM runs it too, #637)
+    arch = "arm64" if system != "windows" and machine in ("arm64", "aarch64") else "x64"
     prefix = FRIEND_PREFIX if (friend_build() if friend is None else friend) else PREFIX
     return f"{prefix}-{system}-{arch}{'.exe' if system == 'windows' else ''}"
 

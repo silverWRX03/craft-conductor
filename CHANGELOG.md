@@ -65,6 +65,7 @@ its fix will say which version it's in.
 - When Craft Conductor was closed or the computer went off in the last seconds of a new server's setup, that server could never be used: its setup page said it was already set up, and offered nothing else. The same could happen when something failed just after everything was installed. The server's Dashboard opens now, and you can start it (#623).
 - **Remove** for a library mod under **What went wrong** on the Dashboard also removed the mods that need it, without asking, and the next start ran the world without them. It names them and asks first now, like **Manage Mods** (#622).
 - On your Mods page, setting a mod from **Players** to **Both** took it out of your friends' download until an update had put it on the server, for good if that update failed, and its tag said **Server** meanwhile. Friends keep it the whole time now, and the tag says **Both**. The same goes for a saved mod list that brings a mod back from **Players** (#627).
+- On a Windows PC with an ARM processor (a Snapdragon laptop, say), Craft Conductor and your friends' Craft Conductor couldn't update themselves: they looked for a download that doesn't exist. They take the Windows download now, which runs there too. A server that needs Java 8, 17 or 25 can be started there as well: Eclipse Temurin has no build of those for such a PC, so the usual Windows one is used (#637).
 
 ## 0.31.4 (2026-12-19)
 

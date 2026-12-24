@@ -721,12 +721,14 @@ class JavaManager:
 
     def latest_release(self, major: int) -> dict:
         os_name, arch = self.platform()
-        for image in dict.fromkeys([self.config.java_image, "jre", "jdk"]):
-            assets = self.http.get_json(
-                f"{ADOPTIUM}/assets/latest/{major}/hotspot",
-                params={"architecture": arch, "image_type": image, "os": os_name, "vendor": "eclipse"})
-            if assets:
-                return assets[0]
+        # (Temurin has only some Java versions for Windows on ARM, which runs the x64 ones too: #637)
+        for built_for in [arch, "x64"] if (os_name, arch) == ("windows", "aarch64") else [arch]:
+            for image in dict.fromkeys([self.config.java_image, "jre", "jdk"]):
+                assets = self.http.get_json(
+                    f"{ADOPTIUM}/assets/latest/{major}/hotspot",
+                    params={"architecture": built_for, "image_type": image, "os": os_name, "vendor": "eclipse"})
+                if assets:
+                    return assets[0]
         raise JavaError(f"Temurin has no Java {major} build for {os_name}/{arch}; "
                         f"install one yourself and set it under [java.versions]")
 

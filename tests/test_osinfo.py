@@ -73,17 +73,19 @@ def on_windows(monkeypatch, native="", **env):
     monkeypatch.setattr(osinfo, "_native", lambda: native)
 
 
-@pytest.mark.parametrize("native, env, machine, java_arch, download", [
-    ("ARM64", {"PROCESSOR_ARCHITECTURE": "AMD64"}, "ARM64", "aarch64", "arm64"),  # (an x64 Python on an ARM computer)
-    ("AMD64", {"PROCESSOR_ARCHITECTURE": "x86"}, "AMD64", "x64", "x64"),
-    ("", {"PROCESSOR_ARCHITEW6432": "AMD64", "PROCESSOR_ARCHITECTURE": "x86"}, "AMD64", "x64", "x64"),  # (before Windows 10)
-    ("", {"PROCESSOR_ARCHITECTURE": "ARM64"}, "ARM64", "aarch64", "arm64"),
+@pytest.mark.parametrize("native, env, machine, java_arch", [
+    ("ARM64", {"PROCESSOR_ARCHITECTURE": "AMD64"}, "ARM64", "aarch64"),  # (an x64 Python on an ARM computer)
+    ("AMD64", {"PROCESSOR_ARCHITECTURE": "x86"}, "AMD64", "x64"),
+    ("", {"PROCESSOR_ARCHITEW6432": "AMD64", "PROCESSOR_ARCHITECTURE": "x86"}, "AMD64", "x64"),  # (before Windows 10)
+    ("", {"PROCESSOR_ARCHITECTURE": "ARM64"}, "ARM64", "aarch64"),
 ])
-def test_the_processor_on_each_windows(monkeypatch, no_platform, native, env, machine, java_arch, download):
+def test_the_processor_on_each_windows(monkeypatch, no_platform, native, env, machine, java_arch):
     on_windows(monkeypatch, native, **env)
     assert osinfo.machine() == machine
     assert java.host_platform() == ("windows", java_arch)
-    assert selfupdate.asset_name(friend=False) == f"craft-conductor-windows-{download}.exe"
+    # The one download there is for Windows, which runs on ARM too (#637).
+    assert selfupdate.asset_name(friend=False) == "craft-conductor-windows-x64.exe"
+    assert selfupdate.asset_name(friend=True) == "craft-conductor-join-windows-x64.exe"
 
 
 @pytest.mark.parametrize("version, kind, said", [
