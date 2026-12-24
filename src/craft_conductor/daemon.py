@@ -904,6 +904,7 @@ class Daemon:
     def _loop(self) -> int:
         if not self.hub_managed:
             self._forward_console()
+        self._setup_done()
         if not self._notice_accepted():
             log.info("waiting for the first-run notice to be accepted in the web UI")
             while not self._notice_accepted():
@@ -937,6 +938,8 @@ class Daemon:
                     self._handle_crash()
                 req = request_path(self.m)
                 requested = req.exists()
+                if idle:
+                    self._setup_done()
                 if self.setup_pending:  # nothing to check or restart until the server exists
                     self._wait_stop(self.tick)
                     continue
@@ -1424,6 +1427,13 @@ class Daemon:
             return self._run_setup(spec)
         finally:
             self.m.progress = None
+            self._setup_done()
+
+    def _setup_done(self) -> None:
+        """Once everything is installed the setup is over, also when it was cut off (or something failed) before it
+        said so itself: the setup page can't go on from there, the Dashboard can (#623)."""
+        if self.setup_pending and self.m.lock.installed:
+            setupmod.clear_pending(self.m.config.root)
 
     def _run_setup(self, spec: "setupmod.SetupSpec") -> str:
         setupmod.configure(self.m.config.root, spec)

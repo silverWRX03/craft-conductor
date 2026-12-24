@@ -63,6 +63,7 @@ its fix will say which version it's in.
 - When a mod built for a newer Java kept the server from starting, the Dashboard only offered **Let Craft Conductor pick the Java version**, which was chosen already and changed nothing. It now names the mod, with a button to remove it (#624).
 - On Windows, Craft Conductor could close all of a sudden, without a message, when the computer was very busy: for example while you pressed **Start** or opened **Check my setup**. It was a fault in Python 3.12.0 to 3.12.7, so it only happened when Craft Conductor was installed with pip or run from its source code with one of those, not with the downloads of 0.31.3 and 0.31.4 (#628).
 - When an update of Craft Conductor didn't work and the version before it was put back, another program could be closed: one that had got the number Craft Conductor's process had before the computer was switched off (#611).
+- When Craft Conductor was closed or the computer went off in the last seconds of a new server's setup, that server could never be used: its setup page said it was already set up, and offered nothing else. The same could happen when something failed just after everything was installed. The server's Dashboard opens now, and you can start it (#623).
 
 ## 0.31.4 (2026-12-19)
 
