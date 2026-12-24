@@ -4427,6 +4427,7 @@ class Api:
     def upload_local(self, q, handler) -> dict:
         """A mod jar from this computer ("Local files"). If Modrinth knows it, it becomes a normal
         mod that craft-conductor keeps up to date; otherwise it stays as your own file in mods/."""
+        from . import ownfiles
         from .hub import receive
         if handler.headers.get("X-CRAFT-CONDUCTOR") != "1":
             raise ApiError(403, "missing X-CRAFT-CONDUCTOR header")
@@ -4435,8 +4436,22 @@ class Api:
             raise ApiError(400, "only .jar files can be added as mods")
         if name.startswith(pinghelper.PREFIX):
             raise ApiError(400, "that file name is kept for Craft Conductor's own ping helper: rename the file")
-        mods_dir = self.m.mods_dir
-        dest = receive(handler, mods_dir / name, MAX_UPLOAD)
+        dest, already = self.m.mods_dir / name, {"ok": True, "name": name, "managed": True, "already": True}
+        new = receive(handler, dest.with_name(f".upload-{secrets.token_hex(8)}"), MAX_UPLOAD)  # (that name may be another mod's)
+        try:
+            theirs = ownfiles.not_yours(self.m, name)
+            if theirs is not None:
+                there, sha1 = theirs
+                if sha1 != sha1_file(new):
+                    raise ApiError(409, f"a mod on the list, or the modpack, has a file named {name}: rename yours first")
+                if not there.exists():  # (a listed mod's that had gone)
+                    private.replace(new, there)
+                return already
+            if not dest.exists() and dest.with_name(name + backup.OFF).exists():
+                raise ApiError(409, f"{name} is in the {dest.parent.name} folder already, switched off: remove or rename that one first")
+            private.replace(new, dest)
+        finally:
+            new.unlink(missing_ok=True)
         try:
             found = self._modrinth().identify([sha1_file(dest)])
         except Exception:
@@ -4448,9 +4463,9 @@ class Api:
                 dest.unlink(missing_ok=True)  # craft-conductor downloads the right file for each version from now on
                 return {"ok": True, "name": r["name"], "managed": True}
             except ApiError as e:
-                if e.status == 409:  # already one of the server's mods
+                if e.status == 409 and not e.confirm:  # already one of the server's mods (not: it only has early builds)
                     dest.unlink(missing_ok=True)
-                    return {"ok": True, "name": name, "managed": True, "already": True}
+                    return already
                 log.info("%s is on Modrinth but can't be added (%s); keeping it as a local file", name, e)
         log.info("added %s as a local mod (Craft Conductor won't update it)", name)
         return {"ok": True, "name": name, "managed": False}

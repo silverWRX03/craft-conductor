@@ -1,6 +1,7 @@
 """Which mod files are the owner's own (ownfiles.py): never one that an update or an install put there, also when it was cut
 off or couldn't be undone (#595). A roll back kept such a file, switched off, and named it as the owner's."""
 
+import hashlib
 import io
 import os
 import shutil
@@ -709,3 +710,85 @@ def test_the_crash_help_never_writes_over_a_file_friends_have(hub_env):
     code, answer, _ = c.post("/api/servers/alpha/problem/fix", {"kind": "jar-to-players", "filename": "Mine.jar"})
     assert code == 409 and answer["error"] == "friends' download already has Mine.jar"
     assert theirs.read_bytes() == b"friends'" and (d.m.mods_dir / "Mine.jar").read_bytes() == b"the server's"
+
+
+# ------------------------------------------------------------------ a file chosen under Local files (#646)
+@pytest.fixture
+def uploads(hub_env, modrinth):
+    """A server with goodmod's AAA-9.0.jar installed, and what adding a file of this computer to it answers."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    modrinth.version("AAA", "9.0", ["1.21.1"], content=jar("9.0"))
+    assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    d.start_server()
+    d.stop_server()
+    hub.http.posts["https://api.modrinth.com/v2/version_files"] = lambda b: {
+        x: {"project_id": "AAA"} for x in b["hashes"] if x == hashlib.sha1(jar("9.0")).hexdigest()}
+
+    def add(name, data):
+        code, answer, _ = c.call("POST", f"/api/servers/alpha/mods/local?filename={name}", raw=data)
+        assert not list(d.m.mods_dir.glob(".upload*"))
+        return code, answer.get("error") or {k: answer[k] for k in ("managed", "already") if k in answer}
+    yield d, add
+    d.want_running = False
+    d.stop_server()
+
+
+def test_the_file_of_a_listed_mod_chosen_again(uploads):
+    """It was put over the installed one, and then deleted: the server started without the mod."""
+    d, add = uploads
+    installed = d.m.mods_dir / "AAA-9.0.jar"
+    already = (200, {"managed": True, "already": True})
+    assert add("AAA-9.0.jar", jar("9.0")) == already and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+    assert add("Renamed.jar", jar("9.0")) == already and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+    taken = "a mod on the list, or the modpack, has a file named {}: rename yours first"
+    for name in ("AAA-9.0.jar", "aaa-9.0.jar"):
+        assert add(name, jar("another")) == (409, taken.format(name)) and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+    installed.unlink()
+    assert add("AAA-9.0.jar", jar("another"))[0] == 409 and add("aaa-9.0.jar", jar("9.0")) == already  # (put back)
+    d.start_server()
+    assert mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+
+
+def test_a_file_by_the_name_of_the_packs(uploads):
+    d, add = uploads
+    packs = d.m.mods_dir / "Packs.jar"
+    packs.write_bytes(jar("pack"))
+    packupdate.record(d.m.config.root, "modrinth", "PACK0000", "PACKO001", "Test Pack", {}, [], {},
+                      {"mods/Packs.jar": hashlib.sha1(jar("pack")).hexdigest()}, {})
+    assert add("Packs.jar", jar("another"))[0] == 409 and add("Packs.jar", jar("pack")) == (200, {"managed": True, "already": True})
+    assert packs.read_bytes() == jar("pack")
+
+
+def test_a_newer_build_of_your_own_file(uploads, monkeypatch):
+    d, add = uploads
+    mine, own = d.m.mods_dir / "Mine.jar", (200, {"managed": False})
+    assert add("Mine.jar", jar("old")) == own and mine.read_bytes() == jar("old")
+    with monkeypatch.context() as mp:  # (the connection is lost halfway)
+        from craft_conductor import hub as hubmod
+        real = hubmod.receive
+
+        def receive(handler, dest, most):
+            handler.rfile = io.BytesIO(handler.rfile.read(int(handler.headers["Content-Length"]))[:20])
+            return real(handler, dest, most)
+        mp.setattr(hubmod, "receive", receive)
+        assert add("Mine.jar", jar("new")) == (400, "the upload was interrupted") and mine.read_bytes() == jar("old")
+    assert add("Mine.jar", jar("new")) == own and mine.read_bytes() == jar("new")
+    d.m.set_jar("Mine.jar", "disable")
+    before = mods(d.m)
+    assert add("Mine.jar", jar("newer")) == (409, "Mine.jar is in the mods folder already, switched off: remove or rename that one first")
+    assert mods(d.m) == before
+
+
+def test_a_file_of_a_mod_with_only_early_builds_isnt_thrown_away(uploads, monkeypatch):
+    """"Already on the list", the page said, and the mod was nowhere."""
+    d, add = uploads
+    from craft_conductor import web
+
+    def refuse(self, q, b):
+        raise web.ApiError(409, "Good Mod only has beta builds for Minecraft 1.21.1", confirm="early:beta")
+    monkeypatch.setattr(web.Api, "add_mod", refuse)
+    d.m.lock.mods.clear()
+    (d.m.mods_dir / "AAA-9.0.jar").unlink()
+    assert add("AAA-9.0.jar", jar("9.0")) == (200, {"managed": False}) and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}

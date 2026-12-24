@@ -10994,5 +10994,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1277,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with a mod from Modrinth installed, stop the server and copy the mod's file from the server's mods folder to your Downloads. On the Mods page press Local files and choose that copy: the page says that Craft Conductor will keep it up to date. The file is still in the mods folder, and the server starts with the mod. Then give another mod's file exactly the name of the installed one and choose it: a message says that a mod on the list, or the modpack, has a file by that name, and to rename yours first. The installed file is unchanged. Choose a mod file of your own, then a newer build of it by the same name: the newer one is in the mods folder. Switch it off and choose it once more: a message says it's there already, switched off. (#646)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
