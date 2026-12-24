@@ -5,7 +5,7 @@ import textwrap
 
 import pytest
 
-from craft_conductor import config as configmod
+from craft_conductor import config as configmod, lock as lockmod
 
 import conftest
 from test_hub import login
@@ -131,3 +131,49 @@ def test_it_comes_back_when_the_server_does_not_start_without_it(server, monkeyp
     server.d.stop_server()  # (another one is taken off: that's a new try)
     assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "extra"})[0] == 200
     assert server.start()["state"] == "running" and server.jars() == before and len(tried) == 1
+
+
+def test_nothing_comes_in_when_a_mod_is_only_removed(server, modrinth):
+    """Good Mod's newer build waits for the owner, and so does the library only that one needs."""
+    modrinth.project("NEWLIBBB", "newlib", "New Library")
+    modrinth.version("NEWLIBBB", "1.0", ["1.21.1"], filename="newlib-1.0.jar")
+    modrinth.version("GOODGOOD", "1.2", ["1.21.1"], filename="good-1.2.jar", deps=["NEWLIBBB"])
+    s = server
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert s.start()["state"] == "running" and s.jars() == REST
+    s.d.stop_server()
+    # (a mod that's added brings what it needs itself, and still not that library)
+    modrinth.project("ITSOWNLI", "ownlib", "Own Library")
+    modrinth.version("ITSOWNLI", "1.0", ["1.21.1"], filename="ownlib-1.0.jar")
+    modrinth.project("ADDEDADD", "added", "Added Mod")
+    modrinth.version("ADDEDADD", "1.0", ["1.21.1"], filename="added-1.0.jar", deps=["ITSOWNLI"])
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+    s.d.add_missing = True
+    assert s.start()["state"] == "running" and s.jars() == REST | {"added-1.0.jar", "ownlib-1.0.jar"}
+
+
+def test_a_library_taken_off_the_list_stays_while_an_installed_mod_needs_it(server, monkeypatch):
+    """Good Mod 1.0 needs Shared Library; its newer build, which waits, doesn't."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200  # (needs it as well)
+    assert s.start()["state"] == "running" and s.jars() == REST
+    s.d.stop_server()
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "sharedlib"})[0] == 200
+    lib = next(x for x in m.lock.mods if x.name == "Shared Library")
+    lib.dependency_of = None  # (listed by itself, as after an update)
+    lockmod.save(m.config.root, m.lock)
+    tried = []
+    apply = m.apply
+    monkeypatch.setattr(m, "apply", lambda plan, *a, **kw: tried.append(plan) or apply(plan, *a, **kw))
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "sharedlib"})[0] == 200
+    assert s.start()["state"] == "running" and s.jars() == REST and not tried
+    s.d.stop_server()  # (once nothing needs it any more, it goes too)
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "good"})[0] == 200
+    assert s.start()["state"] == "running" and s.jars() == {"extra-1.0.jar"}
+
+
+def test_a_library_moved_to_players_goes_whatever_needs_it(server):
+    s, m = server, server.d.m
+    lib = next(x for x in m.lock.mods if x.name == "Shared Library")
+    assert s.c.post("/api/servers/alpha/mods/players", {"key": lib.key, "on": True})[0] == 200
+    assert lib.key in {x.key for x in m.unlisted_mods()}
