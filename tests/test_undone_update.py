@@ -3,10 +3,11 @@ noted in craft-conductor.lock.json, and friends' mods leave them out until an up
 only waiting for its first update is on Both, as before (#380, test_one_mod_list.py)."""
 
 import json
+import threading
 
 import pytest
 
-from craft_conductor import backup, config as configmod, lock as lockmod, sides
+from craft_conductor import backup, config as configmod, lock as lockmod, manager as managermod, sides
 from craft_conductor.clientpack import PackBuilder
 
 from test_hub import login
@@ -95,6 +96,62 @@ def test_removed_and_added_again_it_waits_for_its_first_update(alpha, http):
     add(c, "newmod")
     for now in (m, again(m, http)):
         assert set(friends(now)) == {"Good Mod", "New Mod", "Some Library"} and left_out(now) == ["Other Mod"]
+
+
+def saved_as_here(m) -> dict:
+    """The mods of undone updates, the same in the lock file as here."""
+    assert lockmod.load(m.config.root).undone == m.lock.undone
+    return m.lock.undone
+
+
+def test_a_removed_mod_is_forgotten_the_next_time_when_that_cant_be_saved(alpha, monkeypatch):
+    """(It was forgotten only here: after a restart, friends didn't get it when it was added again.)"""
+    m, c = alpha
+    add(c, "newmod", "othermod")
+    undone(m)
+
+    def full(*a, **k):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as mp:
+        mp.setattr(lockmod, "save", full)
+        assert c.post(f"{BASE}/mods/remove", {"source": "modrinth", "id": "newmod"})[0] == 200
+        assert set(saved_as_here(m)) == {"modrinth:newmod", "modrinth:othermod"}
+    m.reload_config()
+    assert set(saved_as_here(m)) == {"modrinth:othermod"}
+
+
+@pytest.mark.parametrize("when", ["an update check", "the server starts with an update", "an update was just saved", "an update was just undone"])
+def test_a_mod_removed_at_that_very_moment_is_forgotten(when, alpha, modrinth, monkeypatch):
+    m, c = alpha
+    add(c, "newmod", "othermod")
+    undone(m)
+    sides.set_side(m, "modrinth:OTH", "players")  # (still on the list, but no update of the server's has it)
+    assert set(m.lock.undone) == {"modrinth:newmod", "modrinth:othermod"}
+    removing = threading.Thread(target=lambda: c.post(f"{BASE}/mods/remove", {"source": "modrinth", "id": "othermod"}))
+
+    def then(real, where, before=False):
+        def wrapper(*a, **k):
+            got = None if before else real(*a, **k)
+            if not removing.ident:
+                removing.start()
+                removing.join(1)  # (or it waits until this is done)
+            return real(*a, **k) if before else got
+        monkeypatch.setattr(where, real.__name__, wrapper)
+    if when == "an update check":
+        then(managermod.left_out, managermod)
+    elif when == "the server starts with an update":
+        then(m.start_server, m)
+    else:
+        then(m._journal_end, m, before=True)
+    if when != "an update was just undone":
+        modrinth.version("NEW", "1.1", ["1.21.1"], deps=["LIB"])
+    if when == "an update check":
+        m.lock.failed_plans.clear()
+        m._note_left_out(m.planner().decide(None).plan)
+    else:
+        assert update(m).ok == (when != "an update was just undone")
+    removing.join(10)
+    assert set(saved_as_here(m)) == ({"modrinth:newmod"} if when in ("an update check", "an update was just undone") else set())
 
 
 def test_one_set_to_players_since_goes_to_friends(alpha):

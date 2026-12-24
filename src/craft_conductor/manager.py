@@ -26,7 +26,7 @@ import re
 import shutil
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable
 
@@ -245,14 +245,17 @@ class Manager:
     def _forget_undone(self) -> None:
         """A mod of an update that was undone isn't on the list any more: added again, it's one waiting for its
         first update, as any other."""
-        listed = {s.label for s in self.config.mods}
-        left = {k: v for k, v in self.lock.undone.items() if k in listed}
-        if left == self.lock.undone:
-            return
-        self.lock.undone = left
-        with self._noting:
-            if self.lock.installed and not self.journal_path.exists():  # (while an update runs: it saves the file itself)
-                lockmod.save(self.config.root, self.lock, touch=False)
+        with self._noting:  # (a page's change, and Craft Conductor's own look at the changed file, come at the same moment)
+            listed = {s.label for s in self.config.mods}
+            left = {k: v for k, v in self.lock.undone.items() if k in listed}
+            if left == self.lock.undone or self.journal_path.exists():
+                return  # (while an update runs: when it's done, by _journal_end)
+            try:
+                if self.lock.installed:
+                    lockmod.save(self.config.root, replace(self.lock, undone=left), touch=False)
+                self.lock.undone = left  # (once it's saved)
+            except OSError as e:  # (tried again the next time)
+                log.warning("couldn't note that a mod of an undone update was taken off the list: %s", e)
 
     def _journal_end(self) -> None:
         ownfiles.settle(self)
@@ -260,6 +263,7 @@ class Manager:
             self.journal_path.unlink(missing_ok=True)
         except OSError as e:  # (harmless: a note older than the lock file counts as finished)
             log.warning("couldn't remove %s: %s", self.journal_path.name, e)
+        self._forget_undone()
 
     def forget_interrupted_update(self) -> None:
         """The server was restored by hand (after its lock file was): an interrupted update must not
@@ -428,18 +432,19 @@ class Manager:
         """Nothing to install, but what's left off the server may have changed (a mod only players run,
         added since): noted now, not at the next install, so Manage Mods says why and offers Move to
         players' mods, and the friends' download has it (#134, #144)."""
-        new = copy.deepcopy(self.lock)
-        left_out(new, plan)
-        listed = {x.key: x.listed_as for x in plan.mods}
-        for x in new.mods:  # (installed under its slug before this was noted: one row in Manage Mods)
-            x.listed_as = listed.get(x.key) or x.listed_as
-        if new.to_dict() == self.lock.to_dict():
-            return
-        self.lock = new
-        try:
-            lockmod.save(self.config.root, self.lock, touch=False)
-        except OSError as e:
-            log.warning("couldn't note which mods are left off the server: %s", e)
+        with self._noting:  # (a mod taken off the list at this moment stays forgotten: _forget_undone)
+            new = copy.deepcopy(self.lock)
+            left_out(new, plan)
+            listed = {x.key: x.listed_as for x in plan.mods}
+            for x in new.mods:  # (installed under its slug before this was noted: one row in Manage Mods)
+                x.listed_as = listed.get(x.key) or x.listed_as
+            if new.to_dict() == self.lock.to_dict():
+                return
+            try:
+                lockmod.save(self.config.root, new, touch=False)
+                self.lock = new  # (once it's saved)
+            except OSError as e:
+                log.warning("couldn't note which mods are left off the server: %s", e)
 
     def trim(self, plan: Plan | None) -> None:
         """Leave off the server the mods only players run, that the mod sites didn't say (sides.py)."""
@@ -918,7 +923,7 @@ class Manager:
             return Result(False, message, None, archive)
         # Remember this exact combination so it is not retried until something changes.
         self.lock.failed_plans[plan.fingerprint] = reason
-        self.lock.undone.update(self._new_in(plan))
+        self.lock.undone = {**self.lock.undone, **self._new_in(plan)}  # (a new one: a page may be going through the old one)
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         message = f"Update failed and was rolled back ({title}): {error}"
