@@ -177,3 +177,28 @@ def test_a_library_moved_to_players_goes_whatever_needs_it(server):
     lib = next(x for x in m.lock.mods if x.name == "Shared Library")
     assert s.c.post("/api/servers/alpha/mods/players", {"key": lib.key, "on": True})[0] == 200
     assert lib.key in {x.key for x in m.unlisted_mods()}
+
+
+@pytest.mark.parametrize("library, goes, stays, question", [
+    ("sharedlib", ["badmod", "good"], {"extra-1.0.jar"},
+     "Shared Library is needed by Bad Mod, Good Mod, so removing it removes those mods too. Continue?"),
+    ("itslib", ["badmod"], REST, "Its Library is needed by Bad Mod, so removing it removes that mod too. Continue?"),
+])
+def test_a_library_takes_the_mods_that_need_it_only_when_told_to(server, library, goes, stays, question):
+    """Remove, on the Dashboard, for a library that other picked mods need (#622): it's asked first."""
+    s, m = server, server.d.m
+
+    def picked():
+        return sorted(x.id for x in m.config.mods if x.id != "fabric-api")
+    before = picked()
+    (m.server_dir / "blame.txt").write_text(f"{library}-1.0.jar|{BUG}")
+    p = s.start()["problem"]
+    press = {"kind": "remove-mod", "filename": f"{library}-1.0.jar"}
+    assert press.items() <= next(a for a in p["actions"] if a["kind"] == "remove-mod").items()
+    for extra in ({}, {"with_needers": "yes"}):
+        status, body, _ = s.c.post("/api/servers/alpha/problem/fix", {**press, **extra})
+        assert (status, body["error"], body["confirm"]) == (409, question, "needed-by")
+        assert picked() == before and s.d.problem["actions"] == p["actions"]  # (nothing is done, and it can be pressed again)
+    assert s.c.post("/api/servers/alpha/problem/fix", {**press, "with_needers": True})[0] == 200
+    assert picked() == sorted(set(before) - set(goes))
+    assert s.start()["state"] == "running" and s.jars() == stays
