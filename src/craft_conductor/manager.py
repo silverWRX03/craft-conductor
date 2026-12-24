@@ -26,7 +26,7 @@ import re
 import shutil
 import threading
 import time
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Callable
 
@@ -94,6 +94,19 @@ class Result:
     message: str
     process: ServerProcess | None = None
     backup: Path | None = None
+    # The owner's own mod files that were kept, switched off: with the name of one of the update's, or not in the backup.
+    aside: list[str] = field(default_factory=list)
+    added: list[str] = field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        """The message, with what was kept on a line of its own (the page translates a message line by line)."""
+        kept = []
+        if self.aside:
+            kept.append(ownfiles.same_name(self.aside))
+        if self.added:
+            kept.append(ownfiles.added_since(self.added))
+        return "\n".join([self.message, *kept])
 
 
 _WORST_LINE = re.compile(r"error|exception|fatal|could not|cannot|failed|crash", re.I)
@@ -217,10 +230,14 @@ class Manager:
         if proc is not None and not proc.running:
             leftover.forget(self.config.state_dir)
 
+    def _coming(self, plan: Plan) -> dict[str, str]:
+        """The files an update that's ready puts in the mods folder: name -> sha1."""
+        ready = self.staging_dir / "mods"
+        return {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack}
+
     def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
         """Note, before the first server file changes, what to put back if this run is cut off."""
-        ready = self.staging_dir / "mods"
-        ownfiles.expect(self, {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack})
+        ownfiles.expect(self, self._coming(plan))
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": plan.fingerprint, "undone": self._new_in(plan), "started": time.time()})
@@ -286,7 +303,7 @@ class Manager:
         Run before starting the server or updating it. Returns what was done, if anything."""
         from . import world
         self.check_left_running()  # (its files are in use: and what's put back would be written over)
-        done = []
+        done, own = [], []
         restored = backup.recover(self.server_dir)
         if restored:
             done.append(restored)
@@ -296,15 +313,21 @@ class Manager:
         except world.WorldError:
             pass
         if self.journal_path.exists():
-            done.append(self._recover_update())
+            done.append(self._recover_update(own))
+        else:
+            ownfiles.settle(self)
         message = "; ".join(done) or None
         if message:
-            text = f"Craft Conductor was stopped in the middle of something: {message}."
+            said, kept = f"Craft Conductor was stopped in the middle of something: {message}.", []
+            if own:
+                kept.append(ownfiles.added_since(own))
+            text = "\n".join([said, *kept])
             self.notifier.send(text)
             self.recovered = {"time": time.time(), "message": text}
         return message
 
-    def _recover_update(self) -> str:
+    def _recover_update(self, own: list[str]) -> str:
+        """What was done about the update that was cut off. The owner's own mod files kept, switched off, go in ``own``."""
         ownfiles.keep_note(self)
         try:
             journal = json.loads(self.journal_path.read_text(encoding="utf-8"))
@@ -333,8 +356,9 @@ class Manager:
                     "half-updated: restore a backup on the Backups page")
         kept = self._keep_played(journal, title, archive)
         log.warning("the update (%s) was interrupted; putting the backup %s back", title, archive.name)
+        from . import snapshots
         try:
-            backup.restore(archive, self.server_dir)
+            own += snapshots.undo_update(archive, self)
         except Exception as e:  # (the note stays: the next start tries again)
             raise UpgradeError(f"Craft Conductor was stopped in the middle of an update ({title}), and putting the "
                                f"backup {archive.name} back failed: {e}") from e
@@ -694,7 +718,9 @@ class Manager:
         from . import modcheck
         if self.loader.name not in modcheck.LOADERS:
             return []
-        files = sorted((staged.dir / "mods").glob("*.jar")) + [self.mods_dir / n for n in self.unmanaged_jars()]
+        ready = sorted((staged.dir / "mods").glob("*.jar"))
+        coming = {p.name for p in ready}  # (your own file by the name of one of these is switched off: apply)
+        files = ready + [self.mods_dir / n for n in self.unmanaged_jars() if n not in coming]
         mods, complete = [], True
         for path in files:
             try:
@@ -844,6 +870,7 @@ class Manager:
                 snapshots.record(archive, self)
                 if worth_keeping:
                     backup.send_copies(archive, self.config.backups, self.config.root)
+            in_the_way = ownfiles.in_the_way(self, self._coming(plan))
             if make_backup:
                 self._journal_begin(title, archive, plan)
         except Exception as e:
@@ -866,6 +893,7 @@ class Manager:
         proc = None
         try:
             self.server_dir.mkdir(parents=True, exist_ok=True)
+            aside = [ownfiles.put_aside(path).name for path in in_the_way]
             if prepare is not None:
                 prepare()
             new_lock = self._swap(staged, plan)
@@ -879,8 +907,8 @@ class Manager:
             new_lock.failed_plans.pop(plan.fingerprint, None)
             here = {x.key for x in new_lock.mods}
             new_lock.undone = {k: v for k, v in new_lock.undone.items() if v[0] not in here}
-            self.lock = new_lock
-            lockmod.save(self.config.root, self.lock)
+            lockmod.save(self.config.root, new_lock)
+            self.lock = new_lock  # (once it's saved: one that can't be is undone, by the list from before)
         except Exception as e:
             if isinstance(e, ClosingDown):
                 log.info("Craft Conductor is closing: the update isn't finished, and is taken back")
@@ -903,15 +931,19 @@ class Manager:
             archive = None
         backup.prune(self.config.backups.dir, self.config.backups.keep)
         lines = "\n".join(changes.summary(minecraft=False))  # (the title says Minecraft's version: once, #555)
-        self.notifier.send(f"Updated: {title}\n{lines}" if lines else f"Updated: {title}")
-        return Result(True, f"updated: {title}", proc, archive)
+        said, kept = f"Updated: {title}\n{lines}" if lines else f"Updated: {title}", []
+        if aside:
+            kept.append(ownfiles.same_name(aside))
+        self.notifier.send("\n".join([said, *kept]))
+        return Result(True, f"updated: {title}", proc, archive, aside=aside)
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool) -> Result:
-        reason = failure_reason(error)
+        reason, own, kept = failure_reason(error), [], []
         if archive:
+            from . import snapshots
             try:
-                backup.restore(archive, self.server_dir)
+                own = snapshots.undo_update(archive, self)
             except Exception as e:
                 # The note about this update stays, so the next start puts the backup back first.
                 message = (f"Update failed ({title}): {error}\nPutting the backup {archive.name} back failed too: {e}\n"
@@ -927,8 +959,9 @@ class Manager:
         if isinstance(error, ClosingDown):  # (nothing is wrong with the update: it isn't kept from being tried again)
             self._journal_end()
             message = f"Update not done ({title}): Craft Conductor is closing. Nothing was changed."
-            log.info("%s", message)
-            return Result(False, message, None, archive)
+            result = Result(False, message, None, archive, added=own)
+            log.info("%s", result.text)
+            return result
         # Remember this exact combination so it is not retried until something changes.
         self.lock.failed_plans[plan.fingerprint] = reason
         self.lock.undone = {**self.lock.undone, **self._new_in(plan)}  # (a new one: a page may be going through the old one)
@@ -941,8 +974,10 @@ class Manager:
                 proc = self.start_server()
             except Exception as e:
                 message += f"\nThe previous version also failed to start: {e}"
-        self.notifier.send(message)
-        return Result(False, message, proc, archive)
+        if own:
+            kept.append(ownfiles.added_since(own))
+        self.notifier.send("\n".join([message, *kept]))
+        return Result(False, message, proc, archive, added=own)
 
     # ---------------------------------------------------------------- import
     def import_existing(self) -> tuple[list[ModFile], list[str]]:

@@ -19,7 +19,7 @@ from test_pack_update import build, publish
 def jar(text: str) -> bytes:
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w") as z:
-        z.writestr("what.txt", text)
+        z.writestr(zipfile.ZipInfo("what.txt"), text)  # (always the same bytes)
     return out.getvalue()
 
 
@@ -284,3 +284,234 @@ def test_a_backup_without_the_mods_put_back(server, http, modrinth):
     assert sorted(mods(m)) == ["AAA-3.0.jar", "Mine.jar"] and [x.filename for x in m.lock.mods] == ["AAA-1.0.jar"]
     assert ownfiles.own_files(fresh(m, http)) == ["mods/Mine.jar"]
     roll_back(first, m, ["Mine.jar"])
+
+
+# ------------------------------------------------- your own file and an update that's cut off, fails, or works
+
+SINCE = "\nAdded since the update began, so kept but switched off: "
+SAME_NAME = "\nSame file name as the update's, so kept but switched off: "
+
+
+@pytest.mark.parametrize("by", ["the next start", "an update"])
+def test_your_own_file_put_there_after_an_update_was_cut_off(server, http, monkeypatch, by):
+    """The backup put back hasn't got it: it was gone for good, and nothing said so."""
+    m, first = server
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
+    cut_off(m, monkeypatch)
+    (m.mods_dir / "Late.jar").write_bytes(jar("late"))
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine, a newer build"))
+    now = fresh(m, http)
+    now.recover() if by == "the next start" else update(now)
+    assert mods(now) == {"AAA-1.0.jar": b"AAA 1.0", "Mine.jar": jar("mine"), "Late.jar.disabled": jar("late"),
+                         "Mine (2).jar.disabled": jar("mine, a newer build")}
+    message = now.recovered["message"]
+    assert message.endswith(" was put back." + SINCE + "Late.jar, Mine (2).jar"), message
+    assert not (now.config.state_dir / ownfiles.NOTE).exists() and now.recover() is None
+
+
+def test_another_file_put_in_a_mods_place_after_an_update_was_cut_off(server, http, monkeypatch):
+    """The update had taken the mod's old file out. (Half of a mod's file, from the cut, isn't the owner's.)"""
+    m, first = server
+    cut_off(m, monkeypatch)
+    old = m.mods_dir / "AAA-1.0.jar"
+    assert not old.exists()
+    old.write_bytes(jar("my own build of it"))
+    now = fresh(m, http)
+    now.recover()
+    assert mods(now) == {"AAA-1.0.jar": b"AAA 1.0", "AAA-1.0 (2).jar.disabled": jar("my own build of it")}
+    assert now.recovered["message"].endswith(SINCE + "AAA-1.0 (2).jar")
+    now.lock.failed_plans.clear()
+    cut_off(now, monkeypatch)
+    old.write_bytes(jar("half of it")[:20])
+    now = fresh(m, http)
+    now.recover()
+    assert "kept" not in now.recovered["message"] and len(mods(now)) == 2
+
+
+def test_an_update_that_was_cut_off_says_nothing_of_files_that_were_there(server, http, monkeypatch):
+    m, first = server
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
+    (m.mods_dir / "Off.jar.disabled").write_bytes(jar("off"))
+    before = mods(m)
+    cut_off(m, monkeypatch, "copy")
+    now = fresh(m, http)
+    now.recover()
+    assert mods(now) == before and now.recovered["message"].endswith(" was put back.")
+
+
+def test_your_own_file_set_to_server_after_an_update_was_cut_off(server, http, monkeypatch):
+    """As in a roll back, it goes back to the side it was on."""
+    m, first = server
+    players = m.config.root / "client-mods"
+    players.mkdir()
+    (players / "Mine.jar").write_bytes(jar("mine"))
+    cut_off(m, monkeypatch)
+    shutil.move(players / "Mine.jar", m.mods_dir / "Mine.jar")
+    now = fresh(m, http)
+    now.recover()
+    assert (players / "Mine.jar").read_bytes() == jar("mine") and sorted(mods(now)) == ["AAA-1.0.jar"]
+    assert "kept" not in now.recovered["message"]
+
+
+def test_your_own_file_put_there_while_an_update_that_fails_runs(server, http, monkeypatch):
+    m, first = server
+    real, sent = m.start_server, []
+    monkeypatch.setattr(m.notifier, "send", sent.append)
+
+    def start(*a, **k):  # (the first start with an update can take minutes)
+        (m.mods_dir / "Late.jar").write_bytes(jar("late"))
+        return real(*a, **k)
+    monkeypatch.setattr(m, "start_server", start)
+    result = update(m)
+    assert not result.ok and "rolled back" in result.message
+    assert mods(m) == {"AAA-1.0.jar": b"AAA 1.0", "Late.jar.disabled": jar("late")}
+    assert result.text.endswith(SINCE + "Late.jar") and sent[-1] == result.text
+    m.lock.failed_plans.clear()  # (again: it's there already, so there's nothing to say)
+    (m.mods_dir / "Late.jar.disabled").unlink()
+    (m.mods_dir / "Late.jar").write_bytes(jar("late"))
+    result = update(m)
+    assert not result.ok and not result.added and mods(m)["Late.jar"] == jar("late") and len(mods(m)) == 2
+
+
+@pytest.mark.parametrize("name", ["AAA-3.0.jar", "aaa-3.0.jar"])
+def test_your_own_file_with_the_name_of_an_updates(server, http, modrinth, monkeypatch, name):
+    """The update's file replaced it: only the backup made before the update had it, until that one went too."""
+    m, first = server
+    sent = []
+    monkeypatch.setattr(m.notifier, "send", sent.append)
+    modrinth.version("AAA", "3.0", ["1.21.1"])
+    (m.mods_dir / name).write_bytes(jar("my own build"))
+    other_file = not (m.mods_dir / "AAA-3.0.jar").exists()  # (Linux: aaa isn't AAA)
+    result = update(m)
+    assert result.ok, result.message
+    there = mods(m)
+    assert [x.filename for x in m.lock.mods] == ["AAA-3.0.jar"] and there.pop("AAA-3.0.jar") == b"AAA 3.0"
+    if other_file:
+        assert there == {name: jar("my own build")} and not result.aside
+        return
+    kept = name.replace(".jar", " (2).jar")
+    assert there == {kept + ".disabled": jar("my own build")}
+    assert result.text.endswith(SAME_NAME + kept) and sent[-1].endswith(SAME_NAME + kept)
+    # Undone, it's back where it was; and it stays the owner's in a roll back.
+    assert ownfiles.own_files(fresh(m, http)) == [f"mods/{kept}.disabled"]
+    before = next(x for x in backup.list_backups(m.config.backups.dir) if x != first)
+    assert "kept but" not in snapshots.roll_back(before, m)
+    assert mods(m) == {"AAA-1.0.jar": b"AAA 1.0", name: jar("my own build")}
+
+
+@pytest.mark.parametrize("ends", ["fails", "is cut off"])
+def test_your_own_file_with_the_name_of_an_updates_that_doesnt_work(server, http, monkeypatch, ends):
+    m, first = server
+    (m.mods_dir / "crash-AAA-2.0.jar").write_bytes(b"not even a mod file")
+    before = mods(m)
+    if ends == "fails":
+        result = update(m)
+        assert not result.ok and not result.added
+    else:
+        cut_off(m, monkeypatch)
+        assert mods(m)["crash-AAA-2.0 (2).jar.disabled"] == b"not even a mod file"
+        m = fresh(m, http)
+        m.recover()
+        assert "kept" not in m.recovered["message"]
+    assert mods(m) == before and ownfiles.own_files(m) == ["mods/crash-AAA-2.0.jar"]
+
+
+def test_the_very_file_an_update_brings_is_its_own(server, http, modrinth):
+    """Downloaded by hand before the update, or switched off beside it: nothing to keep, nothing to say."""
+    m, first = server
+    modrinth.version("AAA", "3.0", ["1.21.1"])
+    (m.mods_dir / "AAA-3.0.jar").write_bytes(b"AAA 3.0")
+    (m.mods_dir / "AAA-3.0.jar.disabled").write_bytes(jar("off"))
+    result = update(m)
+    assert result.ok and not result.aside
+    assert mods(m) == {"AAA-3.0.jar": b"AAA 3.0", "AAA-3.0.jar.disabled": jar("off")}
+
+
+def test_an_update_whose_mod_list_couldnt_be_saved(server, http, modrinth, monkeypatch):
+    """It's undone, by the list from before it: the server had the old files and the new list."""
+    from craft_conductor import lock as lockmod
+    m, first = server
+    modrinth.version("AAA", "3.0", ["1.21.1"])
+    real, full = lockmod.save, [True]
+
+    def save(*a, **k):
+        if full:
+            full.pop()
+            raise OSError("the disk is full")
+        return real(*a, **k)
+    monkeypatch.setattr(lockmod, "save", save)
+    assert not update(m).ok
+    for now in (m, fresh(m, http)):
+        assert mods(now) == {"AAA-1.0.jar": b"AAA 1.0"} and [x.filename for x in now.lock.mods] == ["AAA-1.0.jar"]
+
+
+def test_a_left_behind_file_switched_off_and_the_same_version_again(server, http, monkeypatch):
+    """The update's file is there twice then, on and off: neither is the owner's."""
+    m, first = server
+    with monkeypatch.context() as mp:
+        damaged_backups(mp)
+        assert not update(m).ok
+    now = fresh(m, http)
+    now.forget_interrupted_update()
+    now.set_jar("crash-AAA-2.0.jar", "disable")
+    now.lock.failed_plans.clear()
+    monkeypatch.setattr(now, "start_server", lambda *a: SimpleNamespace(stop=lambda *a: None, running=False))
+    assert update(now).ok  # (it starts this time)
+    assert sorted(mods(now)) == ["crash-AAA-2.0.jar", "crash-AAA-2.0.jar.disabled"]
+    now = fresh(m, http)
+    now.recover()  # (each start)
+    assert ownfiles.own_files(now) == []
+    roll_back(first, now)
+
+
+def test_a_left_behind_file_deleted_and_put_there_again_by_hand(server, http, monkeypatch):
+    m, first = server
+    with monkeypatch.context() as mp:
+        damaged_backups(mp)
+        assert not update(m).ok
+    now = fresh(m, http)
+    now.forget_interrupted_update()
+    same = (m.mods_dir / "crash-AAA-2.0.jar").read_bytes()
+    now.recover()
+    assert ownfiles.own_files(now) == []  # (still there: still the update's)
+    (m.mods_dir / "crash-AAA-2.0.jar").unlink()
+    now = fresh(m, http)
+    now.recover()
+    (m.mods_dir / "crash-AAA-2.0.jar").write_bytes(same)
+    assert ownfiles.own_files(fresh(m, http)) == ["mods/crash-AAA-2.0.jar"]
+    assert snapshots.roll_back(first, now).endswith("switched off: crash-AAA-2.0.jar")
+
+
+@pytest.mark.parametrize("with_mods", [True, False], ids=["with its mods", "only its own files"])
+def test_your_own_file_and_a_pack_update(make_config, http, modrinth, monkeypatch, with_mods):
+    """The same with a modpack's own mod files, which its update puts in itself."""
+    one = build(http, modrinth, "AMODAAAA", "AV000001", "A Mod")
+    publish(http, "PACKO001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [one], {"overrides/mods/Packs-1.jar": "pack 1"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.mods_dir / "Packs-2.jar").write_bytes(jar("mine"))
+    before = mods(m)
+    more = [build(http, modrinth, "BMODBBBB", "BV000001", "B Mod")] if with_mods else []
+    publish(http, "PACKO002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [one, *more], {"overrides/mods/Packs-2.jar": "pack 2"})
+    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    real = packupdate.Change.write
+
+    def write(self):
+        real(self)
+        assert mods(m)["Packs-2.jar"] == b"pack 2"
+        (m.mods_dir / "Late.jar").write_bytes(jar("late"))
+        raise OSError("the disk is full")
+    with monkeypatch.context() as mp:
+        mp.setattr(packupdate.Change, "write", write)
+        with pytest.raises(Exception, match="the disk is full") as failed:
+            packupdate.run(d, "PACKO002")
+    assert str(failed.value).endswith(SINCE + "Late.jar")
+    assert mods(m) == {**before, "Late.jar.disabled": jar("late")}
+    m.lock.failed_plans.clear()
+    message = packupdate.run(d, "PACKO002")
+    assert message.startswith("Updated the pack to Test Pack 1.1") and SAME_NAME + "Packs-2 (2).jar" in message, message
+    there = mods(m)
+    assert there["Packs-2.jar"] == b"pack 2" and there["Packs-2 (2).jar.disabled"] == jar("mine") and "Packs-1.jar" not in there
+    assert sorted(ownfiles.own_files(fresh(m, http))) == ["mods/Late.jar.disabled", "mods/Packs-2 (2).jar.disabled"]

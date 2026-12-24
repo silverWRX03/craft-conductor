@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "craft_conductor"
-FILES = ("daemon.py", "web.py", "hub.py", "packupdate.py", "snapshots.py", "selfupdate.py", "manager.py")
+FILES = ("daemon.py", "web.py", "hub.py", "packupdate.py", "snapshots.py", "selfupdate.py", "manager.py", "ownfiles.py")
 
 
 class Found:
@@ -244,9 +244,12 @@ class Reader:
         if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Dict):  # ({"playit": "...", ...}[way]: any of them)
             got = [self.texts(file, fn, v, part) for v in node.value.values]
             return None if any(g is None for g in got) else [x for g in got for x in g]
-        if isinstance(node, ast.Attribute) and node.attr == "message" and file == "daemon.py":
-            # (the update's own answer, manager.apply's Result: a job ends with it when it worked, raises it when not)
-            got = []
+        if isinstance(node, ast.Attribute) and node.attr == "message" and file == "manager.py":
+            return ["{v}"]  # (Result.text's: read where the Result is made)
+        if isinstance(node, ast.Attribute) and node.attr in ("message", "text") and file == "daemon.py":
+            # (the update's own answer, manager.apply's Result: a job ends with it when it worked, raises it when not;
+            # its ``text`` has lines about the owner's own mod files too)
+            got = self.returns("manager.py", self.code.methods[("manager.py", "text")]) if node.attr == "text" else []
             for n in ast.walk(self.code.trees["manager.py"]):
                 if (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "Result" and n.args
                         and isinstance(n.args[0], ast.Constant) and n.args[0].value is True):

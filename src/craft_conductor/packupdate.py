@@ -347,6 +347,7 @@ class Change:
         self.archive: Path | None = None
         self.players: dict[str, dict] = {}         # its mods for players that aren't on Modrinth
         self.lost: list[str] = []                  # its files gone from Modrinth that couldn't be downloaded
+        self.aside: list[str] = []                 # your own mod files with the name of one of its files: switched off
         self.managed: list | None = None           # the server's installed mods, when write() changed them
 
     def settings(self) -> None:
@@ -422,6 +423,10 @@ class Change:
                 if rel in old and here != old[rel]:
                     self.kept.append(rel)  # (you changed it since the pack put it there)
                     continue
+            moved = None  # (your own mod file by this name)
+            if rel not in old and target.parent == self.m.mods_dir and target.suffix == ".jar":
+                for mine in ownfiles.in_the_way(self.m, {target.name: sha1}):
+                    moved = ownfiles.put_aside(mine)
             ownfiles.expect_the_packs(self.m, target, sha1)
             try:
                 put()
@@ -432,8 +437,12 @@ class Change:
                 log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s)", rel, e)
                 self.lost.append(target.name)
                 del self.files[rel]
+                if moved is not None:  # (nothing took its name)
+                    moved.rename(target)
                 continue
             self.written += 1
+            if moved is not None:
+                self.aside.append(moved.name)
         # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
         # the update takes away the ones the server had from Modrinth.
         kept = [x for x in self.m.lock.mods if not (x.key in self.p.remove and f"mods/{x.filename}" in self.files)]
@@ -563,6 +572,8 @@ def run(d, version: str) -> str:
         details.append(f"kept your changes to {files}")
     if p.kept_removed:
         details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
+    if change.aside:
+        details.append(ownfiles.same_name(change.aside))
     if change.lost:
         details.append(f"left out, gone from Modrinth: {', '.join(change.lost[:5])}")
     log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
@@ -601,13 +612,16 @@ def _update(d, change: Change) -> str:
             snapshots.record(archive, m)  # (so Roll back to this puts the pack's version back too, #358)
             try:
                 change.write()
-            except Exception:
+            except Exception as e:
                 # Never swapped in under a running server (its world would go on being written to the old
                 # folder, and be lost): stopped first, as Stop does, then put back as it was.
                 if d.proc and d.proc.running:
                     d.stop_server()
                     stopped = True
-                backup.restore(archive, m.server_dir)
+                own = snapshots.undo_update(archive, m)
+                if own:
+                    reason = e.friendly if isinstance(e, HttpError) else str(e)
+                    raise ModpackError(f"{reason}\n{ownfiles.added_since(own)}") from e
                 raise
             running = bool(d.proc and d.proc.running)
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
@@ -617,8 +631,9 @@ def _update(d, change: Change) -> str:
             if result.process:
                 d.proc = result.process
             if not result.ok:
-                raise ModpackError(result.message)
+                raise ModpackError(result.text)
             message = f"Updated the pack to {p.new.name}"
+            change.aside += result.aside
     except Exception:
         change.undo()
         if stopped:

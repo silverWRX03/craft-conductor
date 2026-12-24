@@ -10932,6 +10932,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1266,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with a few mods from Modrinth, one of them with an update ready, put a mod file of your own that fits the server in its mods folder. Name it exactly as the file the update brings (the file name is on the mod's Versions page on Modrinth). Update: the update works, and its message says that your file, now with (2) in its name, had the same file name as the update's, so it's kept but switched off. The Mods page has it switched off. Then get another update ready and start it. While the server starts with it, end Craft Conductor in the Task Manager (Details, craft-conductor.exe, End task), and end the server's java.exe too. Put another mod file of your own in the mods folder and open Craft Conductor again: it says the backup was put back, and names that file as added since the update began, kept but switched off. Switch both on on the Mods page and start the server: they load. (#634)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1267,
     "section": "0.31.5 candidate fixes",
     "step": "On a Windows 11 PC with an ARM processor (a Snapdragon laptop, say), use the Windows download of an earlier version and open the Craft Conductor page: the update offers its button and doesn't say 'this release has no download for your system'; press it, and the new version runs. The same with a friend's Craft Conductor. Then make a Vanilla server with the newest Minecraft, which needs Java 25, and press Start: Java is downloaded and the server runs. (#637)",

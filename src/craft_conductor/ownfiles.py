@@ -13,7 +13,7 @@ import os
 import zipfile
 from pathlib import Path
 
-from . import backup
+from . import backup, removal
 from .http import sha1_file
 
 log = logging.getLogger(__name__)
@@ -28,14 +28,23 @@ def _same(path: Path, sha1: str) -> bool:
         return False
 
 
-def _there(m, name: str, put: dict[str, str]) -> bool:
-    """A file in the mods folder is one an update put there: as it was, switched off since ("x.jar.disabled", and no
-    "x.jar"), or what came of it when copying it was cut off."""
+def _another(path: Path, sha1: str) -> bool:
+    """A whole mod file that isn't the one with this sha1 (nor half of it, from when copying it was cut off)."""
+    try:
+        return zipfile.is_zipfile(path) and sha1_file(path) != sha1
+    except OSError:
+        return False
+
+
+def _there(m, name: str, put: dict[str, str], whole: bool = False) -> bool:
+    """A file in the mods folder is one an update put there: as it was, or (not ``whole``) what came of it when copying
+    it was cut off; also switched off since ("x.jar.disabled")."""
     path, jar = m.mods_dir / name, name.removesuffix(backup.OFF)
-    if jar not in put or (jar != name and (m.mods_dir / jar).exists()):
+    if jar not in put:
         return False
     try:
-        return path.is_file() and (sha1_file(path) == put[jar] or not zipfile.is_zipfile(path))
+        return path.is_file() and (sha1_file(path) == put[jar] or not whole and not zipfile.is_zipfile(path)
+                                   and (jar == name or not (m.mods_dir / jar).exists()))
     except OSError:  # (can't tell: the owner's, so it's never lost)
         return False
 
@@ -77,10 +86,13 @@ def _packs(m) -> dict[str, str]:
     return {rel[len(folder):]: str(sha1).lower() for rel, sha1 in load_state(m.config.root)["files"].items() if rel.startswith(folder)}
 
 
-def own_files(m) -> list[str]:
-    """The owner's own mod files in the server folder, on or off (paths in it)."""
+def own_files(m, undoing: bool = False) -> list[str]:
+    """The owner's own mod files in the server folder, on or off (paths in it). ``undoing`` an update: also another
+    file by the name of a mod the lock file lists (the update had taken that mod's file out, or it was changed)."""
     packs, put = _packs(m), _put(m)
     names = [*m.unmanaged_jars(), *(x + backup.OFF for x in m.disabled_jars())]
+    if undoing:
+        names += [name for name, sha1 in _managed(m).items() if sha1 and _another(m.mods_dir / name, sha1)]
 
     def the_packs(name: str) -> bool:  # (it can have both again)
         jar = name.removesuffix(backup.OFF)
@@ -92,6 +104,41 @@ def own_files(m) -> list[str]:
 def _managed(m) -> dict[str, str]:
     """The mod files the lock file lists: name -> sha1 ("" for one from a site that gives another checksum)."""
     return {x.filename: (x.sha1 or "").lower() for x in m.lock.mods if not x.datapack}
+
+
+def in_the_way(m, files: dict[str, str]) -> list[Path]:
+    """The owner's own files that have the name of one an update is about to put in the mods folder (name -> sha1),
+    and aren't that very file. Asked before ``expect``."""
+    coming = {name.lower(): name for name in files}
+    if not any(name.lower() in coming for name in m.unmanaged_jars()):
+        return []
+    out = []
+    for path in (m.server_dir / rel for rel in own_files(m)):
+        name = coming.get(path.name.lower())  # (Windows takes Mine.jar and mine.jar for the same name, Linux doesn't)
+        if name and (m.mods_dir / name).exists() and (m.mods_dir / name).samefile(path) and not _same(path, files[name].lower()):
+            out.append(path)
+    return out
+
+
+def put_aside(path: Path) -> Path:
+    """Give an owner's own mod file another name, switched off: an update's file gets the name it had."""
+    dest = backup.free_name(path)
+    removal.rename(path, dest, wait=5)
+    log.info("your own %s is %s now: an update has a file of that name", path.name, dest.name)
+    return dest
+
+
+def names(files: list[str]) -> str:
+    """Mod files in a message: the first five, by the names they have switched on."""
+    return ", ".join(x.removesuffix(backup.OFF) for x in files[:5]) + (", …" if len(files) > 5 else "")
+
+
+def same_name(files: list[str]) -> str:
+    return f"Same file name as the update's, so kept but switched off: {names(files)}"
+
+
+def added_since(files: list[str]) -> str:
+    return f"Added since the update began, so kept but switched off: {names(files)}"
 
 
 def expect(m, files: dict[str, str]) -> None:
@@ -121,13 +168,15 @@ def keep_note(m) -> None:
         replace(m, _put(m))
 
 
-def settle(m) -> None:
-    """After an update, done or put back: only what's still there and nothing else lists stays noted."""
+def settle(m, whole: bool = False) -> None:
+    """After an update, done or put back, and at each start: only what's still there and nothing else lists stays noted.
+    (One deleted by hand and put there again later is the owner's. One switched off stays noted when a later update puts
+    the same file there once more.) ``whole``: the backup from before the update is back, so none is there half."""
     if not _note(m).exists():
         return
     managed, packs, put = _managed(m), _packs(m), _put(m)
-    replace(m, {name: sha1 for name, sha1 in put.items() if name not in managed and packs.get(name) != sha1
-                and (_there(m, name, put) or _there(m, name + backup.OFF, put))})
+    replace(m, {name: sha1 for name, sha1 in put.items() if _there(m, name + backup.OFF, put, whole)
+                or name not in managed and packs.get(name) != sha1 and _there(m, name, put, whole)})
 
 
 def replace(m, files: dict[str, str]) -> None:

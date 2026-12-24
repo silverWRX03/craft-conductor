@@ -491,13 +491,19 @@ def keep_switched_off(jar: Path, dest: Path) -> str | None:
     if any(p.is_file() and filecmp.cmp(jar, p, shallow=False)
            for pattern in ("*.jar", "*.jar" + OFF) for p in dest.parent.glob(pattern)):
         return None
-    stem = dest.name.removesuffix(OFF).removesuffix(".jar")
+    dest = free_name(dest)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(jar, dest)
+    return dest.name
+
+
+def free_name(jar: Path) -> Path:
+    """Where a mod file can go switched off, beside ``jar`` or by its name: no file there has the name, on or off."""
+    stem = jar.name.removesuffix(OFF).removesuffix(".jar")
     base = re.sub(r" \(\d+\)$", "", stem)
     for name in itertools.chain([stem], (f"{base} ({n})" for n in itertools.count(2))):
-        if not any(dest.with_name(name + x).exists() for x in (".jar", ".jar" + OFF)):
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(jar, dest.with_name(name + ".jar" + OFF))
-            return name + ".jar" + OFF
+        if not any(jar.with_name(name + x).exists() for x in (".jar", ".jar" + OFF)):
+            return jar.with_name(name + ".jar" + OFF)
 
 
 def _about_file(path: Path) -> dict | None:

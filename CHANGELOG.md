@@ -66,6 +66,7 @@ its fix will say which version it's in.
 - **Remove** for a library mod under **What went wrong** on the Dashboard also removed the mods that need it, without asking, and the next start ran the world without them. It names them and asks first now, like **Manage Mods** (#622).
 - On your Mods page, setting a mod from **Players** to **Both** took it out of your friends' download until an update had put it on the server, for good if that update failed, and its tag said **Server** meanwhile. Friends keep it the whole time now, and the tag says **Both**. The same goes for a saved mod list that brings a mod back from **Players** (#627).
 - On a Windows PC with an ARM processor (a Snapdragon laptop, say), Craft Conductor and your friends' Craft Conductor couldn't update themselves: they looked for a download that doesn't exist. They take the Windows download now, which runs there too. A server that needs Java 8, 17 or 25 can be started there as well: Eclipse Temurin has no build of those for such a PC, so the usual Windows one is used (#637).
+- A mod file of your own could also be lost by an update: one you put in the mods folder after the update began was gone when that update failed, or was cut off (the computer turned off), and was undone. One with the same file name as one of the update's files was replaced by it. Both are kept in the mods folder now, switched off, and the message names them (#634).
 
 ## 0.31.4 (2026-12-19)
 

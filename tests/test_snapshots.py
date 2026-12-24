@@ -346,8 +346,8 @@ def test_the_command_lines_restore_keeps_your_own_mod_files_too(own_files, monke
 
 
 def test_what_a_roll_back_doesnt_keep(own_files):
-    """Only the owner's own files: not the modpack's (it has them), nor anything after a failed update's own
-    way back; and a backup without the mods leaves the ones there now as they are."""
+    """Only the owner's own files: not the modpack's (it has them); and a backup without the mods leaves the ones
+    there now as they are."""
     from craft_conductor import packupdate
     from craft_conductor.http import sha1_file
     m = own_files.manager
@@ -359,9 +359,6 @@ def test_what_a_roll_back_doesnt_keep(own_files):
     state.write_text(json.dumps({"files": {"mods/Pack.jar": sha1_file(m.mods_dir / "Pack.jar"), "mods/Changed.jar": "0" * 40}}))
     assert snapshots.roll_back(archive, m).endswith(KEPT + "Changed.jar")
     assert own_files.files()["server"] == {"Changed.jar.disabled": "changed by you"}
-    own_files.put(server={"Late.jar": "late"})
-    backup.restore(archive, m.server_dir)  # (as after a failed update)
-    assert own_files.files()["server"] == {}
     own_files.put(players={"Mine.jar": "one"})
     configmod.set_value(m.config.path, "backups", "include", '["world"]')
     m.reload_config()
