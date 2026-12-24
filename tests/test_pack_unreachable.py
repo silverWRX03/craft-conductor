@@ -272,6 +272,14 @@ def test_no_file_is_left_when_it_cant_be_kept(m, http, monkeypatch):
     assert not [p.name for p in m.config.state_dir.iterdir() if packfiles.KEPT in p.name]
 
 
+def test_a_deleted_servers_folder_isnt_made_again(m):
+    """Its pack's file was still being looked up when the server was deleted: the late answer isn't kept."""
+    from craft_conductor.removal import rmtree
+    rmtree(m.config.root)
+    assert packfiles.describe(m)["kind"] == "modrinth"
+    assert not m.config.root.exists()
+
+
 def m_sha1(http, version: str) -> str:
     return hashlib.sha1(next(data for url, data in http.files.items() if f"/{version}/" in url)).hexdigest()
 
