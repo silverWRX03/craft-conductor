@@ -36,6 +36,7 @@ ABOUT = "craft-conductor/backup.json"   # in a backup, beside server/: what it h
 LOCKED = "craft-conductor/locked.bin"   # ...and its locked part (lockbox.py)
 LEFT_OUT = "craft-conductor/left-out.json"  # ...and the files that couldn't be read (see create), when there are any
 KEPT = "craft-conductor/kept.json"      # restoring: the server's own files moved into the new folder
+DONE_WITH = '{"done with": true}'      # the note of a backup nobody needs that couldn't be deleted yet (discard)
 
 
 class RestoreError(ValueError):
@@ -267,19 +268,79 @@ def _remove_stale_parts(backups_dir: Path) -> None:
             pass
 
 
-def list_backups(backups_dir: Path) -> list[Path]:
+def _archives(backups_dir: Path) -> list[Path]:
     if not backups_dir.exists():
         return []
     # Oldest first: by the time in the name, then (for two in the same second) by when it was made.
     return sorted(backups_dir.glob(f"*{SUFFIX}"), key=lambda p: (p.name[:15], p.stat().st_mtime_ns, p.name))
 
 
-def prune(backups_dir: Path, keep: int) -> list[Path]:
-    backups = list_backups(backups_dir)
-    removed = backups[:-keep] if keep > 0 else []
-    for path in removed:
-        path.unlink()
-        path.with_name(path.name + ".json").unlink(missing_ok=True)  # (its snapshot note: snapshots.py)
+def list_backups(backups_dir: Path) -> list[Path]:
+    return [p for p in _archives(backups_dir) if not _done_with(p)]
+
+
+def _note(archive: Path) -> Path:
+    return archive.with_name(archive.name + ".json")  # (its snapshot note: snapshots.py)
+
+
+def _done_with(archive: Path) -> bool:
+    """Whether this one only waits to be deleted (see discard)."""
+    try:
+        note = _note(archive)
+        return note.stat().st_size <= len(DONE_WITH) and private.read_text(note) == DONE_WITH
+    except (OSError, ValueError):
+        return False
+
+
+def _delete(archive: Path) -> None:
+    archive.unlink(missing_ok=True)
+    _note(archive).unlink(missing_ok=True)
+
+
+def discard(archive: Path) -> bool:
+    """Delete a backup nobody needs any more. One that can't be deleted now (a virus scanner or a sync program has it
+    open) is no error: its note says so, it's not listed as a backup, and the next clean-up tries again (prune)."""
+    try:
+        _delete(archive)
+        return True
+    except OSError as e:
+        if _done_with(archive):  # (said the first time)
+            return False
+        log.warning("couldn't delete %s, which isn't needed any more (%s): the next clean-up of old backups tries again",
+                    archive.name, e)
+    try:
+        if archive.exists():
+            private.write_text(_note(archive), DONE_WITH)
+    except OSError as e:  # (then it's a backup like the others, and goes when it's old)
+        log.warning("couldn't note that %s isn't needed any more: %s", archive.name, e)
+    return False
+
+
+def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
+    """Delete the old backups, all but the newest ``keep``, and say which went. It comes after something that worked
+    (a setup, an update, a new backup), which one that can't be deleted now doesn't turn into a failure: that's
+    logged, and the next clean-up tries again. ``asked``: the person pressed a button for just this, so it's an error
+    (once the others are gone)."""
+    removed, failed = [], None
+    try:
+        for path in _archives(backups_dir):
+            if _done_with(path) and discard(path):
+                log.info("deleted %s, which couldn't be deleted before", path.name)
+        backups = list_backups(backups_dir)
+    except OSError as e:
+        if asked:
+            raise
+        log.warning("couldn't look for old backups in %s (%s): the next clean-up tries again", backups_dir, e)
+        return []
+    for path in backups[:-keep] if keep > 0 else []:
+        try:
+            _delete(path)
+            removed.append(path)
+        except OSError as e:
+            failed = failed or e
+            log.warning("couldn't delete the old backup %s (%s): the next clean-up tries again", path.name, e)
+    if failed and asked:
+        raise failed
     return removed
 
 
