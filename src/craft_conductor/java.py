@@ -23,7 +23,6 @@ import hashlib
 import json
 import logging
 import os
-import platform
 import re
 import shutil
 import subprocess
@@ -38,6 +37,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
+from . import osinfo
 from .config import Config
 from .http import HttpClient
 from .removal import rmtree
@@ -198,7 +198,7 @@ def _rosetta() -> bool:
 
 def host_platform() -> tuple[str, str]:
     """(os, architecture) in Adoptium's vocabulary."""
-    system = platform.system().lower()
+    system = osinfo.system().lower()
     if system == "darwin":
         os_name = "mac"
     elif system == "windows":
@@ -207,7 +207,7 @@ def host_platform() -> tuple[str, str]:
         os_name = "alpine-linux"
     else:
         os_name = "linux"
-    arch = arch_name(platform.machine())
+    arch = arch_name(osinfo.machine())
     if os_name == "mac" and arch == "x64" and _rosetta():
         arch = "aarch64"
     return os_name, arch
@@ -215,7 +215,7 @@ def host_platform() -> tuple[str, str]:
 
 def install_folders() -> list[str]:
     """Where Java is usually installed on this kind of computer (glob patterns for its java)."""
-    system = platform.system()
+    system = osinfo.system()
     if system == "Windows":
         bases = dict.fromkeys(filter(None, [os.environ.get("ProgramFiles"), os.environ.get("ProgramW6432"),
                                             os.environ.get("ProgramFiles(x86)"),

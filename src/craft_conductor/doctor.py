@@ -22,7 +22,7 @@ import time
 import zipfile
 from dataclasses import asdict, dataclass
 
-from . import __version__
+from . import __version__, osinfo
 from .properties import number, read_properties
 
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
@@ -368,8 +368,8 @@ def report_zip(m, checks: list[Check], log_file) -> bytes:
                    "Look through it before sharing it.\n")
         z.writestr("checks.json", json.dumps([asdict(c) for c in checks], indent=2))
         z.writestr("system.json", json.dumps({
-            "craft-conductor": __version__, "os": platform.platform(), "python": platform.python_version(),
-            "machine": platform.machine(), "cpus": os.cpu_count(), "time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
+            "craft-conductor": __version__, "os": osinfo.description(), "python": platform.python_version(),
+            "machine": osinfo.machine(), "cpus": os.cpu_count(), "time": time.strftime("%Y-%m-%d %H:%M:%S %z"),
             "minecraft": m.lock.minecraft, "loader": m.lock.loader, "loader_version": m.lock.loader_version,
             "java_major": m.lock.java_major, "mods": [f"{x.name} {x.version_number}" for x in m.lock.mods]}, indent=2))
         for name, path in ((CONFIG_NAME, m.config.root / CONFIG_NAME), ("server.properties", m.server_dir / "server.properties")):

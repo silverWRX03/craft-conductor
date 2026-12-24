@@ -10884,6 +10884,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1260,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, with Craft Conductor installed with pip on Python 3.12.0 to 3.12.7 (python --version says which) and the computer kept busy (CPU at 100%), open Check my setup ten times and start and stop a server three times. The control panel is still there each time, and no black window flashes. In the download for Windows, make a report from Check my setup and open system.json in it: 'os' is this computer's Windows with its build number (as winver shows it) and 'machine' its processor (AMD64, or ARM64 on an ARM computer). (#628)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1261,
     "section": "0.31.5 candidate fixes",
     "step": "Make a server at home, whitelist off, and press Start. While it's still starting, save a playit.gg address (or any name ending in .joinmc.link) on its Settings page. When the server is up, the bell and the server's Activity say its whitelist is now on, the Players page shows it on, and the console shows whitelist on.",

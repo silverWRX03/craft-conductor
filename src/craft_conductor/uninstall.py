@@ -53,7 +53,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import platform
 import re
 import stat
 import subprocess
@@ -64,7 +63,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 from typing import Callable, Iterable, Mapping, Protocol
 
-from . import config as configmod, folders, locations, lockbox
+from . import config as configmod, folders, locations, lockbox, osinfo
 
 README = locations.README
 PLAYERS_TOLD = "Craft Conductor is being removed from this computer"  # (told in game to players on a server)
@@ -374,7 +373,7 @@ def _prefix() -> str:
 
 
 def _system() -> str:
-    return {"Windows": "windows", "Darwin": "darwin"}.get(platform.system(), "linux")
+    return {"Windows": "windows", "Darwin": "darwin"}.get(osinfo.system(), "linux")
 
 
 def _env(env: Mapping[str, str], name: str) -> str:

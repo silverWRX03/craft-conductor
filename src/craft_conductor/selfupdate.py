@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import logging
 import os
-import platform
 import re
 import subprocess
 import sys
@@ -33,7 +32,7 @@ from dataclasses import asdict, dataclass, field
 from importlib import metadata
 from pathlib import Path
 
-from . import __version__
+from . import __version__, osinfo
 from .http import HashMismatch, HttpClient, HttpError, sha256_file
 
 log = logging.getLogger(__name__)
@@ -174,8 +173,8 @@ def friend_build() -> bool:
 def asset_name(friend: bool | None = None) -> str:
     """The release file for this computer, e.g. ``craft-conductor-windows-x64.exe``
     (``craft-conductor-join-...`` for the friends' download, which updates to the same)."""
-    system = {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux")
-    machine = platform.machine().lower()
+    system = {"Windows": "windows", "Darwin": "macos"}.get(osinfo.system(), "linux")
+    machine = osinfo.machine().lower()
     arch = "arm64" if machine in ("arm64", "aarch64") else "x64"
     prefix = FRIEND_PREFIX if (friend_build() if friend is None else friend) else PREFIX
     return f"{prefix}-{system}-{arch}{'.exe' if system == 'windows' else ''}"

@@ -19,6 +19,8 @@ import struct
 import subprocess
 import time
 
+from . import osinfo
+
 STATUS_PAGE = "https://status.playit.gg"
 DOWNLOAD = "https://playit.gg/download"
 GUIDE = "https://playit.gg/support/"
@@ -232,8 +234,7 @@ def platform() -> str:
 def installer_asset(release: dict, machine: str | None = None) -> dict:
     """The Windows installer in a playit-agent release: {"version", "name", "url", "sha256", "size"}.
     Only a signed .msi from playit.gg's own GitHub release, with the SHA-256 GitHub lists for it."""
-    import platform as pf
-    machine = (machine or pf.machine() or "").lower()
+    machine = (machine or osinfo.machine()).lower()
     arch = "x86_64" if machine in ("amd64", "x86_64", "arm64", "aarch64") else "x86"  # (Windows on Arm runs x86_64)
     name = f"playit-windows-{arch}-signed.msi"
     version = str(release.get("tag_name") or "")

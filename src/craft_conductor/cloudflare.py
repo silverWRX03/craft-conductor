@@ -20,13 +20,13 @@ import hashlib
 import json
 import logging
 import os
-import platform as pf
 import re
 import subprocess
 import threading
 import time
 from pathlib import Path
 
+from . import osinfo
 from .tunnel import AgentError, check_signature
 
 log = logging.getLogger(__name__)
@@ -49,8 +49,8 @@ STATE = "cloudflared.json"   # in the tools folder: what was downloaded (version
 
 def asset_name(system: str | None = None, machine: str | None = None) -> str | None:
     """cloudflared's file for this computer in Cloudflare's release; None on a Mac (Homebrew instead)."""
-    system = (system or pf.system()).lower()
-    machine = (machine or pf.machine() or "").lower()
+    system = (system or osinfo.system()).lower()
+    machine = (machine or osinfo.machine()).lower()
     if system == "windows":
         return "cloudflared-windows-386.exe" if machine in ("x86", "i386", "i686") else "cloudflared-windows-amd64.exe"
     if system == "linux":
@@ -138,7 +138,7 @@ def installed(folder: Path) -> dict:
         state = {}
     if path.is_file() and isinstance(state, dict) and state.get("sha256"):
         return {"path": str(path), "version": str(state.get("version", "")), "ours": True}
-    if pf.system() == "Darwin":
+    if osinfo.system() == "Darwin":
         for brew in ("/opt/homebrew/bin/cloudflared", "/usr/local/bin/cloudflared"):
             if os.path.isfile(brew):
                 return {"path": brew, "version": "", "ours": False}
