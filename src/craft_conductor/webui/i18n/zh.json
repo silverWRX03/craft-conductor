@@ -3991,6 +3991,8 @@
   "changing the loader of an installed server isn't supported": "不支持更改已安装服务器的加载器",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} 由 Craft Conductor 管理：请改为从列表中移除",
   "there's no {file} in the {folder} folder": "{folder} 文件夹中没有 {file}",
+  "the server is using {file}: stop the server first": "服务器正在使用 {file}：请先停止服务器",
+  "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} 已在其他程序中打开（或者 Windows 不允许 Craft Conductor 更改它）：请关闭它后重试",
   "a mod on the list, or the modpack, has a file named {file}: rename yours first": "列表中的某个模组或整合包已有名为 {file} 的文件：请先给你的文件改名",
   "{file} is in the {folder} folder already, switched off: remove or rename that one first": "{folder} 文件夹中已有 {file}（已关闭）：请先移除它或给它改名",
   "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{folder} 文件夹中有两个 {file}，一个已开启，一个已关闭：请先移除其中一个或给它改名",

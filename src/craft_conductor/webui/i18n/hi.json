@@ -3991,6 +3991,8 @@
   "changing the loader of an installed server isn't supported": "इंस्टॉल हो चुके सर्वर का लोडर बदलना संभव नहीं है",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} को Craft Conductor सँभालता है: इसके बजाय इसे सूची से हटाएँ",
   "there's no {file} in the {folder} folder": "{folder} फ़ोल्डर में {file} नहीं है",
+  "the server is using {file}: stop the server first": "सर्वर {file} का इस्तेमाल कर रहा है: पहले सर्वर रोकें",
+  "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} किसी दूसरे प्रोग्राम में खुली है (या Windows Craft Conductor को उसे बदलने नहीं दे रहा): उसे बंद करें और फिर कोशिश करें",
   "a mod on the list, or the modpack, has a file named {file}: rename yours first": "सूची के किसी मॉड या मॉडपैक की फ़ाइल का नाम पहले से {file} है: पहले अपनी फ़ाइल का नाम बदलें",
   "{file} is in the {folder} folder already, switched off: remove or rename that one first": "{file} पहले से {folder} फ़ोल्डर में है, बंद किया हुआ: पहले उसे हटाएँ या उसका नाम बदलें",
   "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{folder} फ़ोल्डर में {file} दो बार है, एक चालू और एक बंद: पहले दोनों में से एक को हटाएँ या उसका नाम बदलें",
