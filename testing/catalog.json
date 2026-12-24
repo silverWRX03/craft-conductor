@@ -10964,6 +10964,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1270,
+    "section": "0.31.5 candidate fixes",
+    "step": "With the server stopped, put a mod file of your own in its mods folder and switch it off on the Mods page. Put another file with the same name in the folder: the page lists it twice, one with the tag off. Press Switch off on the one that's on, and Switch on on the other: each time a message says the file is in the folder twice, on and switched off, and to remove or rename one of the two first. Both files are still in the folder. Press Remove on the one with the tag off: only that one is gone, and the other can be switched off and on again. On a plugin server (Paper) it says plugins instead of mods. (#641)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1271,
     "section": "0.31.5 candidate fixes",
     "step": "On Windows, open PowerShell in a server's folder (the one with craft-conductor.lock.json) and paste: while ($true) { $f = [IO.File]::Open(\"$pwd\\craft-conductor.lock.json\", 'Open', 'Read', 'Read'); Start-Sleep -Milliseconds 100; $f.Close(); Start-Sleep -Milliseconds 200 }. It holds that file open again and again, as an antivirus may. Leave it running. With a mod update ready, update the server: the update works and stays, and nothing says \"Access is denied\". Add a mod on the Mods page and remove it again: both work. Then close PowerShell. (#640)",

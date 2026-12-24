@@ -2,16 +2,20 @@
 off or couldn't be undone (#595). A roll back kept such a file, switched off, and named it as the owner's."""
 
 import io
+import os
 import shutil
 import zipfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import backup, config as configmod, modpack, ownfiles, packupdate, snapshots
+from craft_conductor import backup, clientpack, config as configmod, modpack, ownfiles, packupdate, snapshots
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
+from craft_conductor.manager import UpgradeError
 
+from test_hub import login
 from test_manager import manager, update
 from test_pack_update import build, publish
 
@@ -515,3 +519,54 @@ def test_your_own_file_and_a_pack_update(make_config, http, modrinth, monkeypatc
     there = mods(m)
     assert there["Packs-2.jar"] == b"pack 2" and there["Packs-2 (2).jar.disabled"] == jar("mine") and "Packs-1.jar" not in there
     assert sorted(ownfiles.own_files(fresh(m, http))) == ["mods/Late.jar.disabled", "mods/Packs-2 (2).jar.disabled"]
+
+
+# ------------------------------------------------------------------ one that's on and one that's off, of the same name (#641)
+@pytest.mark.parametrize("system", ["here", "Linux"])
+def test_switching_one_never_writes_over_the_other(hub_env, monkeypatch, system):
+    hub, c = hub_env
+    login(c)
+    m = hub.get("alpha").m
+    m.mods_dir.mkdir(parents=True, exist_ok=True)
+    on, off = m.mods_dir / "Mine.jar", m.mods_dir / "Mine.jar.disabled"
+
+    def ask(action, **more):
+        code, answer, _ = c.post("/api/servers/alpha/mods/jar", {"name": "Mine.jar", "action": action, **more})
+        return code, answer.get("error"), {p.name: p.read_bytes() for p in m.mods_dir.glob("Mine*")}
+    if system == "Linux":  # (a rename writes over what's there)
+        monkeypatch.setattr(Path, "rename", lambda self, to: os.replace(self, to))
+    on.write_bytes(b"new")
+    off.write_bytes(b"old")
+    both = {on.name: b"new", off.name: b"old"}
+    why = "Mine.jar is in the mods folder twice, on and switched off: remove or rename one of the two first"
+    assert ask("disable") == ask("enable") == ask("enable", off=True) == (400, why, both)
+    assert ask("remove", off=True) == (200, None, {on.name: b"new"})  # (the row that's off: it took the other one)
+    assert ask("disable", off=False) == (200, None, {off.name: b"new"})
+    on.write_bytes(b"newer")
+    assert ask("remove", off=False) == (200, None, {off.name: b"new"})
+    assert ask("remove", off=False) == (200, None, {})
+
+
+def test_the_one_thats_off_beside_an_updates_file(server):
+    """(An own file switched off, and then an update brings one of that name.)"""
+    m, _ = server
+    off = m.mods_dir / "AAA-1.0.jar.disabled"
+    off.write_bytes(b"mine")
+    with pytest.raises(UpgradeError, match="twice"):
+        m.set_jar("AAA-1.0.jar", "enable", True)
+    m.set_jar("AAA-1.0.jar", "remove", True)
+    assert not off.exists() and (m.mods_dir / "AAA-1.0.jar").exists()
+
+
+def test_the_crash_help_never_writes_over_a_file_friends_have(hub_env):
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    theirs = clientpack.client_dir(d.m.config) / "Mine.jar"
+    for path, text in ((d.m.mods_dir / "Mine.jar", b"the server's"), (theirs, b"friends'")):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text)
+    d.problem = {"actions": [{"kind": "jar-to-players", "filename": "Mine.jar", "name": "Mine"}]}
+    code, answer, _ = c.post("/api/servers/alpha/problem/fix", {"kind": "jar-to-players", "filename": "Mine.jar"})
+    assert code == 409 and answer["error"] == "friends' download already has Mine.jar"
+    assert theirs.read_bytes() == b"friends'" and (d.m.mods_dir / "Mine.jar").read_bytes() == b"the server's"
