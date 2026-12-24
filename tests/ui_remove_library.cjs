@@ -29,7 +29,7 @@ const assert = require('node:assert/strict');
     await asked.waitFor();
     await page.getByRole('button', { name: remove, exact: true }).click();
     await page.locator('.problem .ok-text').waitFor();
-    assert.equal(await picked(), 'extra,fabric-api');
+    assert.equal(await picked(), 'extra');  // (both mods that need it are gone with it; the third stays)
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
