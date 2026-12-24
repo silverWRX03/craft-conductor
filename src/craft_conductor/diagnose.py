@@ -17,7 +17,6 @@ patterns and maps what it finds (mod ids, jar names) to the installed mods:
 from __future__ import annotations
 
 import re
-import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -87,14 +86,28 @@ def headline(message: str, limit: int = 400) -> str:
     return out[:limit]
 
 
+def _reports(server_dir: Path) -> list[tuple[float, Path]]:
+    """Minecraft's crash reports, and when each was written."""
+    out = []
+    for p in (server_dir / "crash-reports").glob("crash-*.txt"):
+        try:
+            out.append((p.stat().st_mtime, p))
+        except OSError:  # (deleted meanwhile)
+            continue
+    return out
+
+
+def last_report(server_dir: Path) -> float:
+    """When the newest crash report there was written (0: none). Asked right before a start: only newer ones are that
+    start's own. (Not the time of the start: a disk can count in whole seconds, or by another computer's clock.)"""
+    return max((written for written, _ in _reports(server_dir)), default=0.0)
+
+
 def _crash_report(server_dir: Path, since: float) -> str:
-    folder = server_dir / "crash-reports"
-    if not folder.is_dir():
+    """The newest crash report written after ``since``."""
+    written, newest = max(_reports(server_dir), default=(0.0, None))
+    if newest is None or written <= since:
         return ""
-    reports = [p for p in folder.glob("crash-*.txt") if p.stat().st_mtime >= since - 5]
-    if not reports:
-        return ""
-    newest = max(reports, key=lambda p: p.stat().st_mtime)
     try:
         return newest.read_text(encoding="utf-8", errors="replace")[:200_000]  # (UTF-8, as Minecraft writes it)
     except OSError:
@@ -114,8 +127,9 @@ def _helper_jars(server_dir: Path) -> list[Path]:
     return out
 
 
-def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: float | None = None) -> Diagnosis:
-    """Find the mods to blame. ``mods`` are the installed ModFiles (for names and file names)."""
+def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: float = float("inf")) -> Diagnosis:
+    """Find the mods to blame. ``mods`` are the installed ModFiles (for names and file names). ``since``: only a crash
+    report written after this counts (last_report, from before the start); none unless it's given."""
     from .configs import jar_mods, jars
     by_file = {m.filename: m for m in mods}
     ids: dict[str, str] = {}   # mod id -> jar file name
@@ -134,7 +148,7 @@ def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: f
 
     text = "\n".join(lines)
     if server_dir is not None:
-        text += "\n" + _crash_report(server_dir, since if since is not None else time.time() - 600)
+        text += "\n" + _crash_report(server_dir, since)
 
     found: dict[str, Suspect] = {}
 

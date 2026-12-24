@@ -179,6 +179,7 @@ class ServerProcess:
         self._reader: threading.Thread | None = None
         self.stopping = False
         self.typed_stop = TypedStop()
+        self.reports_since = float("inf")  # (diagnose.last_report before it started: Manager.start_server)
 
     @property
     def running(self) -> bool:
@@ -253,6 +254,15 @@ class ServerProcess:
             if not self.running:
                 return False
         return False
+
+    def ended_by_itself(self) -> bool:
+        """It ended, and nobody told it to: neither Craft Conductor, nor "stop" in its console or the game, nor another
+        program (a signal, on Linux and macOS); and all it said has been read. False when that isn't sure."""
+        if not self.proc or self.running or self.stopping:
+            return False
+        if self._reader:
+            self._reader.join(timeout=5)
+        return self._all_read() and self.typed_stop.by is None and (self.returncode or 0) >= 0
 
     def send(self, command: str, keep: bool = False) -> None:
         """Type a command into the server's console. ConsoleStuck when the server doesn't take it (see _Console)."""

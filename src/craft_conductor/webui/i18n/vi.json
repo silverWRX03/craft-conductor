@@ -5293,6 +5293,8 @@
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} đã dùng tới những phần của Minecraft mà chỉ máy người chơi mới có.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Nếu chỉ người chơi cần nó, hãy chuyển nó sang mod của người chơi: nó sẽ không còn trên máy chủ từ lần khởi động sau và vẫn có trong bản tải về cho bạn bè.",
   "Blocks and items it added to the world would go too (a backup is made first).": "Các khối và vật phẩm nó đã thêm vào thế giới cũng sẽ mất (một bản sao lưu được tạo trước).",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and in your friends' download (Friends → players' mods, your own files).": "Nếu chỉ người chơi cần nó, hãy chuyển nó sang mod của người chơi: nó sẽ không còn trên máy chủ từ lần khởi động sau và nằm trong bản tải về cho bạn bè (Bạn bè → mod của người chơi, tệp của riêng bạn).",
+  "Blocks and items it added to the world would go too: make a backup first.": "Các khối và vật phẩm nó đã thêm vào thế giới cũng sẽ mất: hãy tạo một bản sao lưu trước.",
   "The server is set to an address this computer doesn't have": "Máy chủ được đặt một địa chỉ mà máy tính này không có",
   "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "server-ip, trong cài đặt của máy chủ, chứa một địa chỉ không phải của máy tính này: có thể router mới đã cấp cho nó địa chỉ khác.",
   "Without an address there, the server uses every one this computer has.": "Nếu để trống, máy chủ dùng mọi địa chỉ mà máy tính này có.",

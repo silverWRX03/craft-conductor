@@ -175,6 +175,216 @@ def test_blamed_by_the_crash_report(tmp_path):
         assert explain.explain(said, tmp_path, mods, since=time.time() - 60, kind="start")["cause"] == cause
 
 
+# Moved by itself only when the start surely failed over it: how Fabric 26.x, NeoForge 26.2 and Forge 1.20.1 say so.
+SCREEN = "java.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen"
+REFUSES = "java.lang.RuntimeException: Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER"
+
+
+def fabric(mod, error, more=""):
+    return (f"[12:00:03] [main/ERROR]: Failed to start the minecraft server\n"
+            f"java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by '{mod}' at 'com.{mod}.Main'!\n"
+            "\tat net.fabricmc.loader.impl.FabricLoaderImpl.lambda$invokeEntrypoints$0(FabricLoaderImpl.java:418)\n"
+            "\tat knot//net.minecraft.server.Main.main(Main.java:114)\n"
+            f"{more}Caused by: {error}\n\tat knot//com.{mod}.Main.onInitialize(Main.java:4)\n\t... 7 more")
+
+
+def neoforge(mod, error):
+    return (f"[12:00:03] [modloading-worker-0/ERROR] [ne.ne.fm.ja.FMLModContainer/LOADING]: Failed to create mod instance. ModID: {mod}, class com.{mod}.Main\n"
+            f"{error}\n\tat TRANSFORMER/{mod}@1.0/com.{mod}.Main.<init>(Main.java:4) ~[{mod}.jar:1.0] {{re:classloading}}\n"
+            "[12:00:04] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server\n"
+            f"net.neoforged.fml.ModLoadingException: Loading errors encountered:\n\t- {mod.title()} ({mod}) has failed to load correctly\n\t  {error}\n\n"
+            "\tat net.neoforged.fml.ModLoader.waitForFuture(ModLoader.java:253) ~[loader-11.0.13.jar:11.0] {}\n"
+            "[12:00:04] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Closing FML Loader 70573fa\n"
+            "[12:00:04] [main/INFO] [ne.ne.fm.ModLoader/]: Clearing ModLoader\n"
+            "net.neoforged.fml.startup.FatalStartupException: Couldn't find Minecraft server thread. Startup likely failed.\n"
+            "\tat net.neoforged.fml.startup.Server.main(Server.java:23)")
+
+
+def forge(mod, error):
+    return (f"[24Dec2026 12:00:03.120] [modloading-worker-0/ERROR] [net.minecraftforge.fml.javafmlmod.FMLModContainer/LOADING]: Failed to create mod instance. ModID: {mod}, class com.{mod}.Main\n"
+            f"java.lang.reflect.InvocationTargetException: null\n\tat java.lang.reflect.Constructor.newInstance(Constructor.java:480) ~[?:?] {{}}\n"
+            f"Caused by: {error}\n\tat com.{mod}.Main.<init>(Main.java:4) ~[{mod}.jar%23180!/:1.0] {{re:classloading}}\n\t... 9 more\n"
+            "[24Dec2026 12:00:04.001] [main/FATAL] [net.minecraftforge.server.loading.ServerModLoader/]: Crash report saved to ./crash-reports/crash-2026-12-24_12.00.04-fml.txt\n"
+            "[24Dec2026 12:00:04.010] [main/ERROR] [net.minecraft.server.Main/FATAL]: Failed to start the minecraft server\n"
+            f"net.minecraftforge.fml.LoadingFailedException: Loading errors encountered: [\n\t{mod.title()} ({mod}) has failed to load correctly\n\u00a77{error}\n]\n"
+            "\tat net.minecraftforge.fml.ModLoader.waitForTransition(ModLoader.java:246) ~[fmlcore-1.20.1-47.3.0.jar%23141!/:?] {}")
+
+
+LOADERS = [(fabric, SCREEN), (neoforge, SCREEN), (neoforge, REFUSES), (forge, REFUSES)]
+
+
+@pytest.fixture
+def two_mods(tmp_path):
+    """Blocky (it adds blocks) and Broken; what Minecraft said, explained."""
+    from types import SimpleNamespace
+    import json
+    import zipfile
+    (tmp_path / "mods").mkdir()
+    mods = []
+    for mod in ("blocky", "broken"):
+        with zipfile.ZipFile(tmp_path / "mods" / f"{mod}.jar", "w") as z:
+            z.writestr("fabric.mod.json", json.dumps({"id": mod, "name": mod.title()}))
+        mods.append(SimpleNamespace(name=mod.title(), filename=f"{mod}.jar"))
+    return lambda text, kind="start", **more: explain.explain(text.split("\n"), tmp_path, mods, kind=kind, **more)
+
+
+def caught(error):
+    """An error that Blocky printed and got over."""
+    return ("[12:00:00] [main/ERROR]: Couldn't set up the recipe viewer, going on without it\n"
+            f"{error}\n\tat TRANSFORMER/blocky@1.0/com.blocky.compat.Viewer.<init>(Viewer.java:9) ~[blocky.jar:?]\n")
+
+
+@pytest.mark.parametrize("loader, error", LOADERS)
+def test_the_mod_the_start_failed_over(two_mods, loader, error):
+    e = two_mods(loader("blocky", error))
+    assert e["cause"] == "players-only" and e["title"] == "Blocky only runs on players' computers" and e["sure"], e
+    # A server that had started with it: never sure.
+    e = two_mods(loader("blocky", error), kind="crash")
+    assert e["title"] == "Blocky stopped the server" and not e["sure"] and "backup" in e["words"]
+
+
+@pytest.mark.parametrize("loader, error", LOADERS)
+def test_an_error_a_mod_got_over(two_mods, loader, error):
+    other = "java.lang.IllegalStateException: config/broken.json: unexpected end of file"
+    # Another mod stops the start: that one is named first, and Blocky isn't one that only players run.
+    e = two_mods(caught(error) + loader("broken", other))
+    assert e["cause"] == "mod" and "Broken" in e["title"].split(",")[0] and e["actions"][0]["name"] == "Broken", e
+    # Minecraft went on, and ended without a word.
+    e = two_mods(caught(error) + "[12:00:05] [main/INFO]: Preparing spawn area: 12%")
+    assert e["cause"] == "mod", e
+    # It was the last thing printed: explained, with the button, and never sure.
+    e = two_mods(caught(error).rstrip("\n"))
+    assert e["cause"] == "players-only" and e["title"] == "Blocky stopped the server" and not e["sure"], e
+    assert e["actions"][0]["label"] == "Move Blocky to players' mods"
+
+
+def test_errors_of_two_mods_in_one(two_mods):
+    """Fabric adds the second mod's error to the first one's, without the second mod's name."""
+    second = f"\tSuppressed: {SCREEN}\n\t\tat knot//com.blocky.Main.onInitialize(Main.java:4)\n\t\t... 7 more\n"
+    e = two_mods(fabric("broken", "java.lang.IllegalStateException: no", more=second))
+    assert e["cause"] == "mod" and e["title"] == "Broken stopped the server", e
+    # One that another mod printed right after, without a time of its own.
+    e = two_mods(fabric("broken", "java.lang.IllegalStateException: no") + f"\n{SCREEN}\n\tat knot//com.blocky.Viewer.close(Viewer.java:4)")
+    assert e["cause"] == "mod" and e["title"] == "Broken stopped the server", e
+    # The error names both mods: whose fault it is isn't sure.
+    e = two_mods(fabric("blocky", SCREEN) + "\n\tat com.broken.Main.init(Main.java:3) ~[broken.jar:?]")
+    assert e["cause"] == "players-only" and not e["sure"], e
+
+
+@pytest.mark.parametrize("said, itself", [
+    ("Blocky is a client-side only mod, it does nothing here", True), ("Mod 'Blocky' (blocky) 1.0 is a client only mod.", True),
+    ("(blocky) Blocky only works on the client", True), ("Blocky only runs on the client side!", True),
+    ("Blocky Deco is a client-side only mod, it does nothing here", False), ("Deco for Blocky is a client only mod", False),
+    ("Blocky: fancy leaves only works on the client", False), ("Blocky-Deco is a client-only mod", False),
+    ("Blocky only works on the client if fancy leaves are on", False), ("Blocky is not a client-only mod", False)])
+def test_what_a_mod_says_of_itself(two_mods, said, itself):
+    """Its whole name, in a sentence about the mod. Words alone never move it."""
+    e = two_mods(f"[12:00:00] [main/WARN]: {said}\n" + fabric("blocky", "java.lang.IllegalStateException: bad settings"))
+    assert e["cause"] == ("players-only" if itself else "mod") and not e.get("sure"), e
+
+
+def test_one_that_took_too_long_to_start_is_only_explained(server):
+    """Our own time limit ended it, on a slow computer: also when an error of its own was the last thing said (#620)."""
+    server.says(f"""\
+        n = len(open('starts.txt').readlines())
+        if there and n < 3:
+            print({PLAYERS_ONLY!r} if n == 2 else {PLAYERS_ONLY!r}.replace('Failed to start the minecraft server', 'No recipe viewer').replace('Could not execute', 'No'), flush=True)
+            time.sleep(120)
+        """)
+    d = server.d
+    d.m.config.server.startup_timeout, d.m.config.server.stop_timeout = 5, 1
+    for _ in range(2):
+        p = server.start()["problem"]
+        assert p["cause"] == "players-only" and "fixed" not in p and "sure" not in p, p
+        assert [a["kind"] for a in p["actions"]] == ["players-only", "remove-mod"]
+    d.m.config.server.startup_timeout = 60
+    assert server.start()["state"] == "running"
+    assert server.starts() == ["True"] * 3 and d.m.config.client.only == [] and not d.moved_to_players
+
+
+def test_one_that_was_stopped_while_it_started_is_only_explained(server):
+    """ "stop" typed in its console: not a start that failed by itself, whatever it said before (#620)."""
+    server.says(f"if there:\n    print({PLAYERS_ONLY!r}, flush=True)\n    sys.stdin.readline()\n    sys.exit(0)\n")
+    d = server.d
+    wait_for(lambda: server.status()["job"] is None, timeout=30)
+    d.last_job = None
+    assert server.c.post("/api/servers/alpha/server/start", {})[0] == 200
+    wait_for(lambda: d.proc and d.proc.running and any("NoClassDef" in x for x in d.proc.tail()), timeout=30)
+    d.proc.send("stop")
+    wait_for(lambda: d.last_job is not None, timeout=30)
+    assert "fixed" not in d.problem and d.m.config.client.only == [], d.problem
+
+
+def test_whether_minecraft_ended_by_itself(tmp_path):
+    import sys
+    from craft_conductor.process import ServerProcess
+
+    def ran(code, then=lambda p: None):
+        p = ServerProcess([sys.executable, "-c", code], tmp_path, echo=False)
+        p.start()
+        then(p)
+        if code != "input()":
+            wait_for(lambda: not p.running, timeout=30)
+        said = p.ended_by_itself()
+        p.stop(1)
+        return said, p.tail()
+
+    said, lines = ran("import sys\nfor n in range(300): print(n)\nsys.exit(1)")
+    assert said and lines[-1] == "299"  # (all it said has been read)
+    assert not ran("input()")[0]  # (still running)
+    assert not ran("input(); print()", lambda p: p.send("stop"))[0]
+    assert not ran("input(); print()", lambda p: p.stop(5))[0]
+    if sys.platform != "win32":  # (another program ended it)
+        assert not ran("import time; time.sleep(60)", lambda p: p.proc.kill())[0]
+
+
+CRASHES = """\
+n = len(open('starts.txt').readlines())
+def crash():
+    while not pathlib.Path('crash-now').exists():
+        time.sleep(0.05)
+    pathlib.Path('crash-now').unlink()
+    if n == 1:
+        pathlib.Path('crash-reports').mkdir(exist_ok=True)
+        pathlib.Path('crash-reports/crash-1.txt').write_text('Suspected Mods: Good Mod')
+    os._exit(1)
+threading.Thread(target=crash, daemon=True).start()
+"""
+
+
+def test_an_earlier_crashs_report_says_nothing_about_this_one(server):
+    server.says(CRASHES)
+    d, told = server.d, []
+    d.m.notifier.listeners.append(told.append)
+    d.stop_requested.wait = lambda t=None: time.sleep(min(t or 0, 0.05)) or d.stop_requested.is_set()  # (no pause before the restart)
+    try:
+        assert server.start()["state"] == "running"
+        for n in (1, 2):
+            (server.dir / "crash-now").write_text("")
+            wait_for(lambda: len(server.starts()) == n + 1 and server.status()["state"] == "running" and not server.status()["job"], timeout=60)
+            assert (d.problem is not None and d.problem["title"] == "Good Mod stopped the server") == (n == 1), d.problem
+    finally:
+        del d.stop_requested.wait
+    first, second = [x for x in told if x.startswith("Server crashed")]
+    assert "Good Mod" in first and "Good Mod" not in second
+
+
+def test_the_last_starts_report_says_nothing_about_this_one(server):
+    """Pressed again at once; and a report that looks newer than it is (a disk with another computer's clock)."""
+    import os
+    server.says("""\
+        if len(open('starts.txt').readlines()) == 1:
+            pathlib.Path('crash-reports').mkdir(exist_ok=True)
+            pathlib.Path('crash-reports/crash-1.txt').write_text('Suspected Mods: Good Mod')
+        print('[12:00:00] [main/INFO]: Loading', flush=True)
+        sys.exit(1)
+        """)
+    assert server.start()["problem"]["title"] == "Good Mod stopped the server"
+    assert server.start()["problem"] is None
+    os.utime(server.dir / "crash-reports" / "crash-1.txt", (time.time() + 900,) * 2)
+    assert server.start()["problem"] is None
+
+
 # ------------------------------------------------------------------- #625
 OUT_OF_MEMORY = """\
 if not pathlib.Path('more-memory').exists():
@@ -279,12 +489,12 @@ REFUSED = ("java.lang.UnsupportedClassVersionError: com/example/good/GoodMod has
            "Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 65.0")
 
 
-def _with_class(path, mod_id="goodmod", name="Good Mod", cls="com/example/good/GoodMod"):
+def _with_class(path, mod_id="goodmod", name="Good Mod", cls="com/example/good/GoodMod", major=69):
     import json
     import zipfile
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("fabric.mod.json", json.dumps({"id": mod_id, "name": name}))
-        z.writestr(cls + ".class", b"")
+        z.writestr(cls + ".class", b"\xca\xfe\xba\xbe\0\0" + major.to_bytes(2, "big"))
     return path
 
 

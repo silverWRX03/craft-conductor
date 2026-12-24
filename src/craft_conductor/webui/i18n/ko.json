@@ -5293,6 +5293,8 @@
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod}이(가) 플레이어의 컴퓨터에만 있는 Minecraft 요소를 사용하려고 했습니다.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "플레이어에게만 필요한 모드라면 플레이어 모드로 옮기세요. 다음 시작부터 서버에서 빠지고 친구용 다운로드에는 남습니다.",
   "Blocks and items it added to the world would go too (a backup is made first).": "이 모드가 월드에 추가한 블록과 아이템도 사라집니다(먼저 백업을 만듭니다).",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and in your friends' download (Friends → players' mods, your own files).": "플레이어에게만 필요한 모드라면 플레이어 모드로 옮기세요. 다음 시작부터 서버에서 빠지고 친구용 다운로드에 들어갑니다(친구 → 플레이어 모드, 내 파일).",
+  "Blocks and items it added to the world would go too: make a backup first.": "이 모드가 월드에 추가한 블록과 아이템도 사라집니다. 먼저 백업을 만드세요.",
   "The server is set to an address this computer doesn't have": "서버가 이 컴퓨터에 없는 주소로 설정되어 있습니다",
   "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "서버 설정의 server-ip에 이 컴퓨터의 주소가 아닌 주소가 들어 있습니다. 새 공유기가 다른 주소를 주었을 수 있습니다.",
   "Without an address there, the server uses every one this computer has.": "그곳에 주소가 없으면 서버는 이 컴퓨터의 모든 주소를 사용합니다.",

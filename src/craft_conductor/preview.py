@@ -674,7 +674,7 @@ class MapSession:
                 raise InterruptedError
             if not proc.running:
                 from .diagnose import diagnose
-                blame = diagnose(proc.tail(400), self.m.server_dir, self.m.lock.mods, since=started).summary
+                blame = diagnose(proc.tail(400), self.m.server_dir, self.m.lock.mods, since=proc.reports_since).summary
                 raise PreviewError("the server stopped while making the world" +
                                    (f". {blame}" if blame else ": " + " / ".join(proc.tail(3))))
             lines = _new_lines(proc, mark)
