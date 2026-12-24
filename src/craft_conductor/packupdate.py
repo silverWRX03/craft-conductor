@@ -406,6 +406,14 @@ class Change:
             z.close()
             self.players = modpack.players_files(index, self.p.gone, self.m.http)
 
+    def changes_mods(self) -> bool:
+        """Whether a mod file that's there goes, or is replaced by one of the pack's own: not while the server uses it
+        (Windows doesn't let go of it)."""
+        server_dir, old = self.m.server_dir, load_state(self.m.config.root)["files"]
+        new = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone)}
+        return any(rel.startswith("mods/") and rel.endswith(".jar") and old.get(rel) != new.get(rel)
+                   and (server_dir / rel).is_file() for rel in {*old, *new})
+
     def write(self) -> None:
         """The pack's own files (configs, scripts, mods that aren't on a mod site), into the server folder:
         called once the update's backup is made (Manager.apply's ``prepare``), so a failed update puts
@@ -598,7 +606,8 @@ def _update(d, change: Change) -> str:
         if missing:
             raise ModpackError(f"{p.new.name} has {len(missing)} mod(s) to download by hand first: "
                                + ", ".join(x.name for x in missing[:5]) + ". Download them (Mods page), then update the pack again.")
-        if changes is None or changes.empty:  # (only its own files changed: backed up first all the same)
+        if (changes is None or changes.empty) and not (d.proc and d.proc.running and change.changes_mods()):
+            # (only its own files changed: backed up first all the same)
             cfg = m.config
             proc = d.proc if d.proc and d.proc.running else None
             try:  # (a running server's world: saving paused while it's copied, as for any backup)

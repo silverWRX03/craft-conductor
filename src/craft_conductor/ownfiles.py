@@ -91,8 +91,9 @@ def own_files(m, undoing: bool = False) -> list[str]:
     file by the name of a mod the lock file lists (the update had taken that mod's file out, or it was changed)."""
     packs, put = _packs(m), _put(m)
     names = [*m.unmanaged_jars(), *(x + backup.OFF for x in m.disabled_jars())]
-    if undoing:
-        names += [name for name, sha1 in _managed(m).items() if sha1 and _another(m.mods_dir / name, sha1)]
+    if undoing:  # (as the folder spells it: on Windows an update's Good.jar is there by the name good.jar too)
+        here = {p.name for p in m.mods_dir.glob("*.jar")}
+        names += [name for name, sha1 in _managed(m).items() if name in here and sha1 and _another(m.mods_dir / name, sha1)]
 
     def the_packs(name: str) -> bool:  # (it can have both again)
         jar = name.removesuffix(backup.OFF)
@@ -104,6 +105,16 @@ def own_files(m, undoing: bool = False) -> list[str]:
 def _managed(m) -> dict[str, str]:
     """The mod files the lock file lists: name -> sha1 ("" for one from a site that gives another checksum)."""
     return {x.filename: (x.sha1 or "").lower() for x in m.lock.mods if not x.datapack}
+
+
+def left_behind(m) -> list[Path]:
+    """What an update that was cut off or couldn't be undone left in the mods folder, switched on: the next one takes it
+    out (#644). Nothing while one of the modpack's own files is gone: that update had put these in its place."""
+    managed, packs, put = _managed(m), _packs(m), _put(m)
+    if any(name.endswith(".jar") and not any((m.mods_dir / (name + x)).exists() for x in ("", backup.OFF)) for name in packs):
+        return []
+    return [m.mods_dir / name for name, sha1 in put.items()
+            if name not in managed and packs.get(name) != sha1 and _there(m, name, put)]
 
 
 def in_the_way(m, files: dict[str, str]) -> list[Path]:
@@ -118,6 +129,12 @@ def in_the_way(m, files: dict[str, str]) -> list[Path]:
         if name and (m.mods_dir / name).exists() and (m.mods_dir / name).samefile(path) and not _same(path, files[name].lower()):
             out.append(path)
     return out
+
+
+def in_place_of_a_mods(m) -> list[Path]:
+    """The owner's own builds put over the file of a mod that the lock file lists: an update takes that file out."""
+    managed = _managed(m)
+    return [path for path in (m.server_dir / rel for rel in own_files(m, undoing=True)) if path.name in managed]
 
 
 def put_aside(path: Path) -> Path:
