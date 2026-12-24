@@ -3973,35 +3973,52 @@ class Api:
     def _current_setup(self) -> dict | None:
         """What an existing craft-conductor.toml already asks for, so the setup page can start from it: a
         failed setup opened again shows what it was made with (#359): its mods (CurseForge ones and your own
-        files too, which a retry can take out), its pack and its name."""
+        files too, which a retry can take out), its pack and its name, and all the rest of the form (#613)."""
         from .clientpack import local_jars
         cfg = self.m.config
-        mods = [{"slug": s.id if s.source == "modrinth" else f"curseforge:{s.id}", "required": s.required}
-                for s in cfg.mods if not s.pack and s.source in ("modrinth", "curseforge") and s.id != "fabric-api"]
+        chosen = setupmod.as_chosen(cfg) if self.d.setup_pending else {}
+        own = [s for s in cfg.mods if not s.pack and s.source in ("modrinth", "curseforge")]
+        mods = [{"slug": s.id if s.source == "modrinth" else f"curseforge:{s.id}", "required": s.required,
+                 "channel": s.channel, "datapack": s.datapack}
+                for s in own if s.id != "fabric-api" or s.channel or len(own) == 1]  # (else setup adds it itself)
         local = self.m.unmanaged_jars() if self.d.setup_pending else []
         client_local = [p.name for p in local_jars(cfg)] if self.d.setup_pending else []
         motd = read_properties(self.m.server_dir / "server.properties").get("motd", "")
-        rec = cfg.modpack
+        rec, note = cfg.modpack, setupmod.noted(cfg.root) if chosen else {}
         removed = []
         if rec is not None and self.d.setup_pending:  # (the pack's mods removed by hand stay removed, #395)
             from .packupdate import load_state
             removed = load_state(cfg.root)["removed"][:5000]
         named = motd.strip().lower() not in ("", "a minecraft server")  # (Minecraft's own default isn't a name given)
-        if not (mods or local or client_local or rec or named) and cfg.server.minecraft == "latest" and cfg.server.loader == "fabric":
+        if not (mods or local or client_local or rec or named or chosen) and cfg.server.minecraft == "latest" and cfg.server.loader == "fabric":
             return None  # the untouched default
         mem = re.fullmatch(r"(\d+)G", cfg.server.memory)
-        return {"loader": cfg.server.loader, "minecraft": cfg.server.minecraft, "mods": mods,
+        pack = None if rec is None else {
+            "source": rec.source, "project": rec.project, "name": rec.name, "removed": removed,
+            "version_id": f"curseforge:{rec.version}" if rec.source == "curseforge" else rec.version}
+        if note.get("modpack"):
+            if pack is None:  # (the first try didn't get as far as putting it in)
+                pack = {"source": "curseforge" if note["modpack"].startswith("curseforge:") else "modrinth", "project": "",
+                        "name": note.get("modpack_name") or "", "removed": [], "version_id": note["modpack"]}
+            if pack["version_id"] == note["modpack"] and note.get("modpack_exclude"):
+                pack["removed_paths"] = note["modpack_exclude"]
+        return {**chosen, "loader": cfg.server.loader, "minecraft": cfg.server.minecraft, "mods": mods,
                 "memory_gb": int(mem.group(1)) if mem and 1 <= int(mem.group(1)) <= 64 else None,
-                "local": local, "client_local": client_local, "motd": motd[:59] if named else "",
-                "modpack": None if rec is None else {
-                    "source": rec.source, "project": rec.project, "name": rec.name, "removed": removed,
-                    "version_id": f"curseforge:{rec.version}" if rec.source == "curseforge" else rec.version}}
+                "local": local, "client_local": client_local, "motd": motd[:59] if named else "", "modpack": pack}
 
     def setup_apply(self, q, b) -> dict:
         if not self.d.setup_pending:
             raise ApiError(409, "this server is already set up")
         spec = setupmod.SetupSpec.from_dict(b)
-        spec.world_source = self.web.hub.world_source(spec.world)
+        self._setup_port(spec)
+        note = setupmod.noted(self.m.config.root)
+        spec.owner_name = spec.owner_name or str(note.get("owner_name") or "")
+        chosen, kept = str((note.get("world") or {}).get("world") or ""), None
+        if chosen and spec.world in ("", chosen) and b.get("replace_world") is not True:
+            # The world of the try before: in the server already, or still to be brought in (that try failed
+            # before it was). Gone meanwhile: said now, a new world is never made instead (#613).
+            spec.world, kept = ("", None) if self._world_there() else (chosen, setupmod.kept_world(self.m.config.root))
+        spec.world_source = kept or self.web.hub.world_source(spec.world)
         try:
             setupmod.world_not_newer(spec)
         except ConfigError as e:
@@ -4027,6 +4044,27 @@ class Api:
             return self.d.run_setup(spec)
         return self._job("set up server", set_up)
 
+    def _world_there(self) -> bool:
+        from . import world
+        try:
+            return world.level_dir(self.m.server_dir).exists()
+        except world.WorldError:
+            return True
+
+    def _setup_port(self, spec) -> None:
+        """A port another server here (or Craft Conductor itself) has is refused as when making a new server
+        (Hub.create); one that wasn't picked by the person moves to a free one."""
+        hub = self.web.hub
+        other = hub.ports(exclude=self.sid).get(spec.port)
+        if other is None and spec.port not in hub.reserved_ports():
+            return
+        if not spec.port_chosen:
+            spec.port = hub.free_port(spec.port)
+        elif other is not None:
+            raise ApiError(400, f"port {spec.port} is already used by another server here ({other}); pick another")
+        else:
+            raise ApiError(400, f"Craft Conductor itself uses port {spec.port} (the control panel or friends' downloads); pick another")
+
     def _retry_matches_the_form(self, b: dict) -> None:
         """Trying a failed setup again (#235): the server folder already has what the first try put in it.
         Files of your own taken off the form since (``remove_local``, ``remove_client_local``: their names)
@@ -4048,6 +4086,7 @@ class Api:
             if name in theirs:
                 theirs[name].unlink(missing_ok=True)
         if b.get("replace_world") is True:
+            setupmod.forget_world(self.m.config.root)
             level = world.level_dir(self.m.server_dir)  # (checked by setup_apply)
             for folder in (level, level.with_name(level.name + "_nether"), level.with_name(level.name + "_the_end")):
                 if folder.is_dir() and not folder.is_symlink():

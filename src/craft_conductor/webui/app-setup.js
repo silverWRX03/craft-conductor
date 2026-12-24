@@ -301,9 +301,12 @@ async function loadSetupModpack(pack, loaded = null) {
   // A CurseForge pack's mods that its server pack leaves out are for players: they go in the
   // friends' download (and leave it again with the pack).
   pack.friendKeys = [];
-  for (const m of pack.mods.filter((x) => x.for_friends)) {
-    const key = `curseforge:${m.project_id}`;
-    if (st.clientMods.has(key)) continue;
+  const friendKey = (m) => `curseforge:${m.project_id}`, forFriends = pack.mods.filter((x) => x.for_friends);
+  // (a failed setup opened again has the ones it was made with: those are the pack's, and one taken out stays out, #613)
+  const again = pack.again && forFriends.some((m) => st.clientMods.has(friendKey(m)));
+  for (const m of forFriends) {
+    const key = friendKey(m);
+    if (st.clientMods.has(key) !== !!again) continue;
     st.clientMods.set(key, m.name);
     st.clientMeta.set(key, { fromPack: pack.name });
     pack.friendKeys.push(key);
@@ -699,6 +702,7 @@ function setupCheckFriendMods() {
     const r = await api(`/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
       (v ? `&version=${encodeURIComponent(v)}` : "") + (meta.channel && meta.channel !== "release" ? `&channel=${meta.channel}` : "")).catch(() => null);
     if (r && st.clientMods.has(key)) {
+      if (meta.unnamed && r.project && r.project.name) { st.clientMods.set(key, r.project.name); meta.unnamed = false; }
       meta.bad = r.compatible ? "" : r.reason;
       meta.resolvedChannel = r.channel || null;
       meta.projectKey = r.project && r.project.id ? `${key.startsWith("curseforge:") ? "curseforge" : "modrinth"}:${r.project.id}` : null;

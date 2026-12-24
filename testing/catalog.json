@@ -10754,5 +10754,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1249,
+    "section": "0.31.5 candidate fixes",
+    "step": "Turn this computer's internet off once the setup page of a new server has loaded (or pick a modpack and pull the plug while it downloads), after choosing everything yourself: a name, another port, Hard, Creative, 5 players, the whitelist on, a mod with its beta builds, a mod for players, and a world to import. Press Create my server: setup fails. Quit Craft Conductor, turn the internet on, open it again and open that server: its Setup page shows every choice you made, and the world's name under World. Change nothing and press Create my server: the server has your choices, and your imported world is in it, not a new one. Then do it once more with another new server, and on its Setup page type a port one of your other servers has: Create my server says that port is already used by that server. (#613)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
