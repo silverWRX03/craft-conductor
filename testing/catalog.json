@@ -11030,7 +11030,7 @@
   {
     "id": 1279,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Mac with Apple silicon, make a server for Minecraft 1.16.5 and press Start, then another for 1.17.1. If Apple's Rosetta isn't on the Mac yet, the start says in one sentence that this Java needs it and how to get it: do that (Terminal: softwareupdate --install-rosetta) and press Start again. Both servers run, and you can join them; the Java page shows Shared Java 8 and Shared Java 16. A server for the newest Minecraft still gets the Java for Apple silicon (Activity Monitor, Kind: Apple, not Intel). (#648)",
+    "step": "On a Mac with Apple silicon, make a server for Minecraft 1.16.5 and press Start, then another for 1.17.1. If Apple's Rosetta isn't on the Mac yet, the start says in one sentence that this Java needs it and how to get it: do that (Terminal: softwareupdate --install-rosetta) and press Start again. Both servers run, and you can join them; the Java page shows Shared Java 8 and Shared Java 16. Check my setup says Java 8 is ready, and Update shared Java works (if Rosetta goes later, Check my setup says the same sentence as the start, and the other Java versions still update). A server for the newest Minecraft still gets the Java for Apple silicon (Activity Monitor, Kind: Apple, not Intel). (#648)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

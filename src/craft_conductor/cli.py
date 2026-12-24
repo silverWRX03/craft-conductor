@@ -664,10 +664,14 @@ def cmd_java(args) -> int:
             j = jm.install(major)
             print(f"Java {major} ({j.release}) is in the shared Java folder: {j.binary}")
     elif action == "update":
-        changed = jm.update()
+        failed: list[str] = []
+        changed = jm.update(failed)
         for major, old, new in changed:
             print(f"Java {major}: {old} -> {new} (servers move to it at their next start; "
                   f"{old} is removed once no server runs on it)")
+        if failed:
+            print("\n".join(failed))
+            return 1
         if not changed:
             print("the shared Java is up to date")
     elif action == "remove":

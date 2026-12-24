@@ -6281,12 +6281,15 @@ class Api:
 
     def java_update(self, q, b) -> dict:
         def run():
-            changed = self.m.java.update()
+            failed: list[str] = []
+            changed = self.m.java.update(failed)
+            if not changed and failed:
+                raise JavaError("\n".join(failed))
             if not changed:
                 return "the shared Java is up to date"
             # (a line each: the page translates a message line by line, #542)
             return "\n".join(["the shared Java is updated; servers move to it at their next start:",
-                              *(f"Java {major}: {new}" for major, _, new in changed)])
+                              *(f"Java {major}: {new}" for major, _, new in changed), *failed])
         return self._job("update the shared Java", run)
 
     def java_remove(self, q, b) -> dict:

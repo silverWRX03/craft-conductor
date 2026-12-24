@@ -57,6 +57,10 @@ class JavaError(Exception):
     pass
 
 
+class NeedsRosetta(JavaError):
+    """A Java built for Intel Macs, on an Apple silicon Mac without Rosetta (#648)."""
+
+
 def default_store() -> Path:
     """The shared Java folder: in Craft Conductor's own folder, next to the servers (``/data`` in Docker).
     On Windows, Java can't run from a folder named with letters outside the computer's code page (日本語 on
@@ -788,7 +792,7 @@ class JavaManager:
                 if binary is None:
                     raise JavaError(f"no bin/java in {pkg_name}")
                 binary.chmod(binary.stat().st_mode | 0o111)
-                self._check_rosetta(str(binary), major)  # (one that can't start isn't kept: it's tried again next time)
+                self.check_rosetta(str(binary), major)  # (one that can't start isn't kept: it's tried again next time)
                 size = folder_size(extract)
                 (extract / META).write_text(json.dumps({
                     "major": major, "release": release["release_name"],
@@ -812,7 +816,7 @@ class JavaManager:
             raise JavaError(f"Java {major} didn't install into {target}")
         return j
 
-    def _check_rosetta(self, binary: str, major: int, known: Callable[[str], JavaInfo | None] = lambda binary: None) -> None:
+    def check_rosetta(self, binary: str, major: int, known: Callable[[str], JavaInfo | None] = lambda binary: None) -> None:
         """A Java built for Intel Macs starts on an Apple silicon Mac only once Apple's Rosetta is there (#648).
         Asked anew each time, unless it's ``known`` to be built for this Mac: Rosetta can go again, or the Java
         came from an older Mac with everything else."""
@@ -822,17 +826,24 @@ class JavaManager:
             self._run(binary)
         except NoAnswer as e:
             if getattr(e.__cause__, "errno", None) == BAD_CPU_TYPE:
-                raise JavaError(f"This Java {major} is built for Intel Macs, and this Mac needs Apple's Rosetta to run it: "
-                                "open Terminal, run `softwareupdate --install-rosetta`, then try again") from e
+                raise NeedsRosetta(f"This Java {major} is built for Intel Macs, and this Mac needs Apple's Rosetta to run it: "
+                                   "open Terminal, run `softwareupdate --install-rosetta`, then try again") from e
 
-    def update(self) -> list[tuple[int, str, str]]:
+    def update(self, failed: list[str] | None = None) -> list[tuple[int, str, str]]:
         """Bring every downloaded Java version to its newest patch release. Servers move to it at their
-        next start; a running one keeps its release until then."""
-        changed = []
+        next start; a running one keeps its release until then. One that couldn't be updated doesn't keep the
+        others from it (#648): why goes in ``failed``, or without that list is raised once the others are done."""
+        changed, why = [], [] if failed is None else failed
         for major, current in self.installed().items():
-            latest = self.install(major, newest=True)
+            try:
+                latest = self.install(major, newest=True)
+            except JavaError as e:
+                why.append(str(e))
+                continue
             if latest.release != current.release:
                 changed.append((major, current.release, latest.release))
+        if why and failed is None:
+            raise JavaError("\n".join(why))
         return changed
 
     def remove(self, major: int) -> bool:
@@ -992,7 +1003,7 @@ class JavaManager:
             if pinned:
                 c.source, c.binary = "found", pinned
         if c.binary:
-            self._check_rosetta(c.binary, c.wanted, self.inspect)
+            self.check_rosetta(c.binary, c.wanted, self.inspect)
         if c.source == "found":
             self._remember(c.wanted, c.binary)
             log.info("using the Java %s already on this computer: %s", c.wanted, c.binary)

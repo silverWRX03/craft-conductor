@@ -15,13 +15,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import backup, config as configmod, setup as setupmod
+from craft_conductor import backup, cli, config as configmod, doctor, setup as setupmod, web
 from craft_conductor.http import HashMismatch
 from craft_conductor.java import ADOPTIUM, LEASES, JavaError, JavaInfo, JavaManager, parse_info
 from craft_conductor.java import default_store as real_default_store  # (conftest gives each test its own)
 
 from conftest import FakeLoader, FakeMojang
-from test_manager import update
+from test_manager import manager, update
 from test_web import running  # noqa: F401  (the fixture)
 
 LINUX_X64 = lambda: ("linux", "x64")  # noqa: E731
@@ -181,6 +181,45 @@ def test_a_java_that_is_there_is_checked_for_rosetta_too(mac):
     assert mac.ran == []  # (built for this Mac: known already, not run again)
     mac.rosetta = True
     assert Path(jm.select(8)).read_text() == "8 x64"
+
+
+def test_check_my_setup_says_what_the_start_says(mac, http, tmp_path):
+    m = manager(server(tmp_path, "Checked", "1.16.5"), http, ["1.16.5"])
+    m.java = mac.java()
+    m.lock.minecraft, m.lock.java_major, m.lock.launch = "1.16.5", 8, ["server.jar"]
+    java = lambda: next(c for c in doctor.run(m, "stopped") if c.id == "java")  # noqa: E731
+    assert java().action == "java"  # (not here yet: it can be downloaded)
+    m.java.select(8)
+    assert java().status == "ok" and "Java 8 is ready" in java().detail
+    mac.rosetta = False
+    with pytest.raises(JavaError) as start:
+        m.java.select(8)
+    assert (java().status, java().detail, java().action) == ("bad", str(start.value), "")
+
+
+def test_one_java_that_cannot_be_updated_does_not_keep_the_others_from_it(mac, http, monkeypatch, capsys):
+    """Rosetta went: Java 8 comes first in the list, and Java 17 behind it didn't get its newest release."""
+    jm = mac.java()
+    jm.install(8), jm.install(17)
+    monkeypatch.setattr(cli, "JavaManager", lambda cfg: jm)
+    page = SimpleNamespace(m=SimpleNamespace(java=jm), _job=lambda name, run: run())
+    command = lambda: cli.cmd_java(SimpleNamespace(root=jm.config.root, java_command="update"))  # noqa: E731
+    mac.rosetta = False
+    for major, arch in ((8, "x64"), (17, "aarch64")):
+        publish(http, major, f"jdk{major}-second", f"{major} {arch}".encode(), arch, "mac")
+    said = web.Api.java_update(page, None, None).split("\n")
+    assert said[1] == "Java 17: jdk17-second" and said[2].startswith("This Java 8 is built for Intel Macs") and len(said) == 3
+    assert {k: j.release for k, j in jm.installed().items()} == {8: "jdk8-x64", 17: "jdk17-second"}
+    for nothing_new in (lambda: web.Api.java_update(page, None, None), jm.update):
+        with pytest.raises(JavaError, match="^This Java 8 is built for Intel Macs"):
+            nothing_new()
+    publish(http, 17, "jdk17-third", b"17 aarch64", "aarch64", "mac")
+    assert command() == 1
+    out = capsys.readouterr().out
+    assert out.index("jdk17-second -> jdk17-third") < out.index("This Java 8 is built for Intel Macs")
+    assert "up to date" not in out
+    mac.rosetta = True
+    assert command() == 0 and "Java 8: jdk8-x64 -> jdk8-second" in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------ Java on the computer
