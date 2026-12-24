@@ -3992,6 +3992,8 @@
   "changing the loader of an installed server isn't supported": "không hỗ trợ đổi loader của máy chủ đã cài đặt",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} do Craft Conductor quản lý: thay vào đó hãy gỡ nó khỏi danh sách",
   "there's no {file} in the {folder} folder": "không có {file} trong thư mục {folder}",
+  "{name} is on this server already": "{name} đã có trên máy chủ này",
+  "replaced by the pack's: {files} (yours are in the backup made just before)": "đã được thay bằng tệp của gói: {files} (tệp của bạn nằm trong bản sao lưu được tạo ngay trước đó)",
   "{name} is off the list already: it's gone at the next start": "{name} đã không còn trong danh sách: nó sẽ biến mất ở lần khởi động tới",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor đã bị dừng khi đang cập nhật modpack lên {name}: hãy cập nhật lại modpack",
   "the server is using {file}: stop the server first": "máy chủ đang dùng {file}: hãy dừng máy chủ trước",

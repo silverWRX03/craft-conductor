@@ -3992,6 +3992,8 @@
   "changing the loader of an installed server isn't supported": "changer le chargeur d'un serveur installé n'est pas possible",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} est géré par Craft Conductor : retirez-le plutôt de la liste",
   "there's no {file} in the {folder} folder": "il n'y a pas de {file} dans le dossier {folder}",
+  "{name} is on this server already": "{name} est déjà sur ce serveur",
+  "replaced by the pack's: {files} (yours are in the backup made just before)": "remplacés par ceux du pack : {files} (les vôtres sont dans la sauvegarde faite juste avant)",
   "{name} is off the list already: it's gone at the next start": "{name} n'est déjà plus dans la liste : il disparaît au prochain démarrage",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor a été arrêté pendant qu'il mettait à jour le modpack vers {name} : mettez le modpack à jour de nouveau",
   "the server is using {file}: stop the server first": "le serveur utilise {file} : arrêtez d'abord le serveur",

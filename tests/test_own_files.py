@@ -15,6 +15,7 @@ import pytest
 from craft_conductor import backup, clientpack, config as configmod, modpack, ownfiles, packupdate, snapshots
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
+from craft_conductor.http import HttpError
 from craft_conductor.manager import UpgradeError
 
 from test_hub import login
@@ -873,7 +874,7 @@ def test_the_file_of_a_listed_mod_chosen_again(uploads):
     installed = d.m.mods_dir / "AAA-9.0.jar"
     already = (200, {"managed": True, "already": True})
     assert add("AAA-9.0.jar", jar("9.0")) == already and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
-    assert add("Renamed.jar", jar("9.0")) == already and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+    assert add("Renamed.jar", jar("9.0")) == (200, {"managed": True}) and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
     taken = "a mod on the list, or the modpack, has a file named {}: rename yours first"
     for name in ("AAA-9.0.jar", "aaa-9.0.jar"):
         assert add(name, jar("another")) == (409, taken.format(name)) and mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
@@ -881,6 +882,35 @@ def test_the_file_of_a_listed_mod_chosen_again(uploads):
     assert add("AAA-9.0.jar", jar("another"))[0] == 409 and add("aaa-9.0.jar", jar("9.0")) == already  # (put back)
     d.start_server()
     assert mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+
+
+@pytest.mark.parametrize("site", ["knows it", "doesn't know the file", "can't be reached"])
+@pytest.mark.parametrize("auto", [True, False], ids=["auto-on", "auto-off"])
+def test_the_file_of_a_mod_that_was_just_removed(uploads, http, monkeypatch, site, auto):
+    """It's in the mods folder until the next start, and that one took the file that was chosen out (#646)."""
+    d, add = uploads
+    configmod.set_value(d.m.config.path, "updates", "auto_upgrade", "true" if auto else "false")
+    configmod.remove_mod(d.m.config.path, "modrinth", "goodmod")
+    d.m.reload_config()
+    if site != "knows it":
+        http.posts.pop("https://api.modrinth.com/v2/version_files")
+    if site == "can't be reached":
+        monkeypatch.setattr(http, "get_json", lambda *a, **kw: (_ for _ in ()).throw(HttpError("https://api.modrinth.com", None, "no internet")))
+    assert add("aaa-9.0.jar" if os.name == "nt" else "AAA-9.0.jar", jar("9.0")) == (200, {"managed": site != "can't be reached"})
+    assert [s.id for s in d.m.config.mods] == ([] if site == "can't be reached" else ["goodmod"])
+    for _ in range(2):
+        d.start_server()
+        assert mods(d.m) == {"AAA-9.0.jar": jar("9.0")}
+        d.stop_server()
+
+
+def test_another_build_by_the_name_of_a_mod_that_was_just_removed(uploads):
+    d, add = uploads
+    configmod.remove_mod(d.m.config.path, "modrinth", "goodmod")
+    d.m.reload_config()
+    assert add("AAA-9.0.jar", jar("my own")) == (200, {"managed": False}) and d.m.lock.mods == []
+    d.start_server()
+    assert mods(d.m) == {"AAA-9.0.jar": jar("my own")}
 
 
 def test_a_file_by_the_name_of_the_packs(uploads):
