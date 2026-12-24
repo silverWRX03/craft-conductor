@@ -11,6 +11,7 @@ import tarfile
 import time
 import urllib.parse
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -115,6 +116,71 @@ def test_windows_on_arm_gets_the_x64_java_where_there_is_no_other(tmp_path, http
     for major in (17, 25, 21):
         jm.install(major)
     assert {k for k, link in links.items() if downloads(http, link)} == {(17, "x64"), (25, "x64"), (21, "aarch64")}
+
+
+APPLE_SILICON = lambda: ("mac", "aarch64")  # noqa: E731
+
+
+@pytest.fixture
+def mac(tmp_path, http, monkeypatch):
+    """A Mac with Apple silicon, for which Temurin has Java 17 and up, but no 8 and 16 (as Adoptium answers).
+    ``mac.rosetta``: whether it starts what's built for Intel Macs. ``mac.ran``: the Java it was asked to start."""
+    for major in (8, 16):
+        for image in ("jre", "jdk"):
+            params = {"architecture": "aarch64", "image_type": image, "os": "mac", "vendor": "eclipse"}
+            http.json[f"{ADOPTIUM}/assets/latest/{major}/hotspot?{urllib.parse.urlencode(params)}"] = []
+    links = {(major, arch): publish(http, major, f"jdk{major}-{arch}", f"{major} {arch}".encode(), arch, "mac")
+             for major, arch in ((8, "x64"), (16, "x64"), (17, "x64"), (17, "aarch64"))}
+    m = SimpleNamespace(rosetta=True, ran=[], links=links)
+
+    def run(argv, **kw):
+        major, arch = Path(argv[0]).read_text().split()
+        m.ran.append((int(major), arch))
+        if arch == "x64" and not m.rosetta:
+            raise OSError(86, "Bad CPU type in executable", argv[0])
+        return subprocess.CompletedProcess(argv, 0, "", f'    os.arch = {"x86_64" if arch == "x64" else arch}\nopenjdk version "{major}.0.1"\n')
+    monkeypatch.setattr("craft_conductor.java.subprocess.run", run)
+    monkeypatch.setattr("craft_conductor.java.shutil.which", lambda name: str(name) if Path(name).is_file() else None)
+    m.java = lambda name="Old": JavaManager(server(tmp_path, name), http, platform_fn=APPLE_SILICON, scan=False)
+    return m
+
+
+def test_apple_silicon_gets_the_intel_java_where_there_is_no_other(mac, http):
+    """Minecraft 1.17 and older need Java 8 or 16 (#648); this Mac's own processor comes first."""
+    jm = mac.java()
+    for major in (8, 16, 17):
+        assert Path(jm.select(major)).read_text() == f"{major} {'aarch64' if major == 17 else 'x64'}"
+        assert jm.choose(major).source == "shared"
+    assert {k for k, link in mac.links.items() if downloads(http, link)} == {(8, "x64"), (16, "x64"), (17, "aarch64")}
+    assert jm.update() == []
+    publish(http, 8, "jdk8-newer", b"8 x64", "x64", "mac")
+    assert jm.update() == [(8, "jdk8-x64", "jdk8-newer")]
+
+
+def test_without_rosetta_it_says_so_and_tries_again_next_time(mac, http, java_store):
+    mac.rosetta = False
+    for _ in range(2):
+        with pytest.raises(JavaError, match="^This Java 8 is built for Intel Macs, and this Mac needs Apple's Rosetta to run it: "
+                                            "open Terminal, run `softwareupdate --install-rosetta`, then try again$"):
+            mac.java().select(8)
+        assert not [p for p in java_store.rglob("*") if p.is_file()]  # (nothing half-installed stays)
+    mac.rosetta = True
+    assert mac.java().choose(8).source == "download"
+    assert Path(mac.java().select(8)).read_text() == "8 x64" and downloads(http, mac.links[8, "x64"]) == 3
+
+
+def test_a_java_that_is_there_is_checked_for_rosetta_too(mac):
+    """Rosetta went with an update of macOS, or the folder came from an older Mac: not a bare "Bad CPU type" at the start."""
+    jm = mac.java()
+    jm.select(8), jm.select(17), jm.select(17)
+    mac.rosetta = False
+    with pytest.raises(JavaError, match="This Java 8 is built for Intel Macs"):
+        mac.java().select(8)
+    mac.ran.clear()
+    jm.select(17)
+    assert mac.ran == []  # (built for this Mac: known already, not run again)
+    mac.rosetta = True
+    assert Path(jm.select(8)).read_text() == "8 x64"
 
 
 # ------------------------------------------------------------------ Java on the computer

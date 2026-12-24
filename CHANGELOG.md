@@ -69,6 +69,7 @@ its fix will say which version it's in.
 - A mod file of your own could also be lost by an update: one you put in the mods folder after the update began was gone when that update failed, or was cut off (the computer turned off), and was undone. One with the same file name as one of the update's files was replaced by it. Both are kept in the mods folder now, switched off, and the message names them (#634).
 - On a busy Windows PC, a server's **Friends** page could take 10 seconds to say how friends reach the server, and then couldn't tell whether playit.gg's program runs. It knows at once now. Uninstalling on such a PC could take a closed Minecraft launcher for an open one, and leave Craft Conductor's games in it for you to remove; that's fixed too (#629).
 - With a comment behind a mod's `[[mods]]` in `craft-conductor.toml`, **Remove** on the Mods page said the mod isn't listed, and a mod list put back had the mod twice. With the mods written as one list (`mods = [ … ]`), adding one left a file that couldn't be read any more. Every way of writing them works now (#638).
+- On a Mac with Apple silicon, a server for Minecraft 1.17 or older couldn't be set up: "Temurin has no Java 8 build". Eclipse Temurin has Java 8 and 16 for Macs with an Intel processor only, so that one is used now. It needs Apple's Rosetta; when that's missing, Craft Conductor says so and how to get it (#648).
 
 ## 0.31.4 (2026-12-19)
 
