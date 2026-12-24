@@ -103,6 +103,20 @@ def test_with_no_java_at_all_it_installs_and_without_downloads_it_says_so(tmp_pa
     assert 25 not in jm.installed()
 
 
+def test_windows_on_arm_gets_the_x64_java_where_there_is_no_other(tmp_path, http):
+    """Temurin has Java 21 for it, and no Java 8, 17 or 25; Windows on ARM runs the x64 ones (#637)."""
+    for major in (17, 25):
+        for image in ("jre", "jdk"):  # (what Adoptium answers)
+            params = {"architecture": "aarch64", "image_type": image, "os": "windows", "vendor": "eclipse"}
+            http.json[f"{ADOPTIUM}/assets/latest/{major}/hotspot?{urllib.parse.urlencode(params)}"] = []
+    links = {(major, arch): publish(http, major, f"jdk-{major}.0.4+7", arch=arch, os_name="windows")
+             for major, arch in ((17, "x64"), (25, "x64"), (21, "x64"), (21, "aarch64"))}
+    jm = JavaManager(server(tmp_path, "Snapdragon"), http, platform_fn=lambda: ("windows", "aarch64"))
+    for major in (17, 25, 21):
+        jm.install(major)
+    assert {k for k, link in links.items() if downloads(http, link)} == {(17, "x64"), (25, "x64"), (21, "aarch64")}
+
+
 # ------------------------------------------------------------------ Java on the computer
 def fake_javas(tmp_path, **kinds):
     """Files standing in for Java installed on the computer, by folder name."""
