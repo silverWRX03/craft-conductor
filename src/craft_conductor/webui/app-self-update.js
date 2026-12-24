@@ -54,6 +54,7 @@ function offerSelfUpdate(u, manual = false) {
     h("div", { class: "small muted" }, tf("You have {current}. ", { current: u.current }), u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null),
     blurb ? h("div", { class: "small mt-s" }, blurb) : null,
     u.can_install ? h("p", { class: "small" }, "Craft Conductor installs the update, stops your Minecraft servers cleanly (with a 1-minute warning if players are online) and restarts on the new version. This page reconnects by itself; you'll need to sign in again.") : null,
+    u.can_install && leftStays() ? h("p", { class: "small" }, leftStays()) : null,
     u.can_install ? null : h("div", { class: "small" }, u.reason),
     u.failure ? h("div", { class: "small bad-text" }, tf("The last attempt failed: {message}", { message: t(u.failure.message) })) : null,
     h("div", { class: "row mt-s" },
@@ -530,7 +531,13 @@ $("#btn-start").addEventListener("click", pressOnce(async () => {
 }));
 // Stopping asks only when someone is connected (nobody to disconnect otherwise), from here and from a server's card alike.
 // When the number isn't known (the page has just loaded, or its Minecraft was left running: ``left``), it asks.
+const LEFT_RUNNING = "Its Minecraft is still running from before";
 const LEFT_PLAYERS = "Its Minecraft is still running from before, and players may still be on it.";
+// Quitting, and an update of Craft Conductor, don't stop such a server: said there, with its name ("" when there's none).
+function leftStays() {
+  const left = ((hubInfo && hubInfo.servers) || []).filter((s) => s.state === "still running");
+  return left.length ? tf("This doesn't stop {x}: its Minecraft is still running from before, and players may still be on it.", { x: left.map((s) => s.name).join(", ") }) : "";
+}
 async function confirmStop(players, name = null, left = false) {
   if (players === 0) return true;
   return ask((!name ? t("Stop the server? Players will be disconnected.")

@@ -67,7 +67,7 @@ def test_setting_things_is_checked():
 def test_the_endpoints(hub_env):
     hub, c = hub_env
     login(c)
-    assert c.get("/api/servers/alpha/world/tools")[1] == {"running": False, "chunky": False}
+    assert c.get("/api/servers/alpha/world/tools")[1] == {"running": False, "left": False, "chunky": False}
     assert c.post("/api/servers/alpha/world/rule", {"rule": "keepInventory", "value": "true"})[0] == 409  # stopped
     assert c.post("/api/servers/alpha/world/chunky", {"action": "start", "radius": 1000})[0] == 400  # no Chunky
 

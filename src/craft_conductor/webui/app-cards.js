@@ -329,7 +329,7 @@ function reachCard(sid, { compact = false } = {}) {
 // The lag finder: 30 seconds of Minecraft's profiler plus the world's files, in plain words.
 function lagBox() {
   const el = h("div", { class: "lag-box" });
-  let timer = null, running = false, up = true, lastState = null, spark = null;
+  let timer = null, running = false, up = true, left = false, lastState = null, spark = null;
   const findings = (r) => h("ul", { class: "list" }, r.findings.map((f) => h("li", {}, h("div", { class: "grow" },
     h("strong", {}, f.title),
     f.detail ? h("div", { class: "small" }, f.detail) : null,
@@ -346,7 +346,7 @@ function lagBox() {
       job ? h("div", {}, h("div", { class: "row small" }, h("span", { class: "spinner" }), h("span", { class: "grow" }, t(job.step || "Getting ready…")),
         h("button", { class: "link-btn", onclick: () => api("/api/performance/lag/stop", { method: "POST" }).catch(() => null) }, "Stop")))
         : h("button", { class: "btn", onclick: start, disabled: !up, "data-fkey": "find-lag",
-            title: up ? "Watches the server for 30 seconds, then looks through the world, and says what's slowing it down." : "Start the server first" }, ccText("🐢 Why am I lagging?", "lag")),
+            title: up ? "Watches the server for 30 seconds, then looks through the world, and says what's slowing it down." : left ? LEFT_RUNNING : "Start the server first" }, ccText("🐢 Why am I lagging?", "lag")),
       failed ? h("div", { class: "notice bad mt-s small" }, failed.error) : null,
       r && !job ? h("details", { class: "mt-s", open: Date.now() / 1000 - r.finished < 3600 },
         h("summary", {}, (r.automatic ? t("Looked by itself") : t("Last look")) + ` · ${ago(r.finished)}` + (r.tps ? ` · ${r.tps} TPS` : "")),
@@ -370,7 +370,7 @@ function lagBox() {
     if (r) poll();
   }
   poll();
-  const setUp = (v) => { if (v !== up) { up = v; if (lastState) render(lastState); } };
+  const setUp = (v, l) => { if (v !== up || l !== left) { up = v; left = l; if (lastState) render(lastState); } };
   const setSpark = (on, url) => {
     if (spark && spark.on === on && spark.url === url) return;
     spark = { on, url }; if (lastState) render(lastState);
@@ -432,7 +432,7 @@ function perfMeter() {
     if (!r) return null;
     last = r;
     if (!r.supported) { say("—", "This Minecraft version can't report its speed (it needs Minecraft 1.20.3 or newer, or Paper, Purpur, Forge or NeoForge)."); fill(graph); return r; }
-    if (!r.running) { say("—", "Start the server to see how well it keeps up."); fill(graph); return r; }
+    if (!r.running) { say("—", r.left ? LEFT_RUNNING : "Start the server to see how well it keeps up."); fill(graph); return r; }
     const c = r.current;
     say(c ? `${c.tps.toFixed(1)} TPS` : "…", t(r.words) + (c && c.mspt !== null ? " · " + tf("{ms} ms per tick (under 50 keeps up)", { ms: c.mspt.toFixed(1) }) : ""), r.status);
     fill(graph, tpsGraph(r.samples));
@@ -841,7 +841,7 @@ function playersCard(con) {
     names = [...list_].sort((a, b) => a.toLowerCase() < b.toLowerCase() ? -1 : a.toLowerCase() > b.toLowerCase() ? 1 : 0);
     max = max_; state = state_;
     bcSendBtn.disabled = bcText.disabled = state !== "running";
-    bcText.title = state === "running" ? "" : t("Start the server first");
+    bcText.title = state === "running" ? "" : t(state === "still running" ? LEFT_RUNNING : "Start the server first");
     sync();
   };
   const el = h("div", { class: "card players-card" }, h("h3", {}, "Connected Players ", count), live, empty, scroll, pingNote,

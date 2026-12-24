@@ -1063,7 +1063,8 @@ def _uninstall_plan_text(home: Path, classic: bool, parts: list, running: dict[P
     lines = [f"Removing Craft Conductor from this computer: {home}"
              + (" (a server run with `craft-conductor run`)" if classic else ""), ""]
     if running:
-        lines.append("First, the running servers are stopped cleanly (players on them are told in game and given a minute):")
+        lines.append("First, the running servers are stopped cleanly (players on them are told in game and given a minute"
+                     + (", except where it says they can't be told" if left else "") + "):")
         for root, online in running.items():
             lines.append(f"  - {root}" + (f" ({online} player{'s' if online != 1 else ''} on)" if online else "")
                          + (" (still running from before: its players can't be told first)" if root in left else ""))

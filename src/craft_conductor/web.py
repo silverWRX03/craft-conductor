@@ -3647,14 +3647,16 @@ class HubApi:
                 "self_update": self.hub.self_update_info()}
 
 
-# What writes the server's files, or copies them (nothing can pause that Minecraft's saving): not while one left
-# running by an earlier Craft Conductor has them (leftover.py, #609).
+# What writes the server's files, or copies them (nothing can pause that Minecraft's saving), and what has to tell it
+# something: not while one left running by an earlier Craft Conductor has them (leftover.py, #609).
 NOT_WHILE_LEFT_RUNNING = (
     "/api/server/start", "/api/server/restart", "/api/updates/apply", "/api/updates/remove-and-upgrade", "/api/updates/rehearsal",
     "/api/beta/test", "/api/modpack/update", "/api/setup", "/api/mods/jar", "/api/mods/jar/to-players", "/api/mods/local",
     "/api/client/local/to-server", "/api/backups/create", "/api/backups/restore", "/api/backups/area", "/api/world/replace",
     "/api/export", "/api/configs/file", "/api/settings", "/api/server-icon", "/api/server-icon/remove", "/api/players/action",
-    "/api/reach", "/api/webmap/add", "/api/webmap/accept", "/api/webmap/port")
+    "/api/reach", "/api/webmap/add", "/api/webmap/accept", "/api/webmap/port",
+    "/api/command", "/api/broadcast", "/api/world/rule", "/api/world/border", "/api/world/chunky", "/api/performance/lag",
+    "/api/performance/spark")
 
 
 class Api:
@@ -4749,7 +4751,8 @@ class Api:
                        self.d.ask_command if running else None)
 
     def players(self, q, b) -> dict:
-        return self._players().summary(set(self.d.players))  # (a copy: players join meanwhile)
+        return {**self._players().summary(set(self.d.players)),  # (a copy: players join meanwhile)
+                "left": self.d.state == STILL_RUNNING}  # (left running from before: who's on can't be told, #609)
 
     def players_online(self, q, b) -> dict:
         """The Dashboard's Connected Players card (polled): who is online with their role and ping, the
@@ -4865,10 +4868,11 @@ class Api:
     def world_tools(self, q, b) -> dict:
         from . import worldtools
         chunky = any("chunky" in (x.name or "").lower() for x in self.m.lock.mods)
-        if self.d.state != "running" or not self.d.proc:
-            return {"running": False, "chunky": chunky}
+        state = self.d.state
+        if state != "running" or not self.d.proc:
+            return {"running": False, "left": state == STILL_RUNNING, "chunky": chunky}
         proc = self.d.proc
-        return {"running": True, "rules": worldtools.read_rules(proc, self.m.lock.minecraft), "border": worldtools.border_size(proc),
+        return {"running": True, "left": False, "rules": worldtools.read_rules(proc, self.m.lock.minecraft), "border": worldtools.border_size(proc),
                 "chunky": chunky, "progress": worldtools.chunky_progress(proc.tail(300)) if chunky else None}
 
     def world_rule(self, q, b) -> dict:
@@ -4938,7 +4942,7 @@ class Api:
         kind = webmap.installed(self.m.lock.mods)
         listed = webmap.installed(self.m.config.mods)
         out = {"kind": kind, "listed": listed, "maps": {k: v["name"] for k, v in webmap.MAPS.items()},
-               "running": self.d.state == "running"}
+               "running": self.d.state in ("running", STILL_RUNNING)}
         if not (kind or listed):  # (only when the Add buttons are to be shown)
             version, builds = self._webmap_builds()
             out.update(minecraft=version, available=builds, runs_mods=bool(self.m.loader.mod_loaders))
@@ -5294,11 +5298,12 @@ class Api:
             d.meter = perf.Meter()
         loader = lk.loader or self.m.config.server.loader
         command = perf.command_for(loader, lk.minecraft or "")
-        current = d.meter.sample(d.proc, loader, lk.minecraft or "") if d.state == "running" and command else None
+        state = d.state
+        current = d.meter.sample(d.proc, loader, lk.minecraft or "") if state == "running" and command else None
         status, words = perf.verdict(current["tps"] if current else None)
         spark = any("spark" in (x.name or "").lower() for x in lk.mods)
         urls = [u for line in (d.proc.tail(300) if d.proc else []) for u in perf.SPARK_URL.findall(line)]
-        return {"supported": bool(command), "running": d.state == "running", "current": current,
+        return {"supported": bool(command), "running": state == "running", "left": state == STILL_RUNNING, "current": current,
                 "status": status, "words": words, "samples": list(d.meter.samples),
                 "spark": spark, "spark_url": urls[-1] if urls else None}
 
