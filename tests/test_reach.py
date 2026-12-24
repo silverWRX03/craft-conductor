@@ -558,14 +558,12 @@ def test_the_before_you_update_note_goes_first_in_the_release_notes():
 
 @pytest.mark.skipif(__import__("os").name != "nt", reason="Windows' process list")
 def test_playits_tray_icon_alone_isnt_the_agent(monkeypatch):
-    import subprocess as sp
-
-    def listing(text):
-        return lambda *a, **k: sp.CompletedProcess(a, 0, stdout=text, stderr="")
-    monkeypatch.setattr(tunnel.subprocess, "run", listing('"playitd-tray.exe","24100","Console","2","9,300 K"\n'))
-    assert tunnel.agent_running() is False
-    monkeypatch.setattr(tunnel.subprocess, "run", listing('"playitd-tray.exe","1","Console","2","1 K"\n"playitd.exe","2","Services","0","5 K"\n'))
-    assert tunnel.agent_running() is True
+    from craft_conductor import desktop
+    for names, runs in ((["system", "playitd-tray.exe"], False), (["playitd-tray.exe", "playitd.exe"], True),
+                        (["playit-windows-x86_64-signed.exe"], True), (["playit"], False), (["not-playit.exe"], False),
+                        ([], False), (None, None)):  # (None: Windows couldn't be asked)
+        monkeypatch.setattr(desktop, "running_programs", lambda names=names: names)
+        assert tunnel.agent_running() is runs, names
 
 
 def test_banning_this_computers_address_is_refused(hub_env, tmp_path):

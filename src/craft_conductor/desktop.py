@@ -40,6 +40,40 @@ def windows_powershell() -> str:
     return os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 
 
+def running_programs() -> list[str] | None:
+    """The names of all programs running on this Windows computer, in lower case ("java.exe"); None when that
+    can't be told. Windows is asked directly: its ``tasklist`` says the same, but it takes seconds on a busy
+    computer, up to a minute (#629)."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):  # (PROCESSENTRY32W)
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD), ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_size_t), ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", wintypes.LONG), ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", wintypes.WCHAR * 260)]
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    for step in (kernel32.Process32FirstW, kernel32.Process32NextW):
+        step.argtypes, step.restype = [wintypes.HANDLE, ctypes.c_void_p], wintypes.BOOL
+    snapshot = kernel32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot in (None, ctypes.c_void_p(-1).value):  # INVALID_HANDLE_VALUE
+        return None
+    try:
+        names, entry = [], Entry(dwSize=ctypes.sizeof(Entry))
+        more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while more:
+            names.append(entry.szExeFile.lower())
+            more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+        return names if ctypes.get_last_error() == 18 else None  # ERROR_NO_MORE_FILES: that was all of them
+    finally:
+        kernel32.CloseHandle(snapshot)
+
+
 WINDOWS = os.name == "nt"
 _BUNDLE_FOLDER = re.compile(r"(^|[\\/])_MEI\w+([\\/]|$)")
 
