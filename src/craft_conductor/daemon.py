@@ -469,16 +469,17 @@ class Daemon:
 
     def _before_start(self) -> str:
         """What goes in on the way up: an update (a server started by hand after sitting stopped), and what the
-        Dashboard's Add promised (#582). Returns why it didn't, if it didn't: the server starts as it is."""
+        Dashboard's Add promised (#582); and what comes off: a mod that was removed or moved to Players (#610).
+        Returns why it didn't, if it didn't: the server starts as it is."""
         why = ""
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
         update = not self.autostart and self.m.config.updates.auto_upgrade
-        if update or added:
+        if update or added or self.m.unlisted_mods():
             try:
                 if update:
                     said = self.check_for_updates(allow_stopped=True)
-                else:  # (updates wait for the owner: only what was added goes in)
+                else:  # (updates wait for the owner: only what was added goes in, and what was taken off goes)
                     said = self.check_for_updates(allow_stopped=True, target=self.m.lock.minecraft, only_new=True)
                 if added and not (self.proc and self.proc.running) and said != "up to date":
                     why = said
@@ -1082,7 +1083,8 @@ class Daemon:
 
     def check_for_updates(self, force: bool = False, target: str | None = None,
                           allow_stopped: bool = False, only_new: bool = False) -> str:
-        """``only_new``: install the mods that aren't there yet, and leave the rest as it is (automatic updates off)."""
+        """``only_new``: install the mods that aren't there yet, take off the ones that were removed or moved to players'
+        mods, and leave the rest as it is (automatic updates off)."""
         cfg = self.m.config.updates
         self.next_check = time.monotonic() + cfg.check_interval
         try:
@@ -1103,7 +1105,7 @@ class Daemon:
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
         if only_new:
-            decision.plan = decision.plan.only_new(self.m.lock)
+            decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in self.m.unlisted_mods()])
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:
                 return "up to date"

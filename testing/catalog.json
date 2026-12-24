@@ -10796,6 +10796,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1246,
+    "section": "0.31.5 candidate fixes",
+    "step": "Take a Fabric or NeoForge server with a few mods, one of them an older build that has an update waiting (Updates lists it), and switch Auto-update off in Settings. On the Mods page, remove one mod that needs a library no other mod uses, and set another mod to Players. Stop and start the server: both mods and that library are gone from the server's mods folder and from Manage Mods, the mod set to Players is in the friends' download, and every other mod still has the version it had. The world's backup from before the change is on the Backups page. (#610)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1247,
     "section": "0.31.5 candidate fixes",
     "step": "Open Craft Conductor with a server, then end it by force (Windows: Task Manager, Details, craft-conductor.exe, End task) while no server runs. In its folder, open .craft-conductor/hub.pid in Notepad: it holds a number, and hub.pid.started beside it has the same one after \"pid\". Replace it in both with the number (PID, in the Task Manager's Details) of another program that's open, such as Notepad itself, and save. Open Craft Conductor again: the control panel opens, and nothing says it's already running; the other program stays open. Open Craft Conductor a second time while it runs: it says it's already running and shows the page, as before. (#611)",
