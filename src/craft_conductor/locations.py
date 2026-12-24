@@ -560,7 +560,7 @@ def undo_items(items: list[tuple[Path, Path, str, bool]]) -> None:
 
 def recover(state_dir: Path, put_back: Callable[[dict], None]) -> str | None:
     """At start: a move that stopped halfway is undone (``put_back`` restores what ``extra`` says),
-    or, when it had already switched, its leftovers are named. What happened, for the log and the page."""
+    or, when it had already switched, its leftovers are named. What happened, in a sentence, for the log and the page."""
     path = state_dir / JOURNAL
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -568,21 +568,22 @@ def recover(state_dir: Path, put_back: Callable[[dict], None]) -> str | None:
         return None
     except (OSError, ValueError):
         path.unlink(missing_ok=True)
-        return "a damaged note about moving files was removed"
+        return "A damaged note about moving files was removed."
     if not isinstance(data, dict):  # (as damaged: read at every start, it stopped Craft Conductor starting)
         path.unlink(missing_ok=True)
-        return "a damaged note about moving files was removed"
-    kind, old = str(data.get("kind") or "files"), data.get("old") or "where they were"
+        return "A damaged note about moving files was removed."
+    kind, old = str(data.get("kind") or "files"), data.get("old")
     items = [(Path(x["src"]), Path(x["dst"]), str(x.get("how") or ""), bool(x.get("done")))
              for x in data.get("items", []) if isinstance(x, dict) and x.get("src") and x.get("dst")]
     if data.get("phase") == "switched":
         path.unlink(missing_ok=True)
         left = [str(s) for s, _, how, _ in items if how == "copy" and Path(s).exists()]
-        return (f"moving the {kind} to {data.get('new')} had finished, but Craft Conductor stopped before the old copies were "
-                f"deleted: they're still in {', '.join(left)}" if left else None)
+        return (f"Moving the {kind} to {data.get('new')} had finished, but Craft Conductor stopped before the old copies were "
+                f"deleted: they're still in {', '.join(left)}." if left else None)
     undo_items(items)
     try:
         put_back(data.get("extra") or {})
     finally:
         path.unlink(missing_ok=True)
-    return f"moving the {kind} was stopped halfway: everything was put back in {old}"
+    return (f"Moving the {kind} was stopped halfway: everything was put back in {old}." if old else
+            f"Moving the {kind} was stopped halfway: everything was put back where it was.")

@@ -77,7 +77,7 @@ def test_the_text_translated_is_on_the_pages():
     from server_texts import server_texts  # (and the server's notices, answers and errors: #549, #550)
     said = server_texts()
     jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown, *said.phrases]
-            for line in x.split("\n") for piece in SENTENCE.split(line)}
+            for line in x.split("\n") for piece in [line, *SENTENCE.split(line)]}
     jobs.add(blanked("{range} or {ranges}"))  # (modcheck.py's wanted(), a need with choices: put together by " or ".join)
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
@@ -872,6 +872,8 @@ def test_every_notice_and_answer_from_the_server_is_translated():
     for code, got in _in_each_language(filled.values()).items():
         for x, text in filled.items():
             out = got[text]
+            if x in ("Desktop", "Documents", "Downloads"):  # (the folder has the same name in some languages)
+                continue
             assert out != text, (code, text)
             for v in SAMPLES[:x.count("{v")]:
                 assert v in out, (code, text, out)  # (the values, as they are)
@@ -1218,10 +1220,6 @@ AS_IT_IS = {
     ("app-people.js", "e.message"): "what the browser says is wrong in the file, in its own words",
     ("app-servers.js", "st.warning"): "made into a sentence, which h() translates",
 }
-# ... and those still to do, in scripts others are changing (#550). This list may only get shorter.
-STILL_TO_DO = {("app-friends.js", "check.error"), ("app-phone.js", "u.reason"), ("app-phone.js", "u.failure.message"),
-               ("app-setup-wizard.js", "st.modpack.error"), ("app-setup-wizard.js", "e.message"), ("app-setup-wizard.js", "m.bad"),
-               ("app-setup.js", "x.reason"), ("app-setup.js", "err.message")}
 
 
 def test_a_message_put_on_the_page_is_translated():
@@ -1234,9 +1232,9 @@ def test_a_message_put_on_the_page_is_translated():
     for name, src in webui_sources().items():
         for line, what in untranslated_messages(src) if name.endswith(".js") else []:
             found.setdefault((name, what), f"{name}:{line} {what}")
-    new = [where for key, where in found.items() if key not in AS_IT_IS and key not in STILL_TO_DO]
+    new = [where for key, where in found.items() if key not in AS_IT_IS]
     assert not new, "put t() around: " + ", ".join(new)
-    done = [key for key in [*AS_IT_IS, *STILL_TO_DO] if key not in found]
+    done = [key for key in AS_IT_IS if key not in found]
     assert not done, ("translated or gone: take them off the list", done)
 
 
@@ -1249,9 +1247,8 @@ def test_a_word_shown_by_itself_is_translated():
         (1, "ready"), (1, "failed"), (1, "yes")]
     shown = {(name, word): line for name, src in webui_sources().items() if name.endswith(".js") for line, word in single_words(src)}
     assert ("join.js", "ready") in shown and "`${icon} ${label}`" not in (WEBUI / "join.js").read_text(encoding="utf-8")
-    left = {("app-friends.js", "server")}  # (said for a server without a name; to do, in a script others are changing)
     for code in web.LANGUAGES:
-        missing = [(*key, line) for key, line in shown.items() if key[1] not in translations(code) and key not in left]
+        missing = [(*key, line) for key, line in shown.items() if key[1] not in translations(code)]
         assert not missing, (code, missing)
 
 

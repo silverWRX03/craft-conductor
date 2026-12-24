@@ -569,8 +569,10 @@ class Updater:
                 rollback.check_new_version(release.version)
             except rollback.RollbackError as e:
                 self._put_back(backup, e)
-                kept = "put back" if self._reverted else "left in place (the kept copy couldn't be put back: see the update log)"
-                self.fail(f"{e}. Craft Conductor {info.get('current', __version__)} was {kept}.", reverted=self._reverted)
+                version = info.get("current", __version__)
+                self.fail(f"{e}. Craft Conductor {version} was put back." if self._reverted else
+                          f"{e}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).",
+                          reverted=self._reverted)
                 raise SelfUpdateError(str(e)) from e
             rollback.write_pending(state_dir, info.get("current", __version__), release.version, restart_argv())
             rollback.spawn_guard(state_dir, backup)

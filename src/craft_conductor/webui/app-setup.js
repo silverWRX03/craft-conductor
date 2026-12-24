@@ -76,7 +76,7 @@ const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn",
 // early builds are asked about once, then added with that channel (#133).
 async function addManyEarly(target, mods, r) {
   const early = r.skipped.filter((x) => x.early);
-  if (!early.length || !(await ask(`${early.map((x) => x.reason).join(". ")}.` + "\n\n" + EARLY_WARNING + "\n\n"
+  if (!early.length || !(await ask(`${early.map((x) => t(x.reason)).join(". ")}.` + "\n\n" + EARLY_WARNING + "\n\n"
     + t(early.length === 1 ? "Add it anyway?" : "Add them anyway?"), { id: "early-builds", ok: "Add anyway" }))) return r;
   const again = mods.map((m) => [m, early.find((x) => x.name === (m.name || m.id))]).filter(([, x]) => x)
     .map(([m, x]) => ({ ...m, channel: x.early }));
@@ -111,7 +111,7 @@ const alsoOnServerMessage = (name, needs) => needs && needs.length
   : tf("{name} also runs on the server, so it was added there too", { name });
 function announceAlsoOnServer(r) {
   for (const x of r.also_on_server || []) toast(alsoOnServerMessage(x.name, x.deps));
-  for (const x of r.server_skipped || []) toast(tf("{name} runs on the server too, but couldn't be added there: {reason}", { name: x.name, reason: x.reason }), true);
+  for (const x of r.server_skipped || []) toast(tf("{name} runs on the server too, but couldn't be added there: {reason}", { name: x.name, reason: t(x.reason) }), true);
 }
 // And the other way: a mod picked for the server (mod browser, World step) that runs on both sides
 // goes in friends' mods too, with the mods it needs that also run on both sides. It's added even
@@ -211,7 +211,7 @@ async function setupCheckMod(key, quiet = false) {
   const url = `/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
     (v ? `&version=${encodeURIComponent(v)}` : "") + (e.datapack ? "&datapack=1" : "");
   let r = await api(url + (e.channel ? `&channel=${e.channel}` : "")).catch((err) => {
-    e.bad = tf("Couldn't check required mods: {error}", { error: err.message }); setupChanged(); return null;
+    e.bad = tf("Couldn't check required mods: {error}", { error: t(err.message) }); setupChanged(); return null;
   });
   if (!r || st.mods.get(key) !== e) return;
   if (!r.compatible && !quiet) {

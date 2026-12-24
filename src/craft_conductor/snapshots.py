@@ -191,6 +191,9 @@ def _mb(n: int) -> str:
     return f"{abs(n) / 1e6:.0f} MB" if abs(n) >= 1e6 else f"{abs(n) / 1e3:.0f} KB"
 
 
+EMPTY = "(empty)"
+
+
 def changes(before: dict, after: dict) -> list[str]:
     """What changed from ``before`` to ``after``, in plain words, most important first."""
     out: list[str] = []
@@ -209,7 +212,7 @@ def changes(before: dict, after: dict) -> list[str]:
     bp, ap = before.get("properties", {}), after.get("properties", {})
     for key in sorted(k for k in set(bp) | set(ap) if not SECRET.search(k)):
         if bp.get(key) != ap.get(key):
-            out.append(f"Setting {key}: {bp.get(key, '(none)') or '(empty)'} → {ap.get(key, '(none)') or '(empty)'}")
+            out.append(f"Setting {key}: {bp.get(key, '(none)') or EMPTY} → {ap.get(key, '(none)') or EMPTY}")
     bc, ac = before.get("configs", {}), after.get("configs", {})
     changed = sorted(p for p in set(bc) | set(ac) if bc.get(p) != ac.get(p))
     if changed:

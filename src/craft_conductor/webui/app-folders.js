@@ -83,7 +83,7 @@ function openFolderBrowser({ title, intro = "", start = "", actions, newFolder =
     fill(list,
       r.path ? h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": r.parent || "" }, r.parent ? "⬆ Up" : "⬆ This computer") : null,
       r.folders.map((f) => h("button", { type: "button", class: "folder-row", "data-act": "open", "data-path": f.path, translate: "no" },
-        h("span", { "aria-hidden": "true" }, "📁 "), f.name)),
+        h("span", { "aria-hidden": "true" }, "📁 "), r.path ? f.name : t(f.name))),  // (the first list: Home, Desktop, this computer…)
       r.folders.length ? null : h("p", { class: "muted small" }, r.path ? "There are no folders in here." : "No folders to show."),
       r.more ? h("p", { class: "muted small" }, "Only the first 1,000 folders are shown: type the path of the one you want.") : null);
   };
