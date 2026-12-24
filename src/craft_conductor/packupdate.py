@@ -37,7 +37,7 @@ from . import config as configmod, lock as lockmod, ownfiles, packfiles, private
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
-from .parts import IP_FILES, PLAYER_FILES
+from .parts import IP_FILES, LOG_FOLDERS, PLAYER_FILES
 from .planner import installed
 
 log = logging.getLogger(__name__)
@@ -349,6 +349,7 @@ class Change:
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
         self.replaced: list[str] = []  # files that were there by the name of one it brings newly: the pack's are used (#649)
+        self.beside: list[tuple[Path, Path]] = []  # the same, where backups leave the folder out: (your copy beside it, the file)
         self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
@@ -428,6 +429,14 @@ class Change:
         return any(rel.startswith("mods/") and rel.endswith(".jar") and old.get(rel) != new.get(rel)
                    and (server_dir / rel).is_file() for rel in {*old, *new})
 
+    def put_back(self) -> None:
+        """After a failed update: your files that the backup doesn't have."""
+        for copy, target in self.beside:
+            try:
+                private.replace(copy, target)
+            except OSError as e:
+                log.warning("couldn't put %s back: yours is kept as %s (%s)", target, copy.name, e)
+
     def _had(self) -> dict[str, str]:
         """The pack's own files the server has (path -> sha1): the ones in its record, and what an update of it that was cut
         off left there (#644)."""
@@ -446,6 +455,7 @@ class Change:
                 if rel not in old and (t := server_dir / rel).parent == self.m.mods_dir and t.suffix == ".jar"}
         mine = {p.name.lower(): p for p in ownfiles.in_the_way(self.m, jars)}
         ownfiles.expect_the_packs(self.m, coming)
+        no_backup = {x.lower() for x in (*self.m.config.backups.exclude, *LOG_FOLDERS)}  # (the folders it leaves out)
         for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
             if _in_a_world(rel, worlds):
                 self.world |= sha1 != old.get(rel)
@@ -465,6 +475,9 @@ class Change:
                     continue
             yours = mine.pop(target.name.lower(), None) if target.parent == self.m.mods_dir else None
             moved = ownfiles.put_aside(yours) if yours else None
+            beside = replaces and rel.split("/", 1)[0].lower() in no_backup
+            if beside:
+                self.beside.append((ownfiles.keep_beside(target), target))
             try:
                 put()
             except (HttpError, HashMismatch, OSError) as e:
@@ -476,9 +489,11 @@ class Change:
                 del self.files[rel]
                 if moved is not None:  # (nothing took its name)
                     moved.rename(target)
+                if beside:
+                    private.replace(*self.beside.pop())
                 continue
             self.written += 1
-            if replaces:
+            if replaces and not beside:
                 self.replaced.append(rel)
             if moved is not None:
                 self.aside.append(moved.name)
@@ -488,8 +503,11 @@ class Change:
         if len(kept) != len(self.m.lock.mods):
             self.managed, self.m.lock.mods = self.m.lock.mods, kept
         from .modpack import _safe_target
-        for rel, sha1 in old.items():  # a mod file the pack doesn't have any more (unless you changed it)
-            if rel in self.files or not rel.startswith("mods/") or not rel.endswith(".jar"):
+        for rel, sha1 in old.items():  # what the pack doesn't have any more: a mod file goes (unless you changed it)
+            if rel in self.files:
+                continue
+            if not rel.startswith("mods/") or not rel.endswith(".jar"):
+                self.files[rel] = sha1  # (it stays, and is the pack's still when a later version brings it again, #649)
                 continue
             try:
                 target = _safe_target(server_dir, rel)  # (never outside the server folder, whatever the file says)
@@ -687,6 +705,9 @@ def run(d, version: str) -> str:
     if change.replaced:
         files = ", ".join(change.replaced[:5]) + (", …" if len(change.replaced) > 5 else "")
         details.append(f"replaced by the pack's: {files} (yours are in the backup made just before)")
+    if change.beside:
+        files = ", ".join(copy.relative_to(m.server_dir).as_posix() for copy, _ in change.beside[:5]) + (", …" if len(change.beside) > 5 else "")
+        details.append(f"replaced by the pack's; yours are kept as {files} (backups leave that folder out)")
     if change.world:
         details.append("the world stays as you play it: the pack's own files for it weren't used")
     if p.kept_removed:
@@ -758,6 +779,7 @@ def _update(d, change: Change) -> str:
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside
     except Exception:
+        change.put_back()
         change.undo()
         if stopped and not d.stays_off(d.proc):
             try:

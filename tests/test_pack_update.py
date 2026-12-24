@@ -428,6 +428,46 @@ def test_a_file_of_yours_by_the_name_of_one_the_pack_brings_newly(world_pack, ht
     assert "replaced" not in move("PACKW003", own, [good]) and (m.server_dir / names[0]).read_text() == "newer"  # (the pack's now)
 
 
+def test_a_file_the_pack_drops_and_brings_again(world_pack):
+    """Nobody touched it: it's still the pack's, not "yours". One you changed meanwhile is kept, as any file of the pack's."""
+    m, move = world_pack
+    both = {"overrides/config/a.txt": "two", "overrides/config/b.txt": "two"}
+    move("PACKW002", both)
+    move("PACKW003", {})
+    move("PACKW004", {})
+    (m.server_dir / "config" / "b.txt").write_text("MINE")
+    said = move("PACKW005", {k: "five" for k in both})
+    assert "replaced by the pack's" not in said and "kept your changes to config/b.txt" in said.split("\n"), said
+    assert texts(m.server_dir / "config") == {"a.txt": "five", "b.txt": "MINE"}
+
+
+@pytest.mark.parametrize("how", ["its files", "its mods too", "it fails"])
+def test_a_file_of_yours_that_the_backup_leaves_out(world_pack, http, modrinth, how):
+    """It was said to be in the backup, and was gone (#649)."""
+    m, move = world_pack
+    configmod.set_value(m.config.path, "backups", "exclude", '["logs", "BlueMap"]')
+    m.reload_config()
+    yours = {"BlueMap/map.conf": "MINE", "BlueMap/map.conf.old": "older", "logs/x.txt": "MINE", "config/n.txt": "MINE", "config/z/z.txt": "MINE"}
+    for rel, text in yours.items():
+        (m.server_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (m.server_dir / rel).write_text(text)
+    own = {f"overrides/{x}": "pack" for x in ("BlueMap/map.conf", "logs/x.txt", "config/n.txt")}
+    good = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")
+
+    def now() -> dict[str, str]:
+        return {f"{x}/{k}": v for x in ("BlueMap", "logs", "config") for k, v in texts(m.server_dir / x).items() if k != "latest.log"}
+    if how == "it fails":  # (a folder is where its last file should go)
+        with pytest.raises(Exception, match="a folder of the same name"):
+            move("PACKW002", {**own, "overrides/config/z": "pack"}, [good])
+        assert now() == yours
+        return
+    said = move("PACKW002", own, [good, build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")] if "mods" in how else [good]).split("\n")
+    assert "replaced by the pack's: config/n.txt (yours are in the backup made just before)" in said, said
+    assert "replaced by the pack's; yours are kept as BlueMap/map.conf.old2, logs/x.txt.old (backups leave that folder out)" in said, said
+    assert now() == {**yours, "BlueMap/map.conf": "pack", "BlueMap/map.conf.old2": "MINE", "logs/x.txt": "pack", "logs/x.txt.old": "MINE",
+                     "config/n.txt": "pack"}
+
+
 def test_a_pack_update_with_another_world_than_the_packs(world_pack):
     """The server plays a world by another name, and the pack's own is there from before, played or not."""
     m, move = world_pack

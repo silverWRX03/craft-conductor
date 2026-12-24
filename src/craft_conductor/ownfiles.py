@@ -9,9 +9,11 @@ only goes with an update of the pack (#644)."""
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import os
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -186,6 +188,13 @@ def put_aside(path: Path) -> Path:
     dest = backup.free_name(path)
     removal.rename(path, dest, wait=5)
     log.info("your own %s is %s now: an update has a file of that name", path.name, dest.name)
+    return dest
+
+
+def keep_beside(path: Path) -> Path:
+    """A copy of an owner's file beside it ("map.conf.old"), for one that a modpack's takes the place of and no backup has (#649)."""
+    dest = next(x for n in itertools.count(1) if not (x := path.with_name(f"{path.name}.old{n if n > 1 else ''}")).exists())
+    shutil.copy2(path, dest)
     return dest
 
 

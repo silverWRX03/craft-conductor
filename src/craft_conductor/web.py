@@ -4472,17 +4472,25 @@ class Api:
             if theirs is not None:
                 dest, sha1 = theirs
                 same, removed = sha1 == sha1_file(new), self._removed_mod(name)
-                if not same and removed is None:
+                moved = removed is not None and removed.key in self.m.config.client.only  # (to Players)
+                if not same and (removed is None or moved):
                     raise ApiError(409, f"a mod on the list, or the modpack, has a file named {name}: rename yours first")
                 if same and not dest.exists():  # (a listed mod's that had gone)
                     private.replace(new, dest)
                 if same and removed is None:
                     return {"ok": True, "name": name, "managed": True, "already": True}
-                if same:  # (back on the list, and it stays as it is)
+                if same:  # (back on the list, or on the server too again, and it stays as it is)
+                    back = {"ok": True, "name": removed.name, "managed": True}
+                    if removed.source != "modrinth":  # (the page mustn't say it was found there)
+                        back["already"] = True
+                    if moved:
+                        self._to_players(removed.key, False, removed.name)
+                        if self._removed_mod(name) is None:
+                            return back
                     source, ident = (removed.listed_as or removed.key).split(":", 1)
                     try:
-                        r = self.add_mod(q, {"source": source, "id": ident, "required": removed.required, "channel": removed.channel})
-                        return {"ok": True, "name": r["name"], "managed": True}
+                        self.add_mod(q, {"source": source, "id": ident, "required": removed.required, "channel": removed.channel})
+                        return back
                     except (ApiError, ModError, HttpError) as e:
                         log.info("%s can't be put back on the mod list (%s); keeping its file as a local one", removed.name, e)
             if not dest.exists() and dest.with_name(name + backup.OFF).exists():
@@ -4514,10 +4522,11 @@ class Api:
         return {"ok": True, "name": name, "managed": False}
 
     def _removed_mod(self, name: str) -> ModFile | None:
-        """The mod with this file that was removed, or that came along for one that was: it's there until the next start (#646)."""
+        """The mod with this file that was removed or moved to Players, or that came along for one that was: it's there until
+        the next start (#646)."""
         off = {x.key for x in self.m.unlisted_mods()}
         return next((x for x in self.m.lock.mods if not x.datapack and x.filename.lower() == name.lower()
-                     and {x.key, x.dependency_of} & off and x.key not in self.m.config.client.only), None)
+                     and {x.key, x.dependency_of} & off), None)
 
     # ------------------------------------------------------ the modpack it was made from
     def modpack(self, q, b) -> dict:
