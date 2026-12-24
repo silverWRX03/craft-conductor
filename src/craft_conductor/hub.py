@@ -27,7 +27,7 @@ from typing import Callable
 
 from . import config as configmod, private, rollback, selfupdate, servericon, setup as setupmod
 from .config import ConfigError, WebConfig
-from .daemon import (Daemon, SELF_CHECK_INTERVAL, STILL_RUNNING, current_server, drop_pid, note_pid, noted_pid,
+from .daemon import (CLOSE_WAIT, Daemon, SELF_CHECK_INTERVAL, STILL_RUNNING, current_server, drop_pid, note_pid, noted_pid,
                      register_dump_signal, running_pid, set_current_server)
 from .http import HttpClient
 from .clientpack import client_dir
@@ -259,6 +259,7 @@ class Hub:
         self.notices: collections.deque[dict] = collections.deque(maxlen=NOTICES_KEPT)
         self._notice_lock = threading.Lock()  # (its own: _lock is held through a whole server create)
         self.stop_requested = threading.Event()
+        self.closing = False  # (nothing is started any more)
         self._stop_signal = False
         self.restart_requested = False
         self.uninstalling = False  # (Uninstall Craft Conductor… under way: the loop does nothing more, web.py)
@@ -715,6 +716,8 @@ class Hub:
         m.notifier.listeners.append(lambda message, sid=sid: self.notice(sid, message))
         d.web_enabled = True  # problems are shown in the web UI instead of stopping craft-conductor
         self.daemons[sid] = d
+        if self.closing:  # (a server being made as Craft Conductor closes)
+            m.no_more_starts()
         t = threading.Thread(target=d.run, daemon=True, name=f"server:{sid}")
         self._threads[sid] = t
         t.start()
@@ -2246,6 +2249,9 @@ class Hub:
                 self._wait_stop(self.tick)
             return 0
         finally:
+            self.closing = True
+            for d in list(self.daemons.values()):
+                d.m.no_more_starts()
             if ui:
                 ui.stop()
             if self.share:
@@ -2285,5 +2291,7 @@ class Hub:
     def _stop_all(self) -> None:
         for d in self.daemons.values():
             d.stop_requested.set()
+        # (one that's still starting gets the time to come up, and as long again to stop: ServerProcess.stop)
+        longest = 2 * max((d.m.config.server.stop_timeout for d in self.daemons.values()), default=60) + CLOSE_WAIT + 30
         for t in self._threads.values():
-            t.join(timeout=max((d.m.config.server.stop_timeout for d in self.daemons.values()), default=60) + 30)
+            t.join(timeout=longest)

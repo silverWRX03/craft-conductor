@@ -54,6 +54,7 @@ its fix will say which version it's in.
 - **Check my setup** said another program was using the server's port while the server itself was starting, and its button **Use a free port** then gave the server a new port. It now says that the server is starting, and the port stays as it is (#612).
 - After a power cut or a crash, Craft Conductor could refuse to open: "already running", though it wasn't. Another program had got the number that Craft Conductor's process had before. `craft-conductor stop` then said that it had asked it to stop, and a server could show as unavailable because "another Craft Conductor window" was running it. Craft Conductor now checks that it's really itself (#611).
 - With **Auto-update** off, a mod you had removed, or that was moved to **Players**, stayed on the server. When it had stopped the server from starting, **Remove** on the Dashboard didn't help: the next start failed the same way. The next start now runs without it, and nothing else is updated with it (#610).
+- **Quit** right after **Start** or **Restart** could leave that server's Minecraft running after Craft Conductor had closed. So could Quit while an update, a mod test or a map was starting its server. Quit now stops those too, and an update that was being tried is taken back (#619).
 
 ## 0.31.4 (2026-12-19)
 

@@ -191,6 +191,7 @@ class Rehearsal:
         self.cancel = threading.Event()
         self.started = time.time()
         self.proc = None
+        self.copy = None  # the copy's Manager
         self.for_fingerprint: str | None = None  # the update an automatic rehearsal is for
 
     def say(self, text: str) -> None:
@@ -205,6 +206,8 @@ class Rehearsal:
     def close(self) -> None:
         """Stop now (craft-conductor is quitting): the copy's server doesn't outlive craft-conductor."""
         self.cancel.set()
+        if self.copy is not None:
+            self.copy.no_more_starts()
         proc = self.proc
         if proc is not None and proc.running:
             proc.stop(30)
@@ -304,7 +307,7 @@ class Rehearsal:
             self._copy()
             self._check_cancel()
             self.step = "Working out the update…"
-            rm = self._manager()
+            rm = self.copy = self._manager()
             decision, changes = rm.check(self.target, retry_failed=True)
             if decision.plan is None or changes is None or changes.empty:
                 raise RehearsalError("there's no update to test" if decision.plan else "no update can be installed yet")
@@ -323,6 +326,8 @@ class Rehearsal:
             rm.on_line = keep
             rm.on_process = lambda p: setattr(self, "proc", p)  # (known from its launch, to stop it if need be)
             applied = rm.apply(plan, restart=True, make_backup=False)
+            if rm.closing:
+                raise InterruptedError
             if not applied.ok or applied.process is None:
                 if applied.process is not None and applied.process.running:
                     applied.process.stop(30)

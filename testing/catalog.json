@@ -10836,6 +10836,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1252,
+    "section": "0.31.5 candidate fixes",
+    "step": "Two servers, with Minecraft's process visible in Task Manager (Details, java.exe). Start server B and wait until it's up. Press Start on server A and, within a second or two, Quit Craft Conductor. Craft Conductor closes once both have stopped: no java.exe of either is left. Do the same with Restart on A while it runs. Then again with an update of A that's being installed (Updates, Update now), quitting while its console shows Minecraft starting: no java.exe is left, and at the next opening A has the version it had, starts, and still offers the update. (#619)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1259,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with friends' downloads on, add a mod that runs on both sides (such as AppleSkin) and set it to Players in Manage Mods; update, so that only friends have it. Set it to Both: its tag says Both, and What friends get on the Friends page still names it, before the next update too. Update: it's on the server, and friends have it once. Do the same with a mod the server doesn't start with (a wrong version held with Change version): the update is undone, and friends still get the mod they had (#627).",

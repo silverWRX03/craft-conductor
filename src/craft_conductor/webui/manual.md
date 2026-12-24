@@ -89,7 +89,7 @@ Then press **Use these folders**. You can change them later in **Craft Conductor
 
 - **Closing the browser tab doesn't stop Craft Conductor.** Your servers keep running, and anything in progress (making a server, an update) carries on.
 - To come back, open Craft Conductor again from its icon.
-- To stop everything, press **Quit** at the bottom of the menu.
+- To stop everything, press **Quit** at the bottom of the menu. Every server saves its world and stops first, one that's still starting too: that can take a minute or two.
 - If closing the tab would lose something (an upload, unsaved settings, a half-filled form, a mod test's report), your browser asks first ("Leave site?").
 
 ### The guided setup

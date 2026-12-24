@@ -5286,5 +5286,7 @@
   "This server's own Minecraft uses port {port}: it's still running from before, when Craft Conductor was closed before it could stop it.": "Le propre Minecraft de ce serveur utilise le port {port} : il est encore en marche depuis que Craft Conductor a été fermé avant de pouvoir l'arrêter.",
   "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again.": "Appuyez sur Arrêter (ou sur le bouton du Tableau de bord) : il enregistre le monde et s'arrête. Redémarrez ensuite le serveur.",
   "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "Son Minecraft est encore en marche depuis la dernière fois : Craft Conductor a été fermé avant de pouvoir l'arrêter. Arrêter enregistre son monde et y met fin.",
-  "The server is starting: it takes connections on port {port} once it's up.": "Le serveur démarre : il acceptera les connexions sur le port {port} une fois lancé."
+  "The server is starting: it takes connections on port {port} once it's up.": "Le serveur démarre : il acceptera les connexions sur le port {port} une fois lancé.",
+  "not started: Craft Conductor is closing": "non démarré : Craft Conductor se ferme",
+  "Update not done ({what}): Craft Conductor is closing.": "Mise à jour non faite ({what}) : Craft Conductor se ferme."
 }
