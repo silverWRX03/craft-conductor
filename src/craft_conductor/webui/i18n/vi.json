@@ -3991,6 +3991,8 @@
   "changing the loader of an installed server isn't supported": "không hỗ trợ đổi loader của máy chủ đã cài đặt",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} do Craft Conductor quản lý: thay vào đó hãy gỡ nó khỏi danh sách",
   "there's no {file} in the {folder} folder": "không có {file} trong thư mục {folder}",
+  "a mod on the list, or the modpack, has a file named {file}: rename yours first": "một mod trong danh sách hoặc modpack đã có tệp tên {file}: hãy đổi tên tệp của bạn trước",
+  "{file} is in the {folder} folder already, switched off: remove or rename that one first": "{file} đã có trong thư mục {folder} và đang tắt: hãy xóa hoặc đổi tên tệp đó trước",
   "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{file} có hai bản trong thư mục {folder}, một bản đang bật và một bản đã tắt: hãy xóa hoặc đổi tên một trong hai trước",
   "nothing to do": "không có gì để làm",
   "nothing is installed yet - run `craft-conductor update` first": "chưa cài đặt gì cả: hãy chạy `craft-conductor update` trước",

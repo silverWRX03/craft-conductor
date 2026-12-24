@@ -3991,6 +3991,8 @@
   "changing the loader of an installed server isn't supported": "تغيير مُحمّل خادم مثبّت غير مدعوم",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "يدير Craft Conductor {mod}: أزله من القائمة بدلًا من ذلك",
   "there's no {file} in the {folder} folder": "لا يوجد {file} في المجلد {folder}",
+  "a mod on the list, or the modpack, has a file named {file}: rename yours first": "لدى إضافة في القائمة أو لدى حزمة الإضافات ملف باسم {file}: غيّر اسم ملفك أولًا",
+  "{file} is in the {folder} folder already, switched off: remove or rename that one first": "{file} موجود بالفعل في المجلد {folder} وهو متوقف: أزله أو غيّر اسمه أولًا",
   "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{file} موجود مرتين في المجلد {folder}، واحد مشغّل وواحد متوقف: أزل أحدهما أو غيّر اسمه أولًا",
   "nothing to do": "لا يوجد ما يُفعل",
   "nothing is installed yet - run `craft-conductor update` first": "لم يُثبَّت شيء بعد: شغّل `craft-conductor update` أولًا",

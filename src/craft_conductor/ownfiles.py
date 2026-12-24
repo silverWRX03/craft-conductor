@@ -107,6 +107,19 @@ def _managed(m) -> dict[str, str]:
     return {x.filename: (x.sha1 or "").lower() for x in m.lock.mods if not x.datapack}
 
 
+def not_yours(m, name: str) -> tuple[Path, str] | None:
+    """The mod file by this name that isn't the owner's own, and its sha1: one a mod on the list has (also when the file
+    is gone), or one there that's the modpack's, or an update's. Capitals aside: Windows takes them for the same name."""
+    for x, sha1 in _managed(m).items():
+        if x.lower() == name.lower():
+            path = m.mods_dir / x
+            return path, sha1_file(path) if path.is_file() else sha1
+    path = m.mods_dir / name
+    if not path.is_file() or any((m.server_dir / rel).samefile(path) for rel in own_files(m)):
+        return None
+    return path, sha1_file(path)
+
+
 def left_behind(m) -> list[Path]:
     """What an update that was cut off or couldn't be undone left in the mods folder, switched on: the next one takes it
     out (#644). Nothing while one of the modpack's own files is gone: that update had put these in its place."""
