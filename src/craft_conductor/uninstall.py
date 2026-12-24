@@ -10,6 +10,9 @@ Two steps, so nothing is removed before the person has seen what will happen:
 * ``run(parts)`` does it in the fixed order (``ORDER``; stopping the servers first, through the
   ``stop_servers`` callback), carrying on past a part that fails, and returns a ``Report``.
 
+Every text for the person is written with ``phrase("... {path} ...", path=...)``: English (what the
+command prints), and sayable in the control panel's language (``Phrase.said``, #602).
+
 Each part comes from a builder in ``BUILDERS`` (key -> builder), called in ``ORDER``: later parts of
 this work (router, firewall, service, tunnels, the invite handler, launcher games) add builders. A
 builder gets the ``Inventory`` (everything read about this home, without starting Craft Conductor)
@@ -71,6 +74,68 @@ DECLINED = 1223  # (Windows' ERROR_CANCELLED: the administrator prompt was answe
 ORDER = ("tunnels", "router", "firewall", "service", "invite", "games", "exports", "backups", "servers",
          "lockbox", "state", "java", "program", "listed")
 LINGER = Path("/var/lib/systemd/linger")  # (systemd's record of each account with lingering on)
+
+
+# ------------------------------------------------------------------ what's said
+class Phrase(str):
+    """A text for the person: English, and sayable in another language (#602). ``words``: the text with
+    its blanks, a key of the page's translations (webui/i18n/*.json); ``values``: what goes in them."""
+    words: str
+    values: dict[str, object]
+
+    def said(self, translations: Mapping[str, str]) -> str:
+        """In the language of ``translations`` (none: English), the phrases in its blanks too."""
+        if not self.values and translations and self.words not in translations:
+            return _by_pattern(self.words, translations)
+        return _filled(translations.get(self.words, self.words),
+                       {k: said(v, translations) for k, v in self.values.items()})
+
+
+def said(text, translations: Mapping[str, str]):
+    """``text`` in the language of ``translations`` (none: English) when it's a phrase, else as it is."""
+    return text.said(translations) if isinstance(text, Phrase) else text
+
+
+def _by_pattern(text: str, translations: Mapping[str, str]) -> str:
+    """An error's text with its values in it already ("the router answered HTTP 500"), by the entry it fits best."""
+    best, found = 0, None
+    for words, other in translations.items():
+        size = len(re.sub(r"\{\w+\}", "", words))  # (its own letters: at least half the text's, not a few words around a blank)
+        if "{" in words and size > max(best, len(text) // 2):
+            pattern = re.sub(r"\\\{(\w+)\\\}", lambda m: f"(?P<{m[1]}>.+?)", re.escape(words))
+            if len(set(names := re.findall(r"\{(\w+)\}", words))) == len(names) and (m := re.fullmatch(pattern, text)):
+                best, found = size, _filled(other, m.groupdict())
+    return found or text
+
+
+def _filled(words: str, values: Mapping[str, object]) -> str:
+    return re.sub(r"\{(\w+)\}", lambda m: str(values.get(m[1], m[0])), words)
+
+
+def phrase(words: str, **values) -> Phrase:
+    """``words`` with ``values`` in its blanks. Tests read each ``phrase("...")``: it's in every language."""
+    out = Phrase(_filled(words, values))
+    out.words, out.values = words, values
+    return out
+
+
+def about(label: str, what: str) -> Phrase:
+    """A line of the report: the part's name, and what happened to it."""
+    return phrase("{label}: {what}", label=label, what=what)
+
+
+def together(between: str, texts: Iterable[str]) -> Phrase:
+    """Several texts in one, with ``between`` between them."""
+    values = {f"v{i}": x for i, x in enumerate(texts)}
+    return phrase(between.join("{%s}" % k for k in values), **values)
+
+
+def why(e: BaseException) -> str:
+    """What went wrong: the system's own words, or Craft Conductor's (a phrase, or an error's text that the
+    page's translations have as it is)."""
+    if e.args and isinstance(e.args[0], Phrase):
+        return e.args[0]
+    return getattr(e, "strerror", None) or phrase(str(e))
 
 
 # ------------------------------------------------------------------ what's chosen, what's planned
@@ -169,14 +234,19 @@ class Report:
     manual: list[str] = field(default_factory=list)
     kept: list[str] = field(default_factory=list)
 
-    def as_text(self) -> str:
-        lines = ["Craft Conductor uninstall report", ""]
-        for title, items in (("Removed", self.removed), ("Kept", self.kept), ("Couldn't be removed", self.failed),
-                             ("Left for you to do", self.manual)):
+    def said(self, translations: Mapping[str, str]) -> Report:
+        """The report in the language of ``translations`` (none: English)."""
+        return Report(*([said(x, translations) for x in getattr(self, f.name)] for f in dataclasses.fields(self)))
+
+    def as_text(self, translations: Mapping[str, str] | None = None) -> str:
+        t, r = translations or {}, self.said(translations or {})
+        lines = [phrase("Craft Conductor uninstall report").said(t), ""]
+        for title, items in ((phrase("Removed"), r.removed), (phrase("Kept"), r.kept), (phrase("Couldn't be removed"), r.failed),
+                             (phrase("Left for you to do"), r.manual)):
             if items:
-                lines += [f"{title}:", *(f"  - {x}" for x in items), ""]
-        if not self.removed:
-            lines += ["Nothing was removed.", ""]
+                lines += [f"{title.said(t)}:", *(f"  - {x}" for x in items), ""]
+        if not r.removed:
+            lines += [phrase("Nothing was removed.").said(t), ""]
         return "\n".join(lines)
 
 
@@ -250,11 +320,11 @@ def _dangerous(path: Path, home: Path, system_ok: Iterable[Path] = ()) -> str | 
         is_dir = True
     real = Path(os.path.realpath(path))
     if real.parent == real or not os.path.splitdrive(str(real))[1].strip("\\/"):
-        return "it's the top of a drive"
+        return phrase("it's the top of a drive")
     if locations.inside(home, real):
-        return "it's your home folder, or holds it"
+        return phrase("it's your home folder, or holds it")
     if is_dir and ((locations.is_system(real) and not _system_exempt(path, system_ok)) or _holds_system(real)):
-        return "it's a system folder"
+        return phrase("it's a system folder")
     return None
 
 
@@ -263,23 +333,23 @@ def refusal(path: Path, home: Path, known: Iterable[Path], system_ok: Iterable[P
     ``system_ok``: see ``_dangerous`` (only the system-folder rule is relaxed, only for that exact path)."""
     path, known, system_ok = Path(path), list(known), list(system_ok)
     if not path.is_absolute():
-        return "it isn't a full path"
+        return phrase("it isn't a full path")
     try:
         st: os.stat_result | None = os.lstat(path)
     except FileNotFoundError:
         st = None
     except OSError as e:
-        return f"it can't be looked at ({e.strerror or e})"
+        return phrase("it can't be looked at ({why})", why=why(e))
     if st is not None and folders.link_stat(st):
-        return "it's a link or junction, so what it leads to isn't Craft Conductor's"
-    if why := _dangerous(path, home, system_ok):
-        return why
+        return phrase("it's a link or junction, so what it leads to isn't Craft Conductor's")
+    if danger := _dangerous(path, home, system_ok):
+        return danger
     holding = [k for k in known if _lex_inside(path, k)]
     real = os.path.realpath(path)
     if not any(locations.inside(real, k) for k in holding):
-        return "it isn't one of Craft Conductor's places"
+        return phrase("it isn't one of Craft Conductor's places")
     if link := link_on_the_way(path, holding):
-        return f"it's reached through a link or junction ({link})"
+        return phrase("it's reached through a link or junction ({link})", link=link)
     return None
 
 
@@ -590,16 +660,16 @@ def _place_part(inv: Inventory, key: str, label: str, ticked: bool, paths: list[
                 links.append(link)
         if links:
             these = ", ".join(str(x) for x in links)
-            one = len(links) == 1
-            manual = (f"{label}: {these} {'is a link or junction' if one else 'are links or junctions'}, so nothing was "
-                      f"deleted through {'it' if one else 'them'}; delete what's in {'it' if one else 'them'} yourself "
-                      "if you don't want it any more")
-            deleted += " (not what's behind a link or junction: see what's left for you to do)"
+            manual = about(label, phrase("{links} is a link or junction, so nothing was deleted through it; delete what's in it "
+                                         "yourself if you don't want it any more", links=these) if len(links) == 1 else
+                           phrase("{links} are links or junctions, so nothing was deleted through them; delete what's in them "
+                                  "yourself if you don't want it any more", links=these))
+            deleted = phrase("{deleted} (not what's behind a link or junction: see what's left for you to do)", deleted=deleted)
         if present and notes:
-            manual = "; ".join([manual, *notes] if manual else [f"{label}: {notes[0]}", *notes[1:]])
+            manual = together("; ", [manual, *notes] if manual else [about(label, notes[0]), *notes[1:]])
     home = inv.user_home
     guards = {root: [p for p in pieces if not _dangerous(p, home)] for root, pieces in (per_server or {}).items()}
-    return Part(key=key, label=label, present=present, action=(deleted if ticked else kept) if present else "nothing here",
+    return Part(key=key, label=label, present=present, action=(deleted if ticked else kept) if present else phrase("nothing here"),
                 paths=paths, manual=manual, kept=present and not ticked,
                 known=[k for k in known if not _dangerous(k, home)], user_home=home, per_server=guards,
                 emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)])
@@ -631,22 +701,23 @@ def _exports_part(inv: Inventory) -> Part:
     members = _export_members(folder)
     paths = _existing(_whole_or_each(folder, members, empty_too=_lex(folder) == _lex(locations.defaults(inv.home)["exports"])))
     whole = len(paths) == 1 and _lex(paths[0]) == _lex(folder)
-    return _place_part(inv, "exports", "Exports", inv.choices.exports, paths, [folder],
-                       "deleted: the exports folder and every export in it" if whole
-                       else f"deleted: every export in {folder} (your other files there stay)",
-                       f"kept in {folder}")
+    return _place_part(inv, "exports", phrase("Exports"), inv.choices.exports, paths, [folder],
+                       phrase("deleted: the exports folder and every export in it") if whole
+                       else phrase("deleted: every export in {folder} (your other files there stay)", folder=folder),
+                       phrase("kept in {folder}", folder=folder))
 
 
 def _backups_part(inv: Inventory) -> Part:
     dirs, copies, folder = inv.backup_dirs(), inv.copy_dirs(), inv.places["backups"]
     paths = _existing(_whole_or_each(folder, dirs) + copies)
     where = ", ".join(str(p) for p in paths) or "-"
-    copies_too = " (and their copies in the backup copy folder)" if copies else ""
     copy_folders = [f for sid in inv.servers if (f := inv.copy_folder_of(sid)) is not None]
-    return _place_part(inv, "backups", "Backups", inv.choices.backups, paths,
+    return _place_part(inv, "backups", phrase("Backups"), inv.choices.backups, paths,
                        [*inv.raw_backup_dirs(), *dirs, *copies, *copy_folders, folder],
-                       f"deleted: every server's backups{copies_too} (your other files in a backups folder stay)",
-                       f"kept in {where}", {root: inv.backups_of(sid) for sid, root in inv.servers.items()})
+                       phrase("deleted: every server's backups (and their copies in the backup copy folder) (your other files "
+                              "in a backups folder stay)") if copies else
+                       phrase("deleted: every server's backups (your other files in a backups folder stay)"),
+                       phrase("kept in {folder}", folder=where), {root: inv.backups_of(sid) for sid, root in inv.servers.items()})
 
 
 def _servers_part(inv: Inventory) -> Part:
@@ -654,16 +725,16 @@ def _servers_part(inv: Inventory) -> Part:
     paths = _existing(_whole_or_each(folder, pieces, empty_too=_lex(folder) == _lex(locations.defaults(inv.home)["servers"])))
     n = len(inv.servers)
     added = inv.added_roots()
-    notes = [f"{game} is the server folder of the server in {root} but isn't inside that server's own folder, so it "
-             "wasn't deleted (it may hold your own files); delete it yourself if you don't want it"
+    notes = [phrase("{folder} is the server folder of the server in {root} but isn't inside that server's own folder, so it "
+                    "wasn't deleted (it may hold your own files); delete it yourself if you don't want it", folder=game, root=root)
              for sid, root in inv.servers.items() for game in inv.outside_of(sid)]
-    deleted = f"deleted: {n} server{'s' if n != 1 else ''} and their worlds"
+    deleted = phrase("deleted: {n} server and their worlds" if n == 1 else "deleted: {n} servers and their worlds", n=n)
     if added or any(_same(r, inv.home) for r in inv.servers.values()):
-        deleted += (" (in a server folder Craft Conductor didn't make, only its own files: your other files there "
-                    "stay)")
-    return _place_part(inv, "servers", "Servers and worlds", inv.choices.servers, paths,
+        deleted = phrase("{deleted} (in a server folder Craft Conductor didn't make, only its own files: your other files there "
+                         "stay)", deleted=deleted)
+    return _place_part(inv, "servers", phrase("Servers and worlds"), inv.choices.servers, paths,
                        [folder, *inv.servers.values(), *pieces], deleted,
-                       f"kept in {', '.join(str(p) for p in paths) or '-'}",
+                       phrase("kept in {folder}", folder=", ".join(str(p) for p in paths) or "-"),
                        {root: inv.pieces_of(sid) for sid, root in inv.servers.items()}, notes=notes, emptied=added)
 
 
@@ -671,11 +742,12 @@ def _lockbox_part(inv: Inventory) -> Part:
     key = inv.key_file()
     present = os.path.lexists(key)
     keep = inv.choices.keep_lockbox_key
-    return Part(key="lockbox", label="Backup lock key", present=present,
-                action=("nothing here" if not present else
-                        f"kept in {key}, so Craft Conductor installed here again can open your kept backups' locked parts" if keep
-                        else "deleted: the locked parts of backups you keep (passwords, keys, IP bans, logs) won't open "
-                             "anywhere afterwards; the rest of each backup still restores"),
+    return Part(key="lockbox", label=phrase("Backup lock key"), present=present,
+                action=(phrase("nothing here") if not present else
+                        phrase("kept in {file}, so Craft Conductor installed here again can open your kept backups' locked parts",
+                               file=key) if keep else
+                        phrase("deleted: the locked parts of backups you keep (passwords, keys, IP bans, logs) won't open "
+                               "anywhere afterwards; the rest of each backup still restores")),
                 paths=[key] if present else [], kept=present and keep, known=[key], user_home=inv.user_home)
 
 
@@ -684,17 +756,16 @@ def _state_part(inv: Inventory) -> Part:
     present = os.path.lexists(state)
     extras = []
     if (state / "java").is_dir():
-        extras.append("the shared Java")
+        extras.append(phrase("the shared Java"))
     if any((state / "tools" / n).exists() for n in ("cloudflared", "cloudflared.exe")):
-        extras.append("the downloaded cloudflared")
-    what = "Craft Conductor's settings (hub.json), passwords and sessions, phones, passkeys, people, logs and caches"
-    if extras:
-        what += ", " + ", ".join(extras)
+        extras.append(phrase("the downloaded cloudflared"))
+    what = together(", ", [phrase("Craft Conductor's settings (hub.json), passwords and sessions, phones, passkeys, people, logs "
+                                  "and caches"), *extras])
     if inv.choices.keep_lockbox_key:
-        what += " (not the backup lock key)"
+        what = phrase("{what} (not the backup lock key)", what=what)
     java = state / "java"
-    return Part(key="state", label="Settings and state", present=present,
-                action=f"deleted: {what}" if present else "nothing here",
+    return Part(key="state", label=phrase("Settings and state"), present=present,
+                action=phrase("deleted: {what}", what=what) if present else phrase("nothing here"),
                 paths=_carve([state], inv.keep, inv.user_home) if present else [], known=[state], user_home=inv.user_home,
                 # (#403: a server still running may be running on the shared Java: it stays with that server)
                 per_server={root: [java] for root in inv.servers.values()} if _plain_dir(java) else {})
@@ -705,7 +776,7 @@ def _java_part(inv: Inventory) -> Part:
     ``_plain_store``, when its own folder's name had letters Java can't use). Only that exact folder, and
     only when it's a plain folder this account owns: never another account's of that name, never one
     found by a pattern. Read only (private.own_folder would make it, and change its permissions)."""
-    label = "Shared Java"
+    label = phrase("Shared Java")
     if _system() != "windows":
         return _absent("java", label, inv)
     from . import private
@@ -718,7 +789,8 @@ def _java_part(inv: Inventory) -> Part:
     if not mine:
         return _absent("java", label, inv)
     return Part(key="java", label=label, present=True,
-                action=f"deleted: the Java Craft Conductor downloaded for this account ({folder})", paths=[folder],
+                action=phrase("deleted: the Java Craft Conductor downloaded for this account ({folder})", folder=folder),
+                paths=[folder],
                 known=[folder], user_home=inv.user_home, system_ok=[folder],
                 per_server={root: [folder] for root in inv.servers.values()})  # (a server still running may use it)
 
@@ -746,38 +818,39 @@ DELETE_TRIES = 300  # (every 2 seconds: 10 minutes)
 
 
 def _program_part(inv: Inventory) -> Part:
-    label = "The program"
+    label = phrase("The program")
     base = dict(key="program", label=label, present=True, user_home=inv.user_home)
     if _env(inv.env, "CRAFT_CONDUCTOR_CONTAINER"):
-        return Part(**base, action="listed: it runs in Docker, which this can't remove from inside",
-                    manual="On the computer running Docker: docker rm -f craft-conductor, then "
-                           "docker rmi ghcr.io/silverwrx03/craft-conductor (and docker volume rm for its /data volume, "
-                           "if you don't want to keep it)")
+        return Part(**base, action=phrase("listed: {what}", what=phrase("it runs in Docker, which this can't remove from inside")),
+                    manual=phrase("On the computer running Docker: docker rm -f craft-conductor, then "
+                                  "docker rmi ghcr.io/silverwrx03/craft-conductor (and docker volume rm for its /data volume, "
+                                  "if you don't want to keep it)"))
     if not _frozen():
         pipx = any(part.lower() == "pipx" for part in Path(_prefix()).parts)
         command = "pipx uninstall craft-conductor" if pipx else "python -m pip uninstall craft-conductor"
-        return Part(**base, action="listed: it was installed with " + ("pipx" if pipx else "pip"),
-                    manual=f"Remove the program: {command}")
+        return Part(**base, action=phrase("listed: {what}", what=phrase("it was installed with {tool}", tool="pipx" if pipx else "pip")),
+                    manual=phrase("Remove the program: {command}", command=command))
     exe = Path(_executable())
     if _system() != "windows":
-        return Part(**base, action=f"deleted: {exe}", paths=[exe], known=[exe])
+        return Part(**base, action=phrase("deleted: {what}", what=exe), paths=[exe], known=[exe])
     argv = _windows_delete_later(exe, inv.env)
+    by_hand = phrase("Delete {file} once Craft Conductor has closed", file=exe)
     if argv is None:
-        return Part(**base, action=f"listed: delete {exe} yourself once Craft Conductor has closed",
-                    manual=f"Delete {exe} once Craft Conductor has closed")
+        return Part(**base, action=phrase("listed: {what}", what=phrase("delete {file} yourself once Craft Conductor has closed",
+                                                                        file=exe)), manual=by_hand)
 
     def remove(runner: Runner) -> Outcome:
-        why = refusal(exe, inv.user_home, [exe])
-        if why:
-            return Outcome(failed=[f"{label}: {exe} wasn't deleted ({why})"])
+        no = refusal(exe, inv.user_home, [exe])
+        if no:
+            return Outcome(failed=[about(label, phrase("{path} wasn't deleted ({why})", path=exe, why=no))])
         code = runner.run(argv, detached=True)
         if code != 0:
-            return Outcome(failed=[f"{label}: the command to delete {exe} didn't start (error {code})"],
-                           manual=[f"Delete {exe} once Craft Conductor has closed"])
-        return Outcome(removed=[f"{label}: {exe} is deleted once Craft Conductor has closed"],
-                       manual=[f"{label}: if {exe} is still there 10 minutes after Craft Conductor has closed, "
-                               "delete it yourself"])
-    return Part(**base, action=f"deleted once Craft Conductor has closed: {exe}", paths=[exe], known=[exe],
+            return Outcome(failed=[about(label, phrase("the command to delete {file} didn't start (error {code})", file=exe, code=code))],
+                           manual=[by_hand])
+        return Outcome(removed=[about(label, phrase("{file} is deleted once Craft Conductor has closed", file=exe))],
+                       manual=[about(label, phrase("if {file} is still there 10 minutes after Craft Conductor has closed, "
+                                                   "delete it yourself", file=exe))])
+    return Part(**base, action=phrase("deleted once Craft Conductor has closed: {file}", file=exe), paths=[exe], known=[exe],
                 remove=remove)
 
 
@@ -795,12 +868,12 @@ def _ask(inv: Inventory, question: str, *args, default=None):
 
 
 def _absent(key: str, label: str, inv: Inventory) -> Part:
-    return Part(key=key, label=label, present=False, action="nothing here", user_home=inv.user_home)
+    return Part(key=key, label=label, present=False, action=phrase("nothing here"), user_home=inv.user_home)
 
 
 def _tailscale_part(inv: Inventory) -> Part:
     from . import tailscale
-    label = "Tailscale Serve"
+    label = phrase("Tailscale Serve")
     tunnels = inv.hub.get("tunnels")
     saved = tunnels.get("tailscale") if isinstance(tunnels, dict) else None
     exe = tailscale.exe() if isinstance(saved, dict) else None
@@ -811,41 +884,42 @@ def _tailscale_part(inv: Inventory) -> Part:
     funnel = bool(saved.get("funnel"))
     *first, last = tailscale.unserve_commands(funnel)
     by_hand = "; ".join("tailscale " + " ".join(args) for args in (*first, last))
-    where = "your devices and the internet (Funnel)" if funnel else "your devices on Tailscale"
+    who = phrase("your devices and the internet (Funnel)" if funnel else "your devices on Tailscale")
 
     def remove(runner: Runner) -> Outcome:
         for args in first:
             runner.run([exe, *args])
         code = runner.run([exe, *last])
         if code != 0 and _ask(dataclasses.replace(inv, runner=runner), "tailscale_serving", exe) is False:
-            return Outcome(removed=[f"{label}: it was already switched off"])  # (nothing to do)
+            return Outcome(removed=[about(label, phrase("it was already switched off"))])  # (nothing to do)
         if code != 0:
-            return Outcome(failed=[f"{label}: Tailscale didn't switch it off (error {code})"],
-                           manual=[f"Switch off Tailscale Serve: {by_hand}"])
-        return Outcome(removed=[f"{label}: switched off the control panel's address for {where}"])
+            return Outcome(failed=[about(label, phrase("Tailscale didn't switch it off (error {code})", code=code))],
+                           manual=[phrase("Switch off Tailscale Serve: {command}", command=by_hand)])
+        return Outcome(removed=[about(label, phrase("switched off the control panel's address for {who}", who=who))])
     return Part(key="tunnels", label=label, present=True,
-                action=f"switched off: the control panel's address for {where} (the Tailscale app itself stays)",
+                action=phrase("switched off: the control panel's address for {who} (the Tailscale app itself stays)", who=who),
                 user_home=inv.user_home, remove=remove)
 
 
 def _cloudflare_part(inv: Inventory) -> Part:
     from . import tunnels
-    label = "Cloudflare quick tunnel"
+    label = phrase("Cloudflare quick tunnel")
     found = tunnels.recorded_cloudflared(inv.state_dir / "tools")
     if found is None:
         return _absent("tunnels", label, inv)
     pid, exe = found
-    by_hand = f"If cloudflared (process {pid}) is still running, end it (Windows: Task Manager; elsewhere: kill {pid})"
+    by_hand = phrase("If cloudflared (process {pid}) is still running, end it (Windows: Task Manager; elsewhere: {command})",
+                     pid=pid, command=f"kill {pid}")
 
     def remove(runner: Runner) -> Outcome:
         stop = getattr(runner, "stop_process", None)
         if not callable(stop):
             return Outcome(manual=[by_hand])
         if stop(pid, exe):
-            return Outcome(removed=[f"{label}: stopped (the control panel is off the internet)"])
+            return Outcome(removed=[about(label, phrase("stopped (the control panel is off the internet)"))])
         return Outcome()  # (it had closed already)
     return Part(key="tunnels", label=label, present=True,
-                action="stopped, if it's still running (the downloaded cloudflared goes with the settings)",
+                action=phrase("stopped, if it's still running (the downloaded cloudflared goes with the settings)"),
                 user_home=inv.user_home, remove=remove)
 
 
@@ -870,38 +944,41 @@ def _ports(ports: Iterable[tuple]) -> str:
 
 
 def _router_part(inv: Inventory) -> Part:
-    label = "Router port forwarding"
+    label = phrase("Router port forwarding")
     mapped = _recorded_mappings(inv)
     if not mapped:
         return _absent("router", label, inv)
 
-    def left(ports: list[tuple], why: str) -> str:
-        return (f"{label}: your router may still forward {_ports(ports)} to this computer ({why}); remove "
-                f"{'it' if len(ports) == 1 else 'them'} in the router's settings (port forwarding, or UPnP)")
+    def left(ports: list[tuple], reason: str) -> str:
+        return about(label, phrase("your router may still forward {ports} to this computer ({why}); remove it in the router's "
+                                   "settings (port forwarding, or UPnP)" if len(ports) == 1 else
+                                   "your router may still forward {ports} to this computer ({why}); remove them in the router's "
+                                   "settings (port forwarding, or UPnP)", ports=_ports(ports), why=reason))
 
     def remove(runner: Runner) -> Outcome:
         ask = getattr(runner, "router_remove", None)
         if not callable(ask):
-            return Outcome(manual=[left(mapped, "the router wasn't asked")])
+            return Outcome(manual=[left(mapped, phrase("the router wasn't asked"))])
         try:
             refused = list(ask(mapped))
         except Exception as e:  # (no router answered, or the network failed)
-            return Outcome(manual=[left(mapped, str(e) or "no router answered")])
+            return Outcome(manual=[left(mapped, phrase(str(e)) if str(e) else phrase("no router answered"))])
         no = {(r[0], r[1]) for r in refused}
         out = Outcome()
         done = [m for m in mapped if m not in no]
         if done:
-            out.removed.append(f"{label}: took back {_ports(done)}")
+            out.removed.append(about(label, phrase("took back {ports}", ports=_ports(done))))
         if refused:
-            why = "; ".join(sorted({str(r[2]) for r in refused if len(r) > 2 and r[2]})) or "the router refused"
-            out.manual.append(left(refused, why))
+            reasons = sorted({str(r[2]) for r in refused if len(r) > 2 and r[2]})
+            out.manual.append(left(refused, together("; ", map(phrase, reasons)) if reasons else phrase("the router refused")))
         return out
     return Part(key="router", label=label, present=True,
-                action=f"taken back through the router (UPnP): {_ports(mapped)}", user_home=inv.user_home, remove=remove)
+                action=phrase("taken back through the router (UPnP): {ports}", ports=_ports(mapped)), user_home=inv.user_home,
+                remove=remove)
 
 
-FIREWALL_BY_HAND = ("run `craft-conductor firewall remove` while Craft Conductor is still installed, or later, in "
-                    "PowerShell as administrator: Remove-NetFirewallRule -Group 'Craft Conductor'")
+FIREWALL_BY_HAND = phrase("run `craft-conductor firewall remove` while Craft Conductor is still installed, or later, in "
+                          "PowerShell as administrator: Remove-NetFirewallRule -Group 'Craft Conductor'")
 
 
 def _our_programs(inv: Inventory) -> list[str]:
@@ -926,7 +1003,7 @@ def _our_programs(inv: Inventory) -> list[str]:
 
 def _firewall_part(inv: Inventory) -> Part:
     from . import firewall
-    label = "Windows Firewall rules"
+    label = phrase("Windows Firewall rules")
     if _system() != "windows":
         return _absent("firewall", label, inv)
     rules = _ask(inv, "firewall_rules")
@@ -943,32 +1020,34 @@ def _firewall_part(inv: Inventory) -> Part:
     from .desktop import windows_powershell
     argv = [windows_powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand",
             base64.b64encode(script.encode("utf-16-le")).decode("ascii")]
-    what = ", ".join(names) if names else "" if names == [] else \
-        'Craft Conductor\'s rules (the group "Craft Conductor"), if there are any'
+    what = (phrase('Craft Conductor\'s rules (the group "Craft Conductor"), if there are any') if names is None
+            else ", ".join(names))
     if theirs:
-        what += ("; and " if what else "") + ("the rules Windows made for Craft Conductor's program and its Java: "
-                                             + ", ".join(dict.fromkeys(str(t) for t in theirs)))
+        what = phrase("{rules}; and the rules Windows made for Craft Conductor's program and its Java: {names}" if what else
+                      "the rules Windows made for Craft Conductor's program and its Java: {names}",
+                      rules=what, names=", ".join(dict.fromkeys(str(t) for t in theirs)))
     elif theirs is None:
-        what += "; and any rules Windows made for Craft Conductor's program and its Java"
+        what = phrase("{rules}; and any rules Windows made for Craft Conductor's program and its Java", rules=what)
 
-    by_hand = FIREWALL_BY_HAND + (
-        "; and in Windows Security, Firewall & network protection, Advanced settings, Inbound Rules, delete the "
-        "rules for java.exe and craft-conductor (Windows made them; they point at deleted programs)" if gone_with else "")
+    by_hand = phrase("{commands}; and in Windows Security, Firewall & network protection, Advanced settings, Inbound Rules, delete "
+                     "the rules for java.exe and craft-conductor (Windows made them; they point at deleted programs)",
+                     commands=FIREWALL_BY_HAND) if gone_with else FIREWALL_BY_HAND
 
     def remove(runner: Runner) -> Outcome:
         try:
             code = runner.run(argv, elevated=True)
         except Exception as e:
-            return Outcome(failed=[f"{label}: {e}"], manual=[f"{label}: {by_hand}"])
+            return Outcome(failed=[about(label, phrase(str(e)))], manual=[about(label, by_hand)])
         if code == DECLINED:
-            return Outcome(manual=[f"{label}: still there (Windows' administrator prompt was answered No): "
-                                   f"{by_hand}"])
+            return Outcome(manual=[about(label, phrase("still there (Windows' administrator prompt was answered No): {by_hand}",
+                                                       by_hand=by_hand))])
         if code != 0:
-            return Outcome(failed=[f"{label}: Windows couldn't remove them (error {code})"],
-                           manual=[f"{label}: {by_hand}"])
-        return Outcome(removed=[f"{label}: removed {what}"])
+            return Outcome(failed=[about(label, phrase("Windows couldn't remove them (error {code})", code=code))],
+                           manual=[about(label, by_hand)])
+        return Outcome(removed=[about(label, phrase("removed {what}", what=what))])
     return Part(key="firewall", label=label, present=True,
-                action=f"removed, with one Windows administrator prompt: {what}", user_home=inv.user_home, remove=remove)
+                action=phrase("removed, with one Windows administrator prompt: {what}", what=what), user_home=inv.user_home,
+                remove=remove)
 
 
 def _euid() -> int:
@@ -1013,7 +1092,7 @@ def _other_units(folder: Path, ours: set[str]) -> bool:
 
 def _service_part(inv: Inventory) -> Part:
     from . import service
-    label = "Background service"
+    label = phrase("Background service")
     if _system() != "linux":
         return _absent("service", label, inv)
     units, seen = [], set()
@@ -1036,8 +1115,8 @@ def _service_part(inv: Inventory) -> Part:
         user = getpass.getuser()
 
     def by_hand(p) -> str:
-        return (f"{label}: {p.name} is a system service, which only root can remove: sudo systemctl disable --now "
-                f"{p.name} && sudo rm {p.path} && sudo systemctl daemon-reload")
+        return about(label, phrase("{name} is a system service, which only root can remove: {command}", name=p.name,
+                                   command=f"sudo systemctl disable --now {p.name} && sudo rm {p.path} && sudo systemctl daemon-reload"))
 
     def remove(runner: Runner) -> Outcome:
         out, gone, inside = Outcome(), [], False
@@ -1050,30 +1129,30 @@ def _service_part(inv: Inventory) -> Part:
                 service.uninstall(root, subprocess_runner(_without_stopping(runner) if itself else runner),
                                   system=p.system, panel=panel)
             except Exception as e:
-                out.failed.append(f"{label}: {p.name} couldn't be removed ({getattr(e, 'strerror', None) or e})")
+                out.failed.append(about(label, phrase("{name} couldn't be removed ({why})", name=p.name, why=why(e))))
                 if p.system:
                     out.manual.append(by_hand(p))
                 continue
-            out.removed.append(f"{label}: removed {p.name} ({p.path})" + (
-                "; it stops when Craft Conductor closes, at the end of this" if itself else ""))
+            out.removed.append(about(label, phrase("removed {name} ({path}); it stops when Craft Conductor closes, at the end of this"
+                                                   if itself else "removed {name} ({path})", name=p.name, path=p.path)))
             inside = inside or (itself and not p.system)
             if not p.system:
                 gone.append(p)
         if gone and (LINGER / user).exists() and not _other_units(gone[0].path.parent, {p.name for p in gone}):
             if inside:  # (switching lingering off can end this account's services at once: this one too)
-                out.manual.append(f"{label}: lingering is still on for {user}; nothing of Craft Conductor's needs it any "
-                                  f"more: loginctl disable-linger {user}")
+                out.manual.append(about(label, phrase("lingering is still on for {user}; nothing of Craft Conductor's needs it any "
+                                                      "more: {command}", user=user, command=f"loginctl disable-linger {user}")))
             elif runner.run(["loginctl", "disable-linger", user]) == 0:
-                out.removed.append(f"{label}: switched off lingering for {user} (nothing else of yours needed it)")
+                out.removed.append(about(label, phrase("switched off lingering for {user} (nothing else of yours needed it)", user=user)))
             else:
-                out.manual.append(f"{label}: lingering is still on for {user}; if nothing else needs it: "
-                                  f"sudo loginctl disable-linger {user}")
+                out.manual.append(about(label, phrase("lingering is still on for {user}; if nothing else needs it: {command}",
+                                                      user=user, command=f"sudo loginctl disable-linger {user}")))
         return out
     names = ", ".join(p.name for _, _, p in units)
     needs_root = [p.name for _, _, p in units if p.system and not root_now]
-    action = f"removed: {names}; lingering is switched off too unless other services of yours use it"
+    action = phrase("removed: {names}; lingering is switched off too unless other services of yours use it", names=names)
     if needs_root:
-        action += f" (listed for you: {', '.join(needs_root)} needs root)"
+        action = phrase("{action} (listed for you: {names} needs root)", action=action, names=", ".join(needs_root))
     return Part(key="service", label=label, present=True, action=action, user_home=inv.user_home, remove=remove)
 
 
@@ -1093,7 +1172,7 @@ def _without_stopping(runner: Runner) -> Runner:
 
 def _invite_part(inv: Inventory) -> Part:
     from . import urlhandler
-    label = "Invite link handler"
+    label = phrase("Invite link handler")
     system = _system()
     if system == "windows":
         present = bool(_ask(inv, "registry_has", urlhandler.REGISTRY_KEY, default=True))
@@ -1108,12 +1187,13 @@ def _invite_part(inv: Inventory) -> Part:
         return _absent("invite", label, inv)
 
     def remove(runner: Runner) -> Outcome:
-        if system == "linux" and (why := refusal(entry, inv.user_home, [entry])):
-            return Outcome(failed=[f"{label}: {entry} wasn't deleted ({why})"])
+        if system == "linux" and (no := refusal(entry, inv.user_home, [entry])):
+            return Outcome(failed=[about(label, phrase("{path} wasn't deleted ({why})", path=entry, why=no))])
         done = urlhandler.unregister(runner, system=system, env=inv.env)
-        return Outcome(removed=[f"{label}: {done}"] if done else [])
+        return Outcome(removed=[about(label, phrase("removed {what}" if system == "windows" else "deleted {path}",
+                                                    what=where, path=where))] if done else [])
     return Part(key="invite", label=label, present=True,
-                action=f"removed: craft-conductor:// links stop opening Craft Conductor ({where})",
+                action=phrase("removed: craft-conductor:// links stop opening Craft Conductor ({path})", path=where),
                 user_home=inv.user_home, remove=remove)
 
 
@@ -1168,8 +1248,9 @@ def _in(path: str, folder: Path, exact: bool = False) -> bool:
 
 
 def _names(names: Iterable[str]) -> str:
-    quoted = [f'"{n}"' for n in dict.fromkeys(names)]
-    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1] if quoted else ""
+    names = list(dict.fromkeys(names))
+    return (f'"{names[0]}"' if len(names) == 1 else
+            phrase('"{names}" and "{name}"', names='", "'.join(names[:-1]), name=names[-1]) if names else "")
 
 
 def _marked(game: Path) -> bool:
@@ -1209,8 +1290,8 @@ def _not_through_links(found: _Games) -> None:
         if link is None:
             ok.append(p)
         else:
-            found.listed.append(f"{p} is reached through a link or junction ({link}), so it wasn't deleted; "
-                                "delete it yourself if you don't want it")
+            found.listed.append(phrase("{path} is reached through a link or junction ({link}), so it wasn't deleted; "
+                                       "delete it yourself if you don't want it", path=p, link=link))
     found.paths = ok
 
 
@@ -1229,12 +1310,12 @@ def _minecraft_games(mc: Path) -> _Games:
             data = json.loads(f.read_text(encoding="utf-8"))
             profiles = data.get("profiles") if isinstance(data, dict) else None
             if not isinstance(profiles, dict):
-                raise ValueError("it has no list of installations")
+                raise ValueError(phrase("it has no list of installations"))
         except (OSError, ValueError) as e:
             unreadable = True
-            found.listed.append(f"{f} couldn't be read ({getattr(e, 'strerror', None) or e}), so it wasn't changed and "
-                                f"the games in {ours} stay; delete Craft Conductor's installations (named after its "
-                                "servers and games) in the launcher yourself if you don't want them")
+            found.listed.append(phrase("{file} couldn't be read ({why}), so it wasn't changed and the games in {folder} stay; "
+                                       "delete Craft Conductor's installations (named after its servers and games) in the "
+                                       "launcher yourself if you don't want them", file=f, why=why(e), folder=ours))
             continue
         files[f] = {k: v for k, v in profiles.items() if isinstance(v, dict)}
         if os.path.lexists(backup := f.with_name(f.name + PROFILE_BACKUP)):
@@ -1255,9 +1336,9 @@ def _minecraft_games(mc: Path) -> _Games:
                 recorded.add(slug)
                 continue
             if slug is not None:
-                found.listed.append(f'the installation "{name}" ({key}) doesn\'t use the folder Craft Conductor made for it '
-                                    f"({game_dir or 'it uses the launcher folder itself'}), so it stays; delete it in the "
-                                    "launcher yourself if you don't want it")
+                found.listed.append(phrase('the installation "{name}" ({key}) doesn\'t use the folder Craft Conductor made for it '
+                                           "({folder}), so it stays; delete it in the launcher yourself if you don't want it",
+                                           name=name, key=key, folder=game_dir or phrase("it uses the launcher folder itself")))
             elif key.startswith(OLD_PREFIX):
                 old.append(name)
             if isinstance(game_dir, str) and game_dir:
@@ -1275,12 +1356,12 @@ def _minecraft_games(mc: Path) -> _Games:
         if e.name in GAME_NOTES:
             members.append(e)
         elif not _marked(e):
-            found.listed.append(f"{e} isn't something Craft Conductor has a record of making, so it stays")
+            found.listed.append(phrase("{path} isn't something Craft Conductor has a record of making, so it stays", path=e))
         elif ours_to_delete(e.name):
             users = [n for n, d in staying if _in(d, e)]
             if users:
-                found.listed.append(f"{e} is also the game folder of the installation {_names(users)}, so it stays "
-                                    "with its worlds")
+                found.listed.append(phrase("{folder} is also the game folder of the installation {names}, so it stays with its "
+                                           "worlds", folder=e, names=_names(users)))
                 continue
             members.append(e)
             found.keep.append(e)
@@ -1297,7 +1378,8 @@ def _minecraft_games(mc: Path) -> _Games:
             continue  # (only a version named as join.py names them, that it wrote)
         if users := staying_versions.get(e.name):
             if e.name[len(GAME_PREFIX):] in recorded:
-                found.listed.append(f"{e} is also used by the installation {_names(users)}, so it stays")
+                found.listed.append(phrase("{folder} is also used by the installation {names}, so it stays", folder=e,
+                                           names=_names(users)))
             continue
         found.paths.append(e)
     _minecraft_loaders(found, mc, versions, staying_versions, unreadable)
@@ -1305,9 +1387,9 @@ def _minecraft_games(mc: Path) -> _Games:
     if os.path.lexists(mc / "mcsm"):
         old.append(str(mc / "mcsm"))
     if old:
-        found.listed.append(f"older setups from before Craft Conductor's rename ({_names(old)}) weren't recorded the way "
-                            "today's are, so they stay; delete them in the launcher (and their folders) yourself if you "
-                            "don't want them")
+        found.listed.append(phrase("older setups from before Craft Conductor's rename ({names}) weren't recorded the way "
+                                   "today's are, so they stay; delete them in the launcher (and their folders) yourself if you "
+                                   "don't want them", names=_names(old)))
     found.known = [ours, versions, *found.backups]
     _not_through_links(found)
     return found
@@ -1346,12 +1428,13 @@ def _minecraft_loaders(found: _Games, mc: Path, versions: Path, staying_versions
         users = [*staying_versions.get(vid, []), *(f"versions/{n}" for n in others.get(vid, []))]
         if vid not in recorded:
             if LOADER_VERSION.fullmatch(vid) and vid in bases.values() and not users:
-                found.listed.append(f"{folder} is the mod loader Craft Conductor's games used. It has no record of putting it "
-                                    "there (it may have been there before), so it stays; delete it if nothing else uses it")
+                found.listed.append(phrase("{folder} is the mod loader Craft Conductor's games used. It has no record of putting it "
+                                           "there (it may have been there before), so it stays; delete it if nothing else uses it",
+                                           folder=folder))
             continue
         if users or unreadable:
-            found.listed.append(f"{folder} (the mod loader Craft Conductor put there) is also used by "
-                                f"{_names(users) or 'installations it could not read'}, so it stays")
+            found.listed.append(phrase("{folder} (the mod loader Craft Conductor put there) is also used by {names}, so it stays",
+                                       folder=folder, names=_names(users) or phrase("installations it could not read")))
             continue
         found.paths.append(folder)
         for key, base in bases.items():  # (it stays while a game built on it stays in the launcher)
@@ -1364,20 +1447,19 @@ def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) ->
     file ``f``: only those still as planned; everything else in it stays as it was. Written whole, the way
     join.py wrote them in (a temporary file, then a swap), through the runner. Returns (the names
     removed, the keys left in, failure lines, lines for the person)."""
-    by_hand = (f"delete the installations {_names(n for _, n in keys.values())} in the launcher yourself (their "
-               "folders were kept)")
+    by_hand = phrase("delete the installations {names} in the launcher yourself (their folders were kept)",
+                     names=_names(n for _, n in keys.values()))
     try:
         if folders.link_stat(os.lstat(f)):
-            raise ValueError("it's a link, so what it leads to isn't changed")
+            raise ValueError(phrase("it's a link, so what it leads to isn't changed"))
         data = json.loads(f.read_text(encoding="utf-8"))
         profiles = data.get("profiles") if isinstance(data, dict) else None
         if not isinstance(profiles, dict):
-            raise ValueError("it has no list of installations")
+            raise ValueError(phrase("it has no list of installations"))
     except FileNotFoundError:
         return [], [], [], []  # (gone, with everything in it)
     except (OSError, ValueError) as e:
-        why = getattr(e, "strerror", None) or e
-        return [], list(keys), [f"{f} couldn't be read ({why})"], [by_hand]
+        return [], list(keys), [phrase("{file} couldn't be read ({why})", file=f, why=why(e))], [by_hand]
     gone, left, later = [], [], []
     for key, (game_dir, _name) in keys.items():
         p = profiles.get(key)
@@ -1386,8 +1468,8 @@ def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) ->
         name = str(p.get("name") or key) if isinstance(p, dict) else key
         if not isinstance(p, dict) or p.get("gameDir") != game_dir:
             left.append(key)
-            later.append(f'the installation "{name}" changed after the list was made, so it stays; delete it in the '
-                         "launcher yourself if you don't want it")
+            later.append(phrase('the installation "{name}" changed after the list was made, so it stays; delete it in the '
+                                "launcher yourself if you don't want it", name=name))
             continue
         gone.append(name)
         del profiles[key]
@@ -1395,11 +1477,11 @@ def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) ->
         return [], left, [], later
     write = getattr(runner, "write_text", None)
     if not callable(write):
-        return [], list(keys), [], [*later, f"{f} can't be changed from here", by_hand]
+        return [], list(keys), [], [*later, phrase("{file} can't be changed from here", file=f), by_hand]
     try:
         write(f, json.dumps(data, indent=2) + "\n")
     except Exception as e:
-        return [], list(keys), [f"{f} couldn't be written ({getattr(e, 'strerror', None) or e})"], [*later, by_hand]
+        return [], list(keys), [phrase("{file} couldn't be written ({why})", file=f, why=why(e))], [*later, by_hand]
     return gone, left, [], later
 
 
@@ -1414,52 +1496,62 @@ def _launcher_open(runner: Runner, key: str) -> bool | None:
         return None
 
 
-def _game_words(found: _Games, kind: str) -> str:
-    what = f"the {kind}{'s' if len(found.names) != 1 else ''} {_names(found.names)}" if found.names else ""
-    if found.worlds:
-        what += f" with the {found.worlds} world{'s' if found.worlds != 1 else ''} in {'them' if len(found.names) != 1 else 'it'}"
-    return what
+def _with_worlds(games: str, found: _Games) -> str:
+    """``games`` ("the installation "Family""), with how many worlds are in them."""
+    if not found.worlds:
+        return games
+    if len(found.names) == 1:
+        return phrase("{games} with the {n} world in it" if found.worlds == 1 else "{games} with the {n} worlds in it",
+                      games=games, n=found.worlds)
+    return phrase("{games} with the {n} world in them" if found.worlds == 1 else "{games} with the {n} worlds in them",
+                  games=games, n=found.worlds)
 
 
 def _minecraft_part(inv: Inventory, mc: Path) -> Part | None:
-    label = "Minecraft Launcher games"
+    label = phrase("Minecraft Launcher games")
     found = _minecraft_games(mc)
     ticked = inv.choices.games
     if not ticked:
         inv.keep += found.keep
     if not (found.names or found.paths) and not (ticked and found.listed):
         return None
-    games = _game_words(found, "installation")
+    games = _with_worlds(phrase("the installation {names}" if len(found.names) == 1 else "the installations {names}",
+                                names=_names(found.names)), found) if found.names else ""
     if not ticked:
         return Part(key="games", label=label, present=True, kept=True, user_home=inv.user_home,
-                    action=f"kept: {games or 'what Craft Conductor set up'} in the Minecraft Launcher")
+                    action=phrase("kept: {games} in the Minecraft Launcher",
+                                  games=games or phrase("what Craft Conductor set up")))
     ours = mc / "craft-conductor"
-    notes = any(_lex(p) == _lex(ours) or p.name in GAME_NOTES for p in found.paths)
-    pieces = [x for x in (games, f"Craft Conductor's notes in {ours}" if notes else "") if x]
-    action = (f"deleted: {' and '.join(pieces) or 'what Craft Conductor set up'}, from the launcher's list and its "
-              "folders; your other installations stay"
-              if found.names or found.paths else "listed for you: installations Craft Conductor has no record of making")
+    if any(_lex(p) == _lex(ours) or p.name in GAME_NOTES for p in found.paths):
+        games = (phrase("{games} and Craft Conductor's notes in {folder}", games=games, folder=ours) if games else
+                 phrase("Craft Conductor's notes in {folder}", folder=ours))
+    action = (phrase("deleted: {games}, from the launcher's list and its folders; your other installations stay",
+                     games=games or phrase("what Craft Conductor set up"))
+              if found.names or found.paths else
+              phrase("listed for you: {what}", what=phrase("installations Craft Conductor has no record of making")))
     if found.listed and (found.names or found.paths):
-        action += " (some are listed for you: see what's left to do)"
+        action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
                 user_home=inv.user_home)
 
     def remove(runner: Runner) -> Outcome:
-        out = Outcome(manual=[f"{label}: {x}" for x in found.listed])
+        out = Outcome(manual=[about(label, x) for x in found.listed])
         if found.edits and _launcher_open(runner, "minecraft") is not False:
             where = ", ".join(str(p) for p in found.paths)
-            out.manual.insert(0, f"{label}: the Minecraft Launcher is open (or that couldn't be checked), so nothing was "
-                                 f"changed in it. Close it, then delete the installations {_names(found.names)} in it "
-                                 f"(Installations, the ... button, Delete)" + (f", and these folders: {where}" if where else ""))
+            todo = phrase("the Minecraft Launcher is open (or that couldn't be checked), so nothing was changed in it. Close it, "
+                          "then delete the installations {names} in it (Installations, the ... button, Delete)",
+                          names=_names(found.names))
+            out.manual.insert(0, about(label, phrase("{todo}, and these folders: {folders}", todo=todo, folders=where)
+                                       if where else todo))
             return out
         left: list[str] = []
         for f, keys in found.edits.items():
             gone, kept, failed, later = _drop_profiles(f, keys, runner)
             left += kept
-            out.failed += [f"{label}: {x}" for x in failed]
-            out.manual += [f"{label}: {x}" for x in later]
+            out.failed += [about(label, x) for x in failed]
+            out.manual += [about(label, x) for x in later]
             if gone:
-                out.removed.append(f"{label}: took the installations {_names(gone)} out of {f.name}")
+                out.removed.append(about(label, phrase("took the installations {names} out of {file}", names=_names(gone), file=f.name)))
         # (what belongs to an installation still in the launcher stays: its folder, its version, the backups)
         hold = [p for k in left for p in found.held.get(k, [])]
         paths = found.paths
@@ -1507,40 +1599,43 @@ def _prism_games(dirs: Iterable[Path]) -> _Games:
                 found.names.append(_instance_name(e))
                 found.worlds += _worlds(e / ".minecraft")
             else:
-                found.listed.append(f"{e} has no record that Craft Conductor made it, so it stays; delete it in Prism "
-                                    "yourself if you don't want it")
+                found.listed.append(phrase("{folder} has no record that Craft Conductor made it, so it stays; delete it in Prism "
+                                           "yourself if you don't want it", folder=e))
     if old:
-        found.listed.append(f"older instances from before Craft Conductor's rename ({_names(old)}) weren't recorded the "
-                            "way today's are, so they stay; delete them in Prism yourself if you don't want them")
+        found.listed.append(phrase("older instances from before Craft Conductor's rename ({names}) weren't recorded the way "
+                                   "today's are, so they stay; delete them in Prism yourself if you don't want them",
+                                   names=_names(old)))
     _not_through_links(found)
     return found
 
 
 def _prism_part(inv: Inventory, dirs: list[Path]) -> Part | None:
-    label = "Prism Launcher games"
+    label = phrase("Prism Launcher games")
     found = _prism_games(dirs)
     ticked = inv.choices.games
     if not ticked:
         inv.keep += found.keep
     if not found.paths and not (ticked and found.listed):
         return None
-    games = _game_words(found, "instance")
+    games = _with_worlds(phrase("the instance {names}" if len(found.names) == 1 else "the instances {names}",
+                                names=_names(found.names)), found)
     if not ticked:
         return Part(key="games", label=label, present=True, kept=True, user_home=inv.user_home,
-                    action=f"kept: {games} in Prism Launcher")
-    action = (f"deleted: {games}; your other instances stay" if found.paths
-              else "listed for you: instances Craft Conductor has no record of making")
+                    action=phrase("kept: {games} in Prism Launcher", games=games))
+    action = (phrase("deleted: {games}; your other instances stay", games=games) if found.paths else
+              phrase("listed for you: {what}", what=phrase("instances Craft Conductor has no record of making")))
     if found.listed and found.paths:
-        action += " (some are listed for you: see what's left to do)"
+        action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
                 user_home=inv.user_home)
 
     def remove(runner: Runner) -> Outcome:
-        out = Outcome(manual=[f"{label}: {x}" for x in found.listed])
+        out = Outcome(manual=[about(label, x) for x in found.listed])
         if found.paths and _launcher_open(runner, "prism") is not False:
-            out.manual.insert(0, f"{label}: Prism Launcher is open (or that couldn't be checked), so nothing was deleted "
-                                 f"in it. Close it, then delete the instances {_names(found.names)} in it (right-click, "
-                                 f"Delete), or these folders: {', '.join(str(p) for p in found.paths)}")
+            out.manual.insert(0, about(label, phrase(
+                "Prism Launcher is open (or that couldn't be checked), so nothing was deleted in it. Close it, then delete the "
+                "instances {names} in it (right-click, Delete), or these folders: {folders}",
+                names=_names(found.names), folders=", ".join(str(p) for p in found.paths))))
             return out
         done = delete_paths(part, runner)
         out.removed += done.removed
@@ -1556,21 +1651,27 @@ def _imported_part(inv: Inventory, apps: list[tuple[str, list[str]]]) -> Part | 
     from . import launchers
     if not apps:
         return None
-    label = "Modrinth App and CurseForge games"
-    which = " and ".join(launchers.LABELS[k] for k, _ in apps)
+    label = phrase("Modrinth App and CurseForge games")
+    named = dict(zip(("app", "other"), (launchers.LABELS[k] for k, _ in apps)))
     if not inv.choices.games:
         return Part(key="games", label=label, present=True, kept=True, user_home=inv.user_home,
-                    action=f"kept: the profiles in the {which}")
+                    action=phrase("kept: the profiles in the {app}" if len(apps) == 1 else
+                                  "kept: the profiles in the {app} and {other}", **named))
     lines = []
     for key, made in apps:
         app = launchers.LABELS[key]
-        lines.append(f"{app}: Craft Conductor only gave it modpack files to import, and the app made the profiles "
-                     "itself, so Craft Conductor has no record of them and nothing was removed there; delete the ones "
-                     f"you don't want in the {app}" + (f" (single-player games Craft Conductor put there: {_names(made)})"
-                                                         if made else "")
-                     + ". The modpack files it saved are in your Downloads folder unless you moved them.")
+        lines.append(about(app, phrase(
+            "Craft Conductor only gave it modpack files to import, and the app made the profiles itself, so Craft Conductor has "
+            "no record of them and nothing was removed there; delete the ones you don't want in the {app} (single-player games "
+            "Craft Conductor put there: {names}). The modpack files it saved are in your Downloads folder unless you moved them."
+            if made else
+            "Craft Conductor only gave it modpack files to import, and the app made the profiles itself, so Craft Conductor has "
+            "no record of them and nothing was removed there; delete the ones you don't want in the {app}. The modpack files it "
+            "saved are in your Downloads folder unless you moved them.", app=app, names=_names(made))))
     return Part(key="games", label=label, present=True,
-                action=f"listed for you: the {which} made their profiles themselves, so there's no record of them",
+                action=phrase("listed for you: {what}", what=phrase(
+                    "the {app} made its profiles itself, so there's no record of them" if len(apps) == 1 else
+                    "the {app} and {other} made their profiles themselves, so there's no record of them", **named)),
                 user_home=inv.user_home, remove=lambda runner: Outcome(manual=list(lines)))
 
 
@@ -1595,28 +1696,28 @@ def _games_parts(inv: Inventory) -> list[Part]:
              _prism_part(inv, [d for d in launchers.prism_dirs(env, home) if d.is_dir()]),
              _imported_part(inv, apps)]
     parts = [p for p in parts if p is not None]
-    return parts or [_absent("games", "Games in launchers", inv)]
+    return parts or [_absent("games", phrase("Games in launchers"), inv)]
 
 
 LISTED = (
-    "Tailscale and playit.gg: Craft Conductor didn't install these apps, so they stay; remove them the usual way "
-    "(Windows: Settings > Apps; Mac: the Applications folder; Linux: your package manager) if you don't use them any more",
-    "Paired phones: remove the control panel app from the home screen, and delete Craft Conductor's passkey in the "
-    "phone's password manager",
-    "Browsers: uninstall the control panel app if you installed it (the browser's apps page), and clear the control "
-    "panel's site data in the browser's settings",
-    "Friends' computers and computers you set up over SSH have their own Craft Conductor: uninstall it on each of them "
-    "(craft-conductor uninstall)",
-    "Docker: remove containers running Craft Conductor with docker rm -f, and its image with docker rmi, on the "
-    "computer running Docker",
+    phrase("Tailscale and playit.gg: Craft Conductor didn't install these apps, so they stay; remove them the usual way "
+           "(Windows: Settings > Apps; Mac: the Applications folder; Linux: your package manager) if you don't use them any more"),
+    phrase("Paired phones: remove the control panel app from the home screen, and delete Craft Conductor's passkey in the "
+           "phone's password manager"),
+    phrase("Browsers: uninstall the control panel app if you installed it (the browser's apps page), and clear the control "
+           "panel's site data in the browser's settings"),
+    phrase("Friends' computers and computers you set up over SSH have their own Craft Conductor: uninstall it on each of them "
+           "(craft-conductor uninstall)"),
+    phrase("Docker: remove containers running Craft Conductor with docker rm -f, and its image with docker rmi, on the "
+           "computer running Docker"),
 )
 
 
 def _listed_part(inv: Inventory) -> Part:
     """What Craft Conductor can't reach from here: listed for the person, never touched."""
-    return Part(key="listed", label="Left for you", present=True,
-                action="listed for you: the Tailscale and playit.gg apps, phones, browsers, friends' and SSH "
-                       "computers, Docker",
+    return Part(key="listed", label=phrase("Left for you"), present=True,
+                action=phrase("listed for you: {what}", what=phrase(
+                    "the Tailscale and playit.gg apps, phones, browsers, friends' and SSH computers, Docker")),
                 user_home=inv.user_home, remove=lambda runner: Outcome(manual=list(LISTED)))
 
 
@@ -1663,11 +1764,11 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
         except FileNotFoundError:
             continue  # (gone already)
         except OSError as e:
-            out.failed.append(f"{part.label}: {path} couldn't be looked at ({e.strerror or e})")
+            out.failed.append(about(part.label, phrase("{path} couldn't be looked at ({why})", path=path, why=why(e))))
             continue
-        why = refusal(path, home, part.known, part.system_ok)
-        if why:
-            out.failed.append(f"{part.label}: {path} wasn't deleted ({why})")
+        no = refusal(path, home, part.known, part.system_ok)
+        if no:
+            out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
             continue
         try:
             if stat.S_ISDIR(st.st_mode):
@@ -1675,9 +1776,9 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
             else:
                 runner.delete_file(path)
         except Exception as e:  # (anything: the report says so and the rest goes on)
-            out.failed.append(f"{part.label}: {path} couldn't be deleted ({getattr(e, 'strerror', None) or e})")
+            out.failed.append(about(part.label, phrase("{path} couldn't be deleted ({why})", path=path, why=why(e))))
             continue
-        out.removed.append(f"{part.label}: deleted {path}")
+        out.removed.append(about(part.label, phrase("deleted {path}", path=path)))
     remove_empty = getattr(runner, "remove_empty_folder", None)
     for folder in part.emptied if callable(remove_empty) else []:
         try:
@@ -1686,7 +1787,7 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
             remove_empty(folder)
         except Exception:  # (it stays, which is fine: only an empty folder)
             continue
-        out.removed.append(f"{part.label}: deleted the empty folder {folder}")
+        out.removed.append(about(part.label, phrase("deleted the empty folder {folder}", folder=folder)))
     return out
 
 
@@ -1718,8 +1819,8 @@ def _hold_running(part: Part, running: list[Path], everyone: bool, report: Repor
     paths = [p for p in _carve(part.paths, hold, part.user_home or Path.home())
              if not any(locations.inside(p, k) for k in hold)]
     for root, pieces in held.items():
-        report.kept.append(f"{part.label}: {', '.join(str(p) for p in pieces)} kept, because the server in {root} "
-                           "may still be running")
+        report.kept.append(about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
+                                                    paths=", ".join(str(p) for p in pieces), root=root)))
     return dataclasses.replace(part, paths=paths, emptied=[e for e in part.emptied if not any(_same(e, r) for r in held)])
 
 
@@ -1738,19 +1839,20 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
     running: list[Path] = []
     everyone = False
     if stop_servers is not None:
-        tell("stop", "Stopping the servers", "working")
+        stopping = phrase("Stopping the servers")
+        tell("stop", stopping, "working")
         try:
             running = [Path(p) for p in (stop_servers() or [])]
         except Exception as e:
             everyone = True
-            report.failed.append(f"Stopping the servers: {e} (so every server and its backups are kept)")
+            report.failed.append(about(stopping, phrase("{why} (so every server and its backups are kept)", why=why(e))))
         for root in running:
-            report.failed.append(f"Stopping the servers: the server in {root} is still running, so it's kept with its "
-                                 "own backups")
-        tell("stop", "Stopping the servers", "failed" if everyone or running else "done")
+            report.failed.append(about(stopping, phrase("the server in {root} is still running, so it's kept with its own backups",
+                                                        root=root)))
+        tell("stop", stopping, "failed" if everyone or running else "done")
     for part in parts:
         if part.kept:
-            report.kept.append(f"{part.label}: {part.action}")
+            report.kept.append(about(part.label, part.action))
             tell(part.key, part.label, "kept")
             continue
         if not part.present:
@@ -1761,7 +1863,7 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
         try:
             out = part.remove(runner) if part.remove is not None else delete_paths(part, runner)
         except Exception as e:
-            out = Outcome(failed=[f"{part.label}: {e}"])
+            out = Outcome(failed=[about(part.label, phrase(str(e)))])
         report.removed += out.removed
         report.failed += out.failed
         report.manual += out.manual + ([part.manual] if part.manual else [])
@@ -1884,7 +1986,7 @@ def remove_empty_home(home: Path) -> str | None:
         os.rmdir(home)  # (only ever an empty folder)
     except OSError:
         return None
-    return f"The Craft Conductor folder: deleted the empty folder {home}"
+    return about(phrase("The Craft Conductor folder"), phrase("deleted the empty folder {folder}", folder=home))
 
 
 def save_report(text: str) -> Path:
@@ -1892,7 +1994,7 @@ def save_report(text: str) -> Path:
     Raises OSError when it can't be saved."""
     folder = folders.downloads_dir()
     if folder is None:
-        raise OSError("there's no Downloads folder here")
+        raise OSError(phrase("there's no Downloads folder here"))
     saved = folder / REPORT_FILE
     saved.write_text(text, encoding="utf-8")
     return saved

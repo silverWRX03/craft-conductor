@@ -207,6 +207,12 @@ function midSentence(text) {
 // Blanks that hold a name (a server's, a player's, a mod's, a file's): filled in as it is, never translated (#551).
 // ({name} isn't one: it's also a starting point's words, "Starting point: New lands to explore.")
 const I18N_NAME_BLANKS = new Set(["server", "player", "players", "mod", "mods", "file", "folder", "path", "backup", "world", "pack", "map"]);
+// Which versions of a mod another one needs, the ways modcheck.py says it (wanted): beside a mod's name only this tells
+// where the name ends ("needs Cloth Config older than 1.0"); {ranges} is one or more ("2.0 or later or older than 1.0").
+const I18N_RANGE = String.raw`(?:any version|any \S+ version|exactly \S+|(?:older|newer) than \S+|\S+ only|\S+ or older|` +
+  String.raw`\S+ or later(?:, older than \S+)?|\S+ or a later \S+ version|[<>=~^[(]\S*(?: [<>=~^]\S*)*)`;
+const I18N_RANGES = { range: `(${I18N_RANGE})`, ranges: "(R(?: or R)*)".replace(/R/g, () => I18N_RANGE) };
+const I18N_ONE_RANGE = new RegExp(`^${I18N_RANGE}$`);
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
 const I18N_FILLED = new Map();
 const I18N_HEAD = 4;
@@ -214,16 +220,20 @@ function tPatterns() {
   I18N_PATTERNS = new Map();
   for (const [en, tr] of Object.entries(I18N)) {
     const parts = en.split(/\{(\w+)\}/);
-    if (parts.length < 3 || !/[A-Za-z]{3}/.test(parts.filter((_, i) => !(i % 2)).join(""))) continue;  // (never a blank alone)
-    const names = parts.filter((_, i) => i % 2);
-    const re = new RegExp("^" + parts.map((x, i) => i % 2 ? "(.+?)" : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$", "s");
-    const head = parts[0].slice(0, I18N_HEAD);
+    const names = parts.filter((_, i) => i % 2), ranges = names.some((n) => I18N_RANGES[n]);
+    if (parts.length < 3 || !(ranges || /[A-Za-z]{3}/.test(parts.filter((_, i) => !(i % 2)).join("")))) continue;  // (never a blank alone)
+    const regex = (blank) => new RegExp("^" + parts.map((x, i) => i % 2 ? blank(x) : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$", "s");
     // A blank at each end with a word or two between ("{protocols} port {port}") would take in any sentence with
     // " port " in it, and leave the sentence's English around the word it translated (#534): its blanks hold values.
     const loose = parts[0] === "" && parts[parts.length - 1] === "" &&
       parts.filter((_, i) => !(i % 2)).join(" ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length <= 2;
+    const head = parts[0].slice(0, I18N_HEAD);
     if (!I18N_PATTERNS.has(head)) I18N_PATTERNS.set(head, []);
-    I18N_PATTERNS.get(head).push([re, names, tr, loose, en.replace(/\{\w+\}/g, "").length]);
+    const add = (re) => I18N_PATTERNS.get(head).push([re, names, tr, loose, en.replace(/\{\w+\}/g, "").length]);
+    if (ranges) add(regex((n) => I18N_RANGES[n] || "(.+?)"));
+    // ("older than {version}" says a range: only a version in it, not "1.0 or 2.0 or later", nor a sentence around it)
+    if (I18N_ONE_RANGE.test(en.replace(/\{\w+\}/g, "1"))) add(regex(() => "(\\S+)"));
+    else if (!ranges || !loose) add(regex(() => "(.+?)"));  // (also a range that's said another way)
   }
   // The entry that says the most first: "Updated the pack to {name}" would take in "Updated the pack to X: its
   // files (used from the server's next start)" and leave its English in the blank (#542).

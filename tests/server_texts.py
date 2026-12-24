@@ -9,7 +9,9 @@
   joinui.py's ``str(e)``, daemon.py's jobs), alone or inside another's ("couldn't add X: {e}"). NOT_SHOWN has the ones
   that never get there, and why;
 - shown: what a part of the page is made of: why a server crashed, the lag finder's report, an update's test, the
-  computer's warnings, what keeps a mod or a version back, setting up a friend's game (SHOWN, SHOWN_WORDS).
+  computer's warnings, what keeps a mod or a version back, setting up a friend's game (SHOWN, SHOWN_WORDS);
+- phrases: what the server itself says in the page's language, the uninstaller's plan and report: ``phrase("...")``
+  (uninstall.py's; SAID has the functions where every text is one). A phrase keeps its blanks' own names.
 
 Each text has a blank, {v1}, {v2}..., for each value in it (job_messages.Reader reads them).
 """
@@ -29,6 +31,8 @@ NOT_TEXTS = {
     ("tailscale.py", "message[:300]"): "Tailscale's own words (what its program printed)",
     ("tailscale.py", "text.splitlines()[-1][:300] if text else 'tailscale serve failed'"): "Tailscale's own words",
     ("web.py", "r['message']"): "Tailscale's own words (tailscale.serve's answer, above)",
+    ("uninstall.py", "str(e)"): "an error's text: the errors' own scan has Craft Conductor's",
+    ("uninstall.py", "between.join(('{%s}' % k for k in values))"): "only blanks",
     ("web.py", "d.m.recovered['message']"): "manager.py's recovered text, scanned where it's written (its notice)",
 }
 # Names that hold another part's sentence, put on a line of its own in a notice (read as a blank): (file, name) -> what.
@@ -47,7 +51,7 @@ NOT_SHOWN = {
     "cli.py": "a command's own errors: the terminal shows them",
     "service.py": "the service commands: the terminal shows them",
     "rcon.py": "the console command: the terminal shows them",
-    "uninstall.py": "lines of the uninstaller's report, which is in English",
+    "uninstall.py": "lines of the uninstaller's report: its phrases, below",
     "handdownload.py": "logged: the file is looked for again",
     "nbt.py": "logged, or said in other words (areas.py)",
     "private.py": "logged",
@@ -114,6 +118,8 @@ SHOWN = {
     "friendextras.py": ("changes_for", "apply_changes"),
     "upnp.py": ("shared_address",),                            # (the router's box)
 }
+# Fields whose text a page shows, in any file: self.problem = "...", status["error"] = "...", {"reason": "..."}.
+FIELDS = {"error", "problem", "quick_error", "config_problem", "reason", "why_not", "note"}
 SHOWN_AS = {"upnp.py": lambda x: x[0].upper() + x[1:] + "."}   # (a file whose texts the page makes a sentence of)
 # Module constants whose texts are shown: (file, name) -> how (each as it is, and the lag finder's in a sentence too).
 SHOWN_WORDS = {
@@ -132,9 +138,19 @@ NOT_ON_A_PAGE = {
     ("lagfinder.py", " ({v}% of each tick)"): "a part of the summary, read as one text with it",
     **{("web.py", x): "a part of the reason, read as one text with it" for x in (
         "Minecraft {v}", "this server type", "{v}'s datapack has no build", "{v} has no {v} build")},
+    **{("joinui.py", x): "an answer to a request no page of ours makes" for x in ("missing header", "bad request", "not found")},
 }
 # Calls in those functions whose texts no page shows.
 NOT_ON_A_PAGE_CALLS = {"": ("log.", "re.", "proc.send"), "rehearsal.py": ("self.say",)}  # (say: the rehearsal's log lines)
+# The functions whose every text is a phrase (None: the whole file), and what's in them that isn't: a function's name or
+# a text's code -> why.
+SAID = {"uninstall.py": None, "web.py": ("_uninstall_run", "_stop_servers_for_uninstall")}
+NOT_SAID = {
+    "_windows_delete_later": "a command",
+    "'pipx uninstall craft-conductor'": "a command",
+    "'python -m pip uninstall craft-conductor'": "a command",
+    "f'  Stopping the server in {root}...'": "the command's own line, in the terminal",
+}
 RECORDED = ("daemon.py", "outcome.get('message') or 'Craft Conductor was updated.'")  # (an update's result: rollback.record_result's)
 
 
@@ -144,6 +160,8 @@ class Texts:
         self.replies: dict[str, str] = {}
         self.errors: dict[str, str] = {}
         self.shown: dict[str, str] = {}
+        self.phrases: dict[str, str] = {}
+        self.unsaid: list[str] = []        # a text in one of SAID's functions that isn't a phrase (file:line code)
         self.unread: list[str] = []        # a notice or reply that isn't a text the scan can read (file:line code)
 
 
@@ -350,6 +368,12 @@ def server_texts() -> Texts:
                     if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Check":
                         shown(file, fn, node.args[1], ".")
         assert not left, (file, left)  # (renamed: rename it in SHOWN)
+    for file, tree in code.trees.items():
+        for node in ast.walk(tree) if file not in NOT_SHOWN else []:
+            for name, value in _fields(node):
+                if name in FIELDS and (file, getattr(code.enclosing(node), "name", "")) not in NOT_SHOWN:
+                    for text in _texts_in(value, file):
+                        shown(file, code.enclosing(node), text)
     for (file, name), ways in SHOWN_WORDS.items():
         for node in _texts_in(errors.constant(file, ast.Name(name)), file):
             for text in ways(node.value):
@@ -366,7 +390,51 @@ def server_texts() -> Texts:
     for file, name in ERROR_PARTS:
         fn = code.methods.get((file, name))
         error(file, None, reader.returns(file, fn) if fn else errors.texts(file, None, ast.Name(name)), file)
+    for file, tree in code.trees.items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and _is_phrase(node):
+                for text in _sides(node.args[0]):
+                    if isinstance(text, ast.Constant):
+                        out.phrases.setdefault(text.value, f"{file}:{node.lineno}")
+                    elif (file, ast.unparse(text)) not in NOT_TEXTS:
+                        out.unread.append(f"{file}:{node.lineno} {ast.unparse(node)[:100]}")
+    for file, names in SAID.items():
+        for fn in ast.walk(code.trees[file]):
+            if isinstance(fn, ast.FunctionDef) and (names is None or fn.name in names) and fn.name not in NOT_SAID:
+                out.unsaid += [f"{file}:{node.lineno} {ast.unparse(node)}" for node in _unsaid(fn)
+                               if ast.unparse(node) not in NOT_SAID]
     return out
+
+
+def _fields(node):
+    """What ``node`` puts in fields: (the field's name, the value) of x["error"] = ..., self.error = ... or a dict."""
+    if isinstance(node, ast.Assign):
+        for t in node.targets:
+            if isinstance(t, ast.Attribute):
+                yield t.attr, node.value
+            elif isinstance(t, ast.Subscript) and isinstance(t.slice, ast.Constant):
+                yield t.slice.value, node.value
+    elif isinstance(node, ast.Dict):
+        yield from ((k.value, v) for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant))
+
+
+def _is_phrase(call) -> bool:
+    return (getattr(call.func, "id", "") or getattr(call.func, "attr", "")) == "phrase"
+
+
+def _unsaid(node):
+    """The texts written in ``node`` (words with a space between them) that aren't a phrase's: not a docstring, a log
+    line, what something is compared with, nor the words of an error only a mistake in the code raises (ValueError)."""
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, ast.Expr) and isinstance(child.value, ast.Constant) or isinstance(child, (ast.Compare, ast.FunctionDef)):
+            continue
+        if isinstance(child, ast.Call) and (_is_phrase(child) or ast.unparse(child.func).startswith(("log.", "re.", "ValueError"))):
+            continue
+        if isinstance(child, ast.JoinedStr) or isinstance(child, ast.Constant) and isinstance(child.value, str):
+            if re.search(r"[A-Za-z]{2} \S|\S [A-Za-z]{2}", _joined(child) if isinstance(child, ast.JoinedStr) else child.value):
+                yield child
+            continue
+        yield from _unsaid(child)
 
 
 def _texts_in(node, file):

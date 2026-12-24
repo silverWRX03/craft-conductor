@@ -22,8 +22,8 @@ function openUninstall() {
   const password = h("input", { type: "password", id: "uninstall-password", autocomplete: "current-password", inputmode: pin ? "numeric" : null });
   password.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); start(); } });
   const load = async () => {
-    const q = UNINSTALL_BOXES.filter(([key]) => ticks[key]).map(([key]) => `${key}=1`).join("&");
-    try { plan = await api("/api/hub/uninstall" + (q ? `?${q}` : "")); error = ""; } catch (e) {
+    const q = UNINSTALL_BOXES.filter(([key]) => ticks[key]).map(([key]) => `&${key}=1`).join("");
+    try { plan = await api(`/api/hub/uninstall?lang=${LANG}${q}`); error = ""; } catch (e) {
       if (e instanceof Unauthorized) { close(); return; }
       error = e.message;
     }
@@ -47,7 +47,7 @@ function openUninstall() {
     render();
     let started = null;
     try {
-      started = await api("/api/hub/uninstall", { method: "POST", body: { ...ticks, stop_players: stopPlayers, password: password.value } });
+      started = await api(`/api/hub/uninstall?lang=${LANG}`, { method: "POST", body: { ...ticks, stop_players: stopPlayers, password: password.value } });
     } catch (e) {
       busy = false;
       if (e instanceof Unauthorized) { close(); return; }
@@ -58,8 +58,8 @@ function openUninstall() {
     }
     uninstallProgress(box, started.id);
   };
-  // Each part in three groups, by what happens to it (kept, as uninstall.py says; "listed…" for what it can't
-  // remove; the rest removes, deletes or switches off): one line each, the details and folders behind its ⓘ.
+  // Each part in three groups, by what happens to it (kept, as uninstall.py says; "listed…", in every language, for
+  // what it can't remove; the rest removes, deletes or switches off): one line each, the details and folders behind its ⓘ.
   const fate = (p) => p.kept ? "kept" : p.action.startsWith("listed") ? "listed" : "removed";
   const details = (p) => infoTip(p.action,
     p.paths.length ? h("span", { class: "uninstall-paths" }, p.paths.map((x) => h("code", {}, x)),
