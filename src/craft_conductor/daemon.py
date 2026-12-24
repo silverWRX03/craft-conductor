@@ -549,10 +549,33 @@ class Daemon:
                         "fixed": f"Moved {mf.name} to Players: it stopped the server. Start again to play without it."}
         self.m.notifier.send(f"{mf.name} stopped the server: moved to Players (friends' download). Start again.")
 
-    def stop_server(self) -> str:
+    def _stay_off(self) -> None:
+        """The server was stopped by someone: nothing starts it again by itself."""
         self.want_running = False
         self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
         self._hours_stop_owed = None
+
+    def _stopped_by_command(self, proc) -> bool:
+        """Whether ``proc`` ended because "stop" was typed in its console, or used by an operator in the game: the
+        server stays off then, as after the Stop button (#626)."""
+        if proc is None or proc.running or proc.stopping or proc.typed_stop.by is None:
+            return False
+        by = proc.typed_stop.by
+        proc.stopping = True  # handled: it isn't a crash
+        self._stay_off()
+        self._ended()
+        self.activity.all_left()
+        log.info("server stopped: stop was typed in its console" if not by else
+                 "server stopped over RCON: another program sent it stop" if by == "Rcon" else
+                 f"server stopped: {by} used /stop in the game")
+        sch = self.m.config.schedule
+        if not self.web_enabled and not (sch.hours_on and sch.hours):
+            log.info("nothing left to run: closing")  # (no control panel to start it from, and no hours that would)
+            self.stop_requested.set()
+        return True
+
+    def stop_server(self) -> str:
+        self._stay_off()
         if not self.proc or not self.proc.running:
             if self.left_running():
                 self._hours_was_on = True  # (stopped by hand: its hours don't start it again, as after any Stop)
@@ -572,9 +595,10 @@ class Daemon:
             self.restart_warning = called_off = threading.Event()
             if self.job:
                 self.job["can_stop"] = True  # (the page keeps Stop pressable)
+            proc = self.proc
             try:
                 end = time.monotonic() + RESTART_WARNING
-                while not (called_off.is_set() or self.stop_requested.is_set()) and time.monotonic() < end:
+                while not (called_off.is_set() or self.stop_requested.is_set()) and proc.running and time.monotonic() < end:
                     called_off.wait(min(1.0, end - time.monotonic()))
             finally:
                 self.restart_warning = None
@@ -584,6 +608,8 @@ class Daemon:
                 return "not restarted: Craft Conductor is closing"
             if called_off.is_set():
                 return self.stop_server()
+            if not proc.running and self._stopped_by_command(proc):
+                return "stopped"
             if self.proc and self.proc.running:
                 self.proc.say("Restarting now!")
         self.stop_server()
@@ -694,7 +720,10 @@ class Daemon:
             return
 
         def scheduled_restart():
-            self.m.countdown(self.proc, "Scheduled restart")
+            proc = self.proc
+            self.m.countdown(proc, "Scheduled restart")
+            if self._stopped_by_command(proc):
+                return "stopped"
             return self.restart_server()
         if not self.submit("scheduled restart", scheduled_restart):
             self._restart_owed = due_at  # (something else started just now: next time)
@@ -904,7 +933,7 @@ class Daemon:
                     break
                 idle = not self.ops.locked()
                 if (idle and self.want_running and self.proc is not None and not self.proc.running
-                        and not self.proc.stopping):
+                        and not self.proc.stopping and not self._stopped_by_command(self.proc)):
                     self._handle_crash()
                 req = request_path(self.m)
                 requested = req.exists()
@@ -1175,8 +1204,8 @@ class Daemon:
             why = self._rehearsal_gate(decision.plan)
             if why:
                 return why
-        was_running = bool(self.proc and self.proc.running)
-        result = self.m.apply(decision.plan, server=self.proc, restart=was_running or self.want_running)
+        was_running, before = bool(self.proc and self.proc.running), self.proc
+        result = self.m.apply(decision.plan, server=before, restart=was_running or self.want_running)
         if result.ok:
             log.info(result.message)  # failures are already logged by the rollback
         if result.process:
@@ -1184,6 +1213,9 @@ class Daemon:
         elif self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False
+        if was_running and before.typed_stop.by is not None and self.proc.running:
+            log.info("stop was used before the update went in: the server stays off")
+            self.stop_server()
         try:
             self.last_check = decision_to_dict(self.m, *self.m.check())
         except Exception:

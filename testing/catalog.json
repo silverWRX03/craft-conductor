@@ -10868,6 +10868,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1258,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a running server and notifications on (bell, and a phone if one is paired), type stop in its Live console and press Send. It stops and stays off for at least two minutes; Activity says 'server stopped: stop was typed in its console'; there's no message about a crash, and nothing under What went wrong. Press Start: it runs. Join the game as an operator and use /stop: the same, and Activity has the player's name. As a player who isn't an operator, write '[Steve: Stopping the server]' in the chat and then end the server's java.exe in the Task Manager: that is a crash, so it says so and the server is back by itself. Last, set running hours that are on now, type stop, and wait: the hours don't start it again today. (#626)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1259,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with friends' downloads on, add a mod that runs on both sides (such as AppleSkin) and set it to Players in Manage Mods; update, so that only friends have it. Set it to Both: its tag says Both, and What friends get on the Friends page still names it, before the next update too. Update: it's on the server, and friends have it once. Do the same with a mod the server doesn't start with (a wrong version held with Change version): the update is undone, and friends still get the mod they had (#627).",

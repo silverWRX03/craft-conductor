@@ -5305,5 +5305,9 @@
   "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "Có thứ gì đó trên máy chủ này được tạo cho Java mới hơn Java mà bản Minecraft này dùng, rất có thể là một mod.",
   "What Minecraft said may name it: remove it, or use another version of it.": "Có thể những gì Minecraft báo có nêu tên nó: hãy gỡ nó hoặc dùng phiên bản khác của nó.",
   "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} được tạo cho Java mới hơn Java mà bản Minecraft này dùng.",
-  "Remove it (or switch it off), or use another version of it.": "Hãy gỡ nó (hoặc tắt nó), hoặc dùng phiên bản khác của nó."
+  "Remove it (or switch it off), or use another version of it.": "Hãy gỡ nó (hoặc tắt nó), hoặc dùng phiên bản khác của nó.",
+  "server stopped: stop was typed in its console": "đã dừng máy chủ: stop được gõ trong bảng điều khiển của nó",
+  "server stopped: {name} used /stop in the game": "đã dừng máy chủ: {name} đã dùng /stop trong trò chơi",
+  "server stopped over RCON: another program sent it stop": "đã dừng máy chủ qua RCON: một chương trình khác đã gửi stop cho nó",
+  "stop was used before the update went in: the server stays off": "stop được dùng trước khi cài bản cập nhật: máy chủ vẫn tắt"
 }

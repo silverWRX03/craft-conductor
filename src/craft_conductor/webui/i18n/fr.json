@@ -5305,5 +5305,9 @@
   "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "Quelque chose sur ce serveur a été fait pour un Java plus récent que celui de ce Minecraft, très probablement un mod.",
   "What Minecraft said may name it: remove it, or use another version of it.": "Ce que Minecraft a dit le nomme peut-être : retirez-le ou utilisez-en une autre version.",
   "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} a été fait pour un Java plus récent que celui de ce Minecraft.",
-  "Remove it (or switch it off), or use another version of it.": "Retirez-le (ou désactivez-le), ou utilisez-en une autre version."
+  "Remove it (or switch it off), or use another version of it.": "Retirez-le (ou désactivez-le), ou utilisez-en une autre version.",
+  "server stopped: stop was typed in its console": "serveur arrêté : stop a été tapé dans sa console",
+  "server stopped: {name} used /stop in the game": "serveur arrêté : {name} a utilisé /stop dans le jeu",
+  "server stopped over RCON: another program sent it stop": "serveur arrêté par RCON : un autre programme lui a envoyé stop",
+  "stop was used before the update went in: the server stays off": "stop a été utilisé avant l'installation de la mise à jour : le serveur reste arrêté"
 }

@@ -26,6 +26,13 @@ PLAYERS = re.compile(r"There are (\d+) (?:of a max of|/) ?(\d+) players online")
 _PLAYER = r"((?:[^\sA-Za-z0-9_\[\]<>]{1,3})?[A-Za-z0-9_]{1,16})"
 JOINED = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" joined the game$")
 LEFT = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" left the game$")
+# "stop", typed in the console or used by an operator in the game (#626). Minecraft answers the command, before it says
+# "Stopping server", which it says after a crash too. Read from the start of the line, so that nothing a player writes
+# ("<Steve> ...") can look like it; a name can have a team's prefix ("[Admin] Steve").
+STOP_ANSWER = re.compile(r"(?:\[[^\[\]]*\] ?)+: (?:System chat: )?(?:Stopping the server|"
+                         r"\[((?:\[[^\[\]<>]{1,40}\] ?)*[^\[\]<>:]{1,64}): Stopping the server\])")
+STOPPING = re.compile(r"(?:\[[^\[\]]*\] ?)+: Stopping server")
+STOP_SOON = 60  # seconds a server that was told to stop has to begin (it does at once)
 MAX_COMMAND = 32767  # Minecraft's own limit for a command's text
 SEND_WAIT = 5  # seconds the server has to take a command from its console (it does at once, unless it hangs)
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")  # (tabs are fine; line breaks are refused first)
@@ -119,6 +126,40 @@ class _Console:
                 item["done"].set()
 
 
+class TypedStop:
+    """Whether the server ended because someone used Minecraft's own ``stop``, and who. How it ended doesn't tell: a
+    Minecraft that couldn't start ends with 0 too."""
+
+    def __init__(self):
+        self._at: float | None = None  # when it was told to
+        self._by = ""
+        self._going = False            # it said it's stopping, right after
+
+    def typed(self, command: str) -> None:
+        if command.strip().removeprefix("/").removeprefix("minecraft:") == "stop":
+            self._told("")
+
+    def heard(self, line: str) -> None:
+        if "Stopping " not in line:
+            return
+        if m := STOP_ANSWER.fullmatch(line):
+            self._told(m.group(1) or "")
+        elif self._soon() and STOPPING.fullmatch(line):
+            self._going = True
+
+    def _told(self, by: str) -> None:
+        self._at, self._by, self._going = time.monotonic(), by, False
+
+    def _soon(self) -> bool:
+        return self._at is not None and time.monotonic() - self._at <= STOP_SOON
+
+    @property
+    def by(self) -> str | None:
+        """Who stopped the server that has ended: a player's name, "Rcon", or "" for its console. None when nobody did
+        (one that was told to and went on running, and ended later, neither)."""
+        return self._by if self._going or self._soon() else None
+
+
 class ServerProcess:
     def __init__(self, argv: list[str], cwd: Path, echo: bool = True,
                  on_line: Callable[[str], None] | None = None, cpu_cores: int = 0, priority: str = "normal"):
@@ -137,6 +178,7 @@ class ServerProcess:
         self._console_over = False
         self._reader: threading.Thread | None = None
         self.stopping = False
+        self.typed_stop = TypedStop()
 
     @property
     def running(self) -> bool:
@@ -152,6 +194,7 @@ class ServerProcess:
         log.info("starting server: %s", " ".join(self.argv))
         self.ready.clear()
         self.stopping = False
+        self.typed_stop = TypedStop()
         with self._line_cond:
             self.lines.clear()
         from . import limits
@@ -186,6 +229,8 @@ class ServerProcess:
                 self._line_cond.notify_all()
             if READY.search(line):
                 self.ready.set()
+            if not self.stopping:
+                self.typed_stop.heard(line)
             if self.on_line:
                 try:
                     self.on_line(line)
@@ -220,6 +265,8 @@ class ServerProcess:
             if self._console is None:
                 self._console = _Console(self.proc.stdin)
             console = self._console
+        if not self.stopping:  # (Craft Conductor's own "stop" isn't one that was typed)
+            self.typed_stop.typed(command)
         console.write(command, keep)
 
     def say(self, message: str) -> None:
