@@ -1128,10 +1128,11 @@ def cmd_uninstall(args) -> int:
         if _ask("\nRemove Craft Conductor now? (y/n)", "n", ("y", "n")) != "y":
             print(NOTHING_CHANGED)
             return 1
-        if choices.servers and servers and any(p.key == "servers" and p.present and not p.kept for p in parts):
-            n, w = len(servers), uninstall.count_worlds(servers.values())
+        going, w = uninstall.what_goes(home)
+        if choices.servers and going and any(p.key == "servers" and p.present and not p.kept for p in parts):
+            n = len(going)
             answer = input(f"This deletes {n} server{'s' if n != 1 else ''} and {w} world{'s' if w != 1 else ''} for good "
-                           f"({', '.join(servers)}). Type {n} to delete them: ")
+                           f"({', '.join(going)}). Type {n} to delete them: ")
             if answer.strip() != str(n):
                 print(NOTHING_CHANGED)
                 return 1

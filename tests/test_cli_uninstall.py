@@ -22,6 +22,8 @@ import pytest
 from craft_conductor import cli, daemon, folders, uninstall
 from craft_conductor.uninstall import Choices
 
+from test_uninstall import _any_link_kind, _link
+
 TOML = '[server]\nloader = "vanilla"\nminecraft = "1.21.1"\n'
 REPORT = "Craft Conductor uninstall report.txt"
 
@@ -311,6 +313,20 @@ def test_deleting_servers_interactively_needs_a_second_confirmation_naming_serve
     _answers(monkeypatch, "y", "2")
     assert cli.main(["uninstall", "--delete-servers"]) == 0
     assert home.runner.gone(home.alpha / "server" / "world") and home.runner.gone(home.beta)
+
+
+def test_the_second_confirmation_doesnt_count_a_server_that_stays(home, monkeypatch, capsys):
+    """Beta's folder is a link to another drive: it stays, and the question counted it and its world (#643)."""
+    home.beta.rename(home.tmp / "other-drive")
+    _link(home.beta, home.tmp / "other-drive", _any_link_kind())
+    asked = _answers(monkeypatch, "y", "no")
+    assert cli.main(["uninstall", "--delete-servers"]) == 1
+    assert "1 server and 1 world for good (alpha)" in asked[1] and "Type 1 " in asked[1]
+    assert f"{home.beta} is a link or junction" in capsys.readouterr().out
+    home.alpha.rename(home.tmp / "alpha")
+    asked = _answers(monkeypatch, "y")   # (nothing of theirs goes: nothing more to ask)
+    assert cli.main(["uninstall", "--delete-servers"]) == 0 and len(asked) == 1
+    assert (home.tmp / "other-drive" / "craft-conductor.toml").exists()
 
 
 def test_with_yes_the_flags_are_the_confirmation(home, monkeypatch):

@@ -5326,5 +5326,6 @@
   "server stopped over RCON: another program sent it stop": "सर्वर RCON से बंद हुआ: किसी दूसरे प्रोग्राम ने उसे stop भेजा",
   "Added since the update began, so kept but switched off: {file}": "अपडेट शुरू होने के बाद जोड़ा गया, इसलिए रखा गया, पर बंद करके: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "अपडेट की फ़ाइल का भी यही नाम है, इसलिए रखा गया, पर बंद करके: {file}",
-  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ कुछ नहीं मिटाया गया; अब नहीं चाहिए तो इसे खुद मिटाएँ"
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ कुछ नहीं मिटाया गया; अब नहीं चाहिए तो इसे खुद मिटाएँ",
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} में {root} वाले सर्वर के बैकअप की कॉपियाँ हैं, जो उस फ़ोल्डर तक लिंक या जंक्शन से होकर पहुँचने से पहले बनी थीं, इसलिए इसे नहीं मिटाया गया; नहीं चाहिए तो इसे खुद मिटाएँ"
 }

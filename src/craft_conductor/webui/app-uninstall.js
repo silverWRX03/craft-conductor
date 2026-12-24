@@ -107,7 +107,8 @@ function openUninstall() {
     }
     const absent = [...new Set(plan.parts.filter((p) => !p.present).map((p) => t(p.label)))];
     const here = plan.parts.filter((p) => p.present);
-    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed");
+    // (what stays of the servers or backups, behind a link, is for them too: said before Uninstall is pressed, #643)
+    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed" || fate(p) === "removed" && p.manual);
     const players = plan.running.filter((s) => s.players !== 0);  // (null: left running from before, not known, #609)
     refill(runningBox, JSON.stringify([plan.running, LANG]), plan.running.length ? h("div", { class: "notice warn" },
       h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),

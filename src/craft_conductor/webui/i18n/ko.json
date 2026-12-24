@@ -5326,5 +5326,6 @@
   "server stopped over RCON: another program sent it stop": "RCON으로 서버 중지됨: 다른 프로그램이 stop을 보냈습니다",
   "Added since the update began, so kept but switched off: {file}": "업데이트가 시작된 뒤에 추가되어 꺼진 상태로 보관했습니다: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "업데이트 파일과 이름이 같아서 꺼진 상태로 보관했습니다: {file}",
-  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link}은(는) {target}(으)로 이어지며(링크 또는 정션) 그곳의 것은 아무것도 삭제하지 않았습니다. 더 이상 필요 없으면 직접 삭제하세요"
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link}은(는) {target}(으)로 이어지며(링크 또는 정션) 그곳의 것은 아무것도 삭제하지 않았습니다. 더 이상 필요 없으면 직접 삭제하세요",
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path}에는 {root}에 있는 서버의 백업 사본이 있습니다. 그 폴더가 링크 또는 정션을 거치게 되기 전에 만든 것이라 삭제하지 않았습니다. 필요 없으면 직접 삭제하세요"
 }

@@ -47,6 +47,11 @@ const assert = require('node:assert/strict');
   await page.waitForFunction(() => /Servers and worlds[\s\S]*deleted: 2 servers/.test(document.querySelector('#uninstall .uninstall-plan').textContent));
   assert.equal(await servers.isChecked(), true);
 
+  // What stays behind a link is said before anything is pressed, where the person looks for what's theirs to do (#643).
+  assert.doesNotMatch(await dialog.innerText(), /is a link or junction/);
+  await dialog.getByRole('checkbox', { name: 'Delete my backups' }).click();
+  await dialog.getByRole('heading', { name: 'For you to do' }).locator('+ ul').getByText(/^Backups: .*backups is a link or junction, so nothing was deleted through it/).waitFor();
+
   assert.equal(await startButton.evaluate((b) => b.dataset.same), '1', 'the Uninstall button was replaced by the refresh');
   assert.equal(await passwordField.evaluate((b) => b.dataset.same + b.value), '19', 'the password field was replaced by the refresh');
   // The password again, then Uninstall: progress, then the report.
