@@ -5325,5 +5325,6 @@
   "server stopped: {name} used /stop in the game": "सर्वर बंद हुआ: {name} ने गेम में /stop इस्तेमाल किया",
   "server stopped over RCON: another program sent it stop": "सर्वर RCON से बंद हुआ: किसी दूसरे प्रोग्राम ने उसे stop भेजा",
   "Added since the update began, so kept but switched off: {file}": "अपडेट शुरू होने के बाद जोड़ा गया, इसलिए रखा गया, पर बंद करके: {file}",
-  "Same file name as the update's, so kept but switched off: {file}": "अपडेट की फ़ाइल का भी यही नाम है, इसलिए रखा गया, पर बंद करके: {file}"
+  "Same file name as the update's, so kept but switched off: {file}": "अपडेट की फ़ाइल का भी यही नाम है, इसलिए रखा गया, पर बंद करके: {file}",
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ कुछ नहीं मिटाया गया; अब नहीं चाहिए तो इसे खुद मिटाएँ"
 }

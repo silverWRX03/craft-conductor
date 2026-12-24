@@ -5325,5 +5325,6 @@
   "server stopped: {name} used /stop in the game": "توقف الخادم: استخدم {name} الأمر /stop في اللعبة",
   "server stopped over RCON: another program sent it stop": "توقف الخادم عبر RCON: أرسل إليه برنامج آخر الأمر stop",
   "Added since the update began, so kept but switched off: {file}": "أُضيف بعد بدء التحديث، لذا أُبقي عليه لكنه متوقف: {file}",
-  "Same file name as the update's, so kept but switched off: {file}": "له اسم أحد ملفات التحديث نفسه، لذا أُبقي عليه لكنه متوقف: {file}"
+  "Same file name as the update's, so kept but switched off: {file}": "له اسم أحد ملفات التحديث نفسه، لذا أُبقي عليه لكنه متوقف: {file}",
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} يؤدي إلى {target} (رابط أو وصلة)، ولم يُحذف شيء هناك؛ احذفه بنفسك إن لم تعد تريده"
 }

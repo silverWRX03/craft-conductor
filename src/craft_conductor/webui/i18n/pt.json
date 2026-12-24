@@ -5325,5 +5325,6 @@
   "server stopped: {name} used /stop in the game": "servidor parado: {name} usou /stop no jogo",
   "server stopped over RCON: another program sent it stop": "servidor parado por RCON: outro programa enviou stop a ele",
   "Added since the update began, so kept but switched off: {file}": "Adicionado depois do início da atualização, por isso foi mantido, mas desligado: {file}",
-  "Same file name as the update's, so kept but switched off: {file}": "Tem o mesmo nome de um arquivo da atualização, por isso foi mantido, mas desligado: {file}"
+  "Same file name as the update's, so kept but switched off: {file}": "Tem o mesmo nome de um arquivo da atualização, por isso foi mantido, mas desligado: {file}",
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} leva a {target} (um link ou uma junção), e nada foi excluído lá; exclua você mesmo se não quiser mais"
 }

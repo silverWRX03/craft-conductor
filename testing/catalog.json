@@ -10988,6 +10988,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1273,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a Craft Conductor folder made for this test, with two servers that each have a backup, quit Craft Conductor. Move one server's folder to another drive and make a junction to it where it was (mklink /J in a Command Prompt). In the other server's folder do the same with its world folder. Start Craft Conductor and open Uninstall Craft Conductor…, tick servers and backups, keep the rest unticked, and go through with it. The moved server is still complete on the other drive, its backups too, and so is the moved world. The report lists them under Left for you to do, with where they are, and says of the second server's backups that they were deleted. Do it again with the whole servers folder moved and only backups ticked: the backups stay, and the report names each server's (#643).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1274,
     "section": "0.31.5 candidate fixes",
     "step": "On a server with a few mods from Modrinth, one of them with an update ready, switch Auto-update off and press Apply update on the Updates page. While the server starts with it, end Craft Conductor in the Task Manager (Details, craft-conductor.exe, End task), and end the server's java.exe too. Delete the newest backup in the server's backups folder (the one named before-mod-updates). Open Craft Conductor again and start the server: it says the update was interrupted and its backup is gone. On the mod's Versions list pick another version than the one that was cut off, and update: the mods folder has only that version of the mod, and the server starts. (#644)",
