@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import logging
+import os
 import re
 import secrets
 import threading
@@ -149,11 +150,21 @@ def _entry(m: ModFile, side: str, path: str | None = None) -> dict:
 
 
 def _changed(path: Path) -> int:
-    """When a file or folder last changed (0: there's none)."""
+    """When a file last changed (0: there's none)."""
     try:
         return path.stat().st_mtime_ns
     except OSError:
         return 0
+
+
+def _jars(folder: Path) -> tuple:
+    """A folder's mods, each with its size and time. (The folder's own time doesn't do: Windows' clock moves 64
+    times a second, so of two changes in a row the second may not show in it.)"""
+    try:
+        with os.scandir(folder) as found:
+            return tuple(sorted((f.name, f.stat().st_size, f.stat().st_mtime_ns) for f in found if f.name.endswith(".jar")))
+    except OSError:
+        return ()
 
 
 def players_key(m) -> tuple:
@@ -165,7 +176,7 @@ def players_key(m) -> tuple:
             cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only), tuple(sorted(cfg.client.channels.items())),
             cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods),
             tuple((x.key, x.version_id) for x in lk.players), tuple(sorted((k, *v) for k, v in lk.undone.items())),
-            _changed(packupdate.state_path(cfg.root)), _changed(m.mods_dir))  # (a pack's own files: _packs_files)
+            _changed(packupdate.state_path(cfg.root)), _jars(m.mods_dir))  # (a pack's own files: _packs_files)
 
 
 class PackBuilder:
