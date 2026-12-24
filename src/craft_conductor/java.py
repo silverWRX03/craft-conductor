@@ -426,7 +426,7 @@ def _started(pid: int) -> float | None:
     return None  # (macOS: not read; the note counts as long as the process number is in use)
 
 
-def _same_process(pid: int, noted: float | None) -> bool:
+def same_process(pid: int, noted: float | None) -> bool:
     """Whether process ``pid`` is still the one that wrote its note (at ``noted``). A note left by a Java that
     ended can name a process number Windows has since given to another program (Chrome): that program
     started after the note was written, and the note is stale (#315). When it can't be told, it counts."""
@@ -553,7 +553,7 @@ class Store:
                 noted = float(note.read_text().strip())
             except (OSError, ValueError):
                 noted = None
-            if _alive(int(note.name)) and _same_process(int(note.name), noted):
+            if _alive(int(note.name)) and same_process(int(note.name), noted):
                 pids.append(int(note.name))
             else:
                 note.unlink(missing_ok=True)

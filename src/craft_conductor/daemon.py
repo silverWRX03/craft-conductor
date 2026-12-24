@@ -10,6 +10,7 @@ UI stays responsive while it happens.
 from __future__ import annotations
 
 import faulthandler
+import json
 import logging
 import os
 import re
@@ -23,6 +24,7 @@ from typing import Any, Callable
 
 from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
 from .http import HttpError, sha1_file
+from .java import process_mark, same_process
 from .manager import LeftRunning, Manager, ManualDownloadRequired
 from .process import JOINED, LEFT, READY, ServerProcess, check_command, exit_words
 
@@ -103,6 +105,48 @@ def pid_alive(pid: int) -> bool:
         return True
 
 
+def note_pid(path: Path) -> None:
+    """Note in ``path`` which process this Craft Conductor is: its number, and in a file beside it when it started
+    (its own file: earlier versions read a number and nothing else)."""
+    mark = process_mark(os.getpid())
+    if mark:
+        _mark_path(path).write_text(json.dumps({"pid": os.getpid(), "mark": mark}))
+    else:
+        _mark_path(path).unlink(missing_ok=True)
+    path.write_text(str(os.getpid()))
+
+
+def drop_pid(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    _mark_path(path).unlink(missing_ok=True)
+
+
+def noted_pid(path: Path) -> int | None:
+    """The process that noted itself in ``path`` (:func:`note_pid`), while it runs. A note stays behind when the
+    computer goes off, and its number can be another program's by then: that one isn't ours (#611). Raises OSError
+    when the note is there but can't be read."""
+    try:
+        pid = int(path.read_text().strip())
+    except (FileNotFoundError, ValueError):
+        return None
+    if not pid_alive(pid):
+        return None
+    try:
+        said = json.loads(_mark_path(path).read_text())
+        if said["pid"] == pid and said["mark"]:
+            return pid if process_mark(pid) in (said["mark"], None) else None  # (None: it can't be told, so it counts)
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:  # (an earlier version's note, without its start: a program that started after it was written isn't it)
+        return pid if same_process(pid, path.stat().st_mtime) else None
+    except OSError:
+        return pid
+
+
+def _mark_path(path: Path) -> Path:
+    return path.with_name(path.name + ".started")
+
+
 def running_pid(manager: Manager) -> int | None:
     return running_pid_in(manager.config.state_dir)
 
@@ -111,11 +155,7 @@ def running_pid_in(state_dir: Path) -> int | None:
     """The `craft-conductor run` looking after the server whose state folder this is, if one runs
     (read without loading its craft-conductor.toml: the uninstall). Raises OSError when the pid file
     is there but can't be read (in use, no permission): that isn't "not running"."""
-    try:
-        pid = int((state_dir / PID_FILE).read_text().strip())
-    except (FileNotFoundError, ValueError):
-        return None
-    return pid if pid_alive(pid) else None
+    return noted_pid(state_dir / PID_FILE)
 
 
 def request_stop(manager: Manager, warning: str = "") -> None:
@@ -738,7 +778,7 @@ class Daemon:
         if (pid := running_pid(self.m)) and pid != os.getpid():
             log.error("Craft Conductor is already running (pid %s)", pid)
             return 1
-        pid_path(self.m).write_text(str(os.getpid()))
+        note_pid(pid_path(self.m))
         stop_request_path(self.m).unlink(missing_ok=True)
         handler = _EventHandler(self.events, self.server_id)
         craft_conductor_log = logging.getLogger("craft_conductor")
@@ -782,7 +822,7 @@ class Daemon:
                 self._ended()
             self.activity.all_left()
             logging.getLogger("craft_conductor").removeHandler(handler)
-            pid_path(self.m).unlink(missing_ok=True)
+            drop_pid(pid_path(self.m))
 
     def _boot(self) -> str:
         try:
