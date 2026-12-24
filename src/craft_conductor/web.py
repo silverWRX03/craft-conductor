@@ -4142,9 +4142,9 @@ class Api:
                     key, name = match.key, match.name
                 elif left:  # (left off the server, listed by its slug: one row, with why: #134)
                     key, name = left, lk.client_only.get(left, name)
-                elif spec.source == "modrinth":
-                    try:
-                        project = self._modrinth().project(spec.id)  # a slug in craft-conductor.toml
+                elif spec.source in ("modrinth", "curseforge"):
+                    try:  # (a slug in craft-conductor.toml)
+                        project = (self._modrinth() if spec.source == "modrinth" else self.m.providers["curseforge"]).project(spec.id)
                         key, name = project.key, project.name or spec.id  # (named, not installed yet: #142)
                     except Exception:
                         pass
@@ -4165,7 +4165,7 @@ class Api:
                         "channel": current.channel if current else (spec.channel or "release"),
                         "version": current.version_number if current else "",
                         "name": current.name if current else name, "deps": deps,
-                        "for_players": for_players(spec.id, key.split(":", 1)[1]) if spec.source == "modrinth" else None})
+                        "for_players": for_players(*((spec.id, key.split(":", 1)[1]) if spec.source == "modrinth" else (key,)))})
         return out
 
     def search(self, q, b) -> dict:
@@ -4207,11 +4207,16 @@ class Api:
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
             raise ApiError(409, f"{project.name} is already listed")
         early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None  # picked with only early builds
-        if early is None:  # (one of the players' mods, agreed to there: the choice comes along, #585)
-            c = self.m.config.client
-            names = [f"curseforge:{project.id}"] if source == "curseforge" else [mod_id, project.slug, project.id]
-            early = next((c.channels[x] for x in names if x in c.mods and x in c.channels), None)
+        c = self.m.config.client
+        names = [f"curseforge:{project.id}"] if source == "curseforge" else [mod_id, project.slug, project.id]
+        theirs = [x for x in names if x in c.mods]  # (one of the players' mods)
+        if early is None:  # (agreed to there: the choice comes along, #585)
+            early = next((c.channels[x] for x in theirs if x in c.channels), None)
         deps = self._list_server_mod(source, project, bool(b.get("required", True)), early)
+        if theirs:  # (friends keep it, whatever happens to the update that puts it on the server: #627)
+            c = self.m.config.client
+            configmod.set_client_mods(self.m.config.path, c.mods, c.channels, kept=theirs)
+            self.m.reload_config()
         out = {"ok": True, "name": project.name, "deps": [d["name"] for d in deps], "key": project.key}
         from .browse import environment
         if source == "modrinth" and environment(project.client_side, project.server_side) == "both":

@@ -250,13 +250,13 @@ views.mods = () => {
     const listed = new Set(f.mods || []);
     const details = new Map((f.mod_details || []).map((x) => [x.source === "curseforge" ? x.slug : `modrinth:${x.id || x.slug}`, x]));
     const saveExtras = (mods) => api("/api/client", { method: "POST", body: { mods } });
-    // On the server too (Both), or only there (Server): a server mod now, out of friends' extras.
+    // On the server too (Both: friends keep it meanwhile, #627), or only there (Server: out of friends' extras).
     const toServer = (slug, name) => async (to) => {
       const [source, id] = slug.startsWith("curseforge:") ? ["curseforge", slug.slice(11)] : ["modrinth", slug];
       const res = await act(() => api("/api/mods/add", { method: "POST", body: { source, id } }));
       if (!res) return false;
-      await saveExtras((f.mods || []).filter((x) => x !== slug)).catch((e) => toast(e.message, true));
-      if (to === "server" && res.key) await api("/api/mods/side", { method: "POST", body: { key: res.key, side: "server" } }).catch((e) => toast(e.message, true));
+      if (to === "server") await saveExtras((f.mods || []).filter((x) => x !== slug)).catch((e) => toast(e.message, true));
+      if (res.key) await api("/api/mods/side", { method: "POST", body: { key: res.key, side: to } }).catch((e) => toast(e.message, true));
       toast(`${name}: ${t(sideName(to))}. ${t("It's installed with the next update.")}`);
       await load();
     };
