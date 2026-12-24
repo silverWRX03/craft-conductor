@@ -5207,6 +5207,7 @@
   "the interrupted install ({what}) starts again": "中断的安装（{what}）会重新开始",
   "the update ({what}) was interrupted and its backup {backup} is gone, so the server may be half-updated: restore a backup on the Backups page": "更新（{what}）被中断，而它的备份 {backup} 已不存在，所以服务器可能只更新了一半：请在“备份”页面还原一个备份",
   "the update ({what}) was interrupted, so the backup {backup} was put back": "更新（{what}）被中断，因此已恢复备份 {backup}",
+  "the update ({what}) was interrupted, so the backup {backup} was put back. The world had changed since: as it was, it's in the backup {kept}": "更新（{what}）被中断，因此已恢复备份 {backup}。此后世界有过变化：变化后的世界保存在备份 {kept} 中",
   "there isn't room for the backup before it: it needs about {needed} and the disk has {free} free.": "没有空间做更新前的备份：大约需要 {needed}，而磁盘剩余 {free}。",
   "Free some space, or keep fewer backups": "请腾出一些空间，或少保留几个备份",
   "{names} and {n} more": "{names} 等，另有 {n} 个",

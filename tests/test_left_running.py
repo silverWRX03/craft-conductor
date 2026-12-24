@@ -140,10 +140,14 @@ def test_a_number_another_program_has_now_is_left_alone(tmp_path):
 
 def test_a_process_has_the_same_mark_each_time():
     me = process_mark(os.getpid())
-    assert me and me == process_mark(os.getpid()) and me != process_mark(os.getppid())
-    gone = subprocess.Popen([PYTHON, "-c", ""], **NO_WINDOW)
-    gone.wait(30)
-    assert process_mark(gone.pid) != me and process_mark(999_999_999) == ""
+    assert me and me == process_mark(os.getpid())
+    # (one that starts later: the program that started this one can have the very same start, to the hundredth of a second)
+    other = subprocess.Popen([PYTHON, "-c", "input()"], stdin=subprocess.PIPE, **NO_WINDOW)
+    try:
+        assert process_mark(other.pid) not in ("", me)
+    finally:
+        other.communicate(b"\n", timeout=30)
+    assert process_mark(other.pid) != me and process_mark(999_999_999) == ""
 
 
 @pytest.mark.skipif(not sys.platform.startswith("linux"), reason="how Linux tells")

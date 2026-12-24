@@ -5207,6 +5207,7 @@
   "the interrupted install ({what}) starts again": "बीच में रुका इंस्टॉल ({what}) फिर से शुरू होता है",
   "the update ({what}) was interrupted and its backup {backup} is gone, so the server may be half-updated: restore a backup on the Backups page": "अपडेट ({what}) बीच में रुक गया और उसका बैकअप {backup} अब नहीं है, इसलिए सर्वर आधा अपडेट हुआ हो सकता है: बैकअप पेज पर कोई बैकअप बहाल करें",
   "the update ({what}) was interrupted, so the backup {backup} was put back": "अपडेट ({what}) बीच में रुक गया, इसलिए बैकअप {backup} वापस रख दिया गया",
+  "the update ({what}) was interrupted, so the backup {backup} was put back. The world had changed since: as it was, it's in the backup {kept}": "अपडेट ({what}) बीच में रुक गया, इसलिए बैकअप {backup} वापस रख दिया गया। उसके बाद दुनिया बदल चुकी थी: जैसी वह थी, वैसी ही बैकअप {kept} में है",
   "there isn't room for the backup before it: it needs about {needed} and the disk has {free} free.": "इससे पहले के बैकअप के लिए जगह नहीं है: इसे लगभग {needed} चाहिए और डिस्क में {free} खाली है।",
   "Free some space, or keep fewer backups": "कुछ जगह खाली करें, या कम बैकअप रखें",
   "{names} and {n} more": "{names} और {n} और",

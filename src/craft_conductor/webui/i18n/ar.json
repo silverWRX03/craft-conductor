@@ -5207,6 +5207,7 @@
   "the interrupted install ({what}) starts again": "يبدأ التثبيت المنقطع ({what}) من جديد",
   "the update ({what}) was interrupted and its backup {backup} is gone, so the server may be half-updated: restore a backup on the Backups page": "انقطع التحديث ({what}) واختفت نسخته الاحتياطية {backup}، لذا قد يكون الخادم محدّثًا جزئيًا: استعد نسخة احتياطية من صفحة النسخ الاحتياطية",
   "the update ({what}) was interrupted, so the backup {backup} was put back": "انقطع التحديث ({what})، لذا أُعيدت النسخة الاحتياطية {backup}",
+  "the update ({what}) was interrupted, so the backup {backup} was put back. The world had changed since: as it was, it's in the backup {kept}": "انقطع التحديث ({what})، لذا أُعيدت النسخة الاحتياطية {backup}. تغيّر العالم منذ ذلك الحين: وهو كما كان محفوظ في النسخة الاحتياطية {kept}",
   "there isn't room for the backup before it: it needs about {needed} and the disk has {free} free.": "لا توجد مساحة للنسخة الاحتياطية التي تسبقه: تحتاج إلى نحو {needed} والمتاح على القرص {free}.",
   "Free some space, or keep fewer backups": "أفرغ بعض المساحة، أو احتفظ بنسخ احتياطية أقل",
   "{names} and {n} more": "{names} و{n} أخرى",
