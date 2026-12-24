@@ -5207,6 +5207,7 @@
   "the interrupted install ({what}) starts again": "la instalación interrumpida ({what}) empieza de nuevo",
   "the update ({what}) was interrupted and its backup {backup} is gone, so the server may be half-updated: restore a backup on the Backups page": "la actualización ({what}) se interrumpió y su copia de seguridad {backup} ya no está, así que el servidor puede estar a medio actualizar: restaura una copia en la página Copias de seguridad",
   "the update ({what}) was interrupted, so the backup {backup} was put back": "la actualización ({what}) se interrumpió, así que se restauró la copia de seguridad {backup}",
+  "the update ({what}) was interrupted, so the backup {backup} was put back. The world had changed since: as it was, it's in the backup {kept}": "la actualización ({what}) se interrumpió, así que se restauró la copia de seguridad {backup}. El mundo había cambiado desde entonces: tal como estaba, está en la copia de seguridad {kept}",
   "there isn't room for the backup before it: it needs about {needed} and the disk has {free} free.": "no hay sitio para la copia de seguridad previa: necesita unos {needed} y el disco tiene {free} libres.",
   "Free some space, or keep fewer backups": "Libera espacio o guarda menos copias",
   "{names} and {n} more": "{names} y {n} más",

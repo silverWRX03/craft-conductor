@@ -5207,6 +5207,7 @@
   "the interrupted install ({what}) starts again": "bản cài đặt bị gián đoạn ({what}) bắt đầu lại",
   "the update ({what}) was interrupted and its backup {backup} is gone, so the server may be half-updated: restore a backup on the Backups page": "bản cập nhật ({what}) bị gián đoạn và bản sao lưu {backup} của nó không còn, nên máy chủ có thể mới cập nhật một nửa: hãy khôi phục một bản sao lưu ở trang Sao lưu",
   "the update ({what}) was interrupted, so the backup {backup} was put back": "bản cập nhật ({what}) bị gián đoạn, nên bản sao lưu {backup} đã được đưa trở lại",
+  "the update ({what}) was interrupted, so the backup {backup} was put back. The world had changed since: as it was, it's in the backup {kept}": "bản cập nhật ({what}) bị gián đoạn, nên bản sao lưu {backup} đã được đưa trở lại. Thế giới đã thay đổi kể từ đó: thế giới như lúc ấy nằm trong bản sao lưu {kept}",
   "there isn't room for the backup before it: it needs about {needed} and the disk has {free} free.": "không đủ chỗ cho bản sao lưu trước đó: cần khoảng {needed} mà ổ đĩa còn trống {free}.",
   "Free some space, or keep fewer backups": "Hãy giải phóng chỗ trống, hoặc giữ ít bản sao lưu hơn",
   "{names} and {n} more": "{names} và {n} mục nữa",
