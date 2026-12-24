@@ -313,6 +313,19 @@ def test_a_saved_list_that_puts_a_players_mod_on_the_server_too(theirs):
     assert {"Mini Map", "Bad Map"} <= set(friends(m)) and left_out(m)[0] == "New Mod"
 
 
+def test_a_saved_list_that_brings_a_mod_back_from_players(alpha):
+    """It was on the server when the list was saved, and set to Players since."""
+    m, c = alpha
+    assert c.post(f"{BASE}/modsets/save", {"name": "With"})[0] == 200
+    assert c.post(f"{BASE}/mods/side", {"key": "modrinth:AAA", "side": "players"})[0] == 200
+    assert update(m).ok and "Good Mod" in friends(m) and "Good Mod" not in {x.name for x in m.lock.mods}
+    assert c.post(f"{BASE}/modsets/restore", {"name": "With"})[0] == 200
+    assert m.config.client.only == [] and m.config.client.kept == ["goodmod"]
+    add(c, "newmod")
+    undone(m)
+    assert "Good Mod" in friends(m) and left_out(m)[0] == "New Mod"
+
+
 def test_a_curseforge_mod_set_to_both_stays_too(theirs, http):
     from test_sides import serve_curseforge
     m, c = theirs
