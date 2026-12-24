@@ -36,6 +36,8 @@ its fix will say which version it's in.
 - With the beta choices for friends' mods written by hand in `craft-conductor.toml` as a table of their own, adding a beta mod that only players run could leave a file that Craft Conductor couldn't read any more (#585).
 - **Make a modpack…** could leave out or mark wrongly a mod you had changed in the last five minutes (its **Server**, **Both** or **Players**, or its beta builds) after looking at the pack once.
 - **Check my setup** was almost all in English, whatever the language: what it found, what to do about it, and its buttons. All of it is in the language picked now, and when mods don't fit together, each one has a line of its own. The report for a bug report stays in English, for whoever reads it (#602).
+- A phone or browser you took out of the list of devices that get notifications (**Remove**, under **Connections** → **Phone app**) was back on it the next time Craft Conductor was opened there. It now stays off until someone turns notifications on there again (#605).
+- Turning a device's notifications off and on again forgot what it should hear about: everything but "a server started" was ticked again. Its choices are kept now, for each person who signs in on it, and nobody gets someone else's (#606).
 
 ## 0.31.4 (2026-12-19)
 

@@ -23,13 +23,14 @@ function b64uBytes(text) {
 const PUSH_OK = () => window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // This device's notifications for whoever is signed in, with this Craft Conductor's key: a subscription the
 // browser kept from an earlier install (another key) is made again (#309), and so is one whose push service
-// closed its address for good (Craft Conductor remembers those), once: what it had chosen comes along (#581).
-async function pushSubscribe(reg) {
+// closed its address for good (Craft Conductor remembers those), once (#581). ``auto``: nobody pressed the button, so
+// a device that was turned off or removed stays off (#605).
+async function pushSubscribe(reg, auto = false) {
   const key = b64uBytes((await api("/api/hub/phone")).public_key);
   const make = () => reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
   const handIn = () => {
-    const j = sub.toJSON();
-    return api("/api/hub/phone/subscribe", { method: "POST", body: { endpoint: j.endpoint, keys: j.keys, name: deviceName() } });
+    const j = sub.toJSON(), was = (pushWas() || {}).endpoint;
+    return api("/api/hub/phone/subscribe", { method: "POST", body: { endpoint: j.endpoint, keys: j.keys, name: deviceName(), auto, was } });
   };
   let sub = await reg.pushManager.getSubscription();
   const had = sub && sub.options && sub.options.applicationServerKey ? new Uint8Array(sub.options.applicationServerKey) : null;
@@ -44,14 +45,25 @@ async function pushSubscribe(reg) {
   }
   let r = await handIn();
   if (r.device && r.device.gone) {
-    const kinds = r.device.kinds;
+    pushWas({ endpoint: sub.endpoint, on: true });
     await sub.unsubscribe();
     sub = await make();
     r = await handIn();
     if (r.device && r.device.gone) throw new Error(t("This browser keeps using a push address that has stopped working. Remove the app from this device, install it again, then turn notifications on."));
-    if (kinds) await api("/api/hub/phone/prefs", { method: "POST", body: { endpoint: sub.endpoint, kinds } }).catch(() => null);
   }
+  pushWas(null);
   return r;
+}
+// The address this device had, when it was dropped: handed in with its next one, so what was chosen here comes along
+// (#606). ``on``: its push service had closed it, so the page goes on trying to make a new one.
+const PUSH_WAS_KEY = "craft-conductor-push-was";
+let pushWasHere = null;  // (for as long as the page is open, when the browser keeps nothing)
+function pushWas(now) {
+  if (now === undefined) {
+    try { return JSON.parse(localStorage.getItem(PUSH_WAS_KEY)) || pushWasHere; } catch (_) { return pushWasHere; }
+  }
+  pushWasHere = now;
+  try { if (now) localStorage.setItem(PUSH_WAS_KEY, JSON.stringify(now)); else localStorage.removeItem(PUSH_WAS_KEY); } catch (_) { /* private mode */ }
 }
 // After signing in: notifications allowed on this device go to the person signed in now. Craft Conductor not
 // knowing this device (a fresh install, #309), or it being the person's before (#313), is put right by
@@ -65,10 +77,14 @@ async function pushSyncNow() {
   if (!PUSH_OK() || Notification.permission !== "granted") return false;
   const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
   const sub = reg && await reg.pushManager.getSubscription().catch(() => null);
-  if (!sub) return false;
-  const prefs = await api("/api/hub/phone/prefs", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => null);
-  if (prefs && prefs.yours) return true;
-  return !!(await pushSubscribe(reg).catch(() => null));
+  if (!sub && !(pushWas() || {}).on) return false;
+  const prefs = sub && await api("/api/hub/phone/prefs", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => null);
+  if (prefs && prefs.yours) {
+    pushWas(null);  // (taken over by this address: the answer that said so may have been lost)
+    return true;
+  }
+  const r = await pushSubscribe(reg, true).catch(() => null);
+  return !!r && !(r.device && r.device.off);
 }
 // Signing out: this device stops getting the signed-out person's notifications (the browser keeps its
 // permission, so the next person to sign in gets them, #313).
@@ -76,7 +92,7 @@ async function pushForget() {
   if (!PUSH_OK()) return;
   const reg = await navigator.serviceWorker.getRegistration().catch(() => null);
   const sub = reg && await reg.pushManager.getSubscription().catch(() => null);
-  if (sub) await api("/api/hub/phone/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => null);
+  if (sub) await api("/api/hub/phone/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint, signing_out: true } }).catch(() => null);
 }
 function deviceName() {
   const ua = navigator.userAgent;
@@ -360,6 +376,7 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
     const sub = await subscription();
     if (sub) {
       await api("/api/hub/phone/unsubscribe", { method: "POST", body: { endpoint: sub.endpoint } }).catch(() => null);
+      pushWas({ endpoint: sub.endpoint });
       await sub.unsubscribe().catch(() => null);
     }
     toast("Notifications are off for this device");
@@ -373,12 +390,13 @@ function phoneCard({ deviceOnly = false, title = null } = {}) {  // deviceOnly: 
       return api("/api/hub/phone/test", { method: "POST", body: { endpoint: sub.endpoint } });
     };
     const isGone = (x) => !!x && !x.ok && [404, 410].includes((x.results[0] || {}).status);
-    let r = null, off = false;  // (off: Craft Conductor doesn't have this device any more)
+    let r = null, off = false, unknown = null;  // (off: Craft Conductor doesn't have this device any more)
     try {
-      r = await send();
-      off = isGone(r);
-      if (off) {  // its push service closed its address for good: a new one, and once more (#581)
-        await pushSubscribe(await navigator.serviceWorker.getRegistration());
+      r = await send().catch((e) => { if (e.status !== 404) throw e; unknown = e; });
+      off = !!unknown || isGone(r);
+      if (off) {  // its push service closed its address for good (just now, or a while ago): a new one, and once more (#581)
+        const again = await pushSubscribe(await navigator.serviceWorker.getRegistration(), true);
+        if (again.device && again.device.off) throw unknown || new Error(t("notifications aren't on for this device"));  // (removed)
         r = await send();
         off = isGone(r);
       }

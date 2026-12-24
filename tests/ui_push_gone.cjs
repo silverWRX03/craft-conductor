@@ -17,9 +17,10 @@ let browser;
     Notification.requestPermission = async () => (permission = 'granted');
     const sub = (endpoint) => ({ endpoint, options: { applicationServerKey: null }, toJSON: () => ({ endpoint, keys: { p256dh, auth } }),
       unsubscribe: async () => { if (scenario !== 'never-lets-go') current = null; return true; } });
-    current = sub(dead);
+    const kept = scenario === 'answer-lost' ? 'test-push-address' : null;  // (as a browser has it after a reload)
+    current = sub((kept && localStorage.getItem(kept)) || dead);
     const reg = { pushManager: { getSubscription: async () => current,
-      subscribe: async () => (current = current || sub(`${fresh}${++made}`)) } };
+      subscribe: async () => { current = current || sub(`${fresh}${++made}`); if (kept) localStorage.setItem(kept, current.endpoint); return current; } } };
     navigator.serviceWorker.getRegistration = async () => reg;
     navigator.serviceWorker.register = async () => reg;
     Object.defineProperty(navigator.serviceWorker, 'ready', { get: () => Promise.resolve(reg) });
@@ -28,6 +29,13 @@ let browser;
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => { if (r.url().endsWith('/api/hub/phone/subscribe')) handedIn.push(JSON.parse(r.postData()).endpoint); });
 
+  if (scenario === 'answer-lost') {  // (the new address arrives, its answer doesn't)
+    await page.route('**/api/hub/phone/subscribe', async (route) => {
+      if (JSON.parse(route.request().postData()).endpoint === dead) return route.continue();
+      await route.fetch();
+      return route.abort();
+    });
+  }
   if (scenario === 'invited') {
     assert.equal((await page.request.post(base + '/api/login', { data: { username: 'sam', password: 'Sam-Strong-Pass-4' }, headers: H })).status(), 200);
   } else {
@@ -39,7 +47,29 @@ let browser;
   const on = page.getByText('✓ Notifications are on for this device.');
   const turnOn = page.getByRole('button', { name: 'Turn on notifications here', exact: true });
   const said = (text) => page.locator('#toasts .toast', { hasText: text });
-  if (scenario === 'press-turn-on') {
+  if (scenario === 'removed') {  // (it stays off however often the page opens, until someone turns it on: #605)
+    await turnOn.waitFor({ timeout: 20000 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Sounds & notifications', exact: true }).click();
+    await turnOn.waitFor({ timeout: 20000 });
+    assert.equal(await on.count(), 0);
+  }
+  if (scenario === 'answer-lost') {
+    const was = () => page.evaluate(() => localStorage.getItem('craft-conductor-push-was'));
+    for (let i = 0; i < 200 && handedIn.length < 2; i++) await page.waitForTimeout(100);
+    assert.deepEqual(handedIn, [dead, `${fresh}1`]);
+    assert.equal(JSON.parse(await was()).endpoint, dead);
+    await page.reload();
+    await page.getByRole('button', { name: 'Sounds & notifications', exact: true }).click();
+    await on.waitFor({ timeout: 20000 });
+    assert.equal(await was(), null);
+    assert.equal(handedIn.length, 2);
+  }
+  if (scenario === 'off-and-on') {  // (another address, the same choices: #606)
+    await page.getByRole('button', { name: 'Turn off', exact: true }).click();
+    await said('Notifications are off for this device').waitFor({ timeout: 20000 });
+  }
+  if (scenario === 'press-turn-on' || scenario === 'removed' || scenario === 'off-and-on') {
     await turnOn.click();
     await said('Notifications are on for this device').waitFor({ timeout: 20000 });
   }
@@ -54,6 +84,11 @@ let browser;
     await turnOn.waitFor({ timeout: 20000 });
   } else {
     await on.waitFor({ timeout: 20000 });
+    if (scenario === 'background') {  // (a notification finds the address dead while the page is open)
+      const r = await page.evaluate(async (endpoint) => (await (await fetch('/api/hub/phone/test', { method: 'POST',
+        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), dead);
+      assert.equal(r.ok, false);
+    }
     if (scenario === 'page-load' || scenario === 'invited') assert.deepEqual(handedIn, [dead, `${fresh}1`]);  // (no press)
     await page.getByRole('button', { name: 'Send a test', exact: true }).click();
     await said(/^.?Sent: it should appear in a moment/).waitFor({ timeout: 20000 });
@@ -65,7 +100,7 @@ let browser;
       assert.equal(await page.getByLabel('The server keeps lagging').isChecked(), false);
       await crash.click();
       const prefs = () => page.evaluate(async (endpoint) => (await (await fetch('/api/hub/phone/prefs', { method: 'POST',
-        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), `${fresh}1`);
+        headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint }) })).json()), scenario === 'removed' ? dead : `${fresh}1`);
       const saved = async (kinds) => {
         const end = Date.now() + 20000;
         while (String((await prefs()).kinds) !== String(kinds) && Date.now() < end) await page.waitForTimeout(100);
