@@ -3183,7 +3183,7 @@ class HubApi:
             raise ApiError(400, "only the tick boxes can be sent")
         choices = self._uninstall_choices(q, query=True)
         parts = self._uninstall_parts(choices, self._uninstall_runner())
-        servers = uninstall.servers_of(self.hub.home)
+        servers, worlds = uninstall.what_goes(self.hub.home, self.uninstall_env)
         shown = self.UNINSTALL_SHOWN
         return {
             "choices": dataclasses.asdict(choices),
@@ -3191,7 +3191,7 @@ class HubApi:
                        "action": uninstall.said(p.action, words), "manual": uninstall.said(p.manual, words),
                        "paths": [] if p.kept else [str(x) for x in p.paths[:shown]],
                        "more": 0 if p.kept else max(0, len(p.paths) - shown)} for p in parts],
-            "servers": len(servers), "server_ids": list(servers), "worlds": uninstall.count_worlds(servers.values()),
+            "servers": len(servers), "server_ids": servers, "worlds": worlds,
             "running": self._running_servers(),
             "lockbox_warning": any(p.key == "lockbox" and p.present and not p.kept for p in parts),
         }

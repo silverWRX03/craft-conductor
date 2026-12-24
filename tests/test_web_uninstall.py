@@ -128,7 +128,7 @@ def _shown(part: uninstall.Part) -> dict:
             "manual": part.manual}
 
 
-def test_the_plan_is_uninstall_plan_with_every_box_off(uhub):
+def test_the_plan_is_uninstall_plan_with_every_box_off(uhub, monkeypatch):
     hub, c, runner, env, _ = uhub
     login(c)
     status, got, _ = c.get(PLAN)
@@ -143,6 +143,13 @@ def test_the_plan_is_uninstall_plan_with_every_box_off(uhub):
     state = next(p for p in got["parts"] if p["key"] == "state")
     assert state["paths"] == [str(x) for x in next(p for p in want if p.key == "state").paths][:len(state["paths"])]
     assert got["servers"] == len(uninstall.servers_of(hub.home)) and "worlds" in got
+    # What stays, behind a link, isn't counted in the question before the servers go (#643).
+    assert got["server_ids"] == list(uninstall.servers_of(hub.home))
+    root = hub.get("alpha").m.config.root
+    with monkeypatch.context() as m:
+        m.setattr(uninstall, "link_on_the_way", lambda path, known: root if Path(path) == root else None)
+        fewer = c.get(PLAN)[1]
+    assert fewer["servers"] == got["servers"] - 1 and "alpha" not in fewer["server_ids"]
     # Ticking a box shows what it changes.
     status, ticked, _ = c.get(f"{PLAN}?servers=1&keep_lockbox_key=1")
     assert status == 200 and ticked["choices"]["servers"] and ticked["choices"]["keep_lockbox_key"]

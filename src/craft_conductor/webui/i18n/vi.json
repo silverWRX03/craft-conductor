@@ -5326,5 +5326,6 @@
   "server stopped over RCON: another program sent it stop": "đã dừng máy chủ qua RCON: một chương trình khác đã gửi stop cho nó",
   "Added since the update began, so kept but switched off: {file}": "Được thêm sau khi cập nhật bắt đầu nên được giữ lại nhưng đã tắt: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Trùng tên với tệp của bản cập nhật nên được giữ lại nhưng đã tắt: {file}",
-  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} dẫn tới {target} (một liên kết hoặc junction), và không có gì ở đó bị xóa; hãy tự xóa nếu bạn không cần nữa"
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} dẫn tới {target} (một liên kết hoặc junction), và không có gì ở đó bị xóa; hãy tự xóa nếu bạn không cần nữa",
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} có các bản chép bản sao lưu của máy chủ ở {root}, được tạo trước khi đường tới thư mục đó đi qua một liên kết hoặc junction, nên nó không bị xóa; hãy tự xóa nếu bạn không cần"
 }

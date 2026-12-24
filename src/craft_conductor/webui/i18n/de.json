@@ -5326,5 +5326,6 @@
   "server stopped over RCON: another program sent it stop": "Server über RCON gestoppt: Ein anderes Programm hat ihm stop geschickt",
   "Added since the update began, so kept but switched off: {file}": "Seit Beginn des Updates hinzugefügt, daher behalten, aber ausgeschaltet: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Gleicher Dateiname wie beim Update, daher behalten, aber ausgeschaltet: {file}",
-  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} führt zu {target} (ein Link oder eine Junction), und dort wurde nichts gelöscht; lösche es selbst, wenn du es nicht mehr willst"
+  "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} führt zu {target} (ein Link oder eine Junction), und dort wurde nichts gelöscht; lösche es selbst, wenn du es nicht mehr willst",
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} enthält Kopien der Sicherungen des Servers in {root} aus der Zeit, bevor der Weg zu dessen Ordner über einen Link oder eine Junction führte, und wurde darum nicht gelöscht; lösche es selbst, wenn du es nicht willst"
 }

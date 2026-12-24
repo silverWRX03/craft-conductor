@@ -3,7 +3,7 @@
     CRAFT_UI_NODE=node CRAFT_UI_PLAYWRIGHT=<path to the playwright package> pytest tests/test_ui_uninstall.py
 
 The dialog lists the plan with every box off; ticking Delete my servers and worlds asks again, naming
-how many; Uninstall (with the PIN typed again) shows the progress and then the report, which stays on
+how many; what stays behind a link is listed; Uninstall (with the PIN typed again) shows the progress and then the report, which stays on
 the page after Craft Conductor has closed. The test hub's runner only records: nothing is removed.
 """
 import os
@@ -15,6 +15,7 @@ import pytest
 from craft_conductor import folders, uninstall
 
 from test_cli_uninstall import FakeRunner
+from test_uninstall import _any_link_kind, _link
 
 pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")),
                                 reason="optional browser verification")
@@ -38,6 +39,9 @@ def test_the_dialog_the_second_confirmation_progress_and_the_report_that_stays(h
     level = uninstall.game_dir(hub.get("alpha").m.config.root) / "world" / "level.dat"
     level.parent.mkdir(parents=True, exist_ok=True)
     level.write_bytes(b"level")
+    if (backups := hub.get("alpha").m.config.root / "backups").exists():
+        backups.rmdir()
+    _link(backups, tmp_path / "other-drive", _any_link_kind())
     runner = FakeRunner()
     hub.ui.hub_api.uninstall_runner = runner
     hub.ui.hub_api.uninstall_env = env
