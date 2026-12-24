@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import backup, config as configmod, packupdate, setup as setupmod, transfer, world
+from craft_conductor import backup, config as configmod, packupdate, reach, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
@@ -499,6 +499,40 @@ def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
     got = setup.current()
     assert got["world"]["name"] == "Castle" and got["modpack"]["version_id"] == "PACKV001" and got["port"] == 25599
     assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
+
+
+@pytest.mark.parametrize("how", ["playit", "a public address"])
+def test_the_whitelist_off_is_asked_about_at_every_try(setup, how):
+    """A new server friends can reach asks before it's made without a whitelist; trying again didn't (#633)."""
+    setup.first_try(reach="playit" if how == "playit" else "home")
+    if how != "playit":
+        port = setup.hub.share_settings()["port"]
+        setup.hub._update_hub_file(lambda data: data.__setitem__("share", {"port": port, "address": "203.0.113.4"}))
+
+    def whitelist():
+        return read_properties(setup.server / "server.properties")["white-list"]
+    before = whitelist()
+    for _ in range(2):  # (every time, not once)
+        status, r, _ = setup.again(properties={"white-list": False}, motd="Changed")
+        assert (status, r.get("confirm"), r["error"]) == (409, "whitelist-off", reach.WHITELIST_OFF_WARNING)
+        assert setup.hub.get(setup.sid).last_job is None and whitelist() == before and setup.current()["motd"] == "Second"
+    assert setup.again(properties={"white-list": False}, whitelist_off_ok=True)[0] == 200 and setup.wait()["ok"]
+    # The yes holds: it isn't turned on again by itself, when the server starts or another way in is found
+    assert setup.sid not in setup.hub.whitelist_when_reachable() and whitelist() == "false"
+
+
+def test_a_yes_to_the_whitelist_off_holds_for_a_new_server_and_a_later_try_can_take_it_back(setup):
+    setup.first_try(reach="playit", properties={"white-list": False}, whitelist_off_ok=True)
+    assert setup.hub.whitelist_when_reachable() == [] and setup.current()["properties"]["white-list"] == "false"
+    assert setup.again(properties={"white-list": True})[0] == 200 and setup.wait()["ok"]
+    assert read_properties(setup.server / "server.properties")["white-list"] == "true"
+    assert reach.read_state(setup.hub.get(setup.sid).m.config.state_dir)["opted_out"] is False
+
+
+def test_nothing_is_asked_when_friends_cant_reach_the_server(setup):
+    setup.first_try(reach="home", properties={"white-list": True})
+    assert setup.again(properties={"white-list": False})[0] == 200 and setup.wait()["ok"]
+    assert read_properties(setup.server / "server.properties")["white-list"] == "false"
 
 
 def everything_in(folder):

@@ -1,6 +1,6 @@
 // A server whose setup failed, opened again at its Setup page (see test_ui_setup_again.py, #613). argv: the
-// control panel, the server's id, what to do there ("nothing", "back" to a usual setting, or "world": both tries in
-// one visit, with the world .zip in argv[5]). Create my server goes through to the server.
+// control panel, the server's id, what to do there ("nothing", "back" to a usual setting, "whitelist" off, or "world":
+// both tries in one visit, with the world .zip in argv[5]). Create my server goes through to the server.
 // Prints what the form showed, what was sent and the answers, as JSON, on its last line.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
@@ -40,6 +40,26 @@ const assert = require('node:assert/strict');
   await name.waitFor();
   const world = page.locator('.notice', { hasText: 'Minecraft upgrades an older world' }).locator('strong').first();
   let shown = null;
+  if (what === 'whitelist') {
+    // The question comes at every try: "Keep it on" makes nothing and puts it back on, the other makes the server.
+    const answer = async (button) => {
+      await page.evaluate(() => { setupState.properties['white-list'] = 'false'; });
+      await page.getByRole('button', { name: 'Create my server', exact: true }).click();
+      const asked = page.getByRole('alertdialog').filter({ hasText: 'Make the server with the whitelist off?' });
+      await asked.waitFor();
+      assert.match(await asked.innerText(), /anyone who finds it can join/);
+      await asked.getByRole('button', { name: button, exact: true }).click();
+    };
+    await answer('Keep it on');
+    await page.waitForFunction(() => setupState.properties['white-list'] === 'true' && !setupState.creating);
+    const kept = await page.evaluate(() => setupState.properties['white-list']);
+    await answer('Make it with the whitelist off');
+    await page.getByText('Creating your server…').waitFor();
+    assert.deepEqual(errors, []);
+    await browser.close();
+    console.log(JSON.stringify({ kept, sent, answers }));
+    return;
+  }
   if (what === 'world') {
     await page.getByRole('button', { name: /^Import a world/ }).click();
     await page.locator('#pick-world input[type=file]').setInputFiles(zip);

@@ -10940,6 +10940,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1265,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server friends can reach (playit.gg is chosen), with a mod that doesn't fit, so setup fails. On its Setup page untick the whitelist in Advanced settings, take the mod off and press Create my server: it asks Make the server with the whitelist off? Keep it on: nothing is made and the whitelist is ticked again. Untick it and press again: it asks again. Make it with the whitelist off: the server is made. Start it, close and reopen Craft Conductor: the whitelist is still off (#633).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1266,
     "section": "0.31.5 candidate fixes",
     "step": "On a server with a few mods from Modrinth, one of them with an update ready, put a mod file of your own that fits the server in its mods folder. Name it exactly as the file the update brings (the file name is on the mod's Versions page on Modrinth). Update: the update works, and its message says that your file, now with (2) in its name, had the same file name as the update's, so it's kept but switched off. The Mods page has it switched off. Then get another update ready and start it. While the server starts with it, end Craft Conductor in the Task Manager (Details, craft-conductor.exe, End task), and end the server's java.exe too. Put another mod file of your own in the mods folder and open Craft Conductor again: it says the backup was put back, and names that file as added since the update began, kept but switched off. Switch both on on the Mods page and start the server: they load. (#634)",
