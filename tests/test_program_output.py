@@ -1,5 +1,6 @@
 """What other programs answer is read whatever is in it (#645). One name with a letter this computer's own encoding
-doesn't have (a running program's, a Tailscale user's) left no answer at all, and pages failed."""
+doesn't have (a running program's, a Tailscale user's) left no answer at all, and pages failed. And on Windows, none of
+them opens a window."""
 import ast
 import os
 import subprocess
@@ -78,15 +79,100 @@ def test_what_a_command_says_is_passed_on_whatever_is_in_it(tmp_path):
     assert service._run(lambda args, **kw: subprocess.run(args, **kw, **NO_WINDOW), prints(tmp_path, b"Dienst \x81 l\xe4uft\n")).stdout.startswith("Dienst ")
 
 
+def sources():
+    """Craft Conductor's own files, each with its name and what's in it."""
+    folder = Path(craft_conductor.__file__).parent
+    for path in sorted(folder.rglob("*.py")):
+        yield path.relative_to(folder).as_posix(), ast.parse(path.read_text(encoding="utf-8"))
+
+
 def test_no_programs_answer_is_read_without_errors_replace():
     """A program's answer read as text needs errors="replace": without it, one strange letter and there's no answer."""
-    source, read, without = Path(craft_conductor.__file__).parent, 0, []
-    for path in source.rglob("*.py"):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    read, without = 0, []
+    for name, tree in sources():
+        for node in ast.walk(tree):
             given = {k.arg: k.value for k in node.keywords} if isinstance(node, ast.Call) else {}
             as_text = any(isinstance(v := given.get(k), ast.Constant) and v.value is True for k in ("text", "universal_newlines"))
             if as_text or "encoding" in given and given.keys() & {"capture_output", "stdout"}:
                 read += 1
                 if "errors" not in given:
-                    without.append(f"{path.relative_to(source).as_posix()}:{node.lineno}")
+                    without.append(f"{name}:{node.lineno}")
     assert read > 15 and without == []
+
+
+STARTS = {f"subprocess.{f}" for f in ("run", "Popen", "call", "check_call", "check_output", "getoutput", "getstatusoutput")}
+SHELL = {"os.system", "os.popen"}  # (these always open one)
+# Every start without "no window", by file and function: a new one fails the test until it has it, or a reason here.
+WITHOUT_NO_WINDOW = sorted([
+    # Never on Windows
+    "clipboard.py:read_text", "java.py:_rosetta", "java.py:process_mark", "peer.py:_mac", "service.py:_run",
+    "setup.py:total_ram_gb", "stats.py:_ps", "tunnel.py:agent_running", "uninstall.py:_process_names", "urlhandler.py:_linux",
+    "remoteinstall.py:launch", "remoteinstall.py:launch",  # (a Mac's Terminal, and Linux's)
+    # A window is what was asked for: the launcher, the folder, the installer, the command prompt to sign in to a server
+    "join.py:open_launcher", "launchers.py:open_prism", "opener.py:_spawn", "tunnel.py:open_installer", "remoteinstall.py:launch",
+    # Craft Conductor itself after an update: it goes on in the command prompt it was started in
+    "selfupdate.py:restart",
+])
+
+
+def starts(tree: ast.AST):
+    """Every start of a program, with the function it's in: subprocess's own, and through a name that stands for one
+    (``runner=subprocess.run``, ``self._popen = popen``)."""
+    names = STARTS | SHELL
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module == "subprocess":
+            names |= {a.asname or a.name for a in node.names if f"subprocess.{a.name}" in STARTS}
+        elif isinstance(node, ast.arguments):
+            last = [*node.posonlyargs, *node.args]
+            given = [*zip(last[len(last) - len(node.defaults):], node.defaults), *zip(node.kwonlyargs, node.kw_defaults)]
+            names |= {a.arg for a, default in given if default and ast.unparse(default) in STARTS}
+    pairs = [(t, v) for n in ast.walk(tree) if isinstance(n, ast.Assign) for target in n.targets
+             for t, v in (zip(target.elts, n.value.elts) if isinstance(target, ast.Tuple) and isinstance(n.value, ast.Tuple)
+                          else [(target, n.value)])]
+    names |= {ast.unparse(t) for t, v in pairs if ast.unparse(v) in names}
+
+    def within(node: ast.AST, function):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Call) and ast.unparse(child.func) in names:
+                yield child, function
+            yield from within(child, child if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) else function)
+    return within(tree, None)
+
+
+def no_window(call: ast.Call, function) -> bool:
+    """Whether it's started with "no window": said in the call, or in the options it's given (``**kwargs``)."""
+    for k in call.keywords:
+        said = ast.unparse(k.value)
+        if k.arg in (None, "creationflags") and "NO_WINDOW" in said:
+            return True
+        if k.arg is None and isinstance(k.value, ast.Name) and function:
+            for n in ast.walk(function):
+                targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []
+                if any(ast.unparse(t).split("[")[0] == said for t in targets) and n.value and "NO_WINDOW" in ast.unparse(n.value):
+                    return True
+    return False
+
+
+def test_no_program_is_started_with_a_window():
+    """Windows opens a window for every command-line program that's started without "no window" by a program that has
+    none itself, as the download, and what watches an update: it flashed by when an update was put back."""
+    found, without = 0, []
+    for name, tree in sources():
+        for call, function in starts(tree):
+            found += 1
+            if not no_window(call, function):
+                without.append((f"{name}:{function.name if function else ''}", call.lineno))
+    assert found > 30
+    assert sorted(where for where, _ in without) == WITHOUT_NO_WINDOW, without
+
+
+@pytest.mark.parametrize("source, wrong", [
+    ("subprocess.run(a)", 1), ("subprocess.run(a, **NO_WINDOW)", 0), ("subprocess.Popen(a, creationflags=0x8)", 1),
+    ("subprocess.check_output(a, creationflags=subprocess.CREATE_NO_WINDOW)", 0), ("os.system(a)", 1),
+    ("def f(runner=subprocess.run): runner(a)", 1), ("def f(*, popen=subprocess.Popen): popen(a, **NO_WINDOW)", 0),
+    ("class C:\n def __init__(self, run=subprocess.run): self.x, self._run = 1, run\n def f(self): self._run(a)", 1),
+    ("def f():\n how = {}\n how['creationflags'] = 0x8 | 0x200\n subprocess.Popen(a, **how)", 1),
+    ("def f():\n how = {}\n how['creationflags'] = subprocess.CREATE_NO_WINDOW\n subprocess.Popen(a, **how)", 0),
+    ("from subprocess import Popen as start\nstart(a)", 1), ("rclone.run(a)", 0)])
+def test_a_start_is_recognised_however_its_written(source, wrong):
+    assert sum(not no_window(*start) for start in starts(ast.parse(source))) == wrong

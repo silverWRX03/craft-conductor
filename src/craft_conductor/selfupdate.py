@@ -33,6 +33,7 @@ from importlib import metadata
 from pathlib import Path
 
 from . import __version__, osinfo
+from .desktop import NO_WINDOW
 from .http import HashMismatch, HttpClient, HttpError, sha256_file
 
 log = logging.getLogger(__name__)
@@ -265,7 +266,7 @@ def install_wheel(release: Release, runner, http: HttpClient, current: str = __v
         _report(progress, "installing")
         _keep_previous(backup, current)
         proc = runner([sys.executable, "-m", "pip", "install", "--upgrade", "--no-deps", "--no-index",
-                       "--disable-pip-version-check", str(wheel)], capture_output=True, text=True, errors="replace")
+                       "--disable-pip-version-check", str(wheel)], capture_output=True, text=True, errors="replace", **NO_WINDOW)
     if proc.returncode != 0:
         tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-15:])
         raise SelfUpdateError(f"pip could not install Craft Conductor {release.version}:\n{tail}")

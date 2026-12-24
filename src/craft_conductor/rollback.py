@@ -31,6 +31,7 @@ from importlib import metadata
 from pathlib import Path
 
 from . import private
+from .desktop import NO_WINDOW
 from .java import process_mark
 from .removal import rmtree
 
@@ -141,7 +142,8 @@ def check_new_version(expected: str, runner=subprocess.run, timeout: int = PREFL
     else:
         argv = [sys.executable, "-m", "craft_conductor", "--version"]
     try:
-        proc = runner(argv, capture_output=True, text=True, errors="replace", timeout=timeout, env=selfupdate.restart_env())
+        proc = runner(argv, capture_output=True, text=True, errors="replace", timeout=timeout, env=selfupdate.restart_env(),
+                      **NO_WINDOW)
     except (OSError, subprocess.SubprocessError) as e:
         raise RollbackError(f"the new version couldn't be started ({e})") from e
     said = (proc.stdout or "").strip().splitlines()
@@ -260,7 +262,8 @@ def spawn_guard(state_dir: Path, backup: Path, popen=subprocess.Popen) -> None:
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(prev), env.get("PYTHONPATH", "")]))
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "env": env}
     if os.name == "nt":
-        kwargs["creationflags"] = 0x00000008 | 0x00000200   # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        # (a console of its own with no window, not DETACHED_PROCESS: with no console at all, what it starts gets a window)
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
     popen(argv, **kwargs)
@@ -304,7 +307,7 @@ def _stop(pid: int | None, wait: float = 10.0, sleep=time.sleep) -> None:
     if not pid or pid == os.getpid() or not _alive(pid):
         return
     if os.name == "nt":
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, **NO_WINDOW)
         return
     try:
         os.kill(pid, signal.SIGTERM)
@@ -375,7 +378,7 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
     env[selfupdate.RESTARTED_ENV] = "1"
     kwargs: dict = {"env": env, "stdin": subprocess.DEVNULL}
     if os.name == "nt":
-        kwargs["creationflags"] = 0x00000008 | 0x00000200
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP  # (as the guard)
     else:
         kwargs["start_new_session"] = True
     popen(list(data.get("argv") or []), **kwargs)
