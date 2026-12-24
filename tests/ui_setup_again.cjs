@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
   assert.equal((await page.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } })).status(), 200);
   assert.equal((await page.request.post(base + '/api/auth/change', { data: { mode: 'password', secret: 'Owner-Strong-Pass-1' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } })).status(), 200);
   assert.equal((await page.request.post(base + '/api/login', { data: { password: 'Owner-Strong-Pass-1' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } })).status(), 200);
-  await page.route(new RegExp(`/api/servers/${sid}/setup(\\?|$)`), async (route) => {
+  await page.route((url) => url.pathname === `/api/servers/${sid}/setup`, async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     sent.push(route.request().postDataJSON());
     const r = await route.fetch();
