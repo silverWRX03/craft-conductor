@@ -2,6 +2,7 @@
 what isn't changed stays as it was. Nothing goes over the internet: Modrinth is the tests' stand-in."""
 import dataclasses
 import errno
+import io
 import json
 import os
 import shutil
@@ -14,13 +15,14 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import backup, config as configmod, packupdate, reach, setup as setupmod, transfer, world
+from craft_conductor import backup, config as configmod, curseforgepack, packupdate, reach, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
 from craft_conductor.http import HttpError
 from craft_conductor.properties import read_properties, write_properties
 
+from test_curseforgepack import PACK_URL, _sha1, _zip, serve_pack
 from test_hub import login
 from test_manager import manager
 from test_pack_update import build, publish
@@ -501,6 +503,106 @@ def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
     assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
 
 
+# ------------------------------------------------------------------ a modpack's own server settings (#632)
+MINE = {"port": 25599, "difficulty": "peaceful", "gamemode": "creative", "max_players": 33,
+        "properties": {"level-seed": "424242", "pvp": False, "view-distance": 7, "white-list": False}}
+THEIRS = "server-port=25777\ndifficulty=3\ngamemode=adventure\nmax-players=5\nmotd=\\u00a7aThe Pack\nlevel-seed=\nview-distance=12\nallow-flight=true\nwhite-list=true\n"
+SAID = ["Port: you chose 25599, the modpack sets 25777.", "Server name: you chose Second, the modpack sets The Pack.",
+        "Max players: you chose 33, the modpack sets 5.", "Difficulty: you chose Peaceful, the modpack sets Hard.",
+        "Game mode: you chose Creative, the modpack sets Adventure.", "World seed: you chose 424242, the modpack leaves it empty.",
+        "View distance (chunks): you chose 7, the modpack sets 12."]
+
+
+def said(setup):
+    """What Activity and the page say the modpack replaced."""
+    events = [e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"]]
+    replaced = setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"]
+    return [e for e in events if ": you chose " in e or "the modpack wants" in e], [setupmod._said(**x) for x in replaced]
+
+
+def props_of(setup):
+    return read_properties(setup.server / "server.properties")
+
+
+def test_a_modpacks_own_settings_count_and_it_says_which_choices_they_replaced(setup, http, modrinth):
+    """They replaced the port, difficulty, seed... without a word."""
+    sent = {**pack(http, modrinth, **{"server.properties": THEIRS}), **MINE}
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, **sent})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"]
+    props = props_of(setup)
+    assert [props[k] for k in ("server-port", "gamemode", "max-players", "level-seed", "view-distance", "allow-flight")] == ["25777", "adventure", "5", "", "12", "true"]
+    # (allow-flight wasn't chosen: not said. What the modpack says nothing about stays as chosen, and the whitelist always does)
+    assert (props["pvp"], props["white-list"]) == ("false", "false")
+    assert said(setup) == (SAID, SAID)
+
+
+def test_the_next_try_starts_from_what_was_chosen_not_from_the_modpacks(setup, http, modrinth):
+    sent = {**pack(http, modrinth, **{"server.properties": THEIRS}), **MINE}
+    setup.first_try("late", **sent)
+    assert props_of(setup)["server-port"] == "25777"
+    setup.restart()
+    got = setup.current()
+    assert [got[k] for k in ("motd", "port", "max_players", "difficulty", "gamemode")] == ["Second", 25599, 33, "peaceful", "creative"]
+    assert [got["properties"][k] for k in ("level-seed", "pvp", "view-distance")] == ["424242", "false", "7"] and "allow-flight" not in got["properties"]
+    assert setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"] == []   # (not done yet)
+    # Tried again with the modpack: said again. One thing changed since is what was chosen now
+    assert setup.again(**{**sent, "max_players": 5})[0] == 200 and setup.wait()["ok"]
+    again = [x for x in SAID if not x.startswith("Max players")]
+    assert said(setup) == (again, again) and props_of(setup)["server-port"] == "25777"
+
+
+def test_without_the_modpack_its_settings_go_too(setup, http, modrinth):
+    sent = {**pack(http, modrinth, **{"server.properties": THEIRS}), **MINE}
+    setup.first_try("late", **sent)
+    del sent["modpack_version"]
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    props = props_of(setup)
+    assert [props[k] for k in ("server-port", "difficulty", "gamemode", "max-players", "level-seed", "pvp", "view-distance", "motd", "allow-flight")] == \
+        ["25599", "peaceful", "creative", "33", "424242", "false", "7", "Second", "false"]
+    assert setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"] == []
+
+
+@pytest.mark.parametrize("whose", ["another server", "Craft Conductor", "nobody"])
+@pytest.mark.parametrize("tries", [1, 2])
+def test_a_port_thats_taken_here_isnt_taken_over(setup, http, modrinth, whose, tries):
+    alpha = read_properties(setup.hub.get("alpha").m.server_dir / "server.properties")
+    port = {"another server": alpha["server-port"], "Craft Conductor": setup.hub.web.port or setup.hub.ui.httpd.server_address[1], "nobody": "no port"}[whose]
+    sent = pack(http, modrinth, **{"server.properties": f"server-port={port}\n"})
+    setup.first_try("late", **sent)
+    if tries == 2:
+        assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+        name = {"another server": alpha["motd"], "Craft Conductor": "Craft Conductor"}.get(whose)
+        line = [f"Port: the modpack wants {port}, which {name} uses, so yours stays: 25599."] if name else []
+        assert said(setup) == (line * 2, line)
+    assert props_of(setup)["server-port"] == "25599" and props_of(setup)["motd"] == "Second"
+
+
+def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
+    serve_pack(http)
+    with zipfile.ZipFile(io.BytesIO(http.files[PACK_URL])) as z:
+        files = {n: z.read(n) for n in z.namelist()}
+    http.files[PACK_URL] = _zip({**files, "overrides/server.properties": THEIRS})
+    http.posts[f"{curseforgepack.cf.API}/mods/files"]({"fileIds": [9001]})["data"][0]["hashes"] = _sha1(http.files[PACK_URL])
+    spec = setupmod.SetupSpec.from_dict({"loader": "forge", "minecraft": "1.20.1", "motd": "Second", "accept_eula": True, "modpack_version": "curseforge:9001", **MINE})
+    root = tmp_path / "s"
+    setupmod.mark_pending(root)
+    cfg = setupmod.configure(root, spec)
+    curseforgepack.apply(root, spec.modpack_version, http, "key")
+    with caplog.at_level("INFO"):
+        setupmod.whitelist_as_chosen(cfg.server.dir, spec)
+    assert [r.getMessage() for r in caplog.records if ": you chose " in r.getMessage()] == SAID
+    assert [setupmod._said(**x) for x in packupdate.load_state(root)["settings"]] == SAID
+
+
+def test_values_are_compared_as_minecraft_reads_them():
+    same = [("difficulty", "2", "normal"), ("gamemode", "1", "Creative"), ("level-type", "DEFAULT", "minecraft:normal"), ("level-type", "largeBiomes", "minecraft:large_biomes"),
+            ("pvp", "TRUE", "true"), ("max-players", " 020", "20"), ("motd", "\u00a7lA  Minecraft server", "A Minecraft server"), ("level-seed", "x ", "x")]
+    assert all(setupmod._same(*x) for x in same)
+    assert not setupmod._same("level-seed", "Hello", "hello") and not setupmod._same("difficulty", "9", "normal")
+
+
 @pytest.mark.parametrize("how", ["playit", "a public address"])
 def test_the_whitelist_off_is_asked_about_at_every_try(setup, how):
     """A new server friends can reach asks before it's made without a whitelist; trying again didn't (#633)."""
@@ -605,7 +707,7 @@ def test_every_choice_comes_back(setup):
     # A field added to the form later has to be looked at here too. (Not in the form when a setup is opened again:
     # the control panel's own network switch, and what only says that a warning was seen.)
     looked_at = {*CHOSEN, *staged, "world", "network_access", "whitelist_off_ok", "world_older_ok",
-                 "port_chosen", "world_source", "reachable", "unfinished"}   # (these four aren't the person's)
+                 "port_chosen", "world_source", "reachable", "unfinished", "chosen_settings", "port_used_by"}   # (these six aren't the person's)
     assert {f.name for f in dataclasses.fields(setupmod.SetupSpec)} == looked_at
 
 
@@ -657,6 +759,8 @@ def test_a_damaged_marker_still_opens_the_page(tmp_path):
     notes = [{k: v} for k in ("modpack", "modpack_name", "modpack_exclude", "owner_name", "world") for v in odd]
     notes += [{"world": {"world": world_id, k: v}} for k in ("name", "version", "mods", "older_ok", "folder") for v in odd]
     notes += [{"modpack": "PACKV001", "modpack_name": 5, "modpack_exclude": [1, None]}, {"owner_name": "a b; op x"},
+              *({"settings": v} for v in odd), {"settings": {"difficulty": "hard"}}, {"settings": {"server-port": 5}},
+              {"settings": {"server-port": "25591", "rcon.password": "x"}}, {"settings": {"server-port": "25590", "difficulty": "hard\nop=x"}},
               {"world": {"world": world_id, "folder": "../alpha/world"}}, {"world": {"world": "../../alpha"}}, {"world": {"world": 5}}]
     cfg = setupmod.configure(tmp_path / "s", setupmod.SetupSpec.from_dict({"accept_eula": True, "port": 25590}))
     setupmod.mark_pending(cfg.root)

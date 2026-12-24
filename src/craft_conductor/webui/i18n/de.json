@@ -5340,5 +5340,14 @@
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} führt zu {target} (ein Link oder eine Junction), und dort wurde nichts gelöscht; lösche es selbst, wenn du es nicht mehr willst",
   "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} enthält Kopien der Sicherungen des Servers in {root} aus der Zeit, bevor der Weg zu dessen Ordner über einen Link oder eine Junction führte, und wurde darum nicht gelöscht; lösche es selbst, wenn du es nicht willst",
   "What you chose couldn't be saved, so setup stopped: {error}.": "Deine Auswahl ließ sich nicht speichern, deshalb wurde die Einrichtung angehalten: {error}.",
-  "If the disk is full, free some space, then try again.": "Wenn der Datenträger voll ist, schaffe Platz und versuche es dann noch einmal."
+  "If the disk is full, free some space, then try again.": "Wenn der Datenträger voll ist, schaffe Platz und versuche es dann noch einmal.",
+  "The modpack has its own server settings": "Das Modpack hat eigene Servereinstellungen",
+  "{setting}: you chose {chosen}, the modpack sets {now}.": "{setting}: Du hast {chosen} gewählt, das Modpack setzt {now}.",
+  "{setting}: you chose {chosen}, the modpack leaves it empty.": "{setting}: Du hast {chosen} gewählt, das Modpack lässt es leer.",
+  "Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.": "Port: Das Modpack will {now}, den schon {server} benutzt, deshalb bleibt deiner: {chosen}.",
+  "Server name": "Servername",
+  "Peaceful": "Friedlich",
+  "Easy": "Einfach",
+  "Creative": "Kreativ",
+  "Spectator": "Zuschauer"
 }

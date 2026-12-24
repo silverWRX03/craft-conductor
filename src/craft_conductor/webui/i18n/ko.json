@@ -5340,5 +5340,14 @@
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link}은(는) {target}(으)로 이어지며(링크 또는 정션) 그곳의 것은 아무것도 삭제하지 않았습니다. 더 이상 필요 없으면 직접 삭제하세요",
   "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path}에는 {root}에 있는 서버의 백업 사본이 있습니다. 그 폴더가 링크 또는 정션을 거치게 되기 전에 만든 것이라 삭제하지 않았습니다. 필요 없으면 직접 삭제하세요",
   "What you chose couldn't be saved, so setup stopped: {error}.": "선택한 내용을 저장할 수 없어 설정을 멈췄습니다: {error}.",
-  "If the disk is full, free some space, then try again.": "디스크가 가득 찼다면 공간을 확보한 뒤 다시 시도하세요."
+  "If the disk is full, free some space, then try again.": "디스크가 가득 찼다면 공간을 확보한 뒤 다시 시도하세요.",
+  "The modpack has its own server settings": "모드팩에 자체 서버 설정이 있습니다",
+  "{setting}: you chose {chosen}, the modpack sets {now}.": "{setting}: 선택한 값은 {chosen}, 모드팩의 값은 {now}입니다.",
+  "{setting}: you chose {chosen}, the modpack leaves it empty.": "{setting}: 선택한 값은 {chosen}, 모드팩은 비워 둡니다.",
+  "Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.": "포트: 모드팩은 {now}을(를) 원하지만 {server}에서 쓰고 있어 선택한 포트를 유지합니다: {chosen}.",
+  "Server name": "서버 이름",
+  "Peaceful": "평화로움",
+  "Easy": "쉬움",
+  "Creative": "크리에이티브",
+  "Spectator": "관전자"
 }

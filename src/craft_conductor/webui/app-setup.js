@@ -905,10 +905,34 @@ function saveSetupFollowup(value) {
   setupFollowup = value;
   try { if (value) sessionStorage.setItem(SETUP_FOLLOWUP_KEY, JSON.stringify(value)); else sessionStorage.removeItem(SETUP_FOLLOWUP_KEY); } catch (_) { /* private mode */ }
 }
+// A modpack's own server settings count over what was chosen: said once it's made, with the way to them (#632).
+const PLAY_WORDS = { peaceful: "Peaceful", easy: "Easy", normal: "Normal", hard: "Hard",
+  survival: "Survival", creative: "Creative", adventure: "Adventure", spectator: "Spectator" };
+const SETTING_NAMES = { "server-port": "Port", motd: "Server name", "max-players": "Max players", difficulty: "Difficulty", gamemode: "Game mode" };
+async function tellPacksSettings() {
+  const settings = link("settings");
+  const r = await api("/api/setup").catch(() => null);  // (not for everyone who may see the page)
+  if (!r || !(r.replaced || []).length) return;
+  const line = ({ key, chosen, now, used_by: server }) => {
+    if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });
+    const p = r.properties_schema.find((x) => x.key === key);
+    const shown = (v) => (p && p.kind === "bool" ? t(v === "true" ? "On" : "Off")
+      : key === "difficulty" || key === "gamemode" ? t(PLAY_WORDS[v] || v)
+        : key === "level-type" ? t((WORLD_TYPES.find(([w]) => w === `minecraft:${v}`) || [v, v])[1]) : v);
+    return tf(now ? "{setting}: you chose {chosen}, the modpack sets {now}." : "{setting}: you chose {chosen}, the modpack leaves it empty.",
+      { setting: t(p ? p.label : SETTING_NAMES[key]), chosen: shown(chosen), now: shown(now) });
+  };
+  stickyToast("pack-settings", [h("strong", {}, "The modpack has its own server settings"),
+    h("ul", { class: "small" }, r.replaced.map((x) => h("li", {}, line(x)))),
+    h("div", { class: "row mt-s" },
+      h("button", { class: "btn small primary", onclick: () => { closeToast("pack-settings"); location.hash = settings; } }, "Server settings"),
+      h("button", { class: "btn small ghost", onclick: () => closeToast("pack-settings") }, "Got it"))]);
+}
 let finishingSetup = false;
 async function setupFinished() {
   if (!location.hash.endsWith("/setup")) return;  // already on its way (status and job-done both call this)
   if (finishingSetup) return;
+  tellPacksSettings();
   const job = status && status.last_job;
   if (job && job.name === "set up server" && !job.ok) {  // (it failed, though everything is installed: only its message, and the Dashboard, #623)
     if (setupFollowup && setupFollowup.id === server) {

@@ -199,6 +199,7 @@ Accept the Minecraft EULA and press **Create my server**. Craft Conductor downlo
 - The page lists each step and ticks it off: **Getting Java**, **Downloading the mods**, **Downloading the Minecraft server**, **Starting the server once to check it works**.
 - Below it, the page shows how to open your router for friends outside your home.
 - When it's ready, the server's **Dashboard** (or its **Friends** page) opens.
+- Some modpacks bring their own server settings, and those count over what you chose: the difficulty, the port, the seed. A message then lists each choice they replaced, and **Server settings** takes you there to change them. Your whitelist choice always stays, and so does your port when the modpack's is already used here.
 
 **If it fails**, the page says why, and where the full report is saved. Change your choices and try again: setup comes back with all of them, also after Craft Conductor was closed in between. A world you chose to import is still chosen, and data packs a modpack brings for the world go into yours. When a mod seems to be one that only players run, setup says why it stopped the server, and you choose: **Move … to players' mods** (your friends still get it) or **Leave … out** (nobody does).
 

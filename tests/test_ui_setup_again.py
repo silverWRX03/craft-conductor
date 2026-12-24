@@ -14,7 +14,7 @@ import pytest
 from craft_conductor.http import HttpError
 from craft_conductor.properties import read_properties
 
-from test_setup_again import WORLD, setup  # noqa: F401 (the fixture)
+from test_setup_again import MINE, SAID, THEIRS, WORLD, pack, setup  # noqa: F401 (the fixture)
 from test_world import zip_bytes
 
 pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")),
@@ -83,6 +83,15 @@ def test_the_whitelist_off_is_asked_about_on_the_next_try(setup):  # noqa: F811
     assert [bool(b.get("whitelist_off_ok")) for b in got["sent"]] == [False, False, True]
     setup.wait()
     assert read_properties(setup.server / "server.properties")["white-list"] == "false" and setup.hub.whitelist_when_reachable() == []
+
+
+def test_a_modpacks_own_settings_are_said_when_its_done(setup, http, modrinth):  # noqa: F811
+    """What they replaced of what was chosen (#632), also at the second try, and the button goes to the server's settings."""
+    setup.first_try("late", **{**pack(http, modrinth, **{"server.properties": THEIRS}), **MINE})
+    setup.restart()
+    got = page(setup, "pack")
+    assert got["answers"] == [200] and (got["sent"][0]["difficulty"], got["sent"][0]["port"]) == ("peaceful", 25599)
+    assert got["shown"] == SAID
 
 
 def test_the_imported_world_is_still_chosen_on_the_next_try(setup, tmp_path, monkeypatch):  # noqa: F811
