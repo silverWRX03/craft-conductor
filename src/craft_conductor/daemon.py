@@ -1100,7 +1100,8 @@ class Daemon:
     def check_for_updates(self, force: bool = False, target: str | None = None,
                           allow_stopped: bool = False, only_new: bool = False, asked: bool = True) -> str:
         """``only_new``: install the mods that aren't there yet, take off the ones that were removed or moved to players'
-        mods, and leave the rest as it is (automatic updates off). Not ``asked`` for: what failed before isn't tried again."""
+        mods, and leave the rest as it is (automatic updates off). Not ``asked`` for (nothing was added): only take off,
+        and what failed before isn't tried again."""
         cfg = self.m.config.updates
         self.next_check = time.monotonic() + cfg.check_interval
         try:
@@ -1121,13 +1122,13 @@ class Daemon:
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
         if only_new:
-            decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in self.m.unlisted_mods()])
+            decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in self.m.unlisted_mods()], add=asked)
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:
                 return "up to date"
             if not asked and decision.plan.fingerprint in self.m.lock.failed_plans:
                 log.info("the server didn't start without the mods that were taken off, so they stay for now")
-                return "not tried again: it failed before"
+                return "up to date"
         if self.left_running():
             if force:
                 raise LeftRunning()

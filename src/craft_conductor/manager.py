@@ -470,9 +470,16 @@ class Manager:
     def unlisted_mods(self) -> list[ModFile]:
         """Installed mods that aren't in the mod list any more, or were moved to players' mods: the next start takes them
         off (#610). A quick look at what's noted: whether one is only listed by another name is for the check to say."""
-        listed = {f"{s.source}:{s.id}" for s in self.config.mods}
-        return [m for m in self.lock.mods if m.key in self.config.client.only
-                or (m.dependency_of is None and not {m.key, m.listed_as} & listed)]
+        listed, players = {f"{s.source}:{s.id}" for s in self.config.mods}, self.config.client.only
+        off = {m.key: m for m in self.lock.mods if m.key in players
+               or (m.dependency_of is None and not {m.key, m.listed_as} & listed)}
+        while True:  # (a library that an installed mod needs stays with it, as an update keeps it)
+            needed = {f"{m.source}:{d}" for m in self.lock.mods if m.key not in off for d in m.dependencies}
+            stay = [key for key in off if key in needed and key not in players]
+            if not stay:
+                return list(off.values())
+            for key in stay:
+                del off[key]
 
     def gone_mods(self) -> list[ModFile]:
         """The installed mods (in the lock file) whose file isn't there any more: deleted or moved by hand. An update
