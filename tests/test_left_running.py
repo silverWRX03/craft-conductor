@@ -1,0 +1,416 @@
+"""#609: Craft Conductor ended by force leaves its Minecraft running. The next one notices, says so, ends it so that the
+world is saved, and until then touches none of the server's files."""
+
+import json
+import os
+import signal
+import subprocess
+import sys
+import tarfile
+import textwrap
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from craft_conductor import access, backup, cli, config as configmod, doctor, leftover, lock as lockmod, schedule, snapshots
+from craft_conductor.config import ModSpec
+from craft_conductor.daemon import Daemon, stop_request_path
+from craft_conductor.discord import status_embed
+from craft_conductor.java import process_mark
+from craft_conductor.manager import LeftRunning, UpgradeError
+from craft_conductor.web import NOT_WHILE_LEFT_RUNNING
+from test_hub import login
+from test_manager import manager, update
+from test_web import wait_for
+
+SRC = Path(leftover.__file__).parents[1]
+NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+PYTHON = getattr(sys, "_base_executable", sys.executable)  # (a venv's own starts another process)
+
+# Told to end (Ctrl+C in its console, SIGTERM), it saves the world first, as Minecraft does. "deaf": it hangs.
+MINECRAFT = textwrap.dedent("""\
+    import os, pathlib, signal, sys, time
+    world = pathlib.Path("world")
+    world.mkdir(exist_ok=True)
+
+    def end(*_):
+        if "deaf" not in sys.argv:
+            (world / "level.dat").write_text("saved as it ended")
+            os._exit(0)
+    signal.signal(signal.SIGINT, end)
+    signal.signal(signal.SIGTERM, end)
+    print('[12:00:01] [Server thread/INFO]: Done (0.1s)! For help, type "help"', flush=True)
+    until = time.time() + 300
+    while time.time() < until:
+        time.sleep(0.05)
+    """)
+
+# The Craft Conductor that starts it and is ended by force.
+PANEL = textwrap.dedent("""\
+    import os, sys
+    from pathlib import Path
+    from craft_conductor import leftover
+    from craft_conductor.process import ServerProcess
+    state, server = Path(sys.argv[1]), Path(sys.argv[2])
+    leftover.hear_ctrl_c()
+    p = ServerProcess(sys.argv[3:], server, echo=False)
+    p.start()
+    assert p.wait_ready(60), p.tail(20)
+    leftover.note(state, server, p.proc.pid)
+    print(p.proc.pid, flush=True)
+    os._exit(1)
+    """)
+
+
+@pytest.fixture(autouse=True)
+def no_browser(monkeypatch):
+    """Whatever a process started here does, no page opens in this computer's browser."""
+    monkeypatch.setenv("BROWSER", PYTHON.replace("python.exe", "pythonw.exe") if os.name == "nt" else "true")
+
+
+@pytest.fixture
+def leave():
+    """leave(root folder, *words): a server's Minecraft, left running by a Craft Conductor that's gone. Its number."""
+    left = []
+
+    def start(root, *words):
+        server, state = root / "server", root / ".craft-conductor"
+        server.mkdir(parents=True, exist_ok=True)
+        (server / "minecraft.py").write_text(MINECRAFT)
+        done = subprocess.run([PYTHON, "-c", PANEL, str(state), str(server), PYTHON, "minecraft.py", *words], capture_output=True,
+                              text=True, timeout=120, env={**os.environ, "PYTHONPATH": str(SRC)}, **NO_WINDOW)
+        assert done.returncode == 1 and done.stdout.strip(), done.stderr
+        pid = int(done.stdout)
+        left.append((pid, process_mark(pid)))
+        assert left[-1][1]
+        return pid
+    yield start
+    for pid, mark in left:
+        leftover.end_now(leftover.Leftover(pid, mark, 0.0))
+
+
+def find(root):
+    return leftover.find(root / ".craft-conductor", root / "server")
+
+
+# ------------------------------------------------------------------ which process it is
+def test_it_is_noticed_and_only_that_one(tmp_path, leave):
+    a, b = tmp_path / "a", tmp_path / "b"
+    pids = [leave(a), leave(b)]  # (two servers, each with its own)
+    assert [find(a).pid, find(b).pid] == pids
+    note = a / ".craft-conductor" / leftover.NOTE
+    said = json.loads(note.read_text())
+    # a copy of the server, with its note: not that server's
+    (tmp_path / "copy" / ".craft-conductor").mkdir(parents=True)
+    (tmp_path / "copy" / ".craft-conductor" / leftover.NOTE).write_text(note.read_text())
+    assert find(tmp_path / "copy") is None
+    # another program, or one looked after by a Craft Conductor in another window
+    for change in ({"program": "C:/other/java.exe"}, {"by": {"pid": os.getppid(), "mark": process_mark(os.getppid()), "run": "other"}}):
+        note.write_text(json.dumps({**said, **change}))
+        assert find(a) is None and note.exists()
+    for damaged in ("", "[]", "{}", '{"pid": "x"}'):
+        note.write_text(damaged)
+        assert find(a) is None
+
+
+def test_a_number_another_program_has_now_is_left_alone(tmp_path):
+    """After a restart (of the computer, or of a container, which starts with the same low numbers), the noted number
+    is another program's: nothing is left running, and nobody ends that program."""
+    root = tmp_path / "a"
+    (root / "server").mkdir(parents=True)
+    other = subprocess.Popen([PYTHON, "-c", "import time; time.sleep(120)"], **NO_WINDOW)
+    try:
+        leftover.note(root / ".craft-conductor", root / "server", other.pid)
+        note = root / ".craft-conductor" / leftover.NOTE
+        said = json.loads(note.read_text())
+        assert find(root) is None  # (this Craft Conductor's own: not left by anyone)
+        note.write_text(json.dumps({**said, "mark": said["mark"] + "1", "by": {"pid": 999999, "mark": "x", "run": "x"}}))
+        env = {**os.environ, "PYTHONPATH": str(SRC), leftover.ASK_ENV: json.dumps([str(note.parent), str(root / "server"), os.getpid()])}
+        assert subprocess.run([PYTHON, "-m", "craft_conductor", "--version"], env=env, timeout=60, **NO_WINDOW).returncode == 2  # (the helper looks for itself)
+        assert find(root) is None and not note.exists()
+        leftover.end_now(leftover.Leftover(other.pid, said["mark"] + "1", 0.0))
+        time.sleep(0.5)
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait(10)
+
+
+def test_a_process_has_the_same_mark_each_time():
+    me = process_mark(os.getpid())
+    assert me and me == process_mark(os.getpid()) and me != process_mark(os.getppid())
+    gone = subprocess.Popen([PYTHON, "-c", ""], **NO_WINDOW)
+    gone.wait(30)
+    assert process_mark(gone.pid) != me and process_mark(999_999_999) == ""
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="how Linux tells")
+def test_on_linux_the_boot_counts_not_the_clock():
+    assert process_mark(os.getpid()).startswith("linux " + Path("/proc/sys/kernel/random/boot_id").read_text().strip())
+
+
+# ------------------------------------------------------------------ ending it
+def test_told_to_stop_it_saves_the_world(tmp_path, leave):
+    root = tmp_path / "a"
+    leave(root)
+    left, heard = find(root), []
+    before = signal.signal(signal.SIGINT, lambda *_: heard.append("Ctrl+C"))
+    try:
+        assert leftover.ask(left, root / ".craft-conductor", root / "server") and leftover.wait(left, 30)
+        time.sleep(0.2)
+    finally:
+        signal.signal(signal.SIGINT, before)
+    assert (root / "server" / "world" / "level.dat").read_text() == "saved as it ended"
+    assert not heard  # (Craft Conductor itself never gets it)
+    assert find(root) is None and not (root / ".craft-conductor" / leftover.NOTE).exists()
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows needs the helper")
+def test_the_helper_can_never_open_a_control_panel(tmp_path, monkeypatch):
+    """An older copy doesn't know what it's asked for: with no command it would start a panel and the browser."""
+    ran = []
+    monkeypatch.setattr(leftover.subprocess, "run",
+                        lambda argv, **kw: ran.append((argv, kw)) or SimpleNamespace(returncode=0))
+    monkeypatch.setattr(leftover.Leftover, "runs", lambda self: True)
+    leftover.ask(leftover.Leftover(1, "x", 0.0), tmp_path, tmp_path)
+    (argv, kw), = ran
+    assert argv[-1] == "--version" and kw["env"]["PYTHONPATH"].split(os.pathsep)[0] == str(SRC)
+    assert kw["creationflags"] & subprocess.CREATE_NO_WINDOW
+
+
+# ------------------------------------------------------------------ the server's files meanwhile
+@pytest.fixture
+def server(make_config, http, modrinth):
+    modrinth.project("AAA", "goodmod")
+    modrinth.version("AAA", "1.0", ["1.21.1"])
+    m = manager(make_config([ModSpec("modrinth", "goodmod")]), http, ["1.21.1"])
+    assert update(m).ok
+    return m
+
+
+def files(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_nothing_is_written_while_it_runs(server, modrinth, leave):
+    m, root = server, server.config.root
+    note = root / ".craft-conductor" / leftover.NOTE
+    assert not note.exists()  # (stopped as usual after the install's test start: no note stays)
+    leave(root)
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    before = files(root)
+    r = update(m)
+    assert not r.ok and r.message == LeftRunning.WORDS
+    for write in (m.start_server, m.recover):
+        with pytest.raises(LeftRunning):
+            write()
+    d = Daemon(m)
+    assert d.state == "still running"
+    for job in (d.start_server, d.backup_now, lambda: d.check_for_updates(force=True)):
+        with pytest.raises(LeftRunning):
+            job()
+    assert d.check_for_updates(allow_stopped=True).startswith("update available: it waits")  # (automatic: no error each time)
+    assert files(root) == before
+
+
+def test_what_starts_by_itself_waits(server, leave, monkeypatch):
+    """Its hours, the timed backup: kept until that Minecraft has stopped, not failed; Stop in its hours stays stopped."""
+    m = server
+    leave(m.config.root)
+    d = Daemon(m, autostart=False)
+    asked = []
+    monkeypatch.setattr(d, "submit", lambda name, *a: asked.append(name) or True)
+    m.config.schedule.hours, m.config.schedule.hours_on = [{"x": 1}], True
+    monkeypatch.setattr(schedule, "hours_on_at", lambda hours, now: True)
+    d._backup_owed = True
+    d._run_schedules()
+    assert asked == [] and d._backup_owed
+    assert "saved the world" in d.stop_server()
+    d._run_schedules()
+    assert asked == ["scheduled backup"]  # (and no "scheduled start": it was stopped by hand)
+
+
+# ------------------------------------------------------------------ an update cut off half-way
+def cut_off(m, monkeypatch):
+    """An update that Craft Conductor was ended in the middle of, as its new version starts."""
+    class Ended(BaseException):
+        pass
+
+    def killed(lock=None):
+        raise Ended
+    monkeypatch.setattr(m, "start_server", killed)
+    decision, _ = m.check()
+    with pytest.raises(Ended):
+        m.apply(decision.plan)
+    monkeypatch.undo()
+    assert m.journal_path.exists()
+
+
+def backups(m):
+    return sorted(p.name for p in m.config.backups.dir.glob("*.tar.gz"))
+
+
+def test_what_was_played_after_a_cut_off_update_is_kept(server, modrinth, http, monkeypatch):
+    m = server
+    world = m.server_dir / "world"
+    world.mkdir()
+    (world / "level.dat").write_text("before the update")
+    os.utime(world / "level.dat", (time.time() - 3600,) * 2)
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    cut_off(m, monkeypatch)
+    (world / "level.dat").write_text("played on for hours")
+    fresh = manager(configmod.load(m.config.root), http, ["1.21.1"])
+    put_back = backup.restore
+    # (the first goes can't put the backup back: a file is in use)
+    monkeypatch.setattr(backup, "restore", lambda *a: (_ for _ in ()).throw(backup.RestoreError("in use")))
+    for _ in range(2):
+        with pytest.raises(UpgradeError):
+            fresh.recover()
+    monkeypatch.setattr(backup, "restore", put_back)
+    said = fresh.recover()
+    kept = [n for n in backups(m) if "world-before-putting-back" in n]
+    assert len(kept) == 1 and kept[0] in said
+    assert (world / "level.dat").read_text() == "before the update"
+    assert (m.server_dir / "mods" / "AAA-1.0.jar").exists() and not (m.server_dir / "mods" / "AAA-1.1.jar").exists()
+    with tarfile.open(m.config.backups.dir / kept[0]) as tar:
+        assert tar.extractfile("server/world/level.dat").read() == b"played on for hours"
+    # (and it can be put back, as any backup: the world, and the rest stays)
+    snapshots.roll_back(m.config.backups.dir / kept[0], fresh)
+    assert (world / "level.dat").read_text() == "played on for hours"
+    assert (m.server_dir / "mods" / "AAA-1.0.jar").exists()
+
+
+def test_a_world_that_did_not_change_needs_no_copy(server, modrinth, http, monkeypatch):
+    m = server
+    world = m.server_dir / "world"
+    (world / "datapacks").mkdir(parents=True)
+    (world / "level.dat").write_text("before the update")
+    os.utime(world / "level.dat", (time.time() - 3600,) * 2)
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    cut_off(m, monkeypatch)
+    (world / "datapacks" / "new.zip").write_text("(an update puts them there)")
+    assert manager(configmod.load(m.config.root), http, ["1.21.1"]).recover()
+    assert not [n for n in backups(m) if "putting-back" in n]
+
+
+def test_it_stays_as_it_is_when_the_world_cannot_be_copied(server, modrinth, http, monkeypatch):
+    m = server
+    world = m.server_dir / "world"
+    world.mkdir()
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    cut_off(m, monkeypatch)
+    (world / "level.dat").write_text("played on for hours")
+    monkeypatch.setattr(backup, "create", lambda *a, **kw: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    fresh = manager(configmod.load(m.config.root), http, ["1.21.1"])
+    with pytest.raises(UpgradeError, match="played on since"):
+        fresh.recover()
+    assert (world / "level.dat").read_text() == "played on for hours" and fresh.journal_path.exists()
+
+
+# ------------------------------------------------------------------ in the control panel
+def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
+    hub, c = hub_env
+    login(c)
+    d = hub.daemons["alpha"]
+    root = d.m.config.root
+    leave(root)
+    before = {k: v for k, v in files(root / "server").items() if k != "world/level.dat"}
+    s = c.get("/api/servers/alpha/status")[1]
+    assert s["state"] == "still running"
+    assert s["problem"]["kind"] == "left" and [a["kind"] for a in s["problem"]["actions"]] == ["end-left"]
+    row = next(x for x in c.get("/api/hub")[1]["servers"] if x["id"] == "alpha")
+    assert row["state"] == "still running" and "still running" in row["problem"]
+    assert "🟢 **Alpha**" in status_embed([row])["description"]  # (people can join it)
+
+    # Nothing that writes the server's files, or copies them, whatever the page sends (an old one that's still open too)
+    for path in NOT_WHILE_LEFT_RUNNING:
+        if path in ("/api/mods/local",):  # (a file: sent another way)
+            continue
+        status, body, _ = c.post("/api/servers/alpha" + path.removeprefix("/api"), {})
+        assert status == 409 and body["error"] == LeftRunning.WORDS, (path, status, body)
+    for path, sent in (("/api/hub/delete", {"id": "alpha", "files": True}), ("/api/hub/delete", {"id": "alpha"})):
+        status, body, _ = c.post(path, sent)
+        assert status == 409 or "stop the server" in body.get("error", ""), body
+    assert root.is_dir() and "alpha" in hub.daemons
+    assert hub._busy({"alpha": d}) == ["Alpha is running"]
+    assert {k: v for k, v in files(root / "server").items() if k != "world/level.dat"} == before
+    assert c.post("/api/servers/alpha/updates/check", {})[0] == 200  # (looking is fine)
+    wait_for(lambda: not d.job)
+
+    port = next(x for x in c.get("/api/servers/alpha/doctor")[1]["checks"] if x["id"] == "port")
+    assert not port["action"] and "still running from before" in port["detail"]
+    assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 409
+
+    for kind in ("end-left", "end-left-now"):  # (whoever may press Stop may end it)
+        assert access.body_needs("/api/problem/fix", {"kind": kind}) == ["server.power"]
+    assert c.post("/api/servers/alpha/problem/fix", {"kind": "end-left"})[0] == 200
+    wait_for(lambda: not d.job and d.last_job["name"] == "stop", 60)
+    assert d.last_job["ok"], d.last_job
+    s = c.get("/api/servers/alpha/status")[1]
+    assert s["state"] == "stopped" and s["problem"] is None
+    assert (root / "server" / "world" / "level.dat").read_text() == "saved as it ended"
+    assert c.post("/api/servers/alpha/server/start", {})[0] == 200
+    wait_for(lambda: not d.job, 60)
+    assert d.state == "running", d.last_job
+    assert leftover._read(root / ".craft-conductor")["pid"] == d.proc.proc.pid
+    c.post("/api/servers/alpha/server/stop", {})
+    wait_for(lambda: not d.job and d.state == "stopped", 60)
+    assert not (root / ".craft-conductor" / leftover.NOTE).exists()
+
+
+def test_one_that_does_not_stop_is_ended_only_when_asked(hub_env, leave):
+    hub, c = hub_env
+    login(c)
+    d = hub.daemons["alpha"]
+    d.m.config.server.stop_timeout = 1.0
+    pid = leave(d.m.config.root, "deaf")
+    c.post("/api/servers/alpha/server/stop", {})
+    wait_for(lambda: not d.job and d.last_job, 60)
+    assert not d.last_job["ok"]
+    problem = c.get("/api/servers/alpha/status")[1]["problem"]
+    assert [a["kind"] for a in problem["actions"]] == ["end-left-now"] and "may be lost" in problem["words"]
+    assert process_mark(pid)  # (nothing is killed by itself)
+    assert c.post("/api/servers/alpha/problem/fix", {"kind": "end-left"})[0] == 409
+    assert c.post("/api/servers/alpha/problem/fix", {"kind": "end-left-now"})[0] == 200
+    wait_for(lambda: not d.job and d.last_job["ok"], 60)
+    assert d.state == "stopped" and not process_mark(pid)
+
+
+def test_quitting_leaves_it_and_its_note(server, leave):
+    """Craft Conductor opened and quit again (or updated itself) while it runs: the next one still knows."""
+    root = server.config.root
+    pid = leave(root)
+    d = Daemon(server, tick=0.05, autostart=False, hub_managed=True, server_id="x")
+    d.stop_requested.set()
+    d.run()
+    assert find(root).pid == pid
+
+
+def test_asked_to_stop_from_outside_it_ends_it(server, leave):
+    """`craft-conductor stop`, and the uninstall, ask with a file."""
+    root = server.config.root
+    leave(root)
+    d = Daemon(server, tick=0.05, autostart=False, hub_managed=True, server_id="x")
+    stop_request_path(server).write_text("stop\nCraft Conductor is being removed")
+    d._take_stop_request()
+    assert find(root) is None and (root / "server" / "world" / "level.dat").read_text() == "saved as it ended"
+
+
+def test_on_the_command_line(server, leave, capsys):
+    root = server.config.root
+    pid = leave(root)
+    args = SimpleNamespace(root=root, quiet=True)
+    assert cli.cmd_status(args) == 0
+    assert f"still running from before (process {pid})" in capsys.readouterr().out
+    assert cli.cmd_stop(args) == 0
+    assert "stopped" in capsys.readouterr().out and find(root) is None
+    assert cli.cmd_stop(args) == 1  # (as before: nothing runs)
+
+
+def test_check_my_setup_still_warns_about_another_program(server, monkeypatch):
+    monkeypatch.setattr(doctor, "port_in_use", lambda port: True)
+    port = next(c for c in doctor.run(server, "stopped") if c.id == "port")
+    assert port.action == "port"
+    assert lockmod.load(server.config.root).installed

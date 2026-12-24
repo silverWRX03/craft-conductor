@@ -86,6 +86,22 @@ def missing_problem(mods: list[dict]) -> dict:
                          "label": f"Add {names}" if n <= 3 else f"Add all {n} mods"}]}
 
 
+def left_running(started: float, stuck: bool = False) -> dict:
+    """What the Dashboard says while a Minecraft from before still runs (leftover.py), with the one button that
+    ends it; ``stuck``: it was told to stop and didn't."""
+    base = {"kind": "left", "cause": "left-running", "time": started, "evidence": ""}
+    if stuck:
+        return {**base, "title": "Its Minecraft from before doesn't stop",
+                "words": "It was told to save the world and stop, and it's still running. Give it a few more minutes, or end it "
+                         "now: what was built and done since it last saved (every 5 minutes, as a rule) may be lost.",
+                "actions": [{"kind": "end-left-now", "label": "End it anyway"}]}
+    return {**base, "title": "Its Minecraft is still running from before",
+            "words": "Craft Conductor was closed before it could stop this server, so its Minecraft went on by itself. Players can "
+                     "still be on it, but Craft Conductor can't see or control it, and it can't be started, updated or backed "
+                     "up until that one has stopped.",
+            "actions": [{"kind": "end-left", "label": "Save the world and stop it"}]}
+
+
 def explain(lines: list[str], server_dir=None, mods=(), since: float | None = None, kind: str = "crash") -> dict | None:
     """What went wrong, with buttons; None when nothing is recognised."""
     text = "\n".join(lines)

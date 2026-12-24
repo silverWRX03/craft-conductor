@@ -183,7 +183,11 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
     # The port
     port = number(props, "server-port", 25565)
     listening = port_in_use(port)
-    if state == "running":
+    if state == "still running":  # (left running by an earlier Craft Conductor: leftover.py)
+        checks.append(Check("port", f"Port {port}", WARN, f"This server's own Minecraft uses port {port}: it's still running from before, "
+                            "when Craft Conductor was closed before it could stop it.",
+                            "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again."))
+    elif state == "running":
         checks.append(Check("port", f"Port {port}", OK if listening else BAD,
                             "The server is taking connections on this computer." if listening else "The server is running but not taking connections yet.",
                             "" if listening else "Wait for it to finish starting; if it stays like this, look at the Console."))

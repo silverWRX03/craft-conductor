@@ -27,7 +27,7 @@ from typing import Callable
 
 from . import config as configmod, private, rollback, selfupdate, servericon, setup as setupmod
 from .config import ConfigError, WebConfig
-from .daemon import (Daemon, SELF_CHECK_INTERVAL, current_server, pid_alive, register_dump_signal,
+from .daemon import (Daemon, SELF_CHECK_INTERVAL, STILL_RUNNING, current_server, pid_alive, register_dump_signal,
                      running_pid, set_current_server)
 from .http import HttpClient
 from .clientpack import client_dir
@@ -45,6 +45,8 @@ START_AFTER_UPDATE = "start_after_update"  # hub.json: the servers to start agai
 HUB_FILE_KINDS = {"extra": list, "hidden": list, "hand_folders": list, "share": dict, "upnp": dict, "discord": dict,
                   "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict}
 SCAN_EVERY = 5.0
+LEFT_RUNNING_HERE = ("Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves "
+                     "its world and ends it.")
 NOTICES_KEPT, NOTICE_CHARS = 50, 8000  # the servers' messages kept for the bell (the page keeps its own copy)
 
 
@@ -171,6 +173,11 @@ def discover_servers(home: Path, data: dict, servers: Path) -> dict[str, Path]:
                 sid, n = f"{_folder_id(root.name)}-{n}", n + 1
             found[sid] = root
     return found
+
+
+def _runs(d: Daemon) -> bool:
+    """The server runs: started here, or left running by an earlier Craft Conductor (leftover.py)."""
+    return bool(d.proc and d.proc.running) or d.left_running() is not None
 
 
 def rehearsing(d: Daemon) -> bool:
@@ -526,6 +533,11 @@ class Hub:
         may start it. Minecraft reads the files early in its start, so a change made in them now is missed (#597)."""
         return d.state == "starting" or (d.state == "stopped" and bool(d.job))
 
+    def left_running(self, sid: str) -> bool:
+        """The server's Minecraft was left running by an earlier Craft Conductor (leftover.py)."""
+        d = self.daemons.get(sid)
+        return d is not None and d.left_running() is not None
+
     def whitelist_from_discord(self, sid: str, name: str, who: str) -> str:
         """Let in someone who asked with /whitelist (in "Let them in" mode). PlayerError: they weren't."""
         from .players import PlayerError, Players
@@ -845,8 +857,7 @@ class Hub:
         sid = self.ports(exclude).get(port)
         if sid is not None and sid in self.daemons:
             used_by = server_name(read_properties(self.daemons[sid].m.server_dir / "server.properties"), sid)
-        running_here = sid is not None and sid in self.daemons and bool(
-            self.daemons[sid].proc and self.daemons[sid].proc.running)
+        running_here = sid is not None and sid in self.daemons and _runs(self.daemons[sid])
         return {"port": port, "used_by": used_by, "craft-conductor": port in self.reserved_ports(),
                 "busy": not running_here and not port_free(port), "suggestion": self.free_port()}
 
@@ -855,7 +866,7 @@ class Hub:
         from .properties import read_properties, server_name
         port = read_properties(daemon.m.server_dir / "server.properties").get("server-port", "25565")
         for sid, other in list(self.daemons.items()):
-            if other is daemon or not (other.proc and other.proc.running):
+            if other is daemon or not _runs(other):
                 continue
             if read_properties(other.m.server_dir / "server.properties").get("server-port", "25565") == port:
                 name = server_name(read_properties(other.m.server_dir / "server.properties"), sid)
@@ -987,6 +998,8 @@ class Hub:
             reasons = self.why_reachable(d)
             if not reasons:
                 continue
+            if state == STILL_RUNNING:
+                continue  # (left running from before: it wouldn't hear of it. Done as the server next starts, #609)
             try:
                 Players(d.m.server_dir, d.m.http, d.send_command if running else None).act("whitelist-on", "")
             except (PlayerError, OSError) as e:
@@ -1024,7 +1037,7 @@ class Hub:
         total = total_ram_gb()
         default = suggested_memory_gb(total)
         gb = lambda d: stats.heap_bytes(d.m.config.server.memory, default) / 1024 ** 3  # noqa: E731
-        running = {sid: d for sid, d in list(self.daemons.items()) if d.proc and d.proc.running and sid != adding}
+        running = {sid: d for sid, d in list(self.daemons.items()) if _runs(d) and sid != adding}
         extra = self.daemons.get(adding)
         plan = limits.memory_fits([gb(d) for d in running.values()], gb(extra) if extra else 0.0, total)
         plan["running"] = [{"id": sid, "gb": round(gb(d), 1)} for sid, d in running.items()]
@@ -1311,7 +1324,7 @@ class Hub:
                 name = server_name(read_properties(d.m.server_dir / "server.properties"), sid)
             except OSError:
                 pass
-            if d.proc and d.proc.running:
+            if _runs(d):
                 out.append(f"{name} is running")
             elif d.job:
                 out.append(f"{name} is busy ({d.job['name']})")
@@ -1692,7 +1705,7 @@ class Hub:
             d = self.daemons.get(sid)
             if d is None:
                 raise RuntimeError("there's no server with that id")
-            if (d.proc and d.proc.running) or d.job:
+            if _runs(d) or d.job:
                 raise RuntimeError("stop the server (and wait for anything it's doing to finish) first")
             if rehearsing(d):  # (its copy runs from inside the server's folder, and would be left running)
                 raise RuntimeError("an update is being tried on a copy of this server: stop it on its Updates page first")
@@ -1956,8 +1969,9 @@ class Hub:
             from .properties import number, read_properties, server_name
             props = read_properties(d.m.server_dir / "server.properties")
             lk = d.m.lock
+            state = d.state
             out.append({
-                "id": sid, "name": server_name(props, sid), "state": d.state,
+                "id": sid, "name": server_name(props, sid), "state": state,
                 "setup_pending": d.setup_pending, "job": d.job, "minecraft": lk.minecraft,
                 "loader": lk.loader or d.m.config.server.loader, "players": len(d.players),
                 "max_players": number(props, "max-players", 20),
@@ -1967,7 +1981,7 @@ class Hub:
                 "join_requests": len(self.join_requests.get(sid, [])),
                 "icon": servericon.stamp(d.m.server_dir),  # (when it changed: the page asks for the new picture)
                 # (a mistake typed into its craft-conductor.toml while it runs: said here at once, not after a restart, #283)
-                **({"problem": d.config_problem} if d.config_problem else {}),
+                **({"problem": LEFT_RUNNING_HERE} if state == STILL_RUNNING else {"problem": d.config_problem} if d.config_problem else {}),
             })
         for sid, p in list(self.problems.items()):
             out.append({"id": sid, "name": p.get("name") or sid, "state": "unavailable", "problem": p["problem"],
@@ -2085,7 +2099,7 @@ class Hub:
             return False
         for sid in noted.get("servers", []) if isinstance(noted, dict) else []:
             d = self.daemons.get(str(sid))
-            if d is None or d.setup_pending or (d.proc and d.proc.running):
+            if d is None or d.setup_pending or _runs(d):
                 continue
             if d.submit("start", d.start_server):
                 log.info("starting %s again: it was running before Craft Conductor updated", sid)

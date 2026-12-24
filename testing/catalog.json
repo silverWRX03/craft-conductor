@@ -10788,6 +10788,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1245,
+    "section": "0.31.5 candidate fixes",
+    "step": "Start a server and join it. On Windows, end Craft Conductor in the Task Manager (Details, craft-conductor.exe, End task; not java.exe, and not End process tree), build something in the game, then open Craft Conductor again. The server says still running, not stopped; its Dashboard says its Minecraft is still running from before, and you can go on playing. Start, an update, a backup and a change in Settings each say to stop it first; Check my setup says the port is used by the server's own Minecraft and offers no other port. Press Save the world and stop it: no window opens, the game says the server closed, and the server is stopped. Press Start and join: what you built is there. (#609)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1250,
     "section": "0.31.5 candidate fixes",
     "step": "Take a server made from a modpack with its own configs or scripts, with friends' download on, and set it up on a second computer with the invite. There, change a line in one of the pack's config files. On the server's computer, quit Craft Conductor, unplug its internet (the second computer in the same home still reaches it), start it again, and press Update in Servers you've joined on the second computer: it finishes or says why not, the pack's configs and scripts are all still there, and your line too. Plug the internet back in, wait five minutes, and open Servers you've joined: it doesn't say there's something new because of this. Update once more: your line is still there. (#618)",

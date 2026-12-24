@@ -131,6 +131,8 @@ def status_embed(servers: list[dict], address: str = "", off: bool = False) -> d
             lines.append(f"🟢 **{name}**: {s.get('players', 0)}/{s.get('max_players', 20)} playing · Minecraft {s.get('minecraft') or '?'}{where}")
         elif s.get("state") == "starting":
             lines.append(f"🟡 **{name}**: starting…")
+        elif s.get("state") == "still running":  # (left running by an earlier Craft Conductor: people can join it, #609)
+            lines.append(f"🟢 **{name}**: up · Minecraft {s.get('minecraft') or '?'}")
         else:
             lines.append(f"🔴 **{name}**: offline")
     return {"title": "Minecraft servers", "description": "\n".join(lines)[:3500] or "No servers.",

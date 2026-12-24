@@ -365,7 +365,8 @@ class WhitelistBot:
         user = member.get("user") or {}
         who = str(user.get("global_name") or user.get("username") or "someone")[:40]
         role = str(self.settings.get("role") or "")
-        may_allow = self.settings.get("mode") == "allow" and (not role or role in [str(r) for r in member.get("roles") or []])
+        may_allow = self.settings.get("mode") == "allow" and (not role or role in [str(r) for r in member.get("roles") or []]) \
+            and not self.hub.left_running(sid)  # (its Minecraft from before wouldn't hear of it: the owner is asked, #609)
         if may_allow:
             from .players import PlayerError
             try:

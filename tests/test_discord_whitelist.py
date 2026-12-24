@@ -70,7 +70,11 @@ class FakeHub:
     def __init__(self, servers):
         self.servers = servers
         self.asked, self.allowed = [], []
+        self.left: set[str] = set()  # (servers whose Minecraft was left running from before)
         self.http = None
+
+    def left_running(self, sid):
+        return sid in self.left
 
     def summary_for_discord(self):
         return self.servers
@@ -107,6 +111,10 @@ def test_letting_in_and_the_role():
     assert hub.allowed == [("beta", "Steve", "steve_discord")]
     bot.handle(interaction("Alex", "beta", roles=[]))  # without the role: asked for instead
     assert hub.asked == [("beta", "Alex", "discord:42")]
+    # A Minecraft left running from before can't be told who may join: the owner is asked (#609).
+    hub.left.add("beta")
+    assert "will let Zoe in" in bot.handle(interaction("Zoe", "beta", roles=[ROLE]))
+    assert len(hub.allowed) == 1 and hub.asked[-1] == ("beta", "Zoe", "discord:42")
 
 
 def test_letting_in_while_the_server_starts(hub_env, http, monkeypatch):
