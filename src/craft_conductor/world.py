@@ -181,10 +181,60 @@ def _copy_folder(source: Path, dest: Path) -> None:
 
 
 # --------------------------------------------------------------- installing
-def install(source: Path, dest: Path) -> dict:
-    """Put a world (a .zip or a world folder) at ``dest``, which must not exist yet."""
-    if dest.exists():
+_OF_A_WORLD = re.compile(r"level\.dat(_old)?|session\.lock|uid\.dat|icon\.png|region|entities|poi|data|dimensions|DIM.*|"
+                         r"players|playerdata|stats|advancements", re.IGNORECASE)
+
+
+def of_a_world(name: str) -> bool:
+    """Whether a file or folder in a world's folder is that world's own: its land, players and progress. The rest is
+    for whatever world is there (``datapacks``, Forge's ``serverconfig``): a modpack can bring those."""
+    return bool(_OF_A_WORLD.fullmatch(name))
+
+
+def _bring_along(there: Path, new: Path) -> None:
+    """Copy what's in a folder without a world of its own (a modpack's data packs for the server's world) into the
+    world that takes its place. Nothing the world has itself is replaced."""
+    for folder, dirs, files in os.walk(there):
+        here = Path(folder)
+        dirs[:] = [d for d in dirs if not safearchive.is_link(here / d) and not (here == there and of_a_world(d))]
+        for name in files:
+            source, target = here / name, new / (here / name).relative_to(there)
+            if here == there and of_a_world(name) or safearchive.is_link(source) or target.exists():
+                continue
+            try:
+                target.parent.mkdir(parents=True, exist_ok=True)
+            except (FileExistsError, FileNotFoundError, NotADirectoryError):
+                continue  # (the world has a file where this one's folder would go)
+            shutil.copy2(source, target)
+
+
+def _no_world_at(dest: Path) -> None:
+    if safearchive.is_link(dest) or dest.exists() and (not dest.is_dir() or (dest / "level.dat").exists()):
         raise WorldError(f"{dest} already exists")
+
+
+def put(new: Path, dest: Path) -> None:
+    """Move a world's folder to ``dest``, all of it or nothing. No world may be there yet; what a modpack put there for
+    the server's world goes in with this one."""
+    _no_world_at(dest)
+    if not dest.exists():
+        os.replace(new, dest)
+        return
+    _bring_along(dest, new)
+    old = dest.with_name(f".{dest.name}.replaced")  # (cut off here, ``recover`` puts it back)
+    rmtree(old, ignore_errors=True)
+    os.replace(dest, old)
+    try:
+        os.replace(new, dest)
+    except OSError:
+        os.replace(old, dest)
+        raise
+    rmtree(old, ignore_errors=True)
+
+
+def install(source: Path, dest: Path) -> dict:
+    """Put a world (a .zip or a world folder) at ``dest``, where no world may be yet (``put``)."""
+    _no_world_at(dest)
     tmp = dest.with_name(f".{dest.name}.importing")
     rmtree(tmp, ignore_errors=True)
     try:
@@ -211,7 +261,7 @@ def install(source: Path, dest: Path) -> dict:
                     if side and any(n.startswith(side) for n in names) and not (tmp / dim).exists():
                         _extract(z, side, tmp, skipped, dim)
             skipped.log()
-        os.replace(tmp, dest)
+        put(tmp, dest)
     except OSError as e:
         log.error("couldn't import the world into %s: %s%s", dest, e,
                   " (the disk is full; nothing was changed)" if getattr(e, "errno", None) == errno.ENOSPC else "")

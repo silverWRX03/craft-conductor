@@ -5013,5 +5013,7 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "تأكد من أن برنامج playit يعمل على هذا الكمبيوتر، وراجع صفحة حالة playit.gg: أي عطل هناك خارج عن سيطرة Craft Conductor.",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "النفق يجيب، لكن من خادم آخر (\"{motd}\"): وجّهه في playit.gg إلى منفذ هذا الخادم.",
   "Working: friends can join through playit.gg.": "يعمل: يستطيع الأصدقاء الانضمام عبر playit.gg.",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg خدمة خارجية: تأكد من أن برنامجها يعمل هنا وراجع status.playit.gg."
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg خدمة خارجية: تأكد من أن برنامجها يعمل هنا وراجع status.playit.gg.",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "تعذّر حفظ ما اخترته، لذلك توقف الإعداد: {error}.",
+  "If the disk is full, free some space, then try again.": "إذا كان القرص ممتلئًا فأفرغ بعض المساحة ثم حاول مجددًا."
 }

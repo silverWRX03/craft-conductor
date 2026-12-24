@@ -302,11 +302,10 @@ async function loadSetupModpack(pack, loaded = null) {
   // friends' download (and leave it again with the pack).
   pack.friendKeys = [];
   const friendKey = (m) => `curseforge:${m.project_id}`, forFriends = pack.mods.filter((x) => x.for_friends);
-  // (a failed setup opened again has the ones it was made with: those are the pack's, and one taken out stays out, #613)
-  const again = pack.again && forFriends.some((m) => st.clientMods.has(friendKey(m)));
+  // (a failed setup opened again has the ones it was sent with: those are the pack's, and one taken out stays out, #613)
   for (const m of forFriends) {
     const key = friendKey(m);
-    if (st.clientMods.has(key) !== !!again) continue;
+    if (st.clientMods.has(key) !== !!pack.again) continue;
     st.clientMods.set(key, m.name);
     st.clientMeta.set(key, { fromPack: pack.name });
     pack.friendKeys.push(key);

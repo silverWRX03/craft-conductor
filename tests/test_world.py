@@ -45,6 +45,16 @@ def test_install_from_zip(tmp_path):
     with pytest.raises(world.WorldError, match="already exists"):
         world.install(src, w)
 
+    # What a modpack put there for whatever world the server has goes in with it, and replaces nothing of it.
+    for name in ("datapacks/p.zip", "region/r.0.0.mca", "region/r.1.1.mca", "data/x.dat", "serverconfig/a.toml"):
+        (tmp_path / "s" / "world" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "s" / "world" / name).write_bytes(b"the pack's")
+    world.install(src, tmp_path / "s" / "world")
+    w = tmp_path / "s" / "world"
+    assert (w / "level.dat").exists() and (w / "datapacks" / "p.zip").read_bytes() == (w / "serverconfig" / "a.toml").read_bytes() == b"the pack's"
+    assert [p.name for p in (w / "region").iterdir()] == ["r.0.0.mca"] and (w / "region" / "r.0.0.mca").read_bytes() == b"r"
+    assert not (w / "data").exists() and [p.name for p in (tmp_path / "s").iterdir()] == ["world"]
+
     # A Paper/Spigot server's world: the Nether and the End sit next to it.
     paper = tmp_path / "paper.zip"
     paper.write_bytes(zip_bytes({"world/level.dat": level_dat(), "world_nether/DIM-1/region/n.mca": b"n",

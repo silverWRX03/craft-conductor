@@ -5013,5 +5013,7 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "Prüfe, ob das playit-Programm auf diesem Computer läuft, und sieh auf der Statusseite von playit.gg nach: Auf einen Ausfall dort hat Craft Conductor keinen Einfluss.",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "Der Tunnel antwortet, aber mit einem anderen Server (\"{motd}\"): Richte ihn in playit.gg auf den Port dieses Servers.",
   "Working: friends can join through playit.gg.": "Funktioniert: Freunde können über playit.gg beitreten.",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg ist ein fremder Dienst: Prüfe, ob sein Programm hier läuft, und sieh auf status.playit.gg nach."
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg ist ein fremder Dienst: Prüfe, ob sein Programm hier läuft, und sieh auf status.playit.gg nach.",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "Deine Auswahl ließ sich nicht speichern, deshalb wurde die Einrichtung angehalten: {error}.",
+  "If the disk is full, free some space, then try again.": "Wenn der Datenträger voll ist, schaffe Platz und versuche es dann noch einmal."
 }

@@ -200,7 +200,7 @@ Accept the Minecraft EULA and press **Create my server**. Craft Conductor downlo
 - Below it, the page shows how to open your router for friends outside your home.
 - When it's ready, the server's **Dashboard** (or its **Friends** page) opens.
 
-**If it fails**, the page says why, and where the full report is saved. Change your choices and try again: setup comes back with all of them, also after Craft Conductor was closed in between. A world you chose to import that wasn't brought in yet is still chosen. When a mod that only runs on players' computers stopped the server, setup offers **Move … to players' mods** or **Leave … out**.
+**If it fails**, the page says why, and where the full report is saved. Change your choices and try again: setup comes back with all of them, also after Craft Conductor was closed in between. A world you chose to import is still chosen, and data packs a modpack brings for the world go into yours. When a mod that only runs on players' computers stopped the server, setup offers **Move … to players' mods** or **Leave … out**.
 
 #### Will the mods start together?
 

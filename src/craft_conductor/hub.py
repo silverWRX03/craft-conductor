@@ -1182,8 +1182,12 @@ class Hub:
             spec.network_access = False  # the hub's own setting decides who can open the panel
             spec.world_source = self.world_source(spec.world)  # before any files are written
             setupmod.world_not_newer(spec)
-            setupmod.configure(root, spec)
-            setupmod.mark_pending(root)
+            try:
+                setupmod.mark_pending(root, spec)  # (first: cut short after this, its Setup page knows what was chosen)
+            except ConfigError:
+                rmtree(root, ignore_errors=True)  # (nothing but this folder was made)
+                raise
+            setupmod.write_settings(root, spec)
             if self.backups_location is not None:  # (its backups in the folder chosen for backups)
                 self.set_server_backups(configmod.load(root), sid, self.backups_location)
             cfg = configmod.load(root)
@@ -1704,6 +1708,8 @@ class Hub:
                     data["hidden"] = sorted(set(data.get("hidden", [])) | {str(root)})
             self._update_hub_file(forget)
             if not delete_files:
+                if setupmod.is_pending(root):
+                    setupmod.let_go(root, cfg.server.dir)
                 log.info("removed server %s from the list; its files are still in %s", sid, root)
                 return f"removed from the list; its files are still in {root}"
             from . import locations as locmod

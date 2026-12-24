@@ -4011,14 +4011,16 @@ class Api:
             raise ApiError(409, "this server is already set up")
         spec = setupmod.SetupSpec.from_dict(b)
         self._setup_port(spec)
-        note = setupmod.noted(self.m.config.root)
-        spec.owner_name = spec.owner_name or str(note.get("owner_name") or "")
-        chosen, kept = str((note.get("world") or {}).get("world") or ""), None
+        root, server_dir = self.m.config.root, self.m.server_dir
+        note = setupmod.noted(root)
+        spec.owner_name = spec.owner_name or note.get("owner_name", "")
+        chosen = (note.get("world") or {}).get("world", "")
+        there = kept = None
         if chosen and spec.world in ("", chosen) and b.get("replace_world") is not True:
             # The world of the try before: in the server already, or still to be brought in (that try failed
             # before it was). Gone meanwhile: said now, a new world is never made instead (#613).
-            spec.world, kept = ("", None) if self._world_there() else (chosen, setupmod.kept_world(self.m.config.root))
-        spec.world_source = kept or self.web.hub.world_source(spec.world)
+            spec.world, there, kept = chosen, setupmod.brought_in(root, server_dir), setupmod.kept_world(root)
+        spec.world_source = None if there else kept or self.web.hub.world_source(spec.world)
         try:
             setupmod.world_not_newer(spec)
         except ConfigError as e:
@@ -4041,15 +4043,15 @@ class Api:
                 self.web.hub.take_staged(spec.client_local, client_dir(self.m.config))  # friends' own files
             if spec.manual_files and self.m.config.manual_dir:
                 self.web.hub.take_staged(spec.manual_files, self.m.config.manual_dir)  # mods downloaded by hand
-            return self.d.run_setup(spec)
+            try:
+                return self.d.run_setup(spec)
+            except Exception:
+                try:
+                    setupmod.world_back(root, server_dir)
+                except (OSError, ValueError) as e:  # (it's still where it was set aside: the next try finds it there)
+                    log.warning("couldn't put the world back in the server's folder: %s", e)
+                raise
         return self._job("set up server", set_up)
-
-    def _world_there(self) -> bool:
-        from . import world
-        try:
-            return world.level_dir(self.m.server_dir).exists()
-        except world.WorldError:
-            return True
 
     def _setup_port(self, spec) -> None:
         """A port another server here (or Craft Conductor itself) has is refused as when making a new server
@@ -4086,7 +4088,7 @@ class Api:
             if name in theirs:
                 theirs[name].unlink(missing_ok=True)
         if b.get("replace_world") is True:
-            setupmod.forget_world(self.m.config.root)
+            setupmod.forget_world(self.m.config.root, self.m.server_dir)
             level = world.level_dir(self.m.server_dir)  # (checked by setup_apply)
             for folder in (level, level.with_name(level.name + "_nether"), level.with_name(level.name + "_the_end")):
                 if folder.is_dir() and not folder.is_symlink():

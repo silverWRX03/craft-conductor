@@ -5013,5 +5013,7 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "Hãy kiểm tra chương trình playit có đang chạy trên máy tính này không, và xem trang trạng thái của playit.gg: sự cố ở đó nằm ngoài tầm của Craft Conductor.",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "Đường hầm có trả lời, nhưng là một máy chủ khác (\"{motd}\"): trong playit.gg, hãy trỏ nó tới cổng của máy chủ này.",
   "Working: friends can join through playit.gg.": "Đang chạy: bạn bè vào được qua playit.gg.",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg là dịch vụ bên ngoài: hãy kiểm tra chương trình của nó có chạy ở đây không và xem status.playit.gg."
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg là dịch vụ bên ngoài: hãy kiểm tra chương trình của nó có chạy ở đây không và xem status.playit.gg.",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "Không thể lưu những gì bạn đã chọn nên việc thiết lập đã dừng: {error}.",
+  "If the disk is full, free some space, then try again.": "Nếu ổ đĩa đầy, hãy giải phóng bớt dung lượng rồi thử lại."
 }

@@ -5013,5 +5013,7 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "请检查 playit 程序是否在这台电脑上运行，并查看 playit.gg 的状态页面：那边的故障不是 Craft Conductor 能处理的。",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "隧道有响应，但连到的是另一个服务器（\"{motd}\"）：请在 playit.gg 中把它指向此服务器的端口。",
   "Working: friends can join through playit.gg.": "正常：好友可以通过 playit.gg 加入。",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg 是外部服务：请检查它的程序是否在这里运行，并查看 status.playit.gg。"
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg 是外部服务：请检查它的程序是否在这里运行，并查看 status.playit.gg。",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "无法保存你的选择，因此设置已停止：{error}。",
+  "If the disk is full, free some space, then try again.": "如果磁盘满了，请腾出一些空间，然后重试。"
 }
