@@ -10806,7 +10806,7 @@
   {
     "id": 1247,
     "section": "0.31.5 candidate fixes",
-    "step": "Open Craft Conductor with a server, then end it by force (Windows: Task Manager, Details, craft-conductor.exe, End task) while no server runs. In its folder, open .craft-conductor/hub.pid in Notepad: it holds a number, and hub.pid.started beside it has the same one after \"pid\". Replace it in both with the number (PID, in the Task Manager's Details) of another program that's open, such as Notepad itself, and save. Open Craft Conductor again: the control panel opens, and nothing says it's already running; the other program stays open. Open Craft Conductor a second time while it runs: it says it's already running and shows the page, as before. (#611)",
+    "step": "Open Craft Conductor with a server, then end it by force (Windows: Task Manager, Details, craft-conductor.exe, End task) while no server runs. In its folder, open .craft-conductor/hub.pid in Notepad: it holds a number, and hub.pid.started beside it has the same one after \"pid\". Replace it in both with the number (PID, in the Task Manager's Details) of another program that's open, such as Notepad itself, and save. Open Craft Conductor again: the control panel opens, and nothing says it's already running; the other program stays open. Open Craft Conductor a second time while it runs: it says it's already running and shows the page, as before. On Windows, updating from a version that has this fix to one that fails to start (as in 1002): while the previous version is put back, no command window opens, not even for a moment. (#611)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
