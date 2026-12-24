@@ -25,7 +25,7 @@ def run(client, monkeypatch, hub, scenario):
     sent = []
 
     def post(key, sub, payload, tag):
-        status = 410 if sub["endpoint"].startswith(DEAD) else 201
+        status = 410 if sub["endpoint"] == DEAD and scenario != "removed" else 201
         sent.append((sub["endpoint"], status))
         return status
     monkeypatch.setattr(hub.push, "_post", post)
@@ -36,10 +36,13 @@ def run(client, monkeypatch, hub, scenario):
             who = f"user:{hub.ui.users.list(0)[0]['id']}"
         hub.push.subscribe(DEAD, key, auth, "Phone", who=who)
         hub.push.set_kinds(DEAD, ["crash", "status"])
-    if scenario in ("page-load", "invited", "never-lets-go"):  # (a crash was sent to it while the page was closed)
+    if scenario in ("page-load", "invited", "never-lets-go", "answer-lost"):  # (a crash was sent to it while the page was closed)
         hub.push.send_now({"title": "Alpha", "body": "The server crashed", "kind": "crash", "sid": "alpha"},
                           only=hub.push.subscriptions()[0]["id"])
         assert sent.pop() == (DEAD, 410) and hub.push.subscriptions() == []
+    if scenario == "removed":  # (with the Remove button, by the owner)
+        assert client.post("/api/login", {"password": "PASSWORD"})[0] == 200
+        assert client.post("/api/hub/phone/remove", {"id": hub.push.subscriptions()[0]["id"]})[0] == 200
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_push_gone.cjs")), client.base,
                              scenario, DEAD, FCM + "-new", key, auth], capture_output=True, text=True, encoding="utf-8",
                             timeout=300, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -88,3 +91,28 @@ def test_a_browser_that_never_lets_go_isnt_asked_again_and_again(hub_env, monkey
     hub, client = hub_env
     assert run(client, monkeypatch, hub, "never-lets-go") == []
     assert addresses(hub) == []
+
+
+def test_a_removed_device_stays_off_until_someone_turns_it_on_there(hub_env, monkeypatch):
+    hub, client = hub_env
+    assert run(client, monkeypatch, hub, "removed") == [(DEAD, 201)]   # (nothing's wrong with its address)
+    assert addresses(hub) == [DEAD]
+
+
+def test_turned_off_and_on_again_it_keeps_its_choices(hub_env, monkeypatch):
+    hub, client = hub_env
+    assert run(client, monkeypatch, hub, "off-and-on") == [(FCM + "-new1", 201)]
+    assert addresses(hub) == [FCM + "-new1"] and hub.push.kinds_for(FCM + "-new1") == ["crash", "status"]
+
+
+def test_an_answer_that_was_lost_doesnt_leave_the_older_address_behind(hub_env, monkeypatch):
+    """The new address was taken, and the page never heard so: opened again it's on, with nothing left to hand in."""
+    hub, client = hub_env
+    assert run(client, monkeypatch, hub, "answer-lost") == [(FCM + "-new1", 201)]
+    assert addresses(hub) == [FCM + "-new1"] and hub.push.kinds_for(FCM + "-new1") == ["crash", "status"]
+
+
+def test_send_a_test_after_a_background_notification_found_the_address_dead(hub_env, monkeypatch):
+    hub, client = hub_env
+    assert run(client, monkeypatch, hub, "background") == [(DEAD, 410), (FCM + "-new1", 201)]
+    assert addresses(hub) == [FCM + "-new1"] and hub.push.kinds_for(FCM + "-new1") == ["crash", "status"]
