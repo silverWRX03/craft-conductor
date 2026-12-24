@@ -5285,5 +5285,6 @@
   "Stopping it: this can take a minute": "正在停止：可能需要一分钟",
   "This server's own Minecraft uses port {port}: it's still running from before, when Craft Conductor was closed before it could stop it.": "这个服务器自己的 Minecraft 正在使用端口 {port}：Craft Conductor 之前还没来得及停止它就被关闭，它至今仍在运行。",
   "Press Stop (or the button on the Dashboard): it saves the world and stops. Then start the server again.": "按“停止”（或仪表板上的按钮）：它会保存世界并停止。然后再启动服务器。",
-  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "它的 Minecraft 从之前起仍在运行：Craft Conductor 还没来得及停止它就被关闭了。按“停止”会保存世界并结束它。"
+  "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "它的 Minecraft 从之前起仍在运行：Craft Conductor 还没来得及停止它就被关闭了。按“停止”会保存世界并结束它。",
+  "The server is starting: it takes connections on port {port} once it's up.": "服务器正在启动：启动完成后会在端口 {port} 上接受连接。"
 }
