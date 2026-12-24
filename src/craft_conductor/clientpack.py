@@ -174,7 +174,7 @@ def players_key(m) -> tuple:
     return (lk.updated_at, lk.minecraft, tuple(cfg.client.mods), cfg.server.dir,
             tuple((p.name, p.stat().st_mtime) for p in local_jars(cfg)), tuple(sorted(cfg.pins.items())),
             cfg.modpack, tuple(cfg.client.skip), tuple(cfg.client.only), tuple(sorted(cfg.client.channels.items())),
-            cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods),
+            tuple(cfg.client.kept), cfg.updates.mod_channel, tuple((x.label, x.channel) for x in cfg.mods),
             tuple((x.key, x.version_id) for x in lk.players), tuple(sorted((k, *v) for k, v in lk.undone.items())),
             _changed(packupdate.state_path(cfg.root)), _jars(m.mods_dir))  # (a pack's own files: _packs_files)
 
@@ -356,6 +356,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
     # CurseForge mods for players' computers only (a modpack's, or ones moved off the server), with
     # the mods they need that aren't here yet (a modpack's are, unless one was left out).
     curseforge, more = sites["curseforge"], []
+    listed = {x.id for x in cfg.mods if x.source == "curseforge"}  # (by its id or its slug)
     cf_todo = [ModSpec("curseforge", item.split(":", 1)[1], channel=early(item)) for item in (client_mods if loaders else [])
                if item.startswith("curseforge:")]
     while cf_todo:
@@ -364,6 +365,8 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             if curseforge is None:
                 raise ModError("CurseForge mods need a CurseForge API key")
             f = curseforge.resolve(spec, minecraft, loaders, lowest(cfg.updates.mod_channel, spec.channel))
+            waits = (listed and spec.dependency_of is None and f.key not in cfg.client.only  # (on Both, as above)
+                     and listed & {f.project_id, curseforge.project(f.project_id).slug})
         except (Unavailable, ModError, HttpError) as e:
             if spec.dependency_of is None:
                 missed.append((curseforge, spec, str(e)))
@@ -375,7 +378,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         if f.manual or not allowed_url(f.url):
             manual.append({"name": f.name, "filename": f.filename, "url": f.manual_url or f.url, "sha1": f.sha1})
         else:
-            entry = _entry(f, "client")
+            entry = _entry(f, "both" if waits else "client")
             if spec.dependency_of:
                 entry["needed_by"] = spec.dependency_of
             mods.append(entry)
@@ -418,14 +421,15 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
 def _undone(m, client_mods: list[str], here: list, modrinth: ModrinthProvider) -> dict[str, Project]:
     """The players' mods (as client.mods lists them) that came with an update that was undone: they were
     picked for the server and for players at once, and the server doesn't run them (#594). A mod that's only
-    waiting for its first update isn't one (#380), nor is one set to Players since. What came along for such a
-    mod is listed after it (web.py, _also_for_players): one listed before it was the players' already."""
+    waiting for its first update isn't one (#380), nor is one set to Players since, or one that was the players'
+    before the server got it too (client.kept, #627). What came along for such a mod is listed after it (web.py,
+    _also_for_players): one listed before it was the players' already."""
     installed, listed = {x.key for x in here}, {x.label for x in m.config.mods}
     came = {label: keys for label, keys in m.lock.undone.items()
             if label in listed and keys[0] not in installed and keys[0] not in m.config.client.only}
     out: dict[str, Project] = {}
     along: set[str] = set()
-    for item in client_mods if came else ():
+    for item in [x for x in client_mods if x not in m.config.client.kept] if came else ():
         source, pid = item.split(":", 1) if ":" in item else ("modrinth", item)
         try:
             project = (modrinth if source == "modrinth" else m.providers[source]).project(pid)

@@ -114,3 +114,28 @@ def test_a_mod_added_for_both_sides_is_on_both_before_the_update_too(hub_env, mo
     assert sides() == {"X Map": "both"}   # (not installed yet)
     assert update(d.m).ok
     assert sides() == {"X Map": "both"}
+
+
+def test_a_players_mod_set_to_both_in_a_real_browser(hub_env, modrinth):
+    """#627: friends lost a Players mod when it was set to Both, until the server had installed it
+    (optional, like test_ui_browser.py)."""
+    import os
+    import subprocess
+    from pathlib import Path
+    import pytest
+    if not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")):
+        pytest.skip("optional browser verification")
+    hub, c = hub_env
+    d = hub.get("alpha")
+    _good(d)
+    for pid, slug, name in (("MAPM", "minimap", "Mini Map"), ("TIPS", "tooltips", "Tool Tips")):
+        modrinth.project(pid, slug, name)
+        modrinth.version(pid, "1.0", ["1.21.1"])
+    configmod.set_value(d.m.config.path, "client", "enabled", "true")
+    configmod.set_client_mods(d.m.config.path, ["minimap", "tooltips"], {})
+    d.m.reload_config()
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_players_to_both.cjs")), c.base],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert d.m.config.client.mods == ["minimap"] and d.m.config.client.kept == ["minimap"]

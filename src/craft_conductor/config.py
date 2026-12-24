@@ -310,6 +310,9 @@ class ClientConfig:
     skip: list[str] = field(default_factory=list)
     #: extra mods allowed early builds (picked with Show beta/alpha builds): mod -> beta | alpha (#165)
     channels: dict[str, str] = field(default_factory=dict)
+    #: extra mods that were the players' before the server got them too: friends keep them until the server runs
+    #: them, also when the update that brought them there was undone (clientpack.py, #627)
+    kept: list[str] = field(default_factory=list)
 
     def link_works(self, now: float) -> bool:
         return bool(self.enabled and self.token) and (not self.expires or now < self.expires)
@@ -535,9 +538,11 @@ def _client(c: dict) -> ClientConfig:
     if not isinstance(channels, dict) or not all(isinstance(k, str) and CLIENT_MOD.fullmatch(k) and v in ("beta", "alpha")
                                                  for k, v in channels.items()):
         raise ConfigError('client.channels must be a table like {"simple-voice-chat" = "beta"}')
+    kept = c.get("kept", [])  # (only a note: one that isn't written right counts for nothing)
     return ClientConfig(enabled=bool(c.get("enabled", False)), token=token, mods=list(mods), memory_gb=memory,
                         expires=expires, link_days=days, only=list(dict.fromkeys(only)),
-                        skip=list(dict.fromkeys(skip)), channels=dict(channels))
+                        skip=list(dict.fromkeys(skip)), channels=dict(channels),
+                        kept=[x for x in kept if x in mods] if isinstance(kept, list) else [])
 
 
 def channels_table(channels: dict[str, str]) -> str:
@@ -551,11 +556,16 @@ _CHANNELS_TABLE = re.compile(r"""(?m)^[ \t]*\[[ \t]*(?:client|"client"|'client')
 
 
 @_one_edit_at_a_time
-def set_client_mods(path: Path, mods: list[str], channels: dict[str, str]) -> None:
+def set_client_mods(path: Path, mods: list[str], channels: dict[str, str], kept: list[str] | None = None) -> None:
     """Write the players' list (``client.mods``) with the early builds agreed to for its mods
-    (``client.channels``), in one go. A choice for a mod that isn't on the list is left out (#585)."""
+    (``client.channels``), in one go. A choice for a mod that isn't on the list is left out (#585).
+    ``kept``: the ones on it that go on the server now too (``client.kept``, with the ones noted before; #627)."""
     before = read_text(path)
     text = with_value(before, "client", "mods", json.dumps(mods))
+    noted = tomllib.loads(text)["client"].get("kept", [])
+    keep = [x for x in mods if x in [*(noted if isinstance(noted, list) else []), *(kept or [])]]
+    if keep != noted:
+        text = with_value(text, "client", "kept", json.dumps(keep))
     channels = {k: v for k, v in channels.items() if k in mods}
     if channels != tomllib.loads(text)["client"].get("channels", {}):
         # (written by hand as a table of its own: it can't be there twice, so it becomes the one line;

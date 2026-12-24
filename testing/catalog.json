@@ -10788,6 +10788,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1259,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with friends' downloads on, add a mod that runs on both sides (such as AppleSkin) and set it to Players in Manage Mods; update, so that only friends have it. Set it to Both: its tag says Both, and What friends get on the Friends page still names it, before the next update too. Update: it's on the server, and friends have it once. Do the same with a mod the server doesn't start with (a wrong version held with Change version): the update is undone, and friends still get the mod they had (#627).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1263,
     "section": "0.31.5 candidate fixes",
     "step": "On a Windows PC that's busy (a video being made, or a big game loading), open a server's Friends page and look at how friends outside your home join: it's there within a second or two, each time you open it. With playit.gg's program running, it says so; stop playit.gg (its service, or its window) and look again after 10 seconds: it says it isn't running, also when only its tray icon is still there (#629).",

@@ -162,7 +162,10 @@ def restore(cfg, name: str, minecraft: str | None = None) -> str:
         configmod.set_mods(path, [ModSpec(m["source"], m["id"], required=m["required"], channel=m["channel"],
                                           datapack=m["datapack"], pack=from_pack(m)) for m in entry["mods"]])
         early = entry["client_channels"]  # (not said: a mod that has the choice now keeps it)
-        configmod.set_client_mods(path, entry["client_mods"], cfg.client.channels if early is None else early)
+        # (one only players had, that goes on the server too now: friends keep it, #627)
+        new = {f"{m['source']}:{m['id']}" for m in entry["mods"]} - {m.label for m in cfg.mods}
+        theirs = [x for x in cfg.client.mods if (x if ":" in x else f"modrinth:{x}") in new]
+        configmod.set_client_mods(path, entry["client_mods"], cfg.client.channels if early is None else early, kept=theirs)
         for key, now, then in (("only", cfg.client.only, only), ("skip", cfg.client.skip, skip)):
             if now != then:
                 configmod.set_value(path, "client", key, json.dumps(then))

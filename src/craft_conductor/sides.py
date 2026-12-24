@@ -249,8 +249,9 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
     """Put a server mod on one side (the Mods page's Server / Both / Players, or a fix after it stopped
     the server): ``players`` takes it off the server and keeps it in friends' download (client.only,
     and client.mods so the download has it, with its early builds when it was picked with those: #585),
-    ``server`` keeps it off friends' download (client.skip), ``both`` undoes either. Returns what
-    happens, in plain words."""
+    ``server`` keeps it off friends' download (client.skip), ``both`` undoes either (one that was for
+    players stays in friends' download until the server runs it again: client.kept, #627). Returns
+    what happens, in plain words."""
     import json
     from . import config as configmod
     if side not in SIDES:
@@ -268,6 +269,10 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
         names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
         if names & set(cfg.client.mods):
             configmod.set_client_mods(cfg.path, [x for x in cfg.client.mods if x not in names], cfg.client.channels)
+    if side == "both" and key in cfg.client.only:
+        source, pid = key.split(":", 1)
+        names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
+        configmod.set_client_mods(cfg.path, cfg.client.mods, cfg.client.channels, kept=[x for x in cfg.client.mods if x in names])
     if side == "players":
         source, pid = key.split(":", 1)
         entry = f"curseforge:{pid}" if source == "curseforge" else pid

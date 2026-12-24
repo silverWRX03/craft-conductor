@@ -154,3 +154,130 @@ def test_an_odd_note_in_the_lock_file_is_ignored(odd, alpha, http):
     now = again(m, http)
     assert now.lock.undone == {} and now.lock.minecraft == "1.21.1"
     assert set(friends(now)) == {"Good Mod", "New Mod", "Some Library"}
+
+
+# ------------------------------------------------------------------ mods friends had before the server got them too (#627)
+@pytest.fixture
+def theirs(alpha, modrinth):
+    """alpha, with two mods for players only, which friends have. The server doesn't start with Bad Map."""
+    m, c = alpha
+    modrinth.project("MAPM", "minimap", "Mini Map")
+    modrinth.version("MAPM", "1.0", ["1.21.1"])
+    modrinth.project("BADM", "badmap", "Bad Map")
+    modrinth.version("BADM", "1.0", ["1.21.1"], filename="crash-BAD-1.0.jar")
+    configmod.set_client_mods(m.config.path, [*m.config.client.mods, "minimap", "badmap"], {})
+    m.reload_config()
+    assert set(friends(m)) == {"Good Mod", "Mini Map", "Bad Map"}
+    return m, c
+
+
+def to_server(c, slug, side):
+    """What the Mods page sends for a Players mod set to Both or Server (app-mods.js, toServer)."""
+    source, mod_id = slug.split(":") if ":" in slug else ("modrinth", slug)
+    r = c.post(f"{BASE}/mods/add", {"source": source, "id": mod_id})
+    assert r[0] == 200, r[1]
+    if side == "server":
+        mods = c.get(f"{BASE}/client")[1]["mods"]
+        assert c.post(f"{BASE}/client", {"mods": [x for x in mods if x != slug]})[0] == 200
+    assert c.post(f"{BASE}/mods/side", {"key": r[1]["key"], "side": side})[0] == 200
+
+
+def sides_of(m):
+    return {x["name"]: x["side"] for x in PackBuilder(m).build("mc.example.com")["mods"] if x["name"] != "Fabric API"}
+
+
+def test_a_players_mod_set_to_both_stays_with_friends_all_the_time(theirs, http):
+    m, c = theirs
+    to_server(c, "minimap", "both")
+    for now in (m, again(m, http)):  # (before the update)
+        assert sides_of(now) == {"Good Mod": "both", "Mini Map": "both", "Bad Map": "client"}
+    assert update(m).ok and "Mini Map" in {x.name for x in m.lock.mods}
+    assert sides_of(m) == {"Good Mod": "both", "Mini Map": "both", "Bad Map": "client"} and left_out(m) == []
+
+
+@pytest.mark.parametrize("how", ["Both on the Mods page", "the mod browser", "with a new mod"])
+def test_friends_keep_a_mod_they_had_when_the_update_is_undone(how, theirs, http):
+    m, c = theirs
+    if how == "Both on the Mods page":
+        to_server(c, "badmap", "both")
+    else:
+        add(c, *(["badmap"] if how == "the mod browser" else ["minimap", "newmod"]))
+    undone(m)
+    for now in (m, again(m, http)):
+        assert set(friends(now)) == {"Good Mod", "Mini Map", "Bad Map"}
+        assert left_out(now) == (["New Mod", "Some Library"] if how == "with a new mod" else [])
+
+
+def test_a_players_mod_set_to_server_leaves_friends_download(theirs):
+    m, c = theirs
+    to_server(c, "minimap", "server")
+    assert set(friends(m)) == {"Good Mod", "Bad Map"} and m.config.client.kept == []
+    assert update(m).ok and set(friends(m)) == {"Good Mod", "Bad Map"}
+
+
+def test_a_mod_that_went_to_players_and_is_tried_on_both_again(alpha):
+    """New Mod stopped the server, went to Players, and is set to Both once more: friends keep it now."""
+    m, c = alpha
+    add(c, "newmod")
+    undone(m)
+    sides.set_side(m, "modrinth:NEW", "players")
+    assert set(friends(m)) == {"Good Mod", "New Mod", "Some Library"}
+    assert c.post(f"{BASE}/mods/side", {"key": "modrinth:NEW", "side": "both"})[0] == 200
+    assert "New Mod" in friends(m) and left_out(m) == []  # (before the update)
+    m.lock.failed_plans.clear()  # (the same mods again: tried at once)
+    undone(m)
+    assert "New Mod" in friends(m) and left_out(m) == []
+
+
+def test_taken_off_the_players_list_it_is_new_again(theirs):
+    m, c = theirs
+    to_server(c, "badmap", "both")
+    assert m.config.client.kept == ["badmap"]
+    undone(m)
+    assert c.post(f"{BASE}/mods/remove", {"source": "modrinth", "id": "badmap"})[0] == 200
+    assert "Bad Map" in friends(m)  # (only friends' now, as before)
+    assert c.post(f"{BASE}/client", {"mods": [x for x in m.config.client.mods if x != "badmap"]})[0] == 200
+    assert "Bad Map" not in friends(m) and m.config.client.kept == []
+    m.lock.failed_plans.clear()
+    add(c, "badmap")
+    undone(m)
+    assert set(friends(m)) == {"Good Mod", "Mini Map"} and left_out(m) == ["Bad Map"]
+
+
+def test_a_saved_list_that_puts_a_players_mod_on_the_server_too(theirs):
+    m, c = theirs
+    mods = [{"source": "modrinth", "id": x, "required": True, "channel": None, "datapack": False} for x in ("goodmod", "badmap", "newmod")]
+    entry = {"name": "All", "saved": 1, "minecraft": "1.21.1", "client_mods": [*m.config.client.mods, "newmod"],
+             "client_channels": {}, "mods": mods}
+    assert c.post(f"{BASE}/modsets/import", {"set": entry})[0] == 200
+    assert c.post(f"{BASE}/modsets/restore", {"name": "All"})[0] == 200
+    assert m.config.client.kept == ["badmap"]
+    undone(m)
+    assert {"Mini Map", "Bad Map"} <= set(friends(m)) and left_out(m)[0] == "New Mod"
+
+
+def test_a_curseforge_mod_set_to_both_stays_too(theirs, http):
+    from test_sides import serve_curseforge
+    m, c = theirs
+    serve_curseforge(http, {"cfmap": (4242, "Cf Map")})
+    configmod.set_value(m.config.path, "curseforge", "api_key", '"k"')
+    configmod.set_client_mods(m.config.path, [*m.config.client.mods, "curseforge:4242"], {})
+    m = again(m, http)
+    assert sides_of(m)["Cf Map"] == "client"
+    m, c = theirs
+    m.reload_config()
+    to_server(c, "curseforge:4242", "both")
+    assert m.config.client.kept == ["curseforge:4242"] and sides_of(again(m, http))["Cf Map"] == "both"
+    # Removed from the server, the page asks about friends' download too, as for one from Modrinth.
+    row = next(x for x in c.get(f"{BASE}/mods")[1]["configured"] if x["source"] == "curseforge")
+    assert row["for_players"] == "curseforge:4242"
+
+
+@pytest.mark.parametrize("odd", ['5', '"x"', '[5, "nobody", ["x"]]', '{a = 1}'])
+def test_an_odd_note_in_the_settings_file_is_ignored(odd, theirs):
+    m, c = theirs
+    configmod.set_value(m.config.path, "client", "kept", odd)
+    m.reload_config()
+    assert m.config.client.kept == []
+    to_server(c, "minimap", "both")
+    assert m.config.client.kept == ["minimap"] and "Mini Map" in friends(m)
