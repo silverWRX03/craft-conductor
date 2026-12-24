@@ -5021,13 +5021,15 @@ class Api:
             raise ApiError(400, "that isn't a Minecraft name")
         message = f"ignored {name}"
         if b.get("allow") is True:
+            if self.web.hub.reading_players(self.d):  # (as in player_action; the request stays, #597)
+                raise ApiError(409, "the server is starting; try again in a moment")
             message = self._players().act("whitelist-add", name)
             log.info("let %s in (whitelist)", name)
         self.web.hub.answer_join_request(self.sid, name)
         return {"ok": True, "message": message}
 
     def player_action(self, q, b) -> dict:
-        if self.d.state == "starting" or (self.d.state == "stopped" and self.d.job):
+        if self.web.hub.reading_players(self.d):
             # Editing the JSON files now could race with the server starting up.
             raise ApiError(409, "the server is starting; try again in a moment")
         action = str(b.get("action", ""))

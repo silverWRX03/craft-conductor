@@ -5013,5 +5013,8 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "देखें कि playit प्रोग्राम इस कंप्यूटर पर चल रहा है, और playit.gg का स्टेटस पेज भी देखें: वहाँ की खराबी Craft Conductor के बस में नहीं है।",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "टनल जवाब देता है, पर किसी दूसरे सर्वर से (\"{motd}\"): playit.gg में उसे इस सर्वर के पोर्ट पर लगाएँ।",
   "Working: friends can join through playit.gg.": "काम कर रही है: दोस्त playit.gg से जुड़ सकते हैं।",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg एक बाहरी सेवा है: देखें कि उसका प्रोग्राम यहाँ चल रहा है, और status.playit.gg देखें।"
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg एक बाहरी सेवा है: देखें कि उसका प्रोग्राम यहाँ चल रहा है, और status.playit.gg देखें।",
+  "Not in this backup, so kept but switched off: {file}": "इस बैकअप में नहीं है, इसलिए रखा गया, पर बंद करके: {file}",
+  "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "कुछ नहीं बदला गया: Craft Conductor यह नहीं बता सकता कि कौन-से मॉड और फ़ाइलें मॉडपैक से आई थीं, क्योंकि वह {pack} को दोबारा नहीं पा सका: {why}",
+  "the modpack's file doesn't match its checksum": "मॉडपैक की फ़ाइल अपने चेकसम से मेल नहीं खाती"
 }

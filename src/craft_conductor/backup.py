@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import errno
+import filecmp
 import gzip
 import hashlib
 import io
+import itertools
 import json
 import logging
 import os
@@ -387,7 +389,7 @@ def _restore_filter(staging: Path, skipped: safearchive.Skipped):
     return check
 
 
-def restore(archive: Path, server_dir: Path) -> dict:
+def restore(archive: Path, server_dir: Path, own: Iterable[str] = ()) -> dict:
     """Replace ``server_dir`` with the archive's contents.
 
     The backup is unpacked next to the server first (``<dir>.restoring``); the server is only
@@ -399,6 +401,9 @@ def restore(archive: Path, server_dir: Path) -> dict:
     computer or account) is the server's own copy, moved into the new folder before the swap
     (``kept.json`` says what, so an interruption puts it back: ``recover``). Returns what
     happened to the locked part: {"locked": [...], "opened": [...], "why": ..., "kept": [...]}.
+
+    ``own``: mod files of the owner's own in the server folder ("mods/x.jar", or "mods/x.jar.disabled"). One the
+    backup hasn't got would be gone for good: it's kept, switched off, and ``result["own"]`` says as which file (#595).
     """
     staging = server_dir.with_name(server_dir.name + ".restoring")
     aside = server_dir.with_name(server_dir.name + ".replaced")
@@ -418,6 +423,7 @@ def restore(archive: Path, server_dir: Path) -> dict:
         # accounts meanwhile. (On Windows the folder has the server folder's own access, beside it.)
         os.chmod(staging, 0o700)
     result = {"locked": [], "opened": [], "why": None, "kept": []}
+    kept_own: dict[str, str] = {}
     try:
         with tarfile.open(archive, "r:gz") as tar:
             tar.extractall(staging, filter=_restore_filter(staging, skipped))
@@ -430,6 +436,9 @@ def restore(archive: Path, server_dir: Path) -> dict:
         props = staging / "server" / "server.properties"
         if props.is_file() and parts.properties_without_secrets(props.read_bytes().decode("latin-1"))[1]:
             private.protect(props)  # (unpacked with the folder's permissions: its passwords are this account's only)
+        for rel in own:
+            if (as_file := keep_switched_off(server_dir / rel, staging / "server" / rel)) is not None:
+                kept_own[rel] = PurePosixPath(rel).with_name(as_file).as_posix()
     except BaseException as e:
         _drop_staging(staging, server_dir)
         reason = _why(e, server_dir)
@@ -467,7 +476,28 @@ def restore(archive: Path, server_dir: Path) -> dict:
     rmtree(aside, ignore_errors=True)
     if aside.exists():
         log.warning("the backup is in place, but the server folder it replaced couldn't be deleted: it's in %s", aside)
-    return result
+    return {**result, "own": kept_own}
+
+
+OFF = ".disabled"  # (a mod file with this after its name isn't loaded: Manager.set_jar)
+
+
+def keep_switched_off(jar: Path, dest: Path) -> str | None:
+    """Copy a mod file of the owner's own next to ``dest``, switched off: the name it got, or None when that folder
+    has the same file already, on or off and whatever its name. Another file of its name there stays as it is (this
+    one is "x (2).jar", the next one "x (3).jar")."""
+    if not jar.is_file() or safearchive.is_link(jar):
+        return None
+    if any(p.is_file() and filecmp.cmp(jar, p, shallow=False)
+           for pattern in ("*.jar", "*.jar" + OFF) for p in dest.parent.glob(pattern)):
+        return None
+    stem = dest.name.removesuffix(OFF).removesuffix(".jar")
+    base = re.sub(r" \(\d+\)$", "", stem)
+    for name in itertools.chain([stem], (f"{base} ({n})" for n in itertools.count(2))):
+        if not any(dest.with_name(name + x).exists() for x in (".jar", ".jar" + OFF)):
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(jar, dest.with_name(name + ".jar" + OFF))
+            return name + ".jar" + OFF
 
 
 def _about_file(path: Path) -> dict | None:

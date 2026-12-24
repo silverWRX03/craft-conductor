@@ -5013,5 +5013,8 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "تأكد من أن برنامج playit يعمل على هذا الكمبيوتر، وراجع صفحة حالة playit.gg: أي عطل هناك خارج عن سيطرة Craft Conductor.",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "النفق يجيب، لكن من خادم آخر (\"{motd}\"): وجّهه في playit.gg إلى منفذ هذا الخادم.",
   "Working: friends can join through playit.gg.": "يعمل: يستطيع الأصدقاء الانضمام عبر playit.gg.",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg خدمة خارجية: تأكد من أن برنامجها يعمل هنا وراجع status.playit.gg."
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg خدمة خارجية: تأكد من أن برنامجها يعمل هنا وراجع status.playit.gg.",
+  "Not in this backup, so kept but switched off: {file}": "غير موجود في هذه النسخة الاحتياطية، لذا أُبقي عليه لكنه متوقف: {file}",
+  "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "لم يتغير شيء: لا يستطيع Craft Conductor معرفة الإضافات والملفات التي جاءت من الحزمة، لأنه لم يتمكن من الحصول على {pack} مجددًا: {why}",
+  "the modpack's file doesn't match its checksum": "ملف الحزمة لا يطابق المجموع الاختباري الخاص به"
 }

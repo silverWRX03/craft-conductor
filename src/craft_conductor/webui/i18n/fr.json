@@ -5013,5 +5013,8 @@
   "Check that the playit program is running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands.": "Vérifiez que le programme playit tourne sur cet ordinateur, et consultez la page d'état de playit.gg : une panne là-bas ne dépend pas de Craft Conductor.",
   "The tunnel answers, but with another server (\"{motd}\"): in playit.gg, point it at this server's port.": "Le tunnel répond, mais avec un autre serveur (\"{motd}\") : dans playit.gg, dirigez-le vers le port de ce serveur.",
   "Working: friends can join through playit.gg.": "Ça marche : vos amis peuvent rejoindre via playit.gg.",
-  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg est un service externe : vérifiez que son programme tourne ici, et consultez status.playit.gg."
+  "playit.gg is an outside service: check its program runs here and status.playit.gg.": "playit.gg est un service externe : vérifiez que son programme tourne ici, et consultez status.playit.gg.",
+  "Not in this backup, so kept but switched off: {file}": "Absent de cette sauvegarde, donc conservé mais désactivé : {file}",
+  "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "rien n'a été modifié : Craft Conductor ne peut pas savoir quels mods et fichiers viennent du modpack, car il n'a pas pu récupérer {pack} de nouveau : {why}",
+  "the modpack's file doesn't match its checksum": "le fichier du modpack ne correspond pas à sa somme de contrôle"
 }

@@ -109,6 +109,59 @@ def test_letting_in_and_the_role():
     assert hub.asked == [("beta", "Alex", "discord:42")]
 
 
+def test_letting_in_while_the_server_starts(hub_env, http, monkeypatch):
+    """Minecraft reads the whitelist early in its start, so a friend let in just then couldn't join, and was
+    told they could (#597). They're told to try again, and a request that's waiting stays."""
+    from craft_conductor.daemon import Daemon
+    from craft_conductor.players import MOJANG_PROFILE, PlayerError
+    from test_hub import login
+    hub, c = hub_env
+    login(c)
+    http.json[f"{MOJANG_PROFILE}/Steve"] = {"id": "0" * 32, "name": "Steve"}
+    whitelist = hub.get("alpha").m.server_dir / "whitelist.json"
+    hub.add_join_request("alpha", "Steve", "203.0.113.5")
+    bot = WhitelistBot(hub, "x" * 60, {"mode": "allow"})
+    with monkeypatch.context() as patch:
+        patch.setattr(Daemon, "state", property(lambda self: "starting"))
+        assert bot.handle(interaction("Steve", "alpha")) == "Steve wasn't let in: the server is starting; try again in a moment"
+    assert [r["name"] for r in hub.join_requests["alpha"]] == ["Steve"] and not whitelist.exists()
+    # Nor is any other refusal said as "can join now".
+    def refuse(*_):
+        raise PlayerError("there is no Minecraft account named 'Steve'")
+    with monkeypatch.context() as patch:
+        patch.setattr("craft_conductor.players.Players.act", refuse)
+        assert bot.handle(interaction("Steve", "alpha")) == "Steve wasn't let in: there is no Minecraft account named 'Steve'"
+    assert [r["name"] for r in hub.join_requests["alpha"]] == ["Steve"]
+
+
+def test_allowing_a_request_while_the_server_starts(hub_env, http, monkeypatch):
+    """Allow on the Players page, just then: the same (#597). Ignore changes nothing on the server, so it works."""
+    from craft_conductor.daemon import Daemon
+    from craft_conductor.players import MOJANG_PROFILE
+    from test_hub import login
+    hub, c = hub_env
+    login(c)
+    http.json[f"{MOJANG_PROFILE}/Steve"] = {"id": "0" * 32, "name": "Steve"}
+    whitelist = hub.get("alpha").m.server_dir / "whitelist.json"
+    for name in ("Steve", "Alex"):
+        hub.add_join_request("alpha", name, "203.0.113.5")
+
+    def answer(name, allow):
+        code, body, _ = c.post("/api/servers/alpha/join-requests/answer", {"name": name, "allow": allow})
+        return code, body
+    for state, job in (("starting", None), ("stopped", {"name": "start"})):
+        with monkeypatch.context() as patch:
+            patch.setattr(Daemon, "state", property(lambda self: state))
+            patch.setattr(hub.get("alpha"), "job", job)
+            code, body = answer("Steve", True)
+            assert code == 409 and "the server is starting; try again in a moment" in json.dumps(body), (state, code, body)
+            assert "Steve" in [r["name"] for r in hub.join_requests["alpha"]] and not whitelist.exists()
+            assert answer("Alex", False)[0] == 200
+    assert [r["name"] for r in hub.join_requests["alpha"]] == ["Steve"]
+    assert answer("Steve", True)[0] == 200  # (once it isn't starting any more)
+    assert hub.join_requests["alpha"] == [] and "Steve" in whitelist.read_text(encoding="utf-8")
+
+
 def test_turning_it_on_needs_a_bot(hub_env):
     from test_hub import login
     hub, c = hub_env

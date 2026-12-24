@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from craft_conductor import lock as lockmod, transfer
+from craft_conductor import config as configmod, lock as lockmod, modpack, packupdate, transfer
 from craft_conductor.properties import read_properties
 
 from test_hub import login
@@ -190,6 +190,82 @@ def test_an_export_carries_what_was_chosen_and_locks_the_secrets_chosen(hub_env,
     other = hub.get(skip["id"]).m
     fresh = read_properties(other.server_dir / "server.properties")["rcon.password"]
     assert fresh and fresh != "fake-rcon-password" and not (other.server_dir / "banned-ips.json").exists()
+
+
+def pack_server(make_config, http, modrinth):
+    """A server made from a modpack: one of its mods left out, one of its configs edited since."""
+    from test_manager import manager, update
+    from test_pack_update import build, publish
+    good1, old = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), build(http, modrinth, "OLDMODAA", "OLDV0001", "Old Mod")
+    cut = build(http, modrinth, "CUTMODAA", "CUTV0001", "Cut Mod")
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [good1, old, cut],
+            {"overrides/config/a.txt": "one", "overrides/config/mine.txt": "pack"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKV001", http, exclude=[cut["path"]])
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.server_dir / "config" / "mine.txt").write_text("mine")
+    good2, new = build(http, modrinth, "GOODMODA", "GOODV002", "Good Mod"), build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")
+    publish(http, "PACKV002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [good2, new, cut],
+            {"overrides/config/a.txt": "two", "overrides/config/mine.txt": "pack 2"})
+    return m
+
+
+def test_a_modpacks_server_is_updated_after_a_move_as_before(tmp_path, make_config, http, modrinth):
+    """The export left out what the pack had put where, so on the new computer a pack update kept the mods the pack
+    had dropped, brought back the one left out, and wrote over the owner's config without a word (#589)."""
+    from types import SimpleNamespace
+
+    from test_manager import manager
+    here = pack_server(make_config, http, modrinth)
+    archive = transfer.export(here, tmp_path / "exports" / "alpha.craft-conductor.zip")
+    transfer.import_into(archive, tmp_path / "there")
+    assert packupdate.load_state(tmp_path / "there") == packupdate.load_state(here.config.root)
+    m = manager(configmod.load(tmp_path / "there"), http, ["1.21.1"])
+    message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKV002")
+    assert {x.name: x.version_id for x in m.lock.mods} == {"Good Mod": "GOODV002", "New Mod": "NEWV0001"}
+    assert (m.server_dir / "config" / "mine.txt").read_text() == "mine" and "config/mine.txt" in message
+    assert (m.server_dir / "config" / "a.txt").read_text() == "two"
+
+
+GOOD = {"mods": {"modrinth:AAAAAAAA": "BBBBBBBB"}, "friends": {"curseforge:12": "34"}, "removed": ["modrinth:CCCCCCCC"],
+        "files": {"config/a.txt": "0" * 40}}
+PLAYERS = {"url": "https://github.com/x/y/releases/download/1/a.jar", "server": True, "sha1": "0" * 40, "sha512": "0" * 128}
+PACK_TOML = '[server]\nloader = "vanilla"\n[modpack]\nsource = "modrinth"\nproject = "PACKPROJ"\nversion = "PACKV001"\nname = "X"\n'
+
+
+@pytest.mark.parametrize("record, kept", [
+    (json.dumps(GOOD), True),
+    ("{", False), pytest.param("[" * 100_000, False, id="nested"), ("[]", False), ("{}", False), ("\ud800".encode("utf-8", "surrogatepass"), False),
+    (json.dumps({**GOOD, "mods": 5}), False), (json.dumps({**GOOD, "mods": {"modrinth:AAAAAAAA": 5}}), False),
+    (json.dumps({**GOOD, "friends": {"../x": "1"}}), False), (json.dumps({**GOOD, "removed": {"a": 1}}), False),
+    (json.dumps({**GOOD, "removed": [5]}), False), (json.dumps({**GOOD, "files": {"config/a.txt": "no checksum"}}), False),
+    (json.dumps({**GOOD, "files": {"mods/../../x.jar": "0" * 40}}), False),
+    # Its mods for players that aren't on Modrinth (#590): friends are sent to these addresses.
+    (json.dumps({**GOOD, "players": {"mods/a.jar": PLAYERS, "mods/b.jar": {k: PLAYERS[k] for k in ("url", "server", "sha512")}}}), True),
+    *((json.dumps({**GOOD, "players": players}), False) for players in (
+        [], {"mods/a.jar": 5}, {"mods/../a.jar": PLAYERS}, {"mods/x/a.jar": PLAYERS}, {"config/a.jar": PLAYERS}, {"mods/a.exe": PLAYERS},
+        {"mods/a\n.jar": PLAYERS}, {"mods/con.jar": PLAYERS}, {"mods/a.jar": {}}, {"mods/a.jar": {**PLAYERS, "extra": 1}})),
+    *((json.dumps({**GOOD, "players": {"mods/a.jar": {**PLAYERS, **bad}}}), False) for bad in (
+        {"url": "http://github.com/a.jar"}, {"url": "https://example.com/a.jar"}, {"url": "https://github.com@example.com/a.jar"},
+        {"url": None}, {"server": "yes"}, {"sha1": "0" * 39}, {"sha1": None}, {"sha512": "0" * 40}))])
+def test_an_exports_modpack_record_is_checked(tmp_path, record, kept):
+    """An export can come from anyone, and a damaged record would be read as "nothing came from the pack"."""
+    archive = tmp_path / "x.craft-conductor.zip"
+    archive.write_bytes(zip_with({"craft-conductor-export.json": json.dumps({"format": 1, "name": "X"}),
+                                  "craft-conductor.toml": PACK_TOML, "modpack.json": record, "server/world/level.dat": "ok"}))
+    root = tmp_path / "there"
+    transfer.import_into(archive, root)
+    assert (root / "server" / "world" / "level.dat").read_text() == "ok"
+    assert packupdate.state_path(root).exists() == kept
+
+
+def test_a_server_without_a_modpack_gets_no_record(tmp_path):
+    archive = tmp_path / "x.craft-conductor.zip"
+    archive.write_bytes(zip_with({"craft-conductor-export.json": json.dumps({"format": 1, "name": "X"}),
+                                  "craft-conductor.toml": '[server]\nloader = "vanilla"\n', "modpack.json": json.dumps(GOOD)}))
+    transfer.import_into(archive, tmp_path / "there")
+    assert not packupdate.state_path(tmp_path / "there").exists()
 
 
 def zip_with(files: dict) -> bytes:

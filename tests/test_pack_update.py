@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import config as configmod, modpack, packupdate
+from craft_conductor import config as configmod, modpack, packfiles, packupdate
 from craft_conductor.config import ModSpec, Pin
 from craft_conductor.mods.modrinth import API as MODRINTH
 
@@ -39,6 +39,7 @@ def build(http, modrinth, pid: str, vid: str, name: str) -> dict:
 def publish(http, vid: str, name: str, date: str, files: list[dict], overrides: dict[str, str], loader: str = "0.16.0",
             minecraft: str = "1.21.1") -> None:
     """A version of the pack on Modrinth."""
+    packfiles._known.clear()  # (another test's pack with the same ids)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("modrinth.index.json", json.dumps({
