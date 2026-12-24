@@ -3,6 +3,7 @@ what isn't changed stays as it was. Nothing goes over the internet: Modrinth is 
 import dataclasses
 import errno
 import json
+import os
 import shutil
 import subprocess
 import tarfile
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import backup, config as configmod, setup as setupmod, transfer, world
+from craft_conductor import backup, config as configmod, packupdate, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
@@ -355,6 +356,99 @@ def disk_full(*a, **k):
     raise OSError(errno.ENOSPC, "No space left on device")
 
 
+OWN_WORLD = {"world/level.dat": "the pack's", "world/region/r.9.9.mca": "the pack's", "world/datapacks/p.zip": "pack"}
+
+
+def test_the_page_and_the_server_have_the_same_world_over_three_tries(setup, http, modrinth, monkeypatch, tmp_path):
+    """The first try stops while the world is copied in (the disk is full), the second one is ended at each of its steps, the
+    third one works: the page showed the person's world, and the server had the modpack's own."""
+    sent, moments = pack(http, modrinth, **OWN_WORLD), []
+    with monkeypatch.context() as m:
+        m.setattr(world, "_extract", disk_full)
+        setup.first_try(False, **sent, world=setup.upload())
+    assert "No space left on device" in setup.hub.get(setup.sid).last_job["message"] and setup.worlds() == []
+
+    def ended_at(module, name):
+        real = getattr(module, name)
+
+        def step(*a, **k):
+            moments.append(shutil.copytree(setup.root, tmp_path / "moments" / f"{len(moments)}-{name}", ignore=shutil.ignore_patterns("*.tmp", "logs")))
+            return real(*a, **k)
+        m.setattr(module, name, step)
+    setup.is_down = "late"
+    with monkeypatch.context() as m:
+        for module, name in ((packupdate, "copy_member"), (setupmod, "_make_way"), (setupmod, "_write_note"), (world, "put")):
+            ended_at(module, name)
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert setup.level() == WORLD and len(moments) > 6
+    setup.hub.delete(setup.sid, delete_files=True)   # (its port is free for each copy)
+    wrong = []
+    for copy in moments:
+        setup.sid = f"copy{copy.name}".replace("_", "-")
+        root = setup.hub.home / "servers" / setup.sid
+        shutil.copytree(copy, root)
+        setup.hub._attach(setup.sid, root)
+        shown = setup.current()["world"]
+        assert setup.again(**sent)[0] == 200
+        setup.wait()
+        if not shown or shown["name"] != "Castle" or setup.level() != WORLD or (setup.server / "world" / "region").exists():
+            wrong.append((copy.name, shown, setup.level()))
+        setup.hub.delete(setup.sid, delete_files=True)
+    assert not wrong
+
+
+@pytest.mark.parametrize("nth", range(1, 7))
+@pytest.mark.parametrize("own_world", [False, True])
+def test_a_paper_servers_three_folders_stay_one_world(setup, http, modrinth, monkeypatch, nth, own_world):
+    """Ended between two of them, the next try deleted the Nether and the End, or put them away as "world-old_nether"."""
+    setup.first_try(port=25599, world=setup.upload())
+    mine = {f"world{side}/{side or 'x'}.mca": b"mine" for side in ("", "_nether", "_the_end")} | {"world/level.dat": WORLD}
+    for name, data in mine.items():
+        (setup.server / name).parent.mkdir(exist_ok=True)
+        (setup.server / name).write_bytes(data)
+    sent, put, puts = pack(http, modrinth, **(OWN_WORLD if own_world else {})), world.put, []
+
+    def ended(new, dest):   # (three are set aside, then three go back)
+        puts.append(dest)
+        if len(puts) >= nth:
+            raise KeyError("ended")
+        return put(new, dest)
+    with monkeypatch.context() as m:
+        m.setattr(world, "put", ended)
+        m.setattr(setupmod, "world_back", lambda *a: None)
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert len(puts) == nth and setup.current()["world"]["name"] == "Castle"
+    assert setup.restart().again(**sent)[0] == 200 and setup.wait()["ok"]
+    theirs = {"world/datapacks/p.zip": b"pack"} if own_world else {}
+    assert {k: v for k, v in everything_in(setup.server).items() if k.startswith(("world", ".world"))} == {**mine, **theirs}
+
+
+def test_what_an_ended_try_left_beside_the_world_goes(setup):
+    """Half a copy of the world, or a modpack's files that are in the world by now, stayed, and went into every backup."""
+    setup.first_try(port=25599, world=setup.upload())
+    for name in (".world.importing/level.dat", ".other.importing/region/r.0.0.mca", ".world.replaced/datapacks/p.zip", ".kept.replaced/level.dat"):
+        (setup.server / name).parent.mkdir(parents=True)
+        (setup.server / name).write_bytes(b"x")
+    assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
+    assert sorted(p.name for p in setup.server.glob(".*")) == [".kept.replaced"]   # (a whole world: never by itself)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds a file that's open")
+def test_the_note_waits_for_whoever_has_it_open(tmp_path, monkeypatch):
+    """A virus scanner had just opened it: "What you chose couldn't be saved, so setup stopped"."""
+    setupmod.mark_pending(tmp_path, setupmod.SetupSpec.from_dict({"loader": "fabric", "minecraft": "1.21.1", "accept_eula": True, "motd": "x"}))
+    replace, held = os.replace, [1, 1]
+
+    def busy(a, b):
+        if held:
+            held.pop()
+            raise PermissionError(13, "Access is denied")
+        return replace(a, b)
+    monkeypatch.setattr(os, "replace", busy)
+    setupmod._write_note(tmp_path, {**setupmod.noted(tmp_path), "owner_name": "Steve"})
+    assert not held and setupmod.noted(tmp_path)["owner_name"] == "Steve"
+
+
 def test_choices_that_cant_be_saved_stop_the_setup(setup, monkeypatch):
     """Before anything is made: gone on without them, the next try didn't know there was a world to bring in."""
     said = "What you chose couldn't be saved, so setup stopped: No space left on device. If the disk is full, free some space, then try again."
@@ -374,6 +468,23 @@ def test_choices_that_cant_be_saved_stop_the_setup(setup, monkeypatch):
     assert setup.hub.get(setup.sid).last_job["message"].startswith(said) and setup.worlds() == []
     assert setup.restart().current()["world"]["name"] == "Castle"
     assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
+
+
+@pytest.mark.parametrize("then", ["a new world", "the first one after all"])
+def test_without_the_world_after_all_when_that_couldnt_be_saved(setup, monkeypatch, then):
+    """The page counts it as said once it's sent, so the next press in the same visit didn't repeat it, and the first try's
+    world came in while the page showed none."""
+    choice = setup.upload()
+    setup.first_try("late", world=choice)
+    assert setup.level() == WORLD
+    write_text = Path.write_text
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_text", lambda p, *a, **k: disk_full() if p.name == setupmod.PENDING + ".part" else write_text(p, *a, **k))
+        assert setup.again(world="", replace_world=True)[0] == 200 and "couldn't be saved" in setup.wait()["message"]
+    for setup.is_down in ("late", False):   # (it fails once more, then it works)
+        assert setup.again(world="" if then == "a new world" else choice)[0] == 200
+        assert setup.wait()["ok"] is (not setup.is_down)
+        assert (setup.level(), setup.worlds()) == ((None, []) if then == "a new world" else (WORLD, ["world"]))
 
 
 def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
