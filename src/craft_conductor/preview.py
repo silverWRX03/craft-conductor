@@ -650,11 +650,16 @@ class MapSession:
         """Make the land in a square (``center`` None: around the spawn), waiting until it's saved.
         ``report(step, progress)`` hears how it's going."""
         from . import worldtools
+        from .manager import ClosingDown
         report = report or (lambda step, progress: None)
         self.last_used = time.monotonic()
         if not (self.proc and self.proc.running):
             report("Starting a private server to make the world…", None)
-            self.proc = self.m.start_server()
+            self.m.on_process = lambda p: setattr(self, "proc", p)  # (known from its launch, to stop it if need be)
+            try:
+                self.proc = self.m.start_server()
+            except ClosingDown:
+                raise InterruptedError from None
         proc = self.proc
         report("Making the world…", 0.0)
         mark = proc.line_count
@@ -733,6 +738,7 @@ class MapSession:
         with self.lock:
             self.closed = True
         self.cancel.set()
+        self.m.no_more_starts()
         self.stop_server()
 
     def _watch(self) -> None:

@@ -188,6 +188,9 @@ class Trial:
         """Craft Conductor is quitting: end the test, and the throwaway server it may be booting (a
         process of its own, which would otherwise keep running after Craft Conductor)."""
         self.cancel.set()
+        m = self.m
+        if m is not None:
+            m.no_more_starts()
         proc = self.proc
         if proc is not None and proc.running:
             proc.stop(10)
@@ -216,6 +219,8 @@ class Trial:
             self.say(f"  ✗ can't be installed: {why}")
             return False, why, None
         result = self.m.apply(decision.plan, verify=True)
+        if self.m.closing:
+            raise InterruptedError
         if result.ok:
             self.say(f"  ✓ started fine (Minecraft {decision.plan.minecraft})")
             return True, "", None

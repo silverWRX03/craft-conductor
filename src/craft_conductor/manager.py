@@ -63,6 +63,13 @@ class LeftRunning(UpgradeError):
         super().__init__(self.WORDS)
 
 
+class ClosingDown(UpgradeError):
+    """Craft Conductor is closing (Manager.no_more_starts): this start isn't made, or was cut short by it."""
+
+    def __init__(self):
+        super().__init__("not started: Craft Conductor is closing")
+
+
 class ManualDownloadRequired(UpgradeError):
     def __init__(self, mods: list[ModFile], folder: Path):
         self.mods = mods
@@ -150,6 +157,7 @@ class Manager:
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
         self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
+        self._launching, self.closing = threading.Lock(), False  # (no_more_starts)
         #: called with every line of server output (the web UI's console uses this)
         self.on_line: Callable[[str], None] | None = None
         #: called with each server process as soon as it has been launched
@@ -552,6 +560,12 @@ class Manager:
         return ServerProcess(self.launch_argv(lock), self.server_dir, echo=self.echo, on_line=self.on_line,
                              cpu_cores=s.cpu_cores, priority=s.priority)
 
+    def no_more_starts(self) -> None:
+        """Once this returns, no Minecraft is started any more, and one that was is known (``on_process``): for whoever
+        closes, so that a start under way doesn't leave one running with nothing looking after it (#619)."""
+        with self._launching:
+            self.closing = True
+
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
         if not self.eula_accepted():
             raise UpgradeError(f"the Minecraft EULA has not been accepted ({self.server_dir / 'eula.txt'}); "
@@ -561,13 +575,20 @@ class Manager:
         started = time.time()
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
         leftover.hear_ctrl_c()
-        proc.start()
-        if proc.proc is not None:
-            leftover.note(self.config.state_dir, self.server_dir, proc.proc.pid)
-            self.java.lease(proc.argv[0], proc.proc.pid)  # (its Java isn't removed while it runs)
-        if self.on_process:
-            self.on_process(proc)
+        with self._launching:
+            if self.closing:
+                raise ClosingDown()
+            proc.start()
+            if proc.proc is not None:
+                leftover.note(self.config.state_dir, self.server_dir, proc.proc.pid)
+                self.java.lease(proc.argv[0], proc.proc.pid)  # (its Java isn't removed while it runs)
+            if self.on_process:
+                self.on_process(proc)
         if not proc.wait_ready(self.config.server.startup_timeout):
+            if self.closing:  # (it was stopped: nothing is wrong with it)
+                proc.stop(self.config.server.stop_timeout)
+                self.ended(proc)
+                raise ClosingDown()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
             proc.stop(self.config.server.stop_timeout)
@@ -848,7 +869,10 @@ class Manager:
             self.lock = new_lock
             lockmod.save(self.config.root, self.lock)
         except Exception as e:
-            log.exception("update failed; rolling back")
+            if isinstance(e, ClosingDown):
+                log.info("Craft Conductor is closing: the update isn't finished, and is taken back")
+            else:
+                log.exception("update failed; rolling back")
             if proc is not None and proc.running:
                 proc.stop(self.config.server.stop_timeout)
                 self.ended(proc)
@@ -887,6 +911,11 @@ class Manager:
                     pass
                 self.notifier.send(message)
                 return Result(False, message, None, archive)
+        if isinstance(error, ClosingDown):  # (nothing is wrong with the update: it isn't kept from being tried again)
+            self._journal_end()
+            message = f"Update not done ({title}): Craft Conductor is closing. Nothing was changed."
+            log.info("%s", message)
+            return Result(False, message, None, archive)
         # Remember this exact combination so it is not retried until something changes.
         self.lock.failed_plans[plan.fingerprint] = reason
         self.lock.undone.update(self._new_in(plan))

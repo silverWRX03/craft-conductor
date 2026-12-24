@@ -25,7 +25,7 @@ from typing import Any, Callable
 from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
 from .http import HttpError, sha1_file
 from .java import process_mark, same_process
-from .manager import LeftRunning, Manager, ManualDownloadRequired
+from .manager import ClosingDown, LeftRunning, Manager, ManualDownloadRequired
 from .process import JOINED, LEFT, READY, ServerProcess, check_command, exit_words
 
 log = logging.getLogger(__name__)
@@ -37,6 +37,7 @@ SELF_CHECK_INTERVAL = 24 * 3600
 MANUAL_WAIT = 12 * 3600  # how long setup waits for mods to be downloaded by hand
 MANUAL_POLL = 10         # seconds between looks in the manual-downloads folder while it waits
 RESTART_WARNING = 60     # seconds players are given when Restart is pressed with them on (and the owner agrees)
+CLOSE_WAIT = 30          # seconds a start cut short by closing gets to put things right (an update's files)
 STOP_WARNING = 60        # seconds players are given when a stop request asks for a warning (the uninstall)
 STOP_REQUEST = "stop-requested"
 PID_FILE = "daemon.pid"
@@ -378,7 +379,7 @@ class Daemon:
             ok, message = True, ""
             try:
                 message = fn(*args) or "done"
-            except LeftRunning as e:  # (nothing was touched, and the Dashboard says what to do: no report)
+            except (ClosingDown, LeftRunning) as e:  # (nothing was touched, and the Dashboard says what to do: no report)
                 ok, message = False, str(e)
                 log.warning("%s: %s", name, message)
             except Exception as e:
@@ -425,6 +426,8 @@ class Daemon:
                 return "updated and started"
         try:
             self.m.start_server()
+        except ClosingDown:
+            raise
         except Exception:
             self._explain(getattr(self.m, "last_start_lines", None) or [], "start")
             if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
@@ -817,17 +820,30 @@ class Daemon:
         finally:
             if ui:
                 ui.stop()
-            if self.proc and self.proc.running:
-                log.info("stopping server")
-                self.proc.stop(self.m.config.server.stop_timeout)
-                self._ended()
+                ui.hub.stop_throwaway_servers()
+            self._close_server()
             self.activity.all_left()
             logging.getLogger("craft_conductor").removeHandler(handler)
             drop_pid(pid_path(self.m))
 
+    def _close_server(self) -> None:
+        """Craft Conductor is closing: stop the server, one that's only just starting included, and let nothing start
+        any more (a start, a restart or an update under way would leave its Minecraft running: #619)."""
+        self.m.no_more_starts()
+        if not (self.proc and self.proc.running):
+            return
+        cut_short = self.job is not None and not self.proc.ready.is_set()
+        log.info("stopping server")
+        self.proc.stop(self.m.config.server.stop_timeout)
+        self._ended()
+        if cut_short and self.ops.acquire(timeout=CLOSE_WAIT):  # (an update puts the files back that it was trying)
+            self.ops.release()
+
     def _boot(self) -> str:
         try:
             return self.start_server()
+        except ClosingDown:
+            raise
         except Exception:
             self.want_running = False
             if not self.web_enabled:
