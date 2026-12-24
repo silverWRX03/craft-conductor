@@ -5289,5 +5289,8 @@
   "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "它的 Minecraft 从之前起仍在运行：Craft Conductor 还没来得及停止它就被关闭了。按“停止”会保存世界并结束它。",
   "The server is starting: it takes connections on port {port} once it's up.": "服务器正在启动：启动完成后会在端口 {port} 上接受连接。",
   "not started: Craft Conductor is closing": "未启动：Craft Conductor 正在关闭",
-  "Update not done ({what}): Craft Conductor is closing.": "未进行更新（{what}）：Craft Conductor 正在关闭。"
+  "Update not done ({what}): Craft Conductor is closing.": "未进行更新（{what}）：Craft Conductor 正在关闭。",
+  "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} 调用了只有玩家电脑才有的 Minecraft 内容。",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "如果只有玩家需要它，就把它移到玩家的模组中：从下次启动起它不在服务器上，但仍保留在朋友的下载里。",
+  "Blocks and items it added to the world would go too (a backup is made first).": "它加到世界里的方块和物品也会消失（会先做一个备份）。"
 }

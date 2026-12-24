@@ -5289,5 +5289,8 @@
   "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "Son Minecraft est encore en marche depuis la dernière fois : Craft Conductor a été fermé avant de pouvoir l'arrêter. Arrêter enregistre son monde et y met fin.",
   "The server is starting: it takes connections on port {port} once it's up.": "Le serveur démarre : il acceptera les connexions sur le port {port} une fois lancé.",
   "not started: Craft Conductor is closing": "non démarré : Craft Conductor se ferme",
-  "Update not done ({what}): Craft Conductor is closing.": "Mise à jour non faite ({what}) : Craft Conductor se ferme."
+  "Update not done ({what}): Craft Conductor is closing.": "Mise à jour non faite ({what}) : Craft Conductor se ferme.",
+  "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} a cherché des parties de Minecraft que seuls les ordinateurs des joueurs possèdent.",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Si seuls les joueurs en ont besoin, déplacez-le vers les mods des joueurs : il n'est plus sur le serveur dès le prochain démarrage et reste dans le téléchargement pour les amis.",
+  "Blocks and items it added to the world would go too (a backup is made first).": "Les blocs et objets qu'il a ajoutés au monde disparaîtraient aussi (une sauvegarde est faite avant)."
 }

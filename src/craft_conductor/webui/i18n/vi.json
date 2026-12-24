@@ -5289,5 +5289,8 @@
   "Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves its world and ends it.": "Minecraft của nó vẫn đang chạy từ trước: Craft Conductor bị đóng trước khi kịp dừng nó. Dừng sẽ lưu thế giới và kết thúc nó.",
   "The server is starting: it takes connections on port {port} once it's up.": "Máy chủ đang khởi động: nó sẽ nhận kết nối trên cổng {port} khi đã chạy xong.",
   "not started: Craft Conductor is closing": "không khởi động: Craft Conductor đang đóng",
-  "Update not done ({what}): Craft Conductor is closing.": "Chưa cập nhật ({what}): Craft Conductor đang đóng."
+  "Update not done ({what}): Craft Conductor is closing.": "Chưa cập nhật ({what}): Craft Conductor đang đóng.",
+  "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} đã dùng tới những phần của Minecraft mà chỉ máy người chơi mới có.",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Nếu chỉ người chơi cần nó, hãy chuyển nó sang mod của người chơi: nó sẽ không còn trên máy chủ từ lần khởi động sau và vẫn có trong bản tải về cho bạn bè.",
+  "Blocks and items it added to the world would go too (a backup is made first).": "Các khối và vật phẩm nó đã thêm vào thế giới cũng sẽ mất (một bản sao lưu được tạo trước)."
 }

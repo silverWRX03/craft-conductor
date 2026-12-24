@@ -10844,6 +10844,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1253,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric or NeoForge server with several mods, one of them adding blocks (with a few of its blocks placed in the world), break that mod's settings file under config so that the server can't start, and press Start. What went wrong names that mod and doesn't say it only runs on players' computers; Manage Mods still has it as Server or Both, and starting again gives the same message. Put the settings right: the server starts and the blocks are there. Then add a mod that only runs on players' computers and stops a server's start (set to Server by hand): it moves to Players by itself, the Dashboard says so, and the next start works. Last, make the running server crash through a mod: the server comes back by itself with every mod still on, no mod was moved, and What went wrong names the mod. When it's a mod that reached for parts only players' computers have, there's a button to move it to players' mods; after pressing it, the next start runs without the mod and a backup from before is on the Backups page. (#620)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1259,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with friends' downloads on, add a mod that runs on both sides (such as AppleSkin) and set it to Players in Manage Mods; update, so that only friends have it. Set it to Both: its tag says Both, and What friends get on the Friends page still names it, before the next update too. Update: it's on the server, and friends have it once. Do the same with a mod the server doesn't start with (a wrong version held with Change version): the update is undone, and friends still get the mod they had (#627).",

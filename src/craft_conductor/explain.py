@@ -44,16 +44,54 @@ MISSING_LINES = 12  # (of what Minecraft said, shown with them)
 SKIP = {"minecraft", "java", "fabricloader", "fabric", "forge", "neoforge", "quilt_loader"}
 # A mod that only runs on players' computers, on a server: it reached for the parts of Minecraft only
 # players' computers have (its menus, its graphics), or said it's for players only.
+SAYS_CLIENT_ONLY = r"\bclient[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client"
 CLIENT_ONLY = re.compile(
     r"invalid dist DEDICATED_SERVER|in environment type SERVER|"
     r"(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]|"
-    r"\bclient[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client", re.I)
+    + SAYS_CLIENT_ONLY, re.I)
+# Where a new message begins: "[12:00:00] [main/ERROR]: ...", "[main/ERROR]: ..." or Java's own. What follows it
+# belongs to it (an error's stack trace and its causes).
+MESSAGE = re.compile(r"\[(?=[^\]\n]*(?:\d\d:\d\d:\d\d|/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))|Exception in thread ")
+# Mixin says this of every class a mod looked for and didn't need: servers that work fine print it too.
+HARMLESS = re.compile(r"\bError loading class: ")
 
 
 def _line(text: str, pos: int) -> str:
     start = text.rfind("\n", 0, pos) + 1
     end = text.find("\n", pos)
     return text[start:end if end != -1 else len(text)].strip()[:300]
+
+
+def _messages(text: str) -> list[str]:
+    """What was printed, message by message (MESSAGE), without the harmless ones."""
+    out: list[list[str]] = []
+    new = True
+    for line in text.split("\n"):
+        if HARMLESS.search(line):
+            new = True
+        elif new or MESSAGE.match(line):
+            out.append([line])
+            new = False
+        else:
+            out[-1].append(line)
+    return ["\n".join(x) for x in out]
+
+
+def _players_only(text: str, suspect, server_dir, mods) -> str:
+    """The line that says ``suspect`` (the mod to blame) only runs on players' computers: in the same message as what
+    it's blamed for. "" when there's none: one that another mod caused, or that stopped nothing, says nothing about
+    this one (#620)."""
+    said = [(m, x) for x in _messages(text) if (m := CLIENT_ONLY.search(x))]
+    for m, x in said:
+        line = _line(x, m.start())
+        if suspect.evidence in x or (re.search(SAYS_CLIENT_ONLY, line, re.I) and any(
+                re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-])", line, re.I) for name in (suspect.name, suspect.mod_id) if name)):
+            return line
+    if suspect.evidence not in text:  # (it's blamed by the crash report: the message that names it too)
+        for m, x in said:
+            if any(s.filename == suspect.filename for s in diagnose(x.split("\n"), server_dir, mods, since=float("inf")).suspects):
+                return _line(x, m.start())
+    return ""
 
 
 def missing_mods(text: str) -> list[dict]:
@@ -122,13 +160,19 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
                 s.name = pinghelper.NAME
         first = d.suspects[0]
         helper = pinghelper.is_helper(first.filename)
-        players = None if helper else CLIENT_ONLY.search(text)   # (the helper is the server's own, never players')
+        players = "" if helper else _players_only(text, first, server_dir, mods)   # (the helper is the server's own, never players')
         if players and first.filename in by_file:  # (players get it instead: Move it to players' mods)
-            return {**base, "cause": "players-only", "title": f"{first.name} only runs on players' computers",
-                    "words": f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
-                             "stopped. Moving it to players' mods takes it off the server and keeps it in your friends' "
-                             "download (Craft Conductor couldn't tell before: its mod site doesn't say where it runs).",
-                    "evidence": _line(text, players.start()),
+            if kind == "crash":  # (the server had started with it: it may be one with a fault, that the world needs)
+                title = f"{first.name} stopped the server"
+                words = (f"{first.name} reached for parts of Minecraft that only players' computers have. If only players need "
+                         "it, move it to players' mods: it's off the server from the next start, and stays in your friends' "
+                         "download. Blocks and items it added to the world would go too (a backup is made first).")
+            else:
+                title = f"{first.name} only runs on players' computers"
+                words = (f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
+                         "stopped. Moving it to players' mods takes it off the server and keeps it in your friends' "
+                         "download (Craft Conductor couldn't tell before: its mod site doesn't say where it runs).")
+            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players,
                     "actions": [{"kind": "players-only", "filename": first.filename, "name": first.name,
                                  "label": f"Move {first.name} to players' mods"},
                                 {"kind": "remove-mod", "filename": first.filename, "name": first.name,
@@ -138,7 +182,7 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
                     "words": f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
                              "stopped. An update of it won't change that. Moving it to players' mods takes it off the server "
                              "and puts it in your friends' download (Friends → players' mods, your own files).",
-                    "evidence": _line(text, players.start()),
+                    "evidence": players,
                     "actions": [{"kind": "jar-to-players", "filename": first.filename, "name": first.name,
                                  "label": f"Move {first.name} to players' mods"},
                                 {"kind": "disable-jar", "filename": first.filename, "name": first.name,
