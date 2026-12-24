@@ -10812,6 +10812,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1261,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server at home, whitelist off, and press Start. While it's still starting, save a playit.gg address (or any name ending in .joinmc.link) on its Settings page. When the server is up, the bell and the server's Activity say its whitelist is now on, the Players page shows it on, and the console shows whitelist on.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1262,
     "section": "0.31.5 candidate fixes",
     "step": "Stop a server and quit Craft Conductor. In the server's craft-conductor.toml, take out the [client] heading and the lines under it, and write them near the top, above the first heading, as one line: client = { enabled = true, mods = [\"sodium\"] }. Start Craft Conductor, open the server's Friends page and press New links, make a backup, press New links again, and roll the server back to that backup: the server is still in the list, its settings open, the Friends page shows the newest links, and sodium is still under Players on the Mods page. Do the same with client.enabled = true and client.mods = [\"sodium\"] on two lines.",
