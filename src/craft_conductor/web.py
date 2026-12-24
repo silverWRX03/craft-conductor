@@ -1207,7 +1207,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                     log.info("%s: %s", subject.name, path.removeprefix("/api/"))
                 result = handler(q, body)
                 if path == "/api/hub":  # whether "Open folder" buttons can work; who's signed in, and what they may do
-                    result = {**access.hub_answer(subject, result), "local": local,
+                    result = {**access.hub_answer(subject, result, {i: (d.m.config.root, d.m.server_dir) for i, d in list(self.web.hub.daemons.items())}), "local": local,
                               "device": subject.device_name or None,
                               **access.access_info(subject, [s.get("id") for s in result.get("servers", [])])}
                 return self._json(200, result)

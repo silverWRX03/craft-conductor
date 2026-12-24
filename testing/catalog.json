@@ -10980,9 +10980,9 @@
     "source": "added-in-git"
   },
   {
-    "id": 1279,
+    "id": 1272,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Mac with Apple silicon, make a server for Minecraft 1.16.5 and press Start, then another for 1.17.1. If Apple's Rosetta isn't on the Mac yet, the start says in one sentence that this Java needs it and how to get it: do that (Terminal: softwareupdate --install-rosetta) and press Start again. Both servers run, and you can join them; the Java page shows Shared Java 8 and Shared Java 16. A server for the newest Minecraft still gets the Java for Apple silicon (Activity Monitor, Kind: Apple, not Intel). (#648)",
+    "step": "Stop two servers, write the same server-port in both their server.properties files and start one of them. On the Home page press Start on the other one's card: a red message says its name and that the port is already used by the one that runs. Open that server: the message doesn't come a second time. Go back to Home and reload the page: nothing is said about it any more. Do it once more on a phone, signed in as someone invited for the second server only, who may start and stop it: the message is the same there. Now put a mod file in a server's mods folder that needs another mod the server doesn't have, so that its start fails after a while, press Start on its card and open Help while it starts: the message with the server's name comes when it fails (#642).",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11008,6 +11008,14 @@
     "section": "0.31.5 candidate fixes",
     "step": "On Windows, on a server with a mod file of your own, start the server. On the Mods page press Switch off on that file: a message says that the server is using it and to stop the server first, with no folder or path in it. The same with Remove, with moving it from Server to Players, and with choosing a file by the same name under Local files. The file is still there each time, still on, and not in the friends' download. Stop the server: Switch off, Switch on, moving it to Players and back, and Remove all work. (#647)",
     "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1279,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Mac with Apple silicon, make a server for Minecraft 1.16.5 and press Start, then another for 1.17.1. If Apple's Rosetta isn't on the Mac yet, the start says in one sentence that this Java needs it and how to get it: do that (Terminal: softwareupdate --install-rosetta) and press Start again. Both servers run, and you can join them; the Java page shows Shared Java 8 and Shared Java 16. A server for the newest Minecraft still gets the Java for Apple silicon (Activity Monitor, Kind: Apple, not Intel). (#648)",
+    "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },

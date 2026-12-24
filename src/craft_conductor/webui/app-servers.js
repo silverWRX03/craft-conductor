@@ -97,8 +97,10 @@ views.servers = () => {
     const keep = action === "start" ? await startChoice(s.id) : {};  // (outside the Schedule's hours: how long to keep it on)
     if (!keep) return;
     busy.add(s.id);
-    await act(() => api(`/api/servers/${s.id}/server/${action}`, { method: "POST", body: keep }),
+    jobsAsked.add(s.id);
+    const asked = await act(() => api(`/api/servers/${s.id}/server/${action}`, { method: "POST", body: keep }),
       action === "start" ? tf("Starting {name}…", { name: s.name }) : tf("Stopping {name}…", { name: s.name }));
+    if (!asked) jobsAsked.delete(s.id);
     busy.delete(s.id);
   };
   const memLine = h("p", { class: "muted small" });

@@ -406,6 +406,21 @@ function settleUpdateMark(hb) {
   else if (hb.version === m.to) toast(tf("Craft Conductor is updated to {version}", { version: hb.version }));
 }
 
+// Why a start, a stop or another job failed. A server's own pages say how each of its jobs ended (refreshStatus); the Home
+// page says which server's failed, and why (#642): once, and only what ended while this page was open. One asked for on a
+// server's card is said wherever the person is by then.
+function tellFailedJobs(servers) {
+  for (const s of servers) {
+    if (s.id === server) continue;
+    const j = s.last_job, ended = j ? j.finished : 0, seen = jobsSeen.get(s.id);
+    if (seen === undefined) { jobsSeen.set(s.id, ended); continue; }
+    if (ended <= seen) continue;  // (older: an answer that was overtaken by a newer one)
+    jobsSeen.set(s.id, ended);
+    const asked = jobsAsked.delete(s.id);
+    if (!j.ok && (asked || currentName === "servers")) toast(`${s.name}: ${jobName(j.name)}: ${t(j.message)}`, true, 0, { sid: s.id });
+  }
+}
+
 // ------------------------------------------------------------------- status
 async function refreshStatus() {
   // (only the servers' messages newer than the bell has: #241)
@@ -434,6 +449,7 @@ async function refreshStatus() {
   renderHealth(hb.health || []);
   if (hb.single && !server && hb.servers.length === 1) { location.hash = `#s/${hb.servers[0].id}/dashboard`; return; }
   renderNav();
+  tellFailedJobs(hb.servers);
   if (!server) {
     if (current && current.onHub) current.onHub(hb);
     return;
@@ -463,11 +479,15 @@ async function refreshStatus() {
   if (dot) dot.classList.toggle("hidden", !(s.update && !s.update.up_to_date && s.update.target));
 
   if (s.last_job && s.last_job.finished !== lastJobSeen) {
-    if (lastJobSeen !== null) toast(`${jobName(s.last_job.name)}: ${t(s.last_job.message)}`, !s.last_job.ok);
+    // (just opened: only what ended since the Home page's last look, which hasn't been said)
+    if (lastJobSeen !== null || s.last_job.finished > (jobsSeen.get(want) ?? Infinity)) toast(`${jobName(s.last_job.name)}: ${t(s.last_job.message)}`, !s.last_job.ok);
     lastJobSeen = s.last_job.finished;
+    jobsSeen.set(want, lastJobSeen);
+    jobsAsked.delete(want);
     if (current && current.onJobDone) current.onJobDone();
   } else if (lastJobSeen === null) {
     lastJobSeen = s.last_job ? s.last_job.finished : 0;
+    if (!jobsSeen.has(want)) jobsSeen.set(want, lastJobSeen);
   }
   document.body.classList.toggle("setup-mode", !!s.setup_pending);
   if (s.setup_pending && currentName !== "setup") { location.hash = link("setup"); return; }

@@ -520,16 +520,18 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
 
 HUB_KEEP = ("version", "single", "notice_accepted")
 SERVER_KEEP = ("id", "name", "state", "setup_pending", "job", "minecraft", "loader", "players", "max_players", "port",
-               "update", "problem", "icon")
+               "update", "problem", "last_job", "icon")
+SERVER_SCRUBBED = ("job", "problem", "last_job")   # (as in a server's own status: STATUS_SCRUBBED)
 
 
-def hub_answer(subject: Subject, result: dict) -> dict:
-    """The server list for an invited person: only their servers, and nothing about this computer."""
+def hub_answer(subject: Subject, result: dict, folders: Mapping | None = None) -> dict:
+    """The server list for an invited person: only their servers, and nothing about this computer
+    (``folders``: each server's, by its id)."""
     if subject.is_owner:
         return result
     answers = SERVER_ROUTES[("POST", "/api/join-requests/answer")]
     return {**{k: result.get(k) for k in HUB_KEEP},
-            "servers": [{**{k: _scrub(s.get(k), [s.get("folder")]) if k in ("job", "problem") else s.get(k) for k in SERVER_KEEP},
+            "servers": [{**{k: _scrub(s.get(k), (folders or {}).get(s.get("id"), [s.get("folder")])) if k in SERVER_SCRUBBED else s.get(k) for k in SERVER_KEEP},
                          # (friends waiting to be let in: for those who may answer them, the dot on Players, #239)
                          **({"join_requests": s.get("join_requests") or 0} if subject.can(s.get("id"), answers) else {})}
                         for s in result.get("servers", []) if subject.sees(s.get("id"))],

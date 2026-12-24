@@ -125,6 +125,13 @@ def test_a_server_someone_wasnt_given_looks_like_one_that_doesnt_exist(hub_env):
     assert "folder" not in overview["servers"][0] and overview["home"] is None and overview["auth"] is None
     status = manager.get("/api/servers/alpha/status")[1]
     assert "server_dir" not in status and "self_update" not in status
+    # Why its last job failed (the Home page says it, #642): as in the server's own status, without folders and addresses.
+    d = hub.get("alpha")
+    d.last_job = {"name": "start", "ok": False, "message": f"can't read {d.m.server_dir / 'world'}, asked by 192.0.2.7", "finished": 5.0}
+    hub.get("main").last_job = {"name": "start", "ok": False, "message": "main's own", "finished": 5.0}
+    overview, status = manager.get("/api/hub")[1], manager.get("/api/servers/alpha/status")[1]
+    assert overview["servers"][0]["last_job"] == status["last_job"] and "main's own" not in json.dumps(overview)
+    assert status["last_job"]["message"].startswith("can't read [server folder]") and "192.0.2.7" not in status["last_job"]["message"]
     # The short addresses (one server) resolve the server first, then check it.
     hub.only = lambda: ["main"]
     assert manager.get("/api/status")[0] == 404
