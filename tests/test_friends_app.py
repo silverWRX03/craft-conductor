@@ -3,6 +3,7 @@ that no old copy of a mod stays in the game (#598), and the page of Play on this
 
 import hashlib
 import json
+import socket
 import time
 
 import pytest
@@ -270,3 +271,15 @@ def test_a_page_that_closed_by_itself_counts_as_closed(play, monkeypatch):
     monkeypatch.setattr(joinui, "IDLE_SECONDS", 0)
     play.wait()
     assert play.done.is_set() and play.show(pack(server_id="a" * 16)) is False and play.opened == []
+
+
+def test_the_files_a_page_asks_for_at_once_all_wait_their_turn(play):
+    """Windows refuses a connection there's no room to wait for, and a page that misses a script never opens (#639)."""
+    play.httpd.shutdown()  # (it takes no connection meanwhile, as on a computer that's too busy to)
+    waiting = []
+    try:
+        for _ in range(24):  # (three pages' worth)
+            waiting.append(socket.create_connection(play.httpd.server_address, timeout=5))
+    finally:
+        for s in waiting:
+            s.close()

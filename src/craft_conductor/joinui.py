@@ -262,6 +262,13 @@ def clean_label(text: str) -> str:
     return " ".join("".join(c if c.isprintable() else " " for c in str(text)).split())[:60]
 
 
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # Connections waiting to be accepted: the page fires off about eight at once. Windows refuses the ones past this
+    # number, and a page whose script was refused stays at "Loading the server's details…" (#639; Python has 5).
+    request_queue_size = 64
+
+
 class JoinUI:
     def __init__(self, invite: Invite | None, pack: dict | None = None, mc_dir: Path | None = None,
                  prism_dir: Path | None = None, out_dir: Path | None = None, http=None):
@@ -281,7 +288,7 @@ class JoinUI:
         self.done = threading.Event()
         self.last_seen = time.monotonic()
         self._lock = threading.Lock()
-        self.httpd: ThreadingHTTPServer | None = None
+        self.httpd: _Server | None = None
         self.url = ""
         self.open_browser = open_url
         self.note = None  # (called with the results, for a single-player game: not when it was an invite's server)
@@ -692,8 +699,7 @@ class JoinUI:
                 except HttpError as e:
                     self._json(502, {"error": e.friendly})
 
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.httpd.daemon_threads = True
+        self.httpd = _Server(("127.0.0.1", 0), Handler)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.httpd.server_address[1]}/{self.token}/"
         self._note_running()
