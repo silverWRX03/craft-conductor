@@ -85,6 +85,12 @@ NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent versio
 CLASS_VERSION = re.compile(r"\(class file version (\d+)")
 
 
+def no_mods_fault(lines: list[str]) -> bool:
+    """Whether a start failed over something else than what's installed: the port, the memory, the world, the EULA."""
+    text = "\n".join(lines)
+    return any(cause != "java" and pattern.search(text) for pattern, cause, *_ in CAUSES)
+
+
 def _line(text: str, pos: int) -> str:
     start = text.rfind("\n", 0, pos) + 1
     end = text.find("\n", pos)

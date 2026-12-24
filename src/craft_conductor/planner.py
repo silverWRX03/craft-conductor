@@ -101,6 +101,10 @@ class Changes:
     def empty(self) -> bool:
         return not (self.runtime or self.added or self.updated or self.removed)
 
+    @property
+    def only_off(self) -> bool:
+        return bool(self.removed) and not (self.runtime or self.added or self.updated)
+
     def summary(self, minecraft: bool = True) -> list[str]:
         """The changes, a line each. Without ``minecraft``: not Minecraft's version, for a message whose title says it
         (#555). A vanilla server's "loader" is Minecraft itself: its line would only say the same again."""
@@ -190,6 +194,11 @@ class Plan:
                 c.updated.append((old[key], m))
         c.removed = [m for key, m in old.items() if key not in new]
         return c
+
+
+def now_players(key: str, name: str, config: str | None, dependency_of: str | None = None) -> Blocker:
+    return Blocker(key, name, f"{name} is in players' mods only (moved off the server)", False, dependency_of,
+                   client_only=True, config=config)
 
 
 def installed(lock: Lock) -> Plan:
@@ -347,8 +356,7 @@ class Planner:
                 alias[key] = key = same  # one copy, whichever site it came from first
             if key in only and key not in client_only:
                 client_only.add(key)
-                plan.dropped.append(Blocker(key, project.name, f"{project.name} is in players' mods only (moved off the server)",
-                                            False, spec.dependency_of, client_only=True, config=config_id))
+                plan.dropped.append(now_players(key, project.name, config_id, spec.dependency_of))
                 continue
             if key in resolved or key in failed or key in client_only:
                 # Something required depends on it, so it is required too.

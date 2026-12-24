@@ -5536,10 +5536,11 @@ class Api:
                 raise ApiError(409, f"{mf.name} is needed by {names}, so removing it removes that mod too. Continue?" if len(needers) == 1 else
                                f"{mf.name} is needed by {names}, so removing it removes those mods too. Continue?", confirm="needed-by")
             removed = [e["id"] for e in going if configmod.remove_mod(self.m.config.path, e["source"], e["id"])]
-            if not removed:
+            if not removed and not self.m.take_off_again(mf.key):
                 raise ApiError(409, f"{mf.name} isn't in the mod list: remove it on the Mods page")
             self.m.reload_config()
-            message = f"Removed {', '.join(removed)}: it's gone at the next update check or start"
+            message = f"{mf.name} is off the list already: it's gone at the next start" if not removed else \
+                f"Removed {', '.join(removed)}: it's gone at the next update check or start"
         elif kind == "players-only":
             mf = next((m for m in self.m.lock.mods if m.filename == action["filename"]), None)
             if mf is None:

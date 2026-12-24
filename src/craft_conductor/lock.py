@@ -39,6 +39,10 @@ class Lock:
     #: its key, then the keys of the mods that only came along for it. Friends don't get them (clientpack.py) until
     #: an update installs the mod, or it's taken off the list.
     undone: dict[str, list[str]] = field(default_factory=dict)
+    #: what the last start was tried with, if it failed over it (Manager.didnt_start; empty: it started)
+    didnt_start: list[str] = field(default_factory=list)
+    #: the mods (keys) that were taken off and are back: the server didn't start without them, and does with them
+    needed: list[str] = field(default_factory=list)
     updated_at: str | None = None
 
     @property
@@ -60,6 +64,8 @@ class Lock:
             "players": [m.to_dict() for m in self.players],
             "failed_plans": self.failed_plans,
             "undone": self.undone,
+            "didnt_start": self.didnt_start,
+            "needed": self.needed,
             "updated_at": self.updated_at,
         }
 
@@ -79,6 +85,8 @@ class Lock:
             players=[ModFile.from_dict(m) for m in d.get("players", [])],
             failed_plans=d.get("failed_plans", {}),
             undone=undone_mods(d.get("undone")),
+            didnt_start=d.get("didnt_start", []),
+            needed=d.get("needed", []),
             updated_at=d.get("updated_at"),
         )
 

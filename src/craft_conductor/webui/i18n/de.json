@@ -3992,6 +3992,7 @@
   "changing the loader of an installed server isn't supported": "der Loader eines installierten Servers lässt sich nicht ändern",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} wird von Craft Conductor verwaltet: Entferne die Mod stattdessen aus der Liste",
   "there's no {file} in the {folder} folder": "im Ordner {folder} gibt es kein {file}",
+  "{name} is off the list already: it's gone at the next start": "{name} steht schon nicht mehr auf der Liste: Mit dem nächsten Start ist es weg",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor wurde beendet, während es das Modpack auf {name} aktualisiert hat: Aktualisiere das Modpack noch einmal",
   "the server is using {file}: stop the server first": "der Server benutzt {file} gerade: Stoppe zuerst den Server",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} ist in einem anderen Programm geöffnet (oder Windows lässt Craft Conductor die Datei nicht ändern): Schließ es und versuch es noch einmal",

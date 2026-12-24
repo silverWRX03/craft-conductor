@@ -3992,6 +3992,7 @@
   "changing the loader of an installed server isn't supported": "不支持更改已安装服务器的加载器",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} 由 Craft Conductor 管理：请改为从列表中移除",
   "there's no {file} in the {folder} folder": "{folder} 文件夹中没有 {file}",
+  "{name} is off the list already: it's gone at the next start": "{name} 已不在列表中：下次启动时会移除",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor 在将整合包更新到 {name} 的过程中被停止：请再次更新整合包",
   "the server is using {file}: stop the server first": "服务器正在使用 {file}：请先停止服务器",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} 已在其他程序中打开（或者 Windows 不允许 Craft Conductor 更改它）：请关闭它后重试",
