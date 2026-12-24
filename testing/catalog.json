@@ -10796,6 +10796,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1247,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open Craft Conductor with a server, then end it by force (Windows: Task Manager, Details, craft-conductor.exe, End task) while no server runs. In its folder, open .craft-conductor/hub.pid in Notepad: it holds a number, and hub.pid.started beside it has the same one after \"pid\". Replace it in both with the number (PID, in the Task Manager's Details) of another program that's open, such as Notepad itself, and save. Open Craft Conductor again: the control panel opens, and nothing says it's already running; the other program stays open. Open Craft Conductor a second time while it runs: it says it's already running and shows the page, as before. (#611)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1248,
     "section": "0.31.5 candidate fixes",
     "step": "Take a server that needs a while to start (a big modpack or an old world). Press Start, wait until the Console says Starting Minecraft server, and press Check my setup on the Dashboard before the server is up: the port's line says the server is starting, and there's no Use a free port button. Once it's up, the line says it takes connections, and the port in Settings is the one it had. (#612)",

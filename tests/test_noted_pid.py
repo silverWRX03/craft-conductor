@@ -1,0 +1,133 @@
+"""#611: the note of the process number stayed behind (the computer went off), and another program has that number now.
+Craft Conductor opens all the same, `stop` asks nobody, and the server isn't "run by another window"."""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from craft_conductor import cli, config as configmod, hub as hubmod
+from craft_conductor.daemon import drop_pid, note_pid, noted_pid, running_pid_in
+from craft_conductor.uninstall import run_elsewhere
+from test_hub import login
+from test_web import wait_for
+
+SRC = Path(hubmod.__file__).parents[1]
+NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
+PYTHON = getattr(sys, "_base_executable", sys.executable)  # (a venv's own starts another process)
+NOTE_AND_WAIT = "import sys, time; from pathlib import Path; from craft_conductor.daemon import note_pid; " \
+                "note_pid(Path(sys.argv[1])); print('noted', flush=True); time.sleep(120)"
+
+
+@pytest.fixture
+def program():
+    """program(): another program that runs; program(path): another Craft Conductor, which noted itself there."""
+    started = []
+
+    def start(note=None):
+        argv = [PYTHON, "-c", NOTE_AND_WAIT, str(note)] if note else [PYTHON, "-c", "import time; print(1, flush=True); time.sleep(120)"]
+        p = subprocess.Popen(argv, env={**os.environ, "PYTHONPATH": str(SRC)}, stdout=subprocess.PIPE, text=True, **NO_WINDOW)
+        started.append(p)
+        assert p.stdout.readline()
+        return p
+    yield start
+    for p in started:
+        p.kill()
+        p.wait(10)
+        p.stdout.close()
+
+
+def before_it_went_off(path, number, earlier_version):
+    """The note a Craft Conductor left when the computer went off, whose ``number`` is another program's now."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(str(number))
+    if earlier_version:  # (which noted the number alone; the program that has it now started later)
+        os.utime(path, (time.time() - 3600,) * 2)
+    else:
+        path.with_name(path.name + ".started").write_text(json.dumps({"pid": number, "mark": "that one's start"}))
+
+
+OLD = pytest.mark.parametrize("earlier_version", [False, True], ids=["now", "earlier-version"])
+
+
+@OLD
+def test_another_programs_number_is_not_ours(tmp_path, program, earlier_version):
+    other = program()
+    note = tmp_path / ".craft-conductor" / "daemon.pid"
+    before_it_went_off(note, other.pid, earlier_version)
+    assert noted_pid(note) is None and running_pid_in(note.parent) is None
+    assert not run_elsewhere(tmp_path)  # (the uninstall: it can be stopped, and removed)
+    assert other.poll() is None
+
+
+def test_one_that_runs_is_found(tmp_path, program):
+    note = tmp_path / "daemon.pid"
+    own = program(note)
+    assert noted_pid(note) == own.pid == int(note.read_text())  # (a number alone, as earlier versions read it)
+    mark = note.with_name("daemon.pid.started")
+    said = mark.read_text()
+    # an earlier version wrote the number after this one did (put back meanwhile): its note counts, not the start beside it
+    mark.write_text(json.dumps({"pid": own.pid + 1, "mark": "another"}))
+    assert noted_pid(note) == own.pid
+    for damaged in ("", "[]", '{"pid": 1}'):
+        mark.write_text(damaged)
+        assert noted_pid(note) == own.pid
+    mark.write_text(said)
+    own.kill()
+    own.wait(10)
+    assert noted_pid(note) is None
+    note_pid(note)
+    assert noted_pid(note) == os.getpid()
+    drop_pid(note)
+    assert noted_pid(note) is None and not list(tmp_path.glob("daemon.pid*"))
+
+
+@OLD
+def test_stop_asks_nobody(tmp_path, program, monkeypatch, capsys, earlier_version):
+    home = tmp_path / "home"
+    monkeypatch.setenv("CRAFT_CONDUCTOR_HOME", str(home))
+    other = program()
+    before_it_went_off(hubmod.hub_pid_path(home), other.pid, earlier_version)
+    (home / configmod.CONFIG_NAME).write_text(configmod.render_template("vanilla", "1.21.1"))
+    assert hubmod.running_hub(home) is None
+    assert cli.cmd_stop(SimpleNamespace(root=home, quiet=True)) == 1
+    assert "asked Craft Conductor" not in capsys.readouterr().out
+    assert not hubmod.hub_stop_path(home).exists() and other.poll() is None
+    panel = program(hubmod.hub_pid_path(home))  # (one that runs is asked, as before)
+    assert cli.cmd_stop(SimpleNamespace(root=home, quiet=True)) == 0
+    assert f"asked Craft Conductor (pid {panel.pid})" in capsys.readouterr().out and hubmod.hub_stop_path(home).exists()
+
+
+@OLD
+def test_a_servers_own_note(hub_env, program, earlier_version):
+    hub, c = hub_env
+    login(c)
+    alpha = hub.get("alpha").m.config.root
+    for name in ("beta", "gamma"):
+        shutil.copytree(alpha, alpha.with_name(name))
+        drop_pid(alpha.with_name(name) / ".craft-conductor" / "daemon.pid")
+    before_it_went_off(alpha.with_name("beta") / ".craft-conductor" / "daemon.pid", program().pid, earlier_version)
+    program(alpha.with_name("gamma") / ".craft-conductor" / "daemon.pid")
+    hub.scan()
+    servers = lambda: {s["id"]: s for s in c.get("/api/hub")[1]["servers"]}  # noqa: E731
+    wait_for(lambda: {"beta", "gamma"} <= set(servers()))
+    assert servers()["beta"]["state"] == "stopped" and not servers()["beta"].get("problem")
+    assert servers()["gamma"]["state"] == "unavailable"  # (that one really is run by another Craft Conductor)
+
+
+def test_closing_leaves_no_note(hub_env):
+    hub, _ = hub_env
+    note = hubmod.hub_pid_path(hub.home)
+    assert noted_pid(note) == os.getpid() and note.with_name("hub.pid.started").exists()
+    d = hub.get("alpha")
+    own = d.m.config.state_dir / "daemon.pid"
+    wait_for(lambda: noted_pid(own) == os.getpid())
+    hub.stop_requested.set()
+    wait_for(lambda: not note.exists() and not own.exists(), 30)
+    assert not note.with_name("hub.pid.started").exists() and not own.with_name("daemon.pid.started").exists()

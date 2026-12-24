@@ -27,8 +27,8 @@ from typing import Callable
 
 from . import config as configmod, private, rollback, selfupdate, servericon, setup as setupmod
 from .config import ConfigError, WebConfig
-from .daemon import (Daemon, SELF_CHECK_INTERVAL, STILL_RUNNING, current_server, pid_alive, register_dump_signal,
-                     running_pid, set_current_server)
+from .daemon import (Daemon, SELF_CHECK_INTERVAL, STILL_RUNNING, current_server, drop_pid, note_pid, noted_pid,
+                     register_dump_signal, running_pid, set_current_server)
 from .http import HttpClient
 from .clientpack import client_dir
 from .loaders import mods_folder
@@ -73,11 +73,8 @@ def running_panel(home: Path) -> str | None:
 
 
 def running_hub(home: Path) -> int | None:
-    try:
-        pid = int(hub_pid_path(home).read_text().strip())
-    except (FileNotFoundError, ValueError):
-        return None
-    return pid if pid != os.getpid() and pid_alive(pid) else None
+    pid = noted_pid(hub_pid_path(home))
+    return pid if pid != os.getpid() else None
 
 
 def receive(handler, dest: Path, max_bytes: int) -> Path:
@@ -2180,7 +2177,7 @@ class Hub:
         if pid := running_hub(self.home):
             log.error("Craft Conductor is already running (pid %s)", pid)
             return 1
-        hub_pid_path(self.home).write_text(str(os.getpid()))
+        note_pid(hub_pid_path(self.home))
         hub_stop_path(self.home).unlink(missing_ok=True)
         from . import preview
         threading.Thread(target=preview.clean, args=(self,), daemon=True, name="preview-clean").start()  # last time's maps
@@ -2265,7 +2262,7 @@ class Hub:
                     log.exception("couldn't take the ports back on the router")
             self._stop_all()
             hub_panel_path(self.home).unlink(missing_ok=True)
-            hub_pid_path(self.home).unlink(missing_ok=True)
+            drop_pid(hub_pid_path(self.home))
 
     def stop_throwaway_servers(self) -> None:
         """Stop the servers Craft Conductor makes for a while: a map's private server, a mod test's or
