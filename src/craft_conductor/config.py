@@ -917,25 +917,123 @@ def set_value(path: Path, table: str, key: str, literal: str) -> None:
     write_text(path, with_value(read_text(path), table, key, literal))
 
 
+def _statements(lines: list[str], start: int, end: int) -> list[tuple[int, int, dict]]:
+    """Each ``key = value`` in ``lines[start:end]``: its first line, the one after its last (a list may go over
+    several), and what it sets."""
+    out, i = [], start
+    while i < end:
+        for j in range(i + 1, end + 1):
+            try:
+                found = tomllib.loads("".join(lines[i:j]))
+                break
+            except tomllib.TOMLDecodeError:
+                continue
+        else:  # (a mistake in it: by its name, so that setting it puts it right)
+            name, j = re.match(r"\s*([A-Za-z0-9_-]+)\s*=", lines[i]), i + 1
+            found = {name[1]: None} if name else {}
+        if found:
+            out.append((i, j, found))
+        i = j
+    return out
+
+
+def _comment(statement: str) -> str:
+    """The comment after a ``key = value`` ("": none), with the space before it."""
+    statement = statement.rstrip()
+    for m in re.finditer(r"\s*#", statement):
+        try:
+            tomllib.loads(statement[:m.start()])
+        except tomllib.TOMLDecodeError:  # (a # in a text, or in the middle of a list)
+            continue
+        return statement[m.start():]
+    return ""
+
+
+def _key(name: str) -> str:
+    return name if re.fullmatch(r"[A-Za-z0-9_-]+", name) else toml_string(name)
+
+
+def _literal(value) -> str:
+    """A value read from a TOML file, as TOML on one line."""
+    if isinstance(value, dict):
+        return "{" + ", ".join(f"{_key(k)} = {_literal(v)}" for k, v in value.items()) + "}"
+    if isinstance(value, list):
+        return "[" + ", ".join(map(_literal, value)) + "]"
+    if isinstance(value, str):
+        return toml_string(value)
+    return str(value).lower() if isinstance(value, (bool, int, float)) else value.isoformat()
+
+
+def _name(key: str) -> str:
+    """A key as it's written ('"modrinth:AABB"', 21), as it's read."""
+    return next(iter(tomllib.loads(f"{key} = 0")))
+
+
+def _under(found, path: list[str]):
+    """The value at ``path`` in what a line sets, or None."""
+    for name in path:
+        found = found.get(name) if isinstance(found, dict) else None
+    return found
+
+
+def _table(lines: list[str], table: str) -> tuple[str, int, list[tuple[int, int, dict]]] | None:
+    """Where ``table`` is in ``lines``, whichever way it's written: what goes before the name of a key there, the
+    line a new one goes on, and the values it has (_statements). None: it isn't there. One written as
+    ``table = { … }`` becomes a line for each of its values, in its place: ``[table]`` can't be there as well."""
+    def named(path: list[str]) -> str:
+        return r"\s*\.\s*".join(rf"""(?:{re.escape(x)}|"{re.escape(x)}"|'{re.escape(x)}')""" for x in path)
+    path = table.split(".")
+    heads = [i for i, line in enumerate(lines) if re.match(r"\s*\[", line)] + [len(lines)]
+    for i, end in zip(heads, heads[1:]):
+        if re.match(rf"\s*\[\s*{named(path)}\s*\]\s*(#.*)?$", lines[i]):
+            return "", i + 1, _statements(lines, i + 1, end)
+    for n in range(len(path)):  # (above every heading; for java.versions, under [java] too)
+        rest, before = path[n:], ".".join(path[n:]) + "."
+        head = next((i for i in heads[:-1] if n and re.match(rf"\s*\[\s*{named(path[:n])}\s*\]\s*(#.*)?$", lines[i])), None)
+        if n and head is None:
+            continue
+        start = head + 1 if n else 0
+
+        def values() -> list[tuple[int, int, dict]]:
+            end = next((i for i, line in enumerate(lines) if i >= start and re.match(r"\s*\[", line)), len(lines))
+            return _statements(lines, start, end)
+        at = None
+        for m in range(1, len(rest) + 1):
+            for i, j, found in values():
+                own = _under(found, rest[:m])
+                if isinstance(own, dict) and re.match(rf"\s*{named(rest[:m])}\s*=", lines[i]):
+                    comment = _comment("".join(lines[i:j])).strip()
+                    rows = [comment] * bool(comment) + [f"{'.'.join(rest[:m])}.{_key(k)} = {_literal(v)}" for k, v in own.items()]
+                    lines[i:j] = [f"{x}\n" for x in rows]
+                    at = i + len(rows)
+                    break
+        mine = [(i, j, own) for i, j, found in values() if isinstance(own := _under(found, rest), dict)]
+        if mine or at is not None:
+            return before, mine[-1][1] if mine else at, mine
+    return None
+
+
 def with_value(text: str, table: str, key: str, literal: str) -> str:
-    """``text`` (a craft-conductor.toml) with ``key = literal`` inside ``[table]``."""
+    """``text`` (a craft-conductor.toml) with ``key = literal`` inside ``[table]``, or where that table is when it's
+    written by hand as ``table = { … }`` or ``table.key = …``. ``key`` as it's written there (a pin's in quotes)."""
     lines = text.splitlines(keepends=True)
-    header = re.compile(rf"^\s*\[{re.escape(table)}\]\s*(#.*)?$")
-    start = next((i for i, line in enumerate(lines) if header.match(line)), None)
-    if start is None:
-        suffix = "" if not lines or lines[-1].endswith("\n") else "\n"
-        return "".join(lines) + f"{suffix}\n[{table}]\n{key} = {literal}\n"
-    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
-    # The value: a quoted string (which may hold a #, as a password can) or a bare value, then any comment.
-    assign = re.compile(rf"""^(\s*{re.escape(key)}\s*=\s*)("(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[^#\n]*?)(\s*#.*)?$""")
-    for i in range(start + 1, end):
-        m = assign.match(lines[i].rstrip("\n"))
-        if m:
-            comment = m.group(3) or ""
-            lines[i] = f"{m.group(1)}{literal}{comment}\n"
-            break
-    else:
-        lines.insert(start + 1, f"{key} = {literal}\n")
+    where = _table(lines, table)
+    if where is None:
+        return text + "\n" * (bool(text) and not text.endswith("\n")) + f"\n[{table}]\n{key} = {literal}\n"
+    before, at, values = where
+    own = _name(key)
+    there = [(i, j) for i, j, found in values if own in found]
+    name, comment = f"{before}{key} = ", ""
+    if there:
+        at, end = there[0]
+        comment = _comment("".join(lines[at:end]))
+        if m := re.match(rf"\s*{re.escape(before + key)}\s*=[ \t]*", lines[at]):  # (indented as it was)
+            name = m[0]
+    for i, j in reversed(there):
+        del lines[i:j]
+    if lines and at == len(lines) and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    lines.insert(at, f"{name}{literal}{comment}\n")
     return "".join(lines)
 
 
@@ -943,18 +1041,13 @@ def with_value(text: str, table: str, key: str, literal: str) -> str:
 def unset_value(path: Path, table: str, key: str) -> bool:
     """Remove ``key = ...`` from ``[table]`` (every other line, and comment, stays). False if it wasn't there."""
     lines = read_text(path).splitlines(keepends=True)
-    header = re.compile(rf"^\s*\[{re.escape(table)}\]\s*(#.*)?$")
-    start = next((i for i, line in enumerate(lines) if header.match(line)), None)
-    if start is None:
-        return False
-    end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
-    assign = re.compile(rf"^\s*{re.escape(key)}\s*=")
-    for i in range(start + 1, end):
-        if assign.match(lines[i]):
-            del lines[i]
-            write_text(path, "".join(lines))
-            return True
-    return False
+    where = _table(lines, table)
+    there = [(i, j) for i, j, found in where[2] if _name(key) in found] if where else []
+    for i, j in reversed(there):
+        del lines[i:j]
+    if there:
+        write_text(path, "".join(lines))
+    return bool(there)
 
 
 def hold_loader(path: Path, build: str) -> None:

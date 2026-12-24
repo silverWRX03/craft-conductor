@@ -10812,6 +10812,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1262,
+    "section": "0.31.5 candidate fixes",
+    "step": "Stop a server and quit Craft Conductor. In the server's craft-conductor.toml, take out the [client] heading and the lines under it, and write them near the top, above the first heading, as one line: client = { enabled = true, mods = [\"sodium\"] }. Start Craft Conductor, open the server's Friends page and press New links, make a backup, press New links again, and roll the server back to that backup: the server is still in the list, its settings open, the Friends page shows the newest links, and sodium is still under Players on the Mods page. Do the same with client.enabled = true and client.mods = [\"sodium\"] on two lines.",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1263,
     "section": "0.31.5 candidate fixes",
     "step": "On a Windows PC that's busy (a video being made, or a big game loading), open a server's Friends page and look at how friends outside your home join: it's there within a second or two, each time you open it. With playit.gg's program running, it says so; stop playit.gg (its service, or its window) and look again after 10 seconds: it says it isn't running, also when only its tray icon is still there (#629).",
