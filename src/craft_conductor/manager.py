@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from . import backup, lock as lockmod, pinghelper, private
+from . import backup, lock as lockmod, ownfiles, pinghelper, private
 from .config import Config
 from .http import HttpClient, sha1_file
 from .java import JavaManager
@@ -188,6 +188,8 @@ class Manager:
 
     def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
         """Note, before the first server file changes, what to put back if this run is cut off."""
+        ready = self.staging_dir / "mods"
+        ownfiles.expect(self, {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack})
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": plan.fingerprint, "undone": self._new_in(plan), "started": time.time()})
@@ -222,6 +224,7 @@ class Manager:
                 lockmod.save(self.config.root, self.lock, touch=False)
 
     def _journal_end(self) -> None:
+        ownfiles.settle(self)
         try:
             self.journal_path.unlink(missing_ok=True)
         except OSError as e:  # (harmless: a note older than the lock file counts as finished)
@@ -266,6 +269,7 @@ class Manager:
         return message
 
     def _recover_update(self) -> str:
+        ownfiles.keep_note(self)
         try:
             journal = json.loads(self.journal_path.read_text(encoding="utf-8"))
             title, plan = str(journal.get("title") or "an update"), str(journal.get("plan") or "")
@@ -439,6 +443,7 @@ class Manager:
             return f"{name} switched on (from the next restart)"
         if action == "remove":
             (path if name in on else disabled).unlink()
+            ownfiles.settle(self)  # (put there again by hand, it's the owner's)
             return f"{name} removed"
         raise UpgradeError("nothing to do")
 

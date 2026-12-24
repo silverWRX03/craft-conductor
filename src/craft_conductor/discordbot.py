@@ -367,7 +367,11 @@ class WhitelistBot:
         role = str(self.settings.get("role") or "")
         may_allow = self.settings.get("mode") == "allow" and (not role or role in [str(r) for r in member.get("roles") or []])
         if may_allow:
-            message = self.hub.whitelist_from_discord(sid, name, who)
+            from .players import PlayerError
+            try:
+                message = self.hub.whitelist_from_discord(sid, name, who)
+            except PlayerError as e:  # (starting, no such account, Mojang busy)
+                return f"{name} wasn't let in: {e}"
             return f"✓ {name} can join {server['name']} now. ({message})"
         result = self.hub.add_join_request(sid, name, f"discord:{user.get('id', '')}")
         if result == "already allowed":

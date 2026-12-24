@@ -93,6 +93,20 @@ def test_an_error_in_one_line():
     assert headline("one line") == "one line" and headline("") == ""
 
 
+def test_the_copy_knows_the_modpacks_own_mods(make_config, http, modrinth):
+    """A pack's own mods aren't checked for problems (its maker did); on the copy they were, as if the owner had
+    added them, so the update that works couldn't be tried first (#589)."""
+    from craft_conductor import config as configmod
+    from test_pack_load_check import pack_server
+    cfg = pack_server(make_config, http, modrinth)
+    assert update(manager(cfg, http, ["1.21.1"])).ok
+    modrinth.project("AAA", "goodmod", "Good Mod")
+    modrinth.version("AAA", "1.0", ["1.21.1"])
+    configmod.append_mod(cfg.path, ModSpec("modrinth", "goodmod"))
+    r, result = rehearse(configmod.load(cfg.root), http, ["1.21.1"])
+    assert r.state == "done" and result["verdict"] == "good", (r.log, result)
+
+
 def test_nothing_to_rehearse(make_config, http, modrinth):
     cfg, _ = installed(make_config, http, modrinth)
     r, result = rehearse(cfg, http, ["1.21.1"])

@@ -520,10 +520,18 @@ class Hub:
             out.append({"id": sid, "name": motd})
         return out
 
+    @staticmethod
+    def reading_players(d: Daemon) -> bool:
+        """Whether a change to the server's player lists has to wait: it's starting, or stopped with a job that
+        may start it. Minecraft reads the files early in its start, so a change made in them now is missed (#597)."""
+        return d.state == "starting" or (d.state == "stopped" and bool(d.job))
+
     def whitelist_from_discord(self, sid: str, name: str, who: str) -> str:
-        """Let in someone who asked with /whitelist (in "Let them in" mode)."""
-        from .players import Players
+        """Let in someone who asked with /whitelist (in "Let them in" mode). PlayerError: they weren't."""
+        from .players import PlayerError, Players
         d = self.daemons[sid]
+        if self.reading_players(d):
+            raise PlayerError("the server is starting; try again in a moment")
         running = d.state == "running"
         message = Players(d.m.server_dir, d.m.http, d.send_command if running else None,
                          d.ask_command if running else None).act("whitelist-add", name)

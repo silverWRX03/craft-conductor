@@ -465,7 +465,7 @@ Each backup also notes the Minecraft version, the mods, the server's settings an
 
 Stop the server first, then press **Restore…** on a backup and choose:
 
-- **Roll back the whole server:** it first lists exactly what it will undo, then puts everything back: the world, the mods, the configs and Craft Conductor's settings for the server. For a server made from a modpack, the pack's version goes back too.
+- **Roll back the whole server:** it first lists exactly what it will undo, then puts everything back: the world, the mods, the configs and Craft Conductor's settings for the server. For a server made from a modpack, the pack's version goes back too. A mod file of your own goes back to where it was at the backup: with the server's mods or with your friends'. One the backup hasn't got is kept in the mods folder, switched off, and the message says which.
 - **Put back an area…:** undoes damage in one place (griefing, a creeper crater) and keeps the rest of the world as it is now. Type two opposite corners (the x and z numbers F3 shows in the game) and pick the Overworld, the Nether or the End. Blocks, chests, animals and villagers there go back to how they were; players' inventories don't change. It needs a backup that holds the world. The world is backed up first, so you can undo it.
 
 Restoring is safe:
