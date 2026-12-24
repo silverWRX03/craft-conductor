@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import cli, config as configmod, hub as hubmod
+from craft_conductor import cli, config as configmod, hub as hubmod, rollback
 from craft_conductor.daemon import drop_pid, note_pid, noted_pid, running_pid_in
 from craft_conductor.uninstall import run_elsewhere
 from test_hub import login
@@ -131,3 +131,21 @@ def test_closing_leaves_no_note(hub_env):
     hub.stop_requested.set()
     wait_for(lambda: not note.exists() and not own.exists(), 30)
     assert not note.with_name("hub.pid.started").exists() and not own.with_name("daemon.pid.started").exists()
+
+
+@OLD
+def test_an_update_put_back_ends_nobody_else(tmp_path, program, monkeypatch, earlier_version):
+    """An update that didn't work: the version before it is put back, and the new copy ended, by its note."""
+    ended = []
+    monkeypatch.setattr(rollback, "_stop", lambda pid, **kw: ended.append(pid))
+    monkeypatch.setattr(rollback, "restore", lambda backup: None)
+    data = {"from": "0.31.4", "to": "0.31.5", "argv": ["craft-conductor"]}
+
+    def put_back():
+        ended.clear()
+        assert rollback._revert(tmp_path, tmp_path, data, "it didn't start", time.time, time.sleep, lambda *a, **kw: None) == "reverted"
+        return [pid for pid in ended if pid]
+    before_it_went_off(tmp_path / "hub.pid", program().pid, earlier_version)
+    assert put_back() == []
+    copy = program(tmp_path / "hub.pid")  # (the new copy itself is still found, and ended)
+    assert put_back() == [copy.pid]
