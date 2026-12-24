@@ -3424,6 +3424,7 @@
   "Updated the pack to {name}: its files": "Đã cập nhật gói lên {name}: các tệp của nó",
   "{added} mod(s) added, {removed} removed, {moved} moved to the pack's new file": "đã thêm {added} mod, gỡ {removed}, chuyển {moved} sang tệp mới của gói",
   "kept your changes to {files}": "đã giữ các thay đổi của bạn trong {files}",
+  "the world stays as you play it: the pack's own files for it weren't used": "thế giới vẫn giữ nguyên như bạn đang chơi: các tệp của modpack dành cho nó không được dùng",
   "left out as before: {names}": "vẫn bỏ ra như trước: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "máy chủ của bạn đã sẵn sàng (Minecraft {minecraft}); nhấn Khởi động để chơi",
   "your server is ready: Minecraft {minecraft}": "máy chủ của bạn đã sẵn sàng: Minecraft {minecraft}",

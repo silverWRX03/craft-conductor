@@ -3424,6 +3424,7 @@
   "Updated the pack to {name}: its files": "Pacote atualizado para {name}: os arquivos dele",
   "{added} mod(s) added, {removed} removed, {moved} moved to the pack's new file": "{added} mod(s) adicionado(s), {removed} removido(s), {moved} movido(s) para o novo arquivo do pacote",
   "kept your changes to {files}": "suas alterações em {files} foram mantidas",
+  "the world stays as you play it: the pack's own files for it weren't used": "o mundo continua como você o joga: os arquivos do próprio modpack para ele não foram usados",
   "left out as before: {names}": "deixados de fora, como antes: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "seu servidor está pronto (Minecraft {minecraft}); pressione Iniciar para jogar",
   "your server is ready: Minecraft {minecraft}": "seu servidor está pronto: Minecraft {minecraft}",

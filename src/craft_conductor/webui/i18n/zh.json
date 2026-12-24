@@ -3424,6 +3424,7 @@
   "Updated the pack to {name}: its files": "整合包已更新到 {name}：它的文件",
   "{added} mod(s) added, {removed} removed, {moved} moved to the pack's new file": "已添加 {added} 个模组，移除 {removed} 个，{moved} 个改用整合包的新文件",
   "kept your changes to {files}": "保留了你对 {files} 的更改",
+  "the world stays as you play it: the pack's own files for it weren't used": "世界保持你游玩时的样子：没有使用整合包自带的世界文件",
   "left out as before: {names}": "与之前一样未包含：{names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "你的服务器已就绪（Minecraft {minecraft}）；按“启动”开始游戏",
   "your server is ready: Minecraft {minecraft}": "你的服务器已就绪：Minecraft {minecraft}",

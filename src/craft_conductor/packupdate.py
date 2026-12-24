@@ -11,7 +11,8 @@ each file it copied in (configs, scripts...). Updating the pack:
 * does the same with its mods for players (in the friends' download), and with the ones that aren't on
   its site (clientpack.py names them, or where to download them);
 * copies its new files in, except the ones you changed since the pack put them there (they're
-  kept, and the result says which). A mod file the pack had in its own files and no longer has
+  kept, and the result says which) and, once there's a world, the pack's own files for it: only its data
+  packs and its mods' settings come in (#649). A mod file the pack had in its own files and no longer has
   goes, unless you changed it;
 * moves the server to the pack's Minecraft version when the new version has another one, and
   its loader to the new version's build.
@@ -36,11 +37,13 @@ from . import config as configmod, lock as lockmod, ownfiles, packfiles, private
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
+from .parts import IP_FILES, PLAYER_FILES
 
 log = logging.getLogger(__name__)
 
 STATE = "modpack.json"
 NEWER = 10   # versions offered at most
+YOURS = {"server.properties", *PLAYER_FILES, *IP_FILES}  # (its world's name, its whitelist: never the pack's once they're there)
 
 
 def state_path(root: Path) -> Path:
@@ -343,6 +346,7 @@ class Change:
         self.after = None                          # the settings with the pack's new version, once settings() wrote them
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
+        self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
         self.players: dict[str, dict] = {}         # its mods for players that aren't on Modrinth
@@ -421,14 +425,20 @@ class Change:
         server_dir = self.m.server_dir
         old = load_state(self.m.config.root)["files"]
         self.files = {}
+        worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")}  # (not one that only comes in now)
         for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
+            if _in_a_world(rel, worlds):
+                self.world |= sha1 != old.get(rel)
+                if rel in old:
+                    self.files[rel] = old[rel]
+                continue
             self.files[rel] = sha1
             target = server_dir.joinpath(*PurePosixPath(rel).parts)
             if target.is_file():
                 here = sha1_file(target)
                 if here == sha1:
                     continue
-                if rel in old and here != old[rel]:
+                if here != old.get(rel) and (rel in old or rel in YOURS):
                     self.kept.append(rel)  # (you changed it since the pack put it there)
                     continue
             moved = None  # (your own mod file by this name)
@@ -548,6 +558,14 @@ def _files(m, new: Pack, archive: Path, gone: set[str]):
             bool(found and found.group(1) in gone)
 
 
+def _in_a_world(rel: str, worlds: set[str]) -> bool:
+    """Whether a pack's file belongs to a world that's there (played or not, by whatever name; Paper keeps its Nether
+    and End beside it): the map, the players' things. Not its data packs and its mods' settings."""
+    top, *inside = rel.lower().split("/")
+    return bool({top, top.removesuffix("_nether"), top.removesuffix("_the_end")} & worlds) \
+        and inside[:1] not in (["datapacks"], ["serverconfig"])
+
+
 def _member_sha1(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> str:
     digest = hashlib.sha1()
     with z.open(member) as src:
@@ -578,6 +596,8 @@ def run(d, version: str) -> str:
     if change.kept:
         files = ", ".join(change.kept[:5]) + (", …" if len(change.kept) > 5 else "")
         details.append(f"kept your changes to {files}")
+    if change.world:
+        details.append("the world stays as you play it: the pack's own files for it weren't used")
     if p.kept_removed:
         details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
     if change.aside:
