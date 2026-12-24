@@ -490,29 +490,56 @@ class Daemon:
         """What goes in on the way up: an update (a server started by hand after sitting stopped), and what the
         Dashboard's Add promised (#582); and what comes off: a mod that was removed or moved to Players (#610).
         Returns why it didn't, if it didn't: the server starts as it is."""
-        why = ""
+        why = gone = ""
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
         update = not self.autostart and self.m.config.updates.auto_upgrade
-        if update or added or self.m.unlisted_mods():
+        try:  # (first: what only takes a mod off leaves the others' files as they are)
+            self.m.put_back(back)
+        except Exception as e:
+            log.warning("couldn't put a mod's file back: %s", e)
+            gone = e.friendly if isinstance(e, HttpError) else str(e)
+
+        def look() -> str | None:
+            if update:
+                said = self.check_for_updates(allow_stopped=True)
+            elif added or self.m.unlisted_mods():  # (updates wait for the owner: only what was added goes in, and what was taken off goes)
+                said = self.check_for_updates(allow_stopped=True, target=self.m.lock.minecraft, only_new=True, asked=added)
+            else:
+                return None
+            return said if added and said != "up to date" else None
+        # (With a mod there that the server doesn't start with, an update would fail over it too: that one goes first.)
+        for step in ([self._take_off] if self.m.didnt_start() else []) + [look, self._take_off]:
+            if self.proc and self.proc.running:
+                break
             try:
-                if update:
-                    said = self.check_for_updates(allow_stopped=True)
-                else:  # (updates wait for the owner: only what was added goes in, and what was taken off goes)
-                    said = self.check_for_updates(allow_stopped=True, target=self.m.lock.minecraft, only_new=True, asked=added)
-                if added and not (self.proc and self.proc.running) and said != "up to date":
-                    why = said
+                said = step()
             except Exception as e:
                 log.warning("update before starting failed (%s); starting the current version", e)
                 why = str(e)
                 self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
-        if back and not (self.proc and self.proc.running):  # (an update that went in wrote every mod's file)
-            try:
-                self.m.put_back(back)
-            except Exception as e:
-                log.warning("couldn't put a mod's file back: %s", e)
-                why = e.friendly if isinstance(e, HttpError) else str(e)
+                if step == self._take_off:
+                    break
+            else:
+                why = why if said is None or added and not said else said
+        if back & {m.key for m in self.m.gone_mods()}:  # (an update that went in wrote every mod's file)
+            why = gone or why
         return why.strip().split("\n")[0][:400]
+
+    def _take_off(self) -> str | None:
+        """Take off the mods that were removed or moved to Players, with everything else left as it is: that needs no mod
+        site, and no plan for all the others (#650). "": they're off for good, as the server didn't start with them either;
+        starting it says what's wrong now."""
+        plan, for_good = self.m.without_unlisted(), self.m.didnt_start()
+        if plan is None:
+            return None
+        result = self.m.apply(plan, restart=True)
+        if result.process:
+            self.proc = result.process
+        if not result.ok:
+            raise RuntimeError(result.text)
+        self.kept_own = result.text.removeprefix(result.message).strip()
+        return "" if for_good else None
 
     def _forget_failed_start(self) -> None:
         """Another start was asked for, or the server is up, however it got there (a plain start, or after an install
@@ -1188,7 +1215,7 @@ class Daemon:
         from . import reminders
         reminders.remind(self.m, self.last_check.get("lagging"))
         for plan in decision.blocked:
-            if plan.minecraft == decision.latest and plan.fingerprint not in self.announced:
+            if plan.minecraft == decision.latest != self.m.lock.minecraft and plan.fingerprint not in self.announced:
                 self.announced.add(plan.fingerprint)
                 if any(b.key == "craft-conductor:failed" for b in plan.blockers):
                     continue  # already reported when it failed
@@ -1197,11 +1224,12 @@ class Daemon:
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
         if only_new:
-            decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in self.m.unlisted_mods()], add=asked)
+            off = self.m.unlisted_mods() if asked else self.m.going_mods()
+            decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in off], add=asked)
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:
                 return "up to date"
-            if not asked and decision.plan.fingerprint in self.m.lock.failed_plans:
+            if not asked and decision.plan.fingerprint in self.m.lock.failed_plans and not self.m.didnt_start():
                 log.info("the server didn't start without the mods that were taken off, so they stay for now")
                 return "up to date"
         if self.left_running():
@@ -1244,7 +1272,7 @@ class Daemon:
         self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
         if result.process:
             self.proc = result.process
-        elif self.proc and not self.proc.running and self.want_running:
+        elif not result.ok and self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False
         if was_running:

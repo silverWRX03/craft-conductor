@@ -11042,5 +11042,13 @@
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1281,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with at least four small mods from Modrinth, start it once, stop it and switch Auto-update off. In its mods folder, replace the files of two of the mods with builds of the same mods for a much older Minecraft, keeping the file names. Press Start: the Dashboard names a mod that stopped the server. Press Remove on it and Start again: the server still doesn't start, but the Dashboard names the other one now, and the first one's file is gone from the mods folder. Close Craft Conductor and open it again, press Start, then Remove on the second one and Start: the server runs, with only the mods that are left. Under Backups there's a backup from before each removal. Now stop the server, take the computer off the internet, remove one more mod on the Mods page and press Start: the server runs without it, and the other mods' files are the same as before. The same with Auto-update on. (#650)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

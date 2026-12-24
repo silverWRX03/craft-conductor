@@ -28,7 +28,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Collection
 
 from . import backup, leftover, lock as lockmod, ownfiles, pinghelper, private
 from .config import Config
@@ -39,7 +39,7 @@ from .lock import Lock
 from .minecraft import Mojang
 from .mods import ModFile, ModProvider, hold, providers_for
 from .notify import Notifier
-from .planner import Changes, Decision, Plan, Planner
+from .planner import Blocker, Changes, Decision, Plan, Planner, installed, now_players
 from .process import CONSOLE_UTF8, ServerProcess
 from .removal import rmtree
 
@@ -86,6 +86,7 @@ class Staged:
     java: str
     java_major: int
     runtime: Runtime | None
+    only_off: bool = False  # no file comes in: what stays is in the mods folder already
 
 
 @dataclass
@@ -237,7 +238,7 @@ class Manager:
     def _coming(self, plan: Plan) -> dict[str, str]:
         """The files an update that's ready puts in the mods folder: name -> sha1."""
         ready = self.staging_dir / "mods"
-        return {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack}
+        return {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack and (ready / x.filename).exists()}
 
     def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
         """Note, before the first server file changes, what to put back if this run is cut off."""
@@ -504,12 +505,13 @@ class Manager:
             return level_dir(self.server_dir) / "datapacks" / mod.filename  # (never outside the server)
         return self.mods_dir / mod.filename
 
-    def unlisted_mods(self) -> list[ModFile]:
+    def unlisted_mods(self, needed: Collection[str] = ()) -> list[ModFile]:
         """Installed mods that aren't in the mod list any more, or were moved to players' mods: the next start takes them
-        off (#610). A quick look at what's noted: whether one is only listed by another name is for the check to say."""
+        off (#610). A quick look at what's noted: whether one is only listed by another name is for the check to say.
+        ``needed``: these stay."""
         listed, players = {f"{s.source}:{s.id}" for s in self.config.mods}, self.config.client.only
-        off = {m.key: m for m in self.lock.mods if m.key in players
-               or (m.dependency_of is None and not {m.key, m.listed_as} & listed)}
+        off = {m.key: m for m in self.lock.mods if m.key not in needed
+               and (m.key in players or (m.dependency_of is None and not {m.key, m.listed_as} & listed))}
         while True:  # (a library that an installed mod needs stays with it, as an update keeps it)
             needed = {f"{m.source}:{d}" for m in self.lock.mods if m.key not in off for d in m.dependencies}
             stay = [key for key in off if key in needed and key not in players]
@@ -517,6 +519,54 @@ class Manager:
                 return list(off.values())
             for key in stay:
                 del off[key]
+
+    def going_mods(self) -> list[ModFile]:
+        """The unlisted mods that go now. While the server doesn't start, not one that it needed when it ran."""
+        return self.unlisted_mods(self.lock.needed if self.didnt_start() else ())
+
+    def without_unlisted(self) -> Plan | None:
+        """What's installed without the mods of going_mods, for when no check can say what all the others would be
+        (#650). None: there's none, or the server didn't start without them (while it runs with them, once is enough)."""
+        lock, players = self.lock, self.config.client.only
+        # (One installed before its name in the mod list was noted may still be listed by that name: only its site knows.)
+        named = {x for m in [*lock.mods, *lock.players] for x in (m.key, m.listed_as)} \
+            | {*lock.skipped, *lock.left_out_as, *lock.left_out_as.values()}
+        unsure = {s.source for s in self.config.mods if s.label not in named}
+        off = [m for m in self.going_mods() if m.listed_as or m.key in players or m.source not in unsure]
+        plan = Plan(lock.minecraft or "", lock.loader or "", lock.loader_version).only_new(lock, [m.key for m in off], add=False)
+        # (what's left off the server already is as it was noted)
+        plan.players, plan.dropped = lock.players, [
+            Blocker(k, lock.client_only.get(k, k), why, False, client_only=k in lock.client_only, config=lock.left_out_as.get(k))
+            for k, why in lock.skipped.items()] + [now_players(m.key, m.name, m.listed_as) for m in off if m.key in players]
+        return plan if off and (plan.fingerprint not in lock.failed_plans or self.didnt_start()) else None
+
+    def take_off_again(self, key: str) -> bool:
+        """Remove was pressed for a mod that's off the list already: whether it goes with the next start."""
+        if key in self.lock.needed:  # (it's what stops the server now, so that counts no more)
+            self.lock.needed.remove(key)
+            lockmod.save(self.config.root, self.lock, touch=False)
+        plan = self.without_unlisted()
+        return plan is not None and key not in {m.key for m in plan.mods}
+
+    def _starts_with(self) -> list[str]:
+        """What a start is tried with: what's installed, and the owner's own mod files."""
+        return [installed(self.lock).fingerprint, *self.unmanaged_jars()]
+
+    def didnt_start(self) -> bool:
+        """Whether the last start failed over what's there now: then nothing that works is lost with a mod that's taken
+        off, and it isn't put back when the server doesn't start without it either (#650)."""
+        return self.lock.didnt_start == self._starts_with()
+
+    def _note_start(self, failed: bool, needed: Collection[str] = ()) -> None:
+        """How a start with what's installed went. ``needed``: the mods it was just tried without, and didn't start."""
+        now, listed = self._starts_with() if failed else [], {s.label for s in self.config.mods}
+        needed = [m.key for m in self.lock.mods if m.key in {*self.lock.needed, *needed} and not {m.key, m.listed_as} & listed]
+        if (now, needed) != (self.lock.didnt_start, self.lock.needed):
+            self.lock.didnt_start, self.lock.needed = now, needed
+            try:
+                lockmod.save(self.config.root, self.lock, touch=False)
+            except OSError as e:  # (then a mod that's taken off comes back, as after an update)
+                log.warning("couldn't note how the server's start went: %s", e)
 
     def gone_mods(self) -> list[ModFile]:
         """The installed mods (in the lock file) whose file isn't there any more: deleted or moved by hand. An update
@@ -653,6 +703,9 @@ class Manager:
             self.last_start_ended = proc.ended_by_itself()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
+            from .explain import no_mods_fault
+            if lock is None and self.last_start_ended and not no_mods_fault(lines):
+                self._note_start(failed=True)
             proc.stop(self.config.server.stop_timeout)
             self.ended(proc)
             self.last_diagnosis = diagnose(lines, self.server_dir, (lock or self.lock).mods, since=proc.reports_since)
@@ -662,6 +715,8 @@ class Manager:
             tail = "\n".join(lines[-20:])
             raise UpgradeError(f"server did not finish starting{('. ' + blame) if blame else ''}:\n{tail}")
         self.last_diagnosis = None
+        if lock is None:
+            self._note_start(failed=False)
         # Minecraft (1.21.9 and newer) writes a secret of its own into server.properties as it starts.
         from .properties import SECRET_KEYS, read_properties
         props = self.server_dir / "server.properties"
@@ -702,6 +757,11 @@ class Manager:
         return [m for m in plan.mods if m.manual and self._local_copy(m) is None]
 
     def stage(self, plan: Plan, changes: Changes) -> Staged:
+        files = {m.key: (m.filename, m.sha1) for m in self.lock.mods}
+        if changes.only_off and all(files[m.key] == (m.filename, m.sha1) for m in plan.mods):
+            if self.staging_dir.exists():
+                rmtree(self.staging_dir)
+            return Staged(self.staging_dir, "", self.lock.java_major, None, only_off=True)  # (no site is asked for anything)
         missing = self.missing_manual(plan)
         if missing:
             if self.config.manual_dir:
@@ -742,7 +802,8 @@ class Manager:
         from . import modcheck
         if self.loader.name not in modcheck.LOADERS:
             return []
-        ready = sorted((staged.dir / "mods").glob("*.jar"))
+        ready = [p for m in plan.mods if not m.datapack and (p := self.mod_path(m)).is_file()] if staged.only_off else \
+            sorted((staged.dir / "mods").glob("*.jar"))
         # (your own file by the name of one of these is switched off, and what an earlier update left goes: apply)
         coming = {p.name for p in [*ready, *ownfiles.left_behind(self)]}
         files = ready + [self.mods_dir / n for n in self.unmanaged_jars() if n not in coming]
@@ -772,9 +833,11 @@ class Manager:
         server = self.server_dir
         mods_dir = self.mods_dir
         mods_dir.mkdir(parents=True, exist_ok=True)
+        stay = {m.key for m in plan.mods} if staged.only_off else set()
         for old in self.lock.mods:
-            self.mod_path(old).unlink(missing_ok=True)
-        for mod in plan.mods:
+            if old.key not in stay:
+                self.mod_path(old).unlink(missing_ok=True)
+        for mod in plan.mods if not staged.only_off else ():
             dest = self.mod_path(mod)
             dest.parent.mkdir(parents=True, exist_ok=True)  # (a datapack's: the world may not exist yet)
             shutil.copy2(staged.dir / "mods" / mod.filename, dest)
@@ -797,6 +860,8 @@ class Manager:
         new.loader_version = plan.loader_version
         new.java_major = staged.java_major
         new.mods = [copy.copy(m) for m in plan.mods]
+        new.didnt_start = []
+        new.needed = new.needed if staged.only_off else []  # (another build of a mod may do without)
         left_out(new, plan)
         return new
 
@@ -833,7 +898,8 @@ class Manager:
         put back with the rest when it fails.
 
         With ``restart`` the upgraded (or rolled back) server is left running and
-        returned in :attr:`Result.process`.
+        returned in :attr:`Result.process`. Not when only mods come off a server that didn't start with
+        them either (``didnt_start``): they stay off, and starting it is the caller's.
         """
         if make_backup and not (server is not None and server.running):
             try:
@@ -862,7 +928,10 @@ class Manager:
         except Exception as e:
             # Nothing has been touched yet; the running server keeps running.
             return Result(False, f"could not prepare update ({title}): {e}", server)
-        problems = self.mod_problems(staged, plan)
+        for_good = staged.only_off and prepare is None and self.didnt_start()
+        if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
+            will_boot = restart = False
+        problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
             more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
@@ -897,7 +966,9 @@ class Manager:
                 if worth_keeping:
                     backup.send_copies(archive, self.config.backups, self.config.root)
             left = ownfiles.left_behind(self)
-            in_the_way = ownfiles.in_the_way(self, self._coming(plan)) + ownfiles.in_place_of_a_mods(self)
+            going = {m.filename for m in (changes.removed if staged.only_off else self.lock.mods)}
+            in_the_way = ownfiles.in_the_way(self, self._coming(plan)) + [
+                p for p in ownfiles.in_place_of_a_mods(self) if p.name in going]
             if make_backup:
                 self._journal_begin(title, archive, plan)
         except Exception as e:
@@ -969,6 +1040,7 @@ class Manager:
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool) -> Result:
         reason, own, kept = failure_reason(error), [], []
+        changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
         if isinstance(error, PermissionError):
             error = UpgradeError(reason)
         if archive:
@@ -994,7 +1066,8 @@ class Manager:
             log.info("%s", result.text)
             return result
         # Remember this exact combination so it is not retried until something changes.
-        if not plan.changes(self.lock).empty:  # (else it's what's installed, with other files of the modpack's own)
+        # (none: it's what's installed, with other files of the modpack's own. A mod that's taken off goes once its file can.)
+        if not changes.empty and (tried or not changes.only_off):
             self.lock.failed_plans[plan.fingerprint] = reason
         self.lock.undone = {**self.lock.undone, **self._new_in(plan)}  # (a new one: a page may be going through the old one)
         lockmod.save(self.config.root, self.lock, touch=False)
@@ -1004,6 +1077,8 @@ class Manager:
         if restart and self.lock.installed:
             try:
                 proc = self.start_server()
+                if tried and changes.only_off:
+                    self._note_start(failed=False, needed=[m.key for m in changes.removed])
             except Exception as e:
                 message += f"\nThe previous version also failed to start: {e}"
         if own:
