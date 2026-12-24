@@ -1,9 +1,11 @@
 """Which mod files in a server's folder are the owner's own (#595): not the ones Craft Conductor manages (the lock file
 has them), nor a modpack's own, nor what an update or an install put there that isn't done.
 
-That last kind is noted in ``.craft-conductor/update-files.json`` (name -> sha1) before it's put there. The note outlives
-the update's own (``Manager.journal_path``): an update whose backup is damaged or gone leaves its files in the mods folder,
-and the lock file never had them."""
+That last kind is noted in ``.craft-conductor/update-files.json`` before it's put there: {"mods": {name: sha1}} for the files
+of listed mods, {"pack": {path in the server folder: sha1}} for a modpack's own (its settings files too). The note outlives
+the update's own (``Manager.journal_path``): an update whose backup is damaged or gone leaves its files there, and neither
+the lock file nor the pack's record ever had them. The next update takes such a mod's file out; a file of the pack's own
+only goes with an update of the pack (#644)."""
 
 from __future__ import annotations
 
@@ -53,27 +55,49 @@ def _note(m) -> Path:
     return m.config.state_dir / NOTE
 
 
-def _put(m) -> dict[str, str]:
-    """The files updates that aren't done put in the mods folder: name -> sha1."""
-    try:
-        files = json.loads(private.read_text(_note(m)))
+def _noted(m) -> tuple[dict[str, str], dict[str, str]]:
+    """What updates that aren't done put there: listed mods' files in the mods folder (name -> sha1), and a modpack's own
+    files (path in the server folder -> sha1)."""
+    def read(files: object) -> dict[str, str]:
         return {str(k): str(v) for k, v in files.items()} if isinstance(files, dict) else {}
+    try:
+        note = json.loads(private.read_text(_note(m)))
+        if isinstance(note, dict) and not note.keys() <= {"mods", "pack"}:
+            # (An earlier build's, name -> sha1: with a modpack it can't tell which are the pack's own, so none is taken for a mod's.)
+            note = {"mods": note} if m.config.modpack is None else {"pack": {_folder(m) + k: v for k, v in note.items()}}
+        return (read(note.get("mods")), read(note.get("pack"))) if isinstance(note, dict) else ({}, {})
     except FileNotFoundError:
         pass
     except (OSError, ValueError):
-        return {}
+        return {}, {}
     try:  # (an update that 0.31.4 or older was cut off in: its files are the ones it had ready)
-        return {p.name: sha1_file(p) for p in (m.staging_dir / "mods").glob("*.jar")} if m.journal_path.exists() else {}
+        return {p.name: sha1_file(p) for p in (m.staging_dir / "mods").glob("*.jar")} if m.journal_path.exists() else {}, {}
     except OSError:
-        return {}
+        return {}, {}
 
 
-def _write(m, files: dict[str, str]) -> None:
+def _folder(m) -> str:
+    return m.mods_dir.relative_to(m.server_dir).as_posix() + "/"
+
+
+def _in_mods(m, files: dict[str, str]) -> dict[str, str]:
+    """The ones of these files (path in the server folder -> sha1) that are in the mods folder: name -> sha1."""
+    folder = _folder(m)
+    return {rel[len(folder):]: str(sha1).lower() for rel, sha1 in files.items() if rel.startswith(folder)}
+
+
+def _put(m) -> dict[str, str]:
+    """All that updates that aren't done put in the mods folder: name -> sha1."""
+    listed, pack = _noted(m)
+    return {**listed, **_in_mods(m, pack)}
+
+
+def _write(m, listed: dict[str, str], pack: dict[str, str]) -> None:
     path = _note(m)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(NOTE + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(files, f)
+        json.dump({"mods": listed, "pack": pack}, f)
         f.flush()
         os.fsync(f.fileno())  # (as Manager's note: it's for when the power goes)
     private.replace(tmp, path)
@@ -82,8 +106,7 @@ def _write(m, files: dict[str, str]) -> None:
 def _packs(m) -> dict[str, str]:
     """The modpack's own files in the mods folder, as the pack has them: name -> sha1."""
     from .packupdate import load_state
-    folder = m.mods_dir.relative_to(m.server_dir).as_posix() + "/"
-    return {rel[len(folder):]: str(sha1).lower() for rel, sha1 in load_state(m.config.root)["files"].items() if rel.startswith(folder)}
+    return _in_mods(m, load_state(m.config.root)["files"])
 
 
 def own_files(m, undoing: bool = False) -> list[str]:
@@ -122,12 +145,20 @@ def not_yours(m, name: str) -> tuple[Path, str] | None:
 
 def left_behind(m) -> list[Path]:
     """What an update that was cut off or couldn't be undone left in the mods folder, switched on: the next one takes it
-    out (#644). Nothing while one of the modpack's own files is gone: that update had put these in its place."""
-    managed, packs, put = _managed(m), _packs(m), _put(m)
-    if any(name.endswith(".jar") and not any((m.mods_dir / (name + x)).exists() for x in ("", backup.OFF)) for name in packs):
-        return []
-    return [m.mods_dir / name for name, sha1 in put.items()
-            if name not in managed and packs.get(name) != sha1 and _there(m, name, put)]
+    out (#644). Not a file of a modpack's own: only the pack's next update knows whether it still has that one."""
+    listed, pack = _noted(m)
+    managed, packs, put = _managed(m), _packs(m), _in_mods(m, pack)
+    return [m.mods_dir / name for name, sha1 in listed.items()
+            if name not in managed and packs.get(name) != sha1 and name not in put and _there(m, name, listed)]
+
+
+def the_packs_left(m) -> dict[str, str]:
+    """The modpack's own files that an update of the pack put in the server folder and wasn't done with, as they are there
+    now (path in it -> sha1): the pack's as much as the ones in its record."""
+    pack = _noted(m)[1]
+    put, folder = _in_mods(m, pack), _folder(m)
+    return {rel: sha1_file(m.server_dir / rel) for rel, sha1 in pack.items()
+            if (_there(m, rel[len(folder):], put) if rel.startswith(folder) else _same(m.server_dir / rel, sha1))}
 
 
 def in_the_way(m, files: dict[str, str]) -> list[Path]:
@@ -177,25 +208,31 @@ def expect(m, files: dict[str, str]) -> None:
     managed = _managed(m)
     new = {name: sha1.lower() for name, sha1 in files.items() if managed.get(name) != sha1.lower()
            and not any(_same(m.mods_dir / x, sha1.lower()) for x in (name, name + backup.OFF))}
-    _write(m, {**_put(m), **new})
+    listed, pack = _noted(m)
+    _write(m, {**listed, **new}, pack)
 
 
-def expect_the_packs(m, target: Path, sha1: str) -> None:
-    """The same for a modpack's own file, about to be put at ``target`` (anywhere in the server folder)."""
-    if target.parent == m.mods_dir and target.suffix == ".jar":
-        expect(m, {target.name: sha1})
+def expect_the_packs(m, files: dict[str, str]) -> None:
+    """The same for the own files of a modpack's new version (path in the server folder -> sha1), before the first is put."""
+    from .packupdate import load_state
+    before, (listed, pack), put = load_state(m.config.root)["files"], _noted(m), _put(m)
+    new = {rel: sha1.lower() for rel, sha1 in files.items() if before.get(rel) != sha1.lower() and (
+        rel.removeprefix(_folder(m)) in put or not any(_same(m.server_dir / (rel + x), sha1.lower()) for x in ("", backup.OFF)))}
+    if new:
+        _write(m, listed, {**pack, **new})
 
 
 def keep_listed(m) -> None:
     """Before the mod list and the pack's record are put back and the mods folder isn't: what's in it now by them."""
-    replace(m, {**_put(m), **_packs(m), **{name: sha1 or sha1_file(m.mods_dir / name) for name, sha1 in _managed(m).items()
-                                           if (m.mods_dir / name).is_file()}})
+    listed, pack = _noted(m)
+    replace(m, {**listed, **{name: sha1 or sha1_file(m.mods_dir / name) for name, sha1 in _managed(m).items()
+                             if (m.mods_dir / name).is_file()}}, {**pack, **{_folder(m) + name: sha1 for name, sha1 in _packs(m).items()}})
 
 
 def keep_note(m) -> None:
     """Before the files an update had ready are removed: an older version's update told by them alone (``_put``)."""
     if not _note(m).exists():
-        replace(m, _put(m))
+        replace(m, *_noted(m))
 
 
 def settle(m, whole: bool = False) -> None:
@@ -204,16 +241,24 @@ def settle(m, whole: bool = False) -> None:
     the same file there once more.) ``whole``: the backup from before the update is back, so none is there half."""
     if not _note(m).exists():
         return
-    managed, packs, put = _managed(m), _packs(m), _put(m)
-    replace(m, {name: sha1 for name, sha1 in put.items() if _there(m, name + backup.OFF, put, whole)
-                or name not in managed and packs.get(name) != sha1 and _there(m, name, put, whole)})
+    from .packupdate import load_state
+    before, (listed, pack) = load_state(m.config.root)["files"], _noted(m)
+    managed, packs, folder = _managed(m), _packs(m), _folder(m)
+
+    def stays(name: str, put: dict[str, str]) -> bool:
+        return _there(m, name + backup.OFF, put, whole) \
+            or name not in managed and packs.get(name) != put[name] and _there(m, name, put, whole)
+    put = _in_mods(m, pack)
+    replace(m, {name: sha1 for name, sha1 in listed.items() if stays(name, listed)},
+            {rel: sha1 for rel, sha1 in pack.items() if (stays(rel[len(folder):], put) if rel.startswith(folder) else
+                                                         before.get(rel) != sha1 and _same(m.server_dir / rel, sha1))})
 
 
-def replace(m, files: dict[str, str]) -> None:
-    """Note these files, and no others."""
+def replace(m, listed: dict[str, str], pack: dict[str, str] | None = None) -> None:
+    """Note these files (``listed``: as ``expect``, ``pack``: as ``expect_the_packs``), and no others."""
     try:
-        if files:
-            _write(m, files)
+        if listed or pack:
+            _write(m, listed, pack or {})
         else:
             _note(m).unlink(missing_ok=True)
     except OSError as e:

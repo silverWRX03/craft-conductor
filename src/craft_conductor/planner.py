@@ -192,6 +192,11 @@ class Plan:
         return c
 
 
+def installed(lock: Lock) -> Plan:
+    """What's installed, as a plan (a server that has nothing yet: all "")."""
+    return Plan(lock.minecraft or "", lock.loader or "", lock.loader_version, lock.mods)
+
+
 @dataclass
 class Decision:
     plan: Plan | None

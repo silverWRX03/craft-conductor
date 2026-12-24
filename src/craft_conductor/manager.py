@@ -116,6 +116,9 @@ def failure_reason(error: Exception) -> str:
     """One line saying why an update failed, for the saved note ("update manually to try again" says
     why it isn't retried by itself). The message's first line can end in a colon with the details
     after it (the server's last log lines): then the most telling of those is added."""
+    file = getattr(error, "filename2", None) or getattr(error, "filename", None)
+    if file and getattr(error, "winerror", None) in (5, 32):  # (Windows' own words are "Access is denied" and the whole path)
+        return f"{Path(file).name} is open in another program (or Windows won't let Craft Conductor change it): close it and try again"
     text = str(error)
     lines = [x.strip() for x in text.splitlines() if x.strip()]
     if not lines:
@@ -287,6 +290,8 @@ class Manager:
     def forget_interrupted_update(self) -> None:
         """The server was restored by hand (after its lock file was): an interrupted update must not
         put another backup back, and isn't tried again by itself either."""
+        from . import packupdate
+        went_in = packupdate.went_in(self)
         try:
             journal = json.loads(private.read_text(self.journal_path))
             plan, new = str(journal.get("plan") or ""), lockmod.undone_mods(journal.get("undone"))
@@ -298,13 +303,15 @@ class Manager:
             self.lock.undone.update(new)
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
+        packupdate.recover(self, went_in)
 
     def recover(self) -> str | None:
         """Finish safely whatever a Craft Conductor that was stopped half-way left undone: an
         update (its backup is put back), a restore or a world swap (the old folder is put back).
         Run before starting the server or updating it. Returns what was done, if anything."""
-        from . import world
+        from . import packupdate, world
         self.check_left_running()  # (its files are in use: and what's put back would be written over)
+        went_in = packupdate.went_in(self)
         done, own = [], []
         restored = backup.recover(self.server_dir)
         if restored:
@@ -318,15 +325,19 @@ class Manager:
             done.append(self._recover_update(own))
         else:
             ownfiles.settle(self)
-        message = "; ".join(done) or None
-        if message:
-            said, kept = f"Craft Conductor was stopped in the middle of something: {message}.", []
-            if own:
-                kept.append(ownfiles.added_since(own))
-            text = "\n".join([said, *kept])
-            self.notifier.send(text)
-            self.recovered = {"time": time.time(), "message": text}
-        return message
+        message = "; ".join(done)
+        pack = packupdate.recover(self, went_in)
+        if not (message or pack):
+            return None
+        said, kept = f"Craft Conductor was stopped in the middle of something: {message}." if message else pack, []
+        if message and pack:
+            kept.append(pack)
+        if own:
+            kept.append(ownfiles.added_since(own))
+        text = "\n".join([said, *kept])
+        self.notifier.send(text)
+        self.recovered = {"time": time.time(), "message": text}
+        return message or pack
 
     def _recover_update(self, own: list[str]) -> str:
         """What was done about the update that was cut off. The owner's own mod files kept, switched off, go in ``own``."""
@@ -958,6 +969,8 @@ class Manager:
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool) -> Result:
         reason, own, kept = failure_reason(error), [], []
+        if isinstance(error, PermissionError):
+            error = UpgradeError(reason)
         if archive:
             from . import snapshots
             try:

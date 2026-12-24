@@ -83,6 +83,11 @@ def replace(src: Path, dest: Path) -> None:
     _once_free(lambda: os.replace(src, dest))
 
 
+def unlink(path: Path) -> None:
+    """path.unlink() of a file that may be gone already, with the same wait."""
+    _once_free(lambda: path.unlink(missing_ok=True))
+
+
 def read_json(path: Path):
     """A JSON file Craft Conductor keeps: its contents, or None when it's damaged (not JSON). Raises
     FileNotFoundError when there's none, and OSError when it can't be read (after read_text's wait)."""

@@ -3,6 +3,7 @@ off or couldn't be undone (#595). A roll back kept such a file, switched off, an
 
 import hashlib
 import io
+import json
 import os
 import shutil
 import zipfile
@@ -234,7 +235,8 @@ def test_a_pack_update_that_couldnt_be_put_back(make_config, http, modrinth, mon
         with pytest.raises(Exception):
             packupdate.run(d, "PACKO002")
     assert "Packs-2.jar" in mods(m) and "Packs-1.jar" not in mods(m)
-    assert not ownfiles.left_behind(m)  # (the pack's old file is gone: the next update mustn't take the new one out)
+    # The next ordinary update takes out what this left of a mod's, and nothing of the pack's own.
+    assert [x.name for x in ownfiles.left_behind(m)] == (["crash-CRASHV01.jar"] if with_mods else [])
     now = fresh(m, http)
     message = snapshots.roll_back(first, now)
     assert message.endswith("kept but switched off: Late.jar"), message
@@ -539,6 +541,136 @@ def test_what_an_update_left_behind_goes_with_the_next_one(server, http, modrint
     modrinth.version("AAA", "3.0", ["1.21.1"])
     result = update(now)
     assert result.ok and not result.aside and sorted(mods(now)) == ["AAA-3.0.jar", "Mine.jar"]
+
+
+def pack_versions(http, modrinth, same_mods: bool = False) -> None:
+    """Three versions of a modpack, each with a mod, a mod file and a settings file of its own; the second also has another
+    mod file. ``same_mods``: only its own files change."""
+    for n, extra in ((1, {}), (2, {"overrides/mods/Extra-1.jar": "extra"}), (3, {})):
+        mod = build(http, modrinth, "AMODAAAA", f"AV00000{1 if same_mods else n}", "A Mod")
+        publish(http, f"PACKO00{n}", f"Test Pack 1.{n}", f"2026-0{n}-01T00:00:00Z", [mod],
+                {f"overrides/mods/Packs-{n}.jar": f"pack {n}", "overrides/config/a.txt": f"config {n}", **extra})
+
+
+def as_the_pack_has_it(n: int, same_mods: bool = False) -> dict:
+    return {f"AMod-AV00000{1 if same_mods else n}.jar": f"A Mod AV00000{1 if same_mods else n}".encode(),
+            f"Packs-{n}.jar": f"pack {n}".encode(), **({"Extra-1.jar": b"extra"} if n == 2 else {})}
+
+
+CUT_OFF = {  # when the power goes, and whether what's left to do is only noting that it's done
+    "before its backup": ("craft_conductor.backup.create", False),
+    "at its first start": ("craft_conductor.manager.Manager.start_server", False),
+    "at its first start, its backup gone": ("craft_conductor.manager.Manager.start_server", False),
+    "once it's in": ("craft_conductor.packupdate._finish", True),
+    "between its files": ("craft_conductor.packupdate.copy_member", False),
+    "once its files are in": ("craft_conductor.packupdate._finish", True)}
+
+
+@pytest.mark.parametrize("then", [2, 3], ids=["the same version", "a newer one"])
+@pytest.mark.parametrize("at", CUT_OFF)
+def test_a_pack_update_that_was_cut_off(make_config, http, modrinth, monkeypatch, at, then):
+    """The settings said the new version already: it wasn't offered again, and the one after it left the mods where they
+    were and the old version's own files beside its own (#644)."""
+    same = "files" in at
+    pack_versions(http, modrinth, same)
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
+    there = backup.list_backups(m.config.backups.dir)
+    what, done = CUT_OFF[at]
+    real, calls = packupdate.copy_member, []
+
+    def off(*a, **k):
+        calls.append(a)
+        if at == "between its files" and len(calls) < 3:
+            return real(*a, **k)
+        raise Off
+    with monkeypatch.context() as mp:
+        mp.setattr(what, off)
+        mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
+        with pytest.raises(Off):
+            packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKO002")
+    if at.endswith("gone"):
+        for archive in backup.list_backups(m.config.backups.dir):
+            if archive not in there:
+                archive.unlink()
+    now = fresh(m, http)
+    configmod.set_value(now.config.path, "server", "memory", '"5G"')  # (set before it's put right: it stays)
+    now.recover()
+    assert now.config.modpack.version == ("PACKO002" if done else "PACKO001") and now.recover() is None
+    assert ("update the pack again" in (now.recovered or {}).get("message", "")) != done
+    assert not (now.config.state_dir / packupdate.UPDATE).exists()
+    left = {"Extra-1.jar", "Packs-2.jar"} & mods(now).keys()
+    assert bool(left) == (same or done or at.endswith("gone"))
+    assert update(now).ok and left <= mods(now).keys()  # (an ordinary update: it takes no file of the pack's own)
+    message = packupdate.run(SimpleNamespace(m=now, proc=None, want_running=False, last_check=None), f"PACKO00{then}")
+    assert message.startswith(f"Updated the pack to Test Pack 1.{then}") and "kept" not in message, message
+    now = fresh(m, http)
+    assert mods(now) == {**as_the_pack_has_it(then, same), "Mine.jar": jar("mine")}
+    assert (m.server_dir / "config" / "a.txt").read_text() == f"config {then}"
+    assert now.config.server.memory == "5G" and now.config.pins["modrinth:AMODAAAA"].version == f"AV00000{1 if same else then}"
+    assert packupdate.load_state(m.config.root)["files"].keys() == {"config/a.txt", *(
+        f"mods/{x}" for x in as_the_pack_has_it(then) if not x.startswith("AMod"))}
+    assert not (m.config.state_dir / ownfiles.NOTE).exists() and ownfiles.own_files(now) == ["mods/Mine.jar"]
+
+
+def test_a_mods_update_that_was_cut_off_on_a_modpack_server(make_config, http, modrinth, monkeypatch):
+    """What it left goes with the next one, also when the owner deleted one of the pack's own files (#644)."""
+    pack_versions(http, modrinth)
+    modrinth.project("BBB", "bmod", "B Mod")
+    modrinth.version("BBB", "1.0", ["1.21.1"])
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    configmod.append_mod(cfg.path, ModSpec("modrinth", "bmod"))
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.mods_dir / "Packs-1.jar").unlink()
+    modrinth.version("BBB", "2.0", ["1.21.1"], filename="crash-BBB-2.0.jar")
+    with monkeypatch.context() as mp:
+        damaged_backups(mp)
+        assert not update(m).ok
+    now = fresh(m, http)
+    now.forget_interrupted_update()
+    assert "crash-BBB-2.0.jar" in mods(now)
+    modrinth.version("BBB", "3.0", ["1.21.1"])
+    assert update(now).ok and sorted(mods(now)) == ["AMod-AV000001.jar", "BBB-3.0.jar"]
+
+
+def test_a_note_that_doesnt_say_whose_the_files_are(make_config, http, modrinth, monkeypatch):
+    """One from a build before this: with a modpack, an ordinary update takes none of them out."""
+    pack_versions(http, modrinth)
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.mods_dir / "Extra-1.jar").write_bytes(b"extra")
+    (m.config.state_dir / ownfiles.NOTE).write_text(json.dumps({"Extra-1.jar": hashlib.sha1(b"extra").hexdigest()}))
+    now = fresh(m, http)
+    assert ownfiles.own_files(now) == [] and ownfiles.left_behind(now) == [] and list(ownfiles.the_packs_left(now)) == ["mods/Extra-1.jar"]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds on to an open file")
+def test_an_update_whose_mod_list_is_open_elsewhere_says_so(server, modrinth, monkeypatch):
+    from craft_conductor import lock as lockmod
+    m, first = server
+    modrinth.version("AAA", "3.0", ["1.21.1"])
+    real, held = lockmod.save, []
+
+    def save(*a, **k):
+        if not held:
+            held.append(open(m.config.root / lockmod.LOCK_NAME, "rb"))
+            try:
+                return real(*a, **k)
+            finally:
+                held[0].close()
+        return real(*a, **k)
+    monkeypatch.setattr(lockmod, "save", save)
+    monkeypatch.setattr("craft_conductor.private._BUSY_WAITS", ())
+    message = update(m).message
+    assert message.endswith(f": {lockmod.LOCK_NAME} is open in another program (or Windows won't let Craft Conductor change it): "
+                            "close it and try again"), message
 
 
 # ------------------------------------------------------------------ more ways to lose one (comments on #634)
