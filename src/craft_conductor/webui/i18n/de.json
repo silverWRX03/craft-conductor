@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "Update nicht durchgeführt ({what}): Craft Conductor wird beendet.",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} hat auf Teile von Minecraft zugegriffen, die nur die Computer der Spieler haben.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Wenn nur Spieler sie brauchen, verschiebe sie zu den Mods der Spieler: Ab dem nächsten Start ist sie nicht mehr auf dem Server, und sie bleibt im Download für Freunde.",
-  "Blocks and items it added to the world would go too (a backup is made first).": "Blöcke und Gegenstände, die sie zur Welt hinzugefügt hat, wären dann auch weg (vorher wird eine Sicherung gemacht)."
+  "Blocks and items it added to the world would go too (a backup is made first).": "Blöcke und Gegenstände, die sie zur Welt hinzugefügt hat, wären dann auch weg (vorher wird eine Sicherung gemacht).",
+  "The server is set to an address this computer doesn't have": "Der Server ist auf eine Adresse eingestellt, die dieser Computer nicht hat",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "In den Einstellungen des Servers steht bei server-ip eine Adresse, die nicht zu diesem Computer gehört: Ein neuer Router kann ihm eine andere gegeben haben.",
+  "Without an address there, the server uses every one this computer has.": "Ohne eine Adresse dort benutzt der Server alle, die dieser Computer hat.",
+  "Clear the address": "Adresse leeren",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "In den Einstellungen des Servers steht bei server-ip eine Adresse, die nicht zu diesem Computer gehört, deshalb kann dieser Server nicht starten.",
+  "A new router may have given this computer another address.": "Ein neuer Router kann diesem Computer eine andere Adresse gegeben haben.",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip ist jetzt leer: Ab dem nächsten Start benutzt der Server alle Adressen dieses Computers"
 }

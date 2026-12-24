@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "Chưa cập nhật ({what}): Craft Conductor đang đóng.",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} đã dùng tới những phần của Minecraft mà chỉ máy người chơi mới có.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Nếu chỉ người chơi cần nó, hãy chuyển nó sang mod của người chơi: nó sẽ không còn trên máy chủ từ lần khởi động sau và vẫn có trong bản tải về cho bạn bè.",
-  "Blocks and items it added to the world would go too (a backup is made first).": "Các khối và vật phẩm nó đã thêm vào thế giới cũng sẽ mất (một bản sao lưu được tạo trước)."
+  "Blocks and items it added to the world would go too (a backup is made first).": "Các khối và vật phẩm nó đã thêm vào thế giới cũng sẽ mất (một bản sao lưu được tạo trước).",
+  "The server is set to an address this computer doesn't have": "Máy chủ được đặt một địa chỉ mà máy tính này không có",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "server-ip, trong cài đặt của máy chủ, chứa một địa chỉ không phải của máy tính này: có thể router mới đã cấp cho nó địa chỉ khác.",
+  "Without an address there, the server uses every one this computer has.": "Nếu để trống, máy chủ dùng mọi địa chỉ mà máy tính này có.",
+  "Clear the address": "Xóa địa chỉ",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "server-ip, trong cài đặt của máy chủ, chứa một địa chỉ không phải của máy tính này, nên máy chủ này không thể khởi động.",
+  "A new router may have given this computer another address.": "Có thể router mới đã cấp cho máy tính này một địa chỉ khác.",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip giờ đã trống: máy chủ dùng mọi địa chỉ của máy tính này từ lần khởi động sau"
 }

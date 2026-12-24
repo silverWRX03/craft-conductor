@@ -400,6 +400,7 @@ class Daemon:
         if self.proc and self.proc.running:
             self.want_running = True
             return "already running"
+        self._forget_failed_start()  # (this one gives its own reason, or none: #625)
         self._check_left_running()  # (first: its port in use, its files held, aren't what went wrong)
         hub = getattr(self, "hub", None)
         if hub is not None:
@@ -416,24 +417,25 @@ class Daemon:
             if not self.m.lock.installed:
                 raise RuntimeError("no server could be installed yet; see the Updates page")
             if self.proc and self.proc.running:  # the install left it running
-                self._started()
+                self._forget_failed_start()
                 return "installed and started"
             why = ""
         else:
             why = self._before_start()
             if self.proc and self.proc.running:
-                self._started()
-                return "updated and started"
+                self._forget_failed_start()
+                return f"started\n{why}" if why else "updated and started"  # (why: it's the version from before that runs)
+        began = time.time()
         try:
             self.m.start_server()
         except ClosingDown:
             raise
-        except Exception:
-            self._explain(getattr(self.m, "last_start_lines", None) or [], "start", move=not after_crash)
+        except Exception as e:
+            self._explain(getattr(self.m, "last_start_lines", None) or [], "start", move=not after_crash, since=began, refused=str(e))
             if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
                 self.problem = {**self.problem, "update": why}
             raise
-        self._started()
+        self._forget_failed_start()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
         return "started"
 
@@ -498,18 +500,25 @@ class Daemon:
                 why = e.friendly if isinstance(e, HttpError) else str(e)
         return why.strip().split("\n")[0][:400]
 
-    def _started(self) -> None:
-        """The server is up, however it got there (a plain start, or after an install or update):
-        an earlier failed start's explanation goes from the Dashboard (#188)."""
+    def _forget_failed_start(self) -> None:
+        """Another start was asked for, or the server is up, however it got there (a plain start, or after an install
+        or update): an earlier failed start's explanation goes from the Dashboard (#188)."""
         if self.problem and self.problem.get("kind") == "start":  # (a crash's explanation stays until dismissed)
             self.problem = None
 
-    def _explain(self, lines: list[str], kind: str, move: bool = False) -> None:
+    def _explain(self, lines: list[str], kind: str, move: bool = False, since: float | None = None, refused: str = "") -> None:
         """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``move``: a mod that only players
-        run moves to Players by itself. Not after a crash of a server that had started: the world may need it (#620)."""
+        run moves to Players by itself. Not after a crash of a server that had started: the world may need it (#620).
+        ``refused``: why it wasn't started, for when Minecraft didn't run at all (no ``lines``)."""
         from .explain import explain
         try:
-            self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=time.time() - 900, kind=kind)
+            if lines or not refused:
+                since = time.time() - 900 if since is None else since
+                self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=since, kind=kind)
+            else:  # (no crash report is this start's, and Minecraft said nothing)
+                self.problem = explain([refused], self.m.server_dir, self.m.lock.mods, since=float("inf"), kind=kind)
+                if self.problem:
+                    self.problem["evidence"] = ""
         except Exception:
             log.exception("couldn't work out what went wrong")
             return

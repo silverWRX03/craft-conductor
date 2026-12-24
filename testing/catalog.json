@@ -10852,6 +10852,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1257,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server: (a) set its memory far too low (Settings, Memory) so that it runs out of memory as it starts; What went wrong says so. Give it enough again, stop it, change eula=true to eula=false in eula.txt in its folder, and press Start: the Dashboard says the EULA hasn't been accepted, not that memory ran out, and its button puts it right. (b) With an older version of a mod installed and a newer one that keeps this server from starting (or an update test that fails), press Start: the server runs with the version from before, and the note says 'started' with the reason the update was undone, not 'updated and started'. (c) Write 203.0.113.9 as server-ip in server.properties and press Start: What went wrong and Check my setup both name server-ip and offer 'Clear the address', not a free port. Press it, start again: the server runs on the same port as before. (#625)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1259,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with friends' downloads on, add a mod that runs on both sides (such as AppleSkin) and set it to Players in Manage Mods; update, so that only friends have it. Set it to Both: its tag says Both, and What friends get on the Friends page still names it, before the next update too. Update: it's on the server, and friends have it once. Do the same with a mod the server doesn't start with (a wrong version held with Change version): the update is undone, and friends still get the mod they had (#627).",

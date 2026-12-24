@@ -9,7 +9,9 @@ and webhooks are replaced before anything is written.
 
 from __future__ import annotations
 
+import errno
 import io
+import ipaddress
 import json
 import os
 import platform
@@ -25,7 +27,7 @@ from .properties import number, read_properties
 
 OK, WARN, BAD, INFO = "ok", "warn", "bad", "info"
 KEEP_WHEN_FULL = 3  # backups kept by "Delete old backups"
-FIXES = ("eula", "java", "memory", "prune-backups", "port", "online-mode", "public-ip", "upnp", "firewall", "firewall-clean")
+FIXES = ("eula", "java", "memory", "prune-backups", "port", "server-ip", "online-mode", "public-ip", "upnp", "firewall", "firewall-clean")
 PORT_CHECK = "https://ifconfig.co/port/{port}"
 NETWORKS = {  # (Windows' own word for the network, each a text of its own: the page translates it, #602)
     "public": "this network (Windows calls it public)",
@@ -66,6 +68,21 @@ def port_in_use(port: int, host: str = "127.0.0.1") -> bool:
             return True
     except OSError:
         return False
+
+
+def foreign_address(ip: str) -> bool:
+    """``ip`` (server.properties' server-ip) is an address this computer doesn't have: Minecraft can't start on it,
+    and says it as if another program had its port (#625)."""
+    try:
+        address = ipaddress.ip_address(ip.strip())
+    except ValueError:  # (empty: every address; or a name, which Minecraft looks up)
+        return False
+    try:
+        with socket.socket(socket.AF_INET6 if address.version == 6 else socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind((str(address), 0))  # (any free port, and nothing listens on it)
+    except OSError as e:
+        return e.errno == errno.EADDRNOTAVAIL
+    return False
 
 
 def firewall_check(fw: dict) -> Check:
@@ -193,6 +210,11 @@ def run(m, state: str, *, total_gb: float | None = None, share: dict | None = No
         checks.append(Check("port", f"Port {port}", OK if listening else BAD,
                             "The server is taking connections on this computer." if listening else "The server is running but not taking connections yet.",
                             "" if listening else "Wait for it to finish starting; if it stays like this, look at the Console."))
+    elif foreign_address(props.get("server-ip", "")):
+        checks.append(Check("port", f"Port {port}", BAD, "server-ip, in the server's settings, holds an address that isn't this computer's, "
+                            "so this server can't start.",
+                            "A new router may have given this computer another address. Without an address there, the server uses every one this computer has.",
+                            "server-ip", "Clear the address"))
     elif listening:
         checks.append(Check("port", f"Port {port}", BAD, f"Another program is using port {port}, so this server can't start.",
                             "Stop the other program (or the other server), or pick another port on the Settings page.",

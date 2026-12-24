@@ -173,3 +173,102 @@ def test_blamed_by_the_crash_report(tmp_path):
     for jar, cause in ((GOOD, "players-only"), ("other.jar", "mod")):
         said = ["[12:00:00] [main/ERROR]: oops", "java.lang.NoClassDefFoundError: net/minecraft/client/Minecraft", f"\tat x.Y(Y.java:1) [{jar}:?]"]
         assert explain.explain(said, tmp_path, mods, since=time.time() - 60, kind="start")["cause"] == cause
+
+
+# ------------------------------------------------------------------- #625
+OUT_OF_MEMORY = """\
+if not pathlib.Path('more-memory').exists():
+    pathlib.Path('crash-reports').mkdir(exist_ok=True)
+    pathlib.Path('crash-reports/crash-1.txt').write_text('Suspected Mods: Good Mod')
+    print('java.lang.OutOfMemoryError: Java heap space', flush=True)
+    sys.exit(1)
+"""
+LISTENS = """\
+import socket
+p = dict(x.split('=', 1) for x in pathlib.Path('server.properties').read_text().splitlines() if '=' in x)
+s = socket.socket()
+try:
+    s.bind((p.get('server-ip', '') or '127.0.0.1', int(p['server-port'])))
+except OSError:
+    print('[12:00:01] [Server thread/WARN]: **** FAILED TO BIND TO PORT!', flush=True)
+    print('[12:00:01] [Server thread/WARN]: The exception was: java.net.BindException: Cannot assign requested address: bind', flush=True)
+    print('[12:00:01] [Server thread/WARN]: Perhaps a server is already running on that port?', flush=True)
+    sys.exit(1)
+"""
+
+
+def test_a_start_that_is_refused_gives_its_own_reason(server, monkeypatch):
+    server.says(OUT_OF_MEMORY)
+    assert server.start()["problem"]["cause"] == "memory"
+    # The next one doesn't get as far as Minecraft: the EULA.
+    (server.dir / "more-memory").write_text("")
+    (server.dir / "eula.txt").write_text("eula=false\n")
+    s = server.start()
+    assert s["problem"]["cause"] == "eula" and s["problem"]["actions"][0]["kind"] == "eula", s["problem"]
+    assert s["problem"]["evidence"] == "" and len(server.starts()) == 1  # (Minecraft said nothing)
+    # (the button there; what it did stands in its place until the next start)
+    assert server.c.post("/api/servers/alpha/problem/fix", {"kind": "eula", "accept": True})[0] == 200
+    # A reason nobody has buttons for: the message says it, and the page has nothing older beside it (a crash report neither).
+    with monkeypatch.context() as mp:
+        mp.setattr(server.d.m, "new_process", lambda lock=None: (_ for _ in ()).throw(OSError("no such program")))
+        s = server.start()
+    assert s["problem"] is None and s["last_job"]["message"].startswith("no such program"), s
+    # One that stops before that.
+    server.d.problem = {"kind": "start", "cause": "memory", "title": "", "words": "", "actions": []}
+    with monkeypatch.context() as mp:
+        mp.setattr(server.d.hub, "before_start", lambda d: (_ for _ in ()).throw(RuntimeError("no room")))
+        assert server.start()["problem"] is None
+    assert server.start()["state"] == "running"
+
+
+def test_started_with_the_version_from_before(server, modrinth):
+    """An update that's tried on the way up, fails and is taken back: "started", and why it isn't the new one."""
+    modrinth.version("AAA", "1.1", ["1.21.1"], filename="crash-goodmod-1.1.jar")  # (the fake server fails on it)
+    s = server.start()
+    assert s["state"] == "running" and s["last_job"]["ok"]
+    first, why = s["last_job"]["message"].split("\n")
+    assert first == "started" and why.startswith("Update failed and was rolled back ("), s["last_job"]
+    assert [m.version_number for m in server.d.m.lock.mods] == ["1.0"]
+
+
+def test_an_address_this_computer_does_not_have(server):
+    from craft_conductor.properties import read_properties, write_properties
+    import socket
+    server.says(LISTENS)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = str(s.getsockname()[1])
+    props = server.dir / "server.properties"
+
+    def port_check():
+        return next(x for x in server.c.get("/api/servers/alpha/doctor")[1]["checks"] if x["id"] == "port")
+
+    for way in ("problem", "doctor"):
+        write_properties(props, {"server-ip": "203.0.113.9", "server-port": port})
+        s = server.start()
+        p = s["problem"]
+        assert s["state"] == "stopped" and p["cause"] == "server-ip" and "server-ip" in p["words"], p
+        line = port_check()
+        assert line["status"] == "bad" and line["action"] == "server-ip" and "server-ip" in line["detail"], line
+        if way == "problem":
+            status, r, _ = server.c.post("/api/servers/alpha/problem/fix", {"kind": p["actions"][0]["kind"]})
+        else:
+            status, r, _ = server.c.post("/api/servers/alpha/doctor/fix", {"action": line["action"]})
+        assert status == 200, r
+        assert read_properties(props)["server-ip"] == "" and read_properties(props)["server-port"] == port
+        assert port_check()["status"] == "ok"
+        assert server.start()["state"] == "running"
+        server.d.stop_server()
+    # Only its owner may: it can open the server to more people than before.
+    from craft_conductor import access
+    assert access.body_needs("/api/problem/fix", {"kind": "server-ip"}) == [access.OWNER]
+
+
+def test_an_address_that_is_right_or_a_name_is_left_alone(tmp_path):
+    from craft_conductor.doctor import foreign_address
+    assert [x for x in ("", " ", "127.0.0.1", "0.0.0.0", "mc.example.com") if foreign_address(x)] == []
+    said = ["**** FAILED TO BIND TO PORT!", "Address already in use: bind"]
+    for ip, cause in (("127.0.0.1", "port"), ("203.0.113.9", "server-ip")):
+        (tmp_path / "server.properties").write_text(f"server-ip={ip}\n")
+        assert explain.explain(said, tmp_path, kind="start")["cause"] == cause
+    assert explain.explain(said, kind="start")["cause"] == "port"

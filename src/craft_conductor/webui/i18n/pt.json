@@ -5292,5 +5292,12 @@
   "Update not done ({what}): Craft Conductor is closing.": "Atualização não feita ({what}): o Craft Conductor está fechando.",
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} procurou partes do Minecraft que só os computadores dos jogadores têm.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Se só os jogadores precisam dele, mova-o para os mods dos jogadores: ele sai do servidor no próximo início e continua no download para amigos.",
-  "Blocks and items it added to the world would go too (a backup is made first).": "Os blocos e itens que ele adicionou ao mundo também sumiriam (antes é feito um backup)."
+  "Blocks and items it added to the world would go too (a backup is made first).": "Os blocos e itens que ele adicionou ao mundo também sumiriam (antes é feito um backup).",
+  "The server is set to an address this computer doesn't have": "O servidor está configurado com um endereço que este computador não tem",
+  "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "server-ip, nas configurações do servidor, tem um endereço que não é deste computador: um roteador novo pode ter dado outro a ele.",
+  "Without an address there, the server uses every one this computer has.": "Sem um endereço ali, o servidor usa todos os que este computador tem.",
+  "Clear the address": "Limpar o endereço",
+  "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "server-ip, nas configurações do servidor, tem um endereço que não é deste computador, então este servidor não consegue iniciar.",
+  "A new router may have given this computer another address.": "Um roteador novo pode ter dado outro endereço a este computador.",
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip está vazio agora: o servidor usa todos os endereços deste computador a partir do próximo início"
 }
