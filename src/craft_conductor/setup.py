@@ -11,6 +11,7 @@ import functools
 import json
 import os
 import re
+import shutil
 import sys
 import tomllib
 from dataclasses import dataclass, field
@@ -18,8 +19,9 @@ from pathlib import Path
 
 from . import config as configmod
 from .config import ConfigError, ModSpec
-from . import serverprops
-from .properties import write_properties
+from . import safearchive, serverprops
+from .properties import number as prop_number, read_properties, write_properties
+from .removal import rmtree
 
 PENDING = "setup-pending"
 # A new server is open to anyone with the address until you turn the whitelist on yourself,
@@ -59,6 +61,125 @@ def mark_pending(root: Path) -> None:
 
 def clear_pending(root: Path) -> None:
     pending_path(root).unlink(missing_ok=True)
+    rmtree(_kept_world_dir(root), ignore_errors=True)
+
+
+def noted(root: Path) -> dict:
+    """What a setup that hasn't finished was asked for and its files don't say (_note): {} for nothing (it's
+    only marked as pending, as by versions before 0.31.5)."""
+    try:
+        data = json.loads(pending_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) and isinstance(data.get("world") or {}, dict) else {}
+
+
+def _write_note(root: Path, note: dict) -> None:
+    path = pending_path(root)
+    tmp = path.with_name(path.name + ".part")
+    tmp.write_text(json.dumps(note), encoding="utf-8")
+    os.replace(tmp, path)  # (never half a note)
+
+
+def _kept_world_dir(root: Path) -> Path:
+    return pending_path(root).with_name("setup-world")
+
+
+def kept_world(root: Path) -> Path | None:
+    """The uploaded world of a setup that hasn't finished: it's needed again when what failed came before it."""
+    choice = (noted(root).get("world") or {}).get("world")
+    if not isinstance(choice, str) or not re.fullmatch(r"[a-f0-9]{16}", choice):
+        return None
+    return next(iter((_kept_world_dir(root) / choice).glob("*.zip")), None)
+
+
+def _keep_upload(root: Path, choice: str, source: Path) -> Path:
+    """Move an uploaded world in with the unfinished server: the uploads' folder is cleared of old ones, and here it
+    goes when the server is deleted. All of it or nothing: cut off halfway, the upload is still where it was."""
+    folder = _kept_world_dir(root)
+    rmtree(folder, ignore_errors=True)  # (another one chosen before, or half a copy)
+    folder.mkdir(parents=True)
+    there, part = folder / choice, folder / f"{choice}.part"
+    try:
+        os.rename(source.parent, there)
+    except OSError:  # (the servers are on another drive)
+        safearchive.ensure_space(folder, source.stat().st_size, ConfigError, "that world")
+        try:
+            shutil.copytree(source.parent, part)
+            os.rename(part, there)
+        except OSError:
+            rmtree(part, ignore_errors=True)
+            raise
+        rmtree(source.parent, ignore_errors=True)
+    return there / source.name
+
+
+def _note(root: Path, spec: SetupSpec) -> None:
+    """Kept until setup is done, for trying again (#613): the modpack (its download may be what failed), the world
+    to bring in, and the person's own name for the whitelist."""
+    if not is_pending(root):
+        return  # (a mod check's or a trial's copy, or the terminal wizard)
+    chosen_world, source = noted(root).get("world"), spec.world_source
+    new = source is not None and source != kept_world(root)
+    upload = new and source.is_file() and source.parent.name == spec.world  # (else one of the person's own: only read)
+    if new:
+        from . import world
+        try:
+            info = world.inspect_zip(source) if upload else world.level_info((source / "level.dat").read_bytes())
+        except (OSError, world.WorldError):
+            info = {}  # (said when it's brought in)
+        chosen_world = {"world": spec.world, "name": source.stem if upload else info.get("name") or source.name,
+                        "version": info.get("version"), "mods": info.get("mods") or [], "older_ok": spec.world_older_ok}
+    _write_note(root, {"world": chosen_world, "modpack": spec.modpack_version, "modpack_name": spec.modpack_name,
+                       "modpack_exclude": spec.modpack_exclude, "owner_name": spec.owner_name})
+    if upload:  # (after the note: when it can't be moved, the next try still knows a world was chosen)
+        spec.world_source = _keep_upload(root, spec.world, source)
+
+
+def forget_world(root: Path) -> None:
+    """Another world (or a new one) was chosen for the next try."""
+    if data := noted(root):
+        _write_note(root, {**data, "world": None})
+    rmtree(_kept_world_dir(root), ignore_errors=True)
+
+
+def as_chosen(cfg: configmod.Config) -> dict:
+    """What a first try of the setup wrote down (configure), as the setup page's form has it, for the form to
+    start from when it's opened again (#613). {} when nothing was sent yet."""
+    from . import packupdate
+    server_dir = cfg.server.dir
+    props, note = read_properties(server_dir / "server.properties"), noted(cfg.root)
+    if "server-port" not in props and not note:
+        return {}
+    out: dict = {"tried": True, "properties": {}}
+    for key, name, lo, hi in (("port", "server-port", 1024, 65535), ("max_players", "max-players", 1, 1000)):
+        if lo <= (value := prop_number(props, name, 0)) <= hi:
+            out[key] = value
+    for key, allowed in (("difficulty", DIFFICULTIES), ("gamemode", GAMEMODES)):
+        if props.get(key) in allowed:
+            out[key] = props[key]
+    for key in serverprops.BY_KEY:
+        if key in props:
+            try:
+                out["properties"].update(serverprops.validate({key: props[key]}))
+            except ConfigError:
+                pass  # (a modpack's own value that the form can't have: it stays in the file)
+    # The modpack's own (its mods for players, the builds it holds mods at) come with it again.
+    pack = packupdate.load_state(cfg.root) if cfg.modpack is not None else {"mods": {}, "friends": {}}
+    held = {**pack["mods"], **pack["friends"]}
+    try:
+        eula = "eula=true" in (server_dir / "eula.txt").read_text(encoding="utf-8", errors="replace").replace(" ", "").lower().splitlines()
+    except OSError:
+        eula = False
+    out.update(
+        accept_eula=eula, friends=cfg.client.enabled, aikar_flags=cfg.server.aikar_flags,
+        follow_newest=cfg.server.minecraft != "latest" and cfg.updates.strategy != "mods-only",
+        client_mods=[{"slug": m, "channel": cfg.client.channels.get(m)} for m in cfg.client.mods if f"modrinth:{m}" not in pack["friends"]],
+        pins={k: {"version": p.version, "minecraft": p.minecraft} for k, p in cfg.pins.items() if held.get(k) != p.version},
+        # (downloaded by hand and loaded: they needn't be again)
+        manual=sorted(p.name for p in cfg.manual_dir.glob("*.jar")) if cfg.manual_dir and cfg.manual_dir.is_dir() else [],
+        world=note.get("world") or None)
+    return out
 
 
 @functools.lru_cache(maxsize=1)  # it doesn't change, and on macOS finding out runs a program
@@ -117,6 +238,7 @@ class SetupSpec:
     port_chosen: bool = False      # the port was picked by the person (not just the default)
     modpack_version: str = ""      # a Modrinth modpack version (or curseforge:<file id>) to build the server from
     modpack_exclude: list[str] = field(default_factory=list)  # exact mods/*.jar paths manually removed from that pack
+    modpack_name: str = ""         # what the page calls it (shown when the setup is opened again)
     local_mods: list[str] = field(default_factory=list)  # uploaded jars waiting in the hub's staging area
     client_mods: list[str] = field(default_factory=list)   # friends' Minecraft only: Modrinth slugs, or curseforge:<id>
     client_local: list[str] = field(default_factory=list)  # uploaded jars for friends, in the staging area
@@ -200,6 +322,7 @@ class SetupSpec:
             owner_name=str(d.get("owner_name") or "").strip(),
             modpack_version=str(d.get("modpack_version") or ""),
             modpack_exclude=pack_paths("modpack_exclude"),
+            modpack_name=str(d.get("modpack_name") or "")[:200],
             local_mods=texts("local_mods"),
             client_mods=texts("client_mods"),
             client_local=texts("client_local"),
@@ -333,7 +456,8 @@ def _kept_reach(path: Path) -> str:
 
 
 def configure(root: Path, spec: SetupSpec) -> configmod.Config:
-    """Write craft-conductor.toml, server.properties and eula.txt for a new server (downloads nothing)."""
+    """Write craft-conductor.toml, server.properties and eula.txt for a new server (downloads nothing).
+    What's written here comes back in the form when setup fails and is opened again: ``as_chosen``."""
     path = root / configmod.CONFIG_NAME
     web_password = configmod.load(root).web.password if path.exists() else ""
     backups_dir = _kept_backups_dir(path)
@@ -383,4 +507,5 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     if spec.accept_eula:
         (cfg.server.dir / "eula.txt").write_text(
             "# Accepted in the craft-conductor setup (https://aka.ms/MinecraftEULA)\neula=true\n")
+    _note(root, spec)
     return cfg

@@ -475,7 +475,9 @@ views.setup = () => {
       const body = { loader: st.loader, minecraft: st.minecraft, follow_newest: !!st.followNewest && st.followNewest === st.minecraft, mods, optional_mods: optional, memory_gb: st.memory_gb,
         aikar_flags: !!st.aikar && st.memory_gb > AIKAR_ABOVE_GB,
         motd: st.motd, max_players: st.max_players, difficulty: st.difficulty, gamemode: st.gamemode, port: st.port,
-        network_access: st.network_access, accept_eula: true, properties: changedProps(st.properties, propDefaults),
+        network_access: st.network_access, accept_eula: true,
+        // (what a first try sent is in the server's settings: put back to the usual value, that's sent too)
+        properties: Object.fromEntries(Object.entries(st.properties).filter(([k, v]) => v !== propDefaults[k] || k in (st.propsSent || {}))),
         // (trying again after a failed first start: the files sent then are in the server already. Only what was
         // added since is sent, and what was taken off the form since is taken out of the server: #235)
         friends: !!st.friends, local_mods: st.localMods.filter((m) => !sent.ids.has(m.id)).map((m) => m.id),
@@ -501,6 +503,7 @@ views.setup = () => {
       }
       if (st.modpack) {
         body.modpack_version = st.modpack.version_id;
+        body.modpack_name = st.modpack.name;
         body.modpack_exclude = [...(st.modpack.removed instanceof Set ? st.modpack.removed : [])];
       }
       if (st.filesSent) {
@@ -513,6 +516,7 @@ views.setup = () => {
       const nowSent = { ids: new Set([...sent.ids, ...body.local_mods, ...body.client_local, ...body.manual_files]),
         local: st.localMods.map((m) => m.name), client: st.friends ? st.clientLocal.map((m) => m.name) : [],
         world: st.world ? st.world.world : "" };
+      const propsSent = { ...st.propsSent, ...body.properties };
       if (isNew) {
         const r = await act(() => api("/api/hub/create", { method: "POST", body }));
         if (r) {
@@ -522,7 +526,7 @@ views.setup = () => {
           // The choices stay with the new server's setup page: if its first start fails, the form still
           // has the modpack, name, port and the rest for trying again (it was rebuilt from
           // craft-conductor.toml, which doesn't have them). The files sent are in the server already.
-          Object.assign(st, { target: r.id, prefilled: true, submitted: true, filesSent: true, sent: nowSent, playersOnlyDone: null });
+          Object.assign(st, { target: r.id, prefilled: true, submitted: true, filesSent: true, sent: nowSent, propsSent, playersOnlyDone: null });
           location.hash = `#s/${r.id}/setup`;
         }
         return;
@@ -532,6 +536,7 @@ views.setup = () => {
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
         st.submitted = true;
         st.sent = nowSent;
+        st.propsSent = propsSent;
         st.filesSent = true;  // (a retry takes out what's been taken off the form since, as for a new server)
         renderProgress();
       }
@@ -726,7 +731,7 @@ views.setup = () => {
       const c = opts.current;
       if (opts.loaders.some((l) => l.name === c.loader)) st.loader = c.loader;
       st.minecraft = c.minecraft;
-      for (const m of c.mods) st.mods.set(m.slug, { name: m.slug, required: m.required, explicit: true, by: new Set(), bad: "" });
+      for (const m of c.mods) st.mods.set(m.slug, { name: m.slug, required: m.required, explicit: true, by: new Set(), bad: "", channel: m.channel || null, datapack: !!m.datapack });
       if (c.memory_gb) st.memory_gb = c.memory_gb;
       // A failed setup opened again (#359): its name, its pack, and your own files already in the server
       // (as a retry in the same visit has them: removing one from the form takes it out of the server).
@@ -734,23 +739,32 @@ views.setup = () => {
       const here = (name) => ({ id: `here:${name}`, name });
       st.localMods = (c.local || []).map(here);
       st.clientLocal = (c.client_local || []).map(here);
-      if (st.localMods.length || st.clientLocal.length) {
-        st.sent = { ids: new Set([...st.localMods, ...st.clientLocal].map((m) => m.id)), local: st.localMods.map((m) => m.name),
-          client: st.clientLocal.map((m) => m.name), world: "" };
+      if (c.tried) {  // (and all the rest of the form as it was sent: #613)
+        for (const k of ["port", "max_players", "difficulty", "gamemode"]) if (c[k]) st[k] = c[k];
+        Object.assign(st, { propsSent: c.properties, accept_eula: c.accept_eula, friends: c.friends, aikar: c.aikar_flags,
+          followNewest: c.follow_newest ? c.minecraft : null, reach: opts.reach || "home",
+          world: c.world && { ...c.world, olderOk: c.world.older_ok } });
+        for (const m of c.client_mods) { st.clientMods.set(m.slug, m.slug); st.clientMeta.set(m.slug, { channel: m.channel, unnamed: true }); }
+        for (const [k, p] of Object.entries(c.pins)) st.pins.set(k, { ...p, number: "" });
+        for (const name of c.manual) st.handGot.set(name, `here:${name}`);
+      }
+      if (st.localMods.length || st.clientLocal.length || c.tried) {
+        st.sent = { ids: new Set([...[...st.localMods, ...st.clientLocal].map((m) => m.id), ...st.handGot.values()]), local: st.localMods.map((m) => m.name),
+          client: st.clientLocal.map((m) => m.name), world: st.world ? st.world.world : "" };
         st.filesSent = true;
       }
       if (c.modpack) {
-        const { removed: removedKeys, ...rest } = c.modpack;
-        const pack = { ...rest, removedKeys: removedKeys || [], version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
+        const { removed: removedKeys, removed_paths: paths, ...rest } = c.modpack;
+        const pack = { ...rest, removedKeys: removedKeys || [], removed: new Set(paths || []), again: true, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
         setupChoosePack(pack);
         loadSetupModpack(pack);
       }
     }
     st.newest = opts.versions[0] || "";  // (until the newest for the server type picked is known)
     st.newestFor = null;
-    if (st.mods.size) setupRecheckMods(false, false);  // names, dependencies and compatibility (the page isn't scrolled)
+    if (st.mods.size || st.clientMods.size) setupRecheckMods(false, false);  // names, dependencies and compatibility (the page isn't scrolled)
     propDefaults = Object.fromEntries(opts.properties_schema.map((p) => [p.key, p.default]));
-    if (!st.properties) st.properties = { ...propDefaults };
+    if (!st.properties) st.properties = { ...propDefaults, ...st.propsSent };
     if (st.memory_gb === null) st.memory_gb = opts.memory_gb;
     if (isNew && opts.port && !st.portChosen) st.port = opts.port;  // a port no other server here uses (one typed in stays, #195)
     if (st.network_access === null) st.network_access = opts.network_access;
