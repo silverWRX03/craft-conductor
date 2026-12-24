@@ -76,8 +76,9 @@ def test_the_text_translated_is_on_the_pages():
     from job_messages import job_messages  # (and the messages a job ends with, put together from parts: #542)
     from server_texts import server_texts  # (and the server's notices, answers and errors: #549, #550)
     said = server_texts()
-    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown]
+    jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown, *said.phrases]
             for line in x.split("\n") for piece in SENTENCE.split(line)}
+    jobs.add(blanked("{range} or {ranges}"))  # (modcheck.py's wanted(), a need with choices: put together by " or ".join)
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
     assert not missing, missing[:10]
@@ -850,8 +851,9 @@ def test_every_notice_and_answer_from_the_server_is_translated():
     the internet (...)" and the note after choosing playit.gg "Friends outside join through playit.gg": what the server
     writes itself had no entries (#549). Every notice a server sends to the bell, every answer's message the page shows,
     and what else the server says on a page (why it stopped, the computer's warnings, what makes it lag, how an update's
-    or the mods' test went, a friend's setup: #550), as tests/server_texts.py reads them from the code, has an entry in every language, line by line and sentence by
-    sentence as the page translates it, and the page's t() turns it, filled in, into that language."""
+    or the mods' test went, a friend's setup: #550), as tests/server_texts.py reads them from the code, has an entry in
+    every language, line by line and sentence by sentence as the page translates it, and the page's t() turns it, filled
+    in, into that language."""
     from server_texts import server_texts
     found = server_texts()
     assert not found.unread, found.unread  # (one the scan can't read: write it as texts, or see server_texts.NOT_TEXTS)
@@ -916,6 +918,80 @@ def test_check_my_setup_is_in_the_language_picked(monkeypatch):
             for name in keep:
                 assert (name in text) == (name in got[text]), (code, text, got[text])
     assert 'c.detail.split("\\n")' in (WEBUI / "app-cards.js").read_text(encoding="utf-8")  # (each line translated by itself)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_mods_name_of_several_words_is_kept_and_what_is_needed_of_it_translated():
+    """"Waystones 1.0 braucht Cloth Config older than 1.0" and "Cloth nur Config 1.21": where the name ends was taken for
+    its first space (#602). Each way modcheck.py says a range, beside names of several words, also ones that have such a
+    word in them, and two choices ("2.0 or later or older than 1.0"), which stayed partly English."""
+    from craft_conductor import modcheck
+    names = ["Balm", "Cloth Config", "Only Hammers", "Any Craft", "Truth or Dare", "Newer Than Life", "Exactly Right 2"]
+    needs = [("fabric", x) for x in (["<1.0"], ["<=1.0"], [">2.0"], [">=2.0"], ["2.0"], ["2.x"], ["~2.1"], [">=2.0", "<1.0"],
+                                     ["<1.0", "~3.1", "7.x"], [">=1 <1.4", ">=5"], [">=9 <10"])]
+    needs += [("neoforge", [x]) for x in ("[1.21,1.21.1)", "[2.0,)", "[2.0]", "[2.0,3.0)", "(,1.0],[2.0,)")]
+    texts, ranges = {}, set()
+    for loader, need in needs:
+        said = modcheck.wanted(loader, need)
+        each = [modcheck.wanted(loader, [x]) for x in need]
+        assert said == " or ".join(each)
+        ranges.update(each)
+        for name in names:
+            dep = modcheck.Dep("needed", need)
+            mod = modcheck.ModInfo("waystones", "1.0", "Waystones", file="w.jar", depends=[dep])
+            for there, key in (([], "{mod} needs {other} ({ranges}), which is missing."),
+                               ([modcheck.ModInfo("needed", "1.5", name, file="n.jar")],
+                                "{mod} needs {other} {ranges}, but {found} {have} is the one there.")):
+                found = modcheck.check([mod, *there], loader=loader, minecraft="26.1", loader_version="1.0", side="server")
+                assert len(found) == 1 and said in found[0].text, (loader, need, found)
+                texts[found[0].text] = (key, name if there else "needed", each)
+            texts[f"Waystones 1.0 needs {name} {said}, not 1.5."] = ("{mod} needs {other} {ranges}, not {have}.", name, each)
+    got = _in_each_language({*texts, *ranges})
+    for code in got:
+        cat = catalog(code)
+        for text, (key, name, each) in texts.items():
+            for x in each:
+                assert got[code][x] != x or re.match(r"[<>=(\[]", x), (code, x)  # (a range people say in no other way stays: ">=9 <10")
+            wanted = got[code][each[-1]]
+            for x in reversed(each[:-1]):
+                wanted = cat["{range} or {ranges}"].format(range=got[code][x], ranges=wanted)
+            assert got[code][text] == cat[key].format(mod="Waystones 1.0", other=name, ranges=wanted, have="1.5", found=name), (code, text)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_what_the_uninstaller_says_is_in_every_language():
+    """The uninstaller's plan, its steps and its report, also the file it saves, were in English (#602). The server says
+    them in the page's language: every text in uninstall.py is a phrase, each has its entry in every language, and the
+    page's t() leaves one that's said already as it is."""
+    from craft_conductor import uninstall
+    from server_texts import server_texts
+    found = server_texts()
+    assert not found.unread, found.unread
+    assert not found.unsaid, found.unsaid  # (write it as phrase("... {name} ...", name=...), or see server_texts.NOT_SAID)
+    assert len(found.phrases) > 150 and "Craft Conductor uninstall report" in found.phrases
+    # (the page tells a part it can't remove by "listed", in every language, and takes the word off)
+    stays = {"listed: {what}", "listed for you: {what}", "{label}: {what}"}
+    texts = {x for x in found.phrases if x and x not in stays}
+    # Commands to type, and Windows' own names for its pages (German's Task Manager is Windows: Task-Manager).
+    as_is = (r"docker (rm|rmi|volume rm)\b( -f)?( craft-conductor)?|Remove-NetFirewallRule -Group 'Craft Conductor'"
+             r"|Windows: Settings > Apps|Windows: Task Manager|Windows Security, Firewall & network protection, Advanced settings, Inbound Rules")
+    said = {}
+    for code in web.LANGUAGES:
+        cat = catalog(code)
+        for x in texts:
+            blanks = re.findall(r"\{(\w+)\}", x)
+            assert x in cat, (code, x, found.phrases[x])
+            assert sorted(blanks) == sorted(re.findall(r"\{(\w+)\}", cat[x])), (code, x, cat[x])
+            text = uninstall.phrase(x, **dict(zip(dict.fromkeys(blanks), SAMPLES)))
+            out = text.said(cat)
+            assert out != text or x == "Tailscale Serve" or " " not in x, (code, x)  # ("Backups", in Portuguese too)
+            assert _english_left(re.sub(as_is, "", x), out) is None, (code, x, out)
+            assert all(v in out for v in SAMPLES[:len(set(blanks))]), (code, x, out)
+            said.setdefault(code, set()).add(out)
+    got = _in_each_language({x for texts in said.values() for x in texts})
+    for code, texts in said.items():
+        changed = [(x, got[code][x]) for x in texts if got[code][x] != x]
+        assert not changed, (code, changed[:3])
 
 
 def _in_each_language(texts, fn="t"):

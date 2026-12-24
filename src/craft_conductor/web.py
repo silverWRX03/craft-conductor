@@ -1761,10 +1761,11 @@ def chosen_folder(value) -> Path | None:
 
 class UninstallJob:
     """Uninstall Craft Conductor… under way: each step as it goes (two parts may share a key, so a
-    step is its key and its label), then the report."""
+    step is its key and its label), then the report. ``words``: the page's translations (none: English)."""
 
-    def __init__(self, check_ports: bool = True):
+    def __init__(self, check_ports: bool = True, words: dict[str, str] | None = None):
         self.id = secrets.token_hex(8)
+        self.words = words or {}
         self.check_ports = check_ports  # (servers or backups ticked: a server answering on its port is kept too)
         self.state = "running"
         self.steps: list[dict] = []
@@ -1773,6 +1774,7 @@ class UninstallJob:
         self._lock = threading.Lock()
 
     def progress(self, key: str, label: str, status: str) -> None:
+        label = uninstall.said(label, self.words)
         with self._lock:
             last = next((s for s in reversed(self.steps) if s["key"] == key and s["label"] == label), None)
             if last is not None and last["status"] == "working":
@@ -3157,11 +3159,20 @@ class HubApi:
                             "players": int(answer.get("online") or 0)})
         return out
 
+    @staticmethod
+    def _uninstall_words(q: dict) -> dict[str, str]:
+        """The page's translations (?lang=de), for what the uninstaller says and the report it saves (#602)."""
+        from . import cloud
+        lang = q.pop("lang", "")
+        return cloud.page_words(lang) if lang in LANGUAGES else {}
+
     def uninstall_plan(self, q, b) -> dict:
-        """What Uninstall would do with these tick boxes (?servers=1...): uninstall.plan, as the command shows it."""
+        """What Uninstall would do with these tick boxes (?servers=1...): uninstall.plan, as the command shows it,
+        in the page's language."""
         if self.hub.is_single:
             raise ApiError(400, "this Craft Conductor was started with `craft-conductor run`: remove it with "
                                 "`craft-conductor uninstall` where it runs")
+        words = self._uninstall_words(q)
         if set(q) - set(self.UNINSTALL_TICKS):
             raise ApiError(400, "only the tick boxes can be sent")
         choices = self._uninstall_choices(q, query=True)
@@ -3170,8 +3181,9 @@ class HubApi:
         shown = self.UNINSTALL_SHOWN
         return {
             "choices": dataclasses.asdict(choices),
-            "parts": [{"key": p.key, "label": p.label, "present": p.present, "kept": p.kept, "action": p.action,
-                       "manual": p.manual, "paths": [] if p.kept else [str(x) for x in p.paths[:shown]],
+            "parts": [{"key": p.key, "label": uninstall.said(p.label, words), "present": p.present, "kept": p.kept,
+                       "action": uninstall.said(p.action, words), "manual": uninstall.said(p.manual, words),
+                       "paths": [] if p.kept else [str(x) for x in p.paths[:shown]],
                        "more": 0 if p.kept else max(0, len(p.paths) - shown)} for p in parts],
             "servers": len(servers), "server_ids": list(servers), "worlds": uninstall.count_worlds(servers.values()),
             "running": self._running_servers(),
@@ -3186,6 +3198,7 @@ class HubApi:
                                 "`craft-conductor uninstall` where it runs")
         if set(b) - {"password", "stop_players", *self.UNINSTALL_TICKS}:
             raise ApiError(400, "only the tick boxes and the password can be sent")
+        words = self._uninstall_words(q)
         choices = self._uninstall_choices(b, query=False)
         if not isinstance(b.get("stop_players", False), bool):
             raise ApiError(400, "stop_players is a tick box: true or false")
@@ -3204,7 +3217,7 @@ class HubApi:
                                ". They're told in game and given a minute before the server stops.", confirm="players")
             runner = self._uninstall_runner()
             parts = self._uninstall_parts(choices, runner)
-            job = self.uninstall_job = UninstallJob(check_ports=choices.servers or choices.backups)
+            job = self.uninstall_job = UninstallJob(choices.servers or choices.backups, words)
             self.hub.uninstalling = True  # (from now on the rest of the control panel answers nothing)
         log.info("removing Craft Conductor from this computer (asked from the control panel)")
         threading.Thread(target=self._uninstall_run, args=(job, parts, runner), daemon=True, name="uninstall").start()
@@ -3223,18 +3236,20 @@ class HubApi:
             report = uninstall.run(parts, runner=runner, progress=progress, stop_servers=self._stop_servers_for_uninstall)
             if line := uninstall.remove_empty_home(self.hub.home.resolve()):
                 report.removed.append(line)
-            text = report.as_text()
+            text, report = report.as_text(job.words), report.said(job.words)
             saved = error = None
             if report.manual:
                 try:
                     saved = str(uninstall.save_report(text))
                 except OSError as e:
-                    error = f"This report couldn't be saved ({getattr(e, 'strerror', None) or e}): copy it from here."
+                    error = uninstall.phrase("This report couldn't be saved ({why}): copy it from here.",
+                                             why=uninstall.why(e)).said(job.words)
             job.finish({"removed": report.removed, "kept": report.kept, "failed": report.failed, "manual": report.manual,
                         "text": text, "saved": saved, "save_error": error})
         except Exception as e:  # (run() carries on past each part: this is the unexpected)
             log.exception("the uninstall stopped")
-            job.fail(f"The uninstall stopped: {e}. Run `craft-conductor uninstall` to finish it.")
+            job.fail(uninstall.phrase("The uninstall stopped: {why}. Run `craft-conductor uninstall` to finish it.",
+                                      why=str(e)).said(job.words))
         self._close_soon(self.UNINSTALL_EXIT_AFTER)  # (when the page doesn't come for the report)
 
     def _close_soon(self, seconds: float) -> None:
@@ -3270,7 +3285,8 @@ class HubApi:
                     del asked[sid]
         unknown = [sid for sid in still if sid not in roots]
         if unknown:
-            raise RuntimeError(f"{', '.join(unknown)} may still be running, and isn't among the servers found")
+            raise RuntimeError(uninstall.phrase("{servers} may still be running, and isn't among the servers found",
+                                                servers=", ".join(unknown)))
         job = self.uninstall_job
         held = [roots[sid] for sid in still]
         elsewhere = uninstall.stop_others(list(roots.values()), check_ports=job.check_ports if job else True,

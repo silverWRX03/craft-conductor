@@ -152,6 +152,41 @@ def test_the_plan_is_uninstall_plan_with_every_box_off(uhub):
     assert runner.calls == []  # (planning changes nothing)
 
 
+def test_the_plan_the_report_and_its_file_are_in_the_pages_language(uhub):
+    """They were in English whatever the page's language (#602). The page says it in the address, as the tick boxes."""
+    import json
+    hub, c, runner, env, downloads = uhub
+    login(c)
+    german = json.loads((Path(uninstall.__file__).parent / "webui" / "i18n" / "de.json").read_text(encoding="utf-8"))
+    want = uninstall.plan(hub.home, Choices(exports=True), env=env, runner=runner)
+    status, got, _ = c.get(f"{PLAN}?lang=de&exports=1")
+    assert status == 200 and got["choices"]["exports"] and len(got["parts"]) == len(want), got
+    for part, english in zip(got["parts"], want):
+        assert part["label"] == german[english.label] or english.label not in german, part
+        assert part["action"] != english.action and part["action"].startswith("listed") == english.action.startswith("listed"), part
+        assert part["manual"] is None if english.manual is None else part["manual"] != english.manual, part
+        assert part["paths"] == ([] if english.kept else [str(x) for x in english.paths[:len(part["paths"])]])
+    for lang in ("", "?lang=en", "?lang=xx", "?lang=../../secret"):  # (English for one there's no translation of)
+        status, english, _ = c.get(PLAN + lang)
+        assert status == 200 and english["parts"][0]["action"] in {p.action for p in want}, english
+    assert c.get(f"{PLAN}?lang=de&extra=1")[0] == 400
+
+    status, started, _ = c.post(f"{PLAN}?lang=de", {"password": "PASSWORD", "exports": True})
+    assert status == 200, started
+    done = _finish(c, started["id"])
+    assert done["state"] == "done", done
+    assert done["steps"][0]["label"] == german["Stopping the servers"] != "Stopping the servers"
+    assert german["Settings and state"] in [s["label"] for s in done["steps"]]
+    report = done["report"]
+    assert any(line.startswith(german["Servers and worlds"] + ": ") for line in report["kept"]), report
+    title, removed = german["Craft Conductor uninstall report"], german["Removed"]
+    assert report["text"].startswith(f"{title}\n\n{removed}:\n  - ")
+    saved = (downloads / "Craft Conductor uninstall report.txt").read_text(encoding="utf-8")
+    assert saved == report["text"] and all(f"  - {x}" in saved for x in [*report["removed"], *report["kept"], *report["manual"]])
+    for line in ("Settings and state", "Servers and worlds", "Left for you to do", "deleted", "uninstall report\n"):
+        assert line not in saved, saved
+
+
 def test_a_server_with_players_on_is_asked_about_first(uhub):
     hub, c, runner, env, _ = uhub
     login(c)

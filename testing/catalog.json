@@ -10758,7 +10758,7 @@
   {
     "id": 1241,
     "section": "0.31.5 candidate fixes",
-    "step": "With German picked, open a server's Dashboard → Check my setup: every line's title, what it found, what to do and its button are in German; your server's name, mods' names, ports and folders stay as they are. Press Test from the internet, and a fix button if there is one: the answers are in German too. (#602)",
+    "step": "With German picked, open a server's Dashboard → Check my setup: every line's title, what it found, what to do and its button are in German; your server's name, mods' names, ports and folders stay as they are. Press Test from the internet, and a fix button if there is one: the answers are in German too. Then open Craft Conductor settings → About & updates → Uninstall Craft Conductor…: the lists, each ⓘ and what's left for you to do are in German; tick and untick a box, then press Cancel. On a computer where Craft Conductor may go (a test computer), press Uninstall: the steps, the report and the file it saves in Downloads are in German; `craft-conductor uninstall` on the command line stays in English. (#602)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
