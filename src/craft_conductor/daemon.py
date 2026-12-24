@@ -106,15 +106,16 @@ def pid_alive(pid: int) -> bool:
         return True
 
 
-def note_pid(path: Path) -> None:
-    """Note in ``path`` which process this Craft Conductor is: its number, and in a file beside it when it started
-    (its own file: earlier versions read a number and nothing else)."""
-    mark = process_mark(os.getpid())
+def note_pid(path: Path, pid: int | None = None) -> None:
+    """Note in ``path`` which process this Craft Conductor is (or ``pid``, one it started): its number, and in a file
+    beside it when it started (its own file: earlier versions read a number and nothing else)."""
+    pid = pid or os.getpid()
+    mark = process_mark(pid)
     if mark:
-        _mark_path(path).write_text(json.dumps({"pid": os.getpid(), "mark": mark}))
+        _mark_path(path).write_text(json.dumps({"pid": pid, "mark": mark}))
     else:
         _mark_path(path).unlink(missing_ok=True)
-    path.write_text(str(os.getpid()))
+    path.write_text(str(pid))
 
 
 def drop_pid(path: Path) -> None:
@@ -122,26 +123,36 @@ def drop_pid(path: Path) -> None:
     _mark_path(path).unlink(missing_ok=True)
 
 
-def noted_pid(path: Path) -> int | None:
-    """The process that noted itself in ``path`` (:func:`note_pid`), while it runs. A note stays behind when the
-    computer goes off, and its number can be another program's by then: that one isn't ours (#611). Raises OSError
-    when the note is there but can't be read."""
+def is_noted(pid: int, mark: str | None, noted: float | None, unsure: bool = True) -> bool:
+    """Whether ``pid`` runs and is the very process that was noted at ``noted`` with ``mark`` (its process_mark): its
+    number can be another program's by now (#611). ``unsure``: the answer when that can't be told."""
+    if not pid_alive(pid):
+        return False
+    if not mark:  # (an earlier version's note, without its start: a program that started after it was written isn't it)
+        return same_process(pid, noted, unsure)
+    now = process_mark(pid)
+    # (its start alone: on macOS the program's name follows, and restarting into a new version changes that)
+    return unsure if now is None else now.split()[:6] == str(mark).split()[:6]
+
+
+def noted_pid(path: Path, unsure: bool = True) -> int | None:
+    """The process noted in ``path`` (:func:`note_pid`), while it runs. A note stays behind when the computer goes
+    off, and its number can be another program's by then: that one isn't ours (:func:`is_noted`). Raises OSError when
+    the note is there but can't be read."""
     try:
         pid = int(path.read_text().strip())
     except (FileNotFoundError, ValueError):
         return None
-    if not pid_alive(pid):
-        return None
     try:
         said = json.loads(_mark_path(path).read_text())
-        if said["pid"] == pid and said["mark"]:
-            return pid if process_mark(pid) in (said["mark"], None) else None  # (None: it can't be told, so it counts)
+        mark = said["mark"] if said["pid"] == pid else None
     except (OSError, ValueError, KeyError, TypeError):
-        pass
-    try:  # (an earlier version's note, without its start: a program that started after it was written isn't it)
-        return pid if same_process(pid, path.stat().st_mtime) else None
+        mark = None
+    try:
+        noted = path.stat().st_mtime
     except OSError:
-        return pid
+        noted = None
+    return pid if is_noted(pid, mark, noted, unsure) else None
 
 
 def _mark_path(path: Path) -> Path:
