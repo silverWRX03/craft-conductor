@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import config as configmod
 from .config import ConfigError, ModSpec
-from . import safearchive, serverprops
+from . import private, safearchive, serverprops
 from .properties import number as prop_number, read_properties, write_properties
 from .removal import rmtree
 
@@ -87,7 +87,7 @@ def noted(root: Path) -> dict:
     """What a setup that hasn't finished was asked for and its files don't say (_choices): {} for nothing (it's
     only marked as pending, as by versions before 0.31.5). Whatever isn't of the right kind (a damaged file) is left out."""
     try:
-        data = json.loads(pending_path(root).read_text(encoding="utf-8"))
+        data = json.loads(private.read_text(pending_path(root)))
     except (OSError, ValueError, RecursionError):
         return {}
     if not isinstance(data, dict):
@@ -115,7 +115,7 @@ def _write_note(root: Path, note: dict) -> None:
     tmp = path.with_name(path.name + ".part")
     with _saving_choices():
         tmp.write_text(json.dumps(note), encoding="utf-8")
-        os.replace(tmp, path)  # (never half a note)
+        private.replace(tmp, path)  # (never half a note)
 
 
 def _kept_world_dir(root: Path) -> Path:
@@ -181,7 +181,8 @@ def _note(root: Path, server_dir: Path, spec: SetupSpec) -> None:
     if source is None:  # (none, or the one of the try before, which is in the server already)
         chosen_world = before and {**before, "older_ok": before["older_ok"] or spec.world_older_ok}
     elif source == kept_world(root):
-        chosen_world = {**before, "older_ok": before["older_ok"] or spec.world_older_ok}
+        # (still to be brought in: what's in the folder the try before had for it may be the modpack's own world)
+        chosen_world = {**before, "older_ok": before["older_ok"] or spec.world_older_ok, "folder": ""}
     else:
         chosen_world = _chosen_world(spec)
     if before and chosen_world["world"] != before["world"]:
@@ -194,7 +195,7 @@ def _note(root: Path, server_dir: Path, spec: SetupSpec) -> None:
 
 # The world a try brought in stays the person's, whatever the next try does: it's set aside before a modpack's files go
 # in (they'd be written over it) and then goes where the server's settings say by then.
-_SIDES = ("_nether", "_the_end", "")  # (a Paper server's Nether and End; the world last: once that's moved, all of it is)
+_SIDES = ("_nether", "_the_end", "")  # (a Paper server's Nether and End; the world last: once that's set aside, all of it is)
 
 
 def _aside(root: Path) -> Path:
@@ -215,10 +216,12 @@ def _sides(there: Path) -> list[Path]:
     return [f for side in _SIDES if (f := there.with_name(there.name + side)).is_dir() and not safearchive.is_link(f)]
 
 
-def _move_world(there: Path, to: Path) -> None:
+def _move_world(there: Path, to: Path, back: bool = False) -> None:
+    """``back``: from where it was set aside, the world itself first. Cut off halfway, either way, the world is in the
+    server and what's still set aside is the rest of it (world_back)."""
     from . import world
     to.parent.mkdir(parents=True, exist_ok=True)
-    for folder in _sides(there):
+    for folder in _sides(there)[::-1 if back else 1]:
         world.put(folder, to.with_name(to.name + folder.name[len(there.name):]))
 
 
@@ -227,6 +230,15 @@ def _remove_world(there: Path) -> None:
         (there / "level.dat").unlink(missing_ok=True)  # (first: what's left of it when this is cut off is no world)
     for folder in folders:
         rmtree(folder)
+
+
+def _clear_away(server_dir: Path) -> None:
+    """What a try that was ended while it brought the world in left beside it (world.install, world.put): half a copy of it,
+    and the modpack's files for the world, which are in the world too. Never a folder with a whole world of its own."""
+    for p in server_dir.glob(".*"):
+        if p.name.endswith(".importing") or p.name.endswith(".replaced") and not (p / "level.dat").exists():
+            if p.is_dir() and not safearchive.is_link(p):
+                rmtree(p, ignore_errors=True)
 
 
 def _make_way(level: Path, packs: dict) -> None:
@@ -256,14 +268,15 @@ def _make_way(level: Path, packs: dict) -> None:
 
 def world_back(root: Path, server_dir: Path) -> None:
     """A try stopped while the world was set aside: it goes back to where it was, without what that try's modpack was
-    putting there."""
+    putting there. Or while it was being moved: the rest of it goes to where the world is."""
     from . import packupdate
-    there = brought_in(root, server_dir)
-    if there == _aside(root):
+    place = brought_in(root, server_dir)
+    if place == _aside(root):
         place = server_dir / (noted(root)["world"]["folder"] or "world")
         _make_way(place, packupdate.load_state(root)["files"])
         _remove_world(place)
-        _move_world(there, place)
+    if place:
+        _move_world(_aside(root), place, back=True)
 
 
 def forget_world(root: Path, server_dir: Path) -> None:
@@ -303,7 +316,7 @@ def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
     _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name}})
     if there:
         spec.world_source = None
-        _move_world(there, level)
+        _move_world(there, level, back=True)
 
 
 def as_chosen(cfg: configmod.Config) -> dict:
@@ -628,6 +641,7 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
         server_dir = configmod.load(root).server.dir if (root / configmod.CONFIG_NAME).exists() else root / "server"
         _note(root, server_dir, spec)
         world_back(root, server_dir)
+        _clear_away(server_dir)
         if there := brought_in(root, server_dir):
             _move_world(there, _aside(root))
     return write_settings(root, spec)

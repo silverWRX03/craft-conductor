@@ -4015,6 +4015,9 @@ class Api:
         note = setupmod.noted(root)
         spec.owner_name = spec.owner_name or note.get("owner_name", "")
         chosen = (note.get("world") or {}).get("world", "")
+        if chosen and not spec.world and getattr(self.d, "setup_without_world", False):
+            # (the page said so once, at a try that failed before that could be noted, on a full disk)
+            b = {**b, "replace_world": True}
         there = kept = None
         if chosen and spec.world in ("", chosen) and b.get("replace_world") is not True:
             # The world of the try before: in the server already, or still to be brought in (that try failed
@@ -4035,6 +4038,7 @@ class Api:
         def set_up() -> str:
             # In the job: a second click, or a second browser, while a setup runs is refused (busy) before
             # it removes or moves anything the running one uses.
+            self.d.setup_without_world = b.get("replace_world") is True and not spec.world
             self._retry_matches_the_form(b)
             if spec.local_mods:
                 self.web.hub.take_staged(spec.local_mods, self.m.mods_dir)
