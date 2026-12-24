@@ -1,10 +1,15 @@
 """A server's setup failed and is opened again (#613): everything chosen the first time comes back in the form, and
 what isn't changed stays as it was. Nothing goes over the internet: Modrinth is the tests' stand-in."""
 import dataclasses
+import errno
+import json
+import shutil
+import subprocess
 import tarfile
 import threading
 import types
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -17,15 +22,18 @@ from craft_conductor.properties import read_properties, write_properties
 
 from test_hub import login
 from test_manager import manager
+from test_pack_update import build, publish
 from test_web import Client, wait_for
 from test_world import level_dat, zip_bytes
 
 SLOW = 60
 WORLD = level_dat(name="Our Castle", version="1.21.1")
+OTHER = level_dat(name="Other", version="1.21.1")
 
 
 class Setup:
-    """The control panel, and a server whose setup fails while the mod site is ``down``."""
+    """The control panel, and a server whose setup fails while the mod site is down (``is_down``; "late": only after its
+    modpack, whitelist and world were put in)."""
 
     def __init__(self, hub, c, http, monkeypatch):
         self.hub, self.c, self.http, self.sid = hub, c, http, None
@@ -33,7 +41,7 @@ class Setup:
         get_json = http.get_json
 
         def answer(url, *a, **kw):
-            if self.is_down and "modrinth" in url:
+            if self.is_down is True and "modrinth" in url:
                 raise HttpError(url, 0, "timed out")
             return get_json(url, *a, **kw)
         monkeypatch.setattr(http, "get_json", answer)
@@ -51,13 +59,16 @@ class Setup:
         assert status == 200, r
         return r["id"]
 
+    def other(self):
+        return self.upload("Other.zip", zip_bytes({"level.dat": OTHER}))
+
     def wait(self):
         wait_for(lambda: self.hub.get(self.sid).job is None and self.hub.get(self.sid).last_job, SLOW)
         return self.hub.get(self.sid).last_job
 
-    def first_try(self, **body):
+    def first_try(self, down=True, **body):
         """Create a new server, while the mod site is down: its setup fails."""
-        self.is_down = True
+        self.is_down = down
         status, r, _ = self.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, **body})
         assert status == 200, r
         self.sid = r["id"]
@@ -91,9 +102,16 @@ class Setup:
     def server(self):
         return self.hub.get(self.sid).m.server_dir
 
-    def level(self):
-        path = self.server / "world" / "level.dat"
+    @property
+    def root(self):
+        return self.hub.get(self.sid).m.config.root
+
+    def level(self, folder="world"):
+        path = self.server / folder / "level.dat"
         return path.read_bytes() if path.exists() else None
+
+    def worlds(self):
+        return sorted(p.parent.name for p in self.server.glob("*/level.dat"))
 
 
 @pytest.fixture
@@ -223,15 +241,14 @@ def test_a_backup_or_an_export_doesnt_carry_the_upload(setup, tmp_path):
 
 def test_another_world_takes_the_first_ones_place(setup):
     setup.first_try(modpack_version="PACKV001", world=setup.upload())
-    other = level_dat(name="Other", version="1.21.1")
-    second = setup.upload("Other.zip", zip_bytes({"level.dat": other}))
+    second = setup.other()
     setup.is_down = True
     assert setup.again(port=25599, modpack_version="PACKV001", world=second, replace_world=True)[0] == 200 and not setup.wait()["ok"]
     folder = setupmod.kept_world(setup.hub.get(setup.sid).m.config.root).parent.parent
     assert [p.name for p in folder.rglob("*.zip")] == ["Other.zip"] and setup.current()["world"]["name"] == "Other"
     setup.is_down = False
     assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"]
-    assert setup.level() == other
+    assert setup.level() == OTHER
 
 
 def test_a_singleplayer_world_is_only_read(setup, tmp_path, monkeypatch):
@@ -243,6 +260,172 @@ def test_a_singleplayer_world_is_only_read(setup, tmp_path, monkeypatch):
     assert setup.current()["world"]["name"] == "Our Castle"
     assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"]
     assert setup.level() == WORLD and [p.name for p in save.iterdir()] == ["level.dat"]
+
+
+# ------------------------------------------------------------------ the world, brought in by the first try
+def pack(http, modrinth, **files):
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")],
+            {f"overrides/{k}": v for k, v in files.items()})
+    return {"modpack_version": "PACKV001", "port": 25599}
+
+
+@pytest.mark.parametrize("how", ["on the page", "by a modpack"])
+def test_the_world_goes_along_when_its_folder_gets_another_name(setup, http, modrinth, how):
+    """The first try had brought it in, in `world`; the next one's server looks in another folder, and made a new world there."""
+    setup.first_try(port=25599, world=setup.upload(data=zip_bytes({"Castle/level.dat": WORLD, "Castle/region/r.0.0.mca": b"r"})))
+    assert setup.level() == WORLD
+    (setup.server / "world_nether" / "DIM-1").mkdir(parents=True)   # (as a Paper server's test start leaves them)
+    (setup.server / "world_nether" / "DIM-1" / "r.mca").write_bytes(b"n")
+    sent = {"port": 25599, "properties": {"level-name": "castle"}} if how == "on the page" else \
+        pack(http, modrinth, **{"server.properties": "level-name=castle\n"})
+    assert setup.again(**sent)[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    assert setup.level("castle") == WORLD and setup.worlds() == ["castle"]
+    assert (setup.server / "castle" / "region" / "r.0.0.mca").read_bytes() == b"r"
+    assert (setup.server / "castle_nether" / "DIM-1" / "r.mca").read_bytes() == b"n" and not (setup.server / "world_nether").exists()
+
+
+def test_a_modpacks_files_for_the_world_go_in_with_the_persons_own(setup, http, modrinth):
+    """Setup said "...\\world already exists" and failed; the next try made a new world."""
+    mine = {"Castle/level.dat": WORLD, "Castle/datapacks/both.zip": b"mine"}
+    sent = pack(http, modrinth, **{"world/datapacks/p.zip": "pack", "world/datapacks/both.zip": "pack", "world/serverconfig/a.toml": "pack"})
+    setup.first_try("late", **sent, world=setup.upload(data=zip_bytes(mine)))
+    for n in (1, 2, 3):   # (it's put in again at each try)
+        if n > 1:
+            setup.is_down = "late" if n == 2 else False
+            assert setup.again(**sent)[0] == 200 and setup.wait()["ok"] is (n == 3)
+        assert setup.level() == WORLD and setup.worlds() == ["world"]
+        folder = setup.server / "world"
+        assert [(folder / p).read_bytes() for p in ("datapacks/p.zip", "datapacks/both.zip", "serverconfig/a.toml")] == [b"pack", b"mine", b"pack"]
+    assert sorted(p.name for p in setup.server.iterdir() if "world" in p.name) == ["world"]
+
+
+def test_a_modpacks_own_world_gives_way_to_the_persons(setup, http, modrinth):
+    """...and is never written over it at the next try."""
+    sent = pack(http, modrinth, **{"world/level.dat": "the pack's", "world/region/r.9.9.mca": "the pack's", "world/datapacks/p.zip": "pack"})
+    setup.first_try("late", **sent)
+    assert setup.level() == b"the pack's"
+    setup.is_down = "late"
+    assert setup.again(**sent, world=setup.upload())[0] == 200 and not setup.wait()["ok"]
+    assert setup.level() == WORLD
+    setup.is_down = False
+    assert setup.restart().again(**sent)[0] == 200 and setup.wait()["ok"]
+    assert setup.level() == WORLD and setup.worlds() == ["world"]
+    assert sorted(p.relative_to(setup.server / "world").as_posix() for p in (setup.server / "world").rglob("*") if p.is_file()) == ["datapacks/p.zip", "level.dat"]
+
+
+def test_a_modpack_that_cant_be_downloaded_leaves_the_world_where_it_was(setup, http, modrinth):
+    sent = pack(http, modrinth, **{"world/level.dat": "the pack's"})
+    setup.first_try(port=25599, world=setup.upload())
+    setup.is_down = True
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert setup.level() == WORLD and setup.worlds() == ["world"]
+    # Craft Conductor itself was cut off meanwhile: the world is still known, and used.
+    aside = setupmod._aside(setup.root)
+    aside.parent.mkdir(parents=True, exist_ok=True)
+    (setup.server / "world").rename(aside)
+    setup.is_down = False
+    assert setup.restart().again(**sent)[0] == 200 and setup.wait()["ok"]
+    assert setup.level() == WORLD and setup.worlds() == ["world"]
+
+
+def test_the_world_picked_last_is_the_one_brought_in(setup):
+    """Two people have the page open: the second one's page doesn't know the first one's world is in the server by now, so
+    it doesn't say that it's to be replaced."""
+    setup.first_try(port=25599, world=setup.upload())
+    assert setup.level() == WORLD
+    assert setup.again(port=25599, world=setup.other())[0] == 200 and setup.wait()["ok"]
+    assert setup.level() == OTHER and setup.worlds() == ["world"]
+
+
+def test_a_world_the_first_try_made_isnt_used_instead_of_the_one_picked(setup):
+    """Its test start had made a new one, and then failed. Nobody knows here what's in that folder, so it's kept."""
+    setup.first_try(port=25599)
+    for name in ("world/level.dat", "world/playerdata/a.dat", "world_nether/DIM-1/r.mca"):
+        (setup.server / name).parent.mkdir(parents=True, exist_ok=True)
+        (setup.server / name).write_bytes(b"made")
+    assert setup.again(port=25599, world=setup.upload())[0] == 200 and setup.wait()["ok"]
+    assert setup.level() == WORLD and setup.worlds() == ["world", "world-old"]
+    assert (setup.server / "world-old" / "playerdata" / "a.dat").read_bytes() == b"made"
+    assert (setup.server / "world-old_nether" / "DIM-1" / "r.mca").exists() and not (setup.server / "world_nether").exists()
+
+
+def disk_full(*a, **k):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_choices_that_cant_be_saved_stop_the_setup(setup, monkeypatch):
+    """Before anything is made: gone on without them, the next try didn't know there was a world to bring in."""
+    said = "What you chose couldn't be saved, so setup stopped: No space left on device. If the disk is full, free some space, then try again."
+    servers, choice = setup.hub.home / "servers", setup.upload()
+    before = sorted(p.name for p in servers.iterdir())
+    write_text = Path.write_text
+
+    def no_room_for(name):
+        return lambda p, *a, **k: disk_full() if p.name == name else write_text(p, *a, **k)
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_text", no_room_for(setupmod.PENDING))
+        status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "motd": "Second", "accept_eula": True, "world": choice})
+    assert (status, r["error"]) == (400, said) and sorted(p.name for p in servers.iterdir()) == before
+    with monkeypatch.context() as m:
+        m.setattr(Path, "write_text", no_room_for(setupmod.PENDING + ".part"))
+        setup.first_try(port=25599, world=choice)
+    assert setup.hub.get(setup.sid).last_job["message"].startswith(said) and setup.worlds() == []
+    assert setup.restart().current()["world"]["name"] == "Castle"
+    assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
+
+
+def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
+    """No room for the uploaded mods: Create my server failed, and the server it left forgot the world and the modpack."""
+    with monkeypatch.context() as m:
+        m.setattr(Hub, "take_staged", disk_full)
+        status, r, _ = setup.c.post("/api/hub/create", {
+            "loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, "port": 25599, "world": setup.upload(), "modpack_version": "PACKV001"})
+    assert status == 400
+    setup.restart()
+    setup.sid = "second"
+    got = setup.current()
+    assert got["world"]["name"] == "Castle" and got["modpack"]["version_id"] == "PACKV001" and got["port"] == 25599
+    assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD
+
+
+def everything_in(folder):
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+@pytest.mark.parametrize("which", ["upload", "own"])
+@pytest.mark.parametrize("in_the_server", [False, True])
+def test_deleted_with_its_files_kept(setup, tmp_path, monkeypatch, which, in_the_server):
+    """Only the copy setup kept of an uploaded world goes. Not the world it brought into the server, not the person's own
+    mods there, and nothing in the folders they were chosen from."""
+    save = tmp_path / "saves" / "My Castle"
+    (save / "region").mkdir(parents=True)
+    (save / "level.dat").write_bytes(WORLD)
+    (save / "region" / "r.0.0.mca").write_bytes(b"r" * 5000)
+    monkeypatch.setattr("craft_conductor.world.find_save", lambda sid, sources=None: save)
+    own = everything_in(tmp_path / "saves")
+    first = {} if in_the_server else {"modpack_version": "PACKV001"}   # (its download fails before the world is brought in)
+    setup.first_try(port=25599, **first, world=setup.upload() if which == "upload" else "save:" + "a" * 16,
+                    local_mods=[setup.upload("mine-1.0.jar", b"PK mine")])
+    root, server = setup.root, setup.server
+    assert bool(setupmod.kept_world(root)) is (which == "upload")
+    before = everything_in(server)
+    assert ("world/level.dat" in before) is in_the_server and before["mods/mine-1.0.jar"] == b"PK mine"
+    setup.hub.delete(setup.sid, delete_files=False)
+    assert everything_in(server) == before and (root / configmod.CONFIG_NAME).exists()
+    assert everything_in(tmp_path / "saves") == own
+    assert not (root / ".craft-conductor" / "setup-world").exists() and not list(root.rglob("*.zip"))
+
+
+def test_the_world_set_aside_isnt_lost_when_only_the_server_goes(setup):
+    """...taken off the list after Craft Conductor was cut off while a modpack was put in."""
+    setup.first_try(port=25599, world=setup.upload())
+    root, server, aside = setup.root, setup.server, setupmod._aside(setup.root)
+    aside.parent.mkdir(parents=True)
+    (server / "world").rename(aside)
+    setup.hub.delete(setup.sid, delete_files=False)
+    assert (server / "world" / "level.dat").read_bytes() == WORLD and not (root / ".craft-conductor" / "setup-world").exists()
 
 
 # ------------------------------------------------------------------ the whole form
@@ -277,7 +460,7 @@ def test_every_choice_comes_back(setup):
     # A field added to the form later has to be looked at here too. (Not in the form when a setup is opened again:
     # the control panel's own network switch, and what only says that a warning was seen.)
     looked_at = {*CHOSEN, *staged, "world", "network_access", "whitelist_off_ok", "world_older_ok",
-                 "port_chosen", "world_source", "reachable"}   # (these three aren't the person's)
+                 "port_chosen", "world_source", "reachable", "unfinished"}   # (these four aren't the person's)
     assert {f.name for f in dataclasses.fields(setupmod.SetupSpec)} == looked_at
 
 
@@ -317,9 +500,65 @@ def test_a_setup_pending_from_before_is_still_read(tmp_path, text):
     assert setupmod.is_pending(cfg.root) and setupmod.kept_world(cfg.root) is None
     got = setupmod.as_chosen(cfg)
     assert got["port"] == 25590 and got["world"] is None
-    setupmod.forget_world(cfg.root)
+    setupmod.forget_world(cfg.root, cfg.server.dir)
     setupmod.clear_pending(cfg.root)
     assert not setupmod.is_pending(cfg.root)
+
+
+def test_a_damaged_marker_still_opens_the_page(tmp_path):
+    """Valid JSON of another kind than what's written there: the Setup page answered "internal error"."""
+    from craft_conductor.web import Api
+    odd, world_id = [5, ["x"], {"a": 1}, None, True], "a" * 16
+    notes = [{k: v} for k in ("modpack", "modpack_name", "modpack_exclude", "owner_name", "world") for v in odd]
+    notes += [{"world": {"world": world_id, k: v}} for k in ("name", "version", "mods", "older_ok", "folder") for v in odd]
+    notes += [{"modpack": "PACKV001", "modpack_name": 5, "modpack_exclude": [1, None]}, {"owner_name": "a b; op x"},
+              {"world": {"world": world_id, "folder": "../alpha/world"}}, {"world": {"world": "../../alpha"}}, {"world": {"world": 5}}]
+    cfg = setupmod.configure(tmp_path / "s", setupmod.SetupSpec.from_dict({"accept_eula": True, "port": 25590}))
+    setupmod.mark_pending(cfg.root)
+    m = types.SimpleNamespace(config=cfg, server_dir=cfg.server.dir, unmanaged_jars=lambda: [])
+    bad = []
+    for note in notes:
+        setupmod.pending_path(cfg.root).write_text(json.dumps(note))
+        try:
+            got = Api._current_setup(types.SimpleNamespace(m=m, d=types.SimpleNamespace(setup_pending=True)))
+        except Exception as e:
+            bad.append((note, repr(e)))
+            continue
+        pack, chosen_world = got["modpack"], got["world"]
+        if got["port"] != 25590 or pack and (pack["version_id"] != "PACKV001" or pack["name"] != "" or "removed_paths" in pack) \
+                or chosen_world and (chosen_world["world"] != world_id or not isinstance(chosen_world["mods"], list) or not isinstance(chosen_world["name"], str)):
+            bad.append((note, got))
+        if setupmod.noted(cfg.root).get("owner_name"):
+            bad.append((note, "a name"))
+    assert not bad
+    setupmod.pending_path(cfg.root).write_text(json.dumps({"world": {"world": world_id, "folder": "../../alpha/server/world"}}))
+    (tmp_path / "alpha" / "server" / "world").mkdir(parents=True)
+    (tmp_path / "alpha" / "server" / "world" / "level.dat").write_bytes(WORLD)
+    assert setupmod.brought_in(cfg.root, cfg.server.dir) is None   # (never a folder outside the server's)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+@pytest.mark.parametrize("tried, kept, friends", [
+    (True, ["curseforge:22", "curseforge:44"], ["curseforge:22", "curseforge:44"]),
+    (True, ["curseforge:44"], ["curseforge:44"]),   # (one taken out)
+    (True, [], []),                                 # (all of them, or the only one)
+    (True, None, []),                               # (no download for friends)
+    (False, [], ["curseforge:22", "curseforge:44"]),
+])
+def test_a_modpacks_mods_for_players_taken_out_stay_out(tried, kept, friends):
+    """The page's own code, given a CurseForge modpack's list: a pack picked now brings all of its mods for players, one of
+    a failed setup only those that were sent then."""
+    code = (Path(setupmod.__file__).parent / "webui" / "app-setup.js").read_text(encoding="utf-8")
+    start = code.index("async function loadSetupModpack(")
+    code = code[start:code.index("\n}\n", start) + 3]
+    mods = [{"path": f"mods/{n}.jar", "name": n, "source": "curseforge", "project_id": n, "for_friends": n != "11"} for n in ("11", "22", "44")]
+    program = f"""{code}
+const toast = () => {{}}, t = (s) => s;
+const pack = {{ version_id: 'curseforge:9001', name: 'Big Pack', removed: [], again: {json.dumps(tried)} }};
+const setupState = {{ modpack: pack, friends: {json.dumps(kept is not None and tried)}, clientMods: new Map({json.dumps(kept or [])}.map((k) => [k, k])), clientMeta: new Map() }};
+loadSetupModpack(pack, {{ mods: {json.dumps(mods)} }}).then(() => console.log(JSON.stringify([setupState.friends, [...setupState.clientMods.keys()], pack.friendKeys])));"""
+    r = subprocess.run(["node", "-e", program], capture_output=True, text=True, check=True, timeout=120, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert json.loads(r.stdout) == [bool(friends) or (kept is not None and tried), friends, friends]
 
 
 def test_nothing_sent_yet_is_nothing_chosen(tmp_path):

@@ -5339,5 +5339,7 @@
   "Added since the update began, so kept but switched off: {file}": "Được thêm sau khi cập nhật bắt đầu nên được giữ lại nhưng đã tắt: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Trùng tên với tệp của bản cập nhật nên được giữ lại nhưng đã tắt: {file}",
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} dẫn tới {target} (một liên kết hoặc junction), và không có gì ở đó bị xóa; hãy tự xóa nếu bạn không cần nữa",
-  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} có các bản chép bản sao lưu của máy chủ ở {root}, được tạo trước khi đường tới thư mục đó đi qua một liên kết hoặc junction, nên nó không bị xóa; hãy tự xóa nếu bạn không cần"
+  "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} có các bản chép bản sao lưu của máy chủ ở {root}, được tạo trước khi đường tới thư mục đó đi qua một liên kết hoặc junction, nên nó không bị xóa; hãy tự xóa nếu bạn không cần",
+  "What you chose couldn't be saved, so setup stopped: {error}.": "Không thể lưu những gì bạn đã chọn nên việc thiết lập đã dừng: {error}.",
+  "If the disk is full, free some space, then try again.": "Nếu ổ đĩa đầy, hãy giải phóng bớt dung lượng rồi thử lại."
 }

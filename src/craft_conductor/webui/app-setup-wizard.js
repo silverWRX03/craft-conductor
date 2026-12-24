@@ -481,7 +481,7 @@ views.setup = () => {
         // (trying again after a failed first start: the files sent then are in the server already. Only what was
         // added since is sent, and what was taken off the form since is taken out of the server: #235)
         friends: !!st.friends, local_mods: st.localMods.filter((m) => !sent.ids.has(m.id)).map((m) => m.id),
-        world: st.world && (!st.filesSent || st.world.world !== sent.world) ? st.world.world : "",
+        world: st.world ? st.world.world : "",
         world_older_ok: !!(st.world && st.world.olderOk),
         ...(isNew ? { reach: st.reach, ...(st.reach !== "home" && st.ownerName ? { owner_name: st.ownerName } : {}) } : {}),
         client_mods: st.friends ? [...st.clientMods.keys()] : [],
@@ -755,7 +755,7 @@ views.setup = () => {
       }
       if (c.modpack) {
         const { removed: removedKeys, removed_paths: paths, ...rest } = c.modpack;
-        const pack = { ...rest, removedKeys: removedKeys || [], removed: new Set(paths || []), again: true, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
+        const pack = { ...rest, removedKeys: removedKeys || [], removed: new Set(paths || []), again: !!c.tried, version: "", icon: null, minecraft: c.minecraft, loader: c.loader };
         setupChoosePack(pack);
         loadSetupModpack(pack);
       }
