@@ -5,7 +5,7 @@ against canned answers from their download sites. The "jars" they download are P
 the stand-in ``java`` runs them (expanding ``@argfiles`` like real Java, which Forge and NeoForge
 start with). The installers write what the real ones do (libraries/, run.sh, the args files),
 and the server makes a world, answers ``list`` and the save commands, and refuses to start with
-a mod named ``crash*`` in mods/ or plugins/, like a broken mod.
+a mod named ``crash*.jar`` in mods/ or plugins/, like a broken mod.
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ SERVER = textwrap.dedent("""\
     here = pathlib.Path(".")
     for folder in ("mods", "plugins"):
         d = here / folder
-        bad = sorted(p.name for p in d.iterdir() if p.name.startswith("crash")) if d.is_dir() else []
+        bad = sorted(p.name for p in d.iterdir() if p.name.startswith("crash") and p.name.endswith(".jar")) if d.is_dir() else []
         if bad:
             print("[Server thread/ERROR]: mod failed to load", flush=True)
             print(f"\\tat com.example.Mod.init(Mod.java:1) [{bad[0]}:?]", flush=True)

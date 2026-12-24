@@ -21,7 +21,7 @@ from craft_conductor.mods.modrinth import API as MODRINTH
 FAKE_SERVER = textwrap.dedent("""\
     import sys, pathlib
     mods = pathlib.Path("mods")
-    bad = [p.name for p in mods.iterdir() if p.name.startswith("crash")] if mods.is_dir() else []
+    bad = [p.name for p in mods.iterdir() if p.name.startswith("crash") and p.name.endswith(".jar")] if mods.is_dir() else []
     if bad:
         print("[Server thread/ERROR]: mod failed to load", flush=True)
         print(f"\tat com.example.Mod.init(Mod.java:1) [{bad[0]}:?]", flush=True)
