@@ -64,7 +64,14 @@ views.dashboard = () => {
           "Read it at https://aka.ms/MinecraftEULA.\n\nDo you accept it?", { ok: "I accept the EULA" }))) return;
         body.accept = true;
       }
-      const r = await act(() => api("/api/problem/fix", { method: "POST", body }), null);
+      const send = (extra) => api("/api/problem/fix", { method: "POST", body: { ...body, ...extra } });
+      const r = await act(async () => {
+        try { return await send(); }
+        catch (e) {
+          if (e.confirm !== "needed-by") throw e;  // (mods you picked need it, and would go too: asked first, as in Manage Mods)
+          return (await ask(e.message, { ok: "Remove", danger: true })) ? send({ with_needers: true }) : null;
+        }
+      }, null);
       if (r) { toast(r.message); refreshStatus(); }
     };
     fill(problemBox, h("div", { class: "notice bad mt problem" },

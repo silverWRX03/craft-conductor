@@ -10852,6 +10852,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1254,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with Waystones and Crafting Tweaks (both need Balm), break Balm: stop the server, and replace the Balm file in its mods folder with one whose start fails (or use a version of Balm that crashes). Press Start, and on the Dashboard press Remove Balm. A question says that Balm is needed by Waystones and Crafting Tweaks and that they'd be removed too. Cancel: all three are still in Manage Mods. Press Remove Balm again and answer Remove: all three are gone, and Start works. With a broken mod that no other mod needs, Remove takes it away at once, without a question. (#622)",
+    "type": "Extra",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1255,
     "section": "0.31.5 candidate fixes",
     "step": "Create a Fabric server with about twenty mods. When its setup page says it's starting the server for the first time, watch the server's folder: the moment craft-conductor.lock.json is there, end Craft Conductor in the Task Manager (and the server's java.exe, if it still runs). Open Craft Conductor again: the server is there with its Dashboard, not its setup page, and Start runs it with all its mods. If the file 'setup-pending' was already gone from the server's .craft-conductor folder when you ended it, it was too late: try again with a new server. (#623)",

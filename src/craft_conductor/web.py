@@ -5470,11 +5470,14 @@ class Api:
             mf = next((m for m in self.m.lock.mods if m.filename == action["filename"]), None)
             if mf is None:
                 raise ApiError(409, "it's not installed any more")
-            removed = []
-            for entry in self._configured_with_deps():  # the mod itself, or the mods that brought it
-                if entry["key"] == mf.key or any(dep["key"] == mf.key for dep in entry.get("deps", [])):
-                    if configmod.remove_mod(self.m.config.path, entry["source"], entry["id"]):
-                        removed.append(entry["id"])
+            # the mod itself, and the picked mods that need it: those only once the person knows it (#622)
+            going = [e for e in self._configured_with_deps() if e["key"] == mf.key or any(dep["key"] == mf.key for dep in e.get("deps", []))]
+            needers = [e["name"] for e in going if e["key"] != mf.key]
+            if needers and b.get("with_needers") is not True:
+                names = ", ".join(needers)
+                raise ApiError(409, f"{mf.name} is needed by {names}, so removing it removes that mod too. Continue?" if len(needers) == 1 else
+                               f"{mf.name} is needed by {names}, so removing it removes those mods too. Continue?", confirm="needed-by")
+            removed = [e["id"] for e in going if configmod.remove_mod(self.m.config.path, e["source"], e["id"])]
             if not removed:
                 raise ApiError(409, f"{mf.name} isn't in the mod list: remove it on the Mods page")
             self.m.reload_config()
