@@ -3183,7 +3183,7 @@ class HubApi:
             raise ApiError(400, "only the tick boxes can be sent")
         choices = self._uninstall_choices(q, query=True)
         parts = self._uninstall_parts(choices, self._uninstall_runner())
-        servers, worlds = uninstall.what_goes(self.hub.home, self.uninstall_env)
+        servers, worlds = uninstall.what_goes(self.hub.home, self.uninstall_env, choices)
         shown = self.UNINSTALL_SHOWN
         return {
             "choices": dataclasses.asdict(choices),

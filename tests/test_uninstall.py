@@ -592,8 +592,11 @@ def test_what_links_in_a_deleted_folder_lead_to_stays_and_is_listed(world, tmp_p
     assert {key: sorted(p.name for p in folder.rglob("*")) for key, folder in real.items()} == before and all(before.values())
     for key in ("servers", "state"):
         assert [x for x in report.manual if str(real[key]) in x and str(links[key]) in x], key
-    assert [x for x in report.manual if str(links["exports"]) in x] and len(report.manual) == 4
+    assert [x for x in report.manual if str(links["exports"]) in x]
     assert [x for x in report.manual if str(tmp_path / "usb" / "world") in x and str(world["alpha"] / "server" / "usb") in x]
+    # (all of it said before anything is pressed too, each once)
+    assert sorted(report.manual) == sorted(parts[k].manual for k in ("exports", "servers", "state"))
+    assert " ".join(report.manual).count("is a link or junction, so nothing") == 1 and " ".join(report.manual).count(" leads to ") == 3
 
 
 def test_a_link_that_cant_be_followed_hides_no_other(world, tmp_path, monkeypatch):
@@ -713,6 +716,217 @@ def test_a_world_that_stays_isnt_counted(world, tmp_path):
     (world["beta"] / "craft-conductor.toml").write_text(TOML.replace("[server]", f'[server]\ndir = {json.dumps(str(tmp_path / "games"))}'), encoding="utf-8")
     assert uninstall.what_goes(world["home"], world["env"]) == (["alpha", "beta"], 0)
 
+
+# ------------------------------------------------------------------ what stays, one rule (#643, #652)
+def _dirs(server: Path, more: str = "", **dirs) -> None:
+    """The server's craft-conductor.toml, with ``[backups] dir`` and ``copy_to`` as given."""
+    (server / "craft-conductor.toml").write_text(
+        TOML + more + "[backups]\n" + "".join(f"{k} = {json.dumps(str(v))}\n" for k, v in dirs.items()), encoding="utf-8")
+
+
+def _backup(folder: Path, of: Path | None = None) -> Path:
+    """A backup in ``folder``; with ``of``, a copy with the mark of the server in ``of``."""
+    from craft_conductor import backup
+    folder.mkdir(parents=True, exist_ok=True)
+    if of is not None:
+        (folder / backup.COPY_OWNER).write_text(backup.copy_owner(of), encoding="utf-8")
+    (folder / "x-1.tar.gz").write_bytes(b"backup")
+    return folder / "x-1.tar.gz"
+
+
+def _uninstalled(world, stop=None, keys=("exports", "backups", "servers"), **choices) -> tuple[dict, uninstall.Report]:
+    """The plan and the report of a real one, of these parts only."""
+    parts = _parts(world, **choices)
+    return parts, uninstall.run([parts[k] for k in keys], runner=uninstall.SystemRunner(), stop_servers=stop)
+
+
+def _spelled(path: Path, how: str) -> str:
+    if how != "as usual" and os.name != "nt":
+        pytest.skip("Windows' own names")
+    path = str(path.resolve())
+    other = {"as usual": path, "long": "\\\\?\\" + path, "share": f"\\\\localhost\\{path[0]}${path[2:]}"}[how]
+    return other if os.path.isdir(other) else pytest.skip("this computer doesn't share its drives with itself")
+
+
+@pytest.mark.parametrize("twice", ["the servers folder is a link", "the server's folder is a link", "a link beside it, named later"])
+@pytest.mark.parametrize("backups", [False, True])
+def test_one_server_listed_twice_stays_and_counts_once(world, tmp_path, twice, backups):
+    """By way of a link, which "stays", and by its real path, by which it went (#643)."""
+    alpha = world["alpha"]
+    if "beside" in twice:
+        real = alpha
+        _link(alpha.parent / "zeta", alpha, _any_link_kind())
+    else:
+        folder = alpha.parent if "servers folder" in twice else alpha
+        real = _moved_behind_a_link(folder, tmp_path / "other-drive" / "moved", _any_link_kind()) / ("alpha" if folder != alpha else "")
+        (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(real)]}), encoding="utf-8")
+    gone = [] if "servers folder" in twice else ["beta"]
+    before = sorted(real.rglob("*"))
+    assert uninstall.what_goes(world["home"], world["env"]) == (gone, len(gone))
+    parts, report = _uninstalled(world, servers=True, backups=backups)
+    assert sorted(real.rglob("*")) == before and world["beta"].exists() is (not gone) and not report.failed
+    assert parts["servers"].action.startswith(f"deleted: {len(gone)} server") and parts["servers"].manual.count("so nothing was deleted through it") == 1
+
+
+@pytest.mark.parametrize("how", ["as usual", "long", "share"])
+@pytest.mark.parametrize("what", ["its own backups folder", "one folder for all", "the copies"])
+def test_a_folder_named_by_its_real_path_behind_a_link_stays(world, tmp_path, what, how):
+    """The servers folder is a link; the settings name a folder in it by where that really is, also in Windows' other ways (#643)."""
+    alpha, real = world["alpha"], _moved_behind_a_link(world["alpha"].parent, tmp_path / "other-drive" / "MC", _any_link_kind())
+    folder = {"its own backups folder": alpha / "backups", "one folder for all": alpha.parent / "all"}.get(what, alpha / "copies" / "alpha")
+    file = _backup(folder, alpha if what == "the copies" else None)
+    (folder / "mine.txt").write_text("mine", encoding="utf-8")
+    named = _spelled(folder if what != "the copies" else folder.parent, how)
+    _dirs(alpha, **{"copy_to" if what == "the copies" else "dir": named})
+    parts, report = _uninstalled(world, backups=True)
+    assert file.exists() and (real / "alpha").is_dir() and not report.failed
+    assert f"{folder} is reached through a link or junction ({alpha.parent})" in parts["backups"].manual
+    assert report.manual == [parts["backups"].manual]
+
+
+@pytest.mark.parametrize("added", [False, True])
+@pytest.mark.parametrize("what", ["servers", "backups", "copies", "the Craft Conductor folder"])
+def test_a_chosen_place_under_a_link_goes_whatever_else_is_there(world, tmp_path, what, added):
+    """It's one folder to its owner. Any server added from elsewhere kept it from going (#643)."""
+    link, alpha = tmp_path / "link", world["alpha"]
+    if added:
+        gamma = _server(tmp_path / "mine" / "gamma")
+    places, folder = {}, link / what
+    if what == "the Craft Conductor folder":
+        folder, link = alpha, world["home"]
+    elif what == "servers":
+        link.mkdir()
+        alpha.parent.rename(folder)
+        alpha, places = folder / "alpha", {"servers": str(folder)}
+    else:
+        _backup(folder / "alpha", alpha if what == "copies" else None)
+        _dirs(alpha, **{"copy_to": folder} if what == "copies" else {"dir": folder / "alpha"})
+        places = {"backups": str(folder)} if what == "backups" else {}
+    (world["state"] / "hub.json").write_text(json.dumps({"locations": places, "extra": [str(gamma)] if added else []}), encoding="utf-8")
+    _moved_behind_a_link(link, tmp_path / "other-drive" / "moved", _any_link_kind())
+    parts, report = _uninstalled(world, servers=True, backups=True)
+    assert parts["servers"].action.startswith(f"deleted: {2 + added} servers") and parts["servers"].manual is parts["backups"].manual is None
+    assert not alpha.exists() and not (folder / "alpha").exists() and not report.failed and not report.manual
+    assert not added or not gamma.exists()
+
+
+@pytest.mark.parametrize("what, linked", [("backups", False), ("backups", True), ("world", True), ("mods", True)])
+def test_what_a_running_server_has_in_another_servers_folder_stays(world, what, linked):
+    """"Kept with its own backups", and they went with the other server (#643)."""
+    alpha, there = world["alpha"], world["beta"] / f"alpha's {what}"
+    file = _backup(there) if what == "backups" else there / "file"
+    if what != "backups":
+        there.mkdir()
+        file.write_bytes(b"x")
+    here = alpha / "backups" if what == "backups" else alpha / "server" / what
+    if linked:
+        for x in here.iterdir() if here.exists() else []:
+            x.unlink()
+        here.rmdir() if here.exists() else None
+        _link(here, there, _any_link_kind())
+    else:
+        _dirs(alpha, dir=there)
+    parts, report = _uninstalled(world, lambda: [alpha], servers=True, backups=True)
+    assert file.exists() and (alpha / "server").is_dir() and [p.name for p in world["beta"].iterdir()] == [there.name]
+    assert [x for x in report.kept if str(there if what != "backups" or not linked else here) in x and "may still be running" in x]
+    assert not [x for x in report.failed if "is still running" not in x]
+
+
+@pytest.mark.parametrize("what", ["world", "mods"])
+@pytest.mark.parametrize("stays", ["running", "behind a link"])
+def test_what_a_server_that_stays_has_behind_two_links_stays(world, tmp_path, stays, what):
+    """Its server folder is on another drive, and in there a link leads into the folder of a server that goes (#643)."""
+    alpha, there = world["alpha"], world["beta"] / f"alpha's {what}"
+    (alpha / "server" / what).mkdir(exist_ok=True)
+    (alpha / "server" / what / "file").write_bytes(b"x")
+    _moved_behind_a_link(alpha / "server" / what, there, _any_link_kind())
+    _moved_behind_a_link(alpha / "server" if stays == "running" else alpha, tmp_path / "other-drive" / "alpha", _any_link_kind())
+    _, report = _uninstalled(world, lambda: [alpha] if stays == "running" else [], servers=True, backups=True)
+    assert (there / "file").exists() and [p.name for p in world["beta"].iterdir()] == [there.name]
+    assert (alpha / "server" / what / "file").exists() and not [x for x in report.failed if "is still running" not in x]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_copies_stay_in_another_servers_folder_when_backups_do(world, tmp_path, linked):
+    """Those from before their server's folder was reached through a link were "kept", and went with the other server (#643)."""
+    gamma = _server(tmp_path / "mine" / "gamma")
+    copy = _backup(world["alpha"] / "copies" / "gamma", gamma)
+    _dirs(gamma, copy_to=world["alpha"] / "copies")
+    (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(gamma)]}), encoding="utf-8")
+    if linked:
+        _moved_behind_a_link(gamma.parent, tmp_path / "other-drive" / "mine", _any_link_kind())
+    parts, report = _uninstalled(world, servers=True)
+    assert copy.exists() and str(copy.parent) in parts["backups"].action and not report.failed
+    assert sorted(p.name for p in world["alpha"].iterdir()) == ["backups", "copies"] and gamma.exists() is linked
+
+
+@pytest.mark.parametrize("ticked", [False, True])
+def test_older_backups_stay_when_backups_do(world, tmp_path, ticked):
+    """[backups] dir was changed by hand: those in the server's own backups folder went with the server (#652)."""
+    alpha, new = world["alpha"], tmp_path / "other-drive" / "alpha's"
+    newer = _backup(new)
+    _dirs(alpha, dir=new)
+    parts, report = _uninstalled(world, servers=True, backups=ticked)
+    assert (alpha / "backups" / "alpha-1.tar.gz").exists() is newer.exists() is (not ticked) and not (alpha / "server").exists()
+    assert ticked or f"{new}, {alpha / 'backups'}" in parts["backups"].action
+    assert not report.failed and not report.manual
+
+
+@pytest.mark.parametrize("backups", [False, True])
+def test_backups_behind_a_link_stay_in_another_servers_folder(world, backups):
+    """"Nothing was deleted through it", and they went with the server they're in (#643)."""
+    there = world["beta"] / "alpha's"
+    _moved_behind_a_link(world["alpha"] / "backups", there, _any_link_kind())
+    parts, report = _uninstalled(world, servers=True, backups=backups)
+    assert [p.name for p in there.iterdir()] == ["alpha-1.tar.gz"] and [p.name for p in world["beta"].iterdir()] == ["alpha's"]
+    assert not backups or str(there) in parts["servers"].manual and parts["servers"].manual in report.manual
+
+
+def test_the_persons_files_beside_kept_copies_behind_a_link_stay(world, tmp_path):
+    there = world["beta"] / "copies"
+    _backup(there / "alpha", world["alpha"])
+    (there / "photo.jpg").write_bytes(b"mine")
+    _link(tmp_path / "copies", there, _any_link_kind())
+    _dirs(world["alpha"], copy_to=tmp_path / "copies")
+    _uninstalled(world, servers=True)
+    assert sorted(p.name for p in there.iterdir()) == ["alpha", "photo.jpg"]
+
+
+@pytest.mark.parametrize("what", ["the servers folder", "one server's folder", "an added server's folder", "the exports folder", "the copy folder", "one server's copies"])
+def test_a_link_to_a_drive_that_isnt_there_is_named(world, tmp_path, what):
+    """Nothing said that there's still a server, its exports or its copies on it (#643)."""
+    copies, gamma = tmp_path / "copies", _server(tmp_path / "gamma")
+    _backup(copies / "beta", world["beta"])
+    _dirs(world["beta"], copy_to=copies)
+    (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(gamma)]}), encoding="utf-8")
+    link = {"the servers folder": world["home"] / "servers", "one server's folder": world["alpha"], "an added server's folder": gamma,
+            "the exports folder": world["home"] / "exports", "the copy folder": copies}.get(what, copies / "beta")
+    real = _moved_behind_a_link(link, tmp_path / "usb" / "moved", _any_link_kind())
+    (tmp_path / "usb").rename(tmp_path / "in-a-drawer")
+    key = "exports" if "exports" in what else "backups" if "cop" in what else "servers"
+    ticks = {"servers": "copy" not in what, "backups": True, "exports": True}   # (Beta says where its copies are)
+    parts, report = _uninstalled(world, **ticks)
+    assert parts[key].present and f"{link} leads to {real} (a link or junction), and nothing was deleted there" in parts[key].manual
+    assert "see what's left for you to do" in parts[key].action or parts[key].paths
+    assert parts[key].manual in report.manual and not report.failed and os.path.lexists(link)
+    assert _parts(world)[key].kept or not _parts(world)[key].present
+
+
+def test_the_count_is_of_the_worlds_that_go(world, tmp_path):
+    """A world that's a link into another server's folder goes with that; one in a server folder that stays doesn't (#643)."""
+    shared = world["beta"] / "server" / "shared"
+    _moved_behind_a_link(world["alpha"] / "server" / "world", shared, _any_link_kind())
+    assert uninstall.what_goes(world["home"], world["env"]) == (["alpha", "beta"], 2)
+    (world["beta"] / "server" / "server.properties").write_text("level-name=shared\n", encoding="utf-8")   # (one world, two servers)
+    assert uninstall.what_goes(world["home"], world["env"]) == (["alpha", "beta"], 1)
+    gamma = tmp_path / "gamma"
+    (gamma / "world").mkdir(parents=True)
+    (gamma / "world" / "level.dat").write_bytes(b"level")
+    (gamma / "craft-conductor.toml").write_text(TOML + 'dir = "."\n', encoding="utf-8")
+    (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(gamma)]}), encoding="utf-8")
+    assert uninstall.what_goes(world["home"], world["env"]) == (["alpha", "beta", "gamma"], 1)
+    _uninstalled(world, servers=True)
+    assert (gamma / "world").exists() and not (gamma / "craft-conductor.toml").exists() and not shared.exists()
 
 def test_a_home_that_is_the_persons_own_home_folder_loses_only_craft_conductors_folders(tmp_path, monkeypatch):
     monkeypatch.setattr(uninstall, "_frozen", lambda: False)
@@ -1395,7 +1609,7 @@ def test_the_panels_own_service_is_disabled_without_stopping_the_uninstall(world
 
 def test_the_worlds_count_and_the_empty_home_are_the_modules_own(world, tmp_path, monkeypatch):
     """Shared by the command and the page (the second confirmation, and the folder left empty)."""
-    assert uninstall.count_worlds([world["alpha"], world["beta"], tmp_path / "nothing"]) == 2
+    assert uninstall.what_goes(world["home"], world["env"]) == (["alpha", "beta"], 2)
     empty = tmp_path / "me" / "craft-conductor"
     empty.mkdir(parents=True)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path / "me"))
