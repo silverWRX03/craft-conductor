@@ -5340,5 +5340,14 @@
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} 指向 {target}（链接或目录联接），那里没有删除任何内容；如果不再需要，请自行删除",
   "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} 中有 {root} 中服务器的备份副本，是在该文件夹需要经过链接或目录联接才能到达之前创建的，因此没有删除；如果不需要，请自行删除",
   "What you chose couldn't be saved, so setup stopped: {error}.": "无法保存你的选择，因此设置已停止：{error}。",
-  "If the disk is full, free some space, then try again.": "如果磁盘满了，请腾出一些空间，然后重试。"
+  "If the disk is full, free some space, then try again.": "如果磁盘满了，请腾出一些空间，然后重试。",
+  "The modpack has its own server settings": "整合包自带服务器设置",
+  "{setting}: you chose {chosen}, the modpack sets {now}.": "{setting}：你选择了 {chosen}，整合包设为 {now}。",
+  "{setting}: you chose {chosen}, the modpack leaves it empty.": "{setting}：你选择了 {chosen}，整合包将其留空。",
+  "Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.": "端口：整合包想用 {now}，但 {server} 正在使用它，所以保留你的端口：{chosen}。",
+  "Server name": "服务器名称",
+  "Peaceful": "和平",
+  "Easy": "简单",
+  "Creative": "创造",
+  "Spectator": "旁观"
 }

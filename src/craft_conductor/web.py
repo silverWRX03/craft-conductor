@@ -1339,6 +1339,13 @@ def setup_options(mojang: Mojang) -> dict:
     }
 
 
+def port_used_by(hub, spec: setupmod.SetupSpec, port: int) -> str:
+    """Whose a Minecraft port is: another server's here (its name) or Craft Conductor's own; "" for neither."""
+    own = next((sid for sid, d in list(hub.daemons.items()) if d.m.config.root == spec.unfinished), None)
+    info = hub.port_info(port, exclude=own)
+    return info["used_by"] or ("Craft Conductor" if info["craft-conductor"] else "")
+
+
 def newest_for_loader(http, mojang: Mojang, q: dict) -> dict:
     """What "Newest release" on the setup page means for a server type: the newest release it
     has a build for. The mods don't change it."""
@@ -3573,6 +3580,7 @@ class HubApi:
     def create(self, q, b) -> dict:
         from . import filecheck
         spec = setupmod.SetupSpec.from_dict(b)
+        spec.port_used_by = functools.partial(port_used_by, self.hub, spec)
         checked = self.hub.setup_checks.get(filecheck.setup_fingerprint(spec))
         if checked and checked.get("problems"):  # (the setup page waits for this too)
             raise ApiError(409, "these mods wouldn't start together (" + checked["problems"][0]["text"].rstrip(".") +
@@ -4016,12 +4024,15 @@ class Api:
 
     # --------------------------------------------------------------- setup
     def setup_options(self, q, b) -> dict:
+        from .packupdate import load_state
         return {**setup_options(self.m.mojang), "pending": self.d.setup_pending,
                 "server_dir": str(self.m.server_dir),
                 "network_option": self.web.hub.is_single,  # with several servers it's a craft-conductor setting
                 "network_access": self.m.config.web.host in ("0.0.0.0", "::"),
                 # (how friends outside join, as chosen when it was made: the progress page's "While you wait", #285)
                 "reach": self.m.config.reach_way,
+                # (what a modpack's own server settings replaced of what was chosen: said once setup is done, #632)
+                "replaced": load_state(self.m.config.root)["settings"] if self.m.config.modpack and not self.d.setup_pending else [],
                 "current": self._current_setup()}
 
     def _current_setup(self) -> dict | None:
@@ -4037,7 +4048,7 @@ class Api:
                 for s in own if s.id != "fabric-api" or s.channel or len(own) == 1]  # (else setup adds it itself)
         local = self.m.unmanaged_jars() if self.d.setup_pending else []
         client_local = [p.name for p in local_jars(cfg)] if self.d.setup_pending else []
-        motd = read_properties(self.m.server_dir / "server.properties").get("motd", "")
+        motd = setupmod.settings_as_chosen(cfg).get("motd", "")
         rec, note = cfg.modpack, setupmod.noted(cfg.root) if chosen else {}
         removed = []
         if rec is not None and self.d.setup_pending:  # (the pack's mods removed by hand stay removed, #395)
@@ -4064,6 +4075,7 @@ class Api:
         if not self.d.setup_pending:
             raise ApiError(409, "this server is already set up")
         spec = setupmod.SetupSpec.from_dict(b)
+        spec.port_used_by = functools.partial(port_used_by, self.web.hub, spec)
         self._setup_port(spec)
         from . import reach
         spec.reachable = spec.reach in ("playit", "forward") or bool(self.web.hub.why_reachable(self.d))

@@ -48,6 +48,7 @@ STATE = "modpack.json"
 UPDATE = "pack-update.json"  # (an update of the pack that runs, or was cut off: see Change._note)
 NEWER = 10   # versions offered at most
 YOURS = {"server.properties", *PLAYER_FILES, *IP_FILES}  # (its world's name, its whitelist: never the pack's once they're there)
+SETTING = ("key", "chosen", "now", "used_by")  # a server setting that was chosen and the modpack has its own of (setup.py)
 
 
 def state_path(root: Path) -> Path:
@@ -62,6 +63,8 @@ def load_state(root: Path) -> dict:
     data = data if isinstance(data, dict) else {}
     for key in ("mods", "friends", "files", "players"):
         data[key] = data.get(key) if isinstance(data.get(key), dict) else {}
+    settings = data.get("settings") if isinstance(data.get("settings"), list) else []
+    data["settings"] = [x for x in settings if isinstance(x, dict) and all(isinstance(x.get(k), str) for k in SETTING)]
     data["removed"] = [str(k) for k in data.get("removed") or [] if isinstance(k, str)]
     return data
 
@@ -94,6 +97,11 @@ def record(root: Path, source: str, project: str, version: str, name: str, mods:
     pack = {"source": source, "project": project, "version": version, "name": name[:200]}
     configmod.set_values(path, "modpack", {key: configmod.toml_string(value) for key, value in pack.items()})
     _save_state(root, {"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files, "players": players or {}})
+
+
+def note_settings(root: Path, settings: list[dict[str, str]]) -> None:
+    """Remember which of the settings chosen on the setup page the pack put in has its own of, for the page to say (#632)."""
+    _save_state(root, {**load_state(root), "settings": settings})
 
 
 def _save_state(root: Path, state: dict) -> None:

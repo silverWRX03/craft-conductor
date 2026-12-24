@@ -1,6 +1,6 @@
 // A server whose setup failed, opened again at its Setup page (see test_ui_setup_again.py, #613). argv: the
-// control panel, the server's id, what to do there ("nothing", "back" to a usual setting, "whitelist" off, or "world":
-// both tries in one visit, with the world .zip in argv[5]). Create my server goes through to the server.
+// control panel, the server's id, what to do there ("nothing", "back" to a usual setting, "whitelist" off, "pack": made
+// with a modpack, or "world": both tries in one visit, with the world .zip in argv[5]). Create my server goes through to the server.
 // Prints what the form showed, what was sent and the answers, as JSON, on its last line.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
@@ -68,7 +68,7 @@ const assert = require('node:assert/strict');
     await page.evaluate(() => { setupState.port = 25599; });  // (another server here has the usual one)
     await create();
     await page.getByText("Setup didn't finish: ").waitFor();
-  } else {
+  } else if (what !== 'pack') {
     await page.waitForFunction(() => [...setupState.clientMods.values()].includes('Player Mod') && [...setupState.mods.values()].every((m) => m.name !== 'betamod'));
     const value = (label) => page.locator('label', { hasText: new RegExp(`^${label}`) }).locator('input, select').inputValue();
     await page.locator('details.advanced summary').click();
@@ -78,6 +78,15 @@ const assert = require('node:assert/strict');
   }
   const chosen = await world.count() ? await world.innerText() : null;
   await create();
+  if (what === 'pack') {   // (its own server settings are said once it's made, with the way to them)
+    const told = page.getByRole('alertdialog').filter({ hasText: 'The modpack has its own server settings' });
+    await told.waitFor();
+    assert.ok(!page.url().endsWith('/setup'), page.url());
+    shown = await told.locator('li').allInnerTexts();
+    await told.getByRole('button', { name: 'Server settings', exact: true }).click();
+    await page.getByRole('heading', { name: 'Server settings', exact: true }).waitFor();
+    assert.equal(await told.count(), 0);
+  }
   assert.deepEqual(errors, []);
   await browser.close();
   console.log(JSON.stringify({ shown, world: chosen, sent, answers }));
