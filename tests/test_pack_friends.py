@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -109,7 +110,9 @@ def test_a_packs_file_you_took_off_or_hand_out_yourself(make_config, http, modri
     assert names() == ["hubmod-1.0 (github.com)"]
     m.set_jar(jar.name, "disable")  # (the server doesn't run it: friends needn't have it; the download's memory notices)
     assert names() == []
+    t = m.mods_dir.stat().st_mtime_ns
     m.set_jar(jar.name, "enable")
+    os.utime(m.mods_dir, ns=(t, t))  # (right after: on Windows the folder's time can still be the same)
     assert names() == ["hubmod-1.0 (github.com)"]
     client_dir(m.config).mkdir()  # (added under Players, as #590's workaround was: the server hands that out)
     (client_dir(m.config) / jar.name).write_bytes(jar.read_bytes())
