@@ -222,12 +222,12 @@ views.mods = () => {
         } : null } : null,
         detail: "Not updated by Craft Conductor.", problems: on ? problemsFor(modCheck && modCheck.result, `local:${name}`, "server") : [],
         controls: () => h("button", { class: "btn small", onclick: async () => {
-          const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, action: on ? "disable" : "enable" } }));
+          const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, off: !on, action: on ? "disable" : "enable" } }));
           if (res) { toast(res.message); await load(); }
         } }, on ? "Switch off" : "Switch on"),
         remove: async () => {
           if (!(await ask(tf("Remove {name}? The file is deleted.", { name }), { ok: "Remove", danger: true }))) return false;
-          const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, action: "remove" } }));
+          const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, off: !on, action: "remove" } }));
           if (!res) return false;
           toast(res.message); await load(); return true;
         },
@@ -416,9 +416,9 @@ views.mods = () => {
         h("ul", { class: "list" },
           [...r.unmanaged.map((x) => [x, true]), ...(r.disabled || []).map((x) => [x, false])].map(([x, on]) => h("li", {},
             h("code", { class: "grow" }, x), on ? null : h("span", { class: "tag" }, "off"),
-            h("button", { class: "btn small", onclick: () => act(() => api("/api/mods/jar", { method: "POST", body: { name: x, action: on ? "disable" : "enable" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, on ? "Switch off" : "Switch on"),
+            h("button", { class: "btn small", onclick: () => act(() => api("/api/mods/jar", { method: "POST", body: { name: x, off: !on, action: on ? "disable" : "enable" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, on ? "Switch off" : "Switch on"),
             h("button", { class: "btn small ghost", onclick: async () => (await ask(tf("Remove {x}? The file is deleted.", { x }), { ok: "Remove", danger: true })) &&
-              act(() => api("/api/mods/jar", { method: "POST", body: { name: x, action: "remove" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, "Remove"))))) : null,
+              act(() => api("/api/mods/jar", { method: "POST", body: { name: x, off: !on, action: "remove" } })).then((res) => { if (res) { toast(res.message); load(); } }) }, "Remove"))))) : null,
     );
     renderServerOverview();
     refreshModManager("server-mods");

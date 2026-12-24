@@ -549,16 +549,20 @@ class Manager:
         return sorted(p.name[:-len(".disabled")] for p in mods_dir.glob("*.jar.disabled")
                       if not pinghelper.is_helper(p.name)) if mods_dir.is_dir() else []
 
-    def set_jar(self, name: str, action: str) -> str:
+    def set_jar(self, name: str, action: str, is_off: bool = False) -> str:
         """Switch a jar added by hand off (renamed to .jar.disabled) or on, or remove it. Only
-        jars actually in the folder, and not ones craft-conductor manages, can be named."""
+        jars actually in the folder, and not ones craft-conductor manages, can be named. ``is_off``: the one
+        that's switched off is meant (there can be one of each)."""
         managed = {m.filename for m in self.lock.mods}
         on, off = set(self.unmanaged_jars()), set(self.disabled_jars())
-        if name in managed:
+        if name in managed and not is_off:
             raise UpgradeError(f"{name} is managed by Craft Conductor: remove it from the list instead")
-        if name not in on | off:
+        if name not in (off if is_off else on | off):
             raise UpgradeError(f"there's no {name} in the {self.mods_dir.name} folder")
         path, disabled = self.mods_dir / name, self.mods_dir / (name + ".disabled")
+        if action != "remove" and path.exists() and disabled.exists():  # (Linux and macOS would write over the other one)
+            raise UpgradeError(f"{name} is in the {self.mods_dir.name} folder twice, on and switched off: "
+                               "remove or rename one of the two first")
         if action == "disable" and name in on:
             path.rename(disabled)
             return f"{name} switched off (from the next restart)"
@@ -566,7 +570,7 @@ class Manager:
             disabled.rename(path)
             return f"{name} switched on (from the next restart)"
         if action == "remove":
-            (path if name in on else disabled).unlink()
+            (disabled if is_off or name not in on else path).unlink()
             ownfiles.settle(self)  # (put there again by hand, it's the owner's)
             return f"{name} removed"
         raise UpgradeError("nothing to do")

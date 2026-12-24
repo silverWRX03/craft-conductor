@@ -3991,6 +3991,7 @@
   "changing the loader of an installed server isn't supported": "không hỗ trợ đổi loader của máy chủ đã cài đặt",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} do Craft Conductor quản lý: thay vào đó hãy gỡ nó khỏi danh sách",
   "there's no {file} in the {folder} folder": "không có {file} trong thư mục {folder}",
+  "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{file} có hai bản trong thư mục {folder}, một bản đang bật và một bản đã tắt: hãy xóa hoặc đổi tên một trong hai trước",
   "nothing to do": "không có gì để làm",
   "nothing is installed yet - run `craft-conductor update` first": "chưa cài đặt gì cả: hãy chạy `craft-conductor update` trước",
   "the Minecraft EULA has not been accepted ({file}); run `craft-conductor init --accept-eula` or set eula=true yourself": "EULA của Minecraft chưa được chấp nhận ({file}); hãy chạy `craft-conductor init --accept-eula` hoặc tự đặt eula=true",

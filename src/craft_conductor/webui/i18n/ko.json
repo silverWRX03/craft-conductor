@@ -3991,6 +3991,7 @@
   "changing the loader of an installed server isn't supported": "이미 설치된 서버의 로더는 바꿀 수 없습니다",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod}은(는) Craft Conductor가 관리합니다. 대신 목록에서 제거하세요",
   "there's no {file} in the {folder} folder": "{folder} 폴더에 {file}이(가) 없습니다",
+  "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{folder} 폴더에 {file}이(가) 켜진 것과 꺼진 것 두 개 있습니다. 먼저 둘 중 하나를 제거하거나 이름을 바꾸세요",
   "nothing to do": "할 일이 없습니다",
   "nothing is installed yet - run `craft-conductor update` first": "아직 설치된 것이 없습니다. 먼저 `craft-conductor update`를 실행하세요",
   "the Minecraft EULA has not been accepted ({file}); run `craft-conductor init --accept-eula` or set eula=true yourself": "Minecraft EULA에 동의하지 않았습니다({file}). `craft-conductor init --accept-eula`를 실행하거나 직접 eula=true로 정하세요",

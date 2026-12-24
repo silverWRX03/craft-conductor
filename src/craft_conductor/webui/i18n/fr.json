@@ -3991,6 +3991,7 @@
   "changing the loader of an installed server isn't supported": "changer le chargeur d'un serveur installé n'est pas possible",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} est géré par Craft Conductor : retirez-le plutôt de la liste",
   "there's no {file} in the {folder} folder": "il n'y a pas de {file} dans le dossier {folder}",
+  "{file} is in the {folder} folder twice, on and switched off: remove or rename one of the two first": "{file} est deux fois dans le dossier {folder}, activé et désactivé : supprime ou renomme d'abord l'un des deux",
   "nothing to do": "rien à faire",
   "nothing is installed yet - run `craft-conductor update` first": "rien n'est encore installé : lancez d'abord `craft-conductor update`",
   "the Minecraft EULA has not been accepted ({file}); run `craft-conductor init --accept-eula` or set eula=true yourself": "le CLUF de Minecraft n'a pas été accepté ({file}) ; lancez `craft-conductor init --accept-eula` ou mettez vous-même eula=true",

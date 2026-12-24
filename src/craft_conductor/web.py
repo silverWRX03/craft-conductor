@@ -4145,7 +4145,7 @@ class Api:
         if action not in ("enable", "disable", "remove"):
             raise ApiError(400, "unknown action")
         try:
-            message = self.m.set_jar(str(b.get("name", "")), action)
+            message = self.m.set_jar(str(b.get("name", "")), action, bool(b.get("off")))
         except UpgradeError as e:
             raise ApiError(400, str(e)) from None
         log.info("%s", message)
@@ -5512,6 +5512,8 @@ class Api:
             if not JAR_NAME.fullmatch(name) or name not in self.m.unmanaged_jars():
                 raise ApiError(409, f"there's no {name} of your own in the mods folder any more")
             folder = client_dir(self.m.config)
+            if (folder / name).exists():
+                raise ApiError(409, f"friends' download already has {name}")
             folder.mkdir(parents=True, exist_ok=True)
             shutil.move(str(self.m.mods_dir / name), str(folder / name))
             log.info("moved %s from the server's mods to players' mods", name)
