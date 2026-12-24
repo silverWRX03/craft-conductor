@@ -55,6 +55,9 @@ GAMEMODES = ("survival", "creative", "adventure", "spectator")
 SETTINGS = {"server-port": "25565", "motd": "A Minecraft server", "max-players": "20", "difficulty": "normal", "gamemode": "survival",
             **{p.key: p.default for p in serverprops.PROPS}}
 BASICS = {"server-port": "Port", "motd": "Server name", "max-players": "Max players", "difficulty": "Difficulty", "gamemode": "Game mode"}
+# Everyone invited can read Activity: these are named there without their values. A seed tells a player where everything in
+# the world is; the others say who can get in as whom and what operators may do, or are links of the person's own.
+NOT_IN_ACTIVITY = {"level-seed", *(p.key for p in serverprops.PROPS if p.group in ("Players & access", "Resource pack"))}
 
 
 def pending_path(root: Path) -> Path:
@@ -400,18 +403,21 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
 
 
 def _said(key: str, chosen: str, now: str, used_by: str) -> str:
-    """What became of a setting, for Activity (the page says it in the person's language: app-setup.js)."""
+    """What became of a setting, for Activity, which everyone invited can read (the page says more: app-setup.js)."""
     p = serverprops.BY_KEY.get(key)
+    label = p.label if p else BASICS[key]
 
     def shown(value: str) -> str:
         if p and p.kind == "bool":
             return "On" if value == "true" else "Off"
         return value.replace("_", " ").capitalize() if key in ("difficulty", "gamemode", "level-type") else value
-    if used_by:
-        return f"Port: the modpack wants {now}, which {used_by} uses, so yours stays: {chosen}."
+    if used_by:  # (not by whom: that may be a server the reader wasn't invited to)
+        return f"Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}."
+    if key in NOT_IN_ACTIVITY:
+        return f"{label}: the modpack has its own."
     if not now:
-        return f"{p.label if p else BASICS[key]}: you chose {shown(chosen)}, the modpack leaves it empty."
-    return f"{p.label if p else BASICS[key]}: you chose {shown(chosen)}, the modpack sets {shown(now)}."
+        return f"{label}: you chose {shown(chosen)}, the modpack leaves it empty."
+    return f"{label}: you chose {shown(chosen)}, the modpack sets {shown(now)}."
 
 
 def as_chosen(cfg: configmod.Config) -> dict:

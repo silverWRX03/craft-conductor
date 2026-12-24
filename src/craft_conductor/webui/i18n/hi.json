@@ -5349,5 +5349,7 @@
   "Peaceful": "शांतिपूर्ण",
   "Easy": "आसान",
   "Creative": "क्रिएटिव",
-  "Spectator": "दर्शक"
+  "Spectator": "दर्शक",
+  "{setting}: the modpack has its own.": "{setting}: मॉडपैक की अपनी सेटिंग है।",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "पोर्ट: मॉडपैक {now} चाहता है, जो यहाँ पहले से इस्तेमाल में है, इसलिए आपका ही रहेगा: {chosen}।"
 }

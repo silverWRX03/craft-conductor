@@ -5349,5 +5349,7 @@
   "Peaceful": "سلمي",
   "Easy": "سهل",
   "Creative": "إبداعي",
-  "Spectator": "مشاهد"
+  "Spectator": "مشاهد",
+  "{setting}: the modpack has its own.": "{setting}: لحزمة الإضافات إعدادها الخاص.",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "المنفذ: تريد حزمة الإضافات {now}، وهو مستخدم هنا بالفعل، لذلك يبقى منفذك: {chosen}."
 }

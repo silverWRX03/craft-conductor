@@ -511,7 +511,9 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     if path == "/api/java":  # (choosing one of these sends its path back: java_use knows it by this name too)
         return _scrub(result, hide=hide_folders)
     if path == "/api/setup" and "server_dir" in result:
-        return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots)}
+        # (whose port a modpack wanted: that may be a server this person wasn't invited to)
+        return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots),
+                "replaced": [{**x, "used_by": bool(x["used_by"])} for x in result.get("replaced", [])]}
     if path == "/api/export" and "folder" in result:
         return {**result, "folder": redact(str(result["folder"]), roots=roots)}
     return result

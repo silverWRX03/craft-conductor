@@ -5349,5 +5349,7 @@
   "Peaceful": "Hòa bình",
   "Easy": "Dễ",
   "Creative": "Sáng tạo",
-  "Spectator": "Khán giả"
+  "Spectator": "Khán giả",
+  "{setting}: the modpack has its own.": "{setting}: modpack có thiết lập riêng.",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Cổng: modpack muốn {now}, cổng này đã được dùng ở đây, nên cổng của bạn được giữ: {chosen}."
 }
