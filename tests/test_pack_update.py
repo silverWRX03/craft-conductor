@@ -314,6 +314,7 @@ def test_a_pack_update_backs_up_a_running_server_safely_and_stops_it_to_put_file
         d.proc.running = False
     d.stop_server = stop_server
     d.start_server = lambda: said.append("started")
+    d.stays_off = lambda proc: False
 
     from craft_conductor import backup
     real_create, real_restore = backup.create, backup.restore
@@ -327,3 +328,9 @@ def test_a_pack_update_backs_up_a_running_server_safely_and_stops_it_to_put_file
         packupdate.run(d, "PACKS002")
     assert said == ["save-off", "backup", "save-on", "stopped", "restore", "started"]
     assert m.config.modpack.version == "PACKS001"
+    # /stop used in the game just before that: it isn't started again (#626).
+    said.clear()
+    d.proc.running, d.stays_off = True, lambda proc: said.append("stays off") or True
+    with pytest.raises(OSError):
+        packupdate.run(d, "PACKS002")
+    assert said == ["save-off", "backup", "save-on", "stopped", "restore", "stays off"]

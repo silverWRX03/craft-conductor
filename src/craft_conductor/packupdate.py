@@ -626,17 +626,19 @@ def _update(d, change: Change) -> str:
             running = bool(d.proc and d.proc.running)
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
         else:
-            was_running = bool(d.proc and d.proc.running)
-            result = m.apply(decision.plan, server=d.proc, restart=was_running or d.want_running, prepare=change.write)
+            was_running, before = bool(d.proc and d.proc.running), d.proc
+            result = m.apply(decision.plan, server=before, restart=was_running or d.want_running, prepare=change.write)
             if result.process:
                 d.proc = result.process
+            if was_running:
+                d.stays_off(before)
             if not result.ok:
                 raise ModpackError(result.text)
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside
     except Exception:
         change.undo()
-        if stopped:
+        if stopped and not d.stays_off(d.proc):
             try:
                 d.start_server()
             except Exception as e:

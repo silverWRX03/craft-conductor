@@ -5311,7 +5311,6 @@
   "server stopped: stop was typed in its console": "服务器已停止：有人在它的控制台输入了 stop",
   "server stopped: {name} used /stop in the game": "服务器已停止：{name} 在游戏里使用了 /stop",
   "server stopped over RCON: another program sent it stop": "服务器已通过 RCON 停止：另一个程序向它发送了 stop",
-  "stop was used before the update went in: the server stays off": "更新安装前有人使用了 stop：服务器保持关闭",
   "Added since the update began, so kept but switched off: {file}": "在更新开始后添加，因此已保留但处于关闭状态：{file}",
   "Same file name as the update's, so kept but switched off: {file}": "与更新中的文件同名，因此已保留但处于关闭状态：{file}"
 }

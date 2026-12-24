@@ -5311,7 +5311,6 @@
   "server stopped: stop was typed in its console": "servidor parado: stop foi digitado no console dele",
   "server stopped: {name} used /stop in the game": "servidor parado: {name} usou /stop no jogo",
   "server stopped over RCON: another program sent it stop": "servidor parado por RCON: outro programa enviou stop a ele",
-  "stop was used before the update went in: the server stays off": "stop foi usado antes de a atualização ser instalada: o servidor continua desligado",
   "Added since the update began, so kept but switched off: {file}": "Adicionado depois do início da atualização, por isso foi mantido, mas desligado: {file}",
   "Same file name as the update's, so kept but switched off: {file}": "Tem o mesmo nome de um arquivo da atualização, por isso foi mantido, mas desligado: {file}"
 }

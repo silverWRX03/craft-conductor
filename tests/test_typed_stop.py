@@ -23,13 +23,17 @@ GAME = textwrap.dedent("""\
             p = pathlib.Path("prints")
             if p.exists():
                 time.sleep(0.05)
-                for line in p.read_text(encoding="utf-8").split("\\n"):
+                text = p.read_text(encoding="utf-8")
+                p.unlink()  # (not said again by one that's started meanwhile)
+                for line in text.split("\\n"):
                     if line.startswith("exit "):
                         os._exit(int(line[5:]))
+                    if line.startswith("wait "):
+                        time.sleep(float(line[5:]))
+                        continue
                     print("[12:00:05] [Server thread/INFO]: " + line, flush=True)
-                p.unlink()
     threading.Thread(target=prints, daemon=True).start()
-    """) + conftest.FAKE_SERVER
+    """) + conftest.FAKE_SERVER.replace('elif cmd == "stop":', 'elif cmd == "stop" and not pathlib.Path("saving").exists():')
 ENDS = "Stopping server\nSaving players\nSaving worlds\nexit 0"
 
 
@@ -68,6 +72,7 @@ def server(hub_env):
     s.start()
     yield s
     del s.d.stop_requested.wait
+    (s.dir / "saving").unlink(missing_ok=True)
     if s.d.proc.running:
         s.d.stop_server()
 
@@ -136,12 +141,101 @@ def test_what_it_knows_goes_with_time(monkeypatch):
     # NeoForge writes one more part before its lines.
     t.heard("[23Dec2026 12:00:05.123] [Server thread/INFO] [net.minecraft.server.MinecraftServer/]: [Anna: Stopping the server]")
     assert t.by == "Anna"
+    # Craft Conductor stops it just after (a restart's warning is over), before it said more.
+    t.ends()
+    now[0] = 900
+    assert t.by == "Anna"
+    t = TypedStop()
+    t.ends()
+    assert t.by is None
 
 
 def test_craft_conductors_own_stop_is_not_a_typed_one(server):
     p: ServerProcess = server.d.proc
     server.d.stop_server()
     assert p.typed_stop.by is None and p.stopping
+
+
+def saves(s, seconds=3):
+    """/stop in the game, and a world that takes its time to be saved."""
+    (s.dir / "saving").write_text("")  # (another "stop" changes nothing now)
+    s.prints(f"[Steve: Stopping the server]\nStopping server\nSaving worlds\nwait {seconds}\nexit 0")
+    wait_for(lambda: s.d.proc.typed_stop.by == "Steve", 30)
+
+
+def off_for_good(s, starts=1):
+    d = s.d
+    wait_for(lambda: not d.job and (not d.proc.running or s.starts() > starts), 30)
+    time.sleep(1)
+    assert d.state == "stopped" and s.starts() == starts and d.want_running is False and not d.crashes, d.last_job
+    assert s.activity().count("server stopped: Steve used /stop in the game") == 1, s.activity()
+    assert not (d.m.config.state_dir / "server-process.json").exists()
+    (s.dir / "saving").unlink()
+
+
+def test_the_world_is_still_being_saved_when_it_would_restart(server, monkeypatch):
+    """/stop just before the end of a restart's warning, or of a scheduled one's (#626)."""
+    d = server.d
+    monkeypatch.setattr("craft_conductor.daemon.RESTART_WARNING", 1)
+    d.players.add("Steve")
+    assert server.c.post("/api/servers/alpha/server/restart", {"warn": True})[0] == 200
+    wait_for(lambda: d.restart_warning is not None, 20)
+    saves(server)
+    off_for_good(server)
+    assert d.last_job["name"] == "restart" and d.last_job["message"] == "stopped"
+
+
+@pytest.mark.parametrize("before", [False, True])
+def test_the_world_is_still_being_saved_at_a_scheduled_restart(server, monkeypatch, before):
+    d = server.d
+    monkeypatch.setattr(d.m, "countdown", lambda proc, reason, stopping=False: None if before else saves(server))
+    if before:  # (it was used just before the countdown)
+        saves(server)
+    d.started_at, d._restart_owed = None, time.time() + 60
+    off_for_good(server)
+    assert d.last_job["name"] == "scheduled restart" and d.last_job["message"] == "stopped"
+
+
+def test_restart_pressed_after_it_starts_the_server(server):
+    """What was asked for last counts, however long the world takes to be saved, and once it's off too."""
+    d = server.d
+    d.players.add("Steve")
+    saves(server)
+    assert server.c.post("/api/servers/alpha/server/restart", {"warn": True})[0] == 200
+    (server.dir / "saving").unlink()
+    wait_for(lambda: not d.job and server.starts() == 2 and d.state == "running", 60)
+    server.prints(f"[Steve: Stopping the server]\n{ENDS}")
+    wait_for(lambda: d.state == "stopped" and not d.want_running, 30)
+    assert server.c.post("/api/servers/alpha/server/restart", {"warn": True})[0] == 200
+    wait_for(lambda: not d.job and server.starts() == 3 and d.state == "running", 60)
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_the_world_is_still_being_saved_when_its_modpack_is_updated(server, modrinth, monkeypatch, works):
+    from types import SimpleNamespace as N
+    from craft_conductor import packupdate
+    d = server.d
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    monkeypatch.setattr(d.m, "countdown", lambda proc, reason, stopping=False: (saves(server), (server.dir / "saving").unlink()))
+
+    def write():
+        if not works:
+            raise OSError("no")
+    change = N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], world=False,
+               settings=lambda: None, write=write, undo=lambda: None, done=lambda: None)
+    said = []
+
+    def job():
+        try:
+            said.append(packupdate._update(d, change))
+        except packupdate.ModpackError as e:
+            said.append(str(e))
+    assert d.submit("pack update", job)
+    wait_for(lambda: said and not d.job, 60)
+    assert said[0].startswith("Updated the pack" if works else "Update failed"), said
+    assert d.state == "stopped", d.state
+    (server.dir / "saving").write_text("")
+    off_for_good(server, starts=2)  # (what went in was tried; or the version from before was started again)
 
 
 def test_what_comes_after_leaves_it_off(server, modrinth, monkeypatch):
