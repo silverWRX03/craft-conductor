@@ -509,16 +509,18 @@ $("#btn-start").addEventListener("click", pressOnce(async () => {
   }
 }));
 // Stopping asks only when someone is connected (nobody to disconnect otherwise), from here and from a server's card alike.
-// When the number isn't known (the page has just loaded), it asks.
-async function confirmStop(players, name = null) {
+// When the number isn't known (the page has just loaded, or its Minecraft was left running: ``left``), it asks.
+const LEFT_PLAYERS = "Its Minecraft is still running from before, and players may still be on it.";
+async function confirmStop(players, name = null, left = false) {
   if (players === 0) return true;
-  return ask(!name ? "Stop the server? Players will be disconnected."
-    : typeof players === "number" ? tf("Stop {name}? {players} player(s) will be disconnected.", { name, players }) : tf("Stop {name}? Players will be disconnected.", { name }),
+  return ask((!name ? t("Stop the server? Players will be disconnected.")
+    : typeof players === "number" ? tf("Stop {name}? {players} player(s) will be disconnected.", { name, players }) : tf("Stop {name}? Players will be disconnected.", { name }))
+    + (left ? "\n\n" + t(LEFT_PLAYERS) : ""),
   { id: "stop-server", ok: "Stop" });
 }
 $("#btn-stop").addEventListener("click", pressOnce(async () => {
   const here = ((hubInfo && hubInfo.servers) || []).find((s) => s.id === server);
-  if (await confirmStop(here ? here.players : undefined)) await act(() => api("/api/server/stop", { method: "POST" }));
+  if (await confirmStop(here ? here.players : undefined, null, !!here && here.state === "still running")) await act(() => api("/api/server/stop", { method: "POST" }));
 }));
 // With players on, it asks first: Yes warns them in game and restarts a minute later, No leaves the server
 // running (#205). Nobody on: straight away. (When the number isn't known yet, it asks.)

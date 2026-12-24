@@ -73,7 +73,8 @@ function openUninstall() {
   const runningBox = h("div"), planBox = h("div"), errorBox = h("div");
   const stop = h("input", { type: "checkbox" });
   stop.addEventListener("change", () => { stopPlayers = stop.checked; });
-  const stopRow = h("label", { class: "row check-row small hidden" }, stop, h("span", {}, "Stop them anyway: the players are told in game and given a minute"));
+  const stopWords = h("span");
+  const stopRow = h("label", { class: "row check-row small hidden" }, stop, stopWords);
   const tickBoxes = UNINSTALL_BOXES.map(([key, label]) => {
     const input = h("input", { type: "checkbox" });
     input.addEventListener("change", () => tick(key, input));
@@ -107,11 +108,12 @@ function openUninstall() {
     const absent = [...new Set(plan.parts.filter((p) => !p.present).map((p) => t(p.label)))];
     const here = plan.parts.filter((p) => p.present);
     const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed");
-    const players = plan.running.filter((s) => s.players);
+    const players = plan.running.filter((s) => s.players !== 0);  // (null: left running from before, not known, #609)
     refill(runningBox, JSON.stringify([plan.running, LANG]), plan.running.length ? h("div", { class: "notice warn" },
       h("p", { class: "small" }, "First, the running servers are stopped cleanly (players on them are told in game and given a minute):"),
-      h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, h("span", { translate: "no" }, s.name), s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : "")))) : null);
+      h("ul", { class: "small" }, plan.running.map((s) => h("li", {}, h("span", { translate: "no" }, s.name), s.left ? ` (${t("still running from before: its players can't be told first")})` : s.players ? ` (${howMany(s.players, "1 player on", "{n} players on")})` : "")))) : null);
     stopRow.classList.toggle("hidden", !players.length);
+    stopWords.textContent = t(players.some((s) => s.left) ? "Stop them anyway, also where players can't be told first" : "Stop them anyway: the players are told in game and given a minute");
     stop.checked = stopPlayers;
     stop.disabled = busy;
     refill(planBox, JSON.stringify([plan.parts, LANG]), [

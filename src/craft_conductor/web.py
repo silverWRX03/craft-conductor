@@ -3145,7 +3145,8 @@ class HubApi:
         return uninstall.plan(self.hub.home, choices, env=self.uninstall_env, runner=runner)
 
     def _running_servers(self) -> list[dict]:
-        """The servers running now, and how many players are on each (asked about first)."""
+        """The servers running now, and how many players are on each (asked about first). ``left``: its Minecraft was
+        left running from before, and how many are on isn't known (None: there may be some, #609)."""
         out = []
         for sid, d in list(self.hub.daemons.items()):
             if d.proc is not None and d.proc.running:
@@ -3154,10 +3155,13 @@ class HubApi:
         # (and the ones another Craft Conductor window or `craft-conductor run` looks after: stopped too, or kept)
         seen = {s["id"] for s in out}
         for sid, root in uninstall.servers_of(self.hub.home).items():
-            if sid not in seen and uninstall.run_elsewhere(root, os.getpid()):
-                answer = uninstall.server_status(root) or {}
+            if sid in seen:
+                continue
+            left = uninstall.left_running(root) is not None
+            if left or uninstall.run_elsewhere(root, os.getpid()):
+                online = None if left else (uninstall.server_status(root) or {}).get("online")
                 out.append({"id": sid, "name": server_name(read_properties(uninstall.game_dir(root) / "server.properties"), sid),
-                            "players": int(answer.get("online") or 0)})
+                            "players": None if left else int(online or 0), **({"left": True} if left else {})})
         return out
 
     @staticmethod
@@ -3212,10 +3216,15 @@ class HubApi:
                 raise ApiError(409, "Craft Conductor is already being removed")
             if (m := self.hub.moving()) and m.get("running"):
                 raise ApiError(409, "Craft Conductor is moving its files to another folder: uninstall when it's done")
-            on = [s for s in self._running_servers() if s["players"]]
-            if on and b.get("stop_players") is not True:
-                raise ApiError(409, "Players are on " + ", ".join(f"{s['name']} ({s['players']})" for s in on) +
+            running = self._running_servers() if b.get("stop_players") is not True else []
+            on = [f"{s['name']} ({s['players']})" for s in running if s["players"]]
+            left = [s["name"] for s in running if s["players"] is None]
+            if on:
+                raise ApiError(409, "Players are on " + ", ".join(on) +
                                ". They're told in game and given a minute before the server stops.", confirm="players")
+            if left:
+                raise ApiError(409, "Players may still be on " + ", ".join(left) +
+                               ": its Minecraft is still running from before, so they can't be told first.", confirm="players")
             runner = self._uninstall_runner()
             parts = self._uninstall_parts(choices, runner)
             job = self.uninstall_job = UninstallJob(choices.servers or choices.backups, words)
@@ -3268,18 +3277,21 @@ class HubApi:
         from . import daemon as daemonmod
         self.hub.stop_throwaway_servers()
         roots = uninstall.servers_of(self.hub.home)
-        started, asked = time.monotonic(), {}
+        started, asked, mine = time.monotonic(), {}, []
         for sid, d in list(self.hub.daemons.items()):
             thread = self.hub._threads.get(sid)
             if thread is None or not thread.is_alive():
                 continue
             daemonmod.request_stop_in(d.m.config.state_dir, uninstall.PLAYERS_TOLD)
-            asked[sid] = (thread, started + daemonmod.STOP_WARNING + d.m.config.server.stop_timeout + self.UNINSTALL_STOP_GRACE)
+            mine.append(sid)
+            asked[sid] = (d, thread, started + daemonmod.STOP_WARNING + d.m.config.server.stop_timeout + self.UNINSTALL_STOP_GRACE)
         still: list[str] = []
         while asked:
             time.sleep(0.2)
-            for sid, (thread, deadline) in list(asked.items()):
+            for sid, (d, thread, deadline) in list(asked.items()):
                 if not thread.is_alive():
+                    if d.left_running():  # (left running from before, it was told to stop and didn't, #609)
+                        still.append(sid)
                     del asked[sid]
                 elif time.monotonic() > deadline:
                     still.append(sid)
@@ -3291,7 +3303,8 @@ class HubApi:
         job = self.uninstall_job
         held = [roots[sid] for sid in still]
         elsewhere = uninstall.stop_others(list(roots.values()), check_ports=job.check_ports if job else True,
-                                          unanswered=self.UNINSTALL_STOP_UNANSWERED, own_pid=os.getpid())
+                                          unanswered=self.UNINSTALL_STOP_UNANSWERED, own_pid=os.getpid(),
+                                          told=[roots[sid] for sid in mine if sid in roots])
         return held + [root for root in elsewhere if root not in held]
 
     def uninstall_progress(self, q, b) -> dict:
