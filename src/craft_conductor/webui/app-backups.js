@@ -64,7 +64,7 @@ views.backups = () => {
     renderCloud(r.backups);
     const checked = (c) => !c ? h("span", { class: "muted small" }, "not checked")
       : c.ok ? h("span", { class: "small ok-text", title: c.detail }, "✓ checked")
-        : h("span", { class: "small bad-text", title: c.detail }, `✗ ${c.detail}`);
+        : h("span", { class: "small bad-text", title: c.detail }, "✗ ", t(c.detail));
     const rollBack = async (b) => {
       const c = await api(`/api/backups/changes?name=${encodeURIComponent(b.name)}`).catch(() => null);
       const undo = c && c.undo;
@@ -132,7 +132,7 @@ views.backups = () => {
           includedList,
           changesBlock,
           h("h4", { class: "mt" }, "Integrity check"),
-          h("p", { class: "small" }, checked(b.check), b.check && b.check.detail ? h("span", { class: "muted" }, ` · ${b.check.detail}`) : null)));
+          h("p", { class: "small" }, checked(b.check), b.check && b.check.detail ? h("span", { class: "muted" }, " · ", t(b.check.detail)) : null)));
       document.body.append(modal);
       modal.querySelector("button").focus();
     };

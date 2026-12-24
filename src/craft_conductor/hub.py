@@ -1563,7 +1563,7 @@ class Hub:
         self._forget_locations()
         if message:
             log.warning(message)
-            self._move = {"running": False, "ok": False, "message": message[:1].upper() + message[1:] + ".", "kind": "",
+            self._move = {"running": False, "ok": False, "message": message, "kind": "",
                           "progress": 0.0, "left": [], "changes": [], "started": time.time(), "recovered": True}
         return message
 

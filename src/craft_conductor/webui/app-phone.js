@@ -557,10 +557,10 @@ views["craft-conductor"] = () => {
         updateDot(),
         h("span", { class: "grow" }, tf(u.prerelease ? "Craft Conductor {version} (beta) is available (you have {current}). " : "Craft Conductor {version} is available (you have {current}). ", { version: u.version, current: u.current }),
           u.url ? h("a", { href: u.url, target: "_blank", rel: "noopener noreferrer" }, "What's new ↗") : null,
-          u.can_install ? null : h("span", { class: "muted" }, ` ${u.reason}`)),
+          u.can_install ? null : h("span", { class: "muted" }, " ", t(u.reason))),
         u.can_install ? h("button", { class: "btn primary small", disabled: busy, onclick: () => startSelfUpdate(u) }, busy ? "Updating…" : "Update now") : null)
       : h("p", { class: "muted small" }, "No newer version is known. Check to look again."),
-      u && u.failure && !busy ? h("p", { class: "small bad-text" }, tf("The last update attempt failed: {a}", { a: u.failure.message })) : null);
+      u && u.failure && !busy ? h("p", { class: "small bad-text" }, tf("The last update attempt failed: {a}", { a: t(u.failure.message) })) : null);
   };
   const loadAbout = async () => {
     const [n, lic] = await Promise.all([api("/api/notice").catch(() => null), api("/api/licenses").catch(() => null)]);

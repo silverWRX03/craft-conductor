@@ -150,7 +150,7 @@ views.friends = () => {
     fill(body,
       guideHint("help", "Help for this page", "Press Help at the top, or F1, to read about the page you're on. It opens beside the page."),
       card(["Invite links", infoTip("Send your friends a link by Discord, text, or email. They click it, press ", h("strong", {}, "Download"), " and run the file: Craft Conductor adds a ",
-          h("strong", {}, (status && status.motd) || "server"), " instance to their launcher (Minecraft Launcher, Prism Launcher, Modrinth App or CurseForge: they choose) with the right ",
+          h("strong", {}, (status && status.motd) || "Server"), " instance to their launcher (Minecraft Launcher, Prism Launcher, Modrinth App or CurseForge: they choose) with the right ",
           "Minecraft version, server type and mods, and puts this server in their multiplayer list. They sign in with their own Minecraft account as usual. Next time, the link opens their Craft Conductor directly. ",
           "🔒 Friends' Craft Conductor connects to this computer over HTTPS, and only to this computer: the invite carries its security fingerprint.")],
         playersBlocked() ? h("div", { class: "notice bad", role: "alert" },
@@ -542,7 +542,7 @@ function fileCheckNotice(check, side, what) {
   if (!check) return null;
   if (check.running) return h("div", { class: "notice mb small row", role: "status" }, h("span", { class: "spinner" }),
     check.progress ? tf("Checking that the mods start together… ({progress})", { progress: check.progress }) : t("Checking that the mods start together…"));
-  if (check.error) return h("div", { class: "notice warn mb small" }, tf("Couldn't check that the mods start together: {error}", { error: check.error }));
+  if (check.error) return h("div", { class: "notice warn mb small" }, tf("Couldn't check that the mods start together: {error}", { error: t(check.error) }));
   const found = ((check.result && check.result.problems) || []).filter((p) => !side || p.side === side);
   return found.length ? h("div", { class: "notice bad mb", role: "alert" },
     h("strong", {}, what),

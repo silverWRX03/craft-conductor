@@ -109,9 +109,9 @@ views.players = () => {
         card("Banned",
           banList.length || ipBanList.length ? h("ul", { class: "list" },
             banList.map((b) => h("li", {}, h("div", { class: "grow" }, h("strong", { translate: "no" }, b.name),
-              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
+              h("div", { class: "muted small" }, [t(b.reason), b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon", b.name, "", "bans"))),
             ipBanList.map((b) => h("li", {}, h("div", { class: "grow" }, h("code", {}, b.ip),
-              h("div", { class: "muted small" }, [b.reason, b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
+              h("div", { class: "muted small" }, [t(b.reason), b.created && tf("since {created}", { created: b.created })].filter(Boolean).join(" · "))), btn("Pardon", "pardon-ip", b.ip, "", "bans"))))
             : h("p", { class: "empty" }, term ? "No matching players" : "Nobody banned"))),
       h("div", { class: "mt" }, card("Players who have joined before", playerList(known, "Nobody else has joined yet", "known"))),
     );
@@ -252,7 +252,7 @@ function makeModpack() {
     fill(body,
       h("p", {}, t("{n} mod(s) go in").replace("{n}", r.included.length), h("span", { class: "muted small" }, ` · ${r.filename}`)),
       r.left_out.length ? [h("h3", { class: "mt-s" }, "Not included"),
-        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", { translate: "no" }, x.name), h("span", { class: "muted" }, ` — ${x.why}`))))] : null);
+        h("ul", { class: "list small" }, r.left_out.map((x) => h("li", {}, h("strong", { translate: "no" }, x.name), h("span", { class: "muted" }, " — ", t(x.why)))))] : null);
   };
   const choice = (fmt, label, checked) => h("label", { class: "row check-row" },
     h("input", { type: "radio", name: "pack-format", value: fmt, checked, onchange: () => show(fmt) }), h("span", {}, label));

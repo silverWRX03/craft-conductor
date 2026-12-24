@@ -33,6 +33,7 @@ NOT_TEXTS = {
     ("web.py", "r['message']"): "Tailscale's own words (tailscale.serve's answer, above)",
     ("uninstall.py", "str(e)"): "an error's text: the errors' own scan has Craft Conductor's",
     ("uninstall.py", "between.join(('{%s}' % k for k in values))"): "only blanks",
+    ("hub.py", "message"): "locations.py's recover (SHOWN)",
     ("web.py", "d.m.recovered['message']"): "manager.py's recovered text, scanned where it's written (its notice)",
 }
 # Names that hold another part's sentence, put on a line of its own in a notice (read as a blank): (file, name) -> what.
@@ -76,6 +77,10 @@ CHOICES = {
         list(dict.fromkeys(" or ".join(config._KIND_WORDS[k] for k in kinds) for kinds in config._KINDS.values())),
     ("schedule.py", "name"): [name for name, _, _ in schedule.FIELDS],
     ("locations.py", "other"): list(locations.KINDS),
+    ("locations.py", "kind"): list(locations.KINDS),
+    ("snapshots.py", "before.get('minecraft') or '(not installed)'"): ["{v}", "(not installed)"],
+    ("snapshots.py", "after.get('minecraft') or '(not installed)'"): ["{v}", "(not installed)"],
+    ("schedule.py", "DAYS[int(m.group(3)) % 7]"): list(schedule.DAYS),
     # (a mod to blame, each with its reason: a mod's name can have a bracket or a colon in it, like the text around it)
     ("diagnose.py", "first.reason"): WHY_A_MOD,
     ("explain.py", "first.reason"): WHY_A_MOD,
@@ -94,7 +99,18 @@ GIVEN = ("check_signature", "ensure_space", "_download")
 # The functions whose every text is shown on a page, as it is or in a part of it.
 SHOWN = {
     "modcheck.py": ("check", "wanted"),                        # (why a mod loader won't start a server or a game)
-    "java.py": ("_pick",),                                     # (which Java a server runs on)
+    "java.py": ("_pick", "problem"),                           # (which Java a server runs on, and why one can't)
+    "backup.py": ("_why",),                                    # (why a backup couldn't be put back)
+    "cloud.py": ("why",),
+    "locations.py": ("check_place", "choosable", "is_synced", "recover"),
+    "manager.py": ("recover", "_recover_update", "_no_room_for_backup"),  # (what a start put right, a notice's blank)
+    "preview.py": ("downloading_step",),                       # (a map preview's step)
+    "singleplayer.py": ("changes",),
+    "snapshots.py": ("changes",),                              # (what a roll back undoes)
+    "selfupdate.py": ("install_method", "run_install"),
+    "schedule.py": ("describe",),                              # (the restart or backup time set, in words)
+    "perf.py": ("verdict",),
+    "folders.py": ("places",),                                 # (Choose a folder's first list)
     "tunnel.py": ("check",),                                   # (whether playit.gg's address works)
     "explain.py": ("missing_problem", "explain"),              # (the Dashboard's box: what went wrong)
     "daemon.py": ("_players_only_fix", "_setup_conflict"),
@@ -110,7 +126,6 @@ SHOWN = {
     "loaders/forge.py": ("missing_reason",),
     "web.py": ("mod_requirements", "doctor"),
     "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations", "update_share"),
-    "locations.py": ("check_place",),
     "join.py": ("run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
     "joinui.py": ("setup", "check_extras"),
     "packfiles.py": ("_not_now", "sync", "add_to_zip"),
@@ -118,8 +133,9 @@ SHOWN = {
     "friendextras.py": ("changes_for", "apply_changes"),
     "upnp.py": ("shared_address",),                            # (the router's box)
 }
+ONE_WORD = {"places"}  # (of these functions, a text of one word is shown too: "Home", "Desktop")
 # Fields whose text a page shows, in any file: self.problem = "...", status["error"] = "...", {"reason": "..."}.
-FIELDS = {"error", "problem", "quick_error", "config_problem", "reason", "why_not", "note"}
+FIELDS = {"error", "problem", "quick_error", "config_problem", "reason", "why_not", "note", "detail"}
 SHOWN_AS = {"upnp.py": lambda x: x[0].upper() + x[1:] + "."}   # (a file whose texts the page makes a sentence of)
 # Module constants whose texts are shown: (file, name) -> how (each as it is, and the lag finder's in a sentence too).
 SHOWN_WORDS = {
@@ -127,12 +143,17 @@ SHOWN_WORDS = {
     ("lagfinder.py", "KINDS"): lambda x: [x, x[0].lower() + x[1:]],
     ("lagfinder.py", "TIPS"): lambda x: [x],
     ("doctor.py", "NETWORKS"): lambda x: [x],
+    ("snapshots.py", "EMPTY"): lambda x: [x],
+    ("push.py", "KINDS"): lambda x: [x],                       # (which notifications a phone gets)
+    **{("makepack.py", x): lambda x: [x] for x in (            # (why a mod isn't in the pack that's made)
+        "ONLY_CURSEFORGE", "ONLY_MODRINTH", "BY_HAND", "DATAPACK", "GONE", "CURSEFORGE_PAGE", "PING_HELPER")},
 }
 # Texts in those functions that no page shows by themselves: (file, text) -> why.
 NOT_ON_A_PAGE = {
     **{("doctor.py", x): "a name" for x in ("craft-conductor", "Java", "Windows Firewall")},
     ("rehearsal.py", "craft-conductor update rehearsal"): "the test server's name in Minecraft's own server list",
     ("web.py", ", which requires {v}"): "a part of the reason (CHOICES' needs)",
+    **{("locations.py", x): "a folder's name" for x in ("google drive", "my drive", "icloud drive", "mobile documents", "Google Drive")},
     ("planner.py", "{v} and {v}"): "the sites, a part of the sentence (CHOICES)",
     ("web.py", "{v} and {v}"): "the sites, a part of the sentence (CHOICES)",
     ("lagfinder.py", " ({v}% of each tick)"): "a part of the summary, read as one text with it",
@@ -140,6 +161,8 @@ NOT_ON_A_PAGE = {
         "Minecraft {v}", "this server type", "{v}'s datapack has no build", "{v} has no {v} build")},
     **{("joinui.py", x): "an answer to a request no page of ours makes" for x in ("missing header", "bad request", "not found")},
 }
+NOT_ON_A_PAGE.update({(file, "Minecraft {v} → {v}"): "names alone" for file in ("snapshots.py", "singleplayer.py")})
+NOT_ON_A_PAGE["snapshots.py", "Minecraft (not installed) → (not installed)"] = "nothing changed"
 # Calls in those functions whose texts no page shows.
 NOT_ON_A_PAGE_CALLS = {"": ("log.", "re.", "proc.send"), "rehearsal.py": ("self.say",)}  # (say: the rehearsal's log lines)
 # The functions whose every text is a phrase (None: the whole file), and what's in them that isn't: a function's name or
@@ -363,7 +386,7 @@ def server_texts() -> Texts:
             if isinstance(fn, ast.FunctionDef) and fn.name in names:
                 left.discard(fn.name)
                 for node in _texts_in(fn, file):
-                    shown(file, code.enclosing(node), node)
+                    shown(file, code.enclosing(node), node, *(["^[A-Z]"] if fn.name in ONE_WORD else []))
                 for node in ast.walk(fn):  # (Check my setup's lines: a title can be one word, "Accounts")
                     if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Check":
                         shown(file, fn, node.args[1], ".")
@@ -377,7 +400,7 @@ def server_texts() -> Texts:
     for (file, name), ways in SHOWN_WORDS.items():
         for node in _texts_in(errors.constant(file, ast.Name(name)), file):
             for text in ways(node.value):
-                shown(file, None, ast.copy_location(ast.Constant(text), node))
+                shown(file, None, ast.copy_location(ast.Constant(text), node), r"\w \S|\S \w|^\(")
     for file, fn in FILLS:
         for f, tree in code.trees.items():
             for node in ast.walk(tree):

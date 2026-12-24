@@ -242,7 +242,7 @@ views.setup = () => {
           (st.modChanges || []).length ? h("details", { class: "notice mb", "aria-label": "What changed" },
             h("summary", {}, h("strong", {}, tf("What changed for {loader} {version}", { loader: setupLoaderLabel(), version: setupModVersion() }).trim() + ` (${st.modChanges.length})`)),
             h("ul", { class: "small mt-s" }, st.modChanges.map((x) => h("li", {}, x)))) : null,
-          st.modpack && st.modpack.error ? h("div", { class: "notice warn mb" }, tf("Couldn't read the modpack's mod list: {error}", { error: st.modpack.error })) : null,
+          st.modpack && st.modpack.error ? h("div", { class: "notice warn mb" }, tf("Couldn't read the modpack's mod list: {error}", { error: t(st.modpack.error) })) : null,
           fileCheckNotice(st.fileCheck, "server", "The server wouldn't start with these mods:"),
           st.fileCheck && st.fileCheck.result && fileCheckBad(st.fileCheck, "client") ? fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
           handSection()],
@@ -269,7 +269,7 @@ views.setup = () => {
     picker.addEventListener("change", async () => {
       for (const f of [...picker.files]) {
         const r = await api(`/api/hub/stage?filename=${encodeURIComponent(f.name)}`, { method: "POST", raw: f })
-          .catch((e) => { toast(`${f.name}: ${e.message}`, true); return null; });
+          .catch((e) => { toast(`${f.name}: ${t(e.message)}`, true); return null; });
         if (r) st.localMods.push({ id: r.id, name: f.name });
       }
       picker.value = "";
@@ -453,7 +453,7 @@ views.setup = () => {
       }
       // Only the mods you picked: their dependencies are installed with them (and go with them).
       const bad = [...st.mods.values()].filter((m) => m.bad);
-      if (bad.length && !(await ask(bad.map((m) => `${m.name}: ${m.bad}`).join("\n") + "\n\n"
+      if (bad.length && !(await ask(bad.map((m) => `${m.name}: ${t(m.bad)}`).join("\n") + "\n\n"
         + t(bad.length === 1 ? "Craft Conductor won't change your Minecraft version to make it work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out."
           : "Craft Conductor won't change your Minecraft version to make them work: a required mod that can't be used stops the server from being made (you're told why), and an optional one is left out.")
         + "\n\n" + t("Create the server anyway?"), { ok: "Create anyway" }))) return;
