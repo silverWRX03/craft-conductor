@@ -511,12 +511,14 @@ class Daemon:
         run moves to Players by itself. Not after a crash of a server that had started: the world may need it (#620).
         ``refused``: why it wasn't started, for when Minecraft didn't run at all (no ``lines``)."""
         from .explain import explain
+        forced = self.m.config.java_version
+        java_auto = forced is not None and forced < (self.m.lock.java_major or 8)
         try:
             if lines or not refused:
                 since = time.time() - 900 if since is None else since
-                self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=since, kind=kind)
+                self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=since, kind=kind, java_auto=java_auto)
             else:  # (no crash report is this start's, and Minecraft said nothing)
-                self.problem = explain([refused], self.m.server_dir, self.m.lock.mods, since=float("inf"), kind=kind)
+                self.problem = explain([refused], self.m.server_dir, self.m.lock.mods, since=float("inf"), kind=kind, java_auto=java_auto)
                 if self.problem:
                     self.problem["evidence"] = ""
         except Exception:

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import re
 import time
+import zipfile
 
 from . import pinghelper
-from .diagnose import diagnose
+from .diagnose import Suspect, diagnose
 from .doctor import foreign_address
 from .properties import read_properties
 
@@ -26,7 +27,8 @@ CAUSES = [
     (re.compile(r"FAILED TO BIND TO PORT|Address already in use|BindException", re.I), "port", "Another program is using the server's port",
      "Only one program can use a port. Another server, or another copy of this one, may still be running.",
      {"kind": "port", "label": "Use a free port"}),
-    (re.compile(r"UnsupportedClassVersionError|compiled by a more recent version of the Java Runtime|requires (?:at least )?Java \d+", re.I),
+    (re.compile(r"UnsupportedClassVersionError|compiled by a more recent version of the Java Runtime|requires (?:at least )?Java \d+|"
+                r"this Minecraft version needs Java \d+", re.I),
      "java", "The server needs a different Java", "The Minecraft version (or a mod) needs a newer Java than the one used.",
      {"kind": "java-auto", "label": "Let Craft Conductor pick the Java version"}),
     (re.compile(r"Failed to load level|Couldn't load (?:level|chunk)|Exception reading .*level\.dat|Chunk file at .* is in the wrong location|"
@@ -62,6 +64,7 @@ CLIENT_ONLY = re.compile(
 MESSAGE = re.compile(r"\[(?=[^\]\n]*(?:\d\d:\d\d:\d\d|/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))|Exception in thread ")
 # Mixin says this of every class a mod looked for and didn't need: servers that work fine print it too.
 HARMLESS = re.compile(r"\bError loading class: ")
+NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version")  # (the class Java refused)
 
 
 def _line(text: str, pos: int) -> str:
@@ -100,6 +103,38 @@ def _players_only(text: str, suspect, server_dir, mods) -> str:
             if any(s.filename == suspect.filename for s in diagnose(x.split("\n"), server_dir, mods, since=float("inf")).suspects):
                 return _line(x, m.start())
     return ""
+
+
+def _newer_java_problem(blamed: Suspect | None, mods) -> dict:
+    if blamed is None or not blamed.filename or pinghelper.is_helper(blamed.filename):
+        return {"cause": "java", "title": "A mod needs a newer Java",
+                "words": "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod. "
+                         "What Minecraft said may name it: remove it, or use another version of it.",
+                "actions": []}
+    return {"cause": "mod", "title": f"{blamed.name} needs a newer Java",
+            "words": f"{blamed.name} was built for a newer Java than the one this Minecraft uses. Remove it (or switch it off), "
+                     "or use another version of it.",
+            "actions": [_without(blamed, any(x.filename == blamed.filename for x in mods))]}
+
+
+def _needs_newer_java(text: str, pattern: re.Pattern, server_dir, mods) -> Suspect | None:
+    """The mod that was built for a newer Java, from the messages that say one is needed (``pattern``): the one whose file
+    has the class Java refused, else the one the same message is about."""
+    from .configs import jar_mods, jars
+    for x in filter(pattern.search, _messages(text)):
+        m = NEWER_CLASS.search(x)
+        name = m and m.group(1).replace(".", "/") + ".class"
+        for jar in jars(server_dir) if name and server_dir is not None else []:
+            try:
+                with zipfile.ZipFile(jar) as z:
+                    z.getinfo(name)
+            except (OSError, KeyError, zipfile.BadZipFile):
+                continue
+            called = next((mod.name for mod in mods if mod.filename == jar.name), None) or next((n for _, n in jar_mods(jar)), jar.stem)
+            return Suspect(called, "", _line(x, m.start()), filename=jar.name)
+        if found := diagnose(x.split("\n"), server_dir, mods, since=float("inf")).suspects:
+            return found[0]
+    return None
 
 
 def missing_mods(text: str) -> list[dict]:
@@ -148,8 +183,16 @@ def left_running(started: float, stuck: bool = False) -> dict:
             "actions": [{"kind": "end-left", "label": "Save the world and stop it"}]}
 
 
-def explain(lines: list[str], server_dir=None, mods=(), since: float | None = None, kind: str = "crash") -> dict | None:
-    """What went wrong, with buttons; None when nothing is recognised."""
+def _without(s: Suspect, managed: bool) -> dict:
+    """The button that takes a mod to blame off the server."""
+    return {"kind": "remove-mod" if managed else "disable-jar", "filename": s.filename, "name": s.name,
+            "label": f"Remove {s.name}" if managed else f"Switch {s.name} off"}
+
+
+def explain(lines: list[str], server_dir=None, mods=(), since: float | None = None, kind: str = "crash",
+            java_auto: bool = True) -> dict | None:
+    """What went wrong, with buttons; None when nothing is recognised. ``java_auto``: letting Craft Conductor pick the
+    Java would change which one is used (no: it does already, and a mod is what needs a newer one, #624)."""
     text = "\n".join(lines)
     now = time.time()
     base = {"kind": kind, "time": now}
@@ -158,6 +201,11 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
         if m:
             if cause == "port" and server_dir is not None and foreign_address(read_properties(server_dir / "server.properties").get("server-ip", "")):
                 return {**base, **NOT_OUR_ADDRESS, "evidence": _line(text, m.start())}
+            if cause == "java" and not java_auto:
+                said = [_line(x, m.start()) for x in _messages(text) if (m := pattern.search(x))]
+                if not said:
+                    continue
+                return {**base, **_newer_java_problem(_needs_newer_java(text, pattern, server_dir, mods), mods), "evidence": said[0]}
             return {**base, "cause": cause, "title": title, "words": words, "evidence": _line(text, m.start()), "actions": [action]}
     missing = missing_mods(text)
     if missing:
@@ -203,9 +251,7 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
                 if not any(a["kind"] == "ping-off" for a in actions):
                     actions.append({"kind": "ping-off", "filename": s.filename, "name": s.name, "label": "Stop showing ping"})
                 continue
-            managed = s.filename in by_file
-            actions.append({"kind": "remove-mod" if managed else "disable-jar", "filename": s.filename, "name": s.name,
-                            "label": f"Remove {s.name}" if managed else f"Switch {s.name} off"})
+            actions.append(_without(s, s.filename in by_file))
         names = ", ".join(s.name for s in d.suspects[:3])
         words = (f"{first.name} (Craft Conductor's own helper for players' ping): {first.reason}. Stop showing ping takes "
                  "it off the server at the next start." if helper else
