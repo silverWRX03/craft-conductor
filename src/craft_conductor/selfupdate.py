@@ -265,7 +265,7 @@ def install_wheel(release: Release, runner, http: HttpClient, current: str = __v
         _report(progress, "installing")
         _keep_previous(backup, current)
         proc = runner([sys.executable, "-m", "pip", "install", "--upgrade", "--no-deps", "--no-index",
-                       "--disable-pip-version-check", str(wheel)], capture_output=True, text=True)
+                       "--disable-pip-version-check", str(wheel)], capture_output=True, text=True, errors="replace")
     if proc.returncode != 0:
         tail = "\n".join((proc.stdout + proc.stderr).strip().splitlines()[-15:])
         raise SelfUpdateError(f"pip could not install Craft Conductor {release.version}:\n{tail}")

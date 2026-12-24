@@ -54,7 +54,7 @@ def _windows(pid: int) -> tuple[int, float]:
 
 def _ps(pid: int) -> tuple[int, float]:
     out = subprocess.run(["ps", "-o", "rss=,time=", "-p", str(pid)], capture_output=True, text=True,
-                         timeout=5).stdout.split()
+                         errors="replace", timeout=5).stdout.split()
     if len(out) < 2:
         raise OSError("process not found")
     days, _, clock = out[1].rpartition("-")

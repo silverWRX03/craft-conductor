@@ -37,7 +37,8 @@ def _run(args: list[str], timeout: float = 8) -> subprocess.CompletedProcess | N
     if not argv:
         return None
     try:
-        return subprocess.run(argv, capture_output=True, text=True, timeout=timeout, **NO_WINDOW)
+        # (its answers are UTF-8, whatever this computer uses: they name people and devices)
+        return subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout, **NO_WINDOW)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -82,7 +83,7 @@ def serve(port: int, funnel: bool = False, timeout: float = 25) -> dict:
     if not argv:
         return {"ok": False, "message": "Tailscale isn't installed on this computer", "enable_url": None}
     try:
-        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, **NO_WINDOW)
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **NO_WINDOW)
     except OSError as e:
         return {"ok": False, "message": f"Tailscale couldn't be run: {e}", "enable_url": None}
     lines: list[str] = []

@@ -1391,7 +1391,7 @@ def tailscale_ip() -> str | None:
     if not exe:
         return None
     try:
-        out = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, timeout=4, **NO_WINDOW).stdout
+        out = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, errors="replace", timeout=4, **NO_WINDOW).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     ip = out.strip().splitlines()[0].strip() if out.strip() else ""

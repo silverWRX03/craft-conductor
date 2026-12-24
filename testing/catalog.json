@@ -11004,6 +11004,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1275,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, copy C:\\Windows\\System32\\cmd.exe to a folder of your own as Müller.exe and start it. On a server's Friends page choose playit.gg: the page says how friends reach the server, without an error. If you use Tailscale and somebody in your network has a letter like Á in their name: Craft Conductor settings, Connections, Phone app still says that Tailscale is on. Uninstall Craft Conductor lists its parts as usual, with that program still running; press Cancel there (#645).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1277,
     "section": "0.31.5 candidate fixes",
     "step": "On a server with a mod from Modrinth installed, stop the server and copy the mod's file from the server's mods folder to your Downloads. On the Mods page press Local files and choose that copy: the page says that Craft Conductor will keep it up to date. The file is still in the mods folder, and the server starts with the mod. Then give another mod's file exactly the name of the installed one and choose it: a message says that a mod on the list, or the modpack, has a file by that name, and to rename yours first. The installed file is unchanged. Choose a mod file of your own, then a newer build of it by the same name: the newer one is in the mods folder. Switch it off and choose it once more: a message says it's there already, switched off. (#646)",

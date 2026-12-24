@@ -141,7 +141,7 @@ def check_new_version(expected: str, runner=subprocess.run, timeout: int = PREFL
     else:
         argv = [sys.executable, "-m", "craft_conductor", "--version"]
     try:
-        proc = runner(argv, capture_output=True, text=True, timeout=timeout, env=selfupdate.restart_env())
+        proc = runner(argv, capture_output=True, text=True, errors="replace", timeout=timeout, env=selfupdate.restart_env())
     except (OSError, subprocess.SubprocessError) as e:
         raise RollbackError(f"the new version couldn't be started ({e})") from e
     said = (proc.stdout or "").strip().splitlines()

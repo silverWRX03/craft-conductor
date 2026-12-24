@@ -75,7 +75,7 @@ def run_installer(java: str, installer: Path, args: list[str], cwd: Path) -> Non
     from ..desktop import NO_WINDOW, child_env
     try:
         proc = subprocess.run([java, "-jar", str(installer), *args], cwd=cwd, capture_output=True, text=True,
-                              env=child_env(), timeout=INSTALLER_SECONDS, **NO_WINDOW)
+                              errors="replace", env=child_env(), timeout=INSTALLER_SECONDS, **NO_WINDOW)
     except subprocess.TimeoutExpired:
         raise LoaderError(f"the {installer.name} installer was still going after {INSTALLER_SECONDS // 60} minutes "
                           "(probably a stalled download), so it was stopped: try again") from None
