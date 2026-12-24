@@ -30,7 +30,6 @@ import html
 import json
 import logging
 import os
-import platform as pf
 import queue
 import re
 import subprocess
@@ -39,7 +38,7 @@ import time
 import zipfile
 from pathlib import Path
 
-from . import private
+from . import osinfo, private
 
 log = logging.getLogger(__name__)
 
@@ -107,8 +106,8 @@ class CloudError(Exception):
 # ------------------------------------------------------------------ the program
 def asset_name(system: str | None = None, machine: str | None = None) -> str | None:
     """rclone's zip for this computer, or None when there's none."""
-    system = (system or pf.system()).lower()
-    machine = (machine or pf.machine() or "").lower()
+    system = (system or osinfo.system()).lower()
+    machine = (machine or osinfo.machine()).lower()
     os_name = {"windows": "windows", "linux": "linux", "darwin": "osx"}.get(system)
     arch = {"x86_64": "amd64", "amd64": "amd64", "aarch64": "arm64", "arm64": "arm64",
             "armv7l": "arm-v7", "x86": "386", "i386": "386", "i686": "386"}.get(machine)

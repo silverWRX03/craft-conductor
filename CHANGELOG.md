@@ -61,6 +61,7 @@ its fix will say which version it's in.
 - When a mod stopped the server from starting, for example over a mistake in its settings, Craft Conductor could say it "only runs on players' computers" and take it off the server, because of a harmless message from another mod. The next start then ran without the mod's blocks and items. A mod is judged by its own error now (#620).
 - After a start that failed, the Dashboard could give a wrong reason (#625). It kept the last start's when the new one was refused before Minecraft ran ("ran out of memory", when the EULA wasn't accepted). It said "updated and started" after an update that had failed and was undone; it now says why the update didn't go in. And with an address in `server-ip` that this computer doesn't have, it blamed another program for using the port: it now names the setting and has a button to clear it, as does **Check my setup**.
 - When a mod built for a newer Java kept the server from starting, the Dashboard only offered **Let Craft Conductor pick the Java version**, which was chosen already and changed nothing. It now names the mod, with a button to remove it (#624).
+- On Windows, Craft Conductor could close all of a sudden, without a message, when the computer was very busy: for example while you pressed **Start** or opened **Check my setup**. It was a fault in Python 3.12.0 to 3.12.7, so it only happened when Craft Conductor was installed with pip or run from its source code with one of those, not with the downloads of 0.31.3 and 0.31.4 (#628).
 
 ## 0.31.4 (2026-12-19)
 
