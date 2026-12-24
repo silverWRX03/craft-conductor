@@ -10820,6 +10820,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1249,
+    "section": "0.31.5 candidate fixes",
+    "step": "Turn this computer's internet off once the setup page of a new server has loaded (or pick a modpack and pull the plug while it downloads), after choosing everything yourself: a name, another port, Hard, Creative, 5 players, the whitelist on, a mod with its beta builds, a mod for players, and a world to import. Press Create my server: setup fails. Quit Craft Conductor, turn the internet on, open it again and open that server: its Setup page shows every choice you made, and the world's name under World. Change nothing and press Create my server: the server has your choices, and your imported world is in it, not a new one. Then do it once more with another new server, and on its Setup page type a port one of your other servers has: Create my server says that port is already used by that server. (#613)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1250,
     "section": "0.31.5 candidate fixes",
     "step": "Take a server made from a modpack with its own configs or scripts, with friends' download on, and set it up on a second computer with the invite. There, change a line in one of the pack's config files. On the server's computer, quit Craft Conductor, unplug its internet (the second computer in the same home still reaches it), start it again, and press Update in Servers you've joined on the second computer: it finishes or says why not, the pack's configs and scripts are all still there, and your line too. Plug the internet back in, wait five minutes, and open Servers you've joined: it doesn't say there's something new because of this. Update once more: your line is still there. (#618)",
