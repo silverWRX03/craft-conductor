@@ -5293,6 +5293,8 @@
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} buscó partes de Minecraft que solo tienen los equipos de los jugadores.",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "Si solo lo necesitan los jugadores, muévelo a los mods de los jugadores: sale del servidor en el próximo inicio y sigue en la descarga para amigos.",
   "Blocks and items it added to the world would go too (a backup is made first).": "Los bloques y objetos que añadió al mundo también desaparecerían (antes se hace una copia de seguridad).",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and in your friends' download (Friends → players' mods, your own files).": "Si solo lo necesitan los jugadores, muévelo a los mods de los jugadores: sale del servidor en el próximo inicio y pasa a la descarga para amigos (Amigos → mods de los jugadores, tus propios archivos).",
+  "Blocks and items it added to the world would go too: make a backup first.": "Los bloques y objetos que añadió al mundo también desaparecerían: haz antes una copia de seguridad.",
   "The server is set to an address this computer doesn't have": "El servidor está configurado con una dirección que este equipo no tiene",
   "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "server-ip, en los ajustes del servidor, tiene una dirección que no es de este equipo: puede que un router nuevo le haya dado otra.",
   "Without an address there, the server uses every one this computer has.": "Sin una dirección ahí, el servidor usa todas las que tiene este equipo.",

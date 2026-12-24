@@ -78,11 +78,9 @@ def test_the_next_start_runs_without_it(server, how):
     s, m = server, server.d.m
     (m.server_dir / "blame.txt").write_text("badmod-1.0.jar|" + (BUG if how == "remove" else PLAYERS_ONLY))
     p = s.start()["problem"]
-    if how == "remove":
-        action = next(a for a in p["actions"] if a["kind"] == "remove-mod")
-        assert s.c.post("/api/servers/alpha/problem/fix", {"kind": "remove-mod", "filename": action["filename"]})[0] == 200
-    else:  # (by itself, #585)
-        assert "Start again to play without it" in p["fixed"], p
+    kind = "remove-mod" if how == "remove" else "players-only"  # (the button "Move to players' mods")
+    action = next(a for a in p["actions"] if a["kind"] == kind)
+    assert s.c.post("/api/servers/alpha/problem/fix", {"kind": kind, "filename": action["filename"]})[0] == 200
     now = s.start()
     assert now["state"] == "running" and now["problem"] is None, now
     assert s.jars() == REST  # (its own library goes with it; the shared one stays)

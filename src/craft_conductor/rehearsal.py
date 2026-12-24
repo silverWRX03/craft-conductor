@@ -346,7 +346,7 @@ class Rehearsal:
                 watched = self._watch(proc, rm.config.server.loader, plan.minecraft)
                 if watched["crashed"]:
                     result["crashed"] = True
-                    diag = diagnose(proc.tail(400), rm.server_dir, rm.lock.mods, since=began)
+                    diag = diagnose(proc.tail(400), rm.server_dir, rm.lock.mods, since=proc.reports_since)
                     result["diagnosis"] = diag.to_dict()
                     result["error"] = diag.summary or "the server stopped (see the last lines)"
                     result["last_lines"] = proc.tail(15)

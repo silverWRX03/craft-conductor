@@ -129,7 +129,8 @@ def test_a_players_mod_left_off_the_server_is_in_the_friends_download_with_what_
 
 def test_a_mod_that_reaches_for_players_parts_of_minecraft_can_go_to_players_mods():
     mods = [SimpleNamespace(name="Iris", filename="iris-1.8.jar")]
-    lines = ["java.lang.RuntimeException: Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER",
+    lines = ["[12:00:00] [modloading-worker-0/ERROR] [ne.ne.fm.ja.FMLModContainer/LOADING]: Failed to create mod instance. ModID: iris, class net.irisshaders.iris.Iris",
+             "java.lang.RuntimeException: Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER",
              "\tat TRANSFORMER/iris@1.8.0/net.irisshaders.iris.Iris.<clinit>(Iris.java:40)"]
     e = explain.explain(lines, None, mods, kind="start")
     assert e["cause"] == "players-only" and e["title"] == "Iris only runs on players' computers"

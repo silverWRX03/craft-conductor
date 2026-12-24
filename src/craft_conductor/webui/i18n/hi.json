@@ -5293,6 +5293,8 @@
   "{mod} reached for parts of Minecraft that only players' computers have.": "{mod} ने Minecraft के वे हिस्से माँगे जो सिर्फ़ खिलाड़ियों के कंप्यूटर में होते हैं।",
   "If only players need it, move it to players' mods: it's off the server from the next start, and stays in your friends' download.": "अगर इसकी ज़रूरत सिर्फ़ खिलाड़ियों को है, तो इसे खिलाड़ियों के मॉड्स में ले जाएँ: अगली बार शुरू होने पर यह सर्वर पर नहीं रहेगा और दोस्तों के डाउनलोड में बना रहेगा।",
   "Blocks and items it added to the world would go too (a backup is made first).": "इसने दुनिया में जो ब्लॉक और चीज़ें जोड़ी हैं, वे भी चली जाएँगी (पहले एक बैकअप बनाया जाता है)।",
+  "If only players need it, move it to players' mods: it's off the server from the next start, and in your friends' download (Friends → players' mods, your own files).": "अगर इसकी ज़रूरत सिर्फ़ खिलाड़ियों को है, तो इसे खिलाड़ियों के मॉड्स में ले जाएँ: अगली बार शुरू होने पर यह सर्वर पर नहीं रहेगा और दोस्तों के डाउनलोड में होगा (दोस्त → खिलाड़ियों के मॉड्स, आपकी अपनी फ़ाइलें)।",
+  "Blocks and items it added to the world would go too: make a backup first.": "इसने दुनिया में जो ब्लॉक और चीज़ें जोड़ी हैं, वे भी चली जाएँगी: पहले एक बैकअप बना लें।",
   "The server is set to an address this computer doesn't have": "सर्वर ऐसे पते पर सेट है जो इस कंप्यूटर का नहीं है",
   "server-ip, in the server's settings, holds an address that isn't this computer's: a new router may have given it another one.": "सर्वर की सेटिंग्स में server-ip में ऐसा पता है जो इस कंप्यूटर का नहीं है: हो सकता है नए राउटर ने इसे दूसरा पता दिया हो।",
   "Without an address there, the server uses every one this computer has.": "वहाँ कोई पता न होने पर सर्वर इस कंप्यूटर के सभी पतों का इस्तेमाल करता है।",

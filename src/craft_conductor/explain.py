@@ -54,14 +54,29 @@ MISSING_LINES = 12  # (of what Minecraft said, shown with them)
 SKIP = {"minecraft", "java", "fabricloader", "fabric", "forge", "neoforge", "quilt_loader"}
 # A mod that only runs on players' computers, on a server: it reached for the parts of Minecraft only
 # players' computers have (its menus, its graphics), or said it's for players only.
-SAYS_CLIENT_ONLY = r"\bclient[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client"
 CLIENT_ONLY = re.compile(
     r"invalid dist DEDICATED_SERVER|in environment type SERVER|"
-    r"(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]|"
-    + SAYS_CLIENT_ONLY, re.I)
+    r"(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]", re.I)
+SAYS_CLIENT_ONLY = r"is an? client[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client(?:[- ]?side)?\s*(?:[.,;:!(]|$)"
 # Where a new message begins: "[12:00:00] [main/ERROR]: ...", "[main/ERROR]: ..." or Java's own. What follows it
-# belongs to it (an error's stack trace and its causes).
+# belongs to it: an error's stack trace and its causes (TRACE). Anything else after a trace is a message of its own.
 MESSAGE = re.compile(r"\[(?=[^\]\n]*(?:\d\d:\d\d:\d\d|/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))|Exception in thread ")
+FRAME = re.compile(r"\s+at ")
+TRACE = re.compile(r"\s+at |\s*\.\.\. \d+ |\s*(?:Caused by|Suppressed): |\s*$")
+HEADER = re.compile(r"(?:(?:\[[^\]\n]*\]|\([^)\n]*\)|:) *)*")  # ("[12:00:00] [main/WARN]: (somemod) ")
+# Another error that came along with this one (Fabric: a second mod's, without that mod's name).
+SUPPRESSED = re.compile(r"\n[ \t]+Suppressed: [^\n]*(?:\n[ \t]+[^\n]*)*")
+# Whose message it is matters: a mod can print an error that it got over. Minecraft's and the loaders' own words that
+# the start failed, while the mods were being loaded:
+START_FAILED = re.compile(r"(?:^|\]: )Failed to start the minecraft server\s*(?:\n|$)|^Exception in thread \"main\" |"
+                          r"Could not execute entrypoint stage '(?:main|server|preLaunch|init|server_init|pre_launch)' due to errors, provided by ")
+MOD_FAILED = re.compile(r"(?:^\s*|\]: )Failed to create mod instance\. ModID: ")  # (NeoForge, Forge: each mod that failed...
+MODS_FAILED = re.compile(r"Loading errors encountered|ModLoadingException|LoadingFailedException")  # ... and once at the end)
+SERVER_FAILED = re.compile(r"(?:^|\]: )Encountered an unexpected exception\s*(?:\n|$)")  # (later on: the world, the server itself)
+AN_ERROR = re.compile(r"(?:\[[^\]\n]*\] ?)*\[[^\]\n]*\b(?:ERROR|FATAL)\]|(?!\[)(?:[\w.$]+(?:Exception|Error)\b|[^\n]*\n(?:[^\n]*\n)*?\s+at )")
+# What's printed on the way out.
+CLOSING = re.compile(r"crash report|Stopping (?:the )?server|Saving (?:players|worlds|chunks)|(?:chunks|dimensions) are saved|"
+                     r"Closing FML Loader|Clearing ModLoader", re.I)
 # Mixin says this of every class a mod looked for and didn't need: servers that work fine print it too.
 HARMLESS = re.compile(r"\bError loading class: ")
 NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version")  # (the class Java refused)
@@ -76,33 +91,59 @@ def _line(text: str, pos: int) -> str:
 def _messages(text: str) -> list[str]:
     """What was printed, message by message (MESSAGE), without the harmless ones."""
     out: list[list[str]] = []
-    new = True
+    new, trace = True, False
     for line in text.split("\n"):
         if HARMLESS.search(line):
             new = True
-        elif new or MESSAGE.match(line):
+            continue
+        if new or MESSAGE.match(line) or (trace and not TRACE.match(line)):
             out.append([line])
-            new = False
+            new = trace = False
         else:
             out[-1].append(line)
+        trace = trace or bool(FRAME.match(line))
     return ["\n".join(x) for x in out]
 
 
-def _players_only(text: str, suspect, server_dir, mods) -> str:
-    """The line that says ``suspect`` (the mod to blame) only runs on players' computers: in the same message as what
-    it's blamed for. "" when there's none: one that another mod caused, or that stopped nothing, says nothing about
-    this one (#620)."""
-    said = [(m, x) for x in _messages(text) if (m := CLIENT_ONLY.search(x))]
-    for m, x in said:
-        line = _line(x, m.start())
-        if suspect.evidence in x or (re.search(SAYS_CLIENT_ONLY, line, re.I) and any(
-                re.search(rf"(?<![\w./-]){re.escape(name)}(?![\w/-])", line, re.I) for name in (suspect.name, suspect.mod_id) if name)):
-            return line
-    if suspect.evidence not in text:  # (it's blamed by the crash report: the message that names it too)
-        for m, x in said:
-            if any(s.filename == suspect.filename for s in diagnose(x.split("\n"), server_dir, mods, since=float("inf")).suspects):
-                return _line(x, m.start())
-    return ""
+def _ended_by(text: str) -> tuple[list[str], bool]:
+    """The messages that say why Minecraft ended, and whether they're its own (or the loader's) that it couldn't start,
+    while it loaded the mods. None of them when it went on after its last error."""
+    said = _messages(text)
+    own = [x for x in said if START_FAILED.search(x) or MOD_FAILED.search(x) or SERVER_FAILED.search(x)]
+    if own:
+        last = own[-1]
+        if MOD_FAILED.search(last) or MODS_FAILED.search(last):
+            return [x for x in own if MOD_FAILED.search(x) or x is last], True
+        return [last], not SERVER_FAILED.search(last)
+    errors = [i for i, x in enumerate(said) if AN_ERROR.match(x)]
+    after = said[errors[-1] + 1:] if errors else []
+    if not errors or (after and not CLOSING.search(after[0])):
+        return [], False
+    return [said[errors[-1]]], False
+
+
+def _named(message: str, server_dir, mods) -> list[Suspect]:
+    """The mods that this message alone is about (no crash report)."""
+    return diagnose(message.split("\n"), server_dir, mods).suspects
+
+
+def _players_only(text: str, suspect: Suspect, ended: list[str], own_words: bool, server_dir, mods) -> tuple[str, bool]:
+    """The line that says ``suspect`` (the mod to blame) only runs on players' computers, and whether that's sure enough
+    to take it off the server without asking. Its error counts when it's the one that ended Minecraft (_ended_by): one
+    that the mod got over, or that another mod caused, says nothing about it (#620). Sure: Minecraft or the loader say
+    that the start failed over it, and name no other mod. What it says of itself in words is never that."""
+    for x in ended:
+        if m := CLIENT_ONLY.search(SUPPRESSED.sub("", x)):
+            named = [s.filename or s.mod_id for s in _named(x, server_dir, mods)]
+            if (suspect.filename or suspect.mod_id) in named:
+                return _line(SUPPRESSED.sub("", x), m.start()), own_words and len(named) == 1
+    # "Good Mod is a client-side only mod": its whole name, and nothing else that the sentence could be about.
+    names = "|".join(re.escape(n) for n in (suspect.name, suspect.mod_id) if n)
+    itself = re.compile(rf"(?:the )?(?:mod )?[\"'`]?(?:{names})[\"'`]?(?: \([\w.-]+\))?(?: v?\d[\w.+-]*)? (?:{SAYS_CLIENT_ONLY})", re.I)
+    for line in text.split("\n"):
+        if names and itself.match(line, HEADER.match(line).end()):
+            return line.strip()[:300], False
+    return "", False
 
 
 def _newer_java_problem(blamed: Suspect | None, mods) -> dict:
@@ -132,7 +173,7 @@ def _needs_newer_java(text: str, pattern: re.Pattern, server_dir, mods) -> Suspe
                 continue
             called = next((mod.name for mod in mods if mod.filename == jar.name), None) or next((n for _, n in jar_mods(jar)), jar.stem)
             return Suspect(called, "", _line(x, m.start()), filename=jar.name)
-        if found := diagnose(x.split("\n"), server_dir, mods, since=float("inf")).suspects:
+        if found := _named(x, server_dir, mods):
             return found[0]
     return None
 
@@ -189,10 +230,11 @@ def _without(s: Suspect, managed: bool) -> dict:
             "label": f"Remove {s.name}" if managed else f"Switch {s.name} off"}
 
 
-def explain(lines: list[str], server_dir=None, mods=(), since: float | None = None, kind: str = "crash",
+def explain(lines: list[str], server_dir=None, mods=(), since: float = float("inf"), kind: str = "crash",
             java_auto: bool = True) -> dict | None:
-    """What went wrong, with buttons; None when nothing is recognised. ``java_auto``: letting Craft Conductor pick the
-    Java would change which one is used (no: it does already, and a mod is what needs a newer one, #624)."""
+    """What went wrong, with buttons; None when nothing is recognised. ``since``: as for diagnose. ``java_auto``:
+    letting Craft Conductor pick the Java would change which one is used (no: it does already, and a mod is what needs a
+    newer one, #624). With "players-only", ``sure`` says whether it surely kept Minecraft from starting (_players_only)."""
     text = "\n".join(lines)
     now = time.time()
     base = {"kind": kind, "time": now}
@@ -212,15 +254,24 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
         return {**base, **missing_problem(missing)}
     d = diagnose(lines, server_dir, mods, since=since)
     if d.suspects:
+        ended, own_words = _ended_by(text)
+        # (one that's only in an error printed earlier comes after the ones that what ended it is about: it may have
+        # stopped nothing, #620)
+        about = [s.filename or s.mod_id for x in ended for s in _named(x, server_dir, mods)]
+        if about:
+            d.suspects.sort(key=lambda s: (s.filename or s.mod_id) not in about and s.evidence in text)
         by_file = {m.filename: m for m in mods}
         for s in d.suspects:
             if pinghelper.is_helper(s.filename):
                 s.name = pinghelper.NAME
         first = d.suspects[0]
         helper = pinghelper.is_helper(first.filename)
-        players = "" if helper else _players_only(text, first, server_dir, mods)   # (the helper is the server's own, never players')
+        # (the helper is the server's own, never players')
+        players, sure = ("", False) if helper else _players_only(text, first, ended, own_words, server_dir, mods)
+        sure = sure and kind == "start"  # (else the server had started with it, or that isn't what stopped it: it may be a
+        #                                   mod with a fault, whose blocks the world needs)
         if players and first.filename in by_file:  # (players get it instead: Move it to players' mods)
-            if kind == "crash":  # (the server had started with it: it may be one with a fault, that the world needs)
+            if not sure:
                 title = f"{first.name} stopped the server"
                 words = (f"{first.name} reached for parts of Minecraft that only players' computers have. If only players need "
                          "it, move it to players' mods: it's off the server from the next start, and stays in your friends' "
@@ -230,17 +281,24 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float | None = No
                 words = (f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
                          "stopped. Moving it to players' mods takes it off the server and keeps it in your friends' "
                          "download (Craft Conductor couldn't tell before: its mod site doesn't say where it runs).")
-            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players,
+            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players, "sure": sure,
                     "actions": [{"kind": "players-only", "filename": first.filename, "name": first.name,
                                  "label": f"Move {first.name} to players' mods"},
                                 {"kind": "remove-mod", "filename": first.filename, "name": first.name,
                                  "label": f"Remove {first.name}"}]}
         if players and first.filename and first.filename.endswith(".jar"):  # (a file of your own, #189)
-            return {**base, "cause": "players-only", "title": f"{first.name} only runs on players' computers",
-                    "words": f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
-                             "stopped. An update of it won't change that. Moving it to players' mods takes it off the server "
-                             "and puts it in your friends' download (Friends → players' mods, your own files).",
-                    "evidence": players,
+            if not sure:
+                title = f"{first.name} stopped the server"
+                words = (f"{first.name} reached for parts of Minecraft that only players' computers have. If only players need "
+                         "it, move it to players' mods: it's off the server from the next start, and in your friends' download "
+                         "(Friends → players' mods, your own files). Blocks and items it added to the world would go too: make "
+                         "a backup first.")
+            else:
+                title = f"{first.name} only runs on players' computers"
+                words = (f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
+                         "stopped. An update of it won't change that. Moving it to players' mods takes it off the server "
+                         "and puts it in your friends' download (Friends → players' mods, your own files).")
+            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players, "sure": sure,
                     "actions": [{"kind": "jar-to-players", "filename": first.filename, "name": first.name,
                                  "label": f"Move {first.name} to players' mods"},
                                 {"kind": "disable-jar", "filename": first.filename, "name": first.name,

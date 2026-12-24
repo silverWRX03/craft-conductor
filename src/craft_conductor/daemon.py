@@ -425,13 +425,13 @@ class Daemon:
             if self.proc and self.proc.running:
                 self._forget_failed_start()
                 return f"started\n{why}" if why else "updated and started"  # (why: it's the version from before that runs)
-        began = time.time()
         try:
             self.m.start_server()
         except ClosingDown:
             raise
         except Exception as e:
-            self._explain(getattr(self.m, "last_start_lines", None) or [], "start", move=not after_crash, since=began, refused=str(e))
+            self._explain(self.m.last_start_lines, "start", move=self.m.last_start_ended and not after_crash,
+                          since=self.m.last_start_since, refused=str(e))
             if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
                 self.problem = {**self.problem, "update": why}
             raise
@@ -506,25 +506,28 @@ class Daemon:
         if self.problem and self.problem.get("kind") == "start":  # (a crash's explanation stays until dismissed)
             self.problem = None
 
-    def _explain(self, lines: list[str], kind: str, move: bool = False, since: float | None = None, refused: str = "") -> None:
-        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``move``: a mod that only players
-        run moves to Players by itself. Not after a crash of a server that had started: the world may need it (#620).
-        ``refused``: why it wasn't started, for when Minecraft didn't run at all (no ``lines``)."""
+    def _explain(self, lines: list[str], kind: str, move: bool = False, since: float = float("inf"), refused: str = "") -> None:
+        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``move``: Minecraft ended by itself
+        before it was up, so a mod that surely kept it from starting (explain's ``sure``) moves to Players by itself. Not
+        after a crash of a server that had started, nor when it only took too long: the world may need the mod (#620).
+        ``since``: only crash reports written after this are this start's (diagnose.last_report). ``refused``: why it
+        wasn't started, for when Minecraft didn't run at all (no ``lines``)."""
         from .explain import explain
         forced = self.m.config.java_version
         java_auto = forced is not None and forced < (self.m.lock.java_major or 8)
         try:
             if lines or not refused:
-                since = time.time() - 900 if since is None else since
-                self.problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=since, kind=kind, java_auto=java_auto)
+                problem = explain(lines, self.m.server_dir, self.m.lock.mods, since=since, kind=kind, java_auto=java_auto)
             else:  # (no crash report is this start's, and Minecraft said nothing)
-                self.problem = explain([refused], self.m.server_dir, self.m.lock.mods, since=float("inf"), kind=kind, java_auto=java_auto)
-                if self.problem:
-                    self.problem["evidence"] = ""
+                problem = explain([refused], self.m.server_dir, self.m.lock.mods, kind=kind, java_auto=java_auto)
+                if problem:
+                    problem["evidence"] = ""
         except Exception:
             log.exception("couldn't work out what went wrong")
             return
-        if move:
+        sure = bool(problem) and problem.pop("sure", False)
+        self.problem = problem
+        if move and sure:
             self._players_only_fix()
 
     def _players_only_fix(self) -> None:
@@ -1080,10 +1083,11 @@ class Daemon:
         self.crashes.append(now)
         while self.crashes and now - self.crashes[0] > CRASH_WINDOW:
             self.crashes.popleft()
-        self._explain(self.proc.tail(400), "crash")
+        since = self.proc.reports_since  # (an earlier crash's report says nothing about this one)
+        self._explain(self.proc.tail(400), "crash", since=since)
         tail = "\n".join(self.proc.tail(15))
         from .diagnose import diagnose
-        blame = diagnose(self.proc.tail(400), self.m.server_dir, self.m.lock.mods).summary
+        blame = diagnose(self.proc.tail(400), self.m.server_dir, self.m.lock.mods, since=since).summary
         if blame:  # say which mod it was, where people look
             log.error("%s", blame)
             tail = f"{blame}\n{tail}"

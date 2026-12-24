@@ -154,6 +154,7 @@ class Manager:
         self.config = config
         self.config_stamp = config_stamp(config)
         self.last_diagnosis = None  # why the last boot failed (diagnose.Diagnosis), if it did
+        self._forget_last_start()
         self.http = http or HttpClient()
         self.mojang = mojang or Mojang(self.http)
         self.loader = loader or get_loader(config.server.loader, self.http, self.mojang)
@@ -602,14 +603,21 @@ class Manager:
         with self._launching:
             self.closing = True
 
+    def _forget_last_start(self) -> None:
+        """What a start that failed leaves for the Dashboard to explain: never the one before's (#625)."""
+        self.last_start_lines: list[str] = []   # what Minecraft said
+        self.last_start_since = float("inf")    # crash reports written after this are its own (diagnose.last_report)
+        self.last_start_ended = False           # Minecraft ended by itself before it was up (#620)
+
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
-        self.last_start_lines = []  # (what this start says, once Minecraft runs: never the last one's, #625)
+        self._forget_last_start()
         if not self.eula_accepted():
             raise UpgradeError(f"the Minecraft EULA has not been accepted ({self.server_dir / 'eula.txt'}); "
                                "run `craft-conductor init --accept-eula` or set eula=true yourself")
         self.check_left_running()
         proc = self.new_process(lock)
-        started = time.time()
+        from .diagnose import diagnose, last_report
+        proc.reports_since = self.last_start_since = last_report(self.server_dir)
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
         leftover.hear_ctrl_c()
         with self._launching:
@@ -626,12 +634,12 @@ class Manager:
                 proc.stop(self.config.server.stop_timeout)
                 self.ended(proc)
                 raise ClosingDown()
+            self.last_start_ended = proc.ended_by_itself()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
             proc.stop(self.config.server.stop_timeout)
             self.ended(proc)
-            from .diagnose import diagnose
-            self.last_diagnosis = diagnose(lines, self.server_dir, (lock or self.lock).mods, since=started)
+            self.last_diagnosis = diagnose(lines, self.server_dir, (lock or self.lock).mods, since=proc.reports_since)
             blame = self.last_diagnosis.summary
             if blame:
                 log.error("%s", blame)

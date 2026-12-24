@@ -103,13 +103,20 @@ def test_a_file_of_your_own_that_only_runs_on_players_computers(tmp_path):
     mods = tmp_path / "mods"
     mods.mkdir()
     (mods / "controlify-3.5.3.jar").write_bytes(b"PK")
-    lines = ["java.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen",
+    error = ["java.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen",
              "\tat dev.isxander.controlify.Controlify.init(Controlify.java:3) [controlify-3.5.3.jar:?]"]
-    e = explain.explain(lines, tmp_path, [])
+    e = explain.explain(["[12:00:00] [main/ERROR]: Failed to start the minecraft server", *error], tmp_path, [], kind="start")
     assert e["cause"] == "players-only" and "only runs on players' computers" in e["title"], e
     assert "update" in e["words"] and "won't change" in e["words"]
     assert [a["kind"] for a in e["actions"]] == ["jar-to-players", "disable-jar"]
     assert e["actions"][0]["filename"] == "controlify-3.5.3.jar"
+    # After a crash of a server that had started with it, or an error that may have stopped nothing: it can be a mod with
+    # blocks and a fault, as one from the list (#620).
+    for kind, header in (("crash", "[12:10:00] [Server thread/ERROR]: Encountered an unexpected exception"), ("start", "[12:00:00] [main/ERROR]: oops")):
+        e = explain.explain([header, *error], tmp_path, [], kind=kind)
+        assert e["cause"] == "players-only" and e["title"] == "controlify-3.5.3 stopped the server", e
+        assert "If only players need it" in e["words"] and "Blocks and items" in e["words"] and "backup first" in e["words"]
+        assert [a["kind"] for a in e["actions"]] == ["jar-to-players", "disable-jar"]
 
 
 def test_a_fabric_mod_that_only_runs_on_players_computers(tmp_path):
@@ -125,7 +132,7 @@ def test_a_fabric_mod_that_only_runs_on_players_computers(tmp_path):
              "Caused by: net.fabricmc.loader.api.EntrypointException: Exception while loading entries for entrypoint "
              "'main' provided by 'rt_hud_tweaks'",
              "Caused by: java.lang.ClassNotFoundException: net.minecraft.client.gui.RtHudTweaks"]
-    e = explain.explain(lines, tmp_path, [])
+    e = explain.explain(lines, tmp_path, [], kind="start")
     assert e["cause"] == "players-only" and e["title"] == "RT HUD Tweaks only runs on players' computers", e
     assert [a["kind"] for a in e["actions"]] == ["jar-to-players", "disable-jar"]
     assert e["actions"][0]["filename"] == "rt-hud-tweaks-1.0.jar"

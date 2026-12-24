@@ -71,7 +71,7 @@ def test_a_mod_that_stops_the_start_for_reaching_for_players_parts_moves_to_play
     assert status == 200 and d.m.config.client.only == [good.key], r
     assert c.post("/api/servers/alpha/mods/players", {"key": good.key, "on": False})[0] == 200
     # When it keeps the server from starting, it's moved.
-    d._explain(said, "start", move=True)
+    d._explain(["[12:00:00] [main/ERROR]: Failed to start the minecraft server", *said], "start", move=True)
     assert d.problem["cause"] == "players-only"
     assert d.problem["fixed"].startswith("Moved Good Mod to Players")
     assert not any(a["kind"] == "players-only" for a in d.problem["actions"])
