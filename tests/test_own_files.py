@@ -233,6 +233,7 @@ def test_a_pack_update_that_couldnt_be_put_back(make_config, http, modrinth, mon
         with pytest.raises(Exception):
             packupdate.run(d, "PACKO002")
     assert "Packs-2.jar" in mods(m) and "Packs-1.jar" not in mods(m)
+    assert not ownfiles.left_behind(m)  # (the pack's old file is gone: the next update mustn't take the new one out)
     now = fresh(m, http)
     message = snapshots.roll_back(first, now)
     assert message.endswith("kept but switched off: Late.jar"), message
@@ -519,6 +520,144 @@ def test_your_own_file_and_a_pack_update(make_config, http, modrinth, monkeypatc
     there = mods(m)
     assert there["Packs-2.jar"] == b"pack 2" and there["Packs-2 (2).jar.disabled"] == jar("mine") and "Packs-1.jar" not in there
     assert sorted(ownfiles.own_files(fresh(m, http))) == ["mods/Late.jar.disabled", "mods/Packs-2 (2).jar.disabled"]
+
+
+def test_what_an_update_left_behind_goes_with_the_next_one(server, http, modrinth, monkeypatch):
+    """Two versions of the mod were there then, and the server didn't start (#644)."""
+    m, first = server
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
+    with monkeypatch.context() as mp:
+        damaged_backups(mp)
+        assert not update(m).ok
+    now = fresh(m, http)
+    now.forget_interrupted_update()
+    assert sorted(mods(now)) == ["Mine.jar", "crash-AAA-2.0.jar"]
+    modrinth.version("AAA", "2.5", ["1.21.1"], filename="crash-AAA-2.5.jar")
+    assert "rolled back" in update(now).message
+    assert sorted(mods(now)) == ["Mine.jar", "crash-AAA-2.0.jar"] and ownfiles.own_files(now) == ["mods/Mine.jar"]
+    modrinth.version("AAA", "3.0", ["1.21.1"])
+    result = update(now)
+    assert result.ok and not result.aside and sorted(mods(now)) == ["AAA-3.0.jar", "Mine.jar"]
+
+
+# ------------------------------------------------------------------ more ways to lose one (comments on #634)
+@pytest.mark.parametrize("ends", ["works", "fails"])
+def test_your_own_build_over_a_listed_mods_file(server, modrinth, ends):
+    m, first = server
+    (m.mods_dir / "AAA-1.0.jar").write_bytes(jar("patched"))
+    before = mods(m)
+    if ends == "works":
+        modrinth.version("AAA", "3.0", ["1.21.1"])
+    result = update(m)
+    if ends == "works":
+        assert result.text.endswith(SAME_NAME + "AAA-1.0 (2).jar")
+        assert mods(m) == {"AAA-3.0.jar": b"AAA 3.0", "AAA-1.0 (2).jar.disabled": jar("patched")}
+    else:
+        assert not result.ok and "kept" not in result.text and mods(m) == before
+
+
+def test_your_own_file_put_there_while_the_backup_is_unpacked(server, monkeypatch):
+    m, first = server
+    real = backup.safearchive.ensure_space
+
+    def later(folder, *a):
+        if ".restoring" in str(folder):
+            (m.mods_dir / "Late.jar").write_bytes(jar("late"))
+        return real(folder, *a)
+    monkeypatch.setattr(backup.safearchive, "ensure_space", later)
+    assert update(m).text.endswith(SINCE + "Late.jar")
+    assert mods(m) == {"AAA-1.0.jar": b"AAA 1.0", "Late.jar.disabled": jar("late")}
+
+
+@pytest.mark.parametrize("build_of_it", ["mine", "mine, for players"])
+def test_what_friends_got_while_an_update_that_fails_ran_stays_theirs(server, monkeypatch, build_of_it):
+    m, first = server
+    theirs = m.config.root / "client-mods" / "Mine.jar"
+    (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
+    before, real = mods(m), m.start_server
+
+    def start(*a, **k):
+        theirs.parent.mkdir(exist_ok=True)
+        theirs.write_bytes(jar(build_of_it))
+        return real(*a, **k)
+    monkeypatch.setattr(m, "start_server", start)
+    result = update(m)
+    assert not result.ok and "kept" not in result.text
+    assert theirs.read_bytes() == jar(build_of_it) and mods(m) == before
+
+
+def test_a_new_version_whose_file_differs_in_capitals_only(make_config, http, modrinth, monkeypatch):
+    """On Windows the update's Good.jar was there by the listed good.jar's name too, and was taken for the owner's."""
+    modrinth.project("AAA", "goodmod", "Good Mod")
+    modrinth.version("AAA", "1.0", ["1.21.1"], filename="good.jar", content=jar("1.0"))
+    m = manager(make_config([ModSpec("modrinth", "goodmod")]), http, ["1.21.1"])
+    assert update(m).ok
+    modrinth.version("AAA", "2.0", ["1.21.1"], filename="Good.jar", content=jar("2.0"))
+
+    def start(*a, **k):
+        assert "Good.jar" in mods(m)
+        raise UpgradeError("it doesn't start")
+    monkeypatch.setattr(m, "start_server", start)
+    result = update(m)
+    assert "it doesn't start" in result.message and "kept" not in result.text and mods(m) == {"good.jar": jar("1.0")}
+
+
+@pytest.mark.parametrize("changes", ["a config", "your file's name", "the pack's mod", "a mod that crashes"])
+def test_a_pack_update_of_only_its_own_files_while_the_server_runs(make_config, http, modrinth, monkeypatch, changes):
+    """Windows doesn't let go of a mod file the server uses: it's stopped first when one has to go, and only then."""
+    one = build(http, modrinth, "AMODAAAA", "AV000001", "A Mod")
+    publish(http, "PACKO001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [one], {"overrides/mods/Packs-1.jar": "pack 1"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (m.mods_dir / "Packs-2.jar").write_bytes(jar("mine"))
+    before = mods(m)
+    publish(http, "PACKO002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [one], {
+        "a config": {"overrides/mods/Packs-1.jar": "pack 1", "overrides/config/a.txt": "2"},
+        "your file's name": {"overrides/mods/Packs-1.jar": "pack 1", "overrides/mods/Packs-2.jar": "pack 2"},
+        "the pack's mod": {"overrides/mods/Packs-1.jar": "pack 1.1"},
+        "a mod that crashes": {"overrides/mods/Packs-1.jar": "pack 1", "overrides/mods/Packs-2.jar": "pack 2",
+                               "overrides/mods/crash.jar": "x"}}[changes])
+    first = m.start_server()
+    d = SimpleNamespace(m=m, proc=first, want_running=True, last_check=None, stays_off=lambda proc: False)
+    real, up = packupdate.Change.write, []
+
+    def write(self):
+        up.append(first.running)
+        real(self)
+    monkeypatch.setattr(packupdate.Change, "write", write)
+    try:
+        if changes == "a mod that crashes":
+            with pytest.raises(Exception, match="rolled back"):
+                packupdate.run(d, "PACKO002")
+            assert mods(m) == before and not m.lock.failed_plans and m.check()[0].plan  # (its mods are fine: not held back)
+        else:
+            message = packupdate.run(d, "PACKO002")
+            assert (SAME_NAME + "Packs-2 (2).jar" in message) is (changes == "your file's name"), message
+        assert up == [changes == "a config"] and d.proc.running and (d.proc is first) is (changes == "a config")
+    finally:
+        for proc in (first, d.proc):
+            proc.stop(10)
+
+
+def test_a_start_that_updates_first_names_what_it_kept(hub_env, modrinth):
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    try:
+        d.start_server()
+        d.stop_server()
+        modrinth.version("AAA", "9.0", ["1.21.1"])
+        (d.m.mods_dir / "AAA-9.0.jar").write_bytes(jar("mine"))
+        assert d.start_server() == "updated and started" + SAME_NAME + "AAA-9.0 (2).jar"
+        d.stop_server()
+        modrinth.version("AAA", "9.1", ["1.21.1"])
+        assert d.start_server() == "updated and started"
+    finally:
+        d.want_running = False
+        d.stop_server()
 
 
 # ------------------------------------------------------------------ one that's on and one that's off, of the same name (#641)

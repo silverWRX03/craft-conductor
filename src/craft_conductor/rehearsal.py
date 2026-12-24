@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import config as configmod, livefiles, perf
+from . import config as configmod, livefiles, ownfiles, perf
 from .properties import write_properties
 from .removal import rmtree
 from .snapshots import PACK_STATE
@@ -239,8 +239,9 @@ class Rehearsal:
         finally:
             if proc:
                 proc.resume_saving()
-        # (what the modpack put where, too: without it its own mods are checked as if you had added them, #589)
-        for name in (configmod.CONFIG_NAME, "craft-conductor.lock.json", PACK_STATE):
+        # (what the modpack put where, too: without it its own mods are checked as if you had added them, #589;
+        # and what an earlier update left behind)
+        for name in (configmod.CONFIG_NAME, "craft-conductor.lock.json", PACK_STATE, f"{configmod.STATE_DIR}/{ownfiles.NOTE}"):
             if (cfg.root / name).is_file():
                 (self.root / name).parent.mkdir(exist_ok=True)
                 shutil.copy2(cfg.root / name, self.root / name)

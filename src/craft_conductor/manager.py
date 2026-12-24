@@ -241,7 +241,8 @@ class Manager:
         ownfiles.expect(self, self._coming(plan))
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
-                                 "plan": plan.fingerprint, "undone": self._new_in(plan), "started": time.time()})
+                                 "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
+                                 "undone": self._new_in(plan), "started": time.time()})
 
     def _new_in(self, plan: Plan) -> dict[str, list[str]]:
         """The mods ``plan`` adds to the server, as ``Lock.undone`` keeps them if it's undone: each one that
@@ -731,7 +732,8 @@ class Manager:
         if self.loader.name not in modcheck.LOADERS:
             return []
         ready = sorted((staged.dir / "mods").glob("*.jar"))
-        coming = {p.name for p in ready}  # (your own file by the name of one of these is switched off: apply)
+        # (your own file by the name of one of these is switched off, and what an earlier update left goes: apply)
+        coming = {p.name for p in [*ready, *ownfiles.left_behind(self)]}
         files = ready + [self.mods_dir / n for n in self.unmanaged_jars() if n not in coming]
         mods, complete = [], True
         for path in files:
@@ -829,11 +831,12 @@ class Manager:
                 return Result(False, str(e), server)
         changes = plan.changes(self.lock)
         if changes.minecraft and self.lock.installed and plan.minecraft != self.lock.minecraft:
-            local = self.unmanaged_jars()
+            left = {p.name for p in ownfiles.left_behind(self)}
+            local = [x for x in self.unmanaged_jars() if x not in left]
             if local:
                 return Result(False, "Minecraft compatibility is unverified for local files: " + ", ".join(local)
                               + ". Identify or disable them on the Mods page before upgrading.", server)
-        if changes.empty:
+        if changes.empty and prepare is None:
             return Result(True, "already up to date", server)
         old_mc = self.lock.minecraft
         new_mc = plan.minecraft  # (each blank one word: the page translates the title, #500)
@@ -882,7 +885,8 @@ class Manager:
                 snapshots.record(archive, self)
                 if worth_keeping:
                     backup.send_copies(archive, self.config.backups, self.config.root)
-            in_the_way = ownfiles.in_the_way(self, self._coming(plan))
+            left = ownfiles.left_behind(self)
+            in_the_way = ownfiles.in_the_way(self, self._coming(plan)) + ownfiles.in_place_of_a_mods(self)
             if make_backup:
                 self._journal_begin(title, archive, plan)
         except Exception as e:
@@ -905,6 +909,8 @@ class Manager:
         proc = None
         try:
             self.server_dir.mkdir(parents=True, exist_ok=True)
+            for path in left:
+                path.unlink(missing_ok=True)
             aside = [ownfiles.put_aside(path).name for path in in_the_way]
             if prepare is not None:
                 prepare()
@@ -975,7 +981,8 @@ class Manager:
             log.info("%s", result.text)
             return result
         # Remember this exact combination so it is not retried until something changes.
-        self.lock.failed_plans[plan.fingerprint] = reason
+        if not plan.changes(self.lock).empty:  # (else it's what's installed, with other files of the modpack's own)
+            self.lock.failed_plans[plan.fingerprint] = reason
         self.lock.undone = {**self.lock.undone, **self._new_in(plan)}  # (a new one: a page may be going through the old one)
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()

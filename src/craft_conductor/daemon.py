@@ -309,6 +309,7 @@ class Daemon:
         self.ops = threading.Lock()     # one job at a time
         self.job: dict | None = None
         self.last_job: dict | None = None
+        self.kept_own = ""  # (what the last update that worked said about your own mod files it kept, switched off)
         #: what's wrong with a craft-conductor.toml edited by hand while this runs (its earlier settings are
         #: still used): shown on the Servers page until the file is put right (#283)
         self.config_problem: str | None = None
@@ -435,7 +436,9 @@ class Daemon:
             why = self._before_start()
             if self.proc and self.proc.running:
                 self._forget_failed_start()
-                return f"started\n{why}" if why else "updated and started"  # (why: it's the version from before that runs)
+                if why:  # (it's the version from before that runs)
+                    return f"started\n{why}"
+                return f"updated and started\n{self.kept_own}" if self.kept_own else "updated and started"
         try:
             self.m.start_server()
         except ClosingDown:
@@ -1238,6 +1241,7 @@ class Daemon:
         result = self.m.apply(decision.plan, server=before, restart=was_running or self.want_running)
         if result.ok:
             log.info(result.message)  # failures are already logged by the rollback
+        self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
         if result.process:
             self.proc = result.process
         elif self.proc and not self.proc.running and self.want_running:

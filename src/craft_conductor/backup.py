@@ -18,7 +18,7 @@ import time
 import zlib
 from datetime import datetime
 from pathlib import Path, PurePosixPath
-from typing import Iterable
+from typing import Callable, Iterable
 
 from . import lockbox, parts, private, safearchive
 from .livefiles import LiveFile
@@ -389,7 +389,7 @@ def _restore_filter(staging: Path, skipped: safearchive.Skipped):
     return check
 
 
-def restore(archive: Path, server_dir: Path, own: Iterable[str] = ()) -> dict:
+def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = tuple) -> dict:
     """Replace ``server_dir`` with the archive's contents.
 
     The backup is unpacked next to the server first (``<dir>.restoring``); the server is only
@@ -402,8 +402,9 @@ def restore(archive: Path, server_dir: Path, own: Iterable[str] = ()) -> dict:
     (``kept.json`` says what, so an interruption puts it back: ``recover``). Returns what
     happened to the locked part: {"locked": [...], "opened": [...], "why": ..., "kept": [...]}.
 
-    ``own``: mod files of the owner's own in the server folder ("mods/x.jar", or "mods/x.jar.disabled"). One the
-    backup hasn't got would be gone for good: it's kept, switched off, and ``result["own"]`` says as which file (#595).
+    ``own``: gives the mod files of the owner's own in the server folder ("mods/x.jar", or "mods/x.jar.disabled"),
+    asked once the backup is unpacked (that can take minutes, and one may be added meanwhile). One the backup hasn't
+    got would be gone for good: it's kept, switched off, and ``result["own"]`` says as which file (#595).
     """
     staging = server_dir.with_name(server_dir.name + ".restoring")
     aside = server_dir.with_name(server_dir.name + ".replaced")
@@ -436,7 +437,7 @@ def restore(archive: Path, server_dir: Path, own: Iterable[str] = ()) -> dict:
         props = staging / "server" / "server.properties"
         if props.is_file() and parts.properties_without_secrets(props.read_bytes().decode("latin-1"))[1]:
             private.protect(props)  # (unpacked with the folder's permissions: its passwords are this account's only)
-        for rel in own:
+        for rel in own():
             if (as_file := keep_switched_off(server_dir / rel, staging / "server" / rel)) is not None:
                 kept_own[rel] = PurePosixPath(rel).with_name(as_file).as_posix()
     except BaseException as e:

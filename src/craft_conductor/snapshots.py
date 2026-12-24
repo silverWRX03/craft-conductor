@@ -290,10 +290,10 @@ def _with_links(text: str, links: dict) -> str:
     return text
 
 
-def _own_files_as_then(m, players_had: object, result: dict) -> list[str]:
+def _own_files_as_then(m, players_had: object, result: dict, undoing: bool = False) -> list[str]:
     """After a restore: each of the owner's own mod files back on the side it was on at the backup, the server's or
     players' (#595). The names of the ones the backup hasn't got: they're in the mods folder, switched off.
-    ``players_had``: the files players had then, name -> sha1."""
+    ``players_had``: the files players had then, name -> sha1. ``undoing`` an update: what they got since stays theirs."""
     kept = dict(result["own"])
     # (A backup from before the fix doesn't say who had what; one without the mods left them as they are now.)
     if isinstance(players_had, dict) and m.loader.mods_folder == "mods" and "mods" not in result["kept"]:
@@ -320,7 +320,7 @@ def _own_files_as_then(m, players_had: object, result: dict) -> list[str]:
             for rel in found:
                 if filecmp.cmp(m.server_dir / kept[rel], theirs, shallow=False):
                     (m.server_dir / kept.pop(rel)).unlink()
-        for jar in clientpack.local_jars(m.config):
+        for jar in [] if undoing else clientpack.local_jars(m.config):
             if jar.name not in players_had and (jar.name in in_backup or sha1_file(jar) in in_backup.values()):
                 as_file = backup.keep_switched_off(jar, m.mods_dir / jar.name)  # (None: the server has this very file)
                 jar.unlink()
@@ -341,10 +341,10 @@ def undo_update(archive: Path, m) -> list[str]:
     """Put the server's files back after an update that failed or was cut off, its mod list being still the one from
     before it: the names of the owner's own mod files that aren't in the backup, treated as in roll_back."""
     note = load(archive) or {}
-    result = backup.restore(archive, m.server_dir, ownfiles.own_files(m, undoing=True))
+    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m, undoing=True))
     ownfiles.settle(m, whole=True)
     try:
-        return _own_files_as_then(m, note.get("client_mods"), result)
+        return _own_files_as_then(m, note.get("client_mods"), result, undoing=True)
     except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
         log.warning("undoing an update: couldn't put a mod file of your own back where it was: %s", e)
         return _own_names(result["own"])
@@ -354,7 +354,7 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
     """Put only the server's files back (the command line's restore; its settings and mod list stay as they are now):
     backup.restore's answer, and what to say about the owner's own mod files, treated as in roll_back ("": nothing)."""
     note = load(archive) or {}
-    result = backup.restore(archive, m.server_dir, ownfiles.own_files(m))
+    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
     own = _own_names(result["own"])
     try:  # (the mod list isn't put back: the backup's says which of its files were Craft Conductor's, or its pack's)
         then = {x.filename for x in lockmod.Lock.from_dict(json.loads(note.get("lock") or "{}")).mods}
@@ -382,7 +382,7 @@ def roll_back(archive: Path, m) -> str:
     except tomllib.TOMLDecodeError:
         backups_dir = _UNKNOWN  # (can't tell: the backup's own setting stays)
     links = _links(root, m)
-    result = backup.restore(archive, m.server_dir, ownfiles.own_files(m))
+    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
     if m.loader.mods_folder in result["kept"]:
         ownfiles.keep_listed(m)
     else:  # (what an update left there went with the folder)
