@@ -10990,7 +10990,7 @@
   {
     "id": 1273,
     "section": "0.31.5 candidate fixes",
-    "step": "In a Craft Conductor folder made for this test, with two servers that each have a backup, quit Craft Conductor. Move one server's folder to another drive and make a junction to it where it was (mklink /J in a Command Prompt). In the other server's folder do the same with its world folder. Start Craft Conductor and open Uninstall Craft Conductor…, tick servers and backups, keep the rest unticked, and go through with it. The moved server is still complete on the other drive, its backups too, and so is the moved world. The report lists them under Left for you to do, with where they are, and says of the second server's backups that they were deleted. Do it again with the whole servers folder moved and only backups ticked: the backups stay, and the report names each server's. Once more with a server added from a folder elsewhere, the folder above it moved to the other drive afterwards with a junction in its place, and servers and backups ticked: before you press Uninstall the question doesn't count that server or its world, and For you to do names its folder and its backups; afterwards all of it is still there (#643).",
+    "step": "In a Craft Conductor folder made for this test, with two servers that each have a backup, quit Craft Conductor. Move one server's folder to another drive and make a junction to it where it was (mklink /J in a Command Prompt). In the other server's folder do the same with its world folder. Start Craft Conductor and open Uninstall Craft Conductor…, tick servers and backups, keep the rest unticked, and go through with it. The moved server is still complete on the other drive, its backups too, and so is the moved world. The report lists them under Left for you to do, with where they are, and says of the second server's backups that they were deleted. Do it again with the whole servers folder moved and only backups ticked: the backups stay, and the report names each server's. Once more with a server added from a folder elsewhere, the folder above it moved to the other drive afterwards with a junction in its place, and servers and backups ticked: before you press Uninstall the question doesn't count that server or its world, and For you to do names its folder and its backups; afterwards all of it is still there. Last, with only the servers folder moved and a junction in its place, start Craft Conductor once from one server's real folder on the other drive (Command Prompt: cd to that folder, then craft-conductor start), so it's listed by its real place too. Tick servers and backups: no server is counted, and everything on the other drive is still there afterwards (#643).",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11047,6 +11047,14 @@
     "id": 1281,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with at least four small mods from Modrinth, start it once, stop it and switch Auto-update off. In its mods folder, replace the files of two of the mods with builds of the same mods for a much older Minecraft, keeping the file names. Press Start: the Dashboard names a mod that stopped the server. Press Remove on it and Start again: the server still doesn't start, but the Dashboard names the other one now, and the first one's file is gone from the mods folder. Close Craft Conductor and open it again, press Start, then Remove on the second one and Start: the server runs, with only the mods that are left. Under Backups there's a backup from before each removal. Now stop the server, take the computer off the internet, remove one more mod on the Mods page and press Start: the server runs without it, and the other mods' files are the same as before. The same with Auto-update on. (#650)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1283,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a Craft Conductor folder made for this test, make a server and press Back up now on its Backups page. Quit Craft Conductor. In the server's craft-conductor.toml, under [backups], write dir = \"D:/other backups\" (a new folder outside the Craft Conductor folder). Start Craft Conductor and press Back up now again: that one is in the new folder, the first is still in the server's own backups folder. Open Uninstall Craft Conductor…, tick servers and leave backups unticked: Kept names both folders. Go through with it: the server and its world are gone, both backups are still there, and the report names both folders. Do it again with another such server and backups ticked too: both backups are gone. (#652)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

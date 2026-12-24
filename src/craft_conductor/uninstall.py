@@ -26,9 +26,15 @@ that place and the path, the place included (the part lists such a link for the 
 server's own backups the servers place and the server's folder count too). A link inside a folder that
 goes is only unlinked, and the report says where it led.
 ``run`` checks every path again right before deleting it; a path refused then is a failure in the
-report, never a crash. What a kept place holds is never deleted with a folder around it: that folder
-is deleted one entry at a time around it (a server's own backups folder survives deleting the
-server). A chosen place (servers, backups, exports) is deleted whole only when it holds nothing but
+report, never a crash.
+
+What stays is worked out once (``Inventory.keep`` and ``Inventory.whole``): what isn't ticked, what's
+reached through a link or junction, a server's older backups and copies, and later what belongs to a
+server that's still running. It goes by where it really is, whatever its path is written like
+(``_Real``), and nothing that holds or is one of those is deleted: the folder is deleted one entry at a
+time around it (``_carve``: in the plan, and again right before deleting). So a server's own backups
+folder survives deleting the server, and what the plan, the question and the report say comes from
+the same list. A chosen place (servers, backups, exports) is deleted whole only when it holds nothing but
 Craft Conductor's own entries: it may be the person's Documents folder. Likewise a server's folder
 is deleted whole only when it's in the servers place (Hub.delete_server's rule): from any other only
 the server's own pieces go, a ``[server] dir`` outside it is listed, never deleted, and a backups
@@ -75,6 +81,7 @@ DECLINED = 1223  # (Windows' ERROR_CANCELLED: the administrator prompt was answe
 # The fixed order (servers are stopped before all of these, by run()'s stop_servers).
 ORDER = ("tunnels", "router", "firewall", "service", "invite", "games", "exports", "backups", "servers",
          "lockbox", "state", "java", "program", "listed")
+PLACES = ("exports", "backups", "servers")  # (the parts made of folders the person chose or named)
 LINGER = Path("/var/lib/systemd/linger")  # (systemd's record of each account with lingering on)
 
 
@@ -221,8 +228,9 @@ class Part:
     part would delete (its folders, its own backups), kept when that server didn't stop (``run``);
     ``emptied``: folders removed after ``paths`` only if that left them empty (a server folder added
     from elsewhere: never deleted whole); ``system_ok``: paths exempt from the system-folder rule (only
-    this account's Java folder in ProgramData: see ``refusal``); ``above``: places that may hold
-    ``known`` ones: not a reason to delete anything, but no link between one of them and a path either."""
+    this account's Java folder in ProgramData: see ``refusal``); ``above``: a folder, and the one above
+    it (or itself) from where no link may be on the way to what's in it; ``keep`` and ``whole``: what
+    stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already."""
     key: str
     label: str
     present: bool
@@ -236,7 +244,10 @@ class Part:
     per_server: dict[Path, list[Path]] = field(default_factory=dict)
     emptied: list[Path] = field(default_factory=list)
     system_ok: list[Path] = field(default_factory=list)
-    above: list[Path] = field(default_factory=list)
+    above: list[tuple[Path, Path]] = field(default_factory=list)
+    keep: list[Path] = field(default_factory=list, repr=False)
+    whole: list[Path] = field(default_factory=list, repr=False)
+    leads: list[Path] = field(default_factory=list)
 
 
 @dataclass
@@ -261,6 +272,69 @@ class Report:
         if not r.removed:
             lines += [phrase("Nothing was removed.").said(t), ""]
         return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ where things really are
+def _plain(path: str) -> str:
+    """``path`` without the ``\\\\?\\`` Windows lets a path begin with."""
+    if os.name == "nt" and path.startswith("\\\\?\\"):
+        rest = path[4:]
+        return "\\\\" + rest[4:] if rest[:4].upper() == "UNC\\" else rest if rest[1:2] == ":" else path
+    return path
+
+
+class _Real:
+    """Files and folders by where they really are. One folder has many names: through a link, in short, with ``\\\\?\\``
+    before it, or as this computer's own share (``\\\\localhost\\C$``), so it goes by its real path and by its number on its
+    disk. Each is looked at once: this is for one plan, or for one part being deleted."""
+
+    def __init__(self) -> None:
+        self._seen: dict[str, tuple[Path, frozenset]] = {}
+        self._around: dict[tuple[str, bool], frozenset] = {}
+
+    def _look(self, path: Path | str) -> tuple[Path, frozenset]:
+        if (got := self._seen.get(str(path))) is None:
+            try:
+                real = Path(_plain(os.path.realpath(path)))
+            except OSError:  # (a link that can't be followed now)
+                real = _leads_to(str(path)) or Path(os.path.abspath(path))
+            names: set = {os.path.normcase(real).rstrip("\\/") or os.sep}
+            try:
+                st = os.stat(path)
+            except (OSError, ValueError):
+                st = None
+            if st is not None and stat.S_ISDIR(st.st_mode):
+                names |= {(st.st_dev, st.st_ino)} if st.st_ino else set()
+            elif real.parent != real:  # (a file by its folder and its name: one file may be in two folders)
+                names |= {(x, os.path.normcase(real.name)) for x in self.names(real.parent)}
+            got = self._seen[str(path)] = (real, frozenset(names))
+        return got
+
+    def real(self, path: Path | str) -> Path:
+        return self._look(path)[0]
+
+    def names(self, path: Path | str) -> frozenset:
+        """What it goes by."""
+        return self._look(path)[1]
+
+    def around(self, path: Path | str, written: bool = False) -> frozenset:
+        """What it and every folder it's in go by; ``written``: also the folders on the way to it as written."""
+        if (got := self._around.get((str(path), written))) is None:
+            real, full = self.real(path), Path(os.path.abspath(path))
+            got = frozenset().union(*map(self.names, (path, *real.parents, *(full.parents if written else ()))))
+            self._around[str(path), written] = got
+        return got
+
+    def same(self, a: Path | str, b: Path | str) -> bool:
+        return bool(self.names(a) & self.names(b))
+
+    def inside(self, child: Path | str, parent: Path | str) -> bool:
+        return bool(self.around(child) & self.names(parent))
+
+    def entry(self, path: Path | str) -> set:
+        """What ``path`` itself goes by, also when it's a link: its folder and its name there."""
+        path = Path(os.path.abspath(path))
+        return {(x, os.path.normcase(path.name)) for x in self.names(path.parent)}
 
 
 # ------------------------------------------------------------------ the safety rules
@@ -309,7 +383,7 @@ def _leads_to(link: str) -> Path | None:
     """Where a link or junction leads, by its own word when Windows can't follow it now (None: not even that)."""
     for ask in (os.path.realpath, os.readlink):
         try:
-            return Path(ask(link))
+            return Path(_plain(ask(link)))
         except OSError:
             continue
     return None
@@ -320,7 +394,7 @@ def _leads_elsewhere(top: Path) -> list[tuple[Path, Path]]:
     outside ``top``: deleting ``top`` takes only the link (a world kept on another drive, say, also one
     that isn't plugged in now)."""
     out: list[tuple[Path, Path]] = []
-    todo, real = [top], os.path.realpath(top)
+    todo, real = [top], _plain(os.path.realpath(top))
     while todo:
         try:
             with os.scandir(todo.pop()) as entries:
@@ -335,6 +409,32 @@ def _leads_elsewhere(top: Path) -> list[tuple[Path, Path]]:
         except OSError:
             continue  # (it can't be looked at, or is gone)
     return sorted(out)
+
+
+def _led_to(tops: Iterable[Path]) -> list[Path]:
+    """Where the links in the folders ``tops`` lead, and those in there in turn (a server's own mods in another server's
+    folder, say). A folder that holds one of ``tops`` isn't looked through: that's a link back up."""
+    todo, out = [real for p in tops if os.path.isdir(real := os.path.realpath(p))], []
+    own = list(todo)
+    while todo:
+        for _, target in _leads_elsewhere(Path(todo.pop())):
+            if not any(_lex(target) == _lex(x) for x in out):
+                out.append(target)
+                todo += [str(target)] if os.path.isdir(target) and not any(_lex_inside(x, target) for x in own) else []
+    return out
+
+
+def _lead(link: Path, target: Path) -> Phrase:
+    return phrase("{link} leads to {target} (a link or junction), and nothing was deleted there; "
+                  "delete it yourself if you don't want it any more", link=link, target=target)
+
+
+def _nowhere(path: Path) -> Path | None:
+    """The link or junction on the way to ``path`` that leads nowhere now (to a drive that isn't plugged in, say)."""
+    path = Path(os.path.abspath(path))
+    if os.path.exists(path):
+        return None
+    return next((p for p in (*reversed(path.parents), path) if _is_link(p) and not os.path.exists(p)), None)
 
 
 PROGRAM_DATA = r"C:\ProgramData"  # (Windows' ProgramData when the environment doesn't say: tests set their own)
@@ -363,7 +463,7 @@ def _dangerous(path: Path, home: Path, system_ok: Iterable[Path] = ()) -> str | 
         is_dir = stat.S_ISDIR(os.lstat(path).st_mode)
     except OSError:
         is_dir = True
-    real = Path(os.path.realpath(path))
+    real = Path(_plain(os.path.realpath(path)))
     if real.parent == real or not os.path.splitdrive(str(real))[1].strip("\\/"):
         return phrase("it's the top of a drive")
     if locations.inside(home, real):
@@ -508,7 +608,11 @@ class Inventory:
     places: dict                       # where servers, backups and exports are kept (locations.read)
     servers: dict[str, Path]           # the servers Craft Conductor manages, by id
     configs: dict[str, dict]           # each server's craft-conductor.toml ({} when it can't be read)
-    keep: list[Path] = field(default_factory=list)  # what nothing deleted may take with it
+    # What stays, whatever part it's in the way of (``_carve``):
+    keep: list[Path] = field(default_factory=list)   # what nothing deleted may take with it
+    whole: list[Path] = field(default_factory=list)  # where nothing is deleted at all: behind a link, by where that really is
+    behind: list[tuple[Path, Path]] = field(default_factory=list)  # each of those links, and the folder (as written) it hides
+    real: _Real = field(default_factory=_Real)
 
     def own_folder(self, sid: str) -> bool:
         """The server's folder is Craft Conductor's own: it's in the servers place (Hub.delete_server's
@@ -548,31 +652,100 @@ class Inventory:
         removed once empty), and kept from every other part."""
         return [r for sid, r in self.servers.items() if not self.own_folder(sid) and not _same(r, self.home)]
 
-    def above(self) -> list[Path]:
-        """Where a link on the way to a server is looked for from: the servers place, each server's folder, and for one added
+    def above(self) -> list[tuple[Path, Path]]:
+        """Each server's folder, and where a link on the way to it is looked for from: the servers place, and for one added
         from elsewhere the outermost folder above it. (The Craft Conductor folder and the person's home folder, and
-        what's above them, may be links: each is one folder to its owner.)"""
-        out = [self.places["servers"], *self.servers.values()]
+        what's above them, may be links, and so may what's above a place the person chose: each is one folder to its owner.)"""
+        place = self.places["servers"]
+        out = [(place, place), *((r, r) for r in self.servers.values())]
         for root in map(Path, map(os.path.abspath, self.added_roots())):
             base = next((h for h in (self.home, self.user_home) if _strictly_inside(root, h)), Path(root.anchor))
-            out.append(Path(*root.parts[:len(Path(os.path.abspath(base)).parts) + 1]))
+            out.append((root, Path(*root.parts[:len(Path(os.path.abspath(base)).parts) + 1])))
         return out
 
+    def find_links(self) -> None:
+        """What's reached through a link or junction stays (R10), and all that's really in there with it, whatever name it goes
+        by (#643). Then two entries that are one folder are one server (the one through a link, when there is one)."""
+        roots, places = list(self.servers.values()), [p for p in (self.places[k] for k in locations.KINDS) if p is not None]
+        starts = [*places, *roots, *(self.raw_backup_dir(sid) for sid in self.servers),
+                  *(f for sid in self.servers if (f := self.copy_folder_of(sid)) is not None)]
+        from_here = set().union(*(self.real.entry(p) for p in starts))
+
+        def links(path: Path) -> list[Path]:
+            """The links on the way to ``path``, from a place or a server's folder that holds it."""
+            steps = [*reversed(path.parents), path]
+            first = next((i for i, step in enumerate(steps) if self.real.entry(step) & from_here), len(steps))
+            return [step for step in steps[first:] if _is_link(step)]
+        found = {root: [(link, root)] for root, start in self.above() if (link := link_on_the_way(root, [start]))}
+        self.behind = [x for xs in found.values() for x in xs]
+        for path in (*starts, *self.server_pieces(), *self.backup_dirs(), *self.copy_dirs(), *_export_members(self.places["exports"])):
+            for link in links(Path(os.path.abspath(path))):
+                if not any(_lex(link) == _lex(folder) for _, folder in self.behind):
+                    self.behind.append((link, link))
+        self.whole = [self.real.real(folder) for _, folder in self.behind]
+        one: dict[str, Path] = {}
+        for sid in sorted(self.servers, key=lambda sid: self.servers[sid] not in found):
+            if not any(self.real.same(self.servers[sid], r) for r in one.values()):
+                one[sid] = self.servers[sid]
+        self.servers = {sid: root for sid, root in self.servers.items() if sid in one}
+
+    def through(self, path: Path) -> tuple[Path, Path] | None:
+        """The link ``path`` really lies behind, and its name by way of that link (None: behind none)."""
+        for link, folder in self.behind:
+            if self.real.inside(path, folder):
+                real = self.real.real(path)
+                rest = next((real.relative_to(p) for p in (real, *real.parents) if self.real.same(p, folder)), None)
+                return link, path if rest is None or _lex_inside(path, folder) else folder / rest
+        return None
+
     def going(self) -> dict[str, Path]:
-        """The servers deleted when they're ticked: not one reached through a link or junction (R10)."""
-        above = self.above()
-        return {sid: root for sid, root in self.servers.items() if not link_on_the_way(root, above)}
+        """The servers deleted when they're ticked: not one behind a link or junction (R10)."""
+        return {sid: root for sid, root in self.servers.items() if not self.through(root)}
+
+    def world_of(self, sid: str) -> Path | None:
+        from . import world
+        try:
+            level = world.level_dir(self.game_of(sid))
+            return level if level.is_dir() else None
+        except (world.WorldError, OSError):
+            return None
+
+    def servers_in(self, paths: list[Path]) -> list[str]:
+        """The servers (ids) that go when ``paths`` do."""
+        return [sid for sid, root in self.servers.items() if any(self.real.inside(root / configmod.CONFIG_NAME, p) for p in paths)]
+
+    def worlds_in(self, paths: list[Path]) -> int:
+        """How many worlds go when ``paths`` do (one that two servers share counts once)."""
+        found: list[Path] = []
+        for level in filter(None, map(self.world_of, self.servers)):
+            if any(self.real.inside(level / "level.dat", p) for p in paths) and not any(self.real.same(level, x) for x in found):
+                found.append(level)
+        return len(found)
+
+    def missing(self) -> list[Path]:
+        """The server folders added from elsewhere that aren't found now."""
+        from . import hub as hubmod
+        return [r for r in hubmod.extra_roots(self.hub) if str(r) not in self.hub.get("hidden", []) and not os.path.exists(r)]
+
+    def nowhere(self, folders_: Iterable[Path | None], *others: Path) -> list[str]:
+        """What to say of the links that lead nowhere now, to a drive that isn't plugged in, say: on the way to one of
+        ``folders_`` or ``others``, or in one of ``folders_``."""
+        held = [f for f in folders_ if f is not None]
+        links = _existing(link for p in (*held, *others, *(e for f in held for e in _entries(f))) if (link := _nowhere(p)))
+        return [_lead(link, self.real.real(link)) for link in links]
 
     def server_pieces(self) -> list[Path]:
         return _existing(p for sid in self.servers for p in self.pieces_of(sid))
 
     def raw_backup_dir(self, sid: str) -> Path:
-        """The server's backups folder (``[backups] dir``), as written; by way of the server's folder when that's reached
-        through a link and the backups folder is named by where it really is in it (#643)."""
-        root, folder = self.servers[sid], _table_dir(self.servers[sid], self.configs[sid], "backups", "backups")
-        if link_on_the_way(root, self.above()) and not _lex_inside(folder, root) and locations.inside(folder, root):
-            return root / os.path.relpath(os.path.realpath(folder), os.path.realpath(root))
-        return folder
+        """The server's backups folder (``[backups] dir``), as written."""
+        return _table_dir(self.servers[sid], self.configs[sid], "backups", "backups")
+
+    def older_backups(self, sid: str) -> list[Path]:
+        """The backups in the server's own backups folder, when its settings name another folder by now (#652)."""
+        folder = self.servers[sid] / "backups"
+        files = [] if self.real.same(folder, self.raw_backup_dir(sid)) else _backup_files(folder)
+        return _whole_or_each(folder, files) if files else []
 
     def backup_dir_of(self, sid: str) -> list[Path]:
         """What the backups part deletes of one server's backups folder: the folder whole when it's
@@ -641,6 +814,13 @@ def _existing(paths: Iterable[Path]) -> list[Path]:
     return out
 
 
+def _entries(folder: Path) -> list[Path]:
+    try:
+        return sorted(folder.iterdir())
+    except OSError:
+        return []
+
+
 def _whole_or_each(folder: Path | None, members: list[Path], empty_too: bool = False) -> list[Path]:
     """``[folder]`` when it holds only ``members`` and its README (an empty one only when
     ``empty_too``: Craft Conductor's own default place), else ``members`` themselves: a folder the
@@ -658,25 +838,27 @@ def _whole_or_each(folder: Path | None, members: list[Path], empty_too: bool = F
     return members
 
 
-def _carve(paths: Iterable[Path], keep: list[Path], home: Path) -> list[Path]:
-    """``paths`` without what's kept: a path holding a kept one is replaced by its entries (again
-    around the kept one), and a kept path itself is left out. A path that's never deleted (a drive
-    root, the home folder, a system folder) is never opened up either: it stays as it is, and is
-    refused when its turn comes."""
-    out: list[Path] = []
-    for p in paths:
-        if any(_same(p, k) for k in keep):
-            continue
-        # (a kept one that's a link is in p by its own path too; and a link is never opened up: the caller says so)
-        if _dangerous(p, home) or not any(_lex_inside(k, p) or locations.inside(k, p) for k in keep) or _is_link(p):
-            out.append(p)
-        elif _plain_dir(p):
-            try:
-                entries = sorted(p.iterdir())
-            except OSError:
-                continue  # (can't be opened up: kept whole)
-            out += _carve(entries, keep, home)
-    return out
+def _carve(paths: Iterable[Path], keep: list[Path], whole: list[Path], home: Path, real: _Real) -> list[Path]:
+    """``paths`` without what stays, the one rule of what isn't deleted: by where it really is, a path that is
+    a kept one (``keep``, ``whole``) or in a ``whole`` one is left out, and one that holds any of them is replaced by its
+    entries (again around it). (What a ``keep`` one holds may go: the backups of a kept server, say.) A path that's never
+    deleted (a drive root, the home folder, a system folder) is never opened up either, nor is a link: it stays as it is,
+    and is refused when its turn comes."""
+    kept = frozenset().union(*map(real.names, keep))
+    behind = frozenset().union(*map(real.names, whole))
+    on_the_way = frozenset().union(*(real.around(k, written=True) for k in (*keep, *whole)))
+
+    def carved(paths: Iterable[Path]) -> list[Path]:
+        out: list[Path] = []
+        for p in paths:
+            if real.names(p) & kept or real.around(p) & behind:
+                continue
+            if _dangerous(p, home) or _is_link(p) or not real.names(p) & on_the_way:
+                out.append(p)
+            elif _plain_dir(p):  # (one that can't be opened up is kept whole)
+                out += carved(_entries(p))
+        return out
+    return carved(paths)
 
 
 def _found(home: Path) -> tuple[dict, dict, dict[str, Path]]:
@@ -703,63 +885,81 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
     data, places, servers = _found(home)
     inv = Inventory(home=home, state_dir=state_dir, user_home=_user_home(env), choices=choices, env=env, runner=runner,
                     hub=data, places=places, servers=servers, configs={sid: _server_toml(r) for sid, r in servers.items()})
+    inv.find_links()
     # (never taken with a folder around them: a server folder added from elsewhere, which may hold the
     # person's own files, and a server's server folder outside its folder, which may be their Documents)
-    inv.keep += [*inv.added_roots(), *(p for sid in servers for p in inv.outside_of(sid))]
+    inv.keep += [*inv.added_roots(), *(p for sid in inv.servers for p in inv.outside_of(sid))]
+    going = inv.going() if choices.servers else {}
+    inv.keep += [p for sid in inv.servers if sid not in going
+                 for p in (*inv.pieces_of(sid), inv.game_of(sid), inv.world_of(sid)) if p is not None]
+    # (one that stays though they're ticked is behind a link: what links in it lead to stays with it)
+    inv.keep += [target for sid in inv.servers if choices.servers and sid not in going for target in _led_to(inv.pieces_of(sid))]
     if not choices.servers:
-        inv.keep += [places["servers"], *inv.server_pieces()]
+        inv.keep.append(places["servers"])
     if not choices.backups:
         inv.keep += [*([places["backups"]] if places["backups"] else []), *inv.raw_backup_dirs(), *inv.backup_dirs(),
-                     *inv.copy_dirs()]
+                     *inv.copy_dirs(), *(p for sid in inv.servers for p in inv.older_backups(sid))]
     if not choices.exports:
-        inv.keep.append(places["exports"])
+        inv.keep += [places["exports"], *_export_members(places["exports"])]
     if choices.keep_lockbox_key:
         inv.keep.append(inv.key_file())
+    inv.whole += [p for sid in inv.servers for p in inv.copies_of(sid, before=True)]  # (listed for the person)
     return inv
 
 
 # ------------------------------------------------------------------ the parts
 def _place_part(inv: Inventory, key: str, label: str, ticked: bool, paths: list[Path], known: list[Path],
-                deleted: str, kept: str, per_server: dict[Path, list[Path]] | None = None,
-                notes: list[str] | None = None, emptied: list[Path] | None = None, above: Iterable[Path] = ()) -> Part:
-    """A part made of folders in places (servers, backups, exports). Ticked: what's kept is carved
-    out, and nothing is deleted through a link or junction (R10), between a place in ``above`` and a
-    known one either (``Part``): it's listed for the person, with ``notes`` (what else is left for
-    them); ``emptied``: folders removed afterwards if that left them empty."""
+                deleted: Callable[[list[Path]], str], kept: str, per_server: dict[Path, list[Path]] | None = None,
+                notes: list[str] | None = None, emptied: list[Path] | None = None) -> Part:
+    """A part made of folders in places (servers, backups, exports). Ticked: what stays is carved out
+    (``_carve``), and what of it is behind a link or junction (R10) is listed for the person, with ``notes`` (what else
+    is left for them); ``deleted``: what's said of the paths that go; ``emptied``: folders removed afterwards if that
+    left them empty."""
     present = bool(paths or notes)
     known = [k for k in known if k is not None]
-    manual = None
+    manual, action = None, kept
     if ticked:
-        carved, paths, links, left = _carve(paths, inv.keep, inv.user_home), [], [], []
-        for p in carved:
+        links, left = [], []
+
+        def stays(p: Path) -> bool:
+            """``p`` is behind a link: that's said, once."""
             if link := link_on_the_way(p, known):
                 if not any(_lex(link) == _lex(x) for x in links):
                     links.append(link)
-            elif link := link_on_the_way(p, above):
-                # (named itself, a server by its folder: the rest of what's behind that link isn't this part's, and may be kept)
-                named = next((r for r in per_server or {} if key == "servers" and _lex_inside(p, r)), p)
-                line = phrase("{path} is reached through a link or junction ({link}), so it wasn't deleted; "
-                              "delete it yourself if you don't want it", path=named, link=link)
-                left += [line] if line not in left else []
-            else:
-                paths.append(p)
+                return True
+            # (a server is named by its folder, and a backup by the one it's in)
+            named = next((r for r in per_server or {} if key == "servers" and _lex_inside(p, r)), p if os.path.isdir(p) else p.parent)
+            if not (got := inv.through(named) or inv.through(p)):
+                return False
+            line = phrase("{path} is reached through a link or junction ({link}), so it wasn't deleted; "
+                          "delete it yourself if you don't want it", path=got[1], link=got[0])
+            left.extend([line] if line not in left else [])
+            return True
+        paths = [p for p in _carve([p for p in paths if not stays(p)], inv.keep, inv.whole, inv.user_home, inv.real)
+                 if not (_is_link(p) and stays(p))]
         if links:
             these = ", ".join(str(x) for x in links)
             manual = about(label, phrase("{links} is a link or junction, so nothing was deleted through it; delete what's in it "
                                          "yourself if you don't want it any more", links=these) if len(links) == 1 else
                            phrase("{links} are links or junctions, so nothing was deleted through them; delete what's in them "
                                   "yourself if you don't want it any more", links=these))
+        action = deleted(paths)
         if links or left or notes and not paths:
-            deleted = phrase("{deleted} (not what's behind a link or junction: see what's left for you to do)", deleted=deleted)
-        notes = [*left, *(notes or [])]
-        if present and notes:
-            manual = together("; ", [manual, *notes] if manual else [about(label, notes[0]), *notes[1:]])
+            action = phrase("{deleted} (not what's behind a link or junction: see what's left for you to do)", deleted=action)
+        manual = _with(label, manual, [*left, *(notes or [])]) if present else None
     home = inv.user_home
     guards = {root: [p for p in pieces if not _dangerous(p, home)] for root, pieces in (per_server or {}).items()}
-    return Part(key=key, label=label, present=present, action=(deleted if ticked else kept) if present else phrase("nothing here"),
+    return Part(key=key, label=label, present=present, action=action if present else phrase("nothing here"),
                 paths=paths, manual=manual, kept=present and not ticked,
                 known=[k for k in known if not _dangerous(k, home)], user_home=home, per_server=guards,
-                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)], above=list(above))
+                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)], above=inv.above())
+
+
+def _with(label: str, manual: str | None, lines: list[str]) -> str | None:
+    """What's left for the person, with ``lines`` after it."""
+    if not lines:
+        return manual
+    return together("; ", [manual, *lines] if manual else [about(label, lines[0]), *lines[1:]])
 
 
 def _export_members(folder: Path) -> list[Path]:
@@ -787,51 +987,55 @@ def _exports_part(inv: Inventory) -> Part:
     folder = inv.places["exports"]
     members = _export_members(folder)
     paths = _existing(_whole_or_each(folder, members, empty_too=_lex(folder) == _lex(locations.defaults(inv.home)["exports"])))
-    whole = len(paths) == 1 and _lex(paths[0]) == _lex(folder)
     return _place_part(inv, "exports", phrase("Exports"), inv.choices.exports, paths, [folder],
-                       phrase("deleted: the exports folder and every export in it") if whole
+                       lambda going: phrase("deleted: the exports folder and every export in it")
+                       if len(going) == 1 and _lex(going[0]) == _lex(folder)
                        else phrase("deleted: every export in {folder} (your other files there stay)", folder=folder),
-                       phrase("kept in {folder}", folder=folder))
+                       phrase("kept in {folder}", folder=folder), notes=inv.nowhere([folder]) if inv.choices.exports else None)
 
 
 def _backups_part(inv: Inventory) -> Part:
     dirs, copies, folder = inv.backup_dirs(), inv.copy_dirs(), inv.places["backups"]
     paths = _existing(_whole_or_each(folder, dirs) + copies)
     older = {p: root for sid, root in inv.servers.items() for p in inv.copies_of(sid, before=True)}
-    where = ", ".join(str(p) for p in _existing([*paths, *older])) or "-"
+    before = [root / "backups" for sid, root in inv.servers.items() if inv.older_backups(sid)]
+    where = ", ".join(str(p) for p in _existing([*paths, *before, *older])) or "-"
     copy_folders = [f for sid in inv.servers if (f := inv.copy_folder_of(sid)) is not None]
+    dead = inv.nowhere(copy_folders, *([folder] if folder else []), *(d for sid in inv.servers if not _is_link(d := inv.raw_backup_dir(sid))))
     return _place_part(inv, "backups", phrase("Backups"), inv.choices.backups, paths,
                        [*inv.raw_backup_dirs(), *dirs, *copies, *copy_folders, folder],
-                       phrase("deleted: every server's backups (and their copies in the backup copy folder) (your other files "
-                              "in a backups folder stay)") if copies else
+                       lambda going: phrase("deleted: every server's backups (and their copies in the backup copy folder) (your other "
+                                            "files in a backups folder stay)") if copies else
                        phrase("deleted: every server's backups (your other files in a backups folder stay)"),
                        phrase("kept in {folder}", folder=where), {root: inv.backups_of(sid) for sid, root in inv.servers.items()},
                        notes=[phrase("{path} has copies of the backups of the server in {root}, made before that folder was reached "
                                      "through a link or junction, so it wasn't deleted; delete it yourself if you don't want it",
-                                     path=p, root=root) for p, root in older.items()],
-                       # (backups in a server's folder: the servers place, that folder or one above it may be a link, #643)
-                       above=inv.above())
+                                     path=p, root=root) for p, root in older.items()] + (dead if inv.choices.backups else []))
 
 
 def _servers_part(inv: Inventory) -> Part:
     folder, going = inv.places["servers"], inv.going()
     # (a server that's a link stays, and the servers folder with it: it's listed for the person)
     stay = _existing(p for sid in inv.servers if sid not in going for p in inv.pieces_of(sid)) if inv.choices.servers else []
+    dead = inv.nowhere([folder], *inv.missing()) if inv.choices.servers else []
     pieces = [p for p in inv.server_pieces() if p not in stay]
     paths = [*_whole_or_each(folder, pieces, empty_too=_lex(folder) == _lex(locations.defaults(inv.home)["servers"])), *stay]
-    n = len(going)
     added = inv.added_roots()
     notes = [phrase("{folder} is the server folder of the server in {root} but isn't inside that server's own folder, so it "
                     "wasn't deleted (it may hold your own files); delete it yourself if you don't want it", folder=game, root=root)
              for sid, root in inv.servers.items() for game in inv.outside_of(sid)]
-    deleted = phrase("deleted: {n} server and their worlds" if n == 1 else "deleted: {n} servers and their worlds", n=n)
-    if added or any(_same(r, inv.home) for r in inv.servers.values()):
-        deleted = phrase("{deleted} (in a server folder Craft Conductor didn't make, only its own files: your other files there "
-                         "stay)", deleted=deleted)
+
+    def deleted(paths: list[Path]) -> Phrase:
+        n = len(inv.servers_in(paths))
+        text = phrase("deleted: {n} server and their worlds" if n == 1 else "deleted: {n} servers and their worlds", n=n)
+        if added or any(_same(r, inv.home) for r in inv.servers.values()):
+            text = phrase("{deleted} (in a server folder Craft Conductor didn't make, only its own files: your other files there "
+                          "stay)", deleted=text)
+        return text
     return _place_part(inv, "servers", phrase("Servers and worlds"), inv.choices.servers, paths,
                        [folder, *inv.servers.values(), *pieces], deleted,
                        phrase("kept in {folder}", folder=", ".join(str(p) for p in paths) or "-"),
-                       {root: inv.pieces_of(sid) for sid, root in inv.servers.items()}, notes=notes, emptied=added, above=inv.above())
+                       {root: inv.pieces_of(sid) for sid, root in inv.servers.items()}, notes=notes + dead, emptied=added)
 
 
 def _lockbox_part(inv: Inventory) -> Part:
@@ -862,7 +1066,7 @@ def _state_part(inv: Inventory) -> Part:
     java = state / "java"
     return Part(key="state", label=phrase("Settings and state"), present=present,
                 action=phrase("deleted: {what}", what=what) if present else phrase("nothing here"),
-                paths=_carve([state], inv.keep, inv.user_home) if present else [], known=[state], user_home=inv.user_home,
+                paths=[state] if present else [], known=[state], user_home=inv.user_home,
                 # (#403: a server still running may be running on the shared Java: it stays with that server)
                 per_server={root: [java] for root in inv.servers.values()} if _plain_dir(java) else {})
 
@@ -1842,33 +2046,60 @@ def plan(home: Path, choices: Choices, *, env: Mapping[str, str] | None = None, 
         builder = BUILDERS.get(key)
         got = builder(inv) if builder else None
         parts += [] if got is None else [got] if isinstance(got, Part) else list(got)
+    going: list[Path] = []
+    for part in parts:
+        # (what a link hides stays from the places' parts; the settings, say, never go by way of one)
+        place = part.key in PLACES
+        part.keep, part.whole = ([*inv.keep], [*inv.whole]) if place else ([*inv.keep, *inv.whole], [])
+        if part.present and not part.kept:
+            part.paths = part.paths if place else _carve(part.paths, part.keep, part.whole, inv.user_home, inv.real)
+            going += part.paths
+    said_already: set[str] = set()
+    for part in parts:
+        if part.present and not part.kept:
+            leads = [(link, target) for p in part.paths if _plain_dir(p) for link, target in _leads_elsewhere(p)
+                     if _lex(link) not in said_already
+                     and not any(inv.real.inside(target, x) or inv.real.inside(x, target) for x in going)]
+            said_already |= {_lex(link) for link, _ in leads}
+            part.leads = [link for link, _ in leads]
+            part.manual = _with(part.label, part.manual, [_lead(link, target) for link, target in leads])
     return parts
 
 
 # ------------------------------------------------------------------ doing it
+def _looked_from(part: Part, path: Path) -> list[Path]:
+    return [start for folder, start in part.above if _lex_inside(path, folder)]
+
+
 def delete_paths(part: Part, runner: Runner) -> Outcome:
-    """Delete a part's paths, each checked again first (``refusal``); one that fails doesn't stop the others."""
+    """Delete a part's paths, each checked again first (``refusal``), and again around what stays (``_carve``); one that
+    fails doesn't stop the others."""
     out = Outcome()
-    home = part.user_home or Path.home()
-    for path in part.paths:
+    home, real = part.user_home or Path.home(), _Real()
+
+    def delete(path: Path, found: bool = False) -> None:
         try:
             st = os.lstat(path)
         except FileNotFoundError:
-            continue  # (gone already)
+            return  # (gone already)
         except OSError as e:
             out.failed.append(about(part.label, phrase("{path} couldn't be looked at ({why})", path=path, why=why(e))))
-            continue
-        no = refusal(path, home, part.known, part.system_ok, part.above)
+            return
+        if found and folders.link_stat(st):
+            lead(path, real.real(path))  # (in a folder that's opened up only now: the link stays too)
+            return
+        no = refusal(path, home, part.known, part.system_ok, _looked_from(part, path))
         if no:
             out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
-            continue
-        out.tried.append(Path(os.path.realpath(path)))
+            return
+        rest = _carve([path], part.keep, part.whole, home, real)
+        if rest != [path]:
+            for p in rest:
+                delete(p, True)
+            return
+        out.tried.append(real.real(path))
         for link, target in _leads_elsewhere(path) if stat.S_ISDIR(st.st_mode) else []:
-            # (what links in it lead to stays: said, as the link itself goes, #643; ``run`` takes it back when it went after all)
-            line = about(part.label, phrase("{link} leads to {target} (a link or junction), and nothing was deleted there; "
-                                            "delete it yourself if you don't want it any more", link=link, target=target))
-            out.manual.append(line)
-            out.leads[line] = target
+            lead(link, target)
         try:
             if stat.S_ISDIR(st.st_mode):
                 runner.delete_tree(path)
@@ -1876,12 +2107,21 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
                 runner.delete_file(path)
         except Exception as e:  # (anything: the report says so and the rest goes on)
             out.failed.append(about(part.label, phrase("{path} couldn't be deleted ({why})", path=path, why=why(e))))
-            continue
+            return
         out.removed.append(about(part.label, phrase("deleted {path}", path=path)))
+
+    def lead(link: Path, target: Path) -> None:
+        # (what links in it lead to stays: said, as the link itself goes, #643; ``run`` takes it back when it went after all)
+        if not any(_lex(link) == _lex(x) for x in part.leads):
+            line = about(part.label, _lead(link, target))
+            out.manual.append(line)
+            out.leads[line] = target
+    for path in part.paths:
+        delete(path)
     remove_empty = getattr(runner, "remove_empty_folder", None)
     for folder in part.emptied if callable(remove_empty) else []:
         try:
-            if not _plain_dir(folder) or any(folder.iterdir()) or refusal(folder, home, part.known, above=part.above):
+            if not _plain_dir(folder) or any(folder.iterdir()) or refusal(folder, home, part.known, above=_looked_from(part, folder)):
                 continue  # (something is left in it, or it's not one to remove: it stays)
             remove_empty(folder)
         except Exception:  # (it stays, which is fine: only an empty folder)
@@ -1904,23 +2144,26 @@ def _status(out: Outcome) -> str:
 StopServers = Callable[[], "Iterable[Path | str] | None"]
 
 
-def _hold_running(part: Part, running: list[Path], everyone: bool, report: Report) -> Part:
-    """``part`` without what belongs to a server that's still running (R13): that server's folders and
-    its own backups are kept, and the report says why. A running server that's none of the part's
-    servers can't be told apart, so every server is kept (fail closed)."""
-    if part.per_server and any(not any(_same(root, r) for root in part.per_server) for r in running):
-        everyone = True
-    held = {root: pieces for root, pieces in part.per_server.items()
-            if pieces and (everyone or any(_same(root, r) for r in running))}
-    if not held:
-        return part
-    hold = [p for pieces in held.values() for p in pieces]
-    paths = [p for p in _carve(part.paths, hold, part.user_home or Path.home())
-             if not any(locations.inside(p, k) for k in hold)]
-    for root, pieces in held.items():
-        report.kept.append(about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
-                                                    paths=", ".join(str(p) for p in pieces), root=root)))
-    return dataclasses.replace(part, paths=paths, emptied=[e for e in part.emptied if not any(_same(e, r) for r in held)])
+def _hold_running(parts: list[Part], running: list[Path], everyone: bool) -> list[tuple[Part, list[str]]]:
+    """``parts`` without what belongs to a server that's still running (R13), and what the report says of each: that
+    server's folders, its own backups, and what links in them lead to stay, whichever part they're in the way of. A running
+    server that's none of a part's servers can't be told apart, so every server is kept (fail closed)."""
+    real = _Real()
+    todo = [part for part in parts if part.present and not part.kept]
+    going = [p for part in todo for p in part.paths]
+    held: list[dict[Path, list[Path]]] = []   # (each part's: a server's folder -> what stays of it)
+    for part in todo:
+        every = everyone or any(not any(real.same(root, r) for root in part.per_server) for r in running)
+        held.append({root: [*pieces, *(target for target in _led_to(pieces)
+                                       if not real.inside(root, target) and any(real.inside(target, x) for x in going))]
+                     for root, pieces in part.per_server.items() if pieces and (every or any(real.same(root, r) for r in running))})
+    kept = [p for h in held for stay in h.values() for p in stay]
+    out = {id(part): (dataclasses.replace(part, keep=[*part.keep, *kept], whole=[*part.whole, *(p for root in h for p in part.per_server[root])],
+                                          emptied=[e for e in part.emptied if not any(real.same(e, r) for r in h)]),
+                      [about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
+                                                paths=", ".join(str(p) for p in stay), root=root)) for root, stay in h.items()])
+           for part, h in zip(todo, held)}
+    return [out.get(id(part), (part, [])) for part in parts]
 
 
 def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress | None = None,
@@ -1949,15 +2192,14 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
             report.failed.append(about(stopping, phrase("the server in {root} is still running, so it's kept with its own backups",
                                                         root=root)))
         tell("stop", stopping, "failed" if everyone or running else "done")
-    for part in parts:
+    for part, held in _hold_running(parts, running, everyone) if everyone or running else [(part, []) for part in parts]:
+        report.kept += held
         if part.kept:
             report.kept.append(about(part.label, part.action))
             tell(part.key, part.label, "kept")
             continue
         if not part.present:
             continue
-        if part.per_server and (everyone or running):
-            part = _hold_running(part, running, everyone, report)
         tell(part.key, part.label, "working")
         try:
             out = part.remove(runner) if part.remove is not None else delete_paths(part, runner)
@@ -2081,24 +2323,12 @@ def run_elsewhere(root: Path, own_pid: int | None = None) -> bool:
     return bool(pid) and pid != own_pid
 
 
-def what_goes(home: Path, env: Mapping[str, str] | None = None) -> tuple[list[str], int]:
-    """The servers (ids) that are deleted when they're ticked, and how many of their worlds: said in the second
-    confirmation, on the page and in the command. What stays, behind a link or junction, isn't counted."""
-    going = _inventory(Path(home), Choices(), os.environ if env is None else env, None).going()
-    return list(going), count_worlds(going.values())
-
-
-def count_worlds(roots: Iterable[Path]) -> int:
-    """How many of these servers have a world in their folder (not one behind a link, which stays)."""
-    from . import world
-    n = 0
-    for root in map(Path, roots):
-        try:
-            level = world.level_dir(game_dir(root))
-            n += level.is_dir() and _lex_inside(level, root) and not link_on_the_way(level, [root])
-        except (world.WorldError, OSError):
-            continue
-    return n
+def what_goes(home: Path, env: Mapping[str, str] | None = None, choices: Choices | None = None) -> tuple[list[str], int]:
+    """The servers (ids) that are deleted when they're ticked, and how many worlds: said in the second confirmation, on
+    the page and in the command. Told from the paths that go, so what stays isn't counted."""
+    inv = _inventory(Path(home), dataclasses.replace(choices or Choices(), servers=True), os.environ if env is None else env, None)
+    paths = _servers_part(inv).paths
+    return inv.servers_in(paths), inv.worlds_in(paths)
 
 
 def remove_empty_home(home: Path) -> str | None:
