@@ -67,6 +67,7 @@ its fix will say which version it's in.
 - On a Windows PC with an ARM processor (a Snapdragon laptop, say), Craft Conductor and your friends' Craft Conductor couldn't update themselves: they looked for a download that doesn't exist. They take the Windows download now, which runs there too. A server that needs Java 8, 17 or 25 can be started there as well: Eclipse Temurin has no build of those for such a PC, so the usual Windows one is used (#637).
 - A mod file of your own could also be lost by an update: one you put in the mods folder after the update began was gone when that update failed, or was cut off (the computer turned off), and was undone. One with the same file name as one of the update's files was replaced by it. Both are kept in the mods folder now, switched off, and the message names them (#634).
 - On a busy Windows PC, a server's **Friends** page could take 10 seconds to say how friends reach the server, and then couldn't tell whether playit.gg's program runs. It knows at once now. Uninstalling on such a PC could take a closed Minecraft launcher for an open one, and leave Craft Conductor's games in it for you to remove; that's fixed too (#629).
+- With a comment behind a mod's `[[mods]]` in `craft-conductor.toml`, **Remove** on the Mods page said the mod isn't listed, and a mod list put back had the mod twice. With the mods written as one list (`mods = [ … ]`), adding one left a file that couldn't be read any more. Every way of writing them works now (#638).
 
 ## 0.31.4 (2026-12-19)
 
