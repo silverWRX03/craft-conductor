@@ -5349,5 +5349,7 @@
   "Peaceful": "평화로움",
   "Easy": "쉬움",
   "Creative": "크리에이티브",
-  "Spectator": "관전자"
+  "Spectator": "관전자",
+  "{setting}: the modpack has its own.": "{setting}: 모드팩에 자체 설정이 있습니다.",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "포트: 모드팩은 {now}을(를) 원하지만 여기서 이미 쓰고 있어 선택한 포트를 유지합니다: {chosen}."
 }

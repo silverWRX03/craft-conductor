@@ -5349,5 +5349,7 @@
   "Peaceful": "Pacífico",
   "Easy": "Fácil",
   "Creative": "Creativo",
-  "Spectator": "Espectador"
+  "Spectator": "Espectador",
+  "{setting}: the modpack has its own.": "{setting}: el modpack trae su propio ajuste.",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Puerto: el modpack quiere {now}, que ya se usa aquí, así que se queda el tuyo: {chosen}."
 }

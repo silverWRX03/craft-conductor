@@ -15,17 +15,19 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import backup, config as configmod, curseforgepack, packupdate, reach, setup as setupmod, transfer, world
+from craft_conductor import access, backup, config as configmod, curseforgepack, packupdate, reach, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
 from craft_conductor.http import HttpError
 from craft_conductor.properties import read_properties, write_properties
 
+from test_access import owner_ready
 from test_curseforgepack import PACK_URL, _sha1, _zip, serve_pack
 from test_hub import login
 from test_manager import manager
 from test_pack_update import build, publish
+from test_remote import invite
 from test_web import Client, wait_for
 from test_world import level_dat, zip_bytes
 
@@ -511,13 +513,16 @@ SAID = ["Port: you chose 25599, the modpack sets 25777.", "Server name: you chos
         "Max players: you chose 33, the modpack sets 5.", "Difficulty: you chose Peaceful, the modpack sets Hard.",
         "Game mode: you chose Creative, the modpack sets Adventure.", "World seed: you chose 424242, the modpack leaves it empty.",
         "View distance (chunks): you chose 7, the modpack sets 12."]
+IN_ACTIVITY = ["World seed: the modpack has its own." if x.startswith("World seed") else x for x in SAID]
+REPLACED = [("server-port", "25599", "25777"), ("motd", "Second", "The Pack"), ("max-players", "33", "5"), ("difficulty", "peaceful", "hard"),
+            ("gamemode", "creative", "adventure"), ("level-seed", "424242", ""), ("view-distance", "7", "12")]
 
 
 def said(setup):
-    """What Activity and the page say the modpack replaced."""
+    """What Activity says the modpack replaced, and what the page gets to say it with."""
     events = [e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"]]
     replaced = setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"]
-    return [e for e in events if ": you chose " in e or "the modpack wants" in e], [setupmod._said(**x) for x in replaced]
+    return [e for e in events if any(x in e for x in (": you chose ", "the modpack wants", "has its own."))], [(x["key"], x["chosen"], x["now"], *([x["used_by"]] if x["used_by"] else [])) for x in replaced]
 
 
 def props_of(setup):
@@ -535,7 +540,7 @@ def test_a_modpacks_own_settings_count_and_it_says_which_choices_they_replaced(s
     assert [props[k] for k in ("server-port", "gamemode", "max-players", "level-seed", "view-distance", "allow-flight")] == ["25777", "adventure", "5", "", "12", "true"]
     # (allow-flight wasn't chosen: not said. What the modpack says nothing about stays as chosen, and the whitelist always does)
     assert (props["pvp"], props["white-list"]) == ("false", "false")
-    assert said(setup) == (SAID, SAID)
+    assert said(setup) == (IN_ACTIVITY, REPLACED)
 
 
 def test_the_next_try_starts_from_what_was_chosen_not_from_the_modpacks(setup, http, modrinth):
@@ -549,8 +554,8 @@ def test_the_next_try_starts_from_what_was_chosen_not_from_the_modpacks(setup, h
     assert setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"] == []   # (not done yet)
     # Tried again with the modpack: said again. One thing changed since is what was chosen now
     assert setup.again(**{**sent, "max_players": 5})[0] == 200 and setup.wait()["ok"]
-    again = [x for x in SAID if not x.startswith("Max players")]
-    assert said(setup) == (again, again) and props_of(setup)["server-port"] == "25777"
+    assert said(setup) == ([x for x in IN_ACTIVITY if not x.startswith("Max players")], [x for x in REPLACED if x[0] != "max-players"])
+    assert props_of(setup)["server-port"] == "25777"
 
 
 def test_without_the_modpack_its_settings_go_too(setup, http, modrinth):
@@ -574,8 +579,8 @@ def test_a_port_thats_taken_here_isnt_taken_over(setup, http, modrinth, whose, t
     if tries == 2:
         assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
         name = {"another server": alpha["motd"], "Craft Conductor": "Craft Conductor"}.get(whose)
-        line = [f"Port: the modpack wants {port}, which {name} uses, so yours stays: 25599."] if name else []
-        assert said(setup) == (line * 2, line)
+        line = [f"Port: the modpack wants {port}, which is already used here, so yours stays: 25599."] if name else []   # (Activity: not by whom)
+        assert said(setup) == (line * 2, [("server-port", "25599", str(port), name)] if name else [])
     assert props_of(setup)["server-port"] == "25599" and props_of(setup)["motd"] == "Second"
 
 
@@ -592,8 +597,39 @@ def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
     curseforgepack.apply(root, spec.modpack_version, http, "key")
     with caplog.at_level("INFO"):
         setupmod.whitelist_as_chosen(cfg.server.dir, spec)
-    assert [r.getMessage() for r in caplog.records if ": you chose " in r.getMessage()] == SAID
-    assert [setupmod._said(**x) for x in packupdate.load_state(root)["settings"]] == SAID
+    assert [m for r in caplog.records if ": you chose " in (m := r.getMessage()) or "has its own." in m] == IN_ACTIVITY
+    assert [(x["key"], x["chosen"], x["now"]) for x in packupdate.load_state(root)["settings"]] == REPLACED
+
+
+def test_activity_doesnt_tell_invited_people_what_isnt_theirs_to_know(setup, http, modrinth):
+    """Everyone invited reads Activity: no seed (it gives away every ore and structure), nothing about who gets in as whom,
+    no link of the person's own, no password a modpack brings, and not which other server has the port."""
+    alpha = read_properties(setup.hub.get("alpha").m.server_dir / "server.properties")
+    theirs = (f"server-port={alpha['server-port']}\nlevel-seed=987654\nonline-mode=true\nop-permission-level=3\nenable-rcon=true\n"
+              "rcon.password=not-a-real-one\nresource-pack=https://example.invalid/theirs.zip\ndifficulty=hard\n")
+    mine = {"port": 25599, "difficulty": "easy", "properties": {"level-seed": "424242", "online-mode": False, "op-permission-level": 2, "resource-pack": "https://example.invalid/mine.zip?key=x"}}
+    owner_ready(setup.hub, setup.c)
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True,
+                                                    **pack(http, modrinth, **{"server.properties": theirs}), **mine})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"]
+    own = f"Port: the modpack wants {alpha['server-port']}, which is already used here, so yours stays: 25599."
+    assert said(setup)[0] == [own, "Difficulty: you chose Easy, the modpack sets Hard.", "World seed: the modpack has its own.",
+                              "Check accounts with Mojang (online mode): the modpack has its own.", "What operators can do (1-4): the modpack has its own.",
+                              "Resource pack download URL: the modpack has its own."]
+    activity, page = f"/api/servers/{setup.sid}/events?since=0", f"/api/servers/{setup.sid}/setup"
+    viewer, _ = invite(setup.hub, setup.c, "Vivian", {setup.sid: sorted(access.PRESETS["viewer"])})
+    text = json.dumps(viewer.get(activity)[1])
+    assert "World seed" in text and not [x for x in ("424242", "987654", "example.invalid", "not-a-real-one", alpha["motd"]) if x in text]
+    # What the page says more is only for those who may change the server's setup, and the other server's name for its owner
+    manager, _ = invite(setup.hub, setup.c, "Manny", {setup.sid: sorted(access.PRESETS["manager"])})
+    assert viewer.get(page)[0] == manager.get(page)[0] == 403
+    launcher, _ = invite(setup.hub, setup.c, "Lena", {setup.sid: ["status.view", "runtime.configure"]})
+    status, seen, _ = launcher.get(page)
+    assert status == 200 and seen["replaced"][0] == {"key": "server-port", "chosen": "25599", "now": alpha["server-port"], "used_by": True}
+    assert alpha["motd"] not in json.dumps(seen["replaced"]) and "not-a-real-one" not in json.dumps(setup.c.get(page)[1])
+    assert setup.c.get(page)[1]["replaced"][0]["used_by"] == alpha["motd"]
 
 
 def test_values_are_compared_as_minecraft_reads_them():

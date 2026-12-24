@@ -5349,5 +5349,7 @@
   "Peaceful": "和平",
   "Easy": "简单",
   "Creative": "创造",
-  "Spectator": "旁观"
+  "Spectator": "旁观",
+  "{setting}: the modpack has its own.": "{setting}：整合包有自己的设置。",
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "端口：整合包想用 {now}，但这里已经在使用它，所以保留你的端口：{chosen}。"
 }

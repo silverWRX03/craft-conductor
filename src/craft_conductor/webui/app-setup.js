@@ -914,6 +914,7 @@ async function tellPacksSettings() {
   const r = await api("/api/setup").catch(() => null);  // (not for everyone who may see the page)
   if (!r || !(r.replaced || []).length) return;
   const line = ({ key, chosen, now, used_by: server }) => {
+    if (server === true) return tf("Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.", { now, chosen });  // (not said to them whose)
     if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });
     const p = r.properties_schema.find((x) => x.key === key);
     const shown = (v) => (p && p.kind === "bool" ? t(v === "true" ? "On" : "Off")
