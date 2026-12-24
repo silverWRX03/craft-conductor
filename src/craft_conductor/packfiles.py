@@ -110,7 +110,7 @@ def _keep(m, rec, found: dict | None) -> None:
         path = m.config.state_dir / KEPT
         tmp = path.with_name(f".{KEPT}.{os.getpid()}.tmp")
         try:
-            path.parent.mkdir(parents=True, exist_ok=True)
+            path.parent.mkdir(exist_ok=True)  # (a server deleted while it was looked up: its folder stays gone)
             tmp.write_text(json.dumps({"source": rec.source, "project": rec.project, "versions": dict(now)}, indent=1),
                            encoding="utf-8")
             os.replace(tmp, path)
