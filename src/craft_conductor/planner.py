@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections import deque
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 
 from .config import Config, ModSpec
@@ -147,11 +148,23 @@ class Plan:
         parts += sorted(f"{m.key}@{m.version_id}" for m in self.mods)
         return hashlib.sha1("\n".join(parts).encode()).hexdigest()[:16]
 
-    def only_new(self, lock: Lock) -> Plan:
-        """This plan with everything installed kept as it is: only the mods that aren't there yet go in."""
-        have = {m.key for m in lock.mods}
+    def only_new(self, lock: Lock, off: Collection[str] = ()) -> Plan:
+        """This plan with what's installed kept as it is: only the mods that aren't there yet go in, and the ones taken
+        off the list or moved to players' mods (``off``: their keys) go, with what only they needed (#610)."""
+        have, new = {m.key for m in lock.mods}, {m.key: m for m in self.mods}
+        # (still listed, by another name, and just not to be had now: it stays)
+        held = {x for b in [*self.dropped, *self.blockers] if not b.client_only for x in (b.key, b.config)}
+        gone = {key for key in off if key not in new and key not in held}
+        kept, left = lock.mods, gone
+        while left:
+            gone |= left
+            kept = [m for m in kept if m.key not in gone]
+            needed = {f"{m.source}:{d}": m.key for m in kept for d in m.dependencies}
+            left = {m.key for m in kept if m.dependency_of in gone and m.key not in new and m.key not in needed}
+        kept = [m if m.dependency_of not in gone else  # (Manage Mods shows it with one that still needs it)
+                replace(m, dependency_of=needed[m.key] if m.key in needed else new[m.key].dependency_of) for m in kept]
         return replace(self, minecraft=lock.minecraft, loader=lock.loader, loader_version=lock.loader_version,
-                       mods=[*lock.mods, *(m for m in self.mods if m.key not in have)])
+                       mods=[*kept, *(m for m in self.mods if m.key not in have)])
 
     def changes(self, lock: Lock) -> Changes:
         c = Changes()

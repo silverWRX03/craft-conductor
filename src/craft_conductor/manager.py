@@ -454,6 +454,13 @@ class Manager:
             return level_dir(self.server_dir) / "datapacks" / mod.filename  # (never outside the server)
         return self.mods_dir / mod.filename
 
+    def unlisted_mods(self) -> list[ModFile]:
+        """Installed mods that aren't in the mod list any more, or were moved to players' mods: the next start takes them
+        off (#610). A quick look at what's noted: whether one is only listed by another name is for the check to say."""
+        listed = {f"{s.source}:{s.id}" for s in self.config.mods}
+        return [m for m in self.lock.mods if m.key in self.config.client.only
+                or (m.dependency_of is None and not {m.key, m.listed_as} & listed)]
+
     def gone_mods(self) -> list[ModFile]:
         """The installed mods (in the lock file) whose file isn't there any more: deleted or moved by hand. An update
         check doesn't see it (it compares versions), and putting it back unasked would undo what someone did."""

@@ -1,0 +1,125 @@
+"""#610: a mod that was removed, or moved to Players, is off the server at the next start, also with Auto-update off;
+nothing else is updated with it."""
+
+import textwrap
+
+import pytest
+
+from craft_conductor import config as configmod
+
+import conftest
+from test_hub import login
+from test_web import wait_for
+
+# The fake server; it doesn't start while the mod's file named in blame.txt is there (then: what it prints).
+BLAMED = textwrap.dedent("""\
+    import pathlib, sys
+    b = pathlib.Path("blame.txt")
+    if b.exists():
+        jar, words = b.read_text().split("|", 1)
+        if (pathlib.Path("mods") / jar).exists():
+            print("[main/ERROR]: " + words, flush=True)
+            print(f"\\tat com.example.Bad.init(Bad.java:1) [{jar}:?]", flush=True)
+            sys.exit(1)
+""") + conftest.FAKE_SERVER
+BUG, PLAYERS_ONLY = "mod failed to load", "java.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen"
+
+
+@pytest.fixture
+def server(hub_env, modrinth):
+    """A stopped server with Auto-update off. Bad Mod needs Its Library and Shared Library; Good Mod needs Shared
+    Library too, and its newer build, which waits for the owner, doesn't."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    (d.m.server_dir / "fake_server.py").write_text(BLAMED)
+    for pid, slug, name, deps in (("ITSLIBRA", "itslib", "Its Library", []), ("SHAREDLI", "sharedlib", "Shared Library", []),
+                                  ("GOODGOOD", "good", "Good Mod", ["SHAREDLI"]), ("OPTIONAL", "extra", "Extra", []),
+                                  ("BADBADBA", "badmod", "Bad Mod", ["SHAREDLI", "ITSLIBRA"])):
+        modrinth.project(pid, slug, name)
+        modrinth.version(pid, "1.0", ["1.21.1"], filename=f"{slug}-1.0.jar", deps=deps)
+    s = Server(d, c)
+    for slug in ("badmod", "good", "extra"):
+        assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": slug})[0] == 200
+    configmod.set_mod_required(d.m.config.path, "modrinth", "extra", False)
+    d.m.reload_config()
+    assert c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    assert s.start()["state"] == "running"
+    d.stop_server()
+    assert s.jars() == {"badmod-1.0.jar", "itslib-1.0.jar", "sharedlib-1.0.jar", "good-1.0.jar", "extra-1.0.jar"}
+    assert c.post("/api/servers/alpha/settings", {"auto_upgrade": False})[0] == 200
+    modrinth.version("GOODGOOD", "1.1", ["1.21.1"], filename="good-1.1.jar")
+    modrinth.version("SHAREDLI", "1.1", ["1.21.1"], filename="sharedlib-1.1.jar")
+    return s
+
+
+class Server:
+    def __init__(self, d, c):
+        self.d, self.c = d, c
+
+    def start(self) -> dict:
+        """Press Start; how it went: the status once it runs, or once it didn't."""
+        status = lambda: self.c.get("/api/servers/alpha/status")[1]  # noqa: E731
+        wait_for(lambda: status()["job"] is None, timeout=30)
+        self.d.last_job = None
+        assert self.c.post("/api/servers/alpha/server/start", {})[0] == 200
+        wait_for(lambda: self.d.last_job is not None and status()["job"] is None, timeout=60)
+        return status()
+
+    def jars(self) -> set[str]:
+        return {p.name for p in (self.d.m.server_dir / "mods").glob("*.jar")} - {"FAPI-0.1.jar"}
+
+
+REST = {"sharedlib-1.0.jar", "good-1.0.jar", "extra-1.0.jar"}  # (at the builds they had)
+
+
+@pytest.mark.parametrize("how", ["remove", "players"])
+def test_the_next_start_runs_without_it(server, how):
+    s, m = server, server.d.m
+    (m.server_dir / "blame.txt").write_text("badmod-1.0.jar|" + (BUG if how == "remove" else PLAYERS_ONLY))
+    p = s.start()["problem"]
+    if how == "remove":
+        action = next(a for a in p["actions"] if a["kind"] == "remove-mod")
+        assert s.c.post("/api/servers/alpha/problem/fix", {"kind": "remove-mod", "filename": action["filename"]})[0] == 200
+    else:  # (by itself, #585)
+        assert "Start again to play without it" in p["fixed"], p
+    now = s.start()
+    assert now["state"] == "running" and now["problem"] is None, now
+    assert s.jars() == REST  # (its own library goes with it; the shared one stays)
+    lib = next(x for x in m.lock.mods if x.name == "Shared Library")
+    assert lib.dependency_of == "modrinth:GOODGOOD"  # (Manage Mods shows it under the one that needs it now)
+    s.d.stop_server()
+    assert s.start()["state"] == "running" and s.jars() == REST
+
+
+def test_a_mod_that_is_still_listed_stays(server, http):
+    """One that can't be found on its site any more isn't one that was removed."""
+    for key in [k for k in http.json if "OPTIONAL" in k or "/extra" in k]:
+        del http.json[key]
+    http.json[f"{conftest.MODRINTH}/projects"] = [p for p in http.json[f"{conftest.MODRINTH}/projects"] if p["id"] != "OPTIONAL"]
+    assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert server.start()["state"] == "running" and server.jars() == REST
+
+
+def test_the_mod_sites_are_only_asked_when_a_mod_goes(server, monkeypatch):
+    asked = []
+    check = server.d.m.check
+    monkeypatch.setattr(server.d.m, "check", lambda *a, **kw: asked.append(a) or check(*a, **kw))
+    assert server.start()["state"] == "running" and not asked
+    server.d.stop_server()
+
+    def offline(*a, **kw):
+        raise OSError("no internet")
+    monkeypatch.setattr(server.d.m, "check", offline)  # (then it starts as it is, as when an update can't be looked for)
+    before = server.jars()
+    assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert server.start()["state"] == "running" and server.jars() == before
+
+
+def test_it_comes_back_when_the_server_does_not_start_without_it(server):
+    """As for an update: what doesn't start is undone."""
+    before = server.jars()
+    (server.d.m.server_dir / "fake_server.py").write_text(
+        "import pathlib, sys\nif not (pathlib.Path('mods') / 'badmod-1.0.jar').exists(): sys.exit('it is needed')\n" + conftest.FAKE_SERVER)
+    assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert server.start()["state"] == "running" and server.jars() == before
