@@ -5299,5 +5299,11 @@
   "Clear the address": "Effacer l'adresse",
   "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "server-ip, dans les réglages du serveur, contient une adresse qui n'est pas celle de cet ordinateur, donc ce serveur ne peut pas démarrer.",
   "A new router may have given this computer another address.": "Un nouveau routeur a peut-être donné une autre adresse à cet ordinateur.",
-  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip est vide maintenant : le serveur utilise toutes les adresses de cet ordinateur dès son prochain démarrage"
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip est vide maintenant : le serveur utilise toutes les adresses de cet ordinateur dès son prochain démarrage",
+  "A mod needs a newer Java": "Un mod a besoin d'un Java plus récent",
+  "{mod} needs a newer Java": "{mod} a besoin d'un Java plus récent",
+  "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "Quelque chose sur ce serveur a été fait pour un Java plus récent que celui de ce Minecraft, très probablement un mod.",
+  "What Minecraft said may name it: remove it, or use another version of it.": "Ce que Minecraft a dit le nomme peut-être : retirez-le ou utilisez-en une autre version.",
+  "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} a été fait pour un Java plus récent que celui de ce Minecraft.",
+  "Remove it (or switch it off), or use another version of it.": "Retirez-le (ou désactivez-le), ou utilisez-en une autre version."
 }

@@ -272,3 +272,68 @@ def test_an_address_that_is_right_or_a_name_is_left_alone(tmp_path):
         (tmp_path / "server.properties").write_text(f"server-ip={ip}\n")
         assert explain.explain(said, tmp_path, kind="start")["cause"] == cause
     assert explain.explain(said, kind="start")["cause"] == "port"
+
+
+# ------------------------------------------------------------------- #624
+REFUSED = ("java.lang.UnsupportedClassVersionError: com/example/good/GoodMod has been compiled by a more recent version of the Java "
+           "Runtime (class file version 69.0), this version of the Java Runtime only recognizes class file versions up to 65.0")
+
+
+def _with_class(path, mod_id="goodmod", name="Good Mod", cls="com/example/good/GoodMod"):
+    import json
+    import zipfile
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("fabric.mod.json", json.dumps({"id": mod_id, "name": name}))
+        z.writestr(cls + ".class", b"")
+    return path
+
+
+def test_the_mod_that_needs_a_newer_java_is_named(server):
+    """Java's own words name a class: the mod whose file has it. The button that picks the Java would change nothing."""
+    assert server.d.m.config.java_version is None
+    server.says(f"if there:\n    print('Exception in thread \"main\" ' + {REFUSED!r}, flush=True)\n    sys.exit(1)\n")
+    _with_class(server.dir / "mods" / GOOD)
+    p = server.start()["problem"]
+    assert p["cause"] == "mod" and p["title"] == "Good Mod needs a newer Java" and "another version" in p["words"], p
+    assert [(a["kind"], a["filename"]) for a in p["actions"]] == [("remove-mod", GOOD)] and "class file version 69" in p["evidence"]
+    assert server.c.post("/api/servers/alpha/problem/fix", {"kind": "remove-mod", "filename": GOOD})[0] == 200
+    assert server.start()["state"] == "running" and server.starts() == ["True", "False"]
+
+
+def test_a_java_chosen_by_hand_that_is_too_old(server):
+    """The button is for this: Minecraft doesn't run at all, and picking the Java by itself puts it right."""
+    from craft_conductor import config as configmod
+    m = server.d.m
+    configmod.set_value(m.config.path, "java", "version", str(m.lock.java_major - 4))
+    m.reload_config()
+    p = server.start()["problem"]
+    assert p["cause"] == "java" and [a["kind"] for a in p["actions"]] == ["java-auto"] and p["evidence"] == "", p
+    assert server.c.post("/api/servers/alpha/problem/fix", {"kind": "java-auto"})[0] == 200
+    assert m.config.java_version is None and server.start()["state"] == "running"
+
+
+def test_which_mod_needs_the_newer_java(tmp_path):
+    from types import SimpleNamespace
+    (tmp_path / "mods").mkdir()
+    _with_class(tmp_path / "mods" / GOOD)
+    _with_class(tmp_path / "mods" / "mine.jar", "mine", "Mine", "org/mine/Main")
+    mods = [SimpleNamespace(name="Good Mod", filename=GOOD)]
+
+    def says(*lines):
+        return explain.explain([*lines], tmp_path, mods, kind="start", java_auto=False)
+
+    # The class is another mod's than the one that was loading: a file of your own is switched off.
+    e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
+             "Caused by: java.lang.UnsupportedClassVersionError: org/mine/Main has been compiled by a more recent version of the Java Runtime")
+    assert e["title"] == "Mine needs a newer Java" and [a["kind"] for a in e["actions"]] == ["disable-jar"]
+    # A class in none of the files (one of a library inside a mod): the mod the error is about.
+    e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
+             "Caused by: java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime")
+    assert e["title"] == "Good Mod needs a newer Java"
+    # Nobody named: said so, without a button that does nothing.
+    e = says("java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime")
+    assert e["cause"] == "java" and e["actions"] == [] and "lib/Inside" in e["evidence"]
+    # A class a mod looked for and didn't need isn't the reason.
+    e = says("[main/WARN]: Error loading class: lib/Inside (java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a "
+             "more recent version of the Java Runtime)", "[main/ERROR]: oops", f"\tat x.Y(Y.java:1) [{GOOD}:?]")
+    assert e["title"] == "Good Mod stopped the server"

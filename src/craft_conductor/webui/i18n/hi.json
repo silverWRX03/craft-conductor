@@ -5299,5 +5299,11 @@
   "Clear the address": "पता खाली करें",
   "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "सर्वर की सेटिंग्स में server-ip में ऐसा पता है जो इस कंप्यूटर का नहीं है, इसलिए यह सर्वर शुरू नहीं हो सकता।",
   "A new router may have given this computer another address.": "हो सकता है नए राउटर ने इस कंप्यूटर को दूसरा पता दिया हो।",
-  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip अब खाली है: अगली बार शुरू होने से सर्वर इस कंप्यूटर के सभी पतों का इस्तेमाल करेगा"
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip अब खाली है: अगली बार शुरू होने से सर्वर इस कंप्यूटर के सभी पतों का इस्तेमाल करेगा",
+  "A mod needs a newer Java": "किसी मॉड को नया Java चाहिए",
+  "{mod} needs a newer Java": "{mod} को नया Java चाहिए",
+  "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "इस सर्वर पर कुछ ऐसा है जो इस Minecraft के Java से नए Java के लिए बना है, शायद कोई मॉड।",
+  "What Minecraft said may name it: remove it, or use another version of it.": "Minecraft ने जो कहा उसमें शायद उसका नाम हो: उसे हटाएँ, या उसका कोई दूसरा संस्करण इस्तेमाल करें।",
+  "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} इस Minecraft के Java से नए Java के लिए बना है।",
+  "Remove it (or switch it off), or use another version of it.": "इसे हटाएँ (या बंद करें), या इसका कोई दूसरा संस्करण इस्तेमाल करें।"
 }

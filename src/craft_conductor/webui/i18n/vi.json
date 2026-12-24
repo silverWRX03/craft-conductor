@@ -5299,5 +5299,11 @@
   "Clear the address": "Xóa địa chỉ",
   "server-ip, in the server's settings, holds an address that isn't this computer's, so this server can't start.": "server-ip, trong cài đặt của máy chủ, chứa một địa chỉ không phải của máy tính này, nên máy chủ này không thể khởi động.",
   "A new router may have given this computer another address.": "Có thể router mới đã cấp cho máy tính này một địa chỉ khác.",
-  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip giờ đã trống: máy chủ dùng mọi địa chỉ của máy tính này từ lần khởi động sau"
+  "server-ip is empty now: the server uses every address this computer has from its next start": "server-ip giờ đã trống: máy chủ dùng mọi địa chỉ của máy tính này từ lần khởi động sau",
+  "A mod needs a newer Java": "Một mod cần Java mới hơn",
+  "{mod} needs a newer Java": "{mod} cần Java mới hơn",
+  "Something on this server was built for a newer Java than the one this Minecraft uses, most likely a mod.": "Có thứ gì đó trên máy chủ này được tạo cho Java mới hơn Java mà bản Minecraft này dùng, rất có thể là một mod.",
+  "What Minecraft said may name it: remove it, or use another version of it.": "Có thể những gì Minecraft báo có nêu tên nó: hãy gỡ nó hoặc dùng phiên bản khác của nó.",
+  "{mod} was built for a newer Java than the one this Minecraft uses.": "{mod} được tạo cho Java mới hơn Java mà bản Minecraft này dùng.",
+  "Remove it (or switch it off), or use another version of it.": "Hãy gỡ nó (hoặc tắt nó), hoặc dùng phiên bản khác của nó."
 }

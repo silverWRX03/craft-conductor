@@ -112,7 +112,7 @@ SHOWN = {
     "perf.py": ("verdict",),
     "folders.py": ("places",),                                 # (Choose a folder's first list)
     "tunnel.py": ("check",),                                   # (whether playit.gg's address works)
-    "explain.py": ("missing_problem", "explain"),              # (the Dashboard's box: what went wrong)
+    "explain.py": ("missing_problem", "explain", "left_running", "_newer_java_problem", "_without"),  # (what went wrong)
     "daemon.py": ("_players_only_fix", "_setup_conflict"),
     "diagnose.py": ("summary",),
     "doctor.py": ("firewall_check", "run", "internet_check", "playit_internet_check"),  # (Check my setup)
@@ -140,6 +140,7 @@ SHOWN_AS = {"upnp.py": lambda x: x[0].upper() + x[1:] + "."}   # (a file whose t
 # Module constants whose texts are shown: (file, name) -> how (each as it is, and the lag finder's in a sentence too).
 SHOWN_WORDS = {
     ("explain.py", "CAUSES"): lambda x: [x],
+    ("explain.py", "NOT_OUR_ADDRESS"): lambda x: [x],
     ("lagfinder.py", "KINDS"): lambda x: [x, x[0].lower() + x[1:]],
     ("lagfinder.py", "TIPS"): lambda x: [x],
     ("doctor.py", "NETWORKS"): lambda x: [x],
