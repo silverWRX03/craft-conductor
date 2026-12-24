@@ -996,6 +996,16 @@ def test_what_the_uninstaller_says_is_in_every_language():
         assert not changed, (code, changed[:3])
 
 
+def test_an_error_with_hardly_a_word_never_costs_the_uninstallers_report():
+    """The uninstaller looks for an error's text among the translations' texts with blanks, and an entry with numbered
+    blanks ("{0} of {1}") stopped it, after everything had been deleted (#602)."""
+    from craft_conductor import uninstall
+    for code in web.LANGUAGES:
+        cat = catalog(code)
+        for e in (OSError(), TimeoutError(), RuntimeError("no"), KeyError("x"), RuntimeError("1 of 2")):
+            assert uninstall.phrase("{path} couldn't be deleted ({why})", path="C:\\x", why=uninstall.why(e)).said(cat), (code, e)
+
+
 def _in_each_language(texts, fn="t"):
     """What the page's t() (or another function of i18n.js) makes of each text, in each language."""
     texts, out = list(texts), {}

@@ -101,9 +101,10 @@ def _by_pattern(text: str, translations: Mapping[str, str]) -> str:
     best, found = 0, None
     for words, other in translations.items():
         size = len(re.sub(r"\{\w+\}", "", words))  # (its own letters: at least half the text's, not a few words around a blank)
-        if "{" in words and size > max(best, len(text) // 2):
+        names = re.findall(r"\{(\w+)\}", words)
+        if names and size > max(best, len(text) // 2) and len(set(names)) == len(names) and all(n.isidentifier() for n in names):
             pattern = re.sub(r"\\\{(\w+)\\\}", lambda m: f"(?P<{m[1]}>.+?)", re.escape(words))
-            if len(set(names := re.findall(r"\{(\w+)\}", words))) == len(names) and (m := re.fullmatch(pattern, text)):
+            if m := re.fullmatch(pattern, text):
                 best, found = size, _filled(other, m.groupdict())
     return found or text
 
