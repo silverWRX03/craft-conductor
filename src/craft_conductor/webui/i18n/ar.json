@@ -5309,5 +5309,7 @@
   "server stopped: stop was typed in its console": "توقف الخادم: كُتب stop في وحدة التحكم الخاصة به",
   "server stopped: {name} used /stop in the game": "توقف الخادم: استخدم {name} الأمر /stop في اللعبة",
   "server stopped over RCON: another program sent it stop": "توقف الخادم عبر RCON: أرسل إليه برنامج آخر الأمر stop",
-  "stop was used before the update went in: the server stays off": "استُخدم stop قبل تثبيت التحديث: يبقى الخادم متوقفًا"
+  "stop was used before the update went in: the server stays off": "استُخدم stop قبل تثبيت التحديث: يبقى الخادم متوقفًا",
+  "Added since the update began, so kept but switched off: {file}": "أُضيف بعد بدء التحديث، لذا أُبقي عليه لكنه متوقف: {file}",
+  "Same file name as the update's, so kept but switched off: {file}": "له اسم أحد ملفات التحديث نفسه، لذا أُبقي عليه لكنه متوقف: {file}"
 }

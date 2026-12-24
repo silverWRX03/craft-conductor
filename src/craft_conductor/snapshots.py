@@ -334,7 +334,20 @@ def _own_names(kept: dict[str, str]) -> list[str]:
 
 
 def _kept(own: list[str]) -> str:
-    return f"Not in this backup, so kept but switched off: {', '.join(own[:5]) + (', …' if len(own) > 5 else '')}"
+    return f"Not in this backup, so kept but switched off: {ownfiles.names(own)}"
+
+
+def undo_update(archive: Path, m) -> list[str]:
+    """Put the server's files back after an update that failed or was cut off, its mod list being still the one from
+    before it: the names of the owner's own mod files that aren't in the backup, treated as in roll_back."""
+    note = load(archive) or {}
+    result = backup.restore(archive, m.server_dir, ownfiles.own_files(m, undoing=True))
+    ownfiles.settle(m, whole=True)
+    try:
+        return _own_files_as_then(m, note.get("client_mods"), result)
+    except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
+        log.warning("undoing an update: couldn't put a mod file of your own back where it was: %s", e)
+        return _own_names(result["own"])
 
 
 def restore_files(archive: Path, m) -> tuple[dict, str]:

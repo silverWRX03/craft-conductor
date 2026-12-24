@@ -131,7 +131,7 @@ def cmd_create(args) -> int:
         return 1
     booted = m.eula_accepted()
     result = m.apply(decision.plan, verify=booted)
-    print(result.message)
+    print(result.text)
     if not result.ok:
         return 1
     print(f"\nserver built in {root}")
@@ -262,7 +262,7 @@ def cmd_update(args) -> int:
         if input("\napply? [y/N] ").strip().lower() not in ("y", "yes"):
             return 1
     result = m.apply(decision.plan, restart=False)
-    print(result.message)
+    print(result.text)
     if result.backup:
         print(f"backup: {result.backup}")
     return 0 if result.ok else 1

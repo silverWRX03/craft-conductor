@@ -1224,8 +1224,8 @@ class Daemon:
         except Exception:
             pass
         if not result.ok:
-            raise RuntimeError(result.message)
-        return result.message
+            raise RuntimeError(result.text)
+        return result.text
 
     def make_manager(self):
         hub = getattr(self, "hub", None)
