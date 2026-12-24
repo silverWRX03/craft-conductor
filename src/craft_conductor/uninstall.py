@@ -22,7 +22,9 @@ does its own work through ``Part.remove(runner) -> Outcome``.
 Safety: a path is deleted only if it comes from the inventory, isn't a link or junction, isn't (and
 doesn't hold) the person's home folder, a drive root or a system folder, and is inside one of the
 part's known places (``safe_to_delete``), and nothing is deleted through a link or junction between
-that place and the path, the place included (the part lists such a link for the person instead).
+that place and the path, the place included (the part lists such a link for the person instead; for a
+server's own backups the servers place and the server's folder count too). A link inside a folder that
+goes is only unlinked, and the report says where it led.
 ``run`` checks every path again right before deleting it; a path refused then is a failure in the
 report, never a crash. What a kept place holds is never deleted with a folder around it: that folder
 is deleted one entry at a time around it (a server's own backups folder survives deleting the
@@ -210,7 +212,8 @@ class Part:
     part would delete (its folders, its own backups), kept when that server didn't stop (``run``);
     ``emptied``: folders removed after ``paths`` only if that left them empty (a server folder added
     from elsewhere: never deleted whole); ``system_ok``: paths exempt from the system-folder rule (only
-    this account's Java folder in ProgramData: see ``refusal``)."""
+    this account's Java folder in ProgramData: see ``refusal``); ``above``: places that may hold
+    ``known`` ones: not a reason to delete anything, but no link between one of them and a path either."""
     key: str
     label: str
     present: bool
@@ -224,6 +227,7 @@ class Part:
     per_server: dict[Path, list[Path]] = field(default_factory=dict)
     emptied: list[Path] = field(default_factory=list)
     system_ok: list[Path] = field(default_factory=list)
+    above: list[Path] = field(default_factory=list)
 
 
 @dataclass
@@ -292,6 +296,27 @@ def link_on_the_way(path: Path, known: Iterable[Path]) -> Path | None:
     return None
 
 
+def _leads_elsewhere(top: Path) -> list[tuple[Path, Path]]:
+    """The links and junctions to folders in the folder ``top``, each with where it leads when that's
+    outside ``top``: deleting ``top`` takes only the link (a world kept on another drive, say)."""
+    out: list[tuple[Path, Path]] = []
+    todo = [top]
+    while todo:
+        try:
+            with os.scandir(todo.pop()) as entries:
+                for e in entries:
+                    # (on Windows the listing has this already; elsewhere only a symlink is a link)
+                    if e.is_symlink() or (os.name == "nt" and folders.link_stat(e.stat(follow_symlinks=False))):
+                        target = Path(os.path.realpath(e.path))
+                        if target.is_dir() and not locations.inside(target, top):
+                            out.append((Path(e.path), target))
+                    elif e.is_dir(follow_symlinks=False):
+                        todo.append(Path(e.path))
+        except OSError:
+            continue  # (it can't be looked at, or is gone)
+    return sorted(out)
+
+
 PROGRAM_DATA = r"C:\ProgramData"  # (Windows' ProgramData when the environment doesn't say: tests set their own)
 
 
@@ -328,9 +353,10 @@ def _dangerous(path: Path, home: Path, system_ok: Iterable[Path] = ()) -> str | 
     return None
 
 
-def refusal(path: Path, home: Path, known: Iterable[Path], system_ok: Iterable[Path] = ()) -> str | None:
+def refusal(path: Path, home: Path, known: Iterable[Path], system_ok: Iterable[Path] = (), above: Iterable[Path] = ()) -> str | None:
     """Why ``path`` mustn't be deleted (None: it may be). ``home``: the person's home folder;
-    ``system_ok``: see ``_dangerous`` (only the system-folder rule is relaxed, only for that exact path)."""
+    ``system_ok``: see ``_dangerous`` (only the system-folder rule is relaxed, only for that exact path);
+    ``above``: see ``Part``."""
     path, known, system_ok = Path(path), list(known), list(system_ok)
     if not path.is_absolute():
         return phrase("it isn't a full path")
@@ -348,7 +374,7 @@ def refusal(path: Path, home: Path, known: Iterable[Path], system_ok: Iterable[P
     real = os.path.realpath(path)
     if not any(locations.inside(real, k) for k in holding):
         return phrase("it isn't one of Craft Conductor's places")
-    if link := link_on_the_way(path, holding):
+    if link := link_on_the_way(path, [*holding, *above]):
         return phrase("it's reached through a link or junction ({link})", link=link)
     return None
 
@@ -643,28 +669,35 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
 # ------------------------------------------------------------------ the parts
 def _place_part(inv: Inventory, key: str, label: str, ticked: bool, paths: list[Path], known: list[Path],
                 deleted: str, kept: str, per_server: dict[Path, list[Path]] | None = None,
-                notes: list[str] | None = None, emptied: list[Path] | None = None) -> Part:
+                notes: list[str] | None = None, emptied: list[Path] | None = None, above: Iterable[Path] = ()) -> Part:
     """A part made of folders in places (servers, backups, exports). Ticked: what's kept is carved
-    out, and nothing is deleted through a link or junction (R10): it's listed for the person, with
-    ``notes`` (what else is left for them); ``emptied``: folders removed afterwards if that left them empty."""
+    out, and nothing is deleted through a link or junction (R10), between a place in ``above`` and a
+    known one either (``Part``): it's listed for the person, with ``notes`` (what else is left for
+    them); ``emptied``: folders removed afterwards if that left them empty."""
     present = bool(paths)
     known = [k for k in known if k is not None]
     manual = None
     if ticked:
-        carved, paths, links = _carve(paths, inv.keep, inv.user_home), [], []
+        carved, paths, links, left = _carve(paths, inv.keep, inv.user_home), [], [], []
         for p in carved:
-            link = link_on_the_way(p, known)
-            if link is None:
+            if link := link_on_the_way(p, known):
+                if not any(_lex(link) == _lex(x) for x in links):
+                    links.append(link)
+            elif link := link_on_the_way(p, above):
+                # (named itself: the rest of what's behind that link isn't this part's, and may be kept)
+                left.append(phrase("{path} is reached through a link or junction ({link}), so it wasn't deleted; "
+                                   "delete it yourself if you don't want it", path=p, link=link))
+            else:
                 paths.append(p)
-            elif not any(_lex(link) == _lex(x) for x in links):
-                links.append(link)
         if links:
             these = ", ".join(str(x) for x in links)
             manual = about(label, phrase("{links} is a link or junction, so nothing was deleted through it; delete what's in it "
                                          "yourself if you don't want it any more", links=these) if len(links) == 1 else
                            phrase("{links} are links or junctions, so nothing was deleted through them; delete what's in them "
                                   "yourself if you don't want it any more", links=these))
+        if links or left:
             deleted = phrase("{deleted} (not what's behind a link or junction: see what's left for you to do)", deleted=deleted)
+        notes = [*left, *(notes or [])]
         if present and notes:
             manual = together("; ", [manual, *notes] if manual else [about(label, notes[0]), *notes[1:]])
     home = inv.user_home
@@ -672,7 +705,7 @@ def _place_part(inv: Inventory, key: str, label: str, ticked: bool, paths: list[
     return Part(key=key, label=label, present=present, action=(deleted if ticked else kept) if present else phrase("nothing here"),
                 paths=paths, manual=manual, kept=present and not ticked,
                 known=[k for k in known if not _dangerous(k, home)], user_home=home, per_server=guards,
-                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)])
+                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)], above=list(above))
 
 
 def _export_members(folder: Path) -> list[Path]:
@@ -717,7 +750,9 @@ def _backups_part(inv: Inventory) -> Part:
                        phrase("deleted: every server's backups (and their copies in the backup copy folder) (your other files "
                               "in a backups folder stay)") if copies else
                        phrase("deleted: every server's backups (your other files in a backups folder stay)"),
-                       phrase("kept in {folder}", folder=where), {root: inv.backups_of(sid) for sid, root in inv.servers.items()})
+                       phrase("kept in {folder}", folder=where), {root: inv.backups_of(sid) for sid, root in inv.servers.items()},
+                       # (backups in a server's folder: the servers place, or that folder, may be a link, #643)
+                       above=[inv.places["servers"], *inv.servers.values()])
 
 
 def _servers_part(inv: Inventory) -> Part:
@@ -1766,10 +1801,14 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
         except OSError as e:
             out.failed.append(about(part.label, phrase("{path} couldn't be looked at ({why})", path=path, why=why(e))))
             continue
-        no = refusal(path, home, part.known, part.system_ok)
+        no = refusal(path, home, part.known, part.system_ok, part.above)
         if no:
             out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
             continue
+        if stat.S_ISDIR(st.st_mode):  # (what links in it lead to stays: said, as the link itself goes, #643)
+            out.manual += [about(part.label, phrase("{link} leads to {target} (a link or junction), and nothing was deleted there; "
+                                                    "delete it yourself if you don't want it any more", link=link, target=target))
+                           for link, target in _leads_elsewhere(path)]
         try:
             if stat.S_ISDIR(st.st_mode):
                 runner.delete_tree(path)
