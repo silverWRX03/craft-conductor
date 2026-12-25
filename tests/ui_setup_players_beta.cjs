@@ -1,7 +1,8 @@
 // The setup page of an unfinished server: mods with only beta builds, ticked in the mod browser with Show
 // beta/alpha builds, keep that choice as friends' mods too, in the check and in what Create my server sends;
-// also one moved to players' mods after the test start blamed it (see test_players_early_builds.py, #585).
-// Prints the three bodies, as JSON, on its last line.
+// also one moved to players' mods after the test start blamed it (see test_players_early_builds.py, #585). What the
+// page says then: why it stopped the server and what each button does, as on the Dashboard (#620).
+// Prints the four bodies, as JSON, on its last line.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 (async () => {
@@ -59,12 +60,40 @@ const assert = require('node:assert/strict');
   const first = await pressCreate();
   // Its test start blames one of them, which wasn't in friends' mods (any more).
   await page.evaluate(() => { setupState.clientMods.delete('voicechat'); setupState.clientMeta.delete('voicechat'); });
-  failed = { name: 'set up server', ok: false, finished: Date.now() / 1000,
-    message: 'the server stopped: this mod is the problem: Simple Voice Chat (it only runs on the client)' };
+  const fails = (mod, said) => { failed = { name: 'set up server', ok: false, finished: Date.now() / 1000,
+    message: `server did not finish starting. It looks like this mod is the problem: ${mod} (it crashed while loading):\n${said}` }; };
+  const card = page.locator('.players-only');
+  const says = async (yes, no) => {
+    const text = await card.innerText();
+    for (const x of yes) assert.ok(text.includes(x), `${x} isn't in: ${text}`);
+    for (const x of no) assert.ok(!text.includes(x), `${x} is in: ${text}`);
+  };
+  const each = ["Nothing has been changed, so you decide.", "Not on the server, but in your friends' download.",
+    "Not on the server, and not in your friends' download.", 'Then press Create my server to try again.'];
+  fails('Simple Voice Chat', '[main/ERROR]: Failed to start the minecraft server\njava.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen');
+  await card.waitFor();
+  await says(["It looks like Simple Voice Chat tried to use a part of Minecraft that only players' computers have", "can't tell which", ...each], ['blocks and items']);
   await page.getByRole('button', { name: "Move Simple Voice Chat to players' mods" }).click();
   await page.waitForFunction(() => !setupState.mods.has('voicechat') && setupState.clientMods.has('voicechat'));
   const moved = await pressCreate();
+  // One that says it itself, with a world imported; left out, it's in no list any more.
+  const world = (picked) => page.evaluate((w) => { setupState.world = w; }, picked);
+  await world({ world: 'save:0123456789abcdef', name: 'Our world' });
+  fails('Recipe Viewer', '[12:00:01] [main/ERROR]: (recipes) Recipe Viewer 1.0 is a client-side only mod');
+  await page.getByRole('button', { name: 'Leave Recipe Viewer out' }).waitFor();
+  await says(["Recipe Viewer says that it's only for players' computers.", 'blocks and items', ...each], ['It looks like', "can't tell"]);
+  if (process.env.CRAFT_UI_SHOTS) await page.evaluate(() => { for (const x of document.querySelectorAll('.toast')) x.remove(); }).then(() => card.screenshot({ path: `${process.env.CRAFT_UI_SHOTS}/setup-players-only.png` }));
+  await page.getByRole('button', { name: 'Leave Recipe Viewer out' }).click();
+  await page.waitForFunction(() => !setupState.mods.has('recipes'));
+  await world(null);
+  const left = await pressCreate();
+  // Neither another mod's sentence nor Mixin's harmless lines say that of this one.
+  await page.evaluate(() => setupState.mods.set('recipes', { name: 'Recipe Viewer', explicit: true, required: true, by: new Set(), bad: '' }));
+  fails('Recipe Viewer', '[main/WARN]: Error loading class: net/minecraft/client/Minecraft (java.lang.ClassNotFoundException: net/minecraft/client/Minecraft)\n' +
+    '[main/INFO]: Sodium is a client-side only mod\n[main/ERROR]: config/recipes.json is broken');
+  await page.locator('.notice.bad', { hasText: 'config/recipes.json is broken' }).waitFor();
+  assert.equal(await card.count(), 0);
   assert.deepEqual(errors, []);
   await browser.close();
-  console.log(JSON.stringify({ check: checked, create: first, moved }));
+  console.log(JSON.stringify({ check: checked, create: first, moved, left }));
 })().catch((e) => { console.error(e); process.exit(1); });

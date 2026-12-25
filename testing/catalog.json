@@ -8065,7 +8065,7 @@
   {
     "id": 912,
     "section": "Feature: Move a mod to players' mods (#94)",
-    "step": "Add a client-only mod that Modrinth doesn't know to a server so it stops at start: the Dashboard says it only runs on players' computers and offers Move … to players' mods; pressing it and starting again works, the mod is in the friends' download, and Manage Mods → Put back on the server undoes it.",
+    "step": "Add a client-only mod that Modrinth doesn't know to a server so it stops at start: the Dashboard says it looks like the mod tried to use a part of Minecraft only players' computers have, and offers Move … to players' mods; pressing it and starting again works, the mod is in the friends' download, and Manage Mods → Put back on the server undoes it.",
     "type": "Core",
     "tags": [
       "minecraft"
@@ -8478,7 +8478,7 @@
   {
     "id": 959,
     "section": "Fix: setup keeps your choices after a failed first start (#174)",
-    "step": "New server -> A modpack -> Modrinth -> Actium 2602.1-neoforge (Controlify is marked for the server) with a name, a port other than 25565 and Only friends at home; Create my server. The first start fails on Controlify: the setup page still shows the modpack, name and port, and offers Move Controlify to players' mods / Leave Controlify out. Move it, press Create my server: the server is made with the modpack, name and port, and Controlify is in the friends' download, not on the server.",
+    "step": "New server -> A modpack -> Modrinth -> Actium 2602.1-neoforge (Controlify is marked for the server) with a name, a port other than 25565 and Only friends at home; Create my server. The first start fails on Controlify: the setup page still shows the modpack, name and port, says why Controlify stopped the server and that you decide, and offers Move Controlify to players' mods / Leave Controlify out, with what each does. Move it, press Create my server: the server is made with the modpack, name and port, and Controlify is in the friends' download, not on the server.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -8630,7 +8630,7 @@
   {
     "id": 978,
     "section": "Fix: own client-only mod file explained (#189)",
-    "step": "Mods -> Add a mod file: a client-only mod jar Modrinth doesn't recognise. Start: Dashboard says it only runs on players' computers (no 'check for an update'), with Move ... to players' mods and Switch ... off. Move: it's in Friends -> players' mods (own files) and the server starts.",
+    "step": "Mods -> Add a mod file: a client-only mod jar Modrinth doesn't recognise. Start: the Dashboard says it looks like the mod tried to use a part of Minecraft only players' computers have (no 'check for an update'), with Move ... to players' mods and Switch ... off. Move: it's in Friends -> players' mods (own files) and the server starts.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -8831,7 +8831,7 @@
   {
     "id": 1003,
     "section": "Fix: Fabric 'provided by' start errors explained (#231)",
-    "step": "Fabric server, Mods -> Add a mod file: a client-only mod jar Modrinth doesn't recognise whose main entrypoint reaches for net.minecraft.client. Start: the Dashboard says '<its name> only runs on players' computers' with Move ... to players' mods and Switch ... off.",
+    "step": "Fabric server, Mods -> Add a mod file: a client-only mod jar Modrinth doesn't recognise whose main entrypoint reaches for net.minecraft.client. Start: the Dashboard says '<its name> stopped the server' and that it looks like it tried to use a part of Minecraft only players' computers have, with Move ... to players' mods and Switch ... off.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

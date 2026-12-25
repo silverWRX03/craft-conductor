@@ -17,8 +17,8 @@ views.setup = () => {
 
   const field = (label, input, hint) => h("label", {}, label, input, hint ? h("span", { class: "muted small" }, hint) : null);
 
-  // The test start blamed a mod that only runs on players' computers: offer what the Dashboard does,
-  // here, where the choices can still change (the modpack's mod is left off the server).
+  // The test start blamed a mod that may be one only players run: what the Dashboard says (explain.py, #620) and
+  // offers, here, where the choices can still change (the modpack's mod is left off the server).
   const playersOnlyFix = (error) => {
     if (st.playersOnlyDone) return h("div", { class: "small mt-s ok-text" }, tf(st.playersOnlyDone.toPlayers ? "✓ {name} goes in players' mods instead of on the server. Press Create my server to try again."
       : "✓ {name} is left out. Press Create my server to try again.", st.playersOnlyDone));
@@ -37,17 +37,25 @@ views.setup = () => {
         st.clientMods.set(c.key, c.name);
         if (channel && channel !== "release") st.clientMeta.set(c.key, { ...st.clientMeta.get(c.key), channel });  // (its early builds: #585)
         st.friends = true;
+      } else {  // (one that runs on both sides was put in the friends' mods too)
+        st.clientMods.delete(c.key);
+        st.clientMeta.delete(c.key);
       }
       st.playersOnlyDone = { name: c.name, toPlayers };
       setupChanged();
       renderForm(error);
     };
-    return h("div", { class: "mt-s" },
-      h("p", { class: "small" }, tf("{name} only runs on players' computers, so the server can't start with it. ", { name: c.name }) +
-        t("Move it to players' mods (it goes in your friends' download instead), or leave it out, then try again.")),
-      h("div", { class: "row" },
-        h("button", { type: "button", class: "btn small primary", onclick: () => apply(true) }, tf("Move {name} to players' mods", { name: c.name })),
-        h("button", { type: "button", class: "btn small", onclick: () => apply(false) }, tf("Leave {name} out", { name: c.name }))));
+    const why = c.says ? [tf("{mod} says that it's only for players' computers.", { mod: c.name })]
+      : [tf("It looks like {mod} tried to use a part of Minecraft that only players' computers have, such as its menus: a server has no screen.", { mod: c.name }),
+        t("It may be a mod that only players need, or one with a fault: Craft Conductor can't tell which.")];
+    const choice = (label, toPlayers, note) => h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small primary",
+      onclick: () => apply(toPlayers) }, tf(label, { name: c.name })), h("span", { class: "small grow" }, note));
+    return h("div", { class: "mt-s players-only" },
+      h("p", { class: "small" }, [...why, t("Nothing has been changed, so you decide.")].join(" ")),
+      choice("Move {name} to players' mods", true, "Not on the server, but in your friends' download."),
+      choice("Leave {name} out", false, "Not on the server, and not in your friends' download."),
+      st.world ? h("p", { class: "small" }, "Either way, blocks and items it added to the world you're importing go too. The world you picked stays as it is.") : null,
+      h("p", { class: "small" }, "Then press Create my server to try again."));
   };
 
   // A choice redraws the form: keyboard focus stays where it was (the same field, or the server type that was
