@@ -163,6 +163,18 @@ def test_what_only_another_loader_needs_isnt_asked_for(tmp_path, http, modrinth)
     assert problems == [] and [e["name"] for e in entries] == ["Zoomify", "KotlinLangForge", "YACL"]
 
 
+def test_another_loaders_mod_listed_by_mistake_costs_nothing(tmp_path, http, modrinth):
+    """Some files for one loader list another loader's library too (Dynamic Crosshair's for NeoForge: Fabric API)."""
+    modrinth.project("DYN", "dynamiccrosshair", "Dynamic Crosshair", server_side="unsupported", loaders=("fabric", "neoforge"))
+    modrinth.version("DYN", "9.0", ["1.21.1"], deps=["FAB"], loaders=("neoforge",))
+    modrinth.project("FAB", "fabric-api", "Fabric API", loaders=("fabric",))
+    modrinth.version("FAB", "0.1", ["1.21.1"])
+    store = friendextras.Store(tmp_path, "Weekend Server")
+    store.add("mod", "DYN", "dynamiccrosshair", "Dynamic Crosshair")
+    entries, problems = friendextras.resolve(http, store.load(), pack(loader="neoforge"), set())
+    assert problems == [] and [e["name"] for e in entries] == ["Dynamic Crosshair"]
+
+
 def test_a_mod_isnt_installed_without_the_one_it_needs(tmp_path, http, modrinth):
     """#665: Continue left out only the mod that was needed, which the friend never picked, and Minecraft can refuse to
     start then. The mod that needs it goes, with what only that one brought along; the others stay."""
