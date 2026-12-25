@@ -85,9 +85,11 @@ def test_what_was_put_right_is_on_the_page_once(hub_env):
     d = hub.get("alpha")
     staging = d.m.server_dir.with_name(d.m.server_dir.name + ".restoring")
     (staging / "server").mkdir(parents=True)
+    (d.m.server_dir / ".world.replaced").mkdir()  # (and a world that was being replaced: a line each, #550)
     assert d.m.recover()
     [r] = c.get("/api/hub")[1]["recovered"]
     assert r["sid"] == "alpha" and "stopped in the middle of something" in r["message"] and r["time"]
+    assert r["message"].endswith(".\nalso: the world was put back (replacing it had been interrupted)")
     assert not staging.exists()
 
 

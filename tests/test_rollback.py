@@ -333,10 +333,10 @@ def test_the_saved_reason_of_a_failed_start_says_why():
     err = UpgradeError("server did not finish starting:\n[12:00:00] [main/INFO]: Loading\n"
                        "Error occurred during initialization of VM\nCould not reserve enough space for 1048576KB object heap\n"
                        "[12:00:01] [main/INFO]: done")
-    assert failure_reason(err) == "server did not finish starting: Could not reserve enough space for 1048576KB object heap"
-    assert failure_reason(UpgradeError("server did not finish starting:\n")) == "server did not finish starting (the server printed nothing)"
+    assert failure_reason(err) == "server did not finish starting:\nCould not reserve enough space for 1048576KB object heap"
+    assert failure_reason(UpgradeError("server did not finish starting:\n")) == "server did not finish starting:\n(the server printed nothing)"
     assert failure_reason(UpgradeError("server did not finish starting. Sodium is client-only:\nUnknown line\nlast line")) == \
-        "server did not finish starting. Sodium is client-only: last line"
+        "server did not finish starting. Sodium is client-only:\nlast line"
     assert failure_reason(UpgradeError("Update failed: no space")) == "Update failed: no space"
     assert failure_reason(RuntimeError("")) == "RuntimeError('')"
 

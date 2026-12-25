@@ -227,7 +227,8 @@ def test_an_update_whose_mods_wouldnt_start_is_refused(make_config, http, modrin
     cfg = make_config([ModSpec("modrinth", "terralith")])
     m = manager(cfg, http, ["1.21.1"])
     r = update(m)
-    assert not r.ok and "wouldn't start together" in r.message and "lithostitched" in r.message
+    assert not r.ok and "wouldn't start together: Terralith" in r.message and "lithostitched" in r.message
+    assert r.message.endswith("\nChange the version of a mod, or remove it, in Manage Mods.")  # (a line of its own: #550)
     assert not m.lock.installed and not list(m.mods_dir.glob("*.jar"))
 
 
