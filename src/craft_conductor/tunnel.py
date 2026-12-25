@@ -137,7 +137,7 @@ def agent_running() -> bool | None:
             for pid in os.listdir(proc):
                 if pid.isdigit():
                     try:
-                        with open(f"{proc}/{pid}/comm") as f:
+                        with open(f"{proc}/{pid}/comm", encoding="utf-8", errors="replace") as f:  # (cut off after 15 bytes)
                             comm = f.read().strip().lower()
                             if comm.startswith("playit") and "tray" not in comm:
                                 return True

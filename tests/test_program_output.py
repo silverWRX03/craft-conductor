@@ -7,11 +7,12 @@ import subprocess
 import sys
 import venv
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 import craft_conductor
-from craft_conductor import service, tailscale, uninstall
+from craft_conductor import peer, service, tailscale, tunnel, uninstall
 
 status = tailscale.status  # (conftest.py puts a stand-in in its place for each test)
 NO_WINDOW = {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0)}
@@ -176,3 +177,22 @@ def test_no_program_is_started_with_a_window():
     ("from subprocess import Popen as start\nstart(a)", 1), ("rclone.run(a)", 0)])
 def test_a_start_is_recognised_however_its_written(source, wrong):
     assert sum(not no_window(*start) for start in starts(ast.parse(source))) == wrong
+
+
+def test_a_name_that_linux_cut_off_in_a_letter(tmp_path, monkeypatch):
+    """Linux keeps 15 bytes of a program's name: \u0401 has two, and only the first one may be left of the last."""
+    for pid, name in (("7", "\u0401" * 8), ("8", "playitd")):
+        (tmp_path / pid).mkdir()
+        (tmp_path / pid / "comm").write_bytes(name.encode()[:15] + b"\n")
+
+    class Linux:  # (what agent_running asks of the system)
+        name, path = "posix", SimpleNamespace(isdir=lambda _: True)
+        listdir = staticmethod(lambda _: ["7", "8"])
+    monkeypatch.setattr(tunnel, "os", Linux)
+    monkeypatch.setattr(tunnel, "open", lambda path, *a, **kw: open(tmp_path / Path(path).parent.name / "comm", *a, **kw), raising=False)
+    assert tunnel.agent_running() is True
+
+    monkeypatch.setattr(peer, "_holds", lambda entry, target: entry.name == "7")
+    monkeypatch.setattr(peer, "_recent", [])
+    found = peer._holder("socket:[1]", tmp_path)
+    assert found == peer.Program(7, ("\u0401" * 8).encode()[:15].decode("utf-8", "replace"))
