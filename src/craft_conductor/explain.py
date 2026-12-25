@@ -88,12 +88,6 @@ DAMAGED = (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile, zlib
 INNER_LIMIT = 100 << 20  # (a library inside a mod: read into memory)
 
 
-def no_mods_fault(lines: list[str]) -> bool:
-    """Whether a start failed over something else than what's installed: the port, the memory, the world, the EULA."""
-    text = "\n".join(lines)
-    return any(cause != "java" and pattern.search(text) for pattern, cause, *_ in CAUSES)
-
-
 def _line(text: str, pos: int) -> str:
     start = text.rfind("\n", 0, pos) + 1
     end = text.find("\n", pos)
@@ -269,6 +263,14 @@ def _without(s: Suspect, managed: bool) -> dict:
     """The button that takes a mod to blame off the server."""
     return {"kind": "remove-mod" if managed else "disable-jar", "filename": s.filename, "name": s.name,
             "label": f"Remove {s.name}" if managed else f"Switch {s.name} off"}
+
+
+def over_a_mod(lines: list[str], server_dir, mods, since: float, java_auto: bool = True) -> bool:
+    """Whether a start surely failed over the mods that are there: one that's needed is missing, or what ended Minecraft
+    names the one to blame, or is the loader's word that they couldn't be loaded. Not when it's only a guess (#650)."""
+    cause = (explain(lines, server_dir, mods, since=since, kind="start", java_auto=java_auto) or {}).get("cause")
+    return cause == "missing" or cause in ("mod", "players-only") and any(
+        MODS_FAILED.search(x) or _named(x, server_dir, mods) for x in _ended_by("\n".join(lines)))
 
 
 def explain(lines: list[str], server_dir=None, mods=(), since: float = float("inf"), kind: str = "crash",

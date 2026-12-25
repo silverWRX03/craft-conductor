@@ -391,8 +391,8 @@ def roll_back(archive: Path, m) -> str:
     else:  # (what an update left there went with the folder)
         ownfiles.replace(m, {})
     own, also = _own_names(result["own"]), []  # (``also``: each on a line of its own, as the page translates a message)
-    forget = getattr(m, "forget_interrupted_update", lambda: "")  # (this backup was chosen: an interrupted
-    if note is None:                                               # update mustn't put another one back)
+    forget = getattr(m, "forget_interrupted_update", lambda *a: "")  # (this backup was chosen: an interrupted
+    if note is None:                                                 # update mustn't put another one back)
         also += [x for x in [forget()] if x]
         if own:
             also.append(_kept(own))
@@ -428,9 +428,9 @@ def roll_back(archive: Path, m) -> str:
         if (table, key) == ("client", "token"):
             continue  # (as it is now: _with_links)
         configmod.set_value(toml_path, table, key, json.dumps(value))
-    m.lock = lockmod.load(root)
+    needed, m.lock = m.lock.needed, lockmod.load(root)
     packupdate.forget(m)  # (the settings are the backup's now, also when an update of the pack was interrupted)
-    forget()
+    forget(needed)
     try:
         own = _own_files_as_then(m, note.get("client_mods"), result)
     except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)

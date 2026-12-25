@@ -246,7 +246,17 @@ class Manager:
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
-                                 "undone": self._new_in(plan), "started": time.time()})
+                                 "undone": self._new_in(plan), "needed": self._off_in(plan), "started": time.time()})
+
+    def _off_in(self, plan: Plan) -> list[str]:
+        """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if it's undone."""
+        stay = {x.key for x in plan.mods}
+        return [key for key in self._off_list() if key not in stay]
+
+    def _note_undone(self, new: dict[str, list[str]], off: list[str]) -> None:
+        """A change was undone: note what it would have put in and taken off."""
+        self.lock.undone = {**self.lock.undone, **new}  # (a new one: a page may be going through the old one)
+        self.lock.needed = list(dict.fromkeys([*self.lock.needed, *off]))
 
     def _new_in(self, plan: Plan) -> dict[str, list[str]]:
         """The mods ``plan`` adds to the server, as ``Lock.undone`` keeps them if it's undone: each one that
@@ -267,16 +277,17 @@ class Manager:
 
     def _forget_undone(self) -> None:
         """A mod of an update that was undone isn't on the list any more: added again, it's one waiting for its
-        first update, as any other."""
+        first update, as any other. And one that Remove took off may be on it again (_surely_off)."""
         with self._noting:  # (a page's change, and Craft Conductor's own look at the changed file, come at the same moment)
             listed = {s.label for s in self.config.mods}
-            left = {k: v for k, v in self.lock.undone.items() if k in listed}
-            if left == self.lock.undone or self.journal_path.exists():
+            left, off = {k: v for k, v in self.lock.undone.items() if k in listed}, self._surely_off()
+            off = [k for k in self.lock.taken_off if k in off]
+            if (left, off) == (self.lock.undone, self.lock.taken_off) or self.journal_path.exists():
                 return  # (while an update runs: when it's done, by _journal_end)
             try:
                 if self.lock.installed:
-                    lockmod.save(self.config.root, replace(self.lock, undone=left), touch=False)
-                self.lock.undone = left  # (once it's saved)
+                    lockmod.save(self.config.root, replace(self.lock, undone=left, taken_off=off), touch=False)
+                self.lock.undone, self.lock.taken_off = left, off  # (once it's saved)
             except OSError as e:  # (tried again the next time)
                 log.warning("couldn't note that a mod of an undone update was taken off the list: %s", e)
 
@@ -288,22 +299,24 @@ class Manager:
             log.warning("couldn't remove %s: %s", self.journal_path.name, e)
         self._forget_undone()
 
-    def forget_interrupted_update(self) -> str:
+    def forget_interrupted_update(self, needed: Collection[str] = ()) -> str:
         """The server was restored by hand (after its lock file was): an interrupted update must not
-        put another backup back, and isn't tried again by itself either. What there's to say of it, a line each."""
+        put another backup back, and isn't tried again by itself either. What there's to say of it, a line each.
+        ``needed``: what the lock file said of that before (Lock.needed): it's still so."""
         from . import packupdate
         went_in = packupdate.went_in(self)
         try:
             journal = json.loads(private.read_text(self.journal_path))
-            plan, new = str(journal.get("plan") or ""), lockmod.undone_mods(journal.get("undone"))
+            plan = str(journal.get("plan") or "")
         except (OSError, ValueError, TypeError, AttributeError):
-            plan, new = "", {}
+            plan = ""
         if plan:
-            self.lock = lockmod.load(self.config.root)
             self.lock.failed_plans[plan] = str(journal.get("error") or INTERRUPTED)[:300]
-            self.lock.undone.update(new)
+            self._note_undone(lockmod.undone_mods(journal.get("undone")), journal.get("needed") or [])
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
+        # (what's here now is yet to be started, #650)
+        self._note(didnt_start=[], needed=list(dict.fromkeys([*self.lock.needed, *needed])))
         return packupdate.recover(self, went_in)
 
     def recover(self) -> str | None:
@@ -386,7 +399,7 @@ class Manager:
         self.lock = lockmod.load(self.config.root)
         if plan:  # (not tried again by itself; a manual update still can)
             self.lock.failed_plans[plan] = str(journal.get("error") or INTERRUPTED)[:300]
-            self.lock.undone.update(lockmod.undone_mods(journal.get("undone")))
+            self._note_undone(lockmod.undone_mods(journal.get("undone")), journal.get("needed") or [])
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         return (f"the update ({title}) was interrupted, so the backup {archive.name} was put back"
@@ -512,34 +525,43 @@ class Manager:
             return level_dir(self.server_dir) / "datapacks" / mod.filename  # (never outside the server)
         return self.mods_dir / mod.filename
 
-    def unlisted_mods(self, needed: Collection[str] = ()) -> list[ModFile]:
+    def _off_list(self) -> dict[str, ModFile]:
+        """The installed mods that aren't in the mod list any more, by what's noted, or were moved to players' mods."""
+        listed, players = {s.label for s in self.config.mods}, self.config.client.only
+        return {m.key: m for m in self.lock.mods
+                if m.key in players or (m.dependency_of is None and not {m.key, m.listed_as} & listed)}
+
+    def unlisted_mods(self, stay: Collection[str] = ()) -> list[ModFile]:
         """Installed mods that aren't in the mod list any more, or were moved to players' mods: the next start takes them
         off (#610). A quick look at what's noted: whether one is only listed by another name is for the check to say.
-        ``needed``: these stay."""
-        listed, players = {f"{s.source}:{s.id}" for s in self.config.mods}, self.config.client.only
-        off = {m.key: m for m in self.lock.mods if m.key not in needed
-               and (m.key in players or (m.dependency_of is None and not {m.key, m.listed_as} & listed))}
+        ``stay``: not these."""
+        off, players = {k: m for k, m in self._off_list().items() if k not in stay}, self.config.client.only
         while True:  # (a library that an installed mod needs stays with it, as an update keeps it)
             needed = {f"{m.source}:{d}" for m in self.lock.mods if m.key not in off for d in m.dependencies}
-            stay = [key for key in off if key in needed and key not in players]
-            if not stay:
+            held = [key for key in off if key in needed and key not in players]
+            if not held:
                 return list(off.values())
-            for key in stay:
+            for key in held:
                 del off[key]
 
     def going_mods(self) -> list[ModFile]:
-        """The unlisted mods that go now. While the server doesn't start, not one that it needed when it ran."""
+        """The unlisted mods that go now. While the server doesn't start, not one that may be needed once it does."""
         return self.unlisted_mods(self.lock.needed if self.didnt_start() else ())
 
-    def without_unlisted(self) -> Plan | None:
-        """What's installed without the mods of going_mods, for when no check can say what all the others would be
-        (#650). None: there's none, or the server didn't start without them (while it runs with them, once is enough)."""
+    def _surely_off(self) -> set[str]:
+        """The mods (keys) that go without asking their site: moved to Players, or taken off with Remove. Not that one
+        while the list has a name that isn't known to be another mod's: it may be the same mod, added again (#650)."""
         lock, players = self.lock, self.config.client.only
-        # (One installed before its name in the mod list was noted may still be listed by that name: only its site knows.)
         named = {x for m in [*lock.mods, *lock.players] for x in (m.key, m.listed_as)} \
             | {*lock.skipped, *lock.left_out_as, *lock.left_out_as.values()}
         unsure = {s.source for s in self.config.mods if s.label not in named}
-        off = [m for m in self.going_mods() if m.listed_as or m.key in players or m.source not in unsure]
+        return {k for k, m in self._off_list().items() if k in players or (k in lock.taken_off and m.source not in unsure)}
+
+    def without_unlisted(self) -> Plan | None:
+        """What's installed without the mods that the owner took off, for when no check can say what all the others would
+        be (#650). None: there's none, or the server didn't start without them (while it runs with them, once is enough)."""
+        lock, players, sure = self.lock, self.config.client.only, self._surely_off()
+        off = self.unlisted_mods([m.key for m in lock.mods if m.key not in sure or (m.key in lock.needed and self.didnt_start())])
         plan = Plan(lock.minecraft or "", lock.loader or "", lock.loader_version).only_new(lock, [m.key for m in off], add=False)
         # (what's left off the server already is as it was noted)
         plan.players, plan.dropped = lock.players, [
@@ -547,11 +569,15 @@ class Manager:
             for k, why in lock.skipped.items()] + [now_players(m.key, m.name, m.listed_as) for m in off if m.key in players]
         return plan if off and (plan.fingerprint not in lock.failed_plans or self.didnt_start()) else None
 
+    def took_off(self, name: str) -> None:
+        """Remove or Move to Players was pressed for a mod (its key, or as the mod list had it): it goes, whatever came of
+        that before."""
+        keys = [m.key for m in self.lock.mods if name in (m.key, m.listed_as)]
+        self._note(taken_off=list(dict.fromkeys([*self.lock.taken_off, *keys])), needed=[k for k in self.lock.needed if k not in keys])
+
     def take_off_again(self, key: str) -> bool:
         """Remove was pressed for a mod that's off the list already: whether it goes with the next start."""
-        if key in self.lock.needed:  # (it's what stops the server now, so that counts no more)
-            self.lock.needed.remove(key)
-            lockmod.save(self.config.root, self.lock, touch=False)
+        self.took_off(key)
         plan = self.without_unlisted()
         return plan is not None and key not in {m.key for m in plan.mods}
 
@@ -564,16 +590,21 @@ class Manager:
         off, and it isn't put back when the server doesn't start without it either (#650)."""
         return self.lock.didnt_start == self._starts_with()
 
-    def _note_start(self, failed: bool, needed: Collection[str] = ()) -> None:
-        """How a start with what's installed went. ``needed``: the mods it was just tried without, and didn't start."""
-        now, listed = self._starts_with() if failed else [], {s.label for s in self.config.mods}
-        needed = [m.key for m in self.lock.mods if m.key in {*self.lock.needed, *needed} and not {m.key, m.listed_as} & listed]
-        if (now, needed) != (self.lock.didnt_start, self.lock.needed):
-            self.lock.didnt_start, self.lock.needed = now, needed
+    def _note_start(self, failed: bool) -> None:
+        """A start with what's installed begins, or it failed over a mod."""
+        off = self._off_list()
+        self._note(didnt_start=self._starts_with() if failed else [], needed=[k for k in self.lock.needed if k in off])
+
+    def _note(self, **notes: list[str]) -> None:
+        with self._noting:
+            if all(getattr(self.lock, k) == v for k, v in notes.items()) or self.journal_path.exists():
+                return  # (an update's note has the lock file as it was)
+            for k, v in notes.items():
+                setattr(self.lock, k, v)
             try:
                 lockmod.save(self.config.root, self.lock, touch=False)
             except OSError as e:  # (then a mod that's taken off comes back, as after an update)
-                log.warning("couldn't note how the server's start went: %s", e)
+                log.warning("couldn't note how the server's start went, or what was taken off: %s", e)
 
     def gone_mods(self) -> list[ModFile]:
         """The installed mods (in the lock file) whose file isn't there any more: deleted or moved by hand. An update
@@ -693,6 +724,8 @@ class Manager:
         proc.reports_since = self.last_start_since = last_report(self.server_dir)
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
         leftover.hear_ctrl_c()
+        if lock is None:
+            self._note_start(failed=False)
         with self._launching:
             if self.closing:
                 raise ClosingDown()
@@ -710,8 +743,9 @@ class Manager:
             self.last_start_ended = proc.ended_by_itself()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
-            from .explain import no_mods_fault
-            if lock is None and self.last_start_ended and not no_mods_fault(lines):
+            from .explain import over_a_mod
+            old_java = (self.config.java_version or 99) < (self.lock.java_major or 8)  # (picked by hand: it's not a mod's fault)
+            if lock is None and self.last_start_ended and over_a_mod(lines, self.server_dir, self.lock.mods, proc.reports_since, old_java):
                 self._note_start(failed=True)
             proc.stop(self.config.server.stop_timeout)
             self.ended(proc)
@@ -722,8 +756,6 @@ class Manager:
             tail = "\n".join(lines[-20:])
             raise UpgradeError(f"server did not finish starting{('. ' + blame) if blame else ''}:\n{tail}")
         self.last_diagnosis = None
-        if lock is None:
-            self._note_start(failed=False)
         # Minecraft (1.21.9 and newer) writes a secret of its own into server.properties as it starts.
         from .properties import SECRET_KEYS, read_properties
         props = self.server_dir / "server.properties"
@@ -868,7 +900,6 @@ class Manager:
         new.java_major = staged.java_major
         new.mods = [copy.copy(m) for m in plan.mods]
         new.didnt_start = []
-        new.needed = new.needed if staged.only_off else []  # (another build of a mod may do without)
         left_out(new, plan)
         return new
 
@@ -906,7 +937,7 @@ class Manager:
 
         With ``restart`` the upgraded (or rolled back) server is left running and
         returned in :attr:`Result.process`. Not when only mods come off a server that didn't start with
-        them either (``didnt_start``): they stay off, and starting it is the caller's.
+        them either (``didnt_start``), and that it doesn't need: they stay off, and starting it is the caller's.
         """
         if make_backup and not (server is not None and server.running):
             try:
@@ -935,7 +966,8 @@ class Manager:
         except Exception as e:
             # Nothing has been touched yet; the running server keeps running.
             return Result(False, f"could not prepare update ({title}): {e}", server)
-        for_good = staged.only_off and prepare is None and self.didnt_start()
+        for_good = staged.only_off and prepare is None and make_backup and self.didnt_start() \
+            and not {m.key for m in changes.removed} & set(self.lock.needed)
         if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
             will_boot = restart = False
         problems = [] if for_good else self.mod_problems(staged, plan)
@@ -1046,6 +1078,7 @@ class Manager:
                   restart: bool) -> Result:
         reason, own, kept = failure_reason(error), [], []
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
+        off = self._off_in(plan) if tried else []
         if isinstance(error, PermissionError):
             error = UpgradeError(reason)
         if archive:
@@ -1059,7 +1092,7 @@ class Manager:
                            "Craft Conductor puts the backup back first.")
                 log.error("%s", message)
                 try:  # (the reason goes into the lock file once the backup is back)
-                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason})
+                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off})
                 except (OSError, ValueError, TypeError):
                     pass
                 self.notifier.send(message)
@@ -1074,7 +1107,7 @@ class Manager:
         # (none: it's what's installed, with other files of the modpack's own. A mod that's taken off goes once its file can.)
         if not changes.empty and (tried or not changes.only_off):
             self.lock.failed_plans[plan.fingerprint] = reason
-        self.lock.undone = {**self.lock.undone, **self._new_in(plan)}  # (a new one: a page may be going through the old one)
+        self._note_undone(self._new_in(plan), off)
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         message = f"Update failed and was rolled back ({title}): {error}"
@@ -1082,8 +1115,6 @@ class Manager:
         if restart and self.lock.installed:
             try:
                 proc = self.start_server()
-                if tried and changes.only_off:
-                    self._note_start(failed=False, needed=[m.key for m in changes.removed])
             except Exception as e:
                 message += f"\nThe previous version also failed to start: {e}"
         if own:

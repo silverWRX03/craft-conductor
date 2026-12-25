@@ -12,7 +12,7 @@ from test_hub import login
 from test_web import wait_for
 
 # The fake server; it doesn't start while a mod's file named in blame.txt is there (then: what it prints), nor without one
-# named there with a "!".
+# named there with a "!". (No name: whatever is there.)
 BLAMED = textwrap.dedent("""\
     import pathlib, sys
     b = pathlib.Path("blame.txt")
@@ -131,6 +131,10 @@ def test_two_mods_that_stop_the_server(server, http, noted, auto):
     before = backup.list_backups(m.config.backups.dir)
     s.press_remove(p, "Bad Mod")
     now = s.start()
+    if noted == "by an older version":  # (so it was tried, and undone, as an update: Remove again says that it may go)
+        assert "badmod-1.0.jar" in s.jars()
+        assert s.press_remove(now["problem"], "Bad Mod") == "Bad Mod is off the list already: it's gone at the next start"
+        now = s.start()
     p = now["problem"]
     assert now["state"] == "stopped" and s.jars().isdisjoint({"badmod-1.0.jar", "itslib-1.0.jar"}), now
     assert p["title"] == "Extra stopped the server" and (auto or "update" not in p), p  # (auto-on: Good Mod's update failed over it too)
@@ -144,12 +148,19 @@ def test_two_mods_that_stop_the_server(server, http, noted, auto):
     assert {"badmod-1.0.jar", "itslib-1.0.jar", "extra-1.0.jar"} <= s.jars()
 
 
-@pytest.mark.parametrize("words", ["**** FAILED TO BIND TO PORT!", "java.lang.OutOfMemoryError: Java heap space"])
-def test_a_failed_start_that_is_no_mods_fault_changes_nothing(server, words):
+@pytest.mark.parametrize("blamed", [
+    "good-1.0.jar|**** FAILED TO BIND TO PORT!", "good-1.0.jar|java.lang.OutOfMemoryError: Java heap space",
+    "|There is insufficient memory for the Java Runtime Environment to continue.",
+    "|java.io.IOException: There is not enough space on the disk",
+    "|net.minecraft.util.DirectoryLock$LockException: session.lock: already locked (possibly by other Minecraft instance?)",
+    "|"], ids=["port", "heap", "memory", "disk", "world open", "not a word"])
+def test_a_failed_start_that_is_no_mods_fault_changes_nothing(server, blamed):
     """The mods work: one the server needs comes back, as after any start that worked."""
     s, m = server, server.d.m
     before = s.jars()
-    s.blame(f"good-1.0.jar|{words}")
+    s.blame(f"good-1.0.jar|{BUG}")  # (what an earlier start failed over doesn't count any more)
+    assert s.start()["state"] == "stopped" and m.didnt_start()
+    s.blame(blamed)
     assert s.start()["state"] == "stopped" and m.lock.didnt_start == []
     s.blame("!badmod-1.0.jar|it is needed")
     assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
@@ -191,14 +202,43 @@ def test_another_mod_is_gone_from_its_site(server, http, modrinth, monkeypatch, 
     assert not [x for x in said if "is out" in x], said  # ("Minecraft 1.21.1 is out; waiting on: good", on a server that runs it)
 
 
+@pytest.mark.parametrize("ran", [True, False], ids=["it ran", "it didn't start"])
+@pytest.mark.parametrize("how", ["added again", "both names in the list", "the list changed by hand"])
+def test_a_mod_with_a_new_name_on_its_site_stays(server, modrinth, monkeypatch, how, ran):
+    """The list has it by its new name, and the lock file by the old one: that they're the same, only its site can say."""
+    s, m = server, server.d.m
+    before = s.jars()
+    if not ran:
+        s.blame(f"good-1.0.jar|{BUG}")
+        assert s.start()["state"] == "stopped"
+        s.blame()
+    modrinth.project("BADBADBA", "newname", "Bad Mod")
+    modrinth.version("BADBADBA", "1.0", ["1.21.1"], filename="badmod-1.0.jar", deps=["SHAREDLI", "ITSLIBRA"])
+    if how == "both names in the list":
+        configmod.append_mod(m.config.path, configmod.ModSpec("modrinth", "newname"))
+    if how == "the list changed by hand":
+        configmod.remove_mod(m.config.path, "modrinth", "badmod")
+        configmod.append_mod(m.config.path, configmod.ModSpec("modrinth", "newname"))
+    else:
+        assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    if how == "added again":
+        assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "newname"})[0] == 200
+    monkeypatch.setattr(m, "check", offline)
+    assert s.start()["state"] == "running" and s.jars() == before
+
+
 def test_what_may_be_listed_by_another_name_stays_without_the_mod_sites(server, monkeypatch):
     """A mod list with a mod's short name, and an installed mod from before that name was noted: only its site can say
-    that they're the same."""
+    that they're the same, or that it isn't the mod that was removed."""
     s, m = server, server.d.m
     next(x for x in m.lock.mods if x.name == "Extra").listed_as = None
     lockmod.save(m.config.root, m.lock)
+    before, check = s.jars(), m.check
     monkeypatch.setattr(m, "check", offline)
     assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert s.start()["state"] == "running" and s.jars() == before
+    s.d.stop_server()
+    monkeypatch.setattr(m, "check", check)
     assert s.start()["state"] == "running" and s.jars() == REST
 
 
@@ -252,6 +292,65 @@ def test_it_stays_when_the_server_ran_with_it_only(server):
     s.blame(f"badmod-1.0.jar|{BUG}")
     assert s.press_remove(s.start()["problem"], "Bad Mod") == "Bad Mod is off the list already: it's gone at the next start"
     assert s.start()["state"] == "running" and s.jars() == {"sharedlib-1.0.jar", "good-1.0.jar"}
+
+
+@pytest.mark.parametrize("alone", [True, False], ids=["alone", "in one go with an update"])
+@pytest.mark.parametrize("way", ["start", "update", "look", "roll back"])
+def test_a_mod_the_server_needs_is_never_off_for_good(server, modrinth, way, alone):
+    """However it's tried again once the server doesn't start over another mod."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    if alone:
+        for pid in ("GOODGOOD", "SHAREDLI"):  # (no newer builds of the others)
+            modrinth.versions[pid].pop()
+            modrinth._publish(pid)
+    before = s.jars()
+    s.blame("!badmod-1.0.jar|it is needed")
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert s.start()["state"] == "running" and s.jars() == before
+    s.d.stop_server()
+    s.blame("!badmod-1.0.jar|it is needed", f"extra-1.0.jar|{BUG}")
+    assert s.start()["state"] == "stopped" and m.didnt_start()
+    if way == "roll back":  # (to the backup from before it was taken off)
+        snapshots.roll_back(backup.list_backups(m.config.backups.dir)[-1], m)
+        assert not m.didnt_start() and "modrinth:BADBADBA" in lockmod.load(m.config.root).needed
+    if way == "update":
+        assert s.c.post("/api/servers/alpha/updates/apply", {})[0] == 200
+        wait_for(lambda: s.c.get("/api/servers/alpha/status")[1]["job"] is None, timeout=60)
+    elif way == "look":
+        assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "extra"})[0] == 200
+        s.d.autostart = True
+        try:
+            s.d.check_for_updates()
+        except RuntimeError as e:
+            assert "rolled back" in str(e)
+        s.d.autostart = False
+    else:
+        s.start()
+    assert "badmod-1.0.jar" in s.jars()
+
+
+def test_a_roll_back_brings_a_mod_back_to_stay(server):
+    """It was off for good, as the server didn't start with it; the backup from before that says so too."""
+    s, m = server, server.d.m
+    before = s.jars()
+    s.blame(f"badmod-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Bad Mod")
+    assert s.start()["state"] == "running" and "badmod-1.0.jar" not in s.jars()
+    s.d.stop_server()
+    snapshots.roll_back(backup.list_backups(m.config.backups.dir)[-1], m)
+    s.blame("!badmod-1.0.jar|it is needed")
+    assert s.start()["state"] == "running" and s.jars() == before
+
+
+def test_a_copy_is_always_started(server):
+    """Try it on a copy first, of a server that didn't start: that the copy does is what it's for."""
+    s, m = server, server.d.m
+    s.blame(f"badmod-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Bad Mod")
+    done = m.apply(m.without_unlisted(), restart=True, make_backup=False)  # (as rehearsal.py does)
+    assert done.ok and done.process is not None and done.process.running
+    done.process.stop(30)
 
 
 @AUTO
