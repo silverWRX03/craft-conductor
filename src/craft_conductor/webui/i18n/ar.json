@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "ملف {file} الخاص به (قائمة ما هو مثبّت) تالف ({error})",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "اختر Modrinth (.mrpack) أو CurseForge (.zip)",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "تُنشأ حزمة الإضافات من خادم يشغّل الإضافات (Fabric أو Quilt أو Forge أو NeoForge)",
+  "server did not finish starting.": "لم يكتمل بدء الخادم.",
   "server did not finish starting. {reason}:": "لم يكتمل بدء الخادم. {reason}:",
   "server did not finish starting:": "لم يكتمل بدء الخادم:",
   "its backup isn't in the server's backups folder": "نسخته الاحتياطية ليست في مجلد النسخ الاحتياطية للخادم",

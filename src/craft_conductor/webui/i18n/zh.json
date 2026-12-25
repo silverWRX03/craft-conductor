@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "它的 {file}（已安装内容的列表）已损坏（{error}）",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "请选择 Modrinth（.mrpack）或 CurseForge（.zip）",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "整合包由运行模组的服务器制作（Fabric、Quilt、Forge 或 NeoForge）",
+  "server did not finish starting.": "服务器未能完成启动。",
   "server did not finish starting. {reason}:": "服务器未能完成启动。{reason}：",
   "server did not finish starting:": "服务器未能完成启动：",
   "its backup isn't in the server's backups folder": "它的备份不在服务器的备份文件夹中",
