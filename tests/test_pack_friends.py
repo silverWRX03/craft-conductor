@@ -214,7 +214,7 @@ def test_a_failed_pack_update_puts_back_only_its_own_settings(make_config, http,
     # A settings file that can't be read any more: as it was before the update.
     before = configmod.read_text(cfg.path)
     monkeypatch.setattr(m, "apply", lambda *a, **k: cfg.path.write_text("[server\n") and None)
-    with pytest.raises(AttributeError):
+    with pytest.raises(modpack.ModpackError, match="your settings file couldn't be read, so it's as before the update"):  # (#644)
         move_to(m, http, "PACKV004", [good, crash], "2026-02-15T00:00:00Z")
     assert configmod.read_text(cfg.path) == before
 
