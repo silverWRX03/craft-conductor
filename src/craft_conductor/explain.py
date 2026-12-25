@@ -306,9 +306,10 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
     missing = missing_mods(text)
     if missing:
         return {**base, **missing_problem(missing)}
-    d = diagnose(lines, server_dir, mods, since=since)
+    ended = _ended_by(text)
+    # (a mod got over the newer Java's error, so others may have got over theirs: only what ended it counts, and its crash report)
+    d = diagnose("\n".join(ended).split("\n") if java else lines, server_dir, mods, since=since)
     if d.suspects:
-        ended = _ended_by(text)
         # (one that's only in an error printed earlier comes after the ones that what ended it is about: it may have
         # stopped nothing, #620)
         about = [s.filename or s.mod_id for x in ended for s in _named(x, server_dir, mods)]
