@@ -126,7 +126,7 @@ const HELP = [
     h("p", {}, h("strong", {}, "Make a modpack…"), " on the Mods page turns the server's mods into a file players open in their launcher: a Modrinth .mrpack or a CurseForge .zip. " +
       "It only links to the mod sites (no mod files, no config files), and names each mod it can't include, with why."),
     h("p", {}, "Mods that only run on players' computers stay off the server when Craft Conductor can tell (Modrinth says so, or another mod's file needs them only there), and go in your friends' download. " +
-      "One that stops the server anyway moves to ", h("strong", {}, "Players"), " by itself, and the Dashboard says so. In ", h("strong", {}, "Manage Mods"),
+      "When one stops the server anyway, the Dashboard explains why, and you decide. In ", h("strong", {}, "Manage Mods"),
       ", each mod's tag (", h("strong", {}, "Server"), ", ", h("strong", {}, "Players"), ", ", h("strong", {}, "Both"), ") changes where it goes."),
     h("p", {}, "Some CurseForge authors don't let other apps download their mods. A panel then slides open on the right with a ", h("strong", {}, "Download ↗"),
       " link for each: download the files from CurseForge and drag them onto ", h("strong", {}, "Drag mods that were downloaded here"),
