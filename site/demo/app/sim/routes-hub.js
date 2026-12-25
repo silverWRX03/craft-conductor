@@ -506,7 +506,7 @@
       const minecraft = !b.minecraft || b.minecraft === "latest" ? cat().newestFor(loader) : String(b.minecraft);
       const mods = (b.mods || []).map(String);
       const check = sim.checkMods(loader, minecraft, mods.filter((x) => !String(x).includes(":") || x.startsWith("modrinth:")).map((x) => x.replace(/^modrinth:/, "")), { channels: b.mod_channels || {} });
-      if (check.problems.length) throw new ApiError(409, `these mods wouldn't start together (${check.problems[0].mod}: ${check.problems[0].reason}). Fix it in Manage Mods first.`);
+      if (check.problems.length) throw new ApiError(409, `these mods wouldn't start together: ${check.problems[0].mod}: ${check.problems[0].reason}\nFix it in Manage Mods first.`);
       const port = Number(b.port) || freePort();
       if (st().servers.some((s) => Number(s.port) === port)) throw new ApiError(409, `port ${port} is already used by another server here`);
       const s = sim.newServer({ id, name, loader, minecraft, port, memory_gb: Number(b.memory_gb) || 4, gamemode: b.gamemode, difficulty: b.difficulty,

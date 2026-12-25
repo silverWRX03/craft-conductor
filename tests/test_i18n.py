@@ -1184,7 +1184,8 @@ def test_every_line_of_a_message_is_translated():
     from craft_conductor import http, manager
     from server_texts import server_texts
     busy = http.HttpError("https://cdn.modrinth.com/x.jar", None, "timed out").friendly
-    later = [x for x, where in server_texts().errors.items() if where.startswith("java.py")]
+    errors = server_texts().errors
+    later = [x for x, where in errors.items() if where.startswith("java.py")]
     assert len(later) > 10 and "delete it, or install Java {v2} yourself" in " ".join(later)
     texts = ["started\n" + re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x)
              for x in [*later, f"a mod's file couldn't be put back: {busy}"]]
@@ -1199,6 +1200,9 @@ def test_every_line_of_a_message_is_translated():
               "could not prepare update (mod updates for Minecraft 1.21.1): the mods wouldn't start together: spark 1.10 needs "
               "Balm 2.0 or later, but Balm 1.0 is the one there.\nalso: owo 1.0 needs lithostitched (any version), which is missing.\n"
               "(and 2 more)\nChange the version of a mod, or remove it, in Manage Mods."]
+    refused = [x for x, where in errors.items() if where.startswith("web.py") and "wouldn't start" in x]
+    assert len(refused) == 4 and all(": {v1}\n" in x for x in refused)  # (in brackets, without its full stop, the reason had no entry)
+    texts += [x.replace("{v1}", "spark 1.10 needs lithostitched (1.4 or later), which is missing.") for x in refused]
     for code, got in _in_each_language(texts).items():
         for text in texts:
             assert got[text] != text and _english_left(text, got[text]) is None, (code, text, got[text])
