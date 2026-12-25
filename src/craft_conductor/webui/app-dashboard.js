@@ -56,7 +56,7 @@ views.dashboard = () => {
     // How the server is meanwhile, for a mod whose fate the person decides (#620).
     const meanwhile = !p || !p.note || p.fixed ? null : s.state === "running" && p.kind === "crash" ? "The server is running again, with all of its mods."
       : s.state === "stopped" && !s.job ? "The server stays off until you choose." : null;
-    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile]) : "";
+    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile, (p.actions || []).length]) : "";
     if (key === problemShown) return;
     problemShown = key;
     if (!p) { fill(problemBox); return; }

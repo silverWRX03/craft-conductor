@@ -190,6 +190,8 @@ def test_stop_showing_ping_from_what_went_wrong(hub_env):
     configmod.set_value(d.m.config.path, "players", "ping", "true")
     d.m.reload_config()
     assert d.m.config.player_ping
+    d.m.mods_dir.mkdir(exist_ok=True)
+    (d.m.mods_dir / "craft_conductor_ping-fabric-1.0.0.jar").write_bytes(b"PK")
     d.problem = {"kind": "start", "cause": "mod", "time": 0,
                  "actions": [{"kind": "ping-off", "filename": "craft_conductor_ping-fabric-1.0.0.jar",
                               "name": "Craft Conductor Ping", "label": "Stop showing ping"}]}
@@ -212,6 +214,8 @@ def test_someone_who_may_manage_mods_can_stop_showing_ping(hub_env):
     d = hub.get("alpha")
     configmod.set_value(d.m.config.path, "players", "ping", "true")
     d.m.reload_config()
+    d.m.mods_dir.mkdir(exist_ok=True)
+    (d.m.mods_dir / "craft_conductor_ping-fabric-1.0.0.jar").write_bytes(b"PK")
     d.problem = {"kind": "start", "cause": "mod", "time": 0,
                  "actions": [{"kind": "ping-off", "filename": "craft_conductor_ping-fabric-1.0.0.jar",
                               "name": "Craft Conductor Ping", "label": "Stop showing ping"}]}

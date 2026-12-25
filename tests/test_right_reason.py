@@ -148,6 +148,55 @@ def test_a_crash_while_people_play_moves_nothing_by_itself(server):
     assert list(d.m.config.backups.dir.glob("*before-mod-updates*"))
 
 
+@pytest.mark.parametrize("how", ["removed", "moved to players", "a file of your own, switched off", "with the card's own button"])
+def test_the_card_goes_with_the_mod(server, how):
+    """After a crash, with the server running again, the mod is taken off, on the Mods page mostly: what the card says and
+    offers is so for as long as the mod is there."""
+    d, post = server.d, lambda x, b: server.c.post(f"/api/servers/alpha/{x}", b)
+    own = "own" in how
+    name = "mine-1.0.jar" if own else GOOD
+    if own:
+        _with_class(server.dir / "mods" / name, "mine", "Mine", "com/mine/Main")
+    crash = WHILE_RUNNING.replace(GOOD, name)
+    assert server.start()["state"] == "running"
+    d._explain(crash.split("\n"), "crash")
+    p = server.status()["problem"]
+    assert p["title"] == ("mine-1.0" if own else "Good Mod") + " stopped the server" and len(p["actions"]) == 2, p
+    if own:
+        assert post("mods/jar", {"name": name, "action": "disable"})[0] == 200
+        assert server.status()["problem"] is None  # (its file is off right away)
+    elif "button" in how:
+        assert post("problem/fix", {"kind": "remove-mod", "filename": GOOD})[0] == 200
+        assert "gone at the next" in server.status()["problem"]["fixed"]
+    else:
+        assert post(*{"removed": ("mods/remove", {"source": "modrinth", "id": "goodmod"}),
+                      "moved to players": ("mods/side", {"key": "modrinth:AAA", "side": "players"})}[how])[0] == 200
+        assert server.status()["problem"] == p  # (it's there until the next start)
+    assert post("server/restart", {})[0] == 200
+    wait_for(lambda: server.status()["job"] is None and server.status()["state"] == "running", timeout=60)
+    assert not (server.dir / "mods" / name).exists()
+    assert server.status()["problem"] is None and d.problem is None  # (nor back later, with the mod)
+    assert post("problem/fix", {"kind": p["actions"][0]["kind"], "filename": name})[0] == 409
+    d.stop_server()
+
+
+def test_of_several_to_blame_the_ones_that_are_gone_have_no_button(server):
+    d, mods = server.d, server.dir / "mods"
+    for mod in ("berry", "cherry"):
+        _with_class(mods / f"{mod}.jar", mod, mod, f"com/{mod}/Main")
+    d._explain(["[main/ERROR]: Failed to start the minecraft server", "java.lang.IllegalStateException: no", "\tat com.berry.Main.a(M.java:1) ~[berry.jar:?]",
+                "\tat com.cherry.Main.a(M.java:1) ~[cherry.jar:?]"], "crash")
+    names = lambda: [a["name"] for a in (d.shown_problem or {"actions": []})["actions"]]  # noqa: E731
+    assert names() == ["berry", "cherry"], d.problem
+    (mods / "cherry.jar").rename(mods / "cherry.jar.disabled")
+    assert names() == ["berry"] and d.shown_problem["title"] == d.problem["title"]
+    (mods / "cherry.jar.disabled").rename(mods / "cherry.jar")
+    (mods / "berry.jar").unlink()  # (the one it's about)
+    assert d.shown_problem is None
+    d.problem = {**d.problem, "fixed": "berry.jar switched off (from the next restart)"}
+    assert d.shown_problem["fixed"]  # (chosen on the card: it says so, with Start, until the next start)
+
+
 @pytest.mark.parametrize("said, cause", [
     # NeoForge: the class it refused, by itself first, then in the mod's own error
     ("""[12:00:00] [main/ERROR] [RuntimeDistCleaner/DISTXFORM]: Attempted to load class net/minecraft/client/Minecraft for invalid dist DEDICATED_SERVER

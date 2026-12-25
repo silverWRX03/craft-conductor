@@ -338,9 +338,23 @@ class Daemon:
         """What the Dashboard says is wrong: a Minecraft left running comes before what went wrong last."""
         left = self.left_running()
         if left is None:
-            return self.problem
+            return self._still_so(self.problem)
         from .explain import left_running
         return left_running(left.started, stuck=self._left_stuck == left.mark)
+
+    def _still_so(self, problem: dict | None) -> dict | None:
+        """``problem``, without what's over: the mod it's about was taken off the server elsewhere (the Mods page), so there's
+        nothing left to choose; of several to blame, the ones that are gone have no button (#620)."""
+        if not problem or problem.get("fixed"):
+            return problem
+
+        def there(filename: str) -> bool:
+            mod = next((m for m in self.m.lock.mods if m.filename == filename), None)
+            return (self.m.mod_path(mod) if mod else self.m.mods_dir / filename).is_file()
+        gone = [a for a in problem["actions"] if a.get("filename") and not there(a["filename"])]
+        if not gone:
+            return problem
+        return None if gone[0] is problem["actions"][0] else {**problem, "actions": [a for a in problem["actions"] if a not in gone]}
 
     def _on_process(self, proc: ServerProcess) -> None:
         self.proc = proc
@@ -548,7 +562,9 @@ class Daemon:
     def _forget_failed_start(self) -> None:
         """Another start was asked for, or the server is up, however it got there (a plain start, or after an install
         or update): an earlier failed start's explanation goes from the Dashboard (#188)."""
-        if self.problem and self.problem.get("kind") == "start":  # (a crash's explanation stays until dismissed)
+        # (a crash's stays until it's dismissed, what was chosen on it is done, or the mod it's about is gone)
+        p = self.problem
+        if p and (p.get("kind") == "start" or p.get("fixed") or self._still_so(p) is None):
             self.problem = None
 
     def _explain(self, lines: list[str], kind: str, since: float = float("inf"), refused: str = "") -> None:
