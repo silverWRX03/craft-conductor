@@ -175,3 +175,27 @@ def test_changes_diff(make_config, http, modrinth):
     changes = http_plan.changes(lock)
     assert not changes.runtime
     assert [(o.version_number, n.version_number) for o, n in changes.updated] == [("1.0", "1.1")]
+
+
+def test_what_only_another_loader_needs_doesnt_stop_a_mod(make_config, http, modrinth):
+    """#664: a file for several loaders lists what it needs on each of them. What has no build for this server's loader at
+    all isn't needed here; what has one, only not for this Minecraft, still is."""
+    from craft_conductor.mods.modrinth import ModrinthProvider
+    from craft_conductor.web import mod_requirements
+    modrinth.project("BAG", "backpacks", "Backpacks!")
+    modrinth.version("BAG", "1.3", ["1.21.1"], deps=["OTH", "QLT", "LIB"], loaders=("fabric", "neoforge"))
+    modrinth.project("QLT", "quilted", "Quilted API", loaders=("quilt",))  # (listed though the file doesn't name Quilt)
+    modrinth.version("QLT", "1.0", ["1.21.1"], loaders=("quilt",))
+    modrinth.project("OTH", "other", "Other API", loaders=("neoforge",))
+    modrinth.version("OTH", "1.0", ["1.21.1"], loaders=("neoforge",))
+    modrinth.project("LIB", "lib", "Lib", loaders=("fabric", "neoforge"))
+    modrinth.version("LIB", "1.0", ["1.21.1"])
+    config = make_config([ModSpec("modrinth", "backpacks")])
+
+    plan = planner(config, http).plan_for("1.21.1")
+    assert plan.blockers == [] and [m.name for m in plan.mods] == ["Backpacks!", "Lib"]
+    assert mod_requirements(ModrinthProvider(http), "backpacks", ("fabric",), "1.21.1")["compatible"]
+
+    http.json["https://api.modrinth.com/v2/project/OTH"]["loaders"] = ["fabric", "neoforge"]
+    plan = planner(config, http).plan_for("1.21.1")
+    assert {b.name for b in plan.blockers} == {"Backpacks!", "Other API"}

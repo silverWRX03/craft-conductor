@@ -57,9 +57,10 @@ IDLE_SECONDS = 180  # the page pings while it's open; stop a while after it's cl
 class ExtrasChanges(Exception):
     """Some of the friend's extras don't fit the server's Minecraft: ask before going on."""
 
-    def __init__(self, changes: list[dict]):
+    def __init__(self, changes: list[dict], moved: bool):
         super().__init__("changes")
         self.changes = changes
+        self.moved = moved  # the server runs another Minecraft than when this was set up last (else nothing was updated, #665)
 
 
 def _invites_file(mc_dir: Path) -> Path:
@@ -471,7 +472,7 @@ class JoinUI:
         if data["items"]:
             entries, problems = self._resolve(data)
             if problems and not accept_changes:
-                raise ExtrasChanges(changes_for(data, self.pack, problems))
+                raise ExtrasChanges(changes_for(data, self.pack, problems), data.get("minecraft") not in (None, self.pack["minecraft"]))
             if problems:
                 data, notes = apply_changes(store, self.pack, problems)
                 entries, _ = self._resolve(data)
@@ -693,7 +694,8 @@ class JoinUI:
                     else:
                         self._json(404, {"error": "not found"})
                 except ExtrasChanges as e:
-                    self._json(409, {"error": "some of your extras don't fit this Minecraft version", "changes": e.changes})
+                    self._json(409, {"error": "some of your extras don't fit this Minecraft version", "changes": e.changes,
+                                     "moved": e.moved})
                 except (ValueError, RuntimeError, ExtrasError, JoinError) as e:
                     self._json(400, {"error": str(e)})
                 except HttpError as e:

@@ -140,3 +140,78 @@ def test_friend_page_extras(tmp_path, http, modrinth):
         assert saved["minecraft"] == "1.21.2"
     finally:
         ui.stop()
+
+
+def zoom(modrinth, helper_loaders, helper_minecraft):
+    """Zoomify: one file for Fabric and NeoForge, so Modrinth lists what it needs on both."""
+    modrinth.project("ZOO", "zoomify", "Zoomify", server_side="unsupported")
+    modrinth.version("ZOO", "2.17", ["1.21.1"], deps=["KLF", "YAC"], loaders=("fabric", "neoforge"))
+    modrinth.project("KLF", "klf", "KotlinLangForge", loaders=helper_loaders)
+    modrinth.version("KLF", "9.0", [helper_minecraft], loaders=helper_loaders)
+    modrinth.project("YAC", "yacl", "YACL", loaders=("fabric", "neoforge"))
+    modrinth.version("YAC", "3.0", ["1.21.1"], loaders=("fabric", "neoforge"))
+
+
+def test_what_only_another_loader_needs_isnt_asked_for(tmp_path, http, modrinth):
+    """#664: KotlinLangForge has no Fabric build, and Zoomify doesn't need it there: setup stopped for it."""
+    zoom(modrinth, ("forge", "neoforge"), "1.21.1")
+    store = friendextras.Store(tmp_path, "Weekend Server")
+    store.add("mod", "ZOO", "zoomify", "Zoomify")
+    entries, problems = friendextras.resolve(http, store.load(), pack(), set())
+    assert problems == [] and [e["name"] for e in entries] == ["Zoomify", "YACL"]
+    entries, problems = friendextras.resolve(http, store.load(), pack(loader="neoforge"), set())
+    assert problems == [] and [e["name"] for e in entries] == ["Zoomify", "KotlinLangForge", "YACL"]
+
+
+def test_a_mod_isnt_installed_without_the_one_it_needs(tmp_path, http, modrinth):
+    """#665: Continue left out only the mod that was needed, which the friend never picked, and Minecraft can refuse to
+    start then. The mod that needs it goes, with what only that one brought along; the others stay."""
+    publish(modrinth)
+    zoom(modrinth, ("fabric", "neoforge"), "1.20.1")
+    modrinth.project("TOP", "topper", "Topper", server_side="unsupported")
+    modrinth.version("TOP", "1.0", ["1.21.1"], deps=["ZOO"])
+    store = friendextras.Store(tmp_path, "Weekend Server")
+    for pid, name in (("TOP", "Topper"), ("ZOO", "Zoomify"), ("MAP", "Mini Map")):
+        store.add("mod", pid, name.lower(), name)
+    entries, problems = friendextras.resolve(http, store.load(), pack(), set())
+    why = "KotlinLangForge has no fabric build for 1.21.1 (needed by Zoomify)"
+    assert [(c["name"], c["action"], c["reason"]) for c in friendextras.changes_for(store.load(), pack(), problems)] == [
+        ("Zoomify", "removed", why), ("Topper", "removed", why)]
+    assert [e["name"] for e in entries] == ["Mini Map"]
+    data, notes = friendextras.apply_changes(store, pack(), problems)
+    assert [i["name"] for i in data["items"]] == ["Mini Map"]
+    assert notes == [f"{name} was removed: it needs KotlinLangForge, which has no build for Minecraft 1.21.1 yet"
+                     for name in ("Topper", "Zoomify")]
+    entries, problems = friendextras.resolve(http, data, pack(), set())
+    assert [e["name"] for e in entries] == ["Mini Map"] and problems == []
+
+
+def test_a_mod_stays_when_what_it_needs_couldnt_be_looked_up(tmp_path, http, modrinth):
+    """Modrinth not answering for a moment says nothing about builds: the friend's mod isn't taken off their list."""
+    from craft_conductor.http import HttpError
+    zoom(modrinth, ("fabric",), "1.21.1")
+    http.json[f"{API}/project/KLF"] = HttpError(f"{API}/project/KLF", None, "timed out")
+    store = friendextras.Store(tmp_path, "Weekend Server")
+    store.add("mod", "ZOO", "zoomify", "Zoomify")
+    entries, problems = friendextras.resolve(http, store.load(), pack(), set())
+    assert [p["id"] for p in problems] == ["KLF"] and "Zoomify" in [e["name"] for e in entries]
+    assert [i["name"] for i in friendextras.apply_changes(store, pack(), problems)[0]["items"]] == ["Zoomify"]
+
+
+def test_only_a_server_that_moved_is_said_to_have_moved(tmp_path, http, modrinth):
+    """#665: at a first setup the window said "The server now runs Minecraft ..." too."""
+    publish(modrinth)
+    http.json["https://mc.example.com:8766/join/" + "C" * 24 + "/pack.json"] = pack(name="Weekend Server", minecraft="1.21.2")
+    ui = joinui.JoinUI(join.Invite("mc.example.com", 8766, "C" * 24, "F" * 43), mc_dir=tmp_path / ".minecraft", http=http,
+                       prism_dir=tmp_path / "prism", out_dir=tmp_path)
+    url = ui.start()
+    try:
+        c = Client(url.rstrip("/"))
+        c.get("/api/info")
+        c.post("/api/extras/add", {"kind": "mod", "id": "MAP", "slug": "minimap", "name": "Mini Map"})
+        for before, moved in ((None, False), ("1.21.2", False), ("1.21.1", True)):
+            ui.store().change(lambda d: d.update(minecraft=before))
+            status, body, _ = c.post("/api/setup", {"launchers": ["prism"]})
+            assert status == 409 and body["moved"] is moved, before
+    finally:
+        ui.stop()
