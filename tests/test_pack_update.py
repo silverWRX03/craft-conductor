@@ -568,6 +568,24 @@ def test_an_update_leaves_the_servers_settings_alone(make_config, http, modrinth
     assert "not-a-real-one" not in caplog.text + message
 
 
+@pytest.mark.parametrize("there", [True, False])
+def test_the_servers_settings_are_named_once(make_config, http, modrinth, there):
+    """Whatever ways the pack spells the file's name, and only when the server had it."""
+    a1 = build(http, modrinth, "PMODAAAA", "PV000001", "A Mod")
+    publish(http, "PACKP001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [a1], {"overrides/config/a.txt": "one"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKP001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    path = m.server_dir / "server.properties"
+    path.write_text("server-port=25601\n") if there else path.unlink(missing_ok=True)
+    publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [a1],
+            {"overrides/server.properties": "server-port=25777\n", "overrides/Server.Properties": "server-port=25778\n"})
+    said = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002")
+    assert read_properties(path)["server-port"] == ("25601" if there else "25777")
+    assert said.lower().count("server.properties") == there and "replaced" not in said, said
+
+
 @pytest.mark.parametrize("linked", [False, True])
 @pytest.mark.parametrize("there", [False, True])
 @pytest.mark.parametrize("inside", ["", "/a.json"])

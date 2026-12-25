@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from craft_conductor import backup
 from craft_conductor.http import HttpError
 from craft_conductor.properties import read_properties
 
@@ -92,6 +93,20 @@ def test_a_modpacks_own_settings_are_said_when_its_done(setup, http, modrinth): 
     got = page(setup, "pack")
     assert got["answers"] == [200] and (got["sent"][0]["difficulty"], got["sent"][0]["port"]) == ("peaceful", 25599)
     assert got["shown"] == SAID
+
+
+def test_a_modpacks_own_settings_are_said_too_when_only_what_comes_after_the_install_fails(setup, http, modrinth, monkeypatch):  # noqa: F811
+    """The server can be used then, so the page goes to its Dashboard: with what's wrong, and with these."""
+    setup.first_try("late", **{**pack(http, modrinth, **{"server.properties": THEIRS}), **MINE})
+    setup.restart()
+
+    def prune(*a, **kw):
+        raise OSError("the backups can't be read")
+    monkeypatch.setattr(backup, "prune", prune)
+    got = page(setup, "pack late")
+    assert got["answers"] == [200] and got["shown"] == SAID
+    d = setup.hub.get(setup.sid)
+    assert not d.last_job["ok"] and d.m.lock.installed and not d.setup_pending
 
 
 def test_the_imported_world_is_still_chosen_on_the_next_try(setup, tmp_path, monkeypatch):  # noqa: F811

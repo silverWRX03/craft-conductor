@@ -802,6 +802,55 @@ def test_your_files_that_a_cut_off_pack_update_had_replaced(make_config, http, m
     assert ("config/n.txt (yours" in message) == back and "yours are kept as logs/n.txt.old" in message, message
 
 
+@pytest.mark.parametrize("there", [True, False], ids=["the server's own there", "none there"])
+@pytest.mark.parametrize("ends", ["is cut off", "fails"])
+@pytest.mark.parametrize("same_mods", [False, True], ids=["its mods too", "only its own files"])
+def test_the_servers_settings_and_lists_after_a_pack_update_that_isnt_done(make_config, http, modrinth, monkeypatch, same_mods, ends, there):
+    """The pack has some of its own: the server's stay, and none of the pack's is noted as its own there."""
+    lists = ("ops.json", "whitelist.json", "banned-ips.json", "white-list.txt")
+    pack_versions(http, modrinth, same_mods)
+    publish(http, "PACKO002", "Test Pack 1.2", "2026-02-01T00:00:00Z", [build(http, modrinth, "AMODAAAA", f"AV00000{1 if same_mods else 2}", "A Mod")],
+            {"overrides/config/a.txt": "config 2", "overrides/server.properties": "level-name=theirs\nserver-port=25777\nenable-rcon=true\n",
+             **{f"overrides/{x}": "theirs" for x in lists}, "overrides/zz.txt": "pack"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    own = {"server.properties": "level-name=ours\nserver-port=25601\nwhite-list=true\n", **{x: "ours" for x in lists}}
+    for name in own:
+        (m.server_dir / name).write_text(own[name]) if there else (m.server_dir / name).unlink(missing_ok=True)
+
+    def now(names=own) -> dict:
+        return {x: (m.server_dir / x).read_text() for x in names if (m.server_dir / x).exists()}
+
+    def the_packs(m) -> set:
+        return {*ownfiles._noted(m)[1], *ownfiles.the_packs_left(m), *packupdate.load_state(m.config.root)["files"]} & own.keys()
+    copy, trouble = packupdate.copy_member, Off if ends == "is cut off" else OSError("the disk is full")
+
+    def off(z, member, *a):
+        if member.filename.endswith("zz.txt"):  # (its last file: the others are in)
+            assert not the_packs(m)
+            raise trouble
+        return copy(z, member, *a)
+    with monkeypatch.context() as mp:
+        mp.setattr(packupdate, "copy_member", off)
+        mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
+        with pytest.raises(Off if ends == "is cut off" else Exception) as e:
+            packupdate.run(the_daemon(m), "PACKO002")
+    after = fresh(m, http)
+    after.recover()
+    said = after.recovered["message"] if ends == "is cut off" else str(e.value)
+    assert "replaced" not in said and not any(x in said for x in own), said
+    assert not the_packs(after) and now(lists) == {x: own[x] for x in lists if there}
+    if there or ends == "fails" or not same_mods:  # (put back from its backup. Otherwise the settings that came in are the server's now)
+        assert now() == (own if there else {})
+    before = now(("server.properties",))
+    said = packupdate.run(the_daemon(after), "PACKO002").split("\n")
+    assert said.count("kept your changes to server.properties") == (1 if before else 0) == sum("server.properties" in x for x in said), said
+    assert now(lists) == {x: own[x] for x in lists if there} and (not before or now(before) == before) and "rcon" not in now()["server.properties"]
+    assert not the_packs(after) - ({"server.properties"} if not before else set()) and not (m.config.state_dir / ownfiles.NOTE).exists()
+
+
 @pytest.mark.parametrize("cut", ["once it's saved", "between the mods' files, its backup gone"])
 def test_a_pack_update_of_its_own_files_that_was_cut_off_on_a_running_server(make_config, http, modrinth, monkeypatch, cut):
     """The mods stay the same, but their files are taken out and put again with the server stopped. It was said to have
