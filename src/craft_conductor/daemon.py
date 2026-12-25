@@ -495,7 +495,7 @@ class Daemon:
         why = gone = ""
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
-        update = not self.autostart and self.m.config.updates.auto_upgrade
+        update = not self.autostart and self.m.config.updates.auto_upgrade and not (added and self.m.lock.needed)
         try:  # (first: what only takes a mod off leaves the others' files as they are)
             self.m.put_back(back)
         except Exception as e:
@@ -1184,8 +1184,9 @@ class Daemon:
     def check_for_updates(self, force: bool = False, target: str | None = None,
                           allow_stopped: bool = False, only_new: bool = False, asked: bool = True) -> str:
         """``only_new``: install the mods that aren't there yet, take off the ones that were removed or moved to players'
-        mods, and leave the rest as it is (automatic updates off). Not ``asked`` for (nothing was added): only take off,
-        and what failed before isn't tried again."""
+        mods (not one that the server didn't start without: Add isn't to fail over that one), and leave the rest as it is
+        (automatic updates off). Not ``asked`` for (nothing was added): only take off, and what failed before isn't tried
+        again."""
         cfg = self.m.config.updates
         self.next_check = time.monotonic() + cfg.check_interval
         try:
@@ -1206,7 +1207,7 @@ class Daemon:
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
         if only_new:
-            off = self.m.unlisted_mods() if asked else self.m.going_mods()
+            off = self.m.unlisted_mods(self.m.lock.needed) if asked else self.m.going_mods()
             decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in off], add=asked)
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:

@@ -354,6 +354,28 @@ def test_a_copy_is_always_started(server):
 
 
 @AUTO
+@pytest.mark.parametrize("first", ["it was removed before", "both at once"])
+def test_add_only_adds_beside_a_mod_the_server_needs(server, modrinth, first, auto):
+    """Bad Mod was removed, and the server doesn't start without it: what's added gets in all the same (#610)."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    modrinth.project("ADDEDADD", "added", "Added Mod")
+    modrinth.version("ADDEDADD", "1.0", ["1.21.1"], filename="added-1.0.jar")
+    before = s.jars()
+    s.blame("!badmod-1.0.jar|it is needed")
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    if first == "both at once":
+        assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+        s.d.add_missing = True
+    assert s.start()["state"] == "running" and s.jars() == before
+    s.d.stop_server()
+    if first != "both at once":
+        assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+    s.d.add_missing = True  # (Add on the Dashboard)
+    assert s.start()["state"] == "running" and s.jars() == before | {"added-1.0.jar"}
+
+
+@AUTO
 def test_two_mods_that_only_players_can_run(server, auto):
     """The first is moved to Players; then the second is named, and moved too (#650)."""
     s, m = server, server.d.m
