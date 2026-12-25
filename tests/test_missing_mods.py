@@ -8,6 +8,7 @@ import zipfile
 import pytest
 
 from craft_conductor import config as configmod, explain
+from craft_conductor.http import HttpError
 
 import conftest
 from test_hub import login
@@ -194,6 +195,21 @@ def test_one_of_them_cant_be_had(server):
     p = server.start()["problem"]
     assert "nowhere" in p["title"] and "balm" in p["title"], p
     assert "Waystones 1.0 needs nowhere" in p["update"], p
+
+
+def test_why_a_file_isnt_put_back(server, monkeypatch):
+    """Said in a sentence that starts with words, which the page can translate (#550)."""
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "waystones"})[0] == 200
+    assert server.start()["state"] == "running"
+    server.d.stop_server()
+    (server.mods / "balm-fabric-1.0.jar").unlink()
+    server.start()
+    server.add()
+
+    def busy(keys):
+        raise HttpError("https://cdn.modrinth.com/balm.jar", None, "timed out") if keys else None
+    monkeypatch.setattr(server.d.m, "put_back", busy)
+    assert server.start()["problem"]["update"].startswith("a mod's file couldn't be put back: cdn.modrinth.com took too long")
 
 
 def test_only_what_was_added_goes_in_with_automatic_updates_off(server, modrinth):
