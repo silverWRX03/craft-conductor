@@ -39,10 +39,12 @@ class Lock:
     #: its key, then the keys of the mods that only came along for it. Friends don't get them (clientpack.py) until
     #: an update installs the mod, or it's taken off the list.
     undone: dict[str, list[str]] = field(default_factory=dict)
-    #: what the last start was tried with, if it failed over it (Manager.didnt_start; empty: it started)
+    #: what the last start was tried with, if it surely failed over a mod there (Manager.didnt_start)
     didnt_start: list[str] = field(default_factory=list)
-    #: the mods (keys) that were taken off and are back: the server didn't start without them, and does with them
+    #: the mods (keys) that were taken off and are back, as the server didn't start then: until Remove is pressed again
     needed: list[str] = field(default_factory=list)
+    #: the mods (keys) that Remove or Move to Players was pressed for, until they're on the list again (Manager._surely_off)
+    taken_off: list[str] = field(default_factory=list)
     updated_at: str | None = None
 
     @property
@@ -66,6 +68,7 @@ class Lock:
             "undone": self.undone,
             "didnt_start": self.didnt_start,
             "needed": self.needed,
+            "taken_off": self.taken_off,
             "updated_at": self.updated_at,
         }
 
@@ -87,6 +90,7 @@ class Lock:
             undone=undone_mods(d.get("undone")),
             didnt_start=d.get("didnt_start", []),
             needed=d.get("needed", []),
+            taken_off=d.get("taken_off", []),
             updated_at=d.get("updated_at"),
         )
 

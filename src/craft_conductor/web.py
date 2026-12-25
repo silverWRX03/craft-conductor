@@ -4610,7 +4610,10 @@ class Api:
 
     def _to_players(self, key: str, on: bool, name: str = "") -> str:
         from .sides import set_side
-        return set_side(self.m, key, "players" if on else "both", name)
+        said = set_side(self.m, key, "players" if on else "both", name)
+        if on:
+            self.m.took_off(key)
+        return said
 
     def mod_side(self, q, b) -> dict:
         """The Mods page's side picker: a server mod on the server only, on both, or for players only."""
@@ -4620,7 +4623,7 @@ class Api:
             raise ApiError(400, "which mod?")
         if side not in SIDES:
             raise ApiError(400, "server, both or players?")
-        return {"ok": True, "message": set_side(self.m, key, side)}
+        return {"ok": True, "message": self._to_players(key, True) if side == "players" else set_side(self.m, key, side)}
 
     def remove_mod(self, q, b) -> dict:
         source, mod_id = b.get("source", "modrinth"), str(b.get("id", ""))
@@ -4628,6 +4631,7 @@ class Api:
         if not configmod.remove_mod(self.m.config.path, source, mod_id):
             raise ApiError(404, "not listed in craft-conductor.toml")
         self.m.reload_config()
+        self.m.took_off(f"{source}:{mod_id}")
         log.info("removed %s from craft-conductor.toml", b.get("id"))
         return {"ok": True, "players_deps": came_with} if came_with else {"ok": True}
 
@@ -5610,9 +5614,11 @@ class Api:
                 raise ApiError(409, f"{mf.name} is needed by {names}, so removing it removes that mod too. Continue?" if len(needers) == 1 else
                                f"{mf.name} is needed by {names}, so removing it removes those mods too. Continue?", confirm="needed-by")
             removed = [e["id"] for e in going if configmod.remove_mod(self.m.config.path, e["source"], e["id"])]
+            self.m.reload_config()
+            for e in going:
+                self.m.took_off(e["key"])
             if not removed and not self.m.take_off_again(mf.key):
                 raise ApiError(409, f"{mf.name} isn't in the mod list: remove it on the Mods page")
-            self.m.reload_config()
             message = f"{mf.name} is off the list already: it's gone at the next start" if not removed else \
                 f"Removed {', '.join(removed)}: it's gone at the next update check or start"
         elif kind == "players-only":
