@@ -19,6 +19,7 @@ COMPLETE = CHOICES + ("secrets",)                          # a backup a roll bac
 MIXED = ("plugins", "dynmap", "plugins/dynmap", "plugins/BlueMap")  # folders whose contents are in different parts
 PLAYER_FILES = frozenset({"ops.json", "whitelist.json", "banned-players.json", "usercache.json"})
 IP_FILES = frozenset({"banned-ips.json"})                  # players' IP addresses
+OLD_PLAYER_FILES = frozenset({"ops.txt", "white-list.txt", "banned-players.txt", "banned-ips.txt"})  # (Minecraft still takes them over)
 LOG_FOLDERS = frozenset({"logs", "crash-reports", "debug"})  # (logs show players' IP addresses too)
 CONFIG_FOLDERS = frozenset({"config", "defaultconfigs"})
 MAP_FOLDERS = tuple(PurePosixPath(p) for p in ("bluemap", "dynmap/web", "plugins/dynmap/web", "plugins/BlueMap/web"))

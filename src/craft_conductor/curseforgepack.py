@@ -365,9 +365,12 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
                     held[f"curseforge:{m['project_id']}"] = m["version_id"]
             copied = 0
             blocked = safearchive.Skipped(what)
+            lists = packupdate.players_lists(server_dir, [parts for _, parts in overrides])
             for member, parts in overrides:
+                if parts in lists:
+                    continue
                 try:
-                    files["/".join(parts)] = packupdate.copy_member(z, member, server_dir, parts)
+                    files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts))
                 except safearchive.UnsafeName as e:
                     blocked.add(member.filename, str(e))
                     continue

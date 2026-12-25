@@ -21,7 +21,10 @@ _cache: dict[str, tuple[tuple, dict[str, str]]] = {}  # path -> (its stat when r
 # Secrets server.properties can hold (RCON's password; those of Minecraft's management server, which
 # 1.21.9 and newer write, a generated secret included): a file holding one is this account's only (private.py).
 SECRET_KEYS = ("rcon.password", "management-server-secret", "management-server-tls-keystore-password")
+# The settings for RCON and Minecraft's own management server: a server keeps its own.
+_REMOTE_CONTROL = re.compile(r"enable-rcon|rcon\..*|management-server-.*")
 _ESCAPES = {"t": "\t", "n": "\n", "r": "\r", "f": "\f"}
+_PAIR = re.compile(r"((?:\\.|[^\\=: \t\f])*)[ \t\f]*[=:]?[ \t\f]*(.*)", re.DOTALL)  # (a line of the file, as Java splits it)
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 _FORMATTING = re.compile(r"§.?", re.DOTALL)  # Minecraft's colour and style codes (§a, §l, ...)
 
@@ -130,6 +133,40 @@ def read_properties(path: Path) -> dict[str, str]:
     return dict(props)
 
 
+def as_minecraft_reads(path: Path) -> dict[str, str]:
+    """The settings of a file Craft Conductor or Minecraft didn't write, by the rules of Java's properties format. (The
+    ones they write only have ``key=value`` lines: :func:`read_properties` reads those.)"""
+    with _lock:
+        lines = iter(_read_lines(path)[0])
+    props = {}
+    for line in lines:
+        line = line.lstrip(" \t\f")
+        if line.startswith(("#", "!")):
+            continue
+        parts = [line]
+        while (len(parts[-1]) - len(parts[-1].rstrip("\\"))) % 2:
+            parts[-1:] = [parts[-1][:-1], next(lines, "").lstrip(" \t\f")]
+        key, value = _PAIR.match("".join(parts)).groups()
+        key = _unescape(key)
+        props.pop(key, None)
+        if re.fullmatch(r"[\w.-]+", key, re.ASCII):  # (Minecraft's and mods' settings all are)
+            props[key] = _unescape(value).rstrip()
+    return props
+
+
+def remotely_controlled(props: dict[str, str]) -> bool:
+    return any(props.get(k, "").lower() == "true" for k in ("enable-rcon", "management-server-enabled"))
+
+
+def take_over(path: Path, theirs: dict[str, str]) -> None:
+    """Put other settings in the place of the server's, written the plain way. The ones a server keeps as its own stay as
+    they are (a new one has none)."""
+    mine = {k: v for k, v in read_properties(path).items() if _REMOTE_CONTROL.fullmatch(k)}
+    props = {**{k: v for k, v in theirs.items() if not _REMOTE_CONTROL.fullmatch(k)}, **mine}
+    with _lock:
+        _replace(path, [f"{k}={_escape(v)}" for k, v in props.items()], "utf-8", os.linesep)
+
+
 def write_properties(path: Path, updates: dict[str, str]) -> None:
     """Set keys in ``server.properties``. Minecraft fills in every other default on first start."""
     with _lock:
@@ -141,11 +178,15 @@ def write_properties(path: Path, updates: dict[str, str]) -> None:
                 if key in remaining:
                     lines[i] = f"{key}={remaining.pop(key)}"
         lines += [f"{k}={v}" for k, v in remaining.items()]
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Replace the file in one step, so nothing ever reads it half-written.
-        tmp = path.with_name(f".{path.name}.tmp")
-        if any(k.strip() in SECRET_KEYS and v.strip() for k, _, v in (x.partition("=") for x in lines if not x.startswith("#"))):
-            os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
-            private.protect(tmp)  # (this account's only, before the secret goes in)
-        tmp.write_text(newline.join(lines) + newline, encoding=encoding, newline="")  # (the file's own line endings)
-        private.replace(tmp, path)
+        _replace(path, lines, encoding, newline)
+
+
+def _replace(path: Path, lines: list[str], encoding: str, newline: str) -> None:
+    """Replace the file in one step, so nothing ever reads it half-written."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp")
+    if any(k.strip() in SECRET_KEYS and v.strip() for k, _, v in (x.partition("=") for x in lines if not x.startswith("#"))):
+        os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+        private.protect(tmp)  # (this account's only, before the secret goes in)
+    tmp.write_text(newline.join(lines) + newline, encoding=encoding, newline="")  # (the file's own line endings)
+    private.replace(tmp, path)

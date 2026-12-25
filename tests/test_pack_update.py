@@ -12,6 +12,7 @@ import pytest
 from craft_conductor import config as configmod, modpack, packfiles, packupdate
 from craft_conductor.config import ModSpec, Pin
 from craft_conductor.mods.modrinth import API as MODRINTH
+from craft_conductor.properties import read_properties, write_properties
 
 from test_manager import manager, update
 
@@ -529,3 +530,70 @@ def test_a_curseforge_pack_update_leaves_the_world_too(make_config, http, tmp_pa
         **before, "serverconfig/mine.toml": "two", "serverconfig/theirs.toml": "two", "datapacks/a.zip": "a2", "datapacks/b.zip": "b"}
     assert set(change.files) == {"config/a.txt", *(f"world/{x}" for x in (
         "serverconfig/mine.toml", "serverconfig/theirs.toml", "datapacks/a.zip", "datapacks/b.zip"))}
+
+
+THEIRS = ("server-port=25777\nlevel-name=theirs\nonline-mode=false\nwhite-list=false\nenforce-whitelist=false\nenable-rcon=true\nrcon.port=25999\n"
+          "rcon.password=not-a-real-one\nmanagement-server-enabled=true\nmanagement-server-secret=not-a-real-one\n")
+
+
+@pytest.mark.parametrize("first", ["none before", "one before", "the file as the pack had it", "none here any more"])
+def test_an_update_leaves_the_servers_settings_alone(make_config, http, modrinth, caplog, first):
+    """server.properties holds the server's port, its world's folder and who can join."""
+    a1 = build(http, modrinth, "PMODAAAA", "PV000001", "A Mod")
+    older = "difficulty=hard\nwhite-list=true\n"
+    publish(http, "PACKP001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [a1],
+            {"overrides/config/a.txt": "one", **({} if first == "none before" else {"overrides/server.properties": older})})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKP001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    path = m.server_dir / "server.properties"
+    if first == "none here any more":
+        path.unlink()
+    elif first == "the file as the pack had it":
+        path.write_bytes(older.encode())
+    else:
+        write_properties(path, {"server-port": "25601", "level-name": "ours", "white-list": "true", "enforce-whitelist": "true"})
+    before = path.read_bytes() if path.exists() else None
+    publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [a1], {"overrides/config/a.txt": "two", "overrides/server.properties": THEIRS})
+    with caplog.at_level("INFO"):
+        message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002")
+    assert (m.server_dir / "config" / "a.txt").read_text() == "two"
+    if before is not None:
+        assert path.read_bytes() == before and "kept your changes to server.properties" in message
+    else:
+        props = read_properties(path)
+        assert props["server-port"] == "25777" and not [k for k in props if "rcon" in k or k.startswith("management-server")]
+    assert "The modpack wanted remote control of the server on; it stays off." in [r.getMessage() for r in caplog.records]
+    assert "not-a-real-one" not in caplog.text + message
+
+
+@pytest.mark.parametrize("linked", [False, True])
+@pytest.mark.parametrize("there", [False, True])
+@pytest.mark.parametrize("inside", ["", "/a.json"])
+def test_an_update_leaves_the_servers_lists_alone(make_config, http, modrinth, caplog, there, linked, inside):
+    lists = ["ops.json", "WhiteList.json", "banned-players.json", "banned-ips.json", "usercache.json", "ops.txt", "white-list.txt", "banned-players.txt", "Banned-IPs.txt"]
+    a1 = build(http, modrinth, "LMODAAAA", "LV000001", "A Mod")
+    publish(http, "PACKL001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [a1], {"overrides/config/a.txt": "one"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKL001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    mine = {name.lower(): f"mine in {name}" for name in lists} if there else {}
+    for name, text in mine.items():
+        (m.server_dir / name).write_text(text)
+    files, theirs = [a1], {"overrides/config/a.txt": "two"}
+    for name in lists:
+        if linked:
+            url = f"https://github.com/someone/pack/releases/download/1/{name}"
+            http.files[url] = b"Theirs"
+            files.append({"path": name + inside, "downloads": [url], "hashes": {"sha1": sha1(b"Theirs")}, "env": {"server": "required", "client": "required"}})
+        else:
+            theirs[f"overrides/{name}{inside}"] = "Theirs"
+    publish(http, "PACKL002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", files, theirs)
+    with caplog.at_level("INFO"):
+        message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKL002")
+    assert (m.server_dir / "config" / "a.txt").read_text() == "two"
+    now = {p.name.lower(): p.read_text() for p in m.server_dir.iterdir() if p.name.lower() in {x.lower() for x in lists}}
+    assert now == mine and "kept your changes" not in message
+    assert [r.getMessage() for r in caplog.records].count("The modpack brought its own list of operators or allowed players; it wasn't used.") == 1

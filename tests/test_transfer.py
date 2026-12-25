@@ -309,6 +309,15 @@ def test_import_is_careful(tmp_path):
     assert not (tmp_path / "b").exists()
 
 
+def test_an_imported_servers_lists_come_along(tmp_path):
+    """It's the owner's own server: who's an operator, who can join and who's banned stay as they were."""
+    lists = {f"server/{n}": f"mine in {n}" for n in ("ops.json", "whitelist.json", "banned-players.json", "usercache.json", "ops.txt", "white-list.txt")}
+    archive = tmp_path / "mine.zip"
+    archive.write_bytes(zip_with({"craft-conductor-export.json": json.dumps({"format": 1, "name": "X"}), "craft-conductor.toml": '[server]\nloader = "vanilla"\n', **lists}))
+    transfer.import_into(archive, tmp_path / "imported")
+    assert {n: (tmp_path / "imported" / n).read_text() for n in lists} == lists
+
+
 def test_forge_launch_file_follows_the_os(tmp_path, monkeypatch):
     from craft_conductor.loaders import base
     root = tmp_path / "s"
