@@ -8,6 +8,7 @@ the mods to blame come from :mod:`diagnose`. Nothing is changed until a button i
 
 from __future__ import annotations
 
+import io
 import re
 import time
 import zipfile
@@ -81,8 +82,10 @@ CLOSING = re.compile(r"crash report|Stopping (?:the )?server|Saving (?:players|w
                      r"Closing FML Loader|Clearing ModLoader", re.I)
 # Mixin says this of every class a mod looked for and didn't need: servers that work fine print it too.
 HARMLESS = re.compile(r"\bError loading class: ")
-NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version")  # (the class Java refused)
-CLASS_VERSION = re.compile(r"\(class file version (\d+)")
+# The class Java refused, and which Java it was built for.
+NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version(?:[^\n]*?\(class file version (\d+))?")
+DAMAGED = (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile, zlib.error)  # (a mod's file that can't be read)
+INNER_LIMIT = 100 << 20  # (a library inside a mod: read into memory)
 
 
 def no_mods_fault(lines: list[str]) -> bool:
@@ -166,31 +169,54 @@ def _newer_java_problem(blamed: Suspect | None, mods) -> dict:
             "actions": [_without(blamed, any(x.filename == blamed.filename for x in mods))]}
 
 
-def _needs_newer_java(text: str, pattern: re.Pattern, server_dir, mods) -> Suspect | None:
-    """The mod that was built for a newer Java, from the messages that say one is needed (``pattern``): the one whose file
-    has the class Java refused, else the one the same message is about."""
-    from .configs import jar_mods, jars
-    for x in filter(pattern.search, _messages(text)):
-        m = NEWER_CLASS.search(x)
-        name = m and m.group(1).replace(".", "/") + ".class"
-        version = CLASS_VERSION.search(x)
-        have: list[Path] = []
-        for jar in jars(server_dir) if name and server_dir is not None else []:
+def _has_class(z: zipfile.ZipFile, name: str, version: int | None, seen: dict[tuple[int, int], bool], depth: int = 0) -> bool:
+    """Whether a mod's file has this class, built for that Java, in itself or in a library inside it. ``seen``: the libraries
+    looked at already (many mods carry the same one)."""
+    try:
+        with z.open(name) as f:
+            if version is None or int.from_bytes(f.read(8)[6:], "big") == version:
+                return True
+    except (KeyError, *DAMAGED):
+        pass
+    for x in z.infolist():
+        if not x.filename.endswith(".jar") or x.file_size > INNER_LIMIT or depth == 5:
+            continue
+        key = (x.CRC, x.file_size)
+        if key not in seen:
+            seen[key] = False
             try:
-                with zipfile.ZipFile(jar) as z, z.open(name) as f:
-                    built_for = int.from_bytes(f.read(8)[6:], "big")
-            except (OSError, KeyError, EOFError, RuntimeError, zipfile.BadZipFile, zlib.error):  # (not there, or damaged)
-                continue
-            if not version or built_for == int(version.group(1)):  # (else another mod's copy of it, for an older Java)
-                have.append(jar)
-        named = _named(x, server_dir, mods)
-        if have:  # (more than one has it: the one that the error names)
-            jar = next((j for s in named for j in have if j.name == s.filename), have[0])
-            called = next((mod.name for mod in mods if mod.filename == jar.name), None) or next((n for _, n in jar_mods(jar)), jar.stem)
-            return Suspect(called, "", _line(x, m.start()), filename=jar.name)
-        if named:
-            return named[0]
-    return None
+                with zipfile.ZipFile(io.BytesIO(z.read(x))) as inner:
+                    seen[key] = _has_class(inner, name, version, seen, depth + 1)
+            except DAMAGED:
+                pass
+        if seen[key]:
+            return True
+    return False
+
+
+def _needs_newer_java(over: list[str], server_dir, mods) -> Suspect | None:
+    """The mod that was built for a newer Java: the only one whose file has the class that Java refused in what ended
+    Minecraft (``over``). None when that's in no mod's file or in more than one's: then nobody is to blame for sure (#624)."""
+    from .configs import jar_mods, jars
+    refused = next(filter(None, map(NEWER_CLASS.search, over)), None)
+    if refused is None or server_dir is None:
+        return None
+    name, version = refused.group(1).replace(".", "/") + ".class", int(refused.group(2)) if refused.group(2) else None
+    have: list[Path] = []
+    seen: dict[tuple[int, int], bool] = {}
+    for jar in jars(server_dir):
+        try:
+            with zipfile.ZipFile(jar) as z:
+                if _has_class(z, name, version, seen):
+                    have.append(jar)
+        except DAMAGED:
+            continue
+        if len(have) > 1:
+            return None
+    if not have:
+        return None
+    called = next((m.name for m in mods if m.filename == have[0].name), None) or next((n for _, n in jar_mods(have[0])), have[0].stem)
+    return Suspect(called, "", "", filename=have[0].name)
 
 
 def missing_mods(text: str) -> list[dict]:
@@ -253,16 +279,26 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
     text = "\n".join(lines)
     now = time.time()
     base = {"kind": kind, "time": now}
+    java = None  # (an error about a newer Java that isn't what ended Minecraft)
     for pattern, cause, title, words, action in CAUSES:
         m = pattern.search(text)
         if m:
             if cause == "port" and server_dir is not None and foreign_address(read_properties(server_dir / "server.properties").get("server-ip", "")):
                 return {**base, **NOT_OUR_ADDRESS, "evidence": _line(text, m.start())}
             if cause == "java" and not java_auto:
-                said = [_line(x, m.start()) for x in _messages(text) if (m := pattern.search(x))]
+                messages, ended = _messages(text), _ended_by(text)
+                said = [x for x in messages if pattern.search(x)]
                 if not said:
                     continue
-                return {**base, **_newer_java_problem(_needs_newer_java(text, pattern, server_dir, mods), mods), "evidence": said[0]}
+                over = [x for x in ended if pattern.search(x)]
+                x = (over or said)[0]
+                java = {**base, **_newer_java_problem(_needs_newer_java(over, server_dir, mods), mods),
+                        "evidence": _line(x, pattern.search(x).start())}
+                if over or not ended:
+                    return java
+                lines = "\n".join(x for x in messages if x not in said).split("\n")  # (a mod got over it: something else it was)
+                text = "\n".join(lines)
+                continue
             return {**base, "cause": cause, "title": title, "words": words, "evidence": _line(text, m.start()), "actions": [action]}
     missing = missing_mods(text)
     if missing:
@@ -318,4 +354,4 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
                  "check for an update of it later.")
         return {**base, "cause": "mod", "title": f"{names} stopped the server" if len(d.suspects) == 1 else f"These mods look to blame: {names}",
                 "words": words, "evidence": first.evidence[:300], "actions": [a for a in actions if a["filename"]]}
-    return None
+    return java
