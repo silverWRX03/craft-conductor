@@ -61,7 +61,7 @@ const assert = require('node:assert/strict');
   // Its test start blames one of them, which wasn't in friends' mods (any more).
   await page.evaluate(() => { setupState.clientMods.delete('voicechat'); setupState.clientMeta.delete('voicechat'); });
   const fails = (mod, said) => { failed = { name: 'set up server', ok: false, finished: Date.now() / 1000,
-    message: `server did not finish starting. It looks like this mod is the problem: ${mod} (it crashed while loading):\n${said}` }; };
+    message: `server did not finish starting. ${mod} stopped the server:\n${said}` }; };
   const card = page.locator('.players-only');
   const says = async (yes, no) => {
     const text = await card.innerText();

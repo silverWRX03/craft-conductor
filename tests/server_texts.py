@@ -113,7 +113,7 @@ SHOWN = {
     "folders.py": ("places",),                                 # (Choose a folder's first list)
     "tunnel.py": ("check",),                                   # (whether playit.gg's address works)
     "explain.py": ("missing_problem", "explain", "left_running", "_newer_java_problem", "_without"),  # (what went wrong)
-    "daemon.py": ("_to_choose", "_setup_conflict"),
+    "daemon.py": ("_why_it_crashed", "_setup_conflict"),
     "diagnose.py": ("summary",),
     "doctor.py": ("firewall_check", "run", "internet_check", "playit_internet_check"),  # (Check my setup)
     "health.py": ("check",),                                   # (the computer's warnings, on the server list)

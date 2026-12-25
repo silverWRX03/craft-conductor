@@ -4882,6 +4882,7 @@
   "A download failed: {why}.": "有一项下载失败：{why}。",
   "Check your internet connection and try again.": "请检查你的网络连接，然后重试。",
   "Something went wrong: {why}": "出了点问题：{why}",
+  "What went wrong: {reason}": "出错原因：{reason}",
   "Install it from minecraft.net, open it and sign in once.": "请从 minecraft.net 安装它，打开并登录一次。",
   "Not found.": "未找到。",
   "Install it from prismlauncher.org and open it once.": "请从 prismlauncher.org 安装它，并打开一次。",

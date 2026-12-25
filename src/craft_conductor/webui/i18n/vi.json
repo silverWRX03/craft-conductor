@@ -4882,6 +4882,7 @@
   "A download failed: {why}.": "Một lượt tải bị lỗi: {why}.",
   "Check your internet connection and try again.": "Hãy kiểm tra kết nối internet rồi thử lại.",
   "Something went wrong: {why}": "Đã xảy ra lỗi: {why}",
+  "What went wrong: {reason}": "Lỗi gì: {reason}",
   "Install it from minecraft.net, open it and sign in once.": "Hãy cài nó từ minecraft.net, mở lên và đăng nhập một lần.",
   "Not found.": "Không tìm thấy.",
   "Install it from prismlauncher.org and open it once.": "Hãy cài nó từ prismlauncher.org và mở lên một lần.",

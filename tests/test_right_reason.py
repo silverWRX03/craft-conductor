@@ -637,6 +637,45 @@ def test_which_mod_needs_the_newer_java(tmp_path):
     assert e["title"] == "Good Mod stopped the server"
 
 
+NO_ONES_CLASS = ENTRYPOINT + "Caused by: java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime\n"
+GOT_OVER_IT = "[12:00:00] [main/WARN]: (goodmod) no colours\njava.lang.IllegalStateException: no\n\tat com.example.good.Look.at(Look.java:1) ~[AAA-1.0.jar:?]\n"
+PORT_TAKEN = GOT_OVER_IT + "[12:00:02] [Server thread/WARN]: **** FAILED TO BIND TO PORT!\n"
+FAR_BACK = PLAYERS_ONLY + "".join(f"[12:00:02] [main/INFO]: closing {n}\n" for n in range(30))
+
+
+@pytest.mark.parametrize("kind", ["start", "crash"])
+@pytest.mark.parametrize("said, title", [
+    (NO_ONES_CLASS, "A mod needs a newer Java"), (PORT_TAKEN, "Another program is using the server's port"),
+    (PLAYERS_ONLY, "Good Mod stopped the server"), (BAD_SETTINGS, "Good Mod stopped the server"), (FAR_BACK, "Good Mod stopped the server"),
+    ("[12:00:00] [main/ERROR]: oops\n", None)], ids=["nobody's class", "the port", "players' only", "its settings", "said long before", "nothing known"])
+def test_the_messages_say_what_the_dashboard_says(server, kind, said, title):
+    """The start's error, a crash's notification, Activity and the report name the reason that the Dashboard gives, and no other mod."""
+    d, told = server.d, []
+    d.m.notifier.listeners.append(told.append)
+    dies = f"print({said!r}, flush=True)\n    os._exit(1)\n"
+    if kind == "start":
+        server.says(f"if there:\n    {dies}")
+        p, message = server.start()["problem"], d.last_job["message"]
+        assert message.split("\n")[0] == "server did not finish starting" + (f". {title}:" if title else ":"), message
+    else:
+        d.m.config.restart_on_crash = False
+        server.says("def crash():\n    while not pathlib.Path('crash-now').exists():\n        time.sleep(0.05)\n"
+                    f"    {dies}threading.Thread(target=crash, daemon=True).start()\n")
+        assert server.start()["state"] == "running"
+        (server.dir / "crash-now").write_text("")
+        wait_for(lambda: any(x.startswith("Server stopped unexpectedly") for x in told), timeout=60)
+        p, message = d.problem, next(x for x in told if x.startswith("Server stopped unexpectedly"))
+        reason = "Good Mod stopped the server. Nothing has been changed" if p and p["cause"] == "players-only" else f"What went wrong: {title}"
+        assert message.split("\n")[1].startswith(reason) if title else "What went wrong" not in message, message
+    assert (p and p["title"]) == title, p
+    if kind == "start" and title:
+        assert all(x in message for x in p["evidence"].split("\n")), message  # (however much was printed after it)
+    report = max((d.m.config.state_dir / "logs").glob("*.txt"), key=lambda x: x.stat().st_mtime).read_text(encoding="utf-8")
+    activity = [e["message"] for e in server.c.get("/api/servers/alpha/events")[1]["events"]]
+    for text in (message, report, "\n".join(activity)):
+        assert "It looks like" not in text and (not title or title in text), text
+
+
 def _with_inside(path, name, *inside):
     """A mod's file with these files in it: (where, bytes)."""
     import zipfile
