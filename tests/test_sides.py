@@ -133,7 +133,7 @@ def test_a_mod_that_reaches_for_players_parts_of_minecraft_can_go_to_players_mod
              "java.lang.RuntimeException: Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER",
              "\tat TRANSFORMER/iris@1.8.0/net.irisshaders.iris.Iris.<clinit>(Iris.java:40)"]
     e = explain.explain(lines, None, mods, kind="start")
-    assert e["cause"] == "players-only" and e["title"] == "Iris only runs on players' computers"
+    assert e["cause"] == "players-only" and e["title"] == "Iris stopped the server"
     assert [a["kind"] for a in e["actions"]] == ["players-only", "remove-mod"]
     assert e["actions"][0]["label"] == "Move Iris to players' mods"
     # an ordinary crash in the same mod is still "remove it"

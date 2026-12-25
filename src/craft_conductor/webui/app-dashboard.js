@@ -52,8 +52,11 @@ views.dashboard = () => {
   };
 
   // What went wrong (a crash or a failed start), in plain words with the fixes Craft Conductor can do.
-  const renderProblem = (p) => {
-    const key = p ? JSON.stringify([p.time, p.title, p.fixed]) : "";
+  const renderProblem = (p, s) => {
+    // How the server is meanwhile, for a mod whose fate the person decides (#620).
+    const meanwhile = !p || !p.note || p.fixed ? null : s.state === "running" && p.kind === "crash" ? "The server is running again, with all of its mods."
+      : s.state === "stopped" && !s.job ? "The server stays off until you choose." : null;
+    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile]) : "";
     if (key === problemShown) return;
     problemShown = key;
     if (!p) { fill(problemBox); return; }
@@ -75,20 +78,26 @@ views.dashboard = () => {
       }, null);
       if (r) { toast(r.message); refreshStatus(); }
     };
+    const fixButton = (a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label);
+    const whatToDo = () => [  // (what each button does, before it's pressed)
+      meanwhile ? h("p", { class: "small" }, meanwhile) : null,
+      p.actions.map((a) => h("div", { class: "row mt-s" }, fixButton(a), h("span", { class: "small grow" }, a.note))),
+      h("p", { class: "small" }, p.note)];
     fill(problemBox, h("div", { class: "notice bad mt problem" },
       h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "left" ? null : p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
         h("span", { class: "muted small" }, ago(p.time))),
       h("p", { class: "small" }, p.words),
       p.update ? h("p", { class: "small" }, "Nothing was installed or updated before this start: ", p.update) : null,
       p.evidence ? h("details", { class: "small" }, h("summary", {}, "What Minecraft said"), h("pre", { class: "log", translate: "no" }, p.evidence)) : null,
+      p.note && !p.fixed ? whatToDo() : null,
       p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, "✓ ", p.fixed),
         h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
-        : h("div", { class: "row mt-s" }, (p.actions || []).map((a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label)),
+        : h("div", { class: "row mt-s" }, p.note ? null : (p.actions || []).map((a) => fixButton(a)),
           p.kind === "left" ? null : h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
   };
 
   const render = (s) => {
-    renderProblem(s.problem);
+    renderProblem(s.problem, s);
     renderMeters(s);
     pc.set(s.players, s.max_players, s.state);
     const kv = (k, v) => h("div", { class: "kv-item" }, h("dt", {}, k), h("dd", {}, v));

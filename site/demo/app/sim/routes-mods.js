@@ -29,7 +29,6 @@
     helper: s.settings.player_ping && sim.pingHelper(s).ok ? { name: "Craft Conductor Ping", filename: sim.pingHelper(s).jar } : null, known_conflicts: [],
     players_only: (s.playersOnly || []).slice(),
     players_skip: (s.clientSkip || []).slice(),
-    moved: {},
   });
   // Adding a mod: it needs a build for this server's Minecraft and server type, and the mods it
   // needs come along. A mod that doesn't fit is refused with the reason (never a quiet version change).
@@ -591,7 +590,6 @@
       if (running(r.s)) r.s.restartNeeded = true;
       return { ok: true, message: `${name} is back on the server (from its next start), and out of your friends' download` };
     },
-    "POST /api/mods/moved-seen": () => ({ ok: true }),
     // Your own file on the server, for players only (Manage Mods: Players).
     "POST /api/mods/jar/to-players": (r) => {
       const name = String(r.b.name || "");

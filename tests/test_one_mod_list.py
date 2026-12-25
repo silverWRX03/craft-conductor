@@ -56,30 +56,24 @@ def test_a_client_only_mod_added_on_the_mods_page_goes_to_players(hub_env, modri
     assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "minimap"})[0] == 409
 
 
-def test_a_mod_that_stops_the_start_for_reaching_for_players_parts_moves_to_players_by_itself(hub_env):
+def test_a_mod_that_reaches_for_players_parts_goes_to_players_with_the_button(hub_env):
     hub, c = hub_env
     login(c)
     d = hub.get("alpha")
     good = _good(d)
     said = ["java.lang.NoClassDefFoundError: net/minecraft/client/Minecraft", f"\tat x.Y(Y.java:1) [{good.filename}:?]"]
-    # After a crash of a server that had started with it, it stays, and there's a button (#620).
-    d._explain(said, "crash")
-    assert d.problem["cause"] == "players-only" and d.problem["title"] == "Good Mod stopped the server", d.problem
-    assert "fixed" not in d.problem and d.m.config.client.only == []
-    assert d.problem["actions"][0]["label"] == "Move Good Mod to players' mods" and "backup" in d.problem["words"]
+    # It stays, after a crash and when it keeps the server from starting, and there's a button (#620).
+    for kind, first in (("crash", []), ("start", ["[12:00:00] [main/ERROR]: Failed to start the minecraft server"])):
+        d._explain([*first, *said], kind)
+        assert d.problem["cause"] == "players-only" and d.problem["title"] == "Good Mod stopped the server", d.problem
+        assert "fixed" not in d.problem and d.m.config.client.only == []
+        assert d.problem["actions"][0]["label"] == "Move Good Mod to players' mods" and "backup" in d.problem["note"]
     status, r, _ = c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": good.filename})
     assert status == 200 and d.m.config.client.only == [good.key], r
-    assert c.post("/api/servers/alpha/mods/players", {"key": good.key, "on": False})[0] == 200
-    # When it keeps the server from starting, it's moved.
-    d._explain(["[12:00:00] [main/ERROR]: Failed to start the minecraft server", *said], "start", move=True)
-    assert d.problem["cause"] == "players-only"
-    assert d.problem["fixed"].startswith("Moved Good Mod to Players")
-    assert not any(a["kind"] == "players-only" for a in d.problem["actions"])
-    assert d.m.config.client.only == [good.key]
     assert good.key not in {x.key for x in d.m.check()[0].plan.mods}
-    # Any other error is only explained.
-    d._explain(["java.lang.NullPointerException", f"\tat x.Y(Y.java:1) [{good.filename}:?]"], "start", move=True)
-    assert "fixed" not in d.problem
+    # Any other error has no such button.
+    d._explain(["java.lang.NullPointerException", f"\tat x.Y(Y.java:1) [{good.filename}:?]"], "start")
+    assert [a["kind"] for a in d.problem["actions"]] == ["remove-mod"]
 
 
 def test_the_one_mod_list_in_a_real_browser(hub_env, modrinth):

@@ -114,21 +114,20 @@ def _messages(text: str) -> list[str]:
     return ["\n".join(x) for x in out]
 
 
-def _ended_by(text: str) -> tuple[list[str], bool]:
-    """The messages that say why Minecraft ended, and whether they're its own (or the loader's) that it couldn't start,
-    while it loaded the mods. None of them when it went on after its last error."""
+def _ended_by(text: str) -> list[str]:
+    """The messages that say why Minecraft ended. None of them when it went on after its last error."""
     said = _messages(text)
     own = [x for x in said if START_FAILED.search(x) or MOD_FAILED.search(x) or SERVER_FAILED.search(x)]
     if own:
         last = own[-1]
         if MOD_FAILED.search(last) or MODS_FAILED.search(last):
-            return [x for x in own if MOD_FAILED.search(x) or x is last], True
-        return [last], not SERVER_FAILED.search(last)
+            return [x for x in own if MOD_FAILED.search(x) or x is last]
+        return [last]
     errors = [i for i, x in enumerate(said) if AN_ERROR.match(x)]
     after = said[errors[-1] + 1:] if errors else []
     if not errors or (after and not CLOSING.search(after[0])):
-        return [], False
-    return [said[errors[-1]]], False
+        return []
+    return [said[errors[-1]]]
 
 
 def _named(message: str, server_dir, mods) -> list[Suspect]:
@@ -136,22 +135,22 @@ def _named(message: str, server_dir, mods) -> list[Suspect]:
     return diagnose(message.split("\n"), server_dir, mods).suspects
 
 
-def _players_only(text: str, suspect: Suspect, ended: list[str], own_words: bool, server_dir, mods) -> tuple[str, bool]:
-    """The line that says ``suspect`` (the mod to blame) only runs on players' computers, and whether that's sure enough
-    to take it off the server without asking. Its error counts when it's the one that ended Minecraft (_ended_by): one
-    that the mod got over, or that another mod caused, says nothing about it (#620). Sure: Minecraft or the loader say
-    that the start failed over it, and name no other mod. What it says of itself in words is never that."""
+def _players_only(text: str, suspect: Suspect, ended: list[str], server_dir, mods) -> tuple[str, bool]:
+    """The line that says ``suspect`` (the mod to blame) may be one only players run. Its error counts when it's the one
+    that ended Minecraft (_ended_by): one that the mod got over, or that another mod caused, says nothing about it. It's
+    never proof: a mod with blocks can have a fault that looks the same, so the person decides (#620). And whether
+    that's what the mod says of itself, not what went wrong."""
     for x in ended:
         if m := CLIENT_ONLY.search(SUPPRESSED.sub("", x)):
             named = [s.filename or s.mod_id for s in _named(x, server_dir, mods)]
             if (suspect.filename or suspect.mod_id) in named:
-                return _line(SUPPRESSED.sub("", x), m.start()), own_words and len(named) == 1
+                return _line(SUPPRESSED.sub("", x), m.start()), False
     # "Good Mod is a client-side only mod": its whole name, and nothing else that the sentence could be about.
     names = "|".join(re.escape(n) for n in (suspect.name, suspect.mod_id) if n)
     itself = re.compile(rf"(?:the )?(?:mod )?[\"'`]?(?:{names})[\"'`]?(?: \([\w.-]+\))?(?: v?\d[\w.+-]*)? (?:{SAYS_CLIENT_ONLY})", re.I)
     for line in text.split("\n"):
         if names and itself.match(line, HEADER.match(line).end()):
-            return line.strip()[:300], False
+            return line.strip()[:300], True
     return "", False
 
 
@@ -250,7 +249,7 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
             java_auto: bool = True) -> dict | None:
     """What went wrong, with buttons; None when nothing is recognised. ``since``: as for diagnose. ``java_auto``:
     letting Craft Conductor pick the Java would change which one is used (no: it does already, and a mod is what needs a
-    newer one, #624). With "players-only", ``sure`` says whether it surely kept Minecraft from starting (_players_only)."""
+    newer one, #624)."""
     text = "\n".join(lines)
     now = time.time()
     base = {"kind": kind, "time": now}
@@ -270,7 +269,7 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
         return {**base, **missing_problem(missing)}
     d = diagnose(lines, server_dir, mods, since=since)
     if d.suspects:
-        ended, own_words = _ended_by(text)
+        ended = _ended_by(text)
         # (one that's only in an error printed earlier comes after the ones that what ended it is about: it may have
         # stopped nothing, #620)
         about = [s.filename or s.mod_id for x in ended for s in _named(x, server_dir, mods)]
@@ -283,42 +282,28 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
         first = d.suspects[0]
         helper = pinghelper.is_helper(first.filename)
         # (the helper is the server's own, never players')
-        players, sure = ("", False) if helper else _players_only(text, first, ended, own_words, server_dir, mods)
-        sure = sure and kind == "start"  # (else the server had started with it, or that isn't what stopped it: it may be a
-        #                                   mod with a fault, whose blocks the world needs)
-        if players and first.filename in by_file:  # (players get it instead: Move it to players' mods)
-            if not sure:
-                title = f"{first.name} stopped the server"
-                words = (f"{first.name} reached for parts of Minecraft that only players' computers have. If only players need "
-                         "it, move it to players' mods: it's off the server from the next start, and stays in your friends' "
-                         "download. Blocks and items it added to the world would go too (a backup is made first).")
-            else:
-                title = f"{first.name} only runs on players' computers"
-                words = (f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
-                         "stopped. Moving it to players' mods takes it off the server and keeps it in your friends' "
-                         "download (Craft Conductor couldn't tell before: its mod site doesn't say where it runs).")
-            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players, "sure": sure,
-                    "actions": [{"kind": "players-only", "filename": first.filename, "name": first.name,
-                                 "label": f"Move {first.name} to players' mods"},
-                                {"kind": "remove-mod", "filename": first.filename, "name": first.name,
-                                 "label": f"Remove {first.name}"}]}
-        if players and first.filename and first.filename.endswith(".jar"):  # (a file of your own, #189)
-            if not sure:
-                title = f"{first.name} stopped the server"
-                words = (f"{first.name} reached for parts of Minecraft that only players' computers have. If only players need "
-                         "it, move it to players' mods: it's off the server from the next start, and in your friends' download "
-                         "(Friends → players' mods, your own files). Blocks and items it added to the world would go too: make "
-                         "a backup first.")
-            else:
-                title = f"{first.name} only runs on players' computers"
-                words = (f"{first.name} reached for parts of Minecraft that only players' computers have, so the server "
-                         "stopped. An update of it won't change that. Moving it to players' mods takes it off the server "
-                         "and puts it in your friends' download (Friends → players' mods, your own files).")
-            return {**base, "cause": "players-only", "title": title, "words": words, "evidence": players, "sure": sure,
-                    "actions": [{"kind": "jar-to-players", "filename": first.filename, "name": first.name,
-                                 "label": f"Move {first.name} to players' mods"},
-                                {"kind": "disable-jar", "filename": first.filename, "name": first.name,
-                                 "label": f"Switch {first.name} off"}]}
+        players, says = ("", False) if helper else _players_only(text, first, ended, server_dir, mods)
+        if players and (first.filename in by_file or first.filename.endswith(".jar")):
+            # Why, and what each button does (its note): the person decides, and has to know what about (#620).
+            why = (f"{first.name} says that it's only for players' computers." if says else
+                   f"It looks like {first.name} tried to use a part of Minecraft that only players' computers have, such as its "
+                   "menus: a server has no screen. It may be a mod that only players need, or one with a fault: Craft Conductor "
+                   "can't tell which.")
+            out = {**base, "cause": "players-only", "title": f"{first.name} stopped the server",
+                   "words": f"{why} Nothing has been changed, so you decide.", "evidence": players}
+            of = {"filename": first.filename, "name": first.name}
+            if first.filename in by_file:
+                return {**out, "note": "Either way, blocks and items it added to the world go too (a backup is made first).",
+                        "actions": [{"kind": "players-only", **of, "label": f"Move {first.name} to players' mods",
+                                     "note": "Off the server from the next start, and still in your friends' download."},
+                                    {"kind": "remove-mod", **of, "label": f"Remove {first.name}",
+                                     "note": "Off the server from the next start, and out of your friends' download."}]}
+            # (a file of your own, #189: nothing makes a backup then)
+            return {**out, "note": "Either way, blocks and items it added to the world go too: make a backup first.",
+                    "actions": [{"kind": "jar-to-players", **of, "label": f"Move {first.name} to players' mods",
+                                 "note": "Off the server from the next start, and in your friends' download (Friends → players' mods)."},
+                                {"kind": "disable-jar", **of, "label": f"Switch {first.name} off",
+                                 "note": "Off the server from the next start. The file is kept: you can switch it on again on the Mods page."}]}
         actions = []
         for s in d.suspects[:3]:
             if pinghelper.is_helper(s.filename):   # (Switch off and Move are refused for it: the ping setting puts it there)

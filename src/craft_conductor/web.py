@@ -3702,7 +3702,6 @@ class Api:
         post("/api/mods/pin", self.pin_mod)
         post("/api/mods/players", self.players_mod)
         post("/api/mods/side", self.mod_side)
-        post("/api/mods/moved-seen", self.moved_seen)
         post("/api/mods/filecheck", self.start_filecheck)
         post("/api/manual/upload", lambda q, b: None)  # handled specially (raw body)
         post("/api/manual/stop", self.stop_manual_wait)
@@ -4131,8 +4130,6 @@ class Api:
                         for k, v in lk.skipped.items()],
             "players_only": self.m.config.client.only,  # moved to players' mods: never on the server
             "players_skip": self.m.config.client.skip,  # set to Server: not in friends' download
-            # moved to Players by itself after it stopped the server (until Got it): key -> name
-            "moved": dict(getattr(self.d, "moved_to_players", {})),
             "unmanaged": self.m.unmanaged_jars(),
             "disabled": self.m.disabled_jars(),
             # Craft Conductor's own ping helper, when its file is in the folder (not a mod of the owner's)
@@ -4565,11 +4562,6 @@ class Api:
     def _to_players(self, key: str, on: bool, name: str = "") -> str:
         from .sides import set_side
         return set_side(self.m, key, "players" if on else "both", name)
-
-    def moved_seen(self, q, b) -> dict:
-        """Got it, on a mod that moved to Players by itself."""
-        getattr(self.d, "moved_to_players", {}).pop(str(b.get("key", "")), None)
-        return {"ok": True}
 
     def mod_side(self, q, b) -> dict:
         """The Mods page's side picker: a server mod on the server only, on both, or for players only."""

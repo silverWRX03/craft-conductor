@@ -261,14 +261,13 @@ function modSummary(items, { noun = "mods", manage = "Manage Mods", open, extra 
   const n = modSummaryCounts(items);
   if ((items || []).some((m) => m.side)) {  // one mod list: how many on each side
     const sides = sideCounts(items);
-    const moved = (items || []).filter((m) => m.moved).length;
     return h("div", { class: "mod-summary", "data-mod-summary": noun },
       h("div", { class: "mod-summary-stats" },
         h("div", { class: "side-counts" }, h("strong", {}, `${n.total} ${t(noun)}`),
           SIDES.map(([side, label]) => sides[side] ? h("span", { class: `side-count side-${side}` },
             h("span", { class: "side-dot", "aria-hidden": "true" }), `${sides[side]} ${t(label)}`) : null)),
         h("div", { class: "muted small" }, [`${n.dependencies} ${t("dependencies")}`, n.early ? `${n.early} ${t("Beta/Alpha")}` : null,
-          moved ? `${moved} ${t("moved to Players")}` : null, n.removed ? `${n.removed} ${t("manually removed")}` : null].filter(Boolean).join(" · "))),
+          n.removed ? `${n.removed} ${t("manually removed")}` : null].filter(Boolean).join(" · "))),
       extra,
       manageButton(manage, open, { alert, id }));
   }
@@ -409,9 +408,6 @@ function openModManager({ title, description = "", owner = "", getItems, getHead
             h("button", { type: "button", class: "btn small primary", onclick: () => applied(f.version_id, f.version) }, f.text))) : null,
           m.detail ? h("div", { class: "muted small mt-s" }, m.detail) : null,
           m.content ? (typeof m.content === "function" ? m.content() : m.content) : null,
-          // Moved to Players by itself (it stopped the server): said once, until Got it.
-          m.moved ? h("div", { class: "side-note mt-s", role: "status" }, ccText("⚠ Moved to Players", "info", { inline: true }), infoTip(m.moved.why),
-            h("button", { type: "button", class: "btn small", onclick: async () => { await m.moved.dismiss(); render(); } }, "Got it")) : null,
           picking ? versionPanel(m, () => pick(false), applied) : null),
         m.controls ? (typeof m.controls === "function" ? m.controls() : m.controls) : null,
         m.side ? sideTag(m.side.value, { guessed: m.side.guessed, options: m.side.options, name: m.name || m.key,

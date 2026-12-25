@@ -94,7 +94,6 @@ views.mods = () => {
     const skip = new Set(r.players_skip || []);
     const pack = friendInfo && friendInfo.pack;
     const inPack = new Map(((pack && pack.mods) || []).concat((pack && pack.manual) || []).map((m) => [m.project, m]));
-    const moved = r.moved || {};
     const sideOf = (key) => {
       if (onlyPlayers.has(key)) return { value: "players" };
       if (clientOnly.has(key)) return { value: "players", options: ["players"] };  // (only runs on players' computers)
@@ -113,8 +112,6 @@ views.mods = () => {
         toast(res.message); await load();
       } : null };
     };
-    const movedNote = (key) => moved[key] ? { why: "It stopped the server: only players' computers can run it.",
-      dismiss: async () => { await api("/api/mods/moved-seen", { method: "POST", body: { key } }).catch(() => null); delete moved[key]; } } : null;
     const items = [];
     const seen = new Set();
     const needersOf = (key) => configured.filter((c) => (c.deps || []).some((d) => d.key === key));
@@ -137,7 +134,7 @@ views.mods = () => {
         key: spec.key, name: spec.name, source: spec.source, version: (inst || spec).version || "",
         channel: (inst || spec).channel || "release", minecraft: r.minecraft, loader: r.loader,
         origin: "selected by you",
-        side: inst && inst.datapack ? null : sideFor(spec.key), moved: movedNote(spec.key),
+        side: inst && inst.datapack ? null : sideFor(spec.key),
         tags: [spec.required ? null : "optional", inst && inst.datapack ? "datapack" : null,
           others.length ? tf("also needed by {names}", { names: listNames(others.map((c) => c.name)) }) : null,
           inst && spec.source && inst.source !== spec.source ? tf("from {site}", { site: inst.source === "curseforge" ? "CurseForge" : "Modrinth" }) : null].filter(Boolean),
@@ -181,7 +178,7 @@ views.mods = () => {
         key, name: dep.name, source: dep.source || (inst || {}).source || "modrinth",
         version: dep.version || (inst || {}).version || "", channel: dep.channel || (inst || {}).channel || "release",
         minecraft: r.minecraft, loader: r.loader, dependency: true, neededBy: dep.needers.map((x) => x.name).join(", "),
-        warning: skipped.get(key) || "", detail: "", side: sideFor(key), moved: movedNote(key),
+        warning: skipped.get(key) || "", detail: "", side: sideFor(key),
         versions: versionsFor(key, dep.source || (inst || {}).source || "modrinth"), held: heldLabel(key),
         problems: problemsFor(modCheck && modCheck.result, key),
         controls: () => serverConfigButton(key),
@@ -201,7 +198,7 @@ views.mods = () => {
       minecraft: r.minecraft, loader: r.loader, dependency: !!m.dependency_of,
       neededBy: m.dependency_of ? ((r.installed || []).find((x) => x.key === m.dependency_of) || {}).name : "",
       origin: m.dependency_of ? "" : "installed", tags: [m.manual ? "manual download" : null].filter(Boolean), detail: "",
-      side: m.datapack ? null : sideFor(m.key), moved: movedNote(m.key),
+      side: m.datapack ? null : sideFor(m.key),
       versions: m.datapack ? null : versionsFor(m.key, m.source), held: heldLabel(m.key),
       problems: problemsFor(modCheck && modCheck.result, m.key),
     });
@@ -235,7 +232,7 @@ views.mods = () => {
     }
     for (const x of r.skipped || []) if (!seen.has(x.key)) items.push({
       key: x.key, name: x.name || x.key, source: x.key.split(":")[0] || "unknown", warning: x.reason, origin: "not installed",
-      side: sideFor(x.key), moved: movedNote(x.key),
+      side: sideFor(x.key),
     });
     return items.concat(playerItems(seen));
   };

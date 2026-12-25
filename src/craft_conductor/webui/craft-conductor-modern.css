@@ -463,7 +463,6 @@
 :root[data-style="modern"] .side-filter { border-radius:14px; }
 :root[data-style="modern"] .side-pill { border-radius:10px; min-height:44px; }
 :root[data-style="modern"] .side-pill[aria-pressed="true"] { background:var(--selected-bg); color:var(--selected-fg); }
-:root[data-style="modern"] .side-note { border-radius:10px; border-left-width:3.5px; }
 
 /* The first-time guide: borderless steps, the open one marked like the sidebar's page */
 :root[data-style="modern"] :is(.guide-bar, .guide-done, .guide-later) { border:0; border-radius:14px; }
