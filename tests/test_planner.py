@@ -196,6 +196,14 @@ def test_what_only_another_loader_needs_doesnt_stop_a_mod(make_config, http, mod
     assert plan.blockers == [] and [m.name for m in plan.mods] == ["Backpacks!", "Lib"]
     assert mod_requirements(ModrinthProvider(http), "backpacks", ("fabric",), "1.21.1")["compatible"]
 
+    # (a pack brings what its mods need, so that isn't looked up, one request for each)
+    asked, get = [], http.get_json
+    http.get_json = lambda url, params=None, headers=None, **kw: asked.append(url) or get(url, params, headers)
+    planner(make_config([ModSpec("modrinth", "backpacks", pack=True)]), http).plan_for("1.21.1")
+    assert any(u.endswith("/project/backpacks") for u in asked) and not any(u.endswith(("/OTH", "/QLT", "/LIB")) for u in asked)
+
     http.json["https://api.modrinth.com/v2/project/OTH"]["loaders"] = ["fabric", "neoforge"]
     plan = planner(config, http).plan_for("1.21.1")
     assert {b.name for b in plan.blockers} == {"Backpacks!", "Other API"}
+    http.json["https://api.modrinth.com/v2/project/OTH"]["loaders"] = ["datapack"]  # (no other loader's: still asked for)
+    assert {b.name for b in planner(config, http).plan_for("1.21.1").blockers} == {"Backpacks!", "Other API"}

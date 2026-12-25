@@ -13,7 +13,7 @@ from .base import (CHANNEL_RANK, ClientOnly, ModError, ModFile, ModProvider, Pro
 
 API = "https://api.modrinth.com/v2"
 PLUGIN_LOADERS = ("paper", "spigot", "bukkit", "purpur", "folia")
-MOD_LOADERS = {"fabric", "quilt", "forge", "neoforge"}
+MOD_LOADERS = ("fabric", "quilt", "forge", "neoforge")
 
 
 class ModrinthProvider(ModProvider):
@@ -158,7 +158,7 @@ class ModrinthProvider(ModProvider):
         f = next((f for f in files if f.get("primary")), files[0])
         if not safe_file_name(str(f["filename"])):
             raise Unavailable(f"{project.name} {version['version_number']}: its file has a name that isn't safe to save")
-        deps = self.required_projects(version, loaders)
+        deps = self.required_projects(version, () if spec.pack else loaders)  # (a pack brings what its mods need: not looked up)
         return ModFile(
             key=project.key, source=self.source, project_id=project.id, name=project.name,
             version_id=version["id"], version_number=version["version_number"],
@@ -171,8 +171,8 @@ class ModrinthProvider(ModProvider):
     def required_projects(self, version: dict, loaders: tuple[str, ...]) -> list[str]:
         """The projects a version requires on ``loaders``. Some mods name a dependency by one of its versions
         only (no project id); those are looked up, so the dependency isn't missed. A file for several loaders
-        lists what it needs on each of them: what's made for other loaders only isn't needed here (#664)."""
-        others = set(version.get("loaders", [])) - set(loaders)
+        lists what it needs on each of them, and some for one loader list another's by mistake: what's made for
+        other loaders only isn't needed here (#664)."""
         out = []
         for d in version.get("dependencies", []):
             if d.get("dependency_type") != "required":
@@ -185,18 +185,17 @@ class ModrinthProvider(ModProvider):
                     raise Unavailable("couldn't check a required dependency; try again before installing") from e
             if not pid:
                 raise Unavailable("a required dependency has no project id; check the mod's installation instructions")
-            if pid and pid not in out and not (others and self._only_for(pid, others, loaders)):
+            if pid and pid not in out and not (loaders and self._for_others(pid, loaders)):
                 out.append(pid)
         return out
 
-    def _only_for(self, project_id: str, others: set[str], loaders: tuple[str, ...]) -> bool:
-        """Whether a mod has builds for other loaders (``others``, or one the file doesn't name: some list a Quilt library
-        without naming Quilt) and none at all for ``loaders``, whatever the Minecraft."""
+    def _for_others(self, project_id: str, loaders: tuple[str, ...]) -> bool:
+        """Whether a mod has builds for other loaders and none at all for ``loaders``, whatever the Minecraft."""
         try:
             made_for = set(self.http.get_json(f"{API}/project/{project_id}").get("loaders") or [])
         except HttpError:
             return False  # (can't tell: it's needed, and looking it up says what's wrong)
-        return bool(made_for & (others | MOD_LOADERS)) and not made_for & set(loaders)
+        return bool(made_for & {*MOD_LOADERS, *PLUGIN_LOADERS}) and not made_for & set(loaders)
 
     def identify(self, sha1_hashes: list[str]) -> dict[str, dict]:
         """Map jar sha1 -> Modrinth version (used to import an existing mods folder)."""
