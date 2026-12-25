@@ -240,7 +240,7 @@ def _holder(target: str, proc: Path) -> Program | None:
                 return Program(int(entry.name), os.readlink(entry / "exe"))
             except OSError:
                 try:
-                    return Program(int(entry.name), (entry / "comm").read_text().strip())
+                    return Program(int(entry.name), (entry / "comm").read_text(encoding="utf-8", errors="replace").strip())
                 except OSError:
                     return None
     return None
