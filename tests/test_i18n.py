@@ -1177,6 +1177,22 @@ def test_a_reason_inside_an_error_is_translated():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_every_line_of_a_message_is_translated():
+    """The page translates a message's later lines only by entries that start with words: one that started with a folder
+    or a web address stayed in English (#550)."""
+    from craft_conductor import http
+    from server_texts import server_texts
+    busy = http.HttpError("https://cdn.modrinth.com/x.jar", None, "timed out").friendly
+    later = [x for x, where in server_texts().errors.items() if where.startswith("java.py")]
+    assert len(later) > 10 and "delete it, or install Java {v2} yourself" in " ".join(later)
+    texts = ["started\n" + re.sub(r"\{v(\d)\}", lambda m: SAMPLES[int(m.group(1)) - 1], x)
+             for x in [*later, f"a mod's file couldn't be put back: {busy}"]]
+    for code, got in _in_each_language(texts).items():
+        for text in texts:
+            assert got[text] != text and _english_left(text, got[text]) is None, (code, text, got[text])
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_what_the_server_puts_together_is_translated():
     """A server's pages said "The biggest cost: mobs, animals... (cows 35.6%)" and "It worked, but 2 error(s) from mods" in
     English in every language: sentences put together from parts, some with our own words in a blank (#550). What the

@@ -757,7 +757,7 @@ class JavaManager:
                 return have
             root.mkdir(parents=True, exist_ok=True)
             if not self.store.trusted():
-                raise JavaError(f"{root} isn't this account's own folder any more, so Java isn't put in it: "
+                raise JavaError(f"Java isn't put in {root}, which isn't this account's own folder any more: "
                                 f"delete it, or install Java {major} yourself (adoptium.net): Craft Conductor finds it")
             if not _in_code_page(str(root)):
                 raise JavaError(

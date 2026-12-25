@@ -501,6 +501,7 @@ class Daemon:
         except Exception as e:
             log.warning("couldn't put a mod's file back: %s", e)
             gone = e.friendly if isinstance(e, HttpError) else str(e)
+            gone = f"a mod's file couldn't be put back: {gone}"  # (starts with words: the page translates it as a second line)
 
         def look() -> str | None:
             if update:
