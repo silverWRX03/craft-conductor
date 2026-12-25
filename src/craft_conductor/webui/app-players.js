@@ -125,7 +125,8 @@ views.players = () => {
     const r = await api("/api/players").catch(() => null);
     if (!r) return;
     data = r;
-    for (const b of manage.querySelectorAll("button")) b.disabled = r.left;
+    for (const card of [manage, requests.el, activity.el])  // (in the last two: what's refused then; Ignore and the period work)
+      for (const b of card.querySelectorAll(card === manage ? "button" : "[data-refused-left]")) b.disabled = r.left;
     renderLists();
   };
 
@@ -145,8 +146,9 @@ views.players = () => {
           h("button", { class: "btn danger", onclick: () => byName("ban") }, "Ban"),
           h("button", { class: "btn danger", title: "Enter an IP address, or the name of an online player",
                         onclick: () => byName("ban-ip") }, "Ban IP")));
-  const requests = joinRequestsCard(() => load());
-  const activity = activityCard();
+  const left = () => !!data && data.left;
+  const requests = joinRequestsCard(() => load(), left);
+  const activity = activityCard(left);
   fill($("#main"), h("h1", { class: "view-title" }, "Players"), requests.el, searchBar, manage, h("div", { class: "mt" }, body), h("div", { class: "mt" }, activity.el));
   load();
   every(5000, load);
@@ -159,7 +161,7 @@ views.players = () => {
 // and the quietest hour, which can become the nightly restart.
 const weekdayName = (wd, style = "short") => new Date(2024, 0, 1 + wd).toLocaleDateString(LANG, { weekday: style });  // (1 January 2024 was a Monday)
 const hourName = (hr) => new Date(2024, 0, 1, hr).toLocaleTimeString(LANG, { hour: "numeric", minute: "2-digit" });
-function activityCard() {
+function activityCard(left) {
   const body = h("div", {}, h("p", { class: "muted small" }, "Loading…"));
   const el = card("Player activity", body);
   let days = 30;
@@ -196,7 +198,7 @@ function activityCard() {
           r.schedule_restart ? h("div", { class: "muted" }, t("Scheduled restart now:") + " " + t(r.schedule_restart_words || r.schedule_restart)) : null),
         r.schedule_restart === q.cron ? h("span", { class: "ok-text" }, "✓ The nightly restart is at this time")
           : !(can("settings.safe") && can("server.power")) ? null
-          : h("button", { class: "btn small", onclick: () => act(() => api("/api/settings", { method: "POST", body: { schedule_restart: q.cron } }),
+          : h("button", { class: "btn small", disabled: left(), "data-refused-left": "", onclick: () => act(() => api("/api/settings", { method: "POST", body: { schedule_restart: q.cron } }),
             "The server restarts every day at the quietest time").then(load) }, "Restart every day at this time"));
     fill(body,
       h("div", { class: "row" }, h("p", { class: "muted small grow" }, "Who played, when, and how busy each hour of the week is (your computer's time)."), periods),
@@ -215,7 +217,7 @@ function activityCard() {
 }
 
 // Friends asking to be let in (their Craft Conductor sends their Minecraft name with the invite).
-function joinRequestsCard(after = () => {}) {
+function joinRequestsCard(after, left) {
   const answer = (name, allow) => act(() => api("/api/join-requests/answer", { method: "POST", body: { name, allow } }),
     allow ? tf("{name} can join now", { name }) : tf("Ignored {name}", { name })).then(() => { load(); after(); });
   const el = delegate(h("div"), { allow: (b) => answer(b.dataset.name, true), ignore: (b) => answer(b.dataset.name, false) });
@@ -228,7 +230,7 @@ function joinRequestsCard(after = () => {}) {
         : "These friends asked to be let in. The whitelist is off, so anyone can join anyway; Allow adds them for when it's on."),
       h("ul", { class: "list" }, r.requests.map((x) => h("li", {},
         h("strong", { class: "grow", translate: "no" }, x.name, h("span", { class: "muted small" }, ` · ${ago(x.time)}`)),
-        h("button", { class: "btn small primary", "data-act": "allow", "data-name": x.name, "data-fkey": `req:${x.name}:allow` }, "Allow"),
+        h("button", { class: "btn small primary", disabled: left(), "data-refused-left": "", "data-act": "allow", "data-name": x.name, "data-fkey": `req:${x.name}:allow` }, "Allow"),
         h("button", { class: "btn small ghost", "data-act": "ignore", "data-name": x.name, "data-fkey": `req:${x.name}:ignore` }, "Ignore"))))));
   };
   return { el, load };

@@ -58,14 +58,22 @@ const assert = require('node:assert/strict');
   await page.locator('.cc-send-btn').click();
   await page.locator('.toast', { hasText: /still running from before .*: stop it first/ }).waitFor({ timeout: 15000 });
 
-  // The Players page: not stopped, no number, and nothing to press that would be refused
+  // The Players page: not stopped, no number, and nothing to press that would be refused (a friend asks to join, and
+  // people have played long enough for a quietest time)
+  const gives = (what, body) => page.route((u) => u.pathname.endsWith(what), (r) => r.fulfill({ json: body }));
+  await gives('/api/servers/alpha/join-requests', { requests: [{ name: 'Alex', time: Date.now() / 1000 - 60, via: 'invite' }], whitelist_on: true });
+  await gives('/api/servers/alpha/players/activity', { players: [{ name: 'Steve', seconds: 3600, visits: 2, last_seen: Date.now() / 1000 - 9000, online: false }],
+    week: Array.from({ length: 7 }, () => Array(24).fill(0)), enough: true, quiet: { hour: 5, average: 0, cron: '0 5 * * *' }, busiest: null,
+    schedule_restart: '', schedule_restart_words: '' });
   await page.goto(base + '/#s/alpha/players');
   await page.locator('.notice', { hasText: "nothing here can be changed until it has stopped." }).waitFor({ timeout: 20000 });
   const players = await page.locator('#main').innerText();
   assert.ok(/Online now \(—\)/.test(players) && /they can't be seen here\./.test(players), players);
   assert.ok(!/Online now \(\d|[Ss]erver is stopped|when it starts|Nobody online/.test(players), players);
-  for (const name of ['Op', 'De-op', 'Whitelist', 'Un-whitelist', 'Kick', 'Pardon', 'Ban', 'Ban IP', 'Turn on'])
-    assert.equal(await page.locator('#main').getByRole('button', { name, exact: true }).first().isDisabled(), true, name);
+  const off = (name) => page.locator('#main').getByRole('button', { name, exact: true }).first().isDisabled();
+  for (const name of ['Op', 'De-op', 'Whitelist', 'Un-whitelist', 'Kick', 'Pardon', 'Ban', 'Ban IP', 'Turn on', 'Allow', 'Restart every day at this time'])
+    assert.equal(await off(name), true, name);
+  assert.equal(await off('Ignore'), false);  // (that works)
   await shot('left-players');
 
   await page.goto(base + '/#s/alpha/settings');
