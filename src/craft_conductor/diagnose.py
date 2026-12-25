@@ -8,7 +8,7 @@ patterns and maps what it finds (mod ids, jar names) to the installed mods:
   "Could not execute entrypoint stage 'main' due to errors, provided by 'x'"
 * NeoForge/Forge: "Missing or unsupported mandatory dependencies", "Mod ID: 'x'",
   "Failed to create mod instance. ModID: x", "... has failed to load correctly"
-* Mixins: "Mixin [x.mixins.json:...] from mod x" / "Mixin apply for mod x failed"
+* Mixins: "Mixin [x.mixins.json:... from mod x]" (or "...] from mod x") / "Mixin apply for mod x failed"
 * Paper plugins: "Could not load 'plugins/x.jar'", "Error occurred while enabling X"
 * crash reports: "Suspected Mod(s):", "Mod File: .../x.jar"
 * stack traces naming a jar: "[x.jar:?]" or "(x.jar)", or a mod (NeoForge and Forge: "TRANSFORMER/x@1.0/")
@@ -33,7 +33,7 @@ RULES: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"entrypoint[^\n]*? provided by '([\w.-]+)'"), "id", "it crashed while loading"),  # (Fabric, Quilt: #231)
     (re.compile(r"Mod ID: '([\w.-]+)', Requested by: '([\w.-]+)'"), "id2rev", "it's missing a mod it needs"),
     (re.compile(r"(?:mod|Mod) ([\w.-]+) (?:\([^)]*\) )?has failed to load correctly"), "id", "it failed to load"),
-    (re.compile(r"Mixin \[[^\]]*\] from mod ([\w.-]+)"), "id", "one of its mixins (code changes) failed"),
+    (re.compile(r"Mixin \[[^\]]*?(?:\] from mod| from mod) ([\w.-]+)"), "id", "one of its mixins (code changes) failed"),
     (re.compile(r"Mixin apply for mod ([\w.-]+) failed"), "id", "one of its mixins (code changes) failed"),
     (re.compile(r"Could not load '(?:plugins[/\\])?([^'/\\]+\.jar)'"), "jar", "Paper couldn't load the plugin"),
     (re.compile(r"Error occurred while enabling ([\w.-]+)"), "id", "the plugin failed to start"),

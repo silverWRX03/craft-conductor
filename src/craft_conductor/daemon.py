@@ -1276,7 +1276,8 @@ class Daemon:
                 return why
         was_running, before = bool(self.proc and self.proc.running), self.proc
         told = before is not None and before.told_to_stop  # (off already too: the update goes in, and it stays off, #626)
-        result = self.m.apply(decision.plan, server=before, restart=(was_running or self.want_running) and not told)
+        restart = (was_running or self.want_running) and not told
+        result = self.m.apply(decision.plan, server=before, restart=restart)
         if result.ok:
             log.info(result.message)  # failures are already logged by the rollback
         self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
@@ -1293,6 +1294,8 @@ class Daemon:
             pass
         if not result.ok:
             raise RuntimeError(result.text)
+        if restart and result.process is None and not allow_stopped and self.want_running:
+            self.start_server()  # (a mod went for good, which starts nothing: on the way up the start comes next, here it's this, #650)
         return result.text
 
     def make_manager(self):

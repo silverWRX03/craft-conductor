@@ -1,7 +1,10 @@
 """#610: a mod that was removed, or moved to Players, is off the server at the next start, also with Auto-update off;
 nothing else is updated with it."""
 
+import io
+import json
 import textwrap
+import zipfile
 
 import pytest
 
@@ -39,7 +42,7 @@ def server(hub_env, modrinth):
                                   ("GOODGOOD", "good", "Good Mod", ["SHAREDLI"]), ("OPTIONAL", "extra", "Extra", []),
                                   ("BADBADBA", "badmod", "Bad Mod", ["SHAREDLI", "ITSLIBRA"])):
         modrinth.project(pid, slug, name)
-        modrinth.version(pid, "1.0", ["1.21.1"], filename=f"{slug}-1.0.jar", deps=deps)
+        modrinth.version(pid, "1.0", ["1.21.1"], filename=f"{slug}-1.0.jar", deps=deps, content=_fabric(slug))
     s = Server(d, c)
     for slug in ("badmod", "good", "extra"):
         assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": slug})[0] == 200
@@ -84,6 +87,14 @@ class Server:
 
 def offline(*a, **kw):
     raise OSError("no internet")
+
+
+def _fabric(mod_id: str, *needs: str) -> bytes:
+    """A mod's file that says what it needs."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("fabric.mod.json", json.dumps({"schemaVersion": 1, "id": mod_id, "version": "1.0", "depends": dict.fromkeys(needs, "*")}))
+    return b.getvalue()
 
 
 AUTO = pytest.mark.parametrize("auto", [False, True], ids=["auto-off", "auto-on"])
@@ -250,6 +261,7 @@ def test_what_may_be_listed_by_another_name_stays_without_the_mod_sites(server, 
     s, m = server, server.d.m
     next(x for x in m.lock.mods if x.name == "Extra").listed_as = None
     lockmod.save(m.config.root, m.lock)
+    m._found = {}  # (and Craft Conductor was opened again: no check has asked its site yet)
     before, check = s.jars(), m.check
     monkeypatch.setattr(m, "check", offline)
     assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
@@ -266,6 +278,104 @@ def test_removing_a_mod_again_that_is_off_the_list_already(server):
     s.press_remove(p, "Bad Mod")
     s.d.problem = p  # (the page still shows it)
     assert s.press_remove(p, "Bad Mod") == "Bad Mod is off the list already: it's gone at the next start"
+
+
+def _press(s, status: dict, name: str) -> dict:
+    s.press_remove(status["problem"], name)
+    return s.start()
+
+
+SAID = {  # what ends Minecraft, and how often Remove has to be pressed for each of the two mods
+    "its mixin": ("Mixin apply for mod {0} failed\nException in thread \"main\" java.lang.RuntimeException: Mixin transformation of x failed\n"
+                  "Caused by: org.spongepowered.asm.mixin.throwables.MixinApplyError: Mixin [{0}.mixins.json:WorldMixin from mod {0}] "
+                  "from phase [DEFAULT] in config [{0}.mixins.json] FAILED during APPLY", "", 1),
+    "only the crash report names it": ("Encountered an unexpected exception\njava.lang.NullPointerException: x\n"
+                                       "\tat net.minecraft.class_1.a(class_1.java:3) ~[server-intermediary.jar:?]",
+                                       "---- Minecraft Crash Report ----\nDescription: Exception in server tick loop\n\nSuspected Mods: {0} ({0})\n", 2)}
+
+
+@AUTO
+@pytest.mark.parametrize("how", SAID)
+def test_remove_once_more_is_for_good(server, how, auto):
+    """Two mods stop the server, and it isn't sure from every word which one did: the first comes back then, and goes for
+    good when Remove is pressed on it again (#650)."""
+    s, (words, report, times) = server, SAID[how]
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    (s.d.m.server_dir / "fake_server.py").write_text(textwrap.dedent(f"""\
+        import pathlib, sys, time
+        for mod in ("badmod", "extra"):
+            if (pathlib.Path("mods") / (mod + "-1.0.jar")).exists():
+                print("[Server thread/ERROR]: " + {words!r}.replace("{{0}}", mod), flush=True)
+                if {report!r}:
+                    reports = pathlib.Path("crash-reports")
+                    reports.mkdir(exist_ok=True)
+                    (reports / f"crash-{{time.time_ns()}}.txt").write_text({report!r}.replace("{{0}}", mod))
+                sys.exit(1)
+        """) + conftest.FAKE_SERVER)
+    now = s.start()
+    for name, jar in (("Bad Mod", "badmod-1.0.jar"), ("Extra", "extra-1.0.jar")):
+        for n in range(times):
+            assert jar in s.jars() and now["state"] == "stopped", (name, n, now)
+            now = _press(s, now, name)
+            if name == "Extra" and now["state"] == "running":  # (nothing else stops it: once is enough)
+                break
+        assert jar not in s.jars(), (name, now)
+    assert now["state"] == "running" and now["problem"] is None
+
+
+def test_remove_twice_in_a_row_is_still_tried_first(server):
+    """Only a mod that was tried and put back goes for good: two presses before the next start are one."""
+    s, m, key = server, server.d.m, "modrinth:BADBADBA"
+    before = s.jars()
+    s.blame("!badmod-1.0.jar|it is needed")
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert m.take_off_again(key) and not m.didnt_start()
+    assert s.start()["state"] == "running" and s.jars() == before
+    assert m.take_off_again(key) and m.didnt_start()  # (now it was)
+    m.apply(m.without_unlisted(), server=s.d.proc, restart=True)  # (an update meanwhile doesn't leave a server off that runs)
+    wait_for(lambda: s.c.get("/api/servers/alpha/status")[1]["state"] == "running", timeout=30)
+    assert s.jars() == before
+    s.d.stop_server()
+    assert m.take_off_again(key)
+    assert s.start()["state"] == "stopped" and "badmod-1.0.jar" not in s.jars()
+
+
+@pytest.mark.parametrize("added", ["it stops the server too", "it's refused"])
+def test_a_mod_added_after_remove(server, modrinth, added):
+    """With Auto-update on. Another mod's name on the list doesn't keep the removed one there (#650)."""
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    modrinth.project("ADDEDADD", "added", "Added Mod")
+    modrinth.version("ADDEDADD", "1.0", ["1.21.1"], filename="added-1.0.jar",
+                     content=_fabric("added", "nowhere") if added == "it's refused" else None)
+    s.blame(f"badmod-1.0.jar|{BUG}", f"added-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Bad Mod")
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+    now = s.start()
+    if now["state"] != "running":
+        now = _press(s, now, "Bad Mod")
+    assert now["state"] == "running" and s.jars().isdisjoint({"badmod-1.0.jar", "added-1.0.jar"}), now
+
+
+@pytest.mark.parametrize("then", ["Update", "look"])
+def test_update_instead_of_start(server, modrinth, then):
+    """The mod that stopped the server was removed, and there's nothing else to update: the server runs after it (#650)."""
+    s = server
+    for pid in ("GOODGOOD", "SHAREDLI"):  # (no newer builds of the others)
+        modrinth.versions[pid].pop()
+        modrinth._publish(pid)
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    s.blame(f"badmod-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Bad Mod")
+    if then == "Update":
+        assert s.c.post("/api/servers/alpha/updates/apply", {})[0] == 200
+        wait_for(lambda: s.c.get("/api/servers/alpha/status")[1]["job"] is None, timeout=60)
+    else:  # (Start with the computer is on)
+        s.d.autostart = True
+        s.d.check_for_updates()
+        s.d.autostart = False
+    now = s.c.get("/api/servers/alpha/status")[1]
+    assert now["state"] == "running" and now["problem"] is None and s.jars() == REST
 
 
 def test_the_mod_sites_are_only_asked_when_a_mod_goes(server, monkeypatch):
@@ -390,6 +500,39 @@ def test_add_only_adds_beside_a_mod_the_server_needs(server, modrinth, first, au
         assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
     s.d.add_missing = True  # (Add on the Dashboard)
     assert s.start()["state"] == "running" and s.jars() == before | {"added-1.0.jar"}
+
+
+@AUTO
+@pytest.mark.parametrize("first", ["removed before", "both at once"])
+def test_add_beside_a_mod_whose_removal_is_refused(server, modrinth, first, auto):
+    """Another mod's own file asks for the removed one, so it isn't even tried without it: what's added gets in too (#610)."""
+    s, m = server, server.d.m
+    modrinth.project("NEEDEDNE", "needed", "Needed")
+    modrinth.version("NEEDEDNE", "1.0", ["1.21.1"], filename="needed-1.0.jar", content=_fabric("needed"))
+    modrinth.project("ASKINGAS", "asking", "Asking")
+    modrinth.version("ASKINGAS", "1.0", ["1.21.1"], filename="asking-1.0.jar", content=_fabric("asking", "needed"))
+    modrinth.project("ADDEDADD", "added", "Added Mod")
+    modrinth.version("ADDEDADD", "1.0", ["1.21.1"], filename="added-1.0.jar", content=_fabric("added"))
+    for slug in ("needed", "asking"):
+        assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": slug})[0] == 200
+    s.d.add_missing = True
+    assert s.start()["state"] == "running" and {"needed-1.0.jar", "asking-1.0.jar"} <= s.jars()
+    s.d.stop_server()
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    remove = lambda: s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "needed"})[0]  # noqa: E731
+    if first == "removed before":
+        assert remove() == 200
+        assert s.start()["state"] == "running" and "needed-1.0.jar" in s.jars() and m.lock.needed == ["modrinth:NEEDEDNE"]
+        s.d.stop_server()
+    s.blame("!added-1.0.jar|it is needed")
+    assert s.start()["state"] == "stopped"
+    if first == "both at once":
+        assert remove() == 200
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+    for _ in range(2 if first == "both at once" else 1):  # (at once: the first try finds out that it's needed)
+        s.d.add_missing = True  # (Add on the Dashboard)
+        now = s.start()
+    assert now["state"] == "running" and {"needed-1.0.jar", "asking-1.0.jar", "added-1.0.jar"} <= s.jars(), now
 
 
 @AUTO
