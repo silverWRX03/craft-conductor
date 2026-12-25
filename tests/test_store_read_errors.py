@@ -90,7 +90,7 @@ WITHOUT_THE_WAIT = {
     "handdownload.take": "a big download",
     "transfer._put_in_place": "a new name",
     "desktop._log_file": "the log, which another Craft Conductor has open as long as it runs",
-    "world.install": "a world's folder",
+    "world.put": "a world's folder",
     "world.replace": "a world's folder",
     "world.recover": "a world's folder",
 }
