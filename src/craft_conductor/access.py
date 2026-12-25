@@ -265,7 +265,6 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("POST", "/api/mods/pin"): "mods.manage",
     ("POST", "/api/mods/players"): "mods.manage",
     ("POST", "/api/mods/side"): "mods.manage",
-    ("POST", "/api/mods/moved-seen"): "mods.manage",
     ("POST", "/api/mods/jar/to-players"): "mods.manage",
     ("POST", "/api/mods/local"): "mods.manage",
     ("POST", "/api/manual/upload"): "mods.manage",

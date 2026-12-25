@@ -293,7 +293,6 @@ class Daemon:
         self._left_stuck: str | None = None  # the Minecraft left running that didn't end when it was asked to
         self.add_missing = False     # the Dashboard's Add was pressed: the next start installs what it added
         self.put_back: set[str] = set()  # installed mods (keys) whose file is gone: put back with the next start
-        self.moved_to_players: dict[str, str] = {}  # mods moved to Players by themselves (key -> name), until Got it
         self.tunnel_status = None  # the last playit.gg tunnel check (tunnel.check)
         self.started_at: float | None = None
         self.last_check: dict | None = None
@@ -444,8 +443,11 @@ class Daemon:
         except ClosingDown:
             raise
         except Exception as e:
-            self._explain(self.m.last_start_lines, "start", move=self.m.last_start_ended and not after_crash,
-                          since=self.m.last_start_since, refused=str(e))
+            self._explain(self.m.last_start_lines, "start", since=self.m.last_start_since, refused=str(e))
+            if self.problem and self.problem["cause"] == "players-only" and self.m.last_start_ended and not after_crash:
+                name = self.problem["actions"][0]["name"]  # (never taken off by itself: the world may need its blocks, #620)
+                self.m.notifier.send(f"The server didn't start: {name} stopped it. Nothing has been changed: the Dashboard "
+                                     "explains why, and has buttons to choose what to do.")
             if why and self.problem:  # (what was to go in first didn't: said, or the same message came back unexplained)
                 self.problem = {**self.problem, "update": why}
             raise
@@ -547,12 +549,10 @@ class Daemon:
         if self.problem and self.problem.get("kind") == "start":  # (a crash's explanation stays until dismissed)
             self.problem = None
 
-    def _explain(self, lines: list[str], kind: str, move: bool = False, since: float = float("inf"), refused: str = "") -> None:
-        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``move``: Minecraft ended by itself
-        before it was up, so a mod that surely kept it from starting (explain's ``sure``) moves to Players by itself. Not
-        after a crash of a server that had started, nor when it only took too long: the world may need the mod (#620).
-        ``since``: only crash reports written after this are this start's (diagnose.last_report). ``refused``: why it
-        wasn't started, for when Minecraft didn't run at all (no ``lines``)."""
+    def _explain(self, lines: list[str], kind: str, since: float = float("inf"), refused: str = "") -> None:
+        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``since``: only crash reports written
+        after this are this start's (diagnose.last_report). ``refused``: why it wasn't started, for when Minecraft didn't
+        run at all (no ``lines``)."""
         from .explain import explain
         forced = self.m.config.java_version
         java_auto = forced is not None and forced < (self.m.lock.java_major or 8)
@@ -566,32 +566,7 @@ class Daemon:
         except Exception:
             log.exception("couldn't work out what went wrong")
             return
-        sure = bool(problem) and problem.pop("sure", False)
         self.problem = problem
-        if move and sure:
-            self._players_only_fix()
-
-    def _players_only_fix(self) -> None:
-        """A mod that kept the server from starting because only players' computers can run it moves to Players by
-        itself (one mod list: the side was a guess, or the mod site was wrong). The Dashboard says so;
-        the next start runs without it."""
-        p = self.problem
-        action = next((a for a in (p or {}).get("actions") or [] if a.get("kind") == "players-only"), None)
-        if not p or p.get("cause") != "players-only" or action is None:
-            return
-        mf = next((m for m in self.m.lock.mods if m.filename == action.get("filename")), None)
-        if mf is None:
-            return
-        try:
-            from .sides import set_side
-            set_side(self.m, mf.key, "players", mf.name)
-        except Exception:
-            log.exception("couldn't move %s to players' mods", mf.name)
-            return
-        self.moved_to_players[mf.key] = mf.name  # (Manage Mods says so on its row, until Got it)
-        self.problem = {**p, "actions": [a for a in p["actions"] if a is not action],
-                        "fixed": f"Moved {mf.name} to Players: it stopped the server. Start again to play without it."}
-        self.m.notifier.send(f"{mf.name} stopped the server: moved to Players (friends' download). Start again.")
 
     def _stay_off(self) -> None:
         """The server was stopped by someone: nothing starts it again by itself."""
@@ -1143,7 +1118,7 @@ class Daemon:
         blame = diagnose(self.proc.tail(400), self.m.server_dir, self.m.lock.mods, since=since).summary
         if blame:  # say which mod it was, where people look
             log.error("%s", blame)
-            tail = f"{blame}\n{tail}"
+            tail = f"{self._to_choose() or blame}\n{tail}"
         report = self.failure_report("server crash", f"the server stopped unexpectedly ({exit_words(self.proc.returncode)})"
                                      + (f"\n{blame}" if blame else ""))
         where = f"The details are in {report} (and Minecraft's own log, {self.m.server_dir / 'logs' / 'latest.log'})"
@@ -1171,6 +1146,13 @@ class Daemon:
                     self.proc.stopping = False  # let crash handling try again
                 raise
         self.submit("restart after crash", restart)
+
+    def _to_choose(self) -> str:
+        """What a phone and Discord are told when the Dashboard asks what to do with a mod that may be players' only."""
+        if not self.problem or self.problem["cause"] != "players-only":
+            return ""
+        return (f"{self.problem['actions'][0]['name']} stopped the server. Nothing has been changed: the Dashboard explains why, "
+                "and has buttons to choose what to do.")
 
     def _forward_console(self) -> None:
         """Pass lines typed into this terminal through to the server console."""

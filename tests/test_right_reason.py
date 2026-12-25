@@ -86,12 +86,27 @@ def test_a_mod_is_not_players_only_for_another_mods_harmless_line(server):
     assert server.starts() == ["True", "True"] and server.d.m.config.client.only == []
 
 
-def test_one_that_does_only_run_on_players_computers_still_moves_by_itself(server):
+def test_a_start_that_fails_over_players_parts_moves_nothing_by_itself(server):
+    """The owner's decision: the Dashboard says which mod it was, and has the buttons. The mod may have run here for long
+    (as this one did), and only fail since its settings changed: the world may have its blocks."""
+    told = []
+    server.d.m.notifier.listeners.append(told.append)
     server.says(f"print({HARMLESS!r}, flush=True)\nif there:\n    print({PLAYERS_ONLY!r}, flush=True)\n    sys.exit(1)\n")
-    p = server.start()["problem"]
-    assert p["title"] == "Good Mod only runs on players' computers" and p["fixed"].startswith("Moved Good Mod to Players"), p
-    assert "NoClassDefFoundError" in p["evidence"]
-    assert server.start()["state"] == "running" and server.starts() == ["True", "False"]
+    for _ in range(2):
+        p = server.start()["problem"]
+        assert p["cause"] == "players-only" and p["title"] == "Good Mod stopped the server" and "fixed" not in p, p
+        # What happened, why, that nothing was changed, and what each button does: the person decides.
+        assert "a server has no screen" in p["words"] and "can't tell which" in p["words"] and "Nothing has been changed" in p["words"]
+        assert "NoClassDefFoundError" in p["evidence"] and "NoClassDef" not in p["words"]
+        assert [a["label"] for a in p["actions"]] == ["Move Good Mod to players' mods", "Remove Good Mod"]
+        assert "still in your friends' download" in p["actions"][0]["note"] and "out of your friends' download" in p["actions"][1]["note"]
+        assert "blocks and items" in p["note"] and "a backup is made first" in p["note"]
+    assert server.d.m.config.client.only == []
+    said = "The server didn't start: Good Mod stopped it. Nothing has been changed: the Dashboard explains why, and has buttons to choose what to do."
+    from craft_conductor.push import kind_of
+    assert told == [said] * 2 and kind_of(said) == "crash"  # (a phone that only hears about crashes gets it too)
+    assert server.c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": GOOD})[0] == 200
+    assert server.start()["state"] == "running" and server.starts() == ["True", "True", "False"]
 
 
 def test_a_crash_while_people_play_moves_nothing_by_itself(server):
@@ -109,7 +124,8 @@ def test_a_crash_while_people_play_moves_nothing_by_itself(server):
             sys.exit(1)
         threading.Thread(target=crash, daemon=True).start()
         """)
-    d = server.d
+    d, told = server.d, []
+    d.m.notifier.listeners.append(told.append)
     d.stop_requested.wait = lambda t=None: time.sleep(min(t or 0, 0.05)) or d.stop_requested.is_set()  # (no pause before it)
     try:
         assert server.start()["state"] == "running"
@@ -117,11 +133,14 @@ def test_a_crash_while_people_play_moves_nothing_by_itself(server):
         wait_for(lambda: len(server.starts()) >= 3 and server.status()["state"] == "running" and not server.status()["job"], timeout=60)
     finally:
         del d.stop_requested.wait
-    assert server.starts() == ["True"] * 3 and d.m.config.client.only == [] and not d.moved_to_players
+    assert server.starts() == ["True"] * 3 and d.m.config.client.only == []
+    crashes = [x.split("\n") for x in told if "has buttons" in x]  # (it, and the restart that failed: no message besides the crash's own)
+    assert len(crashes) == 2 and all(x[0].startswith("Server crashed") for x in crashes), told
+    assert all(x[1].startswith("Good Mod stopped the server. Nothing has been changed") for x in crashes), told
     p = d.problem
     assert p["title"] == "Good Mod stopped the server" and "fixed" not in p, p
     assert [a["kind"] for a in p["actions"]] == ["players-only", "remove-mod"]
-    # The button does what a failed start does by itself: off the server at the next start, after a backup.
+    # The button: off the server at the next start, after a backup.
     assert server.c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": GOOD})[0] == 200
     d.stop_server()
     assert server.start()["state"] == "running" and server.starts()[-1] == "False"
@@ -175,7 +194,7 @@ def test_blamed_by_the_crash_report(tmp_path):
         assert explain.explain(said, tmp_path, mods, since=time.time() - 60, kind="start")["cause"] == cause
 
 
-# Moved by itself only when the start surely failed over it: how Fabric 26.x, NeoForge 26.2 and Forge 1.20.1 say so.
+# How Fabric 26.x, NeoForge 26.2 and Forge 1.20.1 say which mod the start failed over.
 SCREEN = "java.lang.NoClassDefFoundError: net/minecraft/client/gui/screens/Screen"
 REFUSES = "java.lang.RuntimeException: Attempted to load class net/minecraft/client/gui/screens/Screen for invalid dist DEDICATED_SERVER"
 
@@ -236,11 +255,25 @@ def caught(error):
 
 @pytest.mark.parametrize("loader, error", LOADERS)
 def test_the_mod_the_start_failed_over(two_mods, loader, error):
-    e = two_mods(loader("blocky", error))
-    assert e["cause"] == "players-only" and e["title"] == "Blocky only runs on players' computers" and e["sure"], e
-    # A server that had started with it: never sure.
-    e = two_mods(loader("blocky", error), kind="crash")
-    assert e["title"] == "Blocky stopped the server" and not e["sure"] and "backup" in e["words"]
+    for kind in ("start", "crash"):  # (the same words: it's never sure that only players need it)
+        e = two_mods(loader("blocky", error), kind=kind)
+        assert e["cause"] == "players-only" and e["title"] == "Blocky stopped the server" and "It looks like" in e["words"] and e["note"], e
+        assert [a["label"] for a in e["actions"]] == ["Move Blocky to players' mods", "Remove Blocky"]
+
+
+@pytest.mark.parametrize("first", ["blocky", "broken"])
+def test_two_mods_that_fail_in_one_start(two_mods, first):
+    """NeoForge names each in a message of its own."""
+    errors = {"blocky": SCREEN, "broken": "java.lang.IllegalStateException: config/broken.json: unexpected end of file"}
+    each = [f"[12:00:03] [modloading-worker-0/ERROR] [ne.ne.fm.ja.FMLModContainer/LOADING]: Failed to create mod instance. ModID: {m}, class com.{m}.Main\n{errors[m]}"
+            for m in sorted(errors, key=lambda m: m != first)]
+    e = two_mods("\n".join(each) + "\n[12:00:04] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server\n"
+                 "net.neoforged.fml.ModLoadingException: Loading errors encountered:\n" + "\n".join(f"\t- {m.title()} ({m}) has failed to load correctly\n\t  {x}" for m, x in errors.items()))
+    assert "only runs on" not in e["title"] + e["words"]
+    if first == "blocky":
+        assert e["cause"] == "players-only" and e["title"] == "Blocky stopped the server" and "can't tell which" in e["words"], e
+    else:
+        assert e["cause"] == "mod" and e["title"] == "These mods look to blame: Broken, Blocky", e
 
 
 @pytest.mark.parametrize("loader, error", LOADERS)
@@ -252,9 +285,9 @@ def test_an_error_a_mod_got_over(two_mods, loader, error):
     # Minecraft went on, and ended without a word.
     e = two_mods(caught(error) + "[12:00:05] [main/INFO]: Preparing spawn area: 12%")
     assert e["cause"] == "mod", e
-    # It was the last thing printed: explained, with the button, and never sure.
+    # It was the last thing printed: explained, with the button.
     e = two_mods(caught(error).rstrip("\n"))
-    assert e["cause"] == "players-only" and e["title"] == "Blocky stopped the server" and not e["sure"], e
+    assert e["cause"] == "players-only" and e["title"] == "Blocky stopped the server", e
     assert e["actions"][0]["label"] == "Move Blocky to players' mods"
 
 
@@ -266,9 +299,6 @@ def test_errors_of_two_mods_in_one(two_mods):
     # One that another mod printed right after, without a time of its own.
     e = two_mods(fabric("broken", "java.lang.IllegalStateException: no") + f"\n{SCREEN}\n\tat knot//com.blocky.Viewer.close(Viewer.java:4)")
     assert e["cause"] == "mod" and e["title"] == "Broken stopped the server", e
-    # The error names both mods: whose fault it is isn't sure.
-    e = two_mods(fabric("blocky", SCREEN) + "\n\tat com.broken.Main.init(Main.java:3) ~[broken.jar:?]")
-    assert e["cause"] == "players-only" and not e["sure"], e
 
 
 @pytest.mark.parametrize("said, itself", [
@@ -278,9 +308,10 @@ def test_errors_of_two_mods_in_one(two_mods):
     ("Blocky: fancy leaves only works on the client", False), ("Blocky-Deco is a client-only mod", False),
     ("Blocky only works on the client if fancy leaves are on", False), ("Blocky is not a client-only mod", False)])
 def test_what_a_mod_says_of_itself(two_mods, said, itself):
-    """Its whole name, in a sentence about the mod. Words alone never move it."""
+    """Its whole name, in a sentence about the mod."""
     e = two_mods(f"[12:00:00] [main/WARN]: {said}\n" + fabric("blocky", "java.lang.IllegalStateException: bad settings"))
-    assert e["cause"] == ("players-only" if itself else "mod") and not e.get("sure"), e
+    assert e["cause"] == ("players-only" if itself else "mod"), e
+    assert ("Blocky says that it's only for players' computers" in e["words"]) == itself and "can't tell" not in e["words"], e
 
 
 def test_one_that_took_too_long_to_start_is_only_explained(server):
@@ -291,15 +322,16 @@ def test_one_that_took_too_long_to_start_is_only_explained(server):
             print({PLAYERS_ONLY!r} if n == 2 else {PLAYERS_ONLY!r}.replace('Failed to start the minecraft server', 'No recipe viewer').replace('Could not execute', 'No'), flush=True)
             time.sleep(120)
         """)
-    d = server.d
+    d, told = server.d, []
+    d.m.notifier.listeners.append(told.append)
     d.m.config.server.startup_timeout, d.m.config.server.stop_timeout = 5, 1
     for _ in range(2):
         p = server.start()["problem"]
-        assert p["cause"] == "players-only" and "fixed" not in p and "sure" not in p, p
+        assert p["cause"] == "players-only" and "fixed" not in p and not told, (p, told)
         assert [a["kind"] for a in p["actions"]] == ["players-only", "remove-mod"]
     d.m.config.server.startup_timeout = 60
     assert server.start()["state"] == "running"
-    assert server.starts() == ["True"] * 3 and d.m.config.client.only == [] and not d.moved_to_players
+    assert server.starts() == ["True"] * 3 and d.m.config.client.only == []
 
 
 def test_one_that_was_stopped_while_it_started_is_only_explained(server):

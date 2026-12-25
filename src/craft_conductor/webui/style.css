@@ -1189,9 +1189,6 @@ button.side-tag::after { content: ""; position: absolute; inset: -7px -2px; }
   background: transparent; color: var(--text); font: inherit; cursor: pointer; }
 .side-pill[aria-pressed="true"] { background: var(--panel); font-weight: 600; }
 .side-n { color: var(--muted); font-variant-numeric: tabular-nums; }
-.side-note { display: flex; align-items: center; gap: 8px; padding: 5px 7px 5px 12px; border-radius: 6px; background: var(--panel);
-  border-left: 3px solid var(--warn); }
-.side-note > .btn { margin-left: auto; }
 .side-counts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
 .side-count { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--side-fg); }
 .btn.mod-version { font-variant-numeric: tabular-nums; }

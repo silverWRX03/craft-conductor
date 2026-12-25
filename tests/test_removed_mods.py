@@ -255,20 +255,15 @@ def test_it_stays_when_the_server_ran_with_it_only(server):
 
 
 @AUTO
-@pytest.mark.parametrize("how", ["by itself", "button"])
-def test_two_mods_that_only_players_can_run(server, how, auto):
+def test_two_mods_that_only_players_can_run(server, auto):
     """The first is moved to Players; then the second is named, and moved too (#650)."""
     s, m = server, server.d.m
     assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
-    named = "java.lang.RuntimeException: Could not execute entrypoint stage 'main' due to errors, provided by '{}': " + PLAYERS_ONLY
-    s.blame(*(f"{x}-1.0.jar|" + (named.format(x) if how == "by itself" else PLAYERS_ONLY) for x in ("badmod", "extra")))
+    s.blame(*(f"{x}-1.0.jar|{PLAYERS_ONLY}" for x in ("badmod", "extra")))
     for name in ("Bad Mod", "Extra"):
         p = s.start()["problem"]
-        if how == "by itself":
-            assert p["fixed"] == f"Moved {name} to Players: it stopped the server. Start again to play without it."
-        else:
-            action = next(a for a in p["actions"] if a["kind"] == "players-only" and a["name"] == name)
-            assert s.c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": action["filename"]})[0] == 200
+        action = next(a for a in p["actions"] if a["kind"] == "players-only" and a["name"] == name)
+        assert s.c.post("/api/servers/alpha/problem/fix", {"kind": "players-only", "filename": action["filename"]})[0] == 200
     assert s.start()["state"] == "running"
     assert not {x for x in s.jars() if x.startswith(("badmod", "itslib", "extra"))}
     assert set(m.config.client.only) == {"modrinth:BADBADBA", "modrinth:OPTIONAL"}
