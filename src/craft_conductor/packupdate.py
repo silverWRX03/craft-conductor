@@ -83,8 +83,8 @@ def record(root: Path, source: str, project: str, version: str, name: str, mods:
     ``mods`` and ``friends``: mod key -> the file the pack holds it at; ``files``: path -> sha1;
     ``players``: its mods for players that aren't on its site (modpack.players_files)."""
     path = root / configmod.CONFIG_NAME
-    for key, value in (("source", source), ("project", project), ("version", version), ("name", name[:200])):
-        configmod.set_value(path, "modpack", key, configmod.toml_string(value))
+    pack = {"source": source, "project": project, "version": version, "name": name[:200]}
+    configmod.set_values(path, "modpack", {key: configmod.toml_string(value) for key, value in pack.items()})
     state = state_path(root)
     state.parent.mkdir(parents=True, exist_ok=True)
     tmp = state.with_name(STATE + ".tmp")

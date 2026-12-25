@@ -200,6 +200,27 @@ def test_a_packs_name_never_breaks_the_settings_file(make_config):
     assert configmod.load(cfg.root).modpack.name == name
 
 
+@pytest.mark.parametrize("ended_after", range(4))
+def test_a_server_can_be_opened_wherever_noting_its_pack_was_cut_off(make_config, monkeypatch, ended_after):
+    """Its lines were saved one by one: with the first one or two alone, craft-conductor.toml couldn't be read any more, so
+    a setup ended there couldn't go on and the server couldn't be opened again (#613)."""
+    cfg, write, saved = make_config(), configmod.write_text, []
+
+    def ends(path, text):
+        if len(saved) == ended_after:
+            raise KeyboardInterrupt
+        saved.append(text)
+        write(path, text)
+    with monkeypatch.context() as m:
+        m.setattr(configmod, "write_text", ends)
+        try:
+            packupdate.record(cfg.root, "modrinth", PROJECT, "PACKV001", "Cozy 1.0", {}, [], {}, {})
+        except KeyboardInterrupt:
+            pass
+    whole = configmod.Modpack("modrinth", PROJECT, "PACKV001", "Cozy 1.0")
+    assert configmod.load(cfg.root).modpack == (whole if saved else None)
+
+
 def test_the_modpack_record_is_checked():
     with pytest.raises(configmod.ConfigError):
         configmod._modpack({"source": "modrinth", "project": "../x", "version": "AAAAAAAA"})
