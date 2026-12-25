@@ -746,18 +746,22 @@ class Manager:
             self.last_start_ended = proc.ended_by_itself()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
-            from .explain import over_a_mod
-            old_java = (self.config.java_version or 99) < (self.lock.java_major or 8)  # (picked by hand: it's not a mod's fault)
+            from .explain import explain, over_a_mod
+            used = lock or self.lock
+            old_java = (self.config.java_version or 99) < (used.java_major or 8)  # (picked by hand: it's not a mod's fault)
             if lock is None and self.last_start_ended and over_a_mod(lines, self.server_dir, self.lock.mods, proc.reports_since, old_java):
                 self._note_start(failed=True)
             proc.stop(self.config.server.stop_timeout)
             self.ended(proc)
-            self.last_diagnosis = diagnose(lines, self.server_dir, (lock or self.lock).mods, since=proc.reports_since)
-            blame = self.last_diagnosis.summary
-            if blame:
-                log.error("%s", blame)
-            tail = "\n".join(lines[-20:])
-            raise UpgradeError(f"server did not finish starting{('. ' + blame) if blame else ''}:\n{tail}")
+            self.last_diagnosis = diagnose(lines, self.server_dir, used.mods, since=proc.reports_since)
+            # What the Dashboard says, and never a mod that it doesn't blame (#624); then what Minecraft said about it.
+            problem = explain(lines, self.server_dir, used.mods, since=proc.reports_since, kind="start", java_auto=old_java)
+            tail, why = "\n".join(lines[-20:]), ""
+            if problem:
+                why = problem["title"]
+                log.error("%s", why)
+                tail = "\n".join([x for x in problem["evidence"].split("\n") if x not in tail] + [tail])
+            raise UpgradeError(f"server did not finish starting{('. ' + why) if why else ''}:\n{tail}")
         self.last_diagnosis = None
         # Minecraft (1.21.9 and newer) writes a secret of its own into server.properties as it starts.
         from .properties import SECRET_KEYS, read_properties

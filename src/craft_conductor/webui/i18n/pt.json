@@ -4882,6 +4882,7 @@
   "A download failed: {why}.": "Um download falhou: {why}.",
   "Check your internet connection and try again.": "Verifique sua conexão com a internet e tente de novo.",
   "Something went wrong: {why}": "Algo deu errado: {why}",
+  "What went wrong: {reason}": "O que deu errado: {reason}",
   "Install it from minecraft.net, open it and sign in once.": "Instale pelo minecraft.net, abra e entre na sua conta uma vez.",
   "Not found.": "Não encontrado.",
   "Install it from prismlauncher.org and open it once.": "Instale pelo prismlauncher.org e abra uma vez.",

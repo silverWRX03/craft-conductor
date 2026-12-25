@@ -431,7 +431,7 @@ function setupPlayersOnlyMod(message) {
   const st = setupState, text = String(message || "").replace(HARMLESS_LINES, "");
   const reached = CLIENT_ONLY_CRASH.test(text);
   const found = (mod, slug) => { const says = saysPlayersOnly(text, [mod.name, slug]); return says || reached ? { ...mod, says } : null; };
-  const named = (/this mod is the problem: ([^\n]+?) \(it /i.exec(text) || [])[1] || "";
+  const named = (/did not finish starting\. ([^\n]+?) stopped the server:/.exec(text) || [])[1] || "";  // (manager.py's start_server)
   const ids = [...text.matchAll(/ModID: ([\w.-]+)|\(([\w.-]+)\) has failed to load/gi)].map((m) => (m[1] || m[2]).toLowerCase());
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const fits = (name, slug) => (!!slug && ids.includes(String(slug).toLowerCase()))

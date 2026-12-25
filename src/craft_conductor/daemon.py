@@ -567,10 +567,10 @@ class Daemon:
         if p and (p.get("kind") == "start" or p.get("fixed") or self._still_so(p) is None):
             self.problem = None
 
-    def _explain(self, lines: list[str], kind: str, since: float = float("inf"), refused: str = "") -> None:
-        """Keep what went wrong, in plain words with fix buttons, for the Dashboard. ``since``: only crash reports written
-        after this are this start's (diagnose.last_report). ``refused``: why it wasn't started, for when Minecraft didn't
-        run at all (no ``lines``)."""
+    def _explain(self, lines: list[str], kind: str, since: float = float("inf"), refused: str = "") -> dict | None:
+        """Keep what went wrong, in plain words with fix buttons, for the Dashboard, and return it. ``since``: only crash
+        reports written after this are this start's (diagnose.last_report). ``refused``: why it wasn't started, for when
+        Minecraft didn't run at all (no ``lines``)."""
         from .explain import explain
         forced = self.m.config.java_version
         java_auto = forced is not None and forced < (self.m.lock.java_major or 8)
@@ -583,8 +583,9 @@ class Daemon:
                     problem["evidence"] = ""
         except Exception:
             log.exception("couldn't work out what went wrong")
-            return
+            return None
         self.problem = problem
+        return problem
 
     def _stay_off(self) -> None:
         """The server was stopped by someone: nothing starts it again by itself."""
@@ -1137,15 +1138,13 @@ class Daemon:
         while self.crashes and now - self.crashes[0] > CRASH_WINDOW:
             self.crashes.popleft()
         since = self.proc.reports_since  # (an earlier crash's report says nothing about this one)
-        self._explain(self.proc.tail(400), "crash", since=since)
+        problem = self._explain(self.proc.tail(400), "crash", since=since)
         tail = "\n".join(self.proc.tail(15))
-        from .diagnose import diagnose
-        blame = diagnose(self.proc.tail(400), self.m.server_dir, self.m.lock.mods, since=since).summary
-        if blame:  # say which mod it was, where people look
-            log.error("%s", blame)
-            tail = f"{self._to_choose() or blame}\n{tail}"
+        if problem:  # what the Dashboard says, where people look (never a mod that it doesn't blame, #624)
+            log.error("%s", problem["title"])
+            tail = f"{self._why_it_crashed(problem)}\n{tail}"
         report = self.failure_report("server crash", f"the server stopped unexpectedly ({exit_words(self.proc.returncode)})"
-                                     + (f"\n{blame}" if blame else ""))
+                                     + (f"\n{problem['title']}\n{problem['evidence']}" if problem else ""))
         where = f"The details are in {report} (and Minecraft's own log, {self.m.server_dir / 'logs' / 'latest.log'})"
         log.error("%s", where)
         tail = f"{tail}\n{where}"
@@ -1172,11 +1171,13 @@ class Daemon:
                 raise
         self.submit("restart after crash", restart)
 
-    def _to_choose(self) -> str:
-        """What a phone and Discord are told when the Dashboard asks what to do with a mod that may be players' only."""
-        if not self.problem or self.problem["cause"] != "players-only":
-            return ""
-        return (f"{self.problem['actions'][0]['name']} stopped the server. Nothing has been changed: the Dashboard explains why, "
+    @staticmethod
+    def _why_it_crashed(problem: dict) -> str:
+        """What a phone and Discord are told of what the Dashboard says went wrong. For a mod that may be players' only, it
+        asks what to do."""
+        if problem["cause"] != "players-only":
+            return f"What went wrong: {problem['title']}"
+        return (f"{problem['actions'][0]['name']} stopped the server. Nothing has been changed: the Dashboard explains why, "
                 "and has buttons to choose what to do.")
 
     def _forward_console(self) -> None:

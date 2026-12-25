@@ -4882,6 +4882,7 @@
   "A download failed: {why}.": "एक डाउनलोड विफल रहा: {why}।",
   "Check your internet connection and try again.": "अपना इंटरनेट कनेक्शन जाँचें और फिर कोशिश करें।",
   "Something went wrong: {why}": "कुछ गड़बड़ हो गई: {why}",
+  "What went wrong: {reason}": "क्या गलत हुआ: {reason}",
   "Install it from minecraft.net, open it and sign in once.": "इसे minecraft.net से इंस्टॉल करें, खोलें और एक बार साइन इन करें।",
   "Not found.": "नहीं मिला।",
   "Install it from prismlauncher.org and open it once.": "इसे prismlauncher.org से इंस्टॉल करें और एक बार खोलें।",
