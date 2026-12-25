@@ -129,6 +129,7 @@ SHOWN = {
     "join.py": ("run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
     "joinui.py": ("setup", "check_extras"),
     "packfiles.py": ("_not_now", "sync", "add_to_zip"),
+    "packupdate.py": ("recover", "_replaced", "_settings_back"),  # (an update of the pack that was undone or cut off)
     "launchers.py": ("detect", "fetch_mods", "install_prism", "install_modrinth", "install_curseforge"),
     "friendextras.py": ("changes_for", "apply_changes"),
     "upnp.py": ("shared_address",),                            # (the router's box)

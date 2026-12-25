@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import re
+import shutil
 import tempfile
 import tomllib
 import zipfile
@@ -34,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import config as configmod, lock as lockmod, ownfiles, packfiles, private, safearchive
+from .backup import list_backups
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
@@ -91,12 +93,15 @@ def record(root: Path, source: str, project: str, version: str, name: str, mods:
     path = root / configmod.CONFIG_NAME
     for key, value in (("source", source), ("project", project), ("version", version), ("name", name[:200])):
         configmod.set_value(path, "modpack", key, configmod.toml_string(value))
-    state = state_path(root)
-    state.parent.mkdir(parents=True, exist_ok=True)
-    tmp = state.with_name(STATE + ".tmp")
-    tmp.write_text(json.dumps({"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files,
-                               "players": players or {}}, indent=1, sort_keys=True), encoding="utf-8")
-    private.replace(tmp, state)
+    _save_state(root, {"mods": mods, "removed": sorted(set(removed)), "friends": friends, "files": files, "players": players or {}})
+
+
+def _save_state(root: Path, state: dict) -> None:
+    path = state_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(STATE + ".tmp")
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True), encoding="utf-8")
+    private.replace(tmp, path)
 
 
 def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, parts: tuple[str, ...]) -> str:
@@ -338,18 +343,14 @@ class Change:
     def __init__(self, m, p: Plan):
         self.m, self.p = m, p
         self.path = m.config.path
-        self.before = configmod.read_text(self.path)
-        try:
-            pack_before = private.read_text(state_path(m.config.root))
-        except OSError:
-            pack_before = None
-        # (what the update's backup notes as the server's settings: these, not the new ones, #358)
-        self.settings_before = {"toml": self.before, "pack": pack_before}
-        self.after = None                          # the settings with the pack's new version, once settings() wrote them
+        self.before = self.after = None            # the settings without and with the pack's new version, once settings() wrote them
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
         self.kept: list[str] = []      # files you changed: left as they are
-        self.replaced: list[str] = []  # files that were there by the name of one it brings newly: the pack's are used (#649)
-        self.beside: list[tuple[Path, Path]] = []  # the same, where backups leave the folder out: (your copy beside it, the file)
+        #: files that were there by the name of one it brings newly: the pack's are used (path -> your file's sha1 and
+        #: the pack's, #649), and your copy beside each that backups leave out (path -> its path)
+        self.replaced: dict[str, list[str]] = {}
+        self.beside: dict[str, str] = {}
+        self.backup = ""                           # the backup made just before (its file's name)
         self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
@@ -364,53 +365,70 @@ class Change:
         pack's record, once the mods are in (``went_in``). It holds what craft-conductor.toml does: this account's only."""
         path = _update_path(self.m.config.root)
         path.parent.mkdir(parents=True, exist_ok=True)
-        private.write_text(path, json.dumps({"name": self.p.new.name, "before": self.before, "after": self.after, **more}))
+        private.write_text(path, json.dumps({**self._so_far(), **more}))
+
+    def _so_far(self) -> dict:
+        return {"name": self.p.new.name, "before": self.before, "after": self.after, "replaced": self.replaced, "beside": self.beside,
+                "backup": self.backup, "names": {x.key: x.name for x in self.p.add + self.p.friends_add}}
 
     def settings(self) -> None:
-        cfg, p, path = self.m.config, self.p, self.path
-        self._note()
-        self.m.settings_before = self.settings_before
-        new = p.new
+        try:
+            pack = private.read_text(state_path(self.m.config.root))
+        except OSError:
+            pack = None
+
+        def noted(text: str) -> str:  # (what's set on a page until the last moment is in it)
+            self.before, self.after = text, self._with_the_new_version(text)
+            # (what the update's backup notes as the server's settings: these, not the new ones, #358)
+            self.m.settings_before = {"toml": text, "pack": pack}
+            self._note()
+            return self.after
+        configmod.rewrite(self.path, noted)
+        self.m.reload_config()
+
+    def _with_the_new_version(self, text: str) -> str:
+        p, new, now = self.p, self.p.new, tomllib.loads(text)
+        listed = _mods_in(now)
         for mod in p.add:
-            source, pid = mod.key.split(":", 1)
-            configmod.append_mod(path, ModSpec(source, pid, required=mod.required, channel=mod.channel, pack=True))
-            configmod.set_pin(path, mod.key, Pin(mod.version, new.minecraft))
+            if mod.key not in listed:
+                block = configmod.mod_block(ModSpec(*mod.key.split(":", 1), required=mod.required, channel=mod.channel, pack=True))
+                text = configmod.with_pin(configmod.with_mod(text, block), mod.key, Pin(mod.version, new.minecraft))
         for mod in p.move:
-            configmod.set_pin(path, mod.key, Pin(mod.version, new.minecraft))
+            text = configmod.with_pin(text, mod.key, Pin(mod.version, new.minecraft))
         for key in p.remove:
-            source, pid = key.split(":", 1)
-            configmod.remove_mod(path, source, pid)
-            configmod.set_pin(path, key, None)
-        mods = list(cfg.client.mods)
+            text = configmod.with_pin(configmod.without_mod(text, *key.split(":", 1)), key, None)
+        friends = now.get("client", {}).get("mods", [])
+        mods = list(friends)
         added = {mod.key for mod in p.add}
         for key in p.friends_remove:
             mods = [x for x in mods if x != _listed_as(key)]
             if key not in added:  # (now one of its server mods: held at that file)
-                configmod.set_pin(path, key, None)
+                text = configmod.with_pin(text, key, None)
         for mod in p.friends_add + p.friends_move:
             if not mod.listed & set(mods):
                 mods.append(_listed_as(mod.key))
-            configmod.set_pin(path, mod.key, Pin(mod.version, new.minecraft))
-        if mods != cfg.client.mods:
-            configmod.set_value(path, "client", "mods", json.dumps(mods))
-        if p.minecraft:
-            configmod.set_value(path, "server", "minecraft", json.dumps(p.minecraft))
-        configmod.hold_loader(path, new.loader_version)  # (held at the new version's build)
-        configmod.set_value(path, "modpack", "version", json.dumps(new.version))
-        configmod.set_value(path, "modpack", "name", configmod.toml_string(new.name[:200]))
-        self.after = configmod.read_text(path)
-        self._note()
-        self.m.reload_config()
+            text = configmod.with_pin(text, mod.key, Pin(mod.version, new.minecraft))
+        if mods != friends:
+            text = configmod.with_value(text, "client", "mods", json.dumps(mods))
+        # (its loader held at the new version's build)
+        for table, key, value in (("server", "minecraft", p.minecraft), ("server", "loader_version", new.loader_version),
+                                  ("modpack", "version", new.version), ("modpack", "name", new.name[:200])):
+            if value:
+                text = configmod.with_value(text, table, key, configmod.toml_string(value))
+            elif key == "loader_version":
+                text = configmod.without_value(text, table, key)
+        return text
 
-    def undo(self) -> None:
-        """The settings as before the update."""
+    def undo(self) -> list[str]:
+        """The settings as before the update, with what was set since. What there's to say of it, a line each."""
         self.m.settings_before = None
-        _settings_back(self.m, self.before, self.after)
+        said = _yours_back(self.m, self._so_far()) + (_settings_back(self.m, self._so_far()) if self.after else [])
         if self.managed is not None:
             self.m.lock.mods = self.managed
             lockmod.save(self.m.config.root, self.m.lock, touch=False)
         ownfiles.settle(self.m)
         self.m.reload_config()
+        return said
 
     def fetch(self, folder: Path) -> None:
         """Download the new version (into ``folder``) before the server is stopped for the update."""
@@ -429,14 +447,6 @@ class Change:
         return any(rel.startswith("mods/") and rel.endswith(".jar") and old.get(rel) != new.get(rel)
                    and (server_dir / rel).is_file() for rel in {*old, *new})
 
-    def put_back(self) -> None:
-        """After a failed update: your files that the backup doesn't have."""
-        for copy, target in self.beside:
-            try:
-                private.replace(copy, target)
-            except OSError as e:
-                log.warning("couldn't put %s back: yours is kept as %s (%s)", target, copy.name, e)
-
     def _had(self) -> dict[str, str]:
         """The pack's own files the server has (path -> sha1): the ones in its record, and what an update of it that was cut
         off left there (#644)."""
@@ -446,7 +456,7 @@ class Change:
         """The pack's own files (configs, scripts, mods that aren't on a mod site), into the server folder:
         called once the update's backup is made (Manager.apply's ``prepare``), so a failed update puts
         them back too."""
-        server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else installed(self.m.lock).fingerprint
+        server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else _saved(self.m)
         self.files = {}
         worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")}  # (not one that only comes in now)
         coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)}
@@ -455,6 +465,7 @@ class Change:
                 if rel not in old and (t := server_dir / rel).parent == self.m.mods_dir and t.suffix == ".jar"}
         mine = {p.name.lower(): p for p in ownfiles.in_the_way(self.m, jars)}
         ownfiles.expect_the_packs(self.m, coming)
+        self.backup = next((x.name for x in reversed(list_backups(self.m.config.backups.dir))), "")
         no_backup = {x.lower() for x in (*self.m.config.backups.exclude, *LOG_FOLDERS)}  # (the folders it leaves out)
         for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
             if _in_a_world(rel, worlds):
@@ -475,9 +486,13 @@ class Change:
                     continue
             yours = mine.pop(target.name.lower(), None) if target.parent == self.m.mods_dir else None
             moved = ownfiles.put_aside(yours) if yours else None
-            beside = replaces and rel.split("/", 1)[0].lower() in no_backup
-            if beside:
-                self.beside.append((ownfiles.keep_beside(target), target))
+            if replaces:  # (noted first: it's said also when the power goes)
+                self.replaced[rel] = [here, sha1]
+                if rel.split("/", 1)[0].lower() in no_backup:
+                    self.beside[rel] = ownfiles.free_beside(target).relative_to(server_dir).as_posix()
+                self._note()
+                if rel in self.beside:
+                    shutil.copy2(target, server_dir / self.beside[rel])
             try:
                 put()
             except (HttpError, HashMismatch, OSError) as e:
@@ -489,12 +504,10 @@ class Change:
                 del self.files[rel]
                 if moved is not None:  # (nothing took its name)
                     moved.rename(target)
-                if beside:
-                    private.replace(*self.beside.pop())
+                if self.replaced.pop(rel, None) and rel in self.beside:
+                    private.replace(server_dir / self.beside.pop(rel), target)
                 continue
             self.written += 1
-            if replaces and not beside:
-                self.replaced.append(rel)
             if moved is not None:
                 self.aside.append(moved.name)
         # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
@@ -563,30 +576,38 @@ def _cut_off(m) -> dict:
         note = json.loads(private.read_text(_update_path(m.config.root)))
     except (OSError, ValueError):
         return {}
-    return note if isinstance(note, dict) and isinstance(note.get("before"), str) else {}
+    return note if isinstance(note, dict) and isinstance(note.get("before"), str) and isinstance(note.get("after"), str) else {}
 
 
-def went_in(m) -> bool:
-    """Whether an update that was cut off had only the pack's record left to write: the pack's own files were all there,
-    and what's installed isn't what it was then (``had``; None: nothing of it changes). Asked before anything is put right."""
+def went_in(m) -> str:
+    """The version that an update that was cut off went to, when it had only the pack's record left to write ("": it hadn't):
+    the pack's own files were all there, and the lock file was saved since (``had``; None: no mod of it changes). Asked before
+    anything is put right."""
     note = _cut_off(m)
-    return isinstance(note.get("record"), dict) and note.get("had") != installed(m.lock).fingerprint
+    return str(note.get("name") or "the modpack") if isinstance(note.get("record"), dict) and note.get("had") != _saved(m) else ""
 
 
-def recover(m, went_in: bool) -> str | None:
+def _saved(m) -> list:
+    """Which lock file this is: what's installed, and when that update was done (the mods can be the same after one, too)."""
+    return [installed(m.lock).fingerprint, m.lock.updated_at]
+
+
+def recover(m, went_in: str) -> str:
     """Put an update of the pack that was cut off right, after the server's files were (Manager.recover). The settings said
     the new version from its first moment on: it was never offered again, and the version after it took its mods for ones
-    held by hand (#644). What was done, in words."""
-    note = _cut_off(m)
+    held by hand (#644). What there's to say, a line each ("": nothing)."""
+    note, details = _cut_off(m), []
     if not note:
-        return None
+        return ""
     if went_in:
         _finish(m, note["record"])
-        return None
-    _settings_back(m, note["before"], note.get("after"))
+        beside = note.get("beside", {})
+        details += _replaced([x for x in note.get("replaced", {}) if x not in beside], list(beside.values()), _backup_there(m, note))
+        return "\n".join(details)
+    details += _yours_back(m, note) + _settings_back(m, note)
     m.reload_config()
     name = note.get("name")
-    return f"Craft Conductor was stopped while it updated the modpack to {name}: update the pack again"
+    return "\n".join([f"Craft Conductor was stopped while it updated the modpack to {name}: update the pack again", *details])
 
 
 def forget(m) -> None:
@@ -596,29 +617,142 @@ def forget(m) -> None:
         log.warning("couldn't remove %s: %s", UPDATE, e)
 
 
-def _settings_back(m, before: str, after: str | None) -> None:
-    """The settings as ``before`` the update: only what was set since (``after``: as the update wrote them), and the invite
-    links, stay as they are now."""
-    from .snapshots import _links, _with_links
-    links, path = _links(m.config.root, m), m.config.path
-    configmod.write_text(path, _with_links(before if after is None else _set_since(before, after, path), links))
+def _backup_there(m, note: dict) -> bool:
+    return bool(note.get("backup")) and (m.config.backups.dir / note["backup"]).is_file()
+
+
+def _replaced(names: list[str], copies: list[str], in_backup: bool = True) -> list[str]:
+    """What to say of your files that the pack's took the place of (#649). ``copies``: the ones kept beside them."""
+    details = []
+    if names:
+        files = _first(names)
+        details.append(f"replaced by the pack's: {files} (yours are in the backup made just before)" if in_backup
+                       else f"replaced by the pack's: {files} (the backup with yours is gone)")
+    if copies:
+        files = _first(copies)
+        details.append(f"replaced by the pack's; yours are kept as {files} (backups leave that folder out)")
+    return details
+
+
+def _first(names: list[str]) -> str:
+    return ", ".join(names[:5]) + (", …" if len(names) > 5 else "")
+
+
+def _yours_back(m, note: dict) -> list[str]:
+    """After an update of the pack that failed or was cut off: your files that it replaced and backups leave out, from the
+    copies beside them. What's still replaced, in words."""
+    left, kept = [], []
+    for rel, (yours, packs) in note.get("replaced", {}).items():
+        target, copy = m.server_dir / rel, note["beside"].get(rel)
+        here = sha1_file(target) if target.is_file() else None
+        try:
+            if copy is None:
+                left += [rel] * (here != yours)
+            elif here == yours:
+                (m.server_dir / copy).unlink(missing_ok=True)
+            elif here in (None, packs):
+                private.replace(m.server_dir / copy, target)
+            else:  # (half of the pack's, or yours again since)
+                kept.append(copy)
+        except OSError as e:
+            log.warning("couldn't put %s back: yours is kept as %s (%s)", target, copy, e)
+            kept.append(copy)
+    return _replaced(left, kept, _backup_there(m, note))
+
+
+def _settings_back(m, note: dict) -> list[str]:
+    """The settings as before the update, with all that was set since: only what it wrote itself is taken back. What
+    couldn't be kept, in words."""
+    from .sides import _slug
+    said = []
+
+    def back(now: str) -> str:
+        said.clear()
+        try:
+            text, removed, friends, lost = _taken_back(note["before"], note["after"], now, lambda pid: _slug(m, pid))
+        except (ValueError, TypeError, AttributeError, KeyError) as e:
+            log.warning("craft-conductor.toml can't be read (%s): the one from before the update is used", e)
+            copy = ownfiles.free_beside(m.config.path)
+            private.write_text(copy, now)
+            file = copy.name
+            said.append(f"your settings file couldn't be read, so it's as before the update: yours is kept as {file}")
+            from .snapshots import _links, _with_links
+            return _with_links(note["before"], _links(m.config.root, m))
+        state = load_state(m.config.root)
+        if (removed or friends) and any(state.values()):  # (the pack's next version doesn't bring them again)
+            _save_state(m.config.root, {**state, "removed": sorted({*state["removed"], *removed}), "friends": {**friends, **state["friends"]}})
+        if lost:
+            names = _first([note.get("names", {}).get(x, x) for x in lost])
+            said.append(f"you changed this since, but it came with the update and went with it: {names}")
+        return text
+    configmod.rewrite(m.config.path, back)
     forget(m)
+    return said
 
 
-def _set_since(before: str, after: str, path: Path) -> str:
-    """``before`` (a craft-conductor.toml's text) with each single value that was changed since ``after``: a text,
-    a number, on or off. Not a list or the mods: the pack's update changes those itself."""
-    try:
-        old, new = tomllib.loads(after), tomllib.loads(configmod.read_text(path))
-    except (configmod.ConfigError, OSError, ValueError):  # (can't be read right now: as it was before the update)
-        return before
-    for table, values in new.items():
-        for key, value in values.items() if isinstance(values, dict) else ():
-            if (isinstance(value, (str, int)) and value != old.get(table, {}).get(key)
-                    and re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", f"{table}.{key}")):
-                text = configmod.toml_string(value) if isinstance(value, str) else json.dumps(value)
-                before = configmod.with_value(before, table, key, text)
-    return before
+def _mods_in(settings: dict) -> dict[str, dict]:
+    return {f"{x.get('source', 'modrinth')}:{x['id']}": x for x in settings.get("mods", [])}
+
+
+def _taken_back(before: str, after: str, now: str, slugs) -> tuple[str, list[str], dict[str, str], list[str]]:
+    """``now`` (a craft-conductor.toml's text) without what an update of the pack wrote in it (``before`` -> ``after``), where
+    it's still as the update wrote it: the rest is what was set since, and stays (a mod added, removed or moved, another
+    version of one, any setting). Also what came with the update and was taken off since, the server's mods and friends'
+    (key -> version), and what was changed since but goes with the update all the same. ``slugs``: a Modrinth mod's."""
+    was, wrote, have = (tomllib.loads(x) for x in (before, after, now))
+    if now in (before, after) or have.get("modpack", {}).get("version") != wrote["modpack"]["version"]:  # (cut off before that)
+        return before if now == after else now, [], {}, []
+    (mods_was, mods_wrote, mods_now), lost = (_mods_in(x) for x in (was, wrote, have)), []
+    came = [key for key in mods_wrote if key not in mods_was]
+    for key in came:
+        if mods_now.get(key, {}).get("pack"):  # (one you took off and added again is yours)
+            now = configmod.without_mod(now, *key.split(":", 1))
+            if mods_now[key] != mods_wrote[key]:
+                lost.append(key)
+    yours = {key for key in mods_now if key not in mods_wrote}
+    again = {key for key in mods_was if key not in mods_wrote and yours and (
+        key in yours or key.startswith("modrinth:") and {f"modrinth:{x}" for x in slugs(key[9:])} & yours)}
+    for key in mods_was:
+        if key not in mods_wrote and key not in again:  # (added again since: it's yours now, as you added it)
+            now = configmod.with_mod(now, configmod.mod_as_written(before, *key.split(":", 1)))
+
+    friends_was, friends_wrote, friends_now = (x.get("client", {}).get("mods", []) for x in (was, wrote, have))
+    friends = [x for x in friends_was if x in friends_now or x not in friends_wrote]
+    friends += [x for x in friends_now if x not in friends_wrote and x not in friends]
+    if friends != friends_now:
+        now = configmod.with_value(now, "client", "mods", json.dumps(friends))
+    friends_came = [x if ":" in x else f"modrinth:{x}" for x in friends_wrote if x not in friends_was]
+
+    pins_was, pins_wrote, pins_now = (x.get("pins", {}) for x in (was, wrote, have))
+    here = {*_mods_in(tomllib.loads(now)), *(x if ":" in x else f"modrinth:{x}" for x in friends)}
+    for key in {**pins_was, **pins_wrote, **pins_now}:
+        pin = pins_was.get(key)
+        if pins_now.get(key) != pins_wrote.get(key):  # (another version chosen since)
+            if key in here or key not in {*came, *friends_came}:
+                continue
+            if key in pins_now:
+                lost.append(key)
+        elif pins_wrote.get(key) == pin or key in again:
+            continue
+        now = configmod.with_pin(now, key, Pin(pin["version"], pin.get("minecraft", "")) if pin else None)
+
+    server_was, server_wrote, server_now = (x.get("server", {}) for x in (was, wrote, have))
+    set_since = {x for x in ("minecraft", "loader_version") if server_now.get(x) != server_wrote.get(x)}
+    if server_was.get("minecraft") != server_wrote.get("minecraft"):  # (a loader's build is for one Minecraft)
+        if "minecraft" in set_since:
+            set_since.add("loader_version")
+        elif "loader_version" in set_since and server_now.get("loader_version"):
+            set_since.clear()
+            lost.append("loader_version")
+    for table, key, value in (*(("server", x, server_was.get(x)) for x in ("minecraft", "loader_version") if x not in set_since),
+                              *(("modpack", x, was["modpack"].get(x)) for x in ("version", "name"))):
+        if value is None:
+            now = configmod.without_value(now, table, key)
+        elif value != have[table].get(key):
+            now = configmod.with_value(now, table, key, configmod.toml_string(str(value)))
+    return (now, [x for x in came if x not in mods_now],
+            {x: pins_wrote.get(x, {}).get("version", "") for x in friends_came if x.removeprefix("modrinth:") not in friends_now},
+            list(dict.fromkeys(lost)))
 
 
 def _download_pack(m, new: Pack, folder: Path) -> Path:
@@ -702,12 +836,7 @@ def run(d, version: str) -> str:
     if change.kept:
         files = ", ".join(change.kept[:5]) + (", …" if len(change.kept) > 5 else "")
         details.append(f"kept your changes to {files}")
-    if change.replaced:
-        files = ", ".join(change.replaced[:5]) + (", …" if len(change.replaced) > 5 else "")
-        details.append(f"replaced by the pack's: {files} (yours are in the backup made just before)")
-    if change.beside:
-        files = ", ".join(copy.relative_to(m.server_dir).as_posix() for copy, _ in change.beside[:5]) + (", …" if len(change.beside) > 5 else "")
-        details.append(f"replaced by the pack's; yours are kept as {files} (backups leave that folder out)")
+    details += _replaced([x for x in change.replaced if x not in change.beside], list(change.beside.values()))
     if change.world:
         details.append("the world stays as you play it: the pack's own files for it weren't used")
     if p.kept_removed:
@@ -778,14 +907,15 @@ def _update(d, change: Change) -> str:
                 raise ModpackError(result.text)
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside
-    except Exception:
-        change.put_back()
-        change.undo()
+    except Exception as e:
+        said = change.undo()
         if stopped and not d.stays_off(d.proc):
             try:
                 d.start_server()
-            except Exception as e:
-                log.warning("couldn't start the server again after the failed pack update: %s", e)
+            except Exception as e2:
+                log.warning("couldn't start the server again after the failed pack update: %s", e2)
+        if said:
+            raise ModpackError("\n".join([e.friendly if isinstance(e, HttpError) else str(e), *said])) from e
         raise
     change.done()
     packfiles.note_soon(m)

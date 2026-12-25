@@ -288,9 +288,9 @@ class Manager:
             log.warning("couldn't remove %s: %s", self.journal_path.name, e)
         self._forget_undone()
 
-    def forget_interrupted_update(self) -> None:
+    def forget_interrupted_update(self) -> str:
         """The server was restored by hand (after its lock file was): an interrupted update must not
-        put another backup back, and isn't tried again by itself either."""
+        put another backup back, and isn't tried again by itself either. What there's to say of it, a line each."""
         from . import packupdate
         went_in = packupdate.went_in(self)
         try:
@@ -304,7 +304,7 @@ class Manager:
             self.lock.undone.update(new)
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
-        packupdate.recover(self, went_in)
+        return packupdate.recover(self, went_in)
 
     def recover(self) -> str | None:
         """Finish safely whatever a Craft Conductor that was stopped half-way left undone: an
@@ -326,8 +326,10 @@ class Manager:
             done.append(self._recover_update(own))
         else:
             ownfiles.settle(self)
-        message = "; ".join(done)
         pack = packupdate.recover(self, went_in)
+        if went_in and pack and not done:
+            done.append(f"the update ({went_in}) had finished")
+        message = "; ".join(done)
         if not (message or pack):
             return None
         said, kept = f"Craft Conductor was stopped in the middle of something: {message}." if message else pack, []
@@ -363,6 +365,11 @@ class Manager:
             log.warning("an install (%s) was interrupted; it starts again from the beginning", title)
             return f"the interrupted install ({title}) starts again"
         if not archive.is_file():
+            if not plan:  # (only the modpack's own files changed: the listed mods' files, taken out for it, are the same)
+                try:
+                    self.put_back([x.key for x in self.gone_mods()])
+                except Exception as e:  # (Check my setup shows the ones that aren't there)
+                    log.warning("couldn't put the mods' files back: %s", e)
             self._journal_end()
             log.error("an update (%s) was interrupted, and the backup made before it (%s) is gone: the server may be "
                       "half-updated; restore a backup on the Backups page", title, archive.name)

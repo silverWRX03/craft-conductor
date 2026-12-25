@@ -988,13 +988,13 @@ def cmd_restore(args) -> int:
     except backup.RestoreError as e:
         print(e)
         return 1
-    m.forget_interrupted_update()
+    also = m.forget_interrupted_update()
     print(f"restored {archive.name}")
     if set(result["locked"]) - set(result["opened"]):
         print(f"its {' and '.join(sorted(set(result['locked']) - set(result['opened'])))} couldn't be opened "
               f"({result['why']}): the server's own were kept")
-    if own:
-        print(own)
+    for text in filter(None, (own, also)):
+        print(text)
     print("note: craft-conductor.lock.json was not changed; run `craft-conductor update` to re-sync mods with craft-conductor.toml")
     return 0
 

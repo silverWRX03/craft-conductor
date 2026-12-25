@@ -391,9 +391,9 @@ def roll_back(archive: Path, m) -> str:
     else:  # (what an update left there went with the folder)
         ownfiles.replace(m, {})
     own, also = _own_names(result["own"]), []  # (``also``: each on a line of its own, as the page translates a message)
-    forget = getattr(m, "forget_interrupted_update", lambda: None)  # (this backup was chosen: an interrupted
-    if note is None:                                                 # update mustn't put another one back)
-        forget()
+    forget = getattr(m, "forget_interrupted_update", lambda: "")  # (this backup was chosen: an interrupted
+    if note is None:                                               # update mustn't put another one back)
+        also += [x for x in [forget()] if x]
         if own:
             also.append(_kept(own))
         return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
