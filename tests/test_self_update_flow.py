@@ -359,6 +359,115 @@ def test_servers_that_ran_start_again_after_an_update(hub_env, http, monkeypatch
         new._stop_all()
 
 
+GAME = """\
+import os, pathlib, sys, threading, time
+line = lambda x: print("[12:00:05] [Server thread/INFO]: " + x, flush=True)
+def end(answer):
+    line(answer); line("Stopping server"); line("Saving worlds")
+    while pathlib.Path("saving").exists():
+        time.sleep(0.05)
+    os._exit(0)
+def told():
+    while True:
+        time.sleep(0.05)
+        for name in ("op", "crash"):
+            if pathlib.Path(name).exists():
+                pathlib.Path(name).unlink()
+                if name == "crash":
+                    os._exit(1)
+                end("[Steve: Stopping the server]")
+print('[12:00:00] [Server thread/INFO]: Done (0.1s)! For help, type "help"', flush=True)
+threading.Thread(target=told, daemon=True).start()
+for x in sys.stdin:
+    if x.strip() == "stop":
+        end("Stopping the server")
+"""
+
+
+@pytest.mark.parametrize("what, again", [
+    ("nothing", True), ("/stop", False), ("/stop, still being saved", False), ("/stop in its last moment", False), ("stop typed", False),
+    ("Stop", False), ("Stop and Start", True), ("/stop and Start", True), ("a crash", True), ("a crash, not restarted", True),
+    ("a crash, then Stop", False)])
+def test_a_server_stopped_before_the_update_stays_off_after_it(hub_env, monkeypatch, what, again):
+    """Players are warned a minute before Craft Conductor restarts for its own update. What's asked for in that minute counts
+    after it (#626)."""
+    import time
+    from craft_conductor.hub import START_AFTER_UPDATE
+    hub, c = hub_env
+    hub_login(c)
+    alpha = hub.get("alpha")
+    folder, post = alpha.m.server_dir, lambda x, b=None: c.post(f"/api/servers/alpha/{x}", b or {})
+    (folder / "fake_server.py").write_text(GAME)
+    monkeypatch.setattr("craft_conductor.daemon.MAX_CRASHES", 0 if "not restarted" in what else 3)
+    wait_crash = alpha.stop_requested.wait
+    monkeypatch.setattr(alpha.stop_requested, "wait", lambda t=None: wait_crash(min(t or 0, 0.2)))  # (not the 5 s before it's started again)
+    idle = lambda state: wait_for(lambda: alpha.state == state and not alpha.job, timeout=60)  # noqa: E731
+    assert post("server/start")[0] == 200
+    idle("running")
+
+    def the_minute(timeout):
+        assert timeout == 60 and hub._hub_file()[START_AFTER_UPDATE]["servers"] == ["alpha"]
+        if "saved" in what:
+            (folder / "saving").write_text("")
+        if "/stop" in what:
+            (folder / "op").write_text("")
+            wait_for(lambda: alpha.proc.typed_stop.by == "Steve", timeout=30)
+        if what == "stop typed":
+            assert post("command", {"command": "stop"})[0] == 200
+        if "crash" in what:
+            (folder / "crash").write_text("")
+            wait_for(lambda: alpha.crashed_at, timeout=30)
+            idle("stopped" if "not restarted" in what else "running")
+        if "Stop" in what:
+            assert post("server/stop")[0] == 200
+        if what not in ("nothing", "/stop, still being saved", "/stop in its last moment") and "crash" not in what:
+            idle("stopped")
+        if "Start" in what:
+            assert post("server/start")[0] == 200
+            idle("running")
+
+    real = hub.stop_requested.wait
+    monkeypatch.setattr(hub.stop_requested, "wait", lambda t=None: the_minute(t) if t == 60 else real(t))
+    hub.updater.offer(dict(INFO))
+    alpha.players.add("Steve")
+    monkeypatch.setattr(selfupdate, "install", lambda rel, **kw: "installed")
+    assert c.post("/api/self-update/apply", {"version": "9.9.9"})[1]["started"] is True
+    wait_for(lambda: hub.restart_requested, timeout=90)
+    if "saved" in what:
+        time.sleep(1)
+        (folder / "saving").unlink()
+    wait_for(lambda: not hub_running(hub), timeout=60)
+    assert alpha.state == "stopped"
+    assert hub._hub_file()[START_AFTER_UPDATE]["servers"] == (["alpha"] if again else []), (alpha.want_running, alpha.last_job)
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_craft_conductor_update_that_fails_leaves_the_servers_as_they_are(hub_env, monkeypatch, stopped):
+    from craft_conductor.hub import START_AFTER_UPDATE
+    hub, c = hub_env
+    hub_login(c)
+    alpha = hub.get("alpha")
+    assert c.post("/api/servers/alpha/server/start")[0] == 200
+    wait_for(lambda: alpha.state == "running" and not alpha.job, timeout=60)
+
+    def install(rel, **kw):
+        if stopped:
+            alpha.send_command("stop")
+            wait_for(lambda: alpha.state == "stopped" and not alpha.want_running, timeout=30)
+        raise RuntimeError("no")
+    monkeypatch.setattr(selfupdate, "install", install)
+    hub.updater.offer(dict(INFO))
+    assert c.post("/api/self-update/apply", {"version": "9.9.9"})[1]["started"] is True
+    wait_for(lambda: hub.updater.phase == "failed", timeout=60)
+    assert START_AFTER_UPDATE not in hub._hub_file() and not hub.restart_requested
+    assert alpha.state == ("stopped" if stopped else "running") and alpha.want_running is not stopped
+
+
+def hub_running(hub) -> bool:
+    from craft_conductor.hub import hub_pid_path
+    return hub_pid_path(hub.home).exists()
+
+
 def test_an_update_that_cannot_install_here_is_refused(web_daemon):
     d, c, cfg = web_daemon
     notice.accept(cfg.root, by="web")
