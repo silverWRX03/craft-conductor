@@ -148,8 +148,8 @@ class TypedStop:
             self._going = True
 
     def ends(self) -> None:
-        """Craft Conductor stops it now, to start it again: a stop from just before that counts, however long it takes to
-        save the world."""
+        """It has ended, or Craft Conductor stops it now, to start it again: a stop from just before that counts, however
+        long it takes to save the world, and however much later it's asked."""
         self._going = self._going or self._soon()
 
     def _told(self, by: str) -> None:
@@ -244,6 +244,7 @@ class ServerProcess:
                     log.exception("output callback failed")
         with self._console_lock:
             if self.proc is proc:  # (not the console of one started since)
+                self.typed_stop.ends()
                 self._console_over = True
                 if self._console:
                     self._console.close()
@@ -269,8 +270,16 @@ class ServerProcess:
             self._reader.join(timeout=5)
         return self._all_read() and self.typed_stop.by is None and (self.returncode or 0) >= 0
 
-    def send(self, command: str, keep: bool = False) -> None:
-        """Type a command into the server's console. ConsoleStuck when the server doesn't take it (see _Console)."""
+    @property
+    def told_to_stop(self) -> bool:
+        """"stop" was used on it, in its console or in the game, and nobody has seen to that yet (Daemon.stays_off)."""
+        if not self.running and self._reader:
+            self._reader.join(timeout=5)  # (all it said has to be read first)
+        return not self.stopping and self.typed_stop.by is not None
+
+    def send(self, command: str, keep: bool = False, own: bool = False) -> None:
+        """Type a command into the server's console. ConsoleStuck when the server doesn't take it (see _Console).
+        ``own``: Craft Conductor's own "stop", not one that was typed."""
         if not self.running or not self.proc or not self.proc.stdin:
             raise RuntimeError("server is not running")
         check_command(command)
@@ -280,8 +289,10 @@ class ServerProcess:
             if self._console is None:
                 self._console = _Console(self.proc.stdin)
             console = self._console
-        if not self.stopping:  # (Craft Conductor's own "stop" isn't one that was typed)
+        if not own:
             self.typed_stop.typed(command)
+            if self.stopping:  # (typed while a restart or an update has the world saved: #626)
+                self.typed_stop.ends()
         console.write(command, keep)
 
     def say(self, message: str) -> None:
@@ -292,6 +303,8 @@ class ServerProcess:
                 self.send("say " + " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", message).split())[:1000])
             except ConsoleStuck as e:  # (a warning before a stop mustn't keep a frozen server from being stopped)
                 log.warning("couldn't tell the players: %s", e)
+            except (RuntimeError, OSError):  # (it ended just now, by "stop": what warned of a restart or an update goes on)
+                pass
 
     def players_online(self, timeout: float = 5) -> int | None:
         """Ask the server how many players are online (None if it doesn't answer)."""
@@ -371,7 +384,7 @@ class ServerProcess:
         if self.running:
             starting = not self.ready.is_set()
             try:
-                self.send("stop", keep=True)
+                self.send("stop", keep=True, own=True)
             except (RuntimeError, BrokenPipeError, OSError):
                 pass
             deadline = time.monotonic() + timeout
@@ -384,7 +397,7 @@ class ServerProcess:
                         if self.running:
                             log.info("the server is up now: stopping it")
                             try:
-                                self.send("stop", keep=True)
+                                self.send("stop", keep=True, own=True)
                             except (RuntimeError, BrokenPipeError, OSError):
                                 pass
                         deadline = time.monotonic() + timeout  # (as long to stop as one that was up)

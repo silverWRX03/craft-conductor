@@ -156,6 +156,19 @@ def test_craft_conductors_own_stop_is_not_a_typed_one(server):
     assert p.typed_stop.by is None and p.stopping
 
 
+@pytest.mark.parametrize("error", [RuntimeError("server is not running"), BrokenPipeError(), OSError(22, "Invalid argument")])
+def test_it_ends_while_the_players_are_told(error):
+    """The restart or the update that told them went wrong then: "server is not running"."""
+    from types import SimpleNamespace as N
+    told = []
+
+    def send(command):
+        told.append(command)
+        raise error
+    ServerProcess.say(N(running=True, send=send), "Restarting now!")
+    assert told == ["say Restarting now!"]
+
+
 def saves(s, seconds=3):
     """/stop in the game, and a world that takes its time to be saved."""
     (s.dir / "saving").write_text("")  # (another "stop" changes nothing now)
@@ -236,6 +249,105 @@ def test_the_world_is_still_being_saved_when_its_modpack_is_updated(server, modr
     assert d.state == "stopped", d.state
     (server.dir / "saving").write_text("")
     off_for_good(server, starts=2)  # (what went in was tried; or the version from before was started again)
+
+
+@pytest.fixture
+def the_pack():
+    from types import SimpleNamespace as N
+    return N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], world=False,
+             settings=lambda: None, write=lambda: None, undo=lambda: None, done=lambda: None)
+
+
+@pytest.mark.parametrize("ends", ["[Steve: Stopping the server]\n" + ENDS, "Encountered an unexpected exception\nexit 1"], ids=["stop", "a crash"])
+@pytest.mark.parametrize("what", ["update", "automatic look", "modpack"])
+def test_off_already_when_an_update_gets_to_it(server, modrinth, monkeypatch, the_pack, what, ends):
+    """It ends while the update is looked up, before anything is done to the server: the update goes in, and after /stop
+    it's off. After a crash it runs."""
+    from craft_conductor import packupdate
+    d = server.d
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+    look, looked = d.m.check, []
+
+    def check(*a, **k):
+        if not looked:
+            looked.append(1)
+            server.prints(ends)
+            wait_for(lambda: not d.proc.running, 30)
+        return look(*a, **k)
+    monkeypatch.setattr(d.m, "check", check)
+    if what == "update":
+        assert server.c.post("/api/servers/alpha/updates/apply", {})[0] == 200
+    elif what == "modpack":
+        assert d.submit("pack update", packupdate._update, d, the_pack)
+    else:
+        d.autostart, d.next_check = True, 0
+    wait_for(lambda: looked and not d.job and [m.key for m in d.m.lock.mods] == ["modrinth:AAA"], 90)
+    if "unexpected" in ends:
+        wait_for(lambda: d.state == "running" and not d.job, 60)
+        assert d.want_running
+        return
+    (server.dir / "saving").write_text("")
+    off_for_good(server, starts=2)  # (what went in was tried, as for any server that's off)
+    assert d.last_job["ok"], d.last_job
+
+
+@pytest.mark.parametrize("before", ["", "[Steve: Stopping the server]"])
+@pytest.mark.parametrize("what", ["restart", "scheduled restart", "update"])
+def test_typed_while_the_world_is_saved_for_a_restart(server, modrinth, monkeypatch, what, before):
+    """Craft Conductor has told it to stop, to start it again, and "stop" is typed meanwhile: that was asked for last."""
+    d = server.d
+    monkeypatch.setattr(d.m, "countdown", lambda proc, reason, stopping=False: None)
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+    (server.dir / "saving").write_text("")  # ("stop" changes nothing now: the world is being saved)
+    if before:  # (/stop came first, then Restart was pressed, then stop is typed)
+        server.prints(f"{before}\nStopping server")
+        wait_for(lambda: d.proc.typed_stop.by == "Steve", 30)
+    if what == "scheduled restart":
+        d.started_at, d._restart_owed = None, time.time() + 60
+    else:
+        assert server.c.post("/api/servers/alpha/" + ("server/restart" if what == "restart" else "updates/apply"), {})[0] == 200
+    first = d.proc
+    wait_for(lambda: first.stopping, 60)
+    time.sleep(0.5)  # (its own "stop" is in)
+    assert server.c.post("/api/servers/alpha/command", {"command": "stop"})[0] == 200
+    (server.dir / "saving").unlink()
+    server.prints(ENDS)
+    wait_for(lambda: not d.job and not first.running, 60)
+    time.sleep(1)
+    starts = 2 if what == "update" else 1
+    assert d.state == "stopped" and server.starts() == starts and d.want_running is False and not d.crashes, d.last_job
+    assert server.activity().count("server stopped: stop was typed in its console") == 1, server.activity()
+
+
+def test_start_pressed_right_after_it_counts(server, modrinth):
+    """Before Craft Conductor has noticed that the server is off, and with an update that goes in on the way up."""
+    d = server.d
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+    assert d.m.config.updates.auto_upgrade and not d.autostart
+
+    def start():
+        d.send_command("stop")
+        wait_for(lambda: not d.proc.running, 30)
+        return d.start_server()
+    assert d.submit("start", start)
+    wait_for(lambda: not d.job and d.state == "running", 60)
+    time.sleep(1)
+    assert d.last_job["message"] == "updated and started" and d.want_running and d.state == "running", d.last_job
+    server.prints("exit 1")  # (and a crash after that is one)
+    wait_for(lambda: len(d.crashes) == 1 and d.state == "running" and not d.job, 60)
+
+
+def test_noticed_late(server):
+    """A long backup was under way: it's looked at once that's done."""
+    d = server.d
+    with d.ops:
+        d.send_command("stop")  # (this Minecraft doesn't say "Stopping server")
+        wait_for(lambda: not d.proc.running and not d.proc._reader.is_alive(), 30)
+        d.proc.typed_stop._at -= 600
+    stays_off(server, "server stopped: stop was typed in its console")
 
 
 def test_what_comes_after_leaves_it_off(server, modrinth, monkeypatch):
