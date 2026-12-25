@@ -230,6 +230,8 @@ def test_the_setup_page_sends_the_players_choice_in_a_real_browser(hub_env, modr
     # A mod that stopped the test start, moved to players' mods from the setup page: its choice goes along.
     assert "voicechat" not in sent["moved"]["mods"] and "voicechat" in sent["moved"]["client_mods"]
     assert sent["moved"]["mod_channels"]["voicechat"] == "beta"
+    # Left out: friends don't get it either (it was in their mods too, as it runs on both sides).
+    assert "recipes" not in sent["left"]["mods"] + sent["left"]["client_mods"], sent["left"]
 
 
 # ------------------------------------------------- B3: saved mod lists

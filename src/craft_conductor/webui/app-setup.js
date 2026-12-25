@@ -415,13 +415,20 @@ async function setupLoadHand(files = null) {
   if (st.onHand) st.onHand();
 }
 // Choose another modpack (or none): the old one's mods for players leave the friends' download.
-// As CLIENT_ONLY in explain.py: a mod that reached for parts of Minecraft only players' computers have.
-const CLIENT_ONLY_CRASH = /invalid dist DEDICATED_SERVER|in environment type SERVER|(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]|\bclient[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client/i;
-// Setup's test start failed on a mod that only runs on players' computers: the mod on this page it
-// names (one of the modpack's, or one you picked), so it can be moved to players' mods or left out.
+// As in explain.py: a mod that reached for parts of Minecraft only players' computers have (CLIENT_ONLY), what says
+// nothing about a mod (HARMLESS), and a mod's own "Good Mod is a client-side only mod" (SAYS_CLIENT_ONLY, by its name).
+const CLIENT_ONLY_CRASH = /invalid dist DEDICATED_SERVER|in environment type SERVER|(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]/i;
+const HARMLESS_LINES = /^.*\bError loading class: .*$/gm;
+const BEFORE_ITS_NAME = /^(?:(?:\[[^\]\n]*\]|\([^)\n]*\)|:) *)*(?:the )?(?:mod )?["'`]?/;
+const AFTER_ITS_NAME = /["'`]?(?: \([\w.-]+\))?(?: v?\d[\w.+-]*)? (?:is an? client[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client(?:[- ]?side)?\s*(?:[.,;:!(]|$))/;
+const saysPlayersOnly = (text, names) => new RegExp(`${BEFORE_ITS_NAME.source}(?:${
+  names.filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})${AFTER_ITS_NAME.source}`, "im").test(text);
+// Setup's test start failed on a mod that may be one only players run: the mod on this page it names (one of the
+// modpack's, or one you picked), so it can be moved to players' mods or left out. ``says``: it says so itself.
 function setupPlayersOnlyMod(message) {
-  const st = setupState, text = String(message || "");
-  if (!CLIENT_ONLY_CRASH.test(text)) return null;
+  const st = setupState, text = String(message || "").replace(HARMLESS_LINES, "");
+  const reached = CLIENT_ONLY_CRASH.test(text);
+  const found = (mod, slug) => { const says = saysPlayersOnly(text, [mod.name, slug]); return says || reached ? { ...mod, says } : null; };
   const named = (/this mod is the problem: ([^\n]+?) \(it /i.exec(text) || [])[1] || "";
   const ids = [...text.matchAll(/ModID: ([\w.-]+)|\(([\w.-]+)\) has failed to load/gi)].map((m) => (m[1] || m[2]).toLowerCase());
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -429,9 +436,12 @@ function setupPlayersOnlyMod(message) {
     || (norm(name).length >= 3 && norm(named).startsWith(norm(name)));
   if (st.modpack && Array.isArray(st.modpack.mods)) {
     const m = st.modpack.mods.find((x) => x.included_on_server !== false && fits(x.name, x.slug));
-    if (m) return { name: m.name, pack: m, key: m.source === "curseforge" ? `curseforge:${m.project_id}` : (m.slug || m.project_id) };
+    if (m) return found({ name: m.name, pack: m, key: m.source === "curseforge" ? `curseforge:${m.project_id}` : (m.slug || m.project_id) }, m.slug);
   }
-  for (const [key, m] of st.mods) if (m.explicit && fits(m.name, key.replace(/^(modrinth|curseforge):/, ""))) return { name: m.name || key, key };
+  for (const [key, m] of st.mods) {
+    const slug = key.replace(/^(modrinth|curseforge):/, "");
+    if (m.explicit && fits(m.name, slug)) return found({ name: m.name || key, key }, slug);
+  }
   return null;
 }
 function setupChoosePack(pack) {
