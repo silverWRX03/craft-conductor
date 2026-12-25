@@ -23,7 +23,7 @@ from pathlib import Path
 from . import config as configmod
 from .config import ConfigError, ModSpec
 from . import private, safearchive, serverprops
-from .properties import number as prop_number, read_properties, server_name, write_properties
+from .properties import number as prop_number, read_properties, server_name, servers_own, write_properties
 from .removal import rmtree
 
 log = logging.getLogger(__name__)
@@ -55,6 +55,7 @@ GAMEMODES = ("survival", "creative", "adventure", "spectator")
 SETTINGS = {"server-port": "25565", "motd": "A Minecraft server", "max-players": "20", "difficulty": "normal", "gamemode": "survival",
             **{p.key: p.default for p in serverprops.PROPS}}
 BASICS = {"server-port": "Port", "motd": "Server name", "max-players": "Max players", "difficulty": "Difficulty", "gamemode": "Game mode"}
+_NOT_TEXT = re.compile("[\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")  # (controls, and what turns the direction of a line around)
 # Everyone invited can read Activity: these are named there without their values. A seed tells a player where everything in
 # the world is; the others say who can get in as whom and what operators may do, or are links of the person's own.
 NOT_IN_ACTIVITY = {"level-seed", *(p.key for p in serverprops.PROPS if p.group in ("Players & access", "Resource pack"))}
@@ -114,9 +115,13 @@ def noted(root: Path) -> dict:
     chosen_world = {"world": text(w, "world", WORLD_CHOICE), "name": text(w, "name"), "version": text(w, "version") or None,
                     "mods": texts(w, "mods"), "older_ok": w.get("older_ok") is True,
                     "folder": f if safearchive.plain_name(f := text(w, "folder")) else ""}
-    settings = data.get("settings") if isinstance(data.get("settings"), dict) else {}
-    whole = "server-port" in settings and all(k in SETTINGS and isinstance(v, str) for k, v in settings.items())
-    return {"settings": settings if whole else {}, "world": chosen_world if chosen_world["world"] else None, "modpack": text(data, "modpack", PACK_VERSION),
+
+    def settings(d: object) -> dict[str, str]:
+        ok = isinstance(d, dict) and all(isinstance(v, str) and re.fullmatch(r"[\w.-]+", k, re.ASCII) and not servers_own(k) for k, v in d.items())
+        return d if ok else {}
+    before, packs = settings(data.get("settings")), data.get("pack_settings")
+    return {"settings": before if "server-port" in before else {}, "pack_settings": [settings(d) for d in packs] if isinstance(packs, list) else [],
+            "world": chosen_world if chosen_world["world"] else None, "modpack": text(data, "modpack", PACK_VERSION),
             "modpack_name": text(data, "modpack_name"), "modpack_exclude": texts(data, "modpack_exclude"),
             "owner_name": text(data, "owner_name", NAME_RE.pattern)}
 
@@ -330,21 +335,39 @@ def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
         _move_world(there, level, back=True)
 
 
-# A modpack's own server.properties counts over what was chosen (#632). What was chosen is noted before the modpack goes
-# in (configure): the form shows that at the next try, not the modpack's, and what was replaced can be said.
+# A modpack's own server.properties counts over what was chosen (#632). The settings are noted before the modpack goes in
+# (configure), and the modpack's as they do (note_packs_settings): the next try, and its form, start without the
+# modpack's, and what was replaced can be said.
 def settings_as_chosen(cfg: configmod.Config) -> dict[str, str]:
-    """The server's settings; while its setup isn't done, with what was chosen instead of what a modpack made of it."""
-    props, chosen = read_properties(cfg.server.dir / "server.properties"), noted(cfg.root).get("settings")
-    return {**{k: v for k, v in props.items() if k not in SETTINGS}, **chosen} if chosen else props
+    """The server's settings; while its setup isn't done, as they were before a modpack's went in."""
+    props = read_properties(cfg.server.dir / "server.properties")
+    return {k: v for k, v in {**props, **_without_the_packs(cfg.root, props)}.items() if v is not None}
+
+
+def _without_the_packs(root: Path, now: dict[str, str]) -> dict[str, str | None]:
+    """What makes the settings those from before the modpack of a try that failed (None: it wasn't there). What was changed
+    by hand since stays."""
+    note = noted(root)
+    before, packs = note.get("settings"), note.get("pack_settings")
+    if not before or not packs:
+        return {}
+    gone = {k: v for k, v in before.items() if k not in now}
+    return gone | {k: before.get(k) for k, v in now.items() if v != before.get(k) and any(k in p and _same(k, v, p[k]) for p in packs)}
 
 
 def _settings_back(root: Path, server_dir: Path) -> None:
     """The next try starts from what was chosen: the modpack of the try before may be another, or none, by now."""
-    path, chosen = server_dir / "server.properties", noted(root).get("settings")
-    if chosen:
-        now = read_properties(path)
+    path = server_dir / "server.properties"
+    if changes := _without_the_packs(root, read_properties(path)):
         with _saving_choices():
-            write_properties(path, {k: v for k, usual in SETTINGS.items() if k in now and not _same(k, now[k], v := chosen.get(k, usual))})
+            write_properties(path, changes)
+
+
+def note_packs_settings(root: Path, theirs: dict[str, str]) -> None:
+    """A modpack's server.properties is about to go in (packupdate.put_file): until setup is done, it's known what came from it."""
+    note = noted(root)
+    if note.get("settings"):
+        _write_note(root, {**note, "pack_settings": [*note["pack_settings"], {k: v for k, v in theirs.items() if not servers_own(k)}]})
 
 
 def _plain(key: str, value: str) -> str:
@@ -368,22 +391,25 @@ def _same(key: str, a: str, b: str) -> bool:
     return _plain(key, a) == _plain(key, b)
 
 
+def _shown(key: str, value: str) -> str:
+    """One line of plain text, whatever a modpack wrote there."""
+    return server_name({"motd": _NOT_TEXT.sub("", _plain(key, value))})[:100]
+
+
 def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
-    """Say what a modpack's own server.properties replaced of what was chosen: in Activity, and for the page once setup is
-    done. What it says nothing about stays as chosen; so does the port, when the modpack's is taken here."""
+    """Say what a modpack's own server.properties replaced of what the setup page had, chosen or usual: in Activity, and for
+    the page once setup is done. What it says nothing about stays as it was; so does the port, when the modpack's is
+    taken here."""
     from . import packupdate
-    path, chosen = server_dir / "server.properties", spec.chosen_settings
-    now, back, replaced = read_properties(path), {}, []
+    path, chosen = server_dir / "server.properties", spec.settings_before
+    now, replaced = read_properties(path), []
+    back = {k: v for k, v in chosen.items() if k not in now}
     for key, usual in SETTINGS.items():
         mine = chosen.get(key, usual)
-        if key in OPEN_BY_DEFAULT:
-            continue  # (stays as chosen: whitelist_as_chosen)
-        if key not in now:
-            if key in chosen:
-                back[key] = mine
-            continue
-        if _same(key, mine, now[key]):
-            continue
+        if key in OPEN_BY_DEFAULT or key not in now or _same(key, mine, now[key]):
+            continue  # (the whitelist stays as chosen: whitelist_as_chosen)
+        if key == "motd" and mine.lower() == now[key].lower() == usual.lower():
+            continue  # (Minecraft's own usual name: "A Minecraft Server")
         used_by = ""
         if key == "server-port":
             port = prop_number(now, key, 0)
@@ -392,10 +418,7 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
                 back[key] = mine
             if not 0 < port < 65536:
                 continue
-        elif key != "online-mode" and _same(key, mine, usual):
-            continue  # (nothing was chosen; the account check is said all the same: it decides who can join as whom)
-        # (one line of plain text each, whatever a modpack wrote there)
-        replaced.append({"key": key, "used_by": used_by, **{k: server_name({"motd": _plain(key, v)})[:100] for k, v in (("chosen", mine), ("now", now[key]))}})
+        replaced.append({"key": key, "used_by": used_by, "chosen": _shown(key, mine), "now": _shown(key, now[key])})
     if back:
         write_properties(path, back)
     packupdate.note_settings(spec.unfinished, replaced)
@@ -419,8 +442,10 @@ def _said(key: str, chosen: str, now: str, used_by: str) -> str:
     if key in NOT_IN_ACTIVITY:
         return f"{label}: the modpack has its own."
     if not now:
-        return f"{label}: you chose {shown(chosen)}, the modpack leaves it empty."
-    return f"{label}: you chose {shown(chosen)}, the modpack sets {shown(now)}."
+        return f"{label}: the setup page had {shown(chosen)}, the modpack leaves it empty."
+    if not chosen:
+        return f"{label}: it was empty on the setup page, the modpack sets {shown(now)}."
+    return f"{label}: the setup page had {shown(chosen)}, the modpack sets {shown(now)}."
 
 
 def as_chosen(cfg: configmod.Config) -> dict:
@@ -534,7 +559,7 @@ class SetupSpec:
     owner_name: str = ""           # the person's own Minecraft name, put on the whitelist so they aren't locked out
     reachable: bool = False        # it can be reached from the internet (decided by the hub, never from the form)
     unfinished: Path | None = None  # the server's folder, while its setup isn't done (configure; never from the form)
-    chosen_settings: dict[str, str] = field(default_factory=dict)  # its settings before the modpack's own (configure; never from the form)
+    settings_before: dict[str, str] = field(default_factory=dict)  # its settings before the modpack's own (configure; never from the form)
     port_used_by: Callable[[int], str] | None = None  # whose a Minecraft port is here, "" for nobody's (web.py; never from the form)
 
     @classmethod
@@ -715,7 +740,7 @@ def whitelist_as_chosen(server_dir: Path, spec: SetupSpec) -> None:
     (whitelist_defaults), which its server.properties may have changed, and the chosen world in its place. What else
     the modpack changed is said."""
     write_properties(server_dir / "server.properties", whitelist_defaults(spec))
-    if spec.chosen_settings:
+    if spec.settings_before:
         _packs_settings(server_dir, spec)
     _world_in_its_place(server_dir, spec)
 
@@ -757,8 +782,8 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     cfg = write_settings(root, spec)
     if spec.unfinished and spec.modpack_version:
         props = read_properties(cfg.server.dir / "server.properties")
-        spec.chosen_settings = {k: props[k] for k in SETTINGS if k in props}
-        _write_note(root, {**noted(root), "settings": spec.chosen_settings})
+        spec.settings_before = {k: v for k, v in props.items() if re.fullmatch(r"[\w.-]+", k, re.ASCII) and not servers_own(k)}
+        _write_note(root, {**noted(root), "settings": spec.settings_before})
     return cfg
 
 

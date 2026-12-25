@@ -127,14 +127,18 @@ def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, p
     return digest.hexdigest()
 
 
-def put_file(server_dir: Path, parts: tuple[str, ...], put):
+def put_file(server_dir: Path, parts: tuple[str, ...], put, root: Path | None = None):
     """One of a pack's own files into the server folder: ``put(folder)`` writes it (its answer comes back). In
-    server.properties, the settings a server keeps as its own stay as they are (properties.take_over)."""
+    server.properties, the settings a server keeps as its own stay as they are (properties.take_over).
+    ``root``: of a new server, whose setup remembers which settings came from the pack."""
     if not is_settings(server_dir, parts):
         return put(server_dir)
     if safearchive.is_link(server_dir / SERVER_SETTINGS):
         raise safearchive.UnsafeName("it would replace a link")
     done, theirs = _packs_settings(server_dir, parts, put)
+    if root:
+        from .setup import note_packs_settings
+        note_packs_settings(root, theirs)
     take_over(server_dir / SERVER_SETTINGS, theirs)
     return done
 

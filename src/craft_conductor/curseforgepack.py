@@ -370,7 +370,7 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
                 if parts in lists:
                     continue
                 try:
-                    files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts))
+                    files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts), root)
                 except safearchive.UnsafeName as e:
                     blocked.add(member.filename, str(e))
                     continue

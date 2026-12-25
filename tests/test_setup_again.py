@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import threading
 import types
+import unicodedata
 import zipfile
 from pathlib import Path
 
@@ -511,20 +512,21 @@ def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
 MINE = {"port": 25599, "difficulty": "peaceful", "gamemode": "creative", "max_players": 33,
         "properties": {"level-seed": "424242", "pvp": False, "view-distance": 7, "white-list": False}}
 THEIRS = "server-port=25777\ndifficulty=3\ngamemode=adventure\nmax-players=5\nmotd=\\u00a7aThe Pack\nlevel-seed=\nview-distance=12\nallow-flight=true\nwhite-list=true\nonline-mode=false\n"
-SAID = ["Port: you chose 25599, the modpack sets 25777.", "Server name: you chose Second, the modpack sets The Pack.",
-        "Max players: you chose 33, the modpack sets 5.", "Difficulty: you chose Peaceful, the modpack sets Hard.",
-        "Game mode: you chose Creative, the modpack sets Adventure.", "World seed: you chose 424242, the modpack leaves it empty.",
-        "online-mode is off: anyone can join with any name.", "View distance (chunks): you chose 7, the modpack sets 12."]
+SAID = ["Port: the setup page had 25599, the modpack sets 25777.", "Server name: the setup page had Second, the modpack sets The Pack.",
+        "Max players: the setup page had 33, the modpack sets 5.", "Difficulty: the setup page had Peaceful, the modpack sets Hard.",
+        "Game mode: the setup page had Creative, the modpack sets Adventure.", "World seed: the setup page had 424242, the modpack leaves it empty.",
+        "Allow flying (needed by some mods; otherwise flyers get kicked): the setup page had Off, the modpack sets On.",
+        "online-mode is off: anyone can join with any name.", "View distance (chunks): the setup page had 7, the modpack sets 12."]
 IN_ACTIVITY = [{"World": "World seed: the modpack has its own.", "online-mode": "Check accounts with Mojang (online mode): the modpack has its own."}.get(x.split()[0], x) for x in SAID]
 REPLACED = [("server-port", "25599", "25777"), ("motd", "Second", "The Pack"), ("max-players", "33", "5"), ("difficulty", "peaceful", "hard"),
-            ("gamemode", "creative", "adventure"), ("level-seed", "424242", ""), ("online-mode", "true", "false"), ("view-distance", "7", "12")]
+            ("gamemode", "creative", "adventure"), ("level-seed", "424242", ""), ("allow-flight", "false", "true"), ("online-mode", "true", "false"), ("view-distance", "7", "12")]
 
 
 def said(setup):
     """What Activity says the modpack replaced, and what the page gets to say it with."""
     events = [e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"]]
     replaced = setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"]
-    return [e for e in events if any(x in e for x in (": you chose ", "the modpack wants", "has its own."))], [(x["key"], x["chosen"], x["now"], *([x["used_by"]] if x["used_by"] else [])) for x in replaced]
+    return [e for e in events if any(x in e for x in (": the setup page had ", "the modpack wants", "has its own."))], [(x["key"], x["chosen"], x["now"], *([x["used_by"]] if x["used_by"] else [])) for x in replaced]
 
 
 def props_of(setup):
@@ -540,7 +542,7 @@ def test_a_modpacks_own_settings_count_and_it_says_which_choices_they_replaced(s
     assert setup.wait()["ok"]
     props = props_of(setup)
     assert [props[k] for k in ("server-port", "gamemode", "max-players", "level-seed", "view-distance", "allow-flight")] == ["25777", "adventure", "5", "", "12", "true"]
-    # (allow-flight wasn't chosen: not said. What the modpack says nothing about stays as chosen, and the whitelist always does)
+    # (what the modpack says nothing about stays as chosen, and the whitelist always does)
     assert (props["pvp"], props["white-list"]) == ("false", "false")
     assert said(setup) == (IN_ACTIVITY, REPLACED)
 
@@ -566,9 +568,96 @@ def test_without_the_modpack_its_settings_go_too(setup, http, modrinth):
     del sent["modpack_version"]
     assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
     props = props_of(setup)
-    assert [props[k] for k in ("server-port", "difficulty", "gamemode", "max-players", "level-seed", "pvp", "view-distance", "motd", "allow-flight")] == \
-        ["25599", "peaceful", "creative", "33", "424242", "false", "7", "Second", "false"]
+    assert [props[k] for k in ("server-port", "difficulty", "gamemode", "max-players", "level-seed", "pvp", "view-distance", "motd")] == \
+        ["25599", "peaceful", "creative", "33", "424242", "false", "7", "Second"] and "allow-flight" not in props
     assert setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"] == []
+
+
+# Settings the setup page doesn't have, and one it has.
+MORE = {"server-ip": "192.0.2.77", "enable-query": "TRUE", "query.port": "25001", "function-permission-level": "4", "accepts-transfers": "true", "difficulty": "hard"}
+
+
+@pytest.mark.parametrize("fails", ["early", "late", "while its settings go in"])
+@pytest.mark.parametrize("next_try", ["no modpack", "one without settings", "the same one"])
+def test_the_next_try_starts_from_the_settings_before_the_modpack(setup, http, modrinth, monkeypatch, fails, next_try):
+    """The modpack's other settings stayed on the server when the next try was without it, and nothing said so. What was
+    changed by hand in between stays."""
+    sent = {**pack(http, modrinth, **{"server.properties": "".join(f"{k}={v}\n" for k, v in MORE.items())}), "port": 25599, "difficulty": "easy"}
+    real = packupdate.take_over
+
+    def cut(where, theirs):
+        if fails == "while its settings go in":
+            real(where, dict(list(theirs.items())[:3]))
+            raise OSError(28, "No space left on device")
+        real(where, theirs)
+    monkeypatch.setattr(packupdate, "take_over", cut)
+    setup.first_try({"early": True, "late": "late"}.get(fails, False), **sent)
+    monkeypatch.setattr(packupdate, "take_over", real)
+    setup.restart()
+    there, path = props_of(setup), setup.server / "server.properties"
+    if fails == "late":
+        assert {k: there[k] for k in MORE} == MORE
+        # As Minecraft writes it when it starts: its own way of writing them, and every other setting there is
+        write_properties(path, {"enable-query": "true", "entity-broadcast-range-percentage": "100", "text-filtering-config": ""})
+    write_properties(path, {"query.port": "25002", "log-ips": "false", "view-distance": "8"})
+    got = setup.current()
+    assert (got["port"], got["difficulty"], got["properties"]["view-distance"]) == (25599, "easy", "8")
+    if next_try == "no modpack":
+        del sent["modpack_version"]
+    elif next_try == "one without settings":
+        sent = {**sent, **pack(http, modrinth, **{"config/a.txt": "x"})}
+    sent["properties"] = {k: got["properties"][k] for k in ("view-distance",)}
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    now = props_of(setup)
+    if next_try == "the same one":
+        assert {k: now[k] for k in MORE} == MORE
+    else:
+        assert not {"server-ip", "enable-query", "function-permission-level", "accepts-transfers"} & set(now)
+        assert (now["difficulty"], now["query.port"], said(setup)) == ("easy", "25002", ([], []))
+    assert (now["log-ips"], now["view-distance"], now["server-port"]) == ("false", "8", "25599")
+
+
+def test_a_try_cut_off_while_the_modpacks_settings_are_taken_out(setup, http, modrinth, monkeypatch):
+    sent = {**pack(http, modrinth, **{"server.properties": "".join(f"{k}={v}\n" for k, v in MORE.items())}), "port": 25599, "difficulty": "easy"}
+    setup.first_try("late", **sent)
+    write_properties(setup.server / "server.properties", {"query.port": "25002"})
+    del sent["modpack_version"]
+    real = setupmod._write_note
+
+    def cut(root, note):
+        monkeypatch.setattr(setupmod, "_write_note", real)
+        raise setupmod.ConfigError("cut off")
+    monkeypatch.setattr(setupmod, "_write_note", cut)
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    setup.restart()
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    now = props_of(setup)
+    assert not {"server-ip", "enable-query", "function-permission-level", "accepts-transfers"} & set(now) and (now["difficulty"], now["query.port"]) == ("easy", "25002")
+
+
+def test_what_was_left_at_its_usual_value_is_said_too(setup, http, modrinth):
+    """Normal on the page and Hard in the modpack: said, and never as a choice."""
+    theirs = "difficulty=hard\nserver-port=25777\nmotd=A Minecraft Server\nallow-nether=TRUE\nmax-players=20\ngamemode=0\nenforce-secure-profile=false\nview-distance=\n"
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "A Minecraft server", "accept_eula": True,
+                                                    **pack(http, modrinth, **{"server.properties": theirs})})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"]
+    lines, replaced = said(setup)
+    port = replaced[0][1]
+    assert replaced == [("server-port", port, "25777"), ("difficulty", "normal", "hard"), ("enforce-secure-profile", "true", "false"), ("view-distance", "10", "")]
+    assert lines == [f"Port: the setup page had {port}, the modpack sets 25777.", "Difficulty: the setup page had Normal, the modpack sets Hard.",
+                     "Require signed chat (secure profiles): the modpack has its own.", "View distance (chunks): the setup page had 10, the modpack leaves it empty."]
+
+
+def test_a_modpacks_server_name_is_one_line_of_plain_text(setup, http, modrinth):
+    odd = "\\u202eThe\\u2066 \\u200fP\\u061cack\\u0007\\n\\u0085\\u009bis \\u05d0\\u05d1"
+    setup.first_try("late", **pack(http, modrinth, **{"server.properties": f"motd={odd}\n"}))
+    assert setup.again(**pack(http, modrinth, **{"server.properties": f"motd={odd}\n"}))[0] == 200 and setup.wait()["ok"]
+    assert said(setup)[1] == [("motd", "Second", "The Pack is \u05d0\u05d1")]
+    text = "".join(e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"])
+    assert "Server name: the setup page had Second, the modpack sets The Pack is \u05d0\u05d1." in text
+    assert not [c for c in text if c != "\n" and (c < " " or unicodedata.category(c) == "Cc" or unicodedata.bidirectional(c) in ("RLE", "LRE", "RLO", "LRO", "PDF", "RLI", "LRI", "FSI", "PDI"))]
 
 
 @pytest.mark.parametrize("whose", ["another server", "Craft Conductor", "nobody"])
@@ -604,7 +693,7 @@ def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
     curseforgepack.apply(root, spec.modpack_version, http, "key")
     with caplog.at_level("INFO"):
         setupmod.whitelist_as_chosen(cfg.server.dir, spec)
-    assert [m for r in caplog.records if ": you chose " in (m := r.getMessage()) or "has its own." in m] == IN_ACTIVITY
+    assert [m for r in caplog.records if ": the setup page had " in (m := r.getMessage()) or "has its own." in m] == IN_ACTIVITY
     assert [(x["key"], x["chosen"], x["now"]) for x in packupdate.load_state(root)["settings"]] == REPLACED
 
 
@@ -622,7 +711,7 @@ def test_activity_doesnt_tell_invited_people_what_isnt_theirs_to_know(setup, htt
     setup.sid = r["id"]
     assert setup.wait()["ok"]
     own = f"Port: the modpack wants {alpha['server-port']}, which is already used here, so yours stays: 25599."
-    assert said(setup)[0] == [own, "Difficulty: you chose Easy, the modpack sets Hard.", "World seed: the modpack has its own.",
+    assert said(setup)[0] == [own, "Difficulty: the setup page had Easy, the modpack sets Hard.", "World seed: the modpack has its own.",
                               "Check accounts with Mojang (online mode): the modpack has its own.", "What operators can do (1-4): the modpack has its own.",
                               "Resource pack download URL: the modpack has its own."]
     activity, page = f"/api/servers/{setup.sid}/events?since=0", f"/api/servers/{setup.sid}/setup"
@@ -721,7 +810,7 @@ def test_the_whitelist_stays_as_chosen_with_any_modpack(setup, http, modrinth, t
 def test_a_modpack_that_turns_the_account_check_off_is_always_said(setup, http, modrinth, theirs):
     """It decides who can join as whom: said too when nothing was changed from the usual on the setup page."""
     status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True,
-                                                    **pack(http, modrinth, **{"server.properties": f"{theirs}\nallow-flight=true\n"})})
+                                                    **pack(http, modrinth, **{"server.properties": f"{theirs}\n"})})
     assert status == 200, r
     setup.sid = r["id"]
     assert setup.wait()["ok"]
@@ -896,7 +985,7 @@ def test_every_choice_comes_back(setup):
     # A field added to the form later has to be looked at here too. (Not in the form when a setup is opened again:
     # the control panel's own network switch, and what only says that a warning was seen.)
     looked_at = {*CHOSEN, *staged, "world", "network_access", "whitelist_off_ok", "world_older_ok",
-                 "port_chosen", "world_source", "reachable", "unfinished", "chosen_settings", "port_used_by"}   # (these six aren't the person's)
+                 "port_chosen", "world_source", "reachable", "unfinished", "settings_before", "port_used_by"}   # (these six aren't the person's)
     assert {f.name for f in dataclasses.fields(setupmod.SetupSpec)} == looked_at
 
 
@@ -949,7 +1038,8 @@ def test_a_damaged_marker_still_opens_the_page(tmp_path):
     notes += [{"world": {"world": world_id, k: v}} for k in ("name", "version", "mods", "older_ok", "folder") for v in odd]
     notes += [{"modpack": "PACKV001", "modpack_name": 5, "modpack_exclude": [1, None]}, {"owner_name": "a b; op x"},
               *({"settings": v} for v in odd), {"settings": {"difficulty": "hard"}}, {"settings": {"server-port": 5}},
-              {"settings": {"server-port": "25591", "rcon.password": "x"}}, {"settings": {"server-port": "25590", "difficulty": "hard\nop=x"}},
+              *({"settings": {"server-port": "25591"}, "pack_settings": v} for v in (*odd, *([v] for v in odd), [{"server-port": 25590}], [{"server-port": "25590", "a b": "x"}])),
+              {"settings": {"server-port": "25591", "rcon.password": "x"}, "pack_settings": [{"server-port": "25590"}]}, {"settings": {"server-port": "25590", "difficulty": "hard\nop=x"}},
               {"world": {"world": world_id, "folder": "../alpha/world"}}, {"world": {"world": "../../alpha"}}, {"world": {"world": 5}}]
     cfg = setupmod.configure(tmp_path / "s", setupmod.SetupSpec.from_dict({"accept_eula": True, "port": 25590}))
     setupmod.mark_pending(cfg.root)
