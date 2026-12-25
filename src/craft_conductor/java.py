@@ -18,6 +18,7 @@ Adoptium API, in ``<home>/.craft-conductor/java/<major>/<release>/`` (home is CR
 
 from __future__ import annotations
 
+import calendar
 import glob
 import hashlib
 import json
@@ -428,9 +429,16 @@ def _started(pid: int) -> float | None:
             with open("/proc/stat") as f:
                 boot = next(int(line.split()[1]) for line in f if line.startswith("btime "))
             return boot + ticks / os.sysconf("SC_CLK_TCK")
+        if sys.platform == "darwin":
+            return _macos_started(process_mark(pid))
     except (OSError, ValueError, IndexError, StopIteration, AttributeError):
         return None
-    return None  # (macOS: not read; the note counts as long as the process number is in use)
+    return None
+
+
+def _macos_started(mark: str | None) -> float:
+    """When a process started, from its :func:`process_mark` on macOS (in UTC, to the second). ValueError without one."""
+    return float(calendar.timegm(time.strptime(" ".join((mark or "").split()[1:6]), "%a %b %d %H:%M:%S %Y")))
 
 
 def same_process(pid: int, noted: float | None, unsure: bool = True) -> bool:

@@ -232,3 +232,13 @@ def test_a_restart_into_a_new_version_is_the_same_process(monkeypatch):
     monkeypatch.setattr("craft_conductor.daemon.process_mark", lambda pid: "macos Thu Dec 24 09:46:01 2026 /venv/bin/python3.12")
     assert daemon.is_noted(os.getpid(), "macos Thu Dec 24 09:46:01 2026 /venv/bin/python", time.time())
     assert not daemon.is_noted(os.getpid(), "macos Thu Dec 24 09:46:00 2026 /venv/bin/python3.12", time.time())
+
+
+def test_when_a_program_started_on_a_mac():
+    """Read from what its ps says, so an earlier version's note (a number alone) can be told from another program there too."""
+    from craft_conductor.java import _macos_started
+    assert _macos_started("macos Thu Dec 24 09:46:01 2026 /venv/bin/python3.12") == 1798105561.0
+    assert _macos_started("macos Fri Jan 1 00:00:00 2027 /Applications/An App.app/x") == 1798761600.0
+    for unknown in ("", None, "macos", "macos /bin/x"):
+        with pytest.raises(ValueError):
+            _macos_started(unknown)

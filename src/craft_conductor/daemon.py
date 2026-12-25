@@ -911,7 +911,7 @@ class Daemon:
                 if left:
                     log.warning("its Minecraft is still running from before (process %d): Craft Conductor was closed before it "
                                 "could stop it. Stop it first: it saves the world, and then the server can start again", left.pid)
-                else:
+                elif self.job is None:  # (a new server's setup may run already: it isn't one that was cut off)
                     self.m.recover()
             except Exception as e:
                 log.warning("couldn't finish what was interrupted when Craft Conductor closed: %s", e)
