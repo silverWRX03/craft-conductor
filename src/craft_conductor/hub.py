@@ -177,6 +177,15 @@ def _runs(d: Daemon) -> bool:
     return bool(d.proc and d.proc.running) or d.left_running() is not None
 
 
+def _stopped_on_purpose(d: Daemon | None) -> bool:
+    """Its server was stopped last: with Stop, with "stop" in its console or the game (#626), or at the end of its hours.
+    Not one that crashed, nor one that only stops because Craft Conductor closes."""
+    if d is None or d.proc is None:
+        return False
+    crashed = d.crashed_at is not None and d.crashed_at > (d.started_at or 0)
+    return d.proc.typed_stop.by is not None or not d.want_running and not crashed
+
+
 def rehearsing(d: Daemon) -> bool:
     """An update being tried on a copy of the server (rehearsal.py): not one of its jobs, but its copy
     runs from inside the server's folder."""
@@ -2302,3 +2311,12 @@ class Hub:
         longest = 2 * max((d.m.config.server.stop_timeout for d in self.daemons.values()), default=60) + CLOSE_WAIT + 30
         for t in self._threads.values():
             t.join(timeout=longest)
+        noted = self._hub_file().get(START_AFTER_UPDATE)
+        if isinstance(noted, dict):  # (closing for its own update: players were warned a minute before)
+            servers = noted.get("servers", [])
+            again = [sid for sid in servers if not _stopped_on_purpose(self.daemons.get(str(sid)))]
+            if again != servers:
+                try:
+                    self._update_hub_file(lambda data: data.__setitem__(START_AFTER_UPDATE, {**noted, "servers": again}))
+                except Exception:
+                    log.exception("couldn't write down which servers stay off after the update")
