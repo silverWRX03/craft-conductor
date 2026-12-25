@@ -1087,6 +1087,15 @@ def with_value(text: str, table: str, key: str, literal: str) -> str:
 
 
 @_one_edit_at_a_time
+def set_values(path: Path, table: str, literals: dict[str, str]) -> None:
+    """``set_value`` for several keys that only mean something together: all of them are saved, or none."""
+    text = read_text(path)
+    for key, literal in literals.items():
+        text = with_value(text, table, key, literal)
+    write_text(path, text)
+
+
+@_one_edit_at_a_time
 def unset_value(path: Path, table: str, key: str) -> bool:
     """Remove ``key = ...`` from ``[table]`` (every other line, and comment, stays). False if it wasn't there."""
     text = read_text(path)
