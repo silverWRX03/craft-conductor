@@ -114,9 +114,9 @@ _WORST_LINE = re.compile(r"error|exception|fatal|could not|cannot|failed|crash",
 
 
 def failure_reason(error: Exception) -> str:
-    """One line saying why an update failed, for the saved note ("update manually to try again" says
+    """Why an update failed, in one line, for the saved note ("update manually to try again" says
     why it isn't retried by itself). The message's first line can end in a colon with the details
-    after it (the server's last log lines): then the most telling of those is added."""
+    after it (the server's last log lines): then the most telling of those is a second line."""
     file = getattr(error, "filename2", None) or getattr(error, "filename", None)
     if file and getattr(error, "winerror", None) in (5, 32):  # (Windows' own words are "Access is denied" and the whole path)
         return f"{Path(file).name} is open in another program (or Windows won't let Craft Conductor change it): close it and try again"
@@ -128,7 +128,7 @@ def failure_reason(error: Exception) -> str:
     if first.endswith(":"):
         rest = lines[1:]
         pick = next((x for x in reversed(rest) if _WORST_LINE.search(x)), rest[-1] if rest else "")
-        first = f"{first} {pick}" if pick else first.rstrip(":") + " (the server printed nothing)"
+        first = f"{first}\n{pick or '(the server printed nothing)'}"  # (a line of its own: the page translates the first)
     return first[:300]
 
 
@@ -345,7 +345,10 @@ class Manager:
         message = "; ".join(done)
         if not (message or pack):
             return None
-        said, kept = f"Craft Conductor was stopped in the middle of something: {message}." if message else pack, []
+        said = f"Craft Conductor was stopped in the middle of something: {done[0]}." if done else pack
+        kept = []
+        for x in done[1:]:
+            kept.append(f"also: {x}")  # (a line each, which the page translates)
         if message and pack:
             kept.append(pack)
         if own:
@@ -973,10 +976,10 @@ class Manager:
         problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
-            more = f" (and {len(problems) - 3} more)" if len(problems) > 3 else ""
-            return Result(False, f"could not prepare update ({title}): the mods wouldn't start together. "
-                          + " ".join(p.text for p in problems[:3]) + more
-                          + " Change the version of a mod, or remove it, in Manage Mods.", server)
+            reason = "\nalso: ".join(p.text for p in problems[:3])  # (a line each, which the page translates)
+            more = f"\n(and {len(problems) - 3} more)" if len(problems) > 3 else ""
+            return Result(False, f"could not prepare update ({title}): the mods wouldn't start together: {reason}{more}\n"
+                          "Change the version of a mod, or remove it, in Manage Mods.", server)
 
         no_room = self._no_room_for_backup() if make_backup else None
         if no_room:  # (before players are warned: an update that can't be made doesn't kick them, #310)

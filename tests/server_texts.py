@@ -46,7 +46,7 @@ VALUES = {
 # the texts given to the function named).
 FILLS = (("reach.py", "why_reachable"), (None, "whitelist_when_reachable"))
 # Texts an error is, or has in a blank ("couldn't look up {name}: {why}"): what a function returns, or a constant.
-ERROR_PARTS = (("http.py", "friendly"), ("players.py", "MOJANG_BUSY"))
+ERROR_PARTS = (("http.py", "friendly"), ("players.py", "MOJANG_BUSY"), ("manager.py", "INTERRUPTED"))
 # Errors whose words never reach a page: a file, or (file, function) -> why.
 NOT_SHOWN = {
     "cli.py": "a command's own errors: the terminal shows them",
@@ -308,7 +308,7 @@ def server_texts() -> Texts:
     code, out = reader.code, Texts()
     code.imported = functools.cache(code.imported)  # (asked for the same names over and over, a whole file read each time)
     errors = ErrorReader(code)
-    errors.values |= {("web.py", "said")}  # (mods' names)
+    errors.values |= {("web.py", "said"), ("manager.py", "title"), ("manager.py", "no_room")}  # (mods' names; texts of their own)
 
     def error(file, scope, texts, where):
         for text in texts or []:
@@ -357,6 +357,8 @@ def server_texts() -> Texts:
             if name == "ApiError" and len(node.args) >= 2:
                 for arg in node.args[1].values if isinstance(node.args[1], ast.BoolOp) else [node.args[1]]:
                     error(file, scope, errors.texts(file, scope, arg), where)  # (str(e) or "check the map settings")
+            if name == "Result" and len(node.args) >= 2 and ast.unparse(node.args[0]) == "False":  # (an update that wasn't made)
+                error(file, scope, errors.texts(file, scope, node.args[1]), where)
         for node in ast.walk(tree) if file not in NOT_SHOWN else []:
             if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and ast.unparse(node.exc.func) != "ApiError":
                 scope = code.enclosing(node)
