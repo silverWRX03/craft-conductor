@@ -6,6 +6,8 @@ import io
 import json
 import os
 import shutil
+import time
+import tomllib
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -615,6 +617,226 @@ def test_a_pack_update_that_was_cut_off(make_config, http, modrinth, monkeypatch
     assert packupdate.load_state(m.config.root)["files"].keys() == {"config/a.txt", *(
         f"mods/{x}" for x in as_the_pack_has_it(then) if not x.startswith("AMod"))}
     assert not (m.config.state_dir / ownfiles.NOTE).exists() and ownfiles.own_files(now) == ["mods/Mine.jar"]
+
+
+# ------------------------------------------------- what's set while an update of the pack isn't put right yet (#644)
+def the_daemon(m, proc=None):
+    return SimpleNamespace(m=m, proc=proc, want_running=False, last_check=None, stop_server=None, stays_off=lambda proc: False)
+
+
+@pytest.fixture
+def busy_pack(make_config, http, modrinth, monkeypatch):
+    """A server made from a pack whose next version changes the server's mods and friends', and ``go(how, since)``: that
+    update, with what ``since(m)`` does while it isn't done, or put right."""
+    def mod(pid, v, name, players=False):
+        x = build(http, modrinth, pid, f"{pid[:4]}000{v}", name)
+        return {**x, "env": {"server": "unsupported", "client": "required"}} if players else x
+    for n, theirs in ((1, [mod("DROPPEDD", 1, "Dropped"), mod("TWODROPP", 1, "Drop Two"), mod("AFRIENDD", 1, "Friend A", True)]),
+                      (2, [mod("NEWXXXXX", 1, "New X"), mod("NEWYYYYY", 1, "New Y"), mod("NEWZZZZZ", 1, "New Z"),
+                           mod("BFRIENDD", 1, "Friend B", True), mod("CFRIENDD", 1, "Friend C", True)])):
+        publish(http, f"PACKO00{n}", f"Test Pack 1.{n}", f"2026-0{n}-01T00:00:00Z",
+                [mod("AMODAAAA", n, "A Mod"), mod("BMODBBBB", n, "B Mod"), *theirs], {"overrides/config/a.txt": str(n)})
+    for pid, slug in (("GOODMODD", "goodmod"), ("OTHERMOD", "other"), ("THIRDMOD", "third")):
+        modrinth.project(pid, slug, slug.title())
+        modrinth.version(pid, "1.0", ["1.21.1"])
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    configmod.append_mod(cfg.path, ModSpec("modrinth", "goodmod"))
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    older = backup.create(m.server_dir, m.config.backups.dir, "by-hand", [])
+
+    def go(how, since):
+        """What's said of it."""
+        def start(self, *a, **k):
+            if how != "it fails":
+                raise Off
+            since(self)
+            raise RuntimeError("it doesn't start")
+        with monkeypatch.context() as mp:
+            mp.setattr(type(m), "start_server", start)
+            mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
+            with pytest.raises(Off if how != "it fails" else packupdate.ModpackError) as e:
+                packupdate.run(the_daemon(m), "PACKO002")
+        if how == "it fails":
+            return str(e.value)
+        since(m)
+        now = fresh(m, http)
+        if how == "it was cut off":
+            now.recover()
+            return now.recovered["message"]
+        snapshots.restore_files(older, now)  # (as \"craft-conductor restore\" does)
+        return now.forget_interrupted_update()
+    return m, go
+
+
+def settings(m) -> dict:
+    return tomllib.loads(configmod.read_text(m.config.path))
+
+
+HOW_IT_ENDS = pytest.mark.parametrize("how", ["it was cut off", "it fails", "an older backup is put back"])
+
+
+@HOW_IT_ENDS
+def test_what_is_set_while_a_pack_update_isnt_put_right(busy_pack, http, how):
+    """Only single values stayed: a mod added or removed since, the server's or friends', was undone without a word."""
+    m, go = busy_pack
+    path, was = m.config.path, settings(m)
+
+    def since(m):
+        configmod.append_mod(path, ModSpec("modrinth", "other"))
+        configmod.append_mod(path, ModSpec("modrinth", "dropped"))    # (one the update had taken off, by its short name)
+        configmod.remove_mod(path, "modrinth", "goodmod")
+        configmod.remove_mod(path, "modrinth", "NEWXXXXX")            # (one it had brought)
+        configmod.set_mod_required(path, "modrinth", "NEWYYYYY", False)
+        configmod.set_pin(path, "modrinth:AMODAAAA", configmod.Pin("AMOD0009", "1.21.1"))
+        m.reload_config()
+        sides.set_side(m, "modrinth:BMODBBBB", "players")
+        sides.set_side(m, "modrinth:NEWZZZZZ", "players")
+        friends = m.config.client.mods
+        configmod.set_client_mods(path, ["third", *(x for x in friends if x != "BFRIENDD")], {"third": "beta"})
+        configmod.set_value(path, "server", "memory", '"5G"')
+        configmod.set_value(path, "updates", "warn_minutes", "[7, 3]")
+        configmod.write_text(path, configmod.read_text(path) + "\n# mine\n")
+    said = go(how, since).split("\n")
+    now = settings(m)
+    assert [x["id"] for x in now["mods"]] == ["AMODAAAA", "BMODBBBB", "other", "dropped", "TWODROPP"]
+    assert now["client"]["only"] == ["modrinth:BMODBBBB", "modrinth:NEWZZZZZ"] and now["client"]["channels"] == {"third": "beta"}
+    assert sorted(now["client"]["mods"]) == ["AFRIENDD", "BMODBBBB", "NEWZZZZZ", "third"]
+    assert {k: v["version"] for k, v in now["pins"].items()} == {
+        "modrinth:AMODAAAA": "AMOD0009", "modrinth:BMODBBBB": "BMOD0001", "modrinth:TWODROPP": "TWOD0001", "modrinth:AFRIENDD": "AFRI0001"}
+    assert (now["server"]["memory"], now["updates"]["warn_minutes"], now["modpack"]) == ("5G", [7, 3], was["modpack"])
+    assert configmod.read_text(path).count("# mine") == 1 and not (m.config.state_dir / packupdate.UPDATE).exists()
+    assert "you changed this since, but it came with the update and went with it: New Y" in said, said
+    # What came with it and was taken off isn't brought again by the next go, nor by the version after it.
+    now = fresh(m, http)
+    p = packupdate.plan(now, packupdate.open_version(now, "PACKO002"))
+    assert [x.name for x in p.kept_removed] == ["New X"] and [x.name for x in p.friends_add] == ["Friend C"]
+    assert [x.name for x in p.add] == ["New Y", "New Z"] and [x.name for x in p.kept_held] == ["A Mod"]
+
+
+@HOW_IT_ENDS
+def test_nothing_set_while_a_pack_update_isnt_put_right(busy_pack, how):
+    m, go = busy_pack
+    was, record = configmod.read_text(m.config.path), packupdate.load_state(m.config.root)
+    said = go(how, lambda m: None)
+    assert configmod.read_text(m.config.path) == was and packupdate.load_state(m.config.root) == record and "you changed" not in said
+
+
+def test_a_pack_update_undone_on_other_words_in_the_file(busy_pack, http):
+    """A comment of yours, and nothing else: the settings are as before the update, each of them."""
+    m, go = busy_pack
+    was = settings(m)
+    go("it was cut off", lambda m: configmod.write_text(m.config.path, "# mine\n" + configmod.read_text(m.config.path)))
+    now = settings(m)
+    assert {x["id"]: x for x in now.pop("mods")} == {x["id"]: x for x in was.pop("mods")} and now == was
+
+
+@pytest.mark.parametrize("since, then, lost", [
+    ({}, ("1.21.1", "21.1.100"), []), ({"loader_version": "21.4.60"}, ("1.21.1", "21.1.100"), ["loader_version"]),
+    ({"minecraft": "1.21.5"}, ("1.21.5", "21.4.50"), []), ({"minecraft": "1.21.5", "loader_version": "21.5.1"}, ("1.21.5", "21.5.1"), [])])
+def test_a_loader_build_chosen_for_the_minecraft_of_the_pack_update(since, then, lost):
+    def text(mc, build, pack):
+        return (f'[server]\nloader = "neoforge"\nminecraft = "{mc}"\nloader_version = "{build}"\n\n'
+                f'[modpack]\nversion = "{pack}"\nname = "{pack}"\n')
+    now = text(since.get("minecraft", "1.21.4"), since.get("loader_version", "21.4.50"), "TWO") + "# mine\n"
+    out = packupdate._taken_back(text("1.21.1", "21.1.100", "ONE"), text("1.21.4", "21.4.50", "TWO"), now, lambda pid: set())
+    assert out == (text(*then, "ONE") + "# mine\n", [], {}, lost)
+
+
+def test_a_settings_file_that_cant_be_read_after_a_pack_update(busy_pack):
+    """Edited by hand while the update tried the server, with a mistake in it: it was written over."""
+    m, go = busy_pack
+    was = configmod.read_text(m.config.path)
+    said = go("it fails", lambda m: configmod.write_text(m.config.path, "[server\nmine"))
+    assert "your settings file couldn't be read, so it's as before the update: yours is kept as craft-conductor.toml.old" in said
+    assert configmod.read_text(m.config.path) == was and (m.config.root / "craft-conductor.toml.old").read_text() == "[server\nmine"
+
+
+def test_a_setting_changed_while_the_packs_new_version_is_downloaded(busy_pack, monkeypatch):
+    m, go = busy_pack
+    fetch = packupdate.Change.fetch
+    monkeypatch.setattr(packupdate.Change, "fetch", lambda self, folder: (
+        fetch(self, folder), configmod.append_mod(self.path, ModSpec("modrinth", "other")))[0])
+    go("it fails", lambda m: None)
+    assert settings(m)["mods"][-1]["id"] == "other"
+
+
+@pytest.mark.parametrize("its_backup", ["there", "gone"])
+@pytest.mark.parametrize("same_mods", [False, True], ids=["its mods too", "only its own files"])
+def test_your_files_that_a_cut_off_pack_update_had_replaced(make_config, http, modrinth, monkeypatch, same_mods, its_backup):
+    """The next go didn't name them any more: the pack's were there already (#649)."""
+    pack_versions(http, modrinth, same_mods)
+    publish(http, "PACKO002", "Test Pack 1.2", "2026-02-01T00:00:00Z", [build(http, modrinth, "AMODAAAA", f"AV00000{1 if same_mods else 2}", "A Mod")],
+            {"overrides/config/a.txt": "config 2", "overrides/config/n.txt": "pack", "overrides/logs/n.txt": "pack", "overrides/zz.txt": "pack"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    yours = [m.server_dir / x for x in ("config/n.txt", "logs/n.txt")]
+    for x in yours:
+        x.parent.mkdir(exist_ok=True)
+        x.write_text("MINE")
+    before, copy = backup.list_backups(m.config.backups.dir), packupdate.copy_member
+
+    def off(z, member, *a):
+        if member.filename.endswith("zz.txt"):  # (once it has replaced them)
+            raise Off
+        return copy(z, member, *a)
+    with monkeypatch.context() as mp:
+        mp.setattr(packupdate, "copy_member", off)
+        mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
+        with pytest.raises(Off):
+            packupdate.run(the_daemon(m), "PACKO002")
+    if its_backup == "gone":
+        for x in set(backup.list_backups(m.config.backups.dir)) - set(before):
+            x.unlink()
+    now = fresh(m, http)
+    now.recover()
+    said, back = now.recovered["message"].split("\n"), its_backup == "there" and not same_mods
+    assert yours[1].read_text() == "MINE" and not list(yours[1].parent.glob("*.old"))  # (no backup has it: from its copy)
+    assert yours[0].read_text() == ("MINE" if back else "pack")
+    where = "yours are in the backup made just before" if its_backup == "there" else "the backup with yours is gone"
+    assert [x for x in said if x.startswith("replaced")] == ([] if back else [f"replaced by the pack's: config/n.txt ({where})"]), said
+    message = packupdate.run(the_daemon(now), "PACKO002")
+    assert ("config/n.txt (yours" in message) == back and "yours are kept as logs/n.txt.old" in message, message
+
+
+@pytest.mark.parametrize("cut", ["once it's saved", "between the mods' files, its backup gone"])
+def test_a_pack_update_of_its_own_files_that_was_cut_off_on_a_running_server(make_config, http, modrinth, monkeypatch, cut):
+    """The mods stay the same, but their files are taken out and put again with the server stopped. It was said to have
+    finished and to be done again; and a mod's file that was out stayed out."""
+    pack_versions(http, modrinth, same_mods=True)
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKO001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    there, d = backup.list_backups(m.config.backups.dir), the_daemon(m, m.start_server())
+    time.sleep(1.1)  # (the lock file's time is in whole seconds)
+    copy2 = shutil.copy2
+
+    def off(*a, **k):
+        if "saved" in cut or str(a[1]).startswith(str(m.mods_dir)):
+            raise Off
+        return copy2(*a, **k)
+    with monkeypatch.context() as mp:
+        mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
+        mp.setattr("craft_conductor.manager." + ("Manager._journal_end" if "saved" in cut else "shutil.copy2"), off)
+        procs, start = [], type(m).start_server
+        mp.setattr(type(m), "start_server", lambda self, *a, **k: (procs.append(start(self, *a, **k)), procs[-1])[1])
+        with pytest.raises(Off):
+            packupdate.run(d, "PACKO002")
+    for proc in (*procs, d.proc):
+        proc.stop(10)
+    if "gone" in cut:
+        assert "AMod-AV000001.jar" not in mods(m)
+        for x in set(backup.list_backups(m.config.backups.dir)) - set(there):
+            x.unlink()
+    now = fresh(m, http)
+    now.recover()
+    said = now.recovered["message"]
+    assert ("had finished" in said, "update the pack again" in said) == ("saved" in cut, "gone" in cut), said
+    assert now.config.modpack.version == ("PACKO002" if "saved" in cut else "PACKO001") and "AMod-AV000001.jar" in mods(now)
 
 
 def test_a_mods_update_that_was_cut_off_on_a_modpack_server(make_config, http, modrinth, monkeypatch):

@@ -175,14 +175,19 @@ def pin_literal(pin: Pin) -> str:
 @_one_edit_at_a_time
 def set_pin(path: Path, key: str, pin: Pin | None) -> None:
     """Hold a mod at a build (``None``: back to the newest build by itself)."""
+    text = read_text(path)
+    if (new := with_pin(text, key, pin)) != text:
+        write_text(path, new)
+
+
+def with_pin(text: str, key: str, pin: Pin | None) -> str:
     if not PIN_KEY.fullmatch(key) or (pin is not None and not PIN_VERSION.fullmatch(pin.version)):
         raise ConfigError(f"{key!r} can't be held at that version")
     if pin is None:
-        unset_value(path, "pins", f'"{key}"')
-    else:
-        if not re.fullmatch(r"[A-Za-z0-9.+_-]{0,40}", pin.minecraft):
-            raise ConfigError("that isn't a Minecraft version")
-        set_value(path, "pins", f'"{key}"', pin_literal(pin))
+        return without_value(text, "pins", f'"{key}"')
+    if not re.fullmatch(r"[A-Za-z0-9.+_-]{0,40}", pin.minecraft):
+        raise ConfigError("that isn't a Minecraft version")
+    return with_value(text, "pins", f'"{key}"', pin_literal(pin))
 
 
 @dataclass
@@ -840,10 +845,10 @@ _MODS_HEADING = re.compile(r"""\s*\[\[\s*(?:mods|"mods"|'mods')\s*\]\]\s*(#.*)?$
 _PIECES = re.compile(r""""(?:\\.|[^"\\])*"|'[^']*'|#[^\n]*|[\[\]{}\n]""")  # (a text, a comment, a bracket, a line's end)
 
 
-def _mod_lines(path: Path) -> list[str]:
+def _mod_lines(text: str) -> list[str]:
     """craft-conductor.toml's lines, each mod in a ``[[mods]]`` block. Written by hand as ``mods = [ … ]``, they become
     blocks at the end of the file: both can't be there. A comment beside or above a mod stays with it."""
-    lines = read_text(path).splitlines(keepends=True)
+    lines = text.splitlines(keepends=True)
     if lines and not lines[-1].endswith("\n"):
         lines[-1] += "\n"
     end = next((i for i, line in enumerate(lines) if re.match(r"\s*\[", line)), len(lines))
@@ -899,24 +904,40 @@ def _without(lines: list[str], blocks: list[tuple[int, int]]) -> list[str]:
 
 @_one_edit_at_a_time
 def append_mod(path: Path, spec: ModSpec) -> None:
-    write_text(path, "".join(_mod_lines(path)) + mod_block(spec))
+    write_text(path, with_mod(read_text(path), mod_block(spec)))
+
+
+def with_mod(text: str, block: str) -> str:
+    """``text`` (a craft-conductor.toml) with this ``[[mods]]`` block (mod_block) at its end."""
+    return "".join(_mod_lines(text)) + block
 
 
 @_one_edit_at_a_time
 def remove_mod(path: Path, source: str, mod_id: str) -> bool:
     """Remove a ``[[mods]]`` block, leaving the rest of the file (and its comments) intact."""
-    lines = _mod_lines(path)
-    blocks = _mod_at(lines, source, mod_id)
-    if blocks:
-        write_text(path, "".join(_without(lines, blocks)))
-    return bool(blocks)
+    text = read_text(path)
+    there = bool(_mod_at(_mod_lines(text), source, mod_id))
+    if there:
+        write_text(path, without_mod(text, source, mod_id))
+    return there
+
+
+def without_mod(text: str, source: str, mod_id: str) -> str:
+    lines = _mod_lines(text)
+    return "".join(_without(lines, _mod_at(lines, source, mod_id)))
+
+
+def mod_as_written(text: str, source: str, mod_id: str) -> str:
+    """A mod's ``[[mods]]`` block as it's in ``text``, its comments with it ("": it isn't there)."""
+    lines = _mod_lines(text)
+    return "".join("\n" + "".join(lines[i:j]) for i, j in _mod_at(lines, source, mod_id)[:1])
 
 
 @_one_edit_at_a_time
 def set_mod_required(path: Path, source: str, mod_id: str, required: bool) -> bool:
     """Set ``required`` in a ``[[mods]]`` block in place: the rest of the block (its channel, its
     datapack, comments) and its place in the list stay as they are. False if it isn't listed."""
-    lines = _mod_lines(path)
+    lines = _mod_lines(read_text(path))
     for i, j in _mod_at(lines, source, mod_id)[:1]:
         literal = "true" if required else "false"
         for at, to, found in _statements(lines, i + 1, j):
@@ -934,7 +955,7 @@ def set_mod_required(path: Path, source: str, mod_id: str, required: bool) -> bo
 @_one_edit_at_a_time
 def set_mods(path: Path, specs: list[ModSpec]) -> None:
     """Replace every ``[[mods]]`` block with ``specs``, keeping the rest of the file as it is."""
-    lines = _mod_lines(path)
+    lines = _mod_lines(read_text(path))
     kept = _without(lines, [(i, j) for i, j, _ in _mod_blocks(lines)])
     write_text(path, "".join(kept) + "".join(mod_block(spec) for spec in specs))
 
@@ -1068,14 +1089,33 @@ def with_value(text: str, table: str, key: str, literal: str) -> str:
 @_one_edit_at_a_time
 def unset_value(path: Path, table: str, key: str) -> bool:
     """Remove ``key = ...`` from ``[table]`` (every other line, and comment, stays). False if it wasn't there."""
-    lines = read_text(path).splitlines(keepends=True)
+    text = read_text(path)
+    new = without_value(text, table, key)
+    if new != text:
+        write_text(path, new)
+    return new != text
+
+
+def without_value(text: str, table: str, key: str) -> str:
+    lines = text.splitlines(keepends=True)
     where = _table(lines, table)
     there = [(i, j) for i, j, found in where[2] if _name(key) in found] if where else []
     for i, j in reversed(there):
         del lines[i:j]
-    if there:
-        write_text(path, "".join(lines))
-    return bool(there)
+    return "".join(lines) if there else text
+
+
+def rewrite(path: Path, change) -> None:
+    """Change craft-conductor.toml with ``change`` (its text -> the new one), which may take a while: done over again when
+    something else was set in it meanwhile, so nothing is lost and nothing waits."""
+    while True:
+        text = read_text(path)
+        new = change(text)
+        with _edit_lock:
+            if read_text(path) == text:
+                if new != text:
+                    write_text(path, new)
+                return
 
 
 def hold_loader(path: Path, build: str) -> None:
