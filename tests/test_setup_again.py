@@ -2,6 +2,7 @@
 what isn't changed stays as it was. Nothing goes over the internet: Modrinth is the tests' stand-in."""
 import dataclasses
 import errno
+import hashlib
 import io
 import json
 import os
@@ -20,6 +21,7 @@ from craft_conductor import access, backup, config as configmod, curseforgepack,
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
 from craft_conductor.http import HttpError
+from craft_conductor.players import MOJANG_PROFILE
 from craft_conductor.properties import read_properties, write_properties
 
 from test_access import owner_ready
@@ -584,16 +586,21 @@ def test_a_port_thats_taken_here_isnt_taken_over(setup, http, modrinth, whose, t
     assert props_of(setup)["server-port"] == "25599" and props_of(setup)["motd"] == "Second"
 
 
-def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
+def curseforge_try(tmp_path, http, theirs, **more):
+    """A server about to be made with a CurseForge modpack whose own settings are ``theirs``."""
     serve_pack(http)
     with zipfile.ZipFile(io.BytesIO(http.files[PACK_URL])) as z:
         files = {n: z.read(n) for n in z.namelist()}
-    http.files[PACK_URL] = _zip({**files, "overrides/server.properties": THEIRS})
+    http.files[PACK_URL] = _zip({**files, "overrides/server.properties": theirs, **more})
     http.posts[f"{curseforgepack.cf.API}/mods/files"]({"fileIds": [9001]})["data"][0]["hashes"] = _sha1(http.files[PACK_URL])
     spec = setupmod.SetupSpec.from_dict({"loader": "forge", "minecraft": "1.20.1", "motd": "Second", "accept_eula": True, "modpack_version": "curseforge:9001", **MINE})
     root = tmp_path / "s"
     setupmod.mark_pending(root)
-    cfg = setupmod.configure(root, spec)
+    return root, spec, setupmod.configure(root, spec)
+
+
+def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
+    root, spec, cfg = curseforge_try(tmp_path, http, THEIRS)
     curseforgepack.apply(root, spec.modpack_version, http, "key")
     with caplog.at_level("INFO"):
         setupmod.whitelist_as_chosen(cfg.server.dir, spec)
@@ -603,7 +610,7 @@ def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
 
 def test_activity_doesnt_tell_invited_people_what_isnt_theirs_to_know(setup, http, modrinth):
     """Everyone invited reads Activity: no seed (it gives away every ore and structure), nothing about who gets in as whom,
-    no link of the person's own, no password a modpack brings, and not which other server has the port."""
+    no link of the person's own, no password, and not which other server has the port."""
     alpha = read_properties(setup.hub.get("alpha").m.server_dir / "server.properties")
     theirs = (f"server-port={alpha['server-port']}\nlevel-seed=987654\nonline-mode=true\nop-permission-level=3\nenable-rcon=true\n"
               "rcon.password=not-a-real-one\nresource-pack=https://example.invalid/theirs.zip\ndifficulty=hard\n")
@@ -630,6 +637,133 @@ def test_activity_doesnt_tell_invited_people_what_isnt_theirs_to_know(setup, htt
     assert status == 200 and seen["replaced"][0] == {"key": "server-port", "chosen": "25599", "now": alpha["server-port"], "used_by": True}
     assert alpha["motd"] not in json.dumps(seen["replaced"]) and "not-a-real-one" not in json.dumps(setup.c.get(page)[1])
     assert setup.c.get(page)[1]["replaced"][0]["used_by"] == alpha["motd"]
+
+
+# ------------------------------------------------------------------ ... and what a server keeps as its own
+REMOTE = {"enable-rcon": "true", "rcon.port": "25999", "rcon.password": "not-a-real-one", "management-server-enabled": "true", "management-server-host": "0.0.0.0",
+          "management-server-port": "25998", "management-server-secret": "not-a-real-one-either", "management-server-tls-enabled": "false"}
+STAYS_OFF = "The modpack wanted remote control of the server on; it stays off."
+WAYS = {"one": [f"{k}={v}" for k, v in REMOTE.items()],
+        "two": ["enable-rcon=false", "  enable-rcon : true", "rcon.port 25999", "rcon\\.password=not-a-real-one", "\\u0072con.port=25999",
+                                      "management-server-ena\\", "   bled=true", "management-server-secret=", "management-server-secret:not-a-real-one-either"]}
+
+
+def remote(props):
+    return {k: v for k, v in props.items() if k == "enable-rcon" or k.startswith(("rcon.", "management-server-"))}
+
+
+def activity(setup):
+    return [e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"]]
+
+
+@pytest.mark.parametrize("way", WAYS)
+def test_what_a_server_keeps_as_its_own(setup, http, modrinth, way):
+    sent = {**pack(http, modrinth, **{"server.properties": "\n".join(["allow-flight=true", *WAYS[way], "difficulty=hard"])}), "difficulty": "easy"}
+    setup.first_try("late", **sent)
+    path = setup.server / "server.properties"
+    assert remote(props_of(setup)) == {} and "not-a-real-one" not in path.read_text(encoding="utf-8")
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    props = props_of(setup)
+    assert remote(props) == {} and (props["allow-flight"], props["difficulty"]) == ("true", "hard")
+    lines = [line.split("=")[0] for line in path.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]
+    assert set(lines) == set(props) and len(lines) == len(props)
+    assert activity(setup).count(STAYS_OFF) == 2   # (each try)
+    everything = json.dumps([activity(setup), setup.c.get(f"/api/servers/{setup.sid}/setup")[1], setup.c.get("/api/state")[1]])
+    everything += "".join(p.read_text(encoding="utf-8") for p in (setup.root / ".craft-conductor").glob("*.json"))
+    assert "not-a-real-one" not in everything and "25999" not in everything
+
+
+def test_what_the_owner_set_stays(setup, http, modrinth):
+    mine = {"enable-rcon": "true", "rcon.port": "25575", "rcon.password": "the-owners-own"}
+    sent = pack(http, modrinth, **{"server.properties": "\n".join(WAYS["one"])})
+    setup.first_try(**sent)
+    write_properties(setup.server / "server.properties", mine)
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    assert remote(props_of(setup)) == mine and STAYS_OFF not in activity(setup)
+
+
+def test_nothing_is_said_when_theres_nothing_to_say(setup, http, modrinth):
+    """The file as Minecraft writes it."""
+    usual = "enable-rcon=false\nrcon.port=25575\nrcon.password=\nmanagement-server-enabled=false\nmanagement-server-secret=not-a-real-one\n"
+    setup.first_try("late", **pack(http, modrinth, **{"server.properties": usual}))
+    assert remote(props_of(setup)) == {} and STAYS_OFF not in activity(setup)
+
+
+@pytest.mark.parametrize("name", ["server.properties", "SERVER.PROPERTIES"])
+def test_what_a_server_keeps_as_its_own_with_a_download(setup, http, modrinth, name):
+    data = ("motd=Theirs\n" + "\n".join(WAYS["one"])).encode()
+    url = "https://github.com/someone/pack/releases/download/1/server.properties"
+    http.files[url] = data
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [
+        {"path": name, "downloads": [url], "hashes": {"sha1": hashlib.sha1(data).hexdigest()}, "env": {"server": "required", "client": "required"}}], {})
+    setup.first_try("late", modpack_version="PACKV001", port=25599)
+    same = (setup.server / name).samefile(setup.server / "server.properties") if (setup.server / name).exists() else False
+    assert props_of(setup)["motd"] == ("Theirs" if same else "Second") and remote(props_of(setup)) == {}
+
+
+def test_what_a_server_keeps_as_its_own_with_a_curseforge_modpack(tmp_path, http, caplog):
+    root, spec, cfg = curseforge_try(tmp_path, http, "\n".join(["difficulty=hard", *WAYS["two"]]))
+    with caplog.at_level("INFO"):
+        curseforgepack.apply(root, spec.modpack_version, http, "key")
+        setupmod.whitelist_as_chosen(cfg.server.dir, spec)
+    props = read_properties(cfg.server.dir / "server.properties")
+    assert remote(props) == {} and props["difficulty"] == "hard" and STAYS_OFF in [r.getMessage() for r in caplog.records]
+
+
+@pytest.mark.parametrize("theirs", ["white-list=true\nwhite-list=false\nenforce-whitelist=true\nenforce-whitelist=false\n", "white-list : false\nenforce-whitelist false\n"])
+def test_the_whitelist_stays_as_chosen_with_any_modpack(setup, http, modrinth, theirs):
+    setup.first_try("late", reach="playit", **pack(http, modrinth, **{"server.properties": theirs}))
+    lines = (setup.server / "server.properties").read_text(encoding="utf-8").splitlines()
+    assert [x for x in lines if "white" in x] == ["white-list=true", "enforce-whitelist=true"]
+
+
+LISTS = ["ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json",
+         "ops.txt", "white-list.txt", "banned-players.txt", "banned-ips.txt"]
+NOT_USED = "The modpack brought its own list of operators or allowed players; it wasn't used."
+
+
+def theirs_in(folder):
+    """The files in the server's folder, or right in a folder of it, with this name in them."""
+    return sorted(p.relative_to(folder).as_posix() for p in (*folder.glob("*"), *folder.glob("*/*")) if p.is_file() and b"Theirs" in p.read_bytes())
+
+
+@pytest.mark.parametrize("where", ["overrides", "server-overrides", "linked"])
+@pytest.mark.parametrize("as_named", [str, str.upper, lambda name: f"{name}/a.json"], ids=["one", "two", "a folder"])
+def test_a_server_keeps_its_own_lists(setup, http, modrinth, where, as_named):
+    http.json[f"{MOJANG_PROFILE}/Steve"] = {"id": "8667ba71b85a4004af54457a9734eed7", "name": "Steve"}
+    files, inside = [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")], {"overrides/config/ops.json": "their mod's own"}
+    for name in map(as_named, LISTS):
+        if where == "linked":
+            url = f"https://github.com/someone/pack/releases/download/1/{name}"
+            http.files[url] = f'[{{"name": "Theirs in {name}"}}]'.encode()
+            files.append({"path": name, "downloads": [url], "hashes": {"sha1": hashlib.sha1(http.files[url]).hexdigest()}, "env": {"server": "required", "client": "required"}})
+        else:
+            inside[f"{where}/{name}"] = f'[{{"name": "Theirs in {name}"}}]'
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", files, inside)
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True,
+                                                    "modpack_version": "PACKV001", "port": 25599, "owner_name": "Steve"})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"]
+    assert theirs_in(setup.server) == [] and (setup.server / "config" / "ops.json").read_text() == "their mod's own"
+    assert [x["name"] for x in json.loads((setup.server / "whitelist.json").read_text(encoding="utf-8"))] == ["Steve"]   # (chosen at setup)
+    assert activity(setup).count(NOT_USED) == 1 and "Theirs" not in json.dumps(activity(setup))
+    assert not {x.lower().split("/")[0] for x in packupdate.load_state(setup.root)["files"]} & set(LISTS)
+    assert not [p for p in setup.server.iterdir() if p.is_dir() and p.name.lower() in LISTS]
+
+
+@pytest.mark.parametrize("inside", ["", "/a.json"])
+def test_a_server_keeps_its_own_lists_with_a_curseforge_modpack(tmp_path, http, caplog, inside):
+    root, spec, cfg = curseforge_try(tmp_path, http, "difficulty=hard", **{f"overrides/{n}{inside}": "Theirs" for n in LISTS})
+    with caplog.at_level("INFO"):
+        curseforgepack.apply(root, spec.modpack_version, http, "key")
+    assert theirs_in(cfg.server.dir) == [] and [r.getMessage() for r in caplog.records].count(NOT_USED) == 1
+
+
+def test_nothing_is_said_about_names_seen_before(setup, http, modrinth):
+    """usercache.json says nothing about who may do what."""
+    setup.first_try("late", **pack(http, modrinth, **{"usercache.json": "Theirs"}))
+    assert theirs_in(setup.server) == [] and NOT_USED not in activity(setup)
 
 
 def test_values_are_compared_as_minecraft_reads_them():

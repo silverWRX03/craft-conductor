@@ -377,6 +377,8 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
         held, left_out, files = {}, [], {}  # (what's remembered for updating the pack: packupdate.py)
         excluded = set(exclude)
         gone = _gone_projects(http, index)
+        lists = packupdate.players_lists(server_dir, [*(parts for _, parts in overrides),
+                                                      *(tuple(rel.split("/")) for rel, _, _ in other_files(index, server_dir, gone))])
         unsafe = safearchive.Skipped(f"the downloads listed by {what}")
         for f in index.get("files", []):
             if (f.get("env") or {}).get("server") == "unsupported":
@@ -395,6 +397,9 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
             except safearchive.UnsafeName as e:
                 unsafe.add(path, str(e))
                 continue
+            parts = safearchive.parts(path)
+            if parts in lists:
+                continue
             urls = [u for u in f.get("downloads", []) if isinstance(u, str)]
             m = next((MODRINTH_FILE.match(u) for u in urls if MODRINTH_FILE.match(u)), None)
             if m and path.startswith("mods/") and path.endswith(".jar") and m.group(1) not in gone:
@@ -411,12 +416,14 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
             hashes = f.get("hashes") or {}
             if not url or not (hashes.get("sha1") or hashes.get("sha512")):
                 continue
-            target.parent.mkdir(parents=True, exist_ok=True)
+
+            def fetch(folder: Path) -> None:
+                http.download(url, _safe_target(folder, path), sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
             if m and m.group(1) in gone:
                 # A mod no longer on Modrinth (#411): the file the pack holds it at, as the pack lists it, or
                 # the pack goes on without it (and says so) rather than failing as a whole.
                 try:
-                    http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
+                    packupdate.put_file(server_dir, parts, fetch)
                 except (HttpError, OSError) as e:
                     log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s): the "
                                 "server is set up without it", target.name, e)
@@ -424,10 +431,10 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                     continue
                 log.info("%s isn't on Modrinth any more: using the file %s lists", target.name, what)
             else:
-                http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
+                packupdate.put_file(server_dir, parts, fetch)
             local.append(path)
             if hashes.get("sha1"):
-                files["/".join(safearchive.parts(path))] = str(hashes["sha1"]).lower()
+                files["/".join(parts)] = str(hashes["sha1"]).lower()
 
         unsafe.log()
         # Its mods for players only: in the friends' download, at the version the pack lists too (as a
@@ -444,8 +451,10 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
         copied = 0
         blocked = safearchive.Skipped(what)
         for member, parts in overrides:
+            if parts in lists:
+                continue
             try:
-                files["/".join(parts)] = packupdate.copy_member(z, member, server_dir, parts)
+                files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts))
             except safearchive.UnsafeName as e:
                 blocked.add(member.filename, str(e))
                 continue

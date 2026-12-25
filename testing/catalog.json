@@ -11036,6 +11036,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1276,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server with a modpack, and update a server made from a modpack to its next version. Each server's own settings are as the manual says (Creating a server, and Modpack under Updates). Which modpacks to use and what to look at is in the release's own notes.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1277,
     "section": "0.31.5 candidate fixes",
     "step": "On a server with a mod from Modrinth installed, stop the server and copy the mod's file from the server's mods folder to your Downloads. On the Mods page press Local files and choose that copy: the page says that it's on this server already. The file is still in the mods folder, and the server starts with the mod. Stop the server, remove the mod on the Mods page and, before the next start, choose the copy again: the mod is on the list again, and after Start its file is still in the mods folder. Stop the server, move the mod to Players on the Mods page and choose the copy once more before the next start: after Start the server still has the mod. Then give another mod's file exactly the name of the installed one and choose it: a message says that a mod on the list, or the modpack, has a file by that name, and to rename yours first. The installed file is unchanged. Choose a mod file of your own, then a newer build of it by the same name: the newer one is in the mods folder. Switch it off and choose it once more: a message says it's there already, switched off. (#646)",
@@ -11071,6 +11079,14 @@
     "id": 1281,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with at least four small mods from Modrinth, start it once, stop it and switch Auto-update off. In its mods folder, replace the files of two of the mods with builds of the same mods for a much older Minecraft, keeping the file names. Press Start: the Dashboard names a mod that stopped the server. Press Remove on it and Start again: the server still doesn't start, but the Dashboard names the other one now, and the first one's file is gone from the mods folder. Close Craft Conductor and open it again, press Start, then Remove on the second one and Start: the server runs, with only the mods that are left. Under Backups there's a backup from before each removal. Now stop the server, take the computer off the internet, remove one more mod on the Mods page and press Start: the server runs without it, and the other mods' files are the same as before. The same with Auto-update on. (#650)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1282,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server with a modpack, with your own name on the whitelist, and update a server made from a modpack to its next version. The Players page of each has only who you put there yourself. Export a server of yours that has players on that page and import it again: they came along. Which modpacks to use is in the release's own notes.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

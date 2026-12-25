@@ -5351,5 +5351,7 @@
   "Creative": "Sáng tạo",
   "Spectator": "Khán giả",
   "{setting}: the modpack has its own.": "{setting}: modpack có thiết lập riêng.",
-  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Cổng: modpack muốn {now}, cổng này đã được dùng ở đây, nên cổng của bạn được giữ: {chosen}."
+  "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Cổng: modpack muốn {now}, cổng này đã được dùng ở đây, nên cổng của bạn được giữ: {chosen}.",
+  "The modpack wanted remote control of the server on; it stays off.": "Modpack muốn bật điều khiển máy chủ từ xa; tính năng này vẫn tắt.",
+  "The modpack brought its own list of operators or allowed players; it wasn't used.": "Modpack mang theo danh sách riêng về quản trị viên hoặc người chơi được phép; danh sách đó không được dùng."
 }

@@ -10,10 +10,11 @@ each file it copied in (configs, scripts...). Updating the pack:
   held at another build (Change version) stays there, and mods you added yourself are left alone;
 * does the same with its mods for players (in the friends' download), and with the ones that aren't on
   its site (clientpack.py names them, or where to download them);
-* copies its new files in, except the ones you changed since the pack put them there (they're
-  kept, and the result says which) and, once there's a world, the pack's own files for it: only its data
-  packs and its mods' settings come in (#649). A mod file the pack had in its own files and no longer has
-  goes, unless you changed it;
+* copies its new files in, except the server's settings (server.properties), the ones you changed since
+  the pack put them there (they're kept, and the result says which) and, once there's a world, the pack's
+  own files for it: only its data packs and its mods' settings come in (#649). A mod file the pack had in
+  its own files and no longer has goes, unless you changed it. The server's lists of players are its own
+  (players_lists);
 * moves the server to the pack's Minecraft version when the new version has another one, and
   its loader to the new version's build.
 
@@ -23,13 +24,16 @@ the server is put back from the backup and craft-conductor.toml as it was: nothi
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import os
 import re
 import shutil
 import tempfile
 import tomllib
+import unicodedata
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
@@ -39,15 +43,16 @@ from .backup import list_backups
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
-from .parts import IP_FILES, LOG_FOLDERS, PLAYER_FILES
+from .parts import IP_FILES, LOG_FOLDERS, OLD_PLAYER_FILES, PLAYER_FILES
 from .planner import installed
+from .properties import as_minecraft_reads, read_properties, remotely_controlled, take_over
 
 log = logging.getLogger(__name__)
 
 STATE = "modpack.json"
 UPDATE = "pack-update.json"  # (an update of the pack that runs, or was cut off: see Change._note)
+SERVER_SETTINGS = "server.properties"
 NEWER = 10   # versions offered at most
-YOURS = {"server.properties", *PLAYER_FILES, *IP_FILES}  # (its world's name, its whitelist: never the pack's once they're there)
 SETTING = ("key", "chosen", "now", "used_by")  # a server setting that was chosen and the modpack has its own of (setup.py)
 
 
@@ -120,6 +125,59 @@ def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, p
             digest.update(chunk)
             out.write(chunk)
     return digest.hexdigest()
+
+
+def put_file(server_dir: Path, parts: tuple[str, ...], put):
+    """One of a pack's own files into the server folder: ``put(folder)`` writes it (its answer comes back). In
+    server.properties, the settings a server keeps as its own stay as they are (properties.take_over)."""
+    if not is_settings(server_dir, parts):
+        return put(server_dir)
+    if safearchive.is_link(server_dir / SERVER_SETTINGS):
+        raise safearchive.UnsafeName("it would replace a link")
+    done, theirs = _packs_settings(server_dir, parts, put)
+    take_over(server_dir / SERVER_SETTINGS, theirs)
+    return done
+
+
+def is_settings(server_dir: Path, parts: tuple[str, ...]) -> bool:
+    """Whether that's the server's server.properties, by whatever name this computer takes for it."""
+    own = server_dir / SERVER_SETTINGS
+    return _same_file(server_dir.joinpath(*parts), own) or not own.exists() and [_plain(p) for p in parts] == [SERVER_SETTINGS]
+
+
+def players_lists(server_dir: Path, files: list[tuple[str, ...]], say: bool = True) -> set[tuple[str, ...]]:
+    """Which of a pack's files have the name of one of the server's lists of players, or lie in a folder with that name. The
+    lists are the server's own, so these stay out (``say``: and that's said)."""
+    lists = PLAYER_FILES | IP_FILES | OLD_PLAYER_FILES
+    names = {p[0] for p in files}
+    names = {n for n in names if _plain(n) in lists or any(_same_file(server_dir / n, server_dir / x) for x in lists)}
+    found = {p for p in files if p[0] in names}
+    if say and {_plain(n) for n in names} - {"usercache.json"}:  # (that one only has the names of players seen before)
+        log.info("The modpack brought its own list of operators or allowed players; it wasn't used.")
+    return found
+
+
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return os.path.samefile(a, b)
+    except OSError:  # (one isn't there)
+        return False
+
+
+def _plain(name: str) -> str:
+    """A file's name as Windows' and macOS' disks may take it: capitals, and what else they see no difference in."""
+    return unicodedata.normalize("NFKD", name).casefold().encode("ascii", "ignore").decode()
+
+
+def _packs_settings(server_dir: Path, parts: tuple[str, ...], put) -> tuple:
+    """What ``put`` answers, and the settings in a pack's server.properties. It's said when one that a server keeps as its
+    own is on there and off here."""
+    with tempfile.TemporaryDirectory() as tmp:
+        done = put(Path(tmp))
+        theirs = as_minecraft_reads(Path(tmp).joinpath(*parts))
+    if remotely_controlled(theirs) and not remotely_controlled(read_properties(server_dir / SERVER_SETTINGS)):
+        log.info("The modpack wanted remote control of the server on; it stays off.")
+    return done, theirs
 
 
 # --------------------------------------------------------------- a version of the pack
@@ -465,9 +523,11 @@ class Change:
         called once the update's backup is made (Manager.apply's ``prepare``), so a failed update puts
         them back too."""
         server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else _saved(self.m)
-        self.files = {}
+        self.files, own = {}, server_dir / SERVER_SETTINGS
+        there = own.is_file()
         worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")}  # (not one that only comes in now)
-        coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)}
+        coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)
+                  and not is_settings(server_dir, PurePosixPath(rel).parts)}
         # Your own mod files by the name of one that comes (asked before those are noted).
         jars = {t.name: sha1 for rel, sha1 in coming.items()
                 if rel not in old and (t := server_dir / rel).parent == self.m.mods_dir and t.suffix == ".jar"}
@@ -475,21 +535,28 @@ class Change:
         ownfiles.expect_the_packs(self.m, coming)
         self.backup = next((x.name for x in reversed(list_backups(self.m.config.backups.dir))), "")
         no_backup = {x.lower() for x in (*self.m.config.backups.exclude, *LOG_FOLDERS)}  # (the folders it leaves out)
-        for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone):
+        for rel, sha1, put, gone in _files(self.m, self.p.new, self.archive, self.p.gone, say=True):
             if _in_a_world(rel, worlds):
                 self.world |= sha1 != old.get(rel)
                 if rel in old:
                     self.files[rel] = old[rel]
                 continue
+            parts = PurePosixPath(rel).parts
+            target = server_dir.joinpath(*parts)
+            if own.is_file() and is_settings(server_dir, parts):  # (its port, its world's folder, who can join: the server's own by now)
+                if there and sha1_file(own) != sha1:
+                    self.kept += [SERVER_SETTINGS] * (SERVER_SETTINGS not in self.kept)
+                    with contextlib.suppress(HttpError, HashMismatch, OSError):
+                        _packs_settings(server_dir, parts, put)
+                continue
             self.files[rel] = sha1
-            target = server_dir.joinpath(*PurePosixPath(rel).parts)
             # (a mod's file: yours is switched off, below, and any other was one of the server's mods)
             replaces = target.is_file() and rel not in old and not (rel.startswith("mods/") and rel.endswith(".jar"))
             if target.is_file():
                 here = sha1_file(target)
                 if here == sha1:
                     continue
-                if here != old.get(rel) and (rel in old or rel in YOURS):
+                if rel in old and here != old[rel]:
                     self.kept.append(rel)  # (you changed it since the pack put it there)
                     continue
             yours = mine.pop(target.name.lower(), None) if target.parent == self.m.mods_dir else None
@@ -502,7 +569,7 @@ class Change:
                 if rel in self.beside:
                     shutil.copy2(target, server_dir / self.beside[rel])
             try:
-                put()
+                put_file(server_dir, parts, put)
             except (HttpError, HashMismatch, OSError) as e:
                 if not gone:
                     raise
@@ -777,8 +844,9 @@ def _download_pack(m, new: Pack, folder: Path) -> Path:
     return archive
 
 
-def _files(m, new: Pack, archive: Path, gone: set[str]):
-    """The new version's own files: (path in the server folder, sha1, write it, one of the mods ``gone`` from Modrinth)."""
+def _files(m, new: Pack, archive: Path, gone: set[str], say: bool = False):
+    """The new version's own files: (path in the server folder, sha1, write it into a folder, one of the mods ``gone`` from Modrinth).
+    ``say``: as players_lists."""
     if new.source == "curseforge":
         from . import curseforgepack
         manifest, z = curseforgepack.read_manifest(archive)
@@ -793,14 +861,17 @@ def _files(m, new: Pack, archive: Path, gone: set[str]):
     with z:
         what = f"the modpack {safearchive.printable(new.name)}"
         chosen = {"/".join(parts): (member, parts) for member, parts in _override_members(z, m.server_dir, what, prefixes)}
+        lists = players_lists(m.server_dir, [*(parts for _, parts in chosen.values()), *(tuple(rel.split("/")) for rel, _, _ in downloads)], say)
         for rel, (member, parts) in chosen.items():  # (server-overrides/ over overrides/, as when it was set up)
-            yield rel, _member_sha1(z, member), lambda member=member, parts=parts: copy_member(z, member, m.server_dir, parts), False
+            if parts in lists:
+                continue
+            yield rel, _member_sha1(z, member), lambda folder, member=member, parts=parts: copy_member(z, member, folder, parts), False
     for rel, url, hashes in downloads:
         sha1 = hashes.get("sha1")
-        if not sha1:
+        if not sha1 or tuple(rel.split("/")) in lists:
             continue
         found = MODRINTH_FILE.match(url)
-        yield rel, sha1, lambda rel=rel, url=url, hashes=hashes: _download_to(m.http, url, hashes, m.server_dir, rel), \
+        yield rel, sha1, lambda folder, rel=rel, url=url, hashes=hashes: _download_to(m.http, url, hashes, folder, rel), \
             bool(found and found.group(1) in gone)
 
 
@@ -820,9 +891,9 @@ def _member_sha1(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> str:
     return digest.hexdigest()
 
 
-def _download_to(http: HttpClient, url: str, hashes: dict, server_dir: Path, rel: str) -> None:
+def _download_to(http: HttpClient, url: str, hashes: dict, folder: Path, rel: str) -> None:
     from .modpack import _safe_target
-    target = _safe_target(server_dir, rel)
+    target = _safe_target(folder, rel)
     target.parent.mkdir(parents=True, exist_ok=True)
     http.download(url, target, sha1=hashes.get("sha1"), sha512=hashes.get("sha512"))
 
