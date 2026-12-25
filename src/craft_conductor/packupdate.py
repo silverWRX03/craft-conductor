@@ -981,10 +981,11 @@ def _update(d, change: Change) -> str:
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
         else:
             was_running, before = bool(d.proc and d.proc.running), d.proc
-            result = m.apply(decision.plan, server=before, restart=was_running or d.want_running, prepare=change.write)
+            told = before is not None and before.told_to_stop  # (as in Daemon.check_for_updates)
+            result = m.apply(decision.plan, server=before, restart=(was_running or d.want_running) and not told, prepare=change.write)
             if result.process:
                 d.proc = result.process
-            if was_running:
+            if was_running or told:
                 d.stays_off(before)
             if not result.ok:
                 raise ModpackError(result.text)

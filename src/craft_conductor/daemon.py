@@ -26,7 +26,7 @@ from . import __version__, notice, packfiles, rollback, selfupdate, setup as set
 from .http import HttpError, sha1_file
 from .java import process_mark, same_process
 from .manager import ClosingDown, LeftRunning, Manager, ManualDownloadRequired
-from .process import JOINED, LEFT, READY, ServerProcess, check_command, exit_words
+from .process import JOINED, LEFT, READY, ServerProcess, TypedStop, check_command, exit_words
 
 log = logging.getLogger(__name__)
 
@@ -422,6 +422,7 @@ class Daemon:
         # right before the server runs on half-changed files.
         self.m.recover()
         self.want_running = True
+        self._asked_after(self.proc)
         if not self.m.lock.installed:
             log.info("no server installed yet; installing")
             self.check_for_updates(force=True)
@@ -575,10 +576,17 @@ class Daemon:
         self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
         self._hours_stop_owed = None
 
+    @staticmethod
+    def _asked_after(proc) -> None:
+        """A start or a restart is asked for: a "stop" used on ``proc`` before that is over. What was asked for last counts."""
+        if proc is not None and proc.typed_stop.by is not None:
+            proc.stopping = True  # (it isn't a crash)
+            proc.typed_stop = TypedStop()
+
     def _stopped_by_command(self, proc) -> bool:
         """Whether ``proc`` ended because "stop" was typed in its console, or used by an operator in the game: the
         server stays off then, as after the Stop button (#626)."""
-        if proc is None or proc.running or proc.stopping or proc.typed_stop.by is None:
+        if proc is None or proc.running or not proc.told_to_stop:
             return False
         by = proc.typed_stop.by
         proc.stopping = True  # handled: it isn't a crash
@@ -626,8 +634,8 @@ class Daemon:
         meanwhile stops the server instead; Craft Conductor closing meanwhile stops it as it closes."""
         proc = self.proc
         if proc is not None and proc.typed_stop.by is not None:
-            self.stop_server()  # (it was stopping when Restart was pressed: what was asked for last counts)
-            return self.start_server()
+            self._asked_after(proc)  # (it was stopping when Restart was pressed)
+            return self._start_again(proc)
         if warn and self.proc and self.proc.running and self.players:
             self.proc.say(f"Server restarting in {RESTART_WARNING} seconds")
             self.restart_warning = called_off = threading.Event()
@@ -1250,7 +1258,8 @@ class Daemon:
             if why:
                 return why
         was_running, before = bool(self.proc and self.proc.running), self.proc
-        result = self.m.apply(decision.plan, server=before, restart=was_running or self.want_running)
+        told = before is not None and before.told_to_stop  # (off already too: the update goes in, and it stays off, #626)
+        result = self.m.apply(decision.plan, server=before, restart=(was_running or self.want_running) and not told)
         if result.ok:
             log.info(result.message)  # failures are already logged by the rollback
         self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
@@ -1259,7 +1268,7 @@ class Daemon:
         elif not result.ok and self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False
-        if was_running:
+        if was_running or told:
             self.stays_off(before)
         try:
             self.last_check = decision_to_dict(self.m, *self.m.check())
