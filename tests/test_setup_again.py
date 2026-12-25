@@ -510,14 +510,14 @@ def test_a_server_that_was_only_half_made_knows_its_choices(setup, monkeypatch):
 # ------------------------------------------------------------------ a modpack's own server settings (#632)
 MINE = {"port": 25599, "difficulty": "peaceful", "gamemode": "creative", "max_players": 33,
         "properties": {"level-seed": "424242", "pvp": False, "view-distance": 7, "white-list": False}}
-THEIRS = "server-port=25777\ndifficulty=3\ngamemode=adventure\nmax-players=5\nmotd=\\u00a7aThe Pack\nlevel-seed=\nview-distance=12\nallow-flight=true\nwhite-list=true\n"
+THEIRS = "server-port=25777\ndifficulty=3\ngamemode=adventure\nmax-players=5\nmotd=\\u00a7aThe Pack\nlevel-seed=\nview-distance=12\nallow-flight=true\nwhite-list=true\nonline-mode=false\n"
 SAID = ["Port: you chose 25599, the modpack sets 25777.", "Server name: you chose Second, the modpack sets The Pack.",
         "Max players: you chose 33, the modpack sets 5.", "Difficulty: you chose Peaceful, the modpack sets Hard.",
         "Game mode: you chose Creative, the modpack sets Adventure.", "World seed: you chose 424242, the modpack leaves it empty.",
-        "View distance (chunks): you chose 7, the modpack sets 12."]
-IN_ACTIVITY = ["World seed: the modpack has its own." if x.startswith("World seed") else x for x in SAID]
+        "online-mode is off: anyone can join with any name.", "View distance (chunks): you chose 7, the modpack sets 12."]
+IN_ACTIVITY = [{"World": "World seed: the modpack has its own.", "online-mode": "Check accounts with Mojang (online mode): the modpack has its own."}.get(x.split()[0], x) for x in SAID]
 REPLACED = [("server-port", "25599", "25777"), ("motd", "Second", "The Pack"), ("max-players", "33", "5"), ("difficulty", "peaceful", "hard"),
-            ("gamemode", "creative", "adventure"), ("level-seed", "424242", ""), ("view-distance", "7", "12")]
+            ("gamemode", "creative", "adventure"), ("level-seed", "424242", ""), ("online-mode", "true", "false"), ("view-distance", "7", "12")]
 
 
 def said(setup):
@@ -715,6 +715,25 @@ def test_the_whitelist_stays_as_chosen_with_any_modpack(setup, http, modrinth, t
     setup.first_try("late", reach="playit", **pack(http, modrinth, **{"server.properties": theirs}))
     lines = (setup.server / "server.properties").read_text(encoding="utf-8").splitlines()
     assert [x for x in lines if "white" in x] == ["white-list=true", "enforce-whitelist=true"]
+
+
+@pytest.mark.parametrize("theirs", ["online-mode=false", "online-mode : FALSE", "online-mode=no", "online-mode="])   # (Minecraft: off, but for true)
+def test_a_modpack_that_turns_the_account_check_off_is_always_said(setup, http, modrinth, theirs):
+    """It decides who can join as whom: said too when nothing was changed from the usual on the setup page."""
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True,
+                                                    **pack(http, modrinth, **{"server.properties": f"{theirs}\nallow-flight=true\n"})})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"]
+    assert said(setup) == (["Check accounts with Mojang (online mode): the modpack has its own."], [("online-mode", "true", "false")])
+
+
+def test_the_account_check_is_only_said_when_the_modpack_changes_it(setup, http, modrinth):
+    sent = pack(http, modrinth, **{"server.properties": "online-mode=true\n"})
+    setup.first_try("late", **sent)
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"] and said(setup) == ([], [])
+    sent = {**pack(http, modrinth, **{"server.properties": "online-mode=false\n"}), "properties": {"online-mode": False}}
+    assert setup.first_try("late", **{**sent, "port": 25598}).again(**{**sent, "port": 25598})[0] == 200 and setup.wait()["ok"] and said(setup) == ([], [])
 
 
 LISTS = ["ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json",

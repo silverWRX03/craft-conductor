@@ -916,6 +916,7 @@ async function tellPacksSettings() {
   const line = ({ key, chosen, now, used_by: server }) => {
     if (server === true) return tf("Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.", { now, chosen });  // (not said to them whose)
     if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });
+    if (key === "online-mode" && now === "false") return t("online-mode is off: anyone can join with any name.");  // (as Check my setup says it)
     const p = r.properties_schema.find((x) => x.key === key);
     const shown = (v) => (p && p.kind === "bool" ? t(v === "true" ? "On" : "Off")
       : key === "difficulty" || key === "gamemode" ? t(PLAY_WORDS[v] || v)
