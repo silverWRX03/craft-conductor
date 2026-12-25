@@ -267,10 +267,11 @@ def _without(s: Suspect, managed: bool) -> dict:
 
 def over_a_mod(lines: list[str], server_dir, mods, since: float, java_auto: bool = True) -> bool:
     """Whether a start surely failed over the mods that are there: one that's needed is missing, or what ended Minecraft
-    names the one to blame, or is the loader's word that they couldn't be loaded. Not when it's only a guess (#650)."""
+    names the one to blame, or the class for a newer Java that only one of them has (#624), or is the loader's word that
+    they couldn't be loaded. Not when it's only a guess (#650)."""
     cause = (explain(lines, server_dir, mods, since=since, kind="start", java_auto=java_auto) or {}).get("cause")
     return cause == "missing" or cause in ("mod", "players-only") and any(
-        MODS_FAILED.search(x) or _named(x, server_dir, mods) for x in _ended_by("\n".join(lines)))
+        MODS_FAILED.search(x) or NEWER_CLASS.search(x) or _named(x, server_dir, mods) for x in _ended_by("\n".join(lines)))
 
 
 def explain(lines: list[str], server_dir=None, mods=(), since: float = float("inf"), kind: str = "crash",
