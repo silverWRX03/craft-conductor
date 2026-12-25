@@ -11098,5 +11098,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1284,
+    "section": "0.31.5 candidate fixes",
+    "step": "Have a Fabric server on Minecraft 26.3, and open its invite link on a computer that never joined it. Under More mods, add Zoomify, then press Add to my launchers: the setup finishes without asking anything about KotlinLangForge, and Minecraft starts with Zoomify and joins the server. On a NeoForge server, open Mods and add Backpacks!: it isn't said to need Fabric API, and the server starts with it. (#664)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1285,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open an invite on a computer that never joined that server. Add a mod with a build for the server's Minecraft that needs another mod without one (or, when there's none to be found, a mod picked just before the server moved to a newer Minecraft). Press Add to my launchers: at a first setup the window says \"Some of your extras don't fit yet\", not that the server now runs another Minecraft, and names the mod you picked. Continue leaves that mod out, and Minecraft starts. After the server really moved to another Minecraft, the window says which one it runs now. (#665)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

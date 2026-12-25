@@ -256,17 +256,18 @@ function closePicker() {
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closePicker(); });
 
 // Before installing: extras that don't fit the server's Minecraft need the friend's say-so.
-function confirmChanges(changes) {
+function confirmChanges(changes, moved) {  // (moved: the server runs another Minecraft than at the last setup)
   return new Promise((resolve) => {
     const done = (v) => { back.remove(); resolve(v); };
     const back = h("div", { class: "modal-backdrop", role: "dialog", "aria-modal": "true" }, h("div", { class: "modal" },
-      h("h2", {}, tf("The server now runs Minecraft {minecraft}", { minecraft: info.pack.minecraft })),
-      h("p", {}, "Some of your extras don't have a version for it yet:"),
+      h("h2", {}, moved ? tf("The server now runs Minecraft {minecraft}", { minecraft: info.pack.minecraft }) : "Some of your extras don't fit yet"),
+      h("p", {}, moved ? "Some of your extras don't have a version for it yet:"
+        : tf("They, or a mod they need, have no version for Minecraft {minecraft} yet:", { minecraft: info.pack.minecraft })),
       h("ul", { class: "list" }, changes.map((c) => h("li", {}, h("span", { class: "grow" }, h("strong", { translate: "no" }, c.name),
         h("div", { class: "small muted" }, c.reason)), h("span", { class: "tag " + (c.action === "removed" ? "bad" : "warn") }, c.action)))),
       h("p", { class: "small" }, "If you continue, mods without a version are removed, and resource packs and shaders are kept but ",
         h("strong", {}, "switched off"), ". You can switch them back on later, but the game may crash."),
-      h("p", { class: "small muted" }, "If you cancel, nothing changes, but you can't join the updated server until you continue."),
+      h("p", { class: "small muted" }, moved ? "If you cancel, nothing changes, but you can't join the updated server until you continue." : "If you cancel, nothing changes."),
       h("div", { class: "row mt" }, h("button", { class: "btn primary", onclick: () => done(true) }, "Continue"),
         h("button", { class: "btn ghost", onclick: () => done(false) }, "Cancel"))));
     document.body.append(back);
@@ -415,10 +416,10 @@ function render() {
       try { await api("api/setup", body); poll(); }
       catch (err) {
         if (err.status === 409 && err.data && err.data.changes) {
-          if (await confirmChanges(err.data.changes)) {
+          if (await confirmChanges(err.data.changes, err.data.moved)) {
             try { await api("api/setup", { ...body, accept_changes: true }); extras = await api("api/extras").catch(() => extras); poll(); return; }
             catch (e2) { toast(e2.message, true); }
-          } else toast("Nothing was changed. You can't join the updated server until you continue.", true);
+          } else toast(err.data.moved ? "Nothing was changed. You can't join the updated server until you continue." : "Nothing was changed.", true);
         } else toast(err.message, true);
         go.disabled = false;
       }

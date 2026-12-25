@@ -1507,7 +1507,7 @@ def mod_requirements(provider: ModrinthProvider, mod_id: str, loaders: tuple[str
         if source == "modrinth":
             version = newest(project.id)
             return None if version is None else {
-                "deps": [("modrinth", x) for x in provider.required_projects(version)],
+                "deps": [("modrinth", x) for x in provider.required_projects(version, loaders)],
                 "channel": version.get("version_type", "release")}
         spec = ModSpec(source, project.id)
         version = minecraft

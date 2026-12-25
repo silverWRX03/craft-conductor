@@ -35,6 +35,7 @@ KINDS = {
 # The shader loader to add with shaders, by mod loader (Modrinth slugs).
 SHADER_LOADERS = {"fabric": "iris", "quilt": "iris", "neoforge": "iris", "forge": "oculus"}
 MOD_LOADERS = {"fabric": ("fabric",), "quilt": ("quilt", "fabric"), "neoforge": ("neoforge",), "forge": ("forge",)}
+SHADERS = "your shaders"  # (what the shader loader is needed by)
 FILE_NAME = re.compile(r"[^/\\:*?\"<>|]{1,200}\.(jar|zip)")
 ID = re.compile(r"[A-Za-z0-9_.-]{1,100}")
 
@@ -179,7 +180,8 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
     """Files for the friend's extras on this server's Minecraft, and what can't be had for it.
 
     ``included``: projects already in the server's download (not added twice, nor is a mod the download
-    has from CurseForge: the server's copy is the one, #591)."""
+    has from CurseForge: the server's copy is the one, #591). A mod that needs one without a build here can't
+    be had either (``lacks``: the one it needs), as on the server (#665)."""
     from .clientpack import in_download
     provider = ModrinthProvider(http)
     theirs = [e for key in ("mods", "manual") for e in pack.get(key) or [] if isinstance(e, dict)]
@@ -187,11 +189,13 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
     entries: list[dict] = []
     problems: list[dict] = []
     seen = set(included)
+    needs: dict[str, list[str]] = {}        # project id -> the ids of the mods it needs
+    no_build: dict[str, dict] = {}          # project id -> the problem it has
     todo: list[tuple[str, str, str | None]] = []   # (project id or slug, kind, needed by)
     for item in data["items"]:
         todo.append((item["id"], item["kind"], None))
     if any(i["kind"] == "shader" for i in data["items"]) and loader in SHADER_LOADERS:
-        todo.append((SHADER_LOADERS[loader], "mod", "your shaders"))
+        todo.append((SHADER_LOADERS[loader], "mod", SHADERS))
     by_id = {i["id"]: i for i in data["items"]}
     while todo:
         pid, kind, needed_by = todo.pop(0)
@@ -212,6 +216,7 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
                 version = {"version_number": f.version_number, "files": [{"filename": f.filename, "url": f.url,
                            "primary": True, "hashes": {"sha1": f.sha1, "sha512": f.sha512}}]}
                 entries.append(_file_entry(project, version, "mods", needed_by))
+                needs[project.id] = f.dependencies
                 todo += [(dep, "mod", project.name) for dep in f.dependencies if f"modrinth:{dep}" not in seen]
             else:
                 version = _pack_version(provider, project.id, kind, mc)
@@ -227,14 +232,45 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
         except (Unavailable, ModError) as e:
             problems.append({"id": project.id, "name": project.name, "kind": kind, "reason": str(e),
                              "needed_by": needed_by})
-    return entries, problems
+            if kind == "mod" and project.client_side != "unsupported":
+                no_build[project.id] = problems[-1]
+    return _without(entries, problems, needs, no_build, by_id)
+
+
+def _without(entries: list[dict], problems: list[dict], needs: dict[str, list[str]], no_build: dict[str, dict],
+             picked: dict[str, dict]) -> tuple[list[dict], list[dict]]:
+    """The mods that need one in ``no_build`` go too, and what only they brought along. The friend is told of the mod
+    they picked, not of the one it needs."""
+    named = {e["project"].partition(":")[2]: e for e in entries if e["folder"] == "mods"}
+    lacking, blamed = dict(no_build), set()
+    while True:
+        found = next(((pid, dep) for pid in named if pid not in lacking for dep in needs.get(pid, []) if dep in lacking), None)
+        if found is None:
+            break
+        pid, dep = found
+        blamed.add(dep)
+        cause = lacking[dep]
+        reason = cause["reason"] if cause.get("lacks") else f"{cause['reason']} (needed by {named[pid]['name']})"
+        lacking[pid] = {"id": pid, "name": named[pid]["name"], "kind": "mod", "reason": reason,
+                        "needed_by": named[pid].get("needed_by"), "lacks": cause.get("lacks") or cause["name"]}
+        problems = [*problems, lacking[pid]]
+    if not blamed:
+        return entries, problems
+    kept, todo = set(), [pid for pid, e in named.items() if pid not in lacking and (pid in picked or e.get("needed_by") == SHADERS)]
+    while todo:
+        pid = todo.pop()
+        if pid not in kept:
+            kept.add(pid)
+            todo += needs.get(pid, [])
+    return ([e for e in entries if e["folder"] != "mods" or e["project"].partition(":")[2] in kept],
+            [p for p in problems if p["id"] in picked or p["id"] not in blamed])
 
 
 def changes_for(data: dict, pack: dict, problems: list[dict]) -> list[dict]:
     """What happens to each extra that doesn't fit the server's new Minecraft, if the friend goes on."""
     out = []
     for p in problems:
-        if p.get("needed_by") and p["kind"] == "mod":
+        if p.get("needed_by") and p["kind"] == "mod" and not p.get("lacks"):  # (``lacks``: its reason says by what already)
             p = {**p, "reason": f"{p['reason']} (needed by {p['needed_by']})"}
         action = "removed" if p["kind"] == "mod" else "switched off"
         out.append({**p, "action": action})
@@ -244,13 +280,15 @@ def changes_for(data: dict, pack: dict, problems: list[dict]) -> list[dict]:
 def apply_changes(store: Store, pack: dict, problems: list[dict]) -> tuple[dict, list[str]]:
     """The friend chose to go on: leave out mods that don't fit, keep packs but switch them off."""
     notes: list[str] = []
-    bad = {p["id"] for p in problems}
+    bad = {p["id"]: p for p in problems}
 
     def edit(data: dict) -> None:
         items = []
         for i in data["items"]:
             if i["id"] in bad and i["kind"] == "mod":
-                notes.append(f"{i['name']} was removed: it has no build for Minecraft {pack['minecraft']} yet")
+                lacks = bad[i["id"]].get("lacks")
+                notes.append(f"{i['name']} was removed: it needs {lacks}, which has no build for Minecraft {pack['minecraft']} yet"
+                             if lacks else f"{i['name']} was removed: it has no build for Minecraft {pack['minecraft']} yet")
                 continue
             if i["id"] in bad and i.get("enabled", True):
                 i["enabled"] = False

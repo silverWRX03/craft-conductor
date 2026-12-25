@@ -60,7 +60,7 @@ function openUninstall() {
   };
   // Each part in three groups, by what happens to it (kept, as uninstall.py says; "listed…", in every language, for
   // what it can't remove; the rest removes, deletes or switches off): one line each, the details and folders behind its ⓘ.
-  const fate = (p) => p.kept ? "kept" : p.action.startsWith("listed") ? "listed" : "removed";
+  const fate = (p) => p.kept ? "kept" : p.action.startsWith("listed") ? "listed" : "goes";
   const details = (p) => infoTip(p.action,
     p.paths.length ? h("span", { class: "uninstall-paths" }, p.paths.map((x) => h("code", {}, x)),
       p.more ? h("span", { class: "muted" }, t("…and {n} more").replace("{n}", p.more)) : null) : null);
@@ -108,7 +108,7 @@ function openUninstall() {
     const absent = [...new Set(plan.parts.filter((p) => !p.present).map((p) => t(p.label)))];
     const here = plan.parts.filter((p) => p.present);
     // (what stays of the servers or backups, behind a link, is for them too: said before Uninstall is pressed, #643)
-    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed" || fate(p) === "removed" && p.manual);
+    const kept = here.filter((p) => fate(p) === "kept"), listed = here.filter((p) => fate(p) === "listed" || fate(p) === "goes" && p.manual);
     const players = plan.running.filter((s) => s.players !== 0);  // (null: left running from before, not known, #609)
     refill(runningBox, JSON.stringify([plan.running, LANG]), plan.running.length ? h("div", { class: "notice warn" },
       h("p", { class: "small" }, plan.running.some((s) => s.left)
@@ -121,7 +121,7 @@ function openUninstall() {
     stop.disabled = busy;
     refill(planBox, JSON.stringify([plan.parts, LANG]), [
       h("h3", {}, "Removed", absent.length ? infoTip(t("Not here, nothing to do: ") + absent.join(", ")) : null),
-      h("ul", { class: "uninstall-plan small" }, here.filter((p) => fate(p) === "removed").map(part)),
+      h("ul", { class: "uninstall-plan small" }, here.filter((p) => fate(p) === "goes").map(part)),
       kept.length ? [h("h3", {}, "Kept, unless you tick it below"),
         h("ul", { class: "uninstall-plan small" }, kept.map(part))] : null,
       listed.length ? [h("h3", {}, "For you to do"),

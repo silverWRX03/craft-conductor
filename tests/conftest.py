@@ -163,9 +163,10 @@ class ModrinthFixture:
         self.slugs: dict[str, str] = {}
 
     def project(self, pid: str, slug: str | None = None, title: str | None = None, server_side="required",
-                client_side="required"):
+                client_side="required", loaders=()):
         slug = slug or pid.lower()
-        body = {"id": pid, "slug": slug, "title": title or pid, "server_side": server_side, "client_side": client_side}
+        body = {"id": pid, "slug": slug, "title": title or pid, "server_side": server_side, "client_side": client_side,
+                "loaders": list(loaders)}
         self.http.json[f"{MODRINTH}/project/{pid}"] = body
         self.http.json[f"{MODRINTH}/project/{slug}"] = body
         projects = [p for p in self.http.json.get(f"{MODRINTH}/projects", []) if p["id"] != pid]
