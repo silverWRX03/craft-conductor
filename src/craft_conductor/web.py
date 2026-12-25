@@ -2131,8 +2131,8 @@ class HubApi:
         game, pack = self._sp_pack(str(b.get("id", "")))
         broken = sp.problems(self.hub, game, pack, fixes=False)
         if broken:  # (the game wouldn't start: fix it in the editor first)
-            raise ApiError(409, "Minecraft wouldn't start with these mods (" + broken[0]["text"].rstrip(".") +
-                           "). Fix it in Edit → Manage Mods first.")
+            raise ApiError(409, "Minecraft wouldn't start with these mods: " + broken[0]["text"] +
+                           "\nFix it in Edit → Manage Mods first.")
         pages = self.hub.__dict__.setdefault("_play_pages", {})  # (what for, a game or a server -> its page)
         mine = pages.get(f"game:{game['id']}")
         if mine is not None and mine.running and mine.invite is None and not mine.done.is_set():
@@ -3583,8 +3583,8 @@ class HubApi:
         spec.port_used_by = functools.partial(port_used_by, self.hub, spec)
         checked = self.hub.setup_checks.get(filecheck.setup_fingerprint(spec))
         if checked and checked.get("problems"):  # (the setup page waits for this too)
-            raise ApiError(409, "these mods wouldn't start together (" + checked["problems"][0]["text"].rstrip(".") +
-                           "). Fix it in Manage Mods first.")
+            raise ApiError(409, "these mods wouldn't start together: " + checked["problems"][0]["text"] +
+                           "\nFix it in Manage Mods first.")
         return {"ok": True, "id": self.hub.create(spec)}
 
     def network(self, q, b) -> dict:
@@ -5730,8 +5730,8 @@ class Api:
         except ModError as e:
             raise ApiError(400, str(e))
         if pack.get("problems"):  # (as for friends: not until Minecraft would start with these mods)
-            raise ApiError(409, "Minecraft wouldn't start with these mods yet (" + pack["problems"][0]["text"].rstrip(".") +
-                           "). Fix it in Manage Mods (Mods page) first.")
+            raise ApiError(409, "Minecraft wouldn't start with these mods yet: " + pack["problems"][0]["text"] +
+                           "\nFix it in Manage Mods (Mods page) first.")
         pages = self.web.hub.__dict__.setdefault("_play_pages", {})  # (as in sp_install)
         old = pages.get(f"server:{self.sid}")
         if old is not None and old.show(pack):  # already open: that page again, with the server's mods as they are now
@@ -5924,8 +5924,8 @@ class Api:
     def _not_while_broken(self) -> None:
         problems = self._players_problems()
         if problems:
-            raise ApiError(409, "players' Minecraft wouldn't start with these mods yet (" + problems[0]["text"].rstrip(".") +
-                           "). Fix it in Manage Mods (Mods page) first, then send the invite.")
+            raise ApiError(409, "players' Minecraft wouldn't start with these mods yet: " + problems[0]["text"] +
+                           "\nFix it in Manage Mods (Mods page) first, then send the invite.")
 
     def new_client_link(self, q, b) -> dict:
         from .clientpack import make_link
