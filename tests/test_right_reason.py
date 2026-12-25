@@ -658,3 +658,39 @@ def test_a_mod_that_got_over_it_isnt_blamed(libraries, why, title):
                + "\n\tat com.apple.Main.look(Main.java:9) ~[apple.jar:?]\n[12:00:02] [main/INFO]: Loading 40 mods\n"
                f"[12:00:03] [main/ERROR]: Failed to start the minecraft server\n{why}")
     assert e["title"].lower() == title.lower() and all(a["filename"] == "berry.jar" for a in e["actions"]), e
+
+
+NOBODYS = "java.lang.IllegalStateException: Registry is already frozen\n\tat net.minecraft.core.MappedRegistry.register(MappedRegistry.java:1)"
+CRASHED = ("[13:00:00] [Server thread/ERROR]: Encountered an unexpected exception\nnet.minecraft.ReportedException: Ticking entity\n"
+           "\tat net.minecraft.server.MinecraftServer.tick(MinecraftServer.java:1)\nCaused by: java.lang.NullPointerException: x\n"
+           "\tat net.minecraft.world.entity.Entity.tick(Entity.java:1)\n"
+           "[13:00:00] [Server thread/ERROR]: This crash report has been saved to: /x/crash-1.txt")
+
+
+@pytest.mark.parametrize("ending, reported, title", [
+    ("[12:00:03] [main/ERROR]: Failed to start the minecraft server\n" + NOBODYS, False, "A mod needs a newer Java"),
+    (CRASHED, False, "A mod needs a newer Java"),
+    ("[12:00:03] [main/ERROR] [net.minecraft.server.Main/]: Failed to start the minecraft server\n"
+     "net.neoforged.fml.ModLoadingException: Loading errors encountered:\n" + NOBODYS, False, "A mod needs a newer Java"),
+    (neoforge("berry", "java.lang.IllegalStateException: berry.toml is broken"), False, "Berry stopped the server"),
+    (CRASHED, True, "Berry stopped the server"),
+], ids=["start", "crash", "neoforge", "neoforge, berry", "crash, its report names berry"])
+def test_others_that_got_over_an_error_arent_blamed_either(libraries, ending, reported, title):
+    """Cherry printed an error too, and got over it, as Berry did: only what ended Minecraft, or its crash report, names a mod."""
+    x = libraries
+    _with_inside(x.apple, "Apple", ("META-INF/jars/lib.jar", x.new))
+    _with_inside(x.berry, "Berry")
+    _with_inside(x.dir / "mods" / "cherry.jar", "Cherry")
+    if reported:
+        (x.dir / "crash-reports").mkdir()
+        (x.dir / "crash-reports" / "crash-1.txt").write_text("Description: Ticking entity\n\n\tat com.berry.Main.tick(Main.java:7) ~[berry.jar:?]\n")
+    got_over = "".join(f"[12:00:01] [main/ERROR]: ({mod}) going on without it\n{error}\n\tat com.{mod}.Main.load(Main.java:5) ~[{mod}.jar:?]\n"
+                       "[12:00:01] [main/INFO]: Loading 40 mods\n" for mod, error in (
+                           ("cherry", "java.lang.IllegalStateException: no settings yet"), ("berry", "java.lang.IllegalStateException: no settings yet"),
+                           ("apple", REFUSED.replace("com/example/good/GoodMod", "org/shared/Json"))))
+    lines, since = (got_over + ending).split("\n"), time.time() - 60
+    e = explain.explain(lines, x.dir, [], since=since, java_auto=False)
+    named = ["berry.jar"] if title.startswith("Berry") else []
+    assert e["title"].lower() == title.lower() and [a["filename"] for a in e["actions"]] == named, e
+    assert not reported or "Main.tick" in e["evidence"], e
+    assert explain.over_a_mod(lines, x.dir, [], since, java_auto=False) == (bool(named) and not reported)
