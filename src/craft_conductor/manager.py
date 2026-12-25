@@ -175,6 +175,7 @@ class Manager:
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
         self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
+        self._found: dict[str, str] = {}  # what the last check found the listed mods to be: "source:id" as listed -> key
         self._launching, self.closing = threading.Lock(), False  # (no_more_starts)
         #: called with every line of server output (the web UI's console uses this)
         self.on_line: Callable[[str], None] | None = None
@@ -484,6 +485,9 @@ class Manager:
             self.http.clear_cache()  # always look at fresh release data
         decision = self.planner().decide(target, retry_failed=retry_failed)
         self.trim(decision.plan)
+        plans = [p for p in (decision.plan, *decision.blocked) if p is not None]
+        self._found = {x.listed_as: x.key for p in plans for x in p.mods if x.listed_as} \
+            | {b.config: b.key for p in plans for b in (*p.blockers, *p.dropped) if b.config and b.key in p.projects}
         changes = decision.plan.changes(self.lock) if decision.plan else None
         if changes is not None and changes.empty and self.lock.installed:
             self._note_left_out(decision.plan)
@@ -557,8 +561,9 @@ class Manager:
         lock, players = self.lock, self.config.client.only
         named = {x for m in [*lock.mods, *lock.players] for x in (m.key, m.listed_as)} \
             | {*lock.skipped, *lock.left_out_as, *lock.left_out_as.values()}
-        unsure = {s.source for s in self.config.mods if s.label not in named}
-        return {k for k, m in self._off_list().items() if k in players or (k in lock.taken_off and m.source not in unsure)}
+        unsure = {s.label: s.source for s in self.config.mods if s.label not in named}
+        return {k for k, m in self._off_list().items() if k in players or k in lock.taken_off
+                and not any(source == m.source and self._found.get(label, k) == k for label, source in unsure.items())}
 
     def without_unlisted(self) -> Plan | None:
         """What's installed without the mods that the owner took off, for when no check can say what all the others would
@@ -579,10 +584,18 @@ class Manager:
         self._note(taken_off=list(dict.fromkeys([*self.lock.taken_off, *keys])), needed=[k for k in self.lock.needed if k not in keys])
 
     def take_off_again(self, key: str) -> bool:
-        """Remove was pressed for a mod that's off the list already: whether it goes with the next start."""
+        """Remove was pressed for a mod that's off the list already: whether it goes with the next start. For good if it was
+        tried without it and put back, as after a start that surely failed over it, whatever that one's words were (#650)."""
+        tried, before = key in self.lock.needed, self.lock.didnt_start
         self.took_off(key)
         plan = self.without_unlisted()
-        return plan is not None and key not in {m.key for m in plan.mods}
+        if tried or plan is None:
+            self._note(didnt_start=self._starts_with())
+            plan = self.without_unlisted()
+        if plan is not None and key not in {m.key for m in plan.mods}:
+            return True
+        self._note(didnt_start=before)
+        return False
 
     def _starts_with(self) -> list[str]:
         """What a start is tried with: what's installed, and the owner's own mod files."""
@@ -974,12 +987,13 @@ class Manager:
             # Nothing has been touched yet; the running server keeps running.
             return Result(False, f"could not prepare update ({title}): {e}", server)
         for_good = staged.only_off and prepare is None and make_backup and self.didnt_start() \
-            and not {m.key for m in changes.removed} & set(self.lock.needed)
+            and not {m.key for m in changes.removed} & set(self.lock.needed) and not (server is not None and server.running)
         if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
             will_boot = restart = False
         problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
+            self._note(needed=list(dict.fromkeys([*self.lock.needed, *self._off_in(plan)])))  # (as when it's tried and undone, #610)
             reason = "\nalso: ".join(p.text for p in problems[:3])  # (a line each, which the page translates)
             more = f"\n(and {len(problems) - 3} more)" if len(problems) > 3 else ""
             return Result(False, f"could not prepare update ({title}): the mods wouldn't start together: {reason}{more}\n"
