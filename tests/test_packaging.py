@@ -102,7 +102,9 @@ def test_the_guard_is_told_which_process_the_restart_started(tmp_path, monkeypat
     rollback.write_pending(state, "0.24.0", "9.9.9", ["x"], pid=1)
     monkeypatch.setattr(selfupdate, "_GUARDED_STATE", state)
     monkeypatch.setattr(selfupdate, "WINDOWS", True)
-    monkeypatch.setattr(selfupdate.subprocess, "Popen", lambda argv, env: SimpleNamespace(pid=4242))
+    popen = selfupdate.subprocess.Popen  # (a Mac's ps is really asked: java.process_mark)
+    monkeypatch.setattr(selfupdate.subprocess, "Popen", lambda argv, **how: popen(argv, **how) if argv[0] == "/bin/ps"
+                        else SimpleNamespace(pid=4242))
     monkeypatch.setattr(selfupdate.os, "_exit", lambda code: None)
     selfupdate.restart()
     assert noted() == 4242 and rollback.pending(state)["restart_at"]

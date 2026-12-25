@@ -1,6 +1,7 @@
 """Several servers in one craft-conductor (`craft-conductor start`): listed in the web UI, and never started by themselves."""
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -578,3 +579,30 @@ def test_sigusr1_dumps_the_stacks_on_unix(monkeypatch):
     monkeypatch.setattr(faulthandler, "register", lambda sig, **kw: seen.append((sig, kw)), raising=False)
     daemonmod.register_dump_signal()
     assert seen == [(10, {"all_threads": True})]
+
+
+def test_a_setup_isnt_undone_by_its_servers_own_thread(hub_env, monkeypatch):
+    """On a busy computer the new server's own thread starts late. It found the note of the setup that was running by then,
+    took it for one that Craft Conductor was closed in the middle of, and put everything back: the setup failed, or it said
+    that it had worked and the server wasn't there."""
+    from craft_conductor import daemon, manager
+    hub, c = hub_env
+    login(c)
+    note, loop, seen, by_then = daemon.note_pid, daemon.Daemon._loop, [], []
+
+    def late(path, pid=None):
+        for _ in range(4000):
+            if (path.parent / manager.JOURNAL).exists():
+                seen.append(path)
+                break
+            time.sleep(0.005)
+        note(path, pid)
+    monkeypatch.setattr(daemon, "note_pid", late)
+    monkeypatch.setattr(daemon.Daemon, "_loop", lambda self: (by_then.append(self.m.recovered), loop(self))[1])
+    status, body, _ = c.post("/api/hub/create", {"loader": "vanilla", "motd": "Late", "accept_eula": True})
+    assert status == 200, body
+    d = hub.get(body["id"])
+    wait_for(lambda: d.last_job and d.last_job["name"] == "set up server", timeout=30)
+    wait_for(lambda: by_then, timeout=30)
+    assert seen and by_then == [None] and d.last_job["ok"], (seen, by_then, d.last_job)
+    assert d.m.lock.installed and not d.m.journal_path.exists()
