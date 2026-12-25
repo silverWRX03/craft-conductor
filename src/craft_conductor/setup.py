@@ -351,9 +351,12 @@ def _plain(key: str, value: str) -> str:
     """A setting's value as Minecraft reads it: packs for older versions write some in other ways (difficulty=2)."""
     if key == "motd":
         return server_name({"motd": value})
-    if key == "level-seed" or key in serverprops.BY_KEY and serverprops.BY_KEY[key].kind == "text":
+    kind = serverprops.BY_KEY[key].kind if key in serverprops.BY_KEY else ""
+    if kind == "text":
         return value.strip()
     value = value.strip().lower().removeprefix("minecraft:")
+    if kind == "bool":
+        return "true" if value == "true" else "false"
     if names := {"difficulty": DIFFICULTIES, "gamemode": GAMEMODES}.get(key):
         return names[int(value)] if value in ("0", "1", "2", "3") else value
     if key == "level-type":
@@ -389,8 +392,8 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
                 back[key] = mine
             if not 0 < port < 65536:
                 continue
-        elif _same(key, mine, usual):
-            continue  # (nothing was chosen)
+        elif key != "online-mode" and _same(key, mine, usual):
+            continue  # (nothing was chosen; the account check is said all the same: it decides who can join as whom)
         # (one line of plain text each, whatever a modpack wrote there)
         replaced.append({"key": key, "used_by": used_by, **{k: server_name({"motd": _plain(key, v)})[:100] for k, v in (("chosen", mine), ("now", now[key]))}})
     if back:
