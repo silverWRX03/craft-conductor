@@ -423,7 +423,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                 # A mod no longer on Modrinth (#411): the file the pack holds it at, as the pack lists it, or
                 # the pack goes on without it (and says so) rather than failing as a whole.
                 try:
-                    packupdate.put_file(server_dir, parts, fetch)
+                    packupdate.put_file(server_dir, parts, fetch, root)
                 except (HttpError, OSError) as e:
                     log.warning("%s isn't on Modrinth any more and its file couldn't be downloaded (%s): the "
                                 "server is set up without it", target.name, e)
@@ -431,7 +431,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
                     continue
                 log.info("%s isn't on Modrinth any more: using the file %s lists", target.name, what)
             else:
-                packupdate.put_file(server_dir, parts, fetch)
+                packupdate.put_file(server_dir, parts, fetch, root)
             local.append(path)
             if hashes.get("sha1"):
                 files["/".join(parts)] = str(hashes["sha1"]).lower()
@@ -454,7 +454,7 @@ def apply_file(root: Path, pack: Path, http: HttpClient, name: str = "", exclude
             if parts in lists:
                 continue
             try:
-                files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts))
+                files["/".join(parts)] = packupdate.put_file(server_dir, parts, lambda folder: packupdate.copy_member(z, member, folder, parts), root)
             except safearchive.UnsafeName as e:
                 blocked.add(member.filename, str(e))
                 continue

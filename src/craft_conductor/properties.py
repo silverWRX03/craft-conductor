@@ -154,6 +154,11 @@ def as_minecraft_reads(path: Path) -> dict[str, str]:
     return props
 
 
+def servers_own(key: str) -> bool:
+    """Whether that's a setting a server keeps as its own (_REMOTE_CONTROL)."""
+    return _REMOTE_CONTROL.fullmatch(key) is not None
+
+
 def remotely_controlled(props: dict[str, str]) -> bool:
     return any(props.get(k, "").lower() == "true" for k in ("enable-rcon", "management-server-enabled"))
 
@@ -161,17 +166,18 @@ def remotely_controlled(props: dict[str, str]) -> bool:
 def take_over(path: Path, theirs: dict[str, str]) -> None:
     """Put other settings in the place of the server's, written the plain way. The ones a server keeps as its own stay as
     they are (a new one has none)."""
-    mine = {k: v for k, v in read_properties(path).items() if _REMOTE_CONTROL.fullmatch(k)}
-    props = {**{k: v for k, v in theirs.items() if not _REMOTE_CONTROL.fullmatch(k)}, **mine}
+    mine = {k: v for k, v in read_properties(path).items() if servers_own(k)}
+    props = {**{k: v for k, v in theirs.items() if not servers_own(k)}, **mine}
     with _lock:
         _replace(path, [f"{k}={_escape(v)}" for k, v in props.items()], "utf-8", os.linesep)
 
 
-def write_properties(path: Path, updates: dict[str, str]) -> None:
-    """Set keys in ``server.properties``. Minecraft fills in every other default on first start."""
+def write_properties(path: Path, updates: dict[str, str | None]) -> None:
+    """Set keys in ``server.properties``; None takes one out. Minecraft fills in every other default on first start."""
     with _lock:
         lines, encoding, newline = _read_lines(path) if path.exists() else ([], "utf-8", os.linesep)
-        remaining = {k: _escape(str(v)) for k, v in updates.items()}
+        lines = [x for x in lines if x.startswith("#") or "=" not in x or updates.get(x.partition("=")[0].strip(), "") is not None]
+        remaining = {k: _escape(str(v)) for k, v in updates.items() if v is not None}
         for i, line in enumerate(lines):
             if line and not line.startswith("#") and "=" in line:
                 key = line.partition("=")[0].strip()

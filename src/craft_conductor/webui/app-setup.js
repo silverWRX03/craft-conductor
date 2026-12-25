@@ -921,11 +921,12 @@ async function tellPacksSettings() {
     const shown = (v) => (p && p.kind === "bool" ? t(v === "true" ? "On" : "Off")
       : key === "difficulty" || key === "gamemode" ? t(PLAY_WORDS[v] || v)
         : key === "level-type" ? t((WORLD_TYPES.find(([w]) => w === `minecraft:${v}`) || [v, v])[1]) : v);
-    return tf(now ? "{setting}: you chose {chosen}, the modpack sets {now}." : "{setting}: you chose {chosen}, the modpack leaves it empty.",
+    return tf(!now ? "{setting}: the setup page had {chosen}, the modpack leaves it empty."
+      : chosen ? "{setting}: the setup page had {chosen}, the modpack sets {now}." : "{setting}: it was empty on the setup page, the modpack sets {now}.",
       { setting: t(p ? p.label : SETTING_NAMES[key]), chosen: shown(chosen), now: shown(now) });
   };
   stickyToast("pack-settings", [h("strong", {}, "The modpack has its own server settings"),
-    h("ul", { class: "small" }, r.replaced.map((x) => h("li", {}, line(x)))),
+    h("ul", r.replaced.length > 6 ? { class: "small wl-scroll", tabindex: "0" } : { class: "small" }, r.replaced.map((x) => h("li", {}, line(x)))),
     h("div", { class: "row mt-s" },
       h("button", { class: "btn small primary", onclick: () => { closeToast("pack-settings"); location.hash = settings; } }, "Server settings"),
       h("button", { class: "btn small ghost", onclick: () => closeToast("pack-settings") }, "Got it"))]);
