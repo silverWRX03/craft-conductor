@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "{file} của nó (danh sách những gì đã cài) bị hỏng ({error})",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "hãy chọn Modrinth (.mrpack) hoặc CurseForge (.zip)",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "modpack được tạo từ máy chủ chạy mod (Fabric, Quilt, Forge hoặc NeoForge)",
+  "server did not finish starting.": "máy chủ không khởi động xong.",
   "server did not finish starting. {reason}:": "máy chủ không khởi động xong. {reason}:",
   "server did not finish starting:": "máy chủ không khởi động xong:",
   "its backup isn't in the server's backups folder": "bản sao lưu của nó không nằm trong thư mục sao lưu của máy chủ",

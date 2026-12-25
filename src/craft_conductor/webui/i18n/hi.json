@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "इसकी {file} (इंस्टॉल की गई चीज़ों की सूची) खराब है ({error})",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "Modrinth (.mrpack) या CurseForge (.zip) चुनें",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "मॉडपैक ऐसे सर्वर से बनता है जो मॉड्स चलाता है (Fabric, Quilt, Forge या NeoForge)",
+  "server did not finish starting.": "सर्वर पूरी तरह शुरू नहीं हुआ।",
   "server did not finish starting. {reason}:": "सर्वर पूरी तरह शुरू नहीं हुआ। {reason}:",
   "server did not finish starting:": "सर्वर पूरी तरह शुरू नहीं हुआ:",
   "its backup isn't in the server's backups folder": "इसका बैकअप सर्वर के बैकअप फ़ोल्डर में नहीं है",

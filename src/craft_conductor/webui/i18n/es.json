@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "su {file} (la lista de lo que está instalado) está dañado ({error})",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "elige Modrinth (.mrpack) o CurseForge (.zip)",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "un modpack se crea a partir de un servidor con mods (Fabric, Quilt, Forge o NeoForge)",
+  "server did not finish starting.": "el servidor no terminó de iniciarse.",
   "server did not finish starting. {reason}:": "el servidor no terminó de iniciarse. {reason}:",
   "server did not finish starting:": "el servidor no terminó de iniciarse:",
   "its backup isn't in the server's backups folder": "su copia de seguridad no está en la carpeta de copias de seguridad del servidor",

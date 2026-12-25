@@ -79,6 +79,7 @@ def test_the_text_translated_is_on_the_pages():
     jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown, *said.phrases]
             for line in x.split("\n") for piece in [line, *SENTENCE.split(line)]}
     jobs.add(blanked("{range} or {ranges}"))  # (modcheck.py's wanted(), a need with choices: put together by " or ".join)
+    jobs.add("server did not finish starting.")  # (manager.py's: with the reason behind it, the page takes it as a sentence: #626)
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
     assert not missing, missing[:10]
@@ -1193,6 +1194,12 @@ def test_every_line_of_a_message_is_translated():
     for error in (":\n[main/ERROR]: Beta", ":\n", f"{blamed}:\n[main/ERROR]: {'Beta' * 90}"):
         why = manager.failure_reason(manager.UpgradeError("server did not finish starting" + error))
         texts.append(f"it failed ({why}); update manually to try again")
+    # A reason with a list of mods, inside a longer message: the sentence before it stayed in English (#626).
+    texts += [f"{said}: server did not finish starting. {why}:"
+              for said in ("Update failed and was rolled back (mod updates for Minecraft 1.21.1)",
+                           "The previous version also failed to start", "The server also failed to start again")
+              for why in ("These mods look to blame: Alpha, Beta", "Needed mods aren't installed: Alpha, Beta",
+                          "Alpha stopped the server")]
     texts += [f"it failed ({manager.INTERRUPTED}); update manually to try again",
               "Craft Conductor was stopped in the middle of something: the world was put back (replacing it had been interrupted).\n"
               "also: the update (mod updates for Minecraft 1.21.1) was interrupted, so the backup a-1.zip was put back. "

@@ -4351,6 +4351,7 @@
   "its {file} (the list of what's installed) is damaged ({error})": "이 서버의 {file}(설치된 것의 목록)이(가) 손상되었습니다({error})",
   "choose Modrinth (.mrpack) or CurseForge (.zip)": "Modrinth(.mrpack)나 CurseForge(.zip)를 고르세요",
   "a modpack is made from a server that runs mods (Fabric, Quilt, Forge or NeoForge)": "모드팩은 모드를 실행하는 서버(Fabric, Quilt, Forge, NeoForge)로 만듭니다",
+  "server did not finish starting.": "서버가 시작을 끝내지 못했습니다.",
   "server did not finish starting. {reason}:": "서버가 시작을 끝내지 못했습니다. {reason}:",
   "server did not finish starting:": "서버가 시작을 끝내지 못했습니다:",
   "its backup isn't in the server's backups folder": "백업이 서버의 백업 폴더에 없습니다",
