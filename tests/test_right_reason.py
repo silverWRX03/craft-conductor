@@ -2,6 +2,7 @@
 
 import textwrap
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -555,7 +556,6 @@ def test_a_java_chosen_by_hand_that_is_too_old(server):
 
 
 def test_which_mod_needs_the_newer_java(tmp_path):
-    from types import SimpleNamespace
     (tmp_path / "mods").mkdir()
     _with_class(tmp_path / "mods" / GOOD)
     _with_class(tmp_path / "mods" / "mine.jar", "mine", "Mine", "org/mine/Main")
@@ -568,17 +568,17 @@ def test_which_mod_needs_the_newer_java(tmp_path):
     e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
              "Caused by: java.lang.UnsupportedClassVersionError: org/mine/Main has been compiled by a more recent version of the Java Runtime")
     assert e["title"] == "Mine needs a newer Java" and [a["kind"] for a in e["actions"]] == ["disable-jar"]
-    # Two mods with a copy of the same class: the one built for the newer Java is meant, or the one that the error names.
+    # Two mods with a copy of the same class: the one built for the newer Java is meant. When both are, nobody is blamed.
     _with_class(tmp_path / "mods" / "berry.jar", "berry", "Berry", "org/shared/Json")
     shared = REFUSED.replace("com/example/good/GoodMod", "org/shared/Json")
-    for major, trace in ((61, []), (69, ["\tat com.berry.Main.init(Main.java:3) ~[berry.jar:?]"])):
+    for major, title in ((61, "Berry needs a newer Java"), (69, "A mod needs a newer Java")):
         _with_class(tmp_path / "mods" / "apple.jar", "apple", "Apple", "org/shared/Json", major=major)
-        e = says("[main/ERROR]: Failed to start the minecraft server", shared, *trace)
-        assert e["title"] == "Berry needs a newer Java" and e["actions"][0]["filename"] == "berry.jar"
-    # A class in none of the files (one of a library inside a mod): the mod the error is about.
+        e = says("[main/ERROR]: Failed to start the minecraft server", shared, "\tat com.berry.Main.init(Main.java:3) ~[berry.jar:?]")
+        assert e["title"] == title and [a["filename"] for a in e["actions"]] == ["berry.jar"] * (major == 61), e
+    # A class in none of the files: nobody, whoever was loading.
     e = says("[main/ERROR]: Could not execute entrypoint stage 'main' due to errors, provided by 'goodmod'",
              "Caused by: java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime")
-    assert e["title"] == "Good Mod needs a newer Java"
+    assert e["cause"] == "java" and e["title"] == "A mod needs a newer Java" and e["actions"] == [] and "lib/Inside" in e["evidence"]
     # Nobody named: said so, without a button that does nothing.
     e = says("java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a more recent version of the Java Runtime")
     assert e["cause"] == "java" and e["actions"] == [] and "lib/Inside" in e["evidence"]
@@ -586,3 +586,75 @@ def test_which_mod_needs_the_newer_java(tmp_path):
     e = says("[main/WARN]: Error loading class: lib/Inside (java.lang.UnsupportedClassVersionError: lib/Inside has been compiled by a "
              "more recent version of the Java Runtime)", "[main/ERROR]: oops", f"\tat x.Y(Y.java:1) [{GOOD}:?]")
     assert e["title"] == "Good Mod stopped the server"
+
+
+def _with_inside(path, name, *inside):
+    """A mod's file with these files in it: (where, bytes)."""
+    import zipfile
+    _with_class(path, name.lower(), name, f"com/{name.lower()}/Main", major=65)
+    with zipfile.ZipFile(path, "a") as z:
+        for where, data in inside:
+            z.writestr(where, data)
+    return path.read_bytes()
+
+
+@pytest.fixture
+def libraries(tmp_path):
+    """Apple and Berry, and a library's file for each Java; explain's answer to a start that ended over the library's class."""
+    (tmp_path / "mods").mkdir()
+    lib = {major: _with_class(tmp_path / f"lib-{major}.jar", "shared", "Shared", "org/shared/Json", major=major).read_bytes() for major in (65, 69)}
+    mods = tmp_path / "mods"
+
+    def says(text):
+        return explain.explain(text.split("\n"), tmp_path, [], kind="start", java_auto=False)
+    return SimpleNamespace(old=lib[65], new=lib[69], apple=mods / "apple.jar", berry=mods / "berry.jar", says=says, dir=tmp_path)
+
+
+OVER_APPLE = ("[12:00:03] [main/ERROR]: Failed to start the minecraft server\njava.lang.RuntimeException: Could not execute entrypoint stage 'main' "
+              "due to errors, provided by 'apple' at 'com.apple.Main'!\nCaused by: " + REFUSED.replace("com/example/good/GoodMod", "org/shared/Json")
+              + "\n\tat com.apple.Main.onInitialize(Main.java:12) ~[apple.jar:?]")
+
+
+@pytest.mark.parametrize("folder", ["META-INF/jars", "META-INF/jarjar"])
+@pytest.mark.parametrize("deep", [False, True], ids=["inside", "inside a library inside"])
+def test_a_library_inside_a_mod_needs_the_newer_java(libraries, folder, deep):
+    """Berry carries the class that Java refused; Apple, which was loading, has an older copy, a damaged library or none."""
+    x = libraries
+    new = _with_inside(x.dir / "outer.jar", "Outer", (f"{folder}/lib.jar", x.new)) if deep else x.new
+    _with_inside(x.berry, "Berry", (f"{folder}/more.jar", new))
+    for inside in ([], [(f"{folder}/lib.jar", x.old)], [(f"{folder}/lib.jar", b"PK damaged")], [(f"{folder}/lib.jar", x.new[:-30])]):
+        _with_inside(x.apple, "Apple", *inside)
+        e = x.says(OVER_APPLE)
+        assert e["title"] == "Berry needs a newer Java" and [(a["kind"], a["filename"]) for a in e["actions"]] == [("disable-jar", "berry.jar")], e
+    # Both carry it: nobody is blamed, and there's no button that could take the wrong one off.
+    _with_inside(x.apple, "Apple", (f"{folder}/lib.jar", x.new))
+    e = x.says(OVER_APPLE)
+    assert e["title"] == "A mod needs a newer Java" and e["actions"] == [], e
+
+
+def test_each_library_is_looked_at_once(libraries, monkeypatch):
+    """Many mods carry the same library: a big mods folder isn't read over and over."""
+    import zipfile
+    x, read = libraries, []
+    for n in range(12):
+        _with_inside(x.dir / "mods" / f"mod{n}.jar", f"Mod{n}", ("META-INF/jars/lib.jar", x.old))
+    _with_inside(x.berry, "Berry", ("META-INF/jars/lib.jar", x.new))
+    whole = zipfile.ZipFile.read
+    monkeypatch.setattr(zipfile.ZipFile, "read", lambda self, name, *a: read.append(getattr(name, "filename", name)) or whole(self, name, *a))
+    assert x.says(OVER_APPLE)["title"] == "Berry needs a newer Java"
+    assert read.count("META-INF/jars/lib.jar") == 2
+
+
+@pytest.mark.parametrize("why, title", [
+    ("java.lang.IllegalStateException: config/berry.json is broken\n\tat com.berry.Main.onInitialize(Main.java:9) ~[berry.jar:?]", "Berry stopped the server"),
+    ("java.lang.IllegalStateException: something else\n\tat net.minecraft.server.Main.main(Main.java:9)", "A mod needs a newer Java"),
+], ids=["another mod's", "nobody's"])
+def test_a_mod_that_got_over_it_isnt_blamed(libraries, why, title):
+    """Apple can do without a class for a newer Java, and says so; the start fails over something else."""
+    x = libraries
+    _with_inside(x.apple, "Apple", ("META-INF/jars/lib.jar", x.new))
+    _with_inside(x.berry, "Berry")
+    e = x.says("[12:00:02] [main/WARN]: (apple) no support for other mods\n" + REFUSED.replace("com/example/good/GoodMod", "org/shared/Json")
+               + "\n\tat com.apple.Main.look(Main.java:9) ~[apple.jar:?]\n[12:00:02] [main/INFO]: Loading 40 mods\n"
+               f"[12:00:03] [main/ERROR]: Failed to start the minecraft server\n{why}")
+    assert e["title"].lower() == title.lower() and all(a["filename"] == "berry.jar" for a in e["actions"]), e

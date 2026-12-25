@@ -10870,7 +10870,7 @@
   {
     "id": 1256,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway Fabric server for Minecraft 1.21.1 (Java 21) with Java on 'Let Craft Conductor pick', put a mod built for a newer Java (25) in the mods folder that doesn't say so in its own file, or add one from a mod site, and press Start. What went wrong says '<the mod> needs a newer Java' and offers to remove it (or switch it off, for a file of your own), not to pick the Java version. Press that and start again: the server runs. Then set an older Java than Minecraft needs (version = 17 under [java] in the server's craft-conductor.toml) and press Start: now 'Let Craft Conductor pick the Java version' is offered, and after pressing it the server starts. (#624)",
+    "step": "On a throwaway Fabric server for Minecraft 1.21.1 (Java 21) with Java on 'Let Craft Conductor pick', put a mod built for a newer Java (25) in the mods folder that doesn't say so in its own file, or add one from a mod site, and press Start. What went wrong says '<the mod> needs a newer Java' and offers to remove it (or switch it off, for a file of your own), not to pick the Java version. Press that and start again: the server runs. When two mods carry the same newer library, it says 'A mod needs a newer Java' and offers no button, as either may be meant. Then set an older Java than Minecraft needs (version = 17 under [java] in the server's craft-conductor.toml) and press Start: now 'Let Craft Conductor pick the Java version' is offered, and after pressing it the server starts. (#624)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
