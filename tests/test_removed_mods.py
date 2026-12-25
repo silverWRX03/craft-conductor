@@ -9,6 +9,7 @@ from craft_conductor import backup, config as configmod, lock as lockmod, snapsh
 
 import conftest
 from test_hub import login
+from test_right_reason import REFUSED, _with_class
 from test_web import wait_for
 
 # The fake server; it doesn't start while a mod's file named in blame.txt is there (then: what it prints), nor without one
@@ -165,6 +166,22 @@ def test_a_failed_start_that_is_no_mods_fault_changes_nothing(server, blamed):
     s.blame("!badmod-1.0.jar|it is needed")
     assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
     assert s.start()["state"] == "running" and s.jars() == before
+
+
+@pytest.mark.parametrize("have", [["badmod"], ["badmod", "extra"]], ids=["one mod has it", "two have it"])
+def test_a_class_for_a_newer_java(server, have):
+    """Java's words name no mod. When only one has that class the start surely failed over it, and Remove is for good;
+    when it may be either's, the one that's taken off comes back (#624, #650)."""
+    s, m = server, server.d.m
+    for x in have:
+        _with_class(m.mods_dir / f"{x}-1.0.jar")
+    (m.server_dir / "fake_server.py").write_text(
+        f"import pathlib, sys\nif any(pathlib.Path('mods', x + '-1.0.jar').exists() for x in {have!r}): sys.exit({REFUSED!r})\n" + BLAMED)
+    s.blame(f"extra-1.0.jar|{BUG}")
+    p, sure = s.start()["problem"], len(have) == 1
+    assert p["title"] == ("Bad Mod needs a newer Java" if sure else "A mod needs a newer Java") and m.didnt_start() == sure, p
+    assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "badmod"})[0] == 200
+    assert s.start()["state"] == "stopped" and ("badmod-1.0.jar" in s.jars()) != sure
 
 
 def test_another_file_of_yours_makes_it_another_start(server):
