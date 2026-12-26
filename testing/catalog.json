@@ -11716,14 +11716,6 @@
     "source": "added-in-git"
   },
   {
-    "id": 1334,
-    "section": "0.31.5 candidate fixes",
-    "step": "Have a server on an older Minecraft with a mod that isn't ready for the newest one, and another mod that is. On the Updates page, press Remove it and update, and turn the internet off right after the question, so that a download fails. The update isn't done. Manage Mods still lists the mod, and its file is still in the mods folder. Turn the internet on, stop the server and press Start, with Auto-update on and with it off: the server starts on the Minecraft it had, with the mod. Press Remove it and update again with the internet on: the server moves to the new Minecraft, and only now the mod is off the list. Once more on a copy of the server from before, but while the update runs, remove the mod in Manage Mods and add it again: it's still on the list when the update is in. (#703)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
     "id": 1335,
     "section": "0.31.5 candidate fixes",
     "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project): 1.0 for an older Minecraft and 1.1 for a newer one, each with a mod file of its own in overrides/mods (core-1.0.jar, then core-1.1.jar). Make a server from 1.0 and let it start. On its Updates page, press Look for a new version of the pack, See what changes, and update to 1.1. The server moves to the newer Minecraft, with core-1.1.jar in its mods folder and no core-1.0.jar. Do it again on a new server from 1.0, with a mod file of yours added to the mods folder first: now the update isn't done, and the message names your file, not the pack's. (#722)",

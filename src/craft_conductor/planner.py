@@ -136,7 +136,6 @@ class Plan:
     needs: dict[str, list[str]] = field(default_factory=dict)
     pack_keys: set[str] = field(default_factory=set)    # mods from a modpack (held at the pack's files)
     projects: dict[str, Project] = field(default_factory=dict)  # mod key -> its project (name, slug, sides)
-    unlist: list[str] = field(default_factory=list)  # left out as asked, as "source:id": off the mod list once this is in (#703)
 
     @property
     def complete(self) -> bool:
@@ -247,14 +246,13 @@ def lowest(server: str, mod: str | None) -> str:
 class Planner:
     def __init__(self, config: Config, lock: Lock, mojang: Mojang, loader: Loader,
                  providers: dict[str, ModProvider], unmanaged: list[str] | None = None,
-                 leaving: tuple[str, frozenset[str]] | None = None, trim: Callable[[Plan], None] | None = None):
+                 trim: Callable[[Plan], None] | None = None):
         self.config = config
         self.lock = lock
         self.mojang = mojang
         self.loader = loader
         self.providers = providers
         self.unmanaged = unmanaged or []
-        self.leaving = leaving  # (Manager.leaving)
         self.trim = trim or (lambda plan: None)  # (Manager.trim: what a plan is, and whether it failed before, is known only then, #724)
         self._same: dict[tuple[str, str], Project | None] = {}  # (project key, site) -> the same mod there
 
@@ -331,9 +329,7 @@ class Planner:
         # another site's (found there, or the same mod already in the plan from there).
         alias: dict[str, str] = {}
         projects: dict[str, Project] = {}  # key -> project, to spot the same mod coming from another site
-        going = self.leaving[1] if self.leaving and self.leaving[0] == minecraft else ()
-        plan.unlist = [s.label for s in self.config.mods if s.label in going]
-        queue = deque(s for s in self.config.mods if s.label not in going)
+        queue = deque(self.config.mods)
         pack_keys: set[str] = set()  # mods from a modpack: the pack lists what else they need
         only = set(self.config.client.only)  # moved to players' mods: never on the server
 
