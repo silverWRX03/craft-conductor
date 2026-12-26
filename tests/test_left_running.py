@@ -368,7 +368,9 @@ def test_a_world_copied_there_by_hand_is_kept(server, modrinth, http, monkeypatc
     said, kept = put_back_later(m, http)
     assert len(kept) == 1 and mine.items() <= kept[0].items(), kept
     assert "The world had changed since: as it was, it's in the backup" in said
-    assert not (m.server_dir / name / "region").exists() and (m.server_dir / "mods" / "AAA-1.0.jar").exists()
+    # (one by a name of its own stays in the folder too, #689: the server's own are as they were)
+    assert (m.server_dir / name / "region").exists() == (name == "Our Castle")
+    assert (m.server_dir / "mods" / "AAA-1.0.jar").exists()
     assert (m.server_dir / "world" / "level.dat").exists() == had_one
 
 
@@ -392,7 +394,9 @@ def test_whatever_is_put_there_is_kept(server, modrinth, http, monkeypatch, rel,
     os.utime(mine, (A_YEAR_AGO,) * 2)
     said, kept = put_back_later(m, http)
     assert len(kept) == 1 and kept[0].get(rel) == b"mine" and "it's in the backup" in said, (said, [list(x) for x in kept])
-    assert not mine.exists() and (m.server_dir / "world" / "level.dat").read_text() == "before the update"
+    stays = rel in ("Castle/Castle/level.dat", "saves/Castle/level.dat", ".minecraft/saves/Castle/level.dat", "Castle/level.dat_old", "Castle.zip")
+    assert mine.exists() == stays  # (worlds and zips, #689)
+    assert (m.server_dir / "world" / "level.dat").read_text() == "before the update"
 
 
 @pytest.mark.parametrize("cut", [False, True], ids=["it failed", "it was cut off"])

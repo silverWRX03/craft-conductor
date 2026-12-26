@@ -21,7 +21,7 @@ import time
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, ownfiles, parts, private
+from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, ownfiles, parts, private, safearchive
 from .config import CONFIG_NAME
 from .http import sha1_file
 from .properties import SECRET_KEYS, read_properties
@@ -339,15 +339,36 @@ def _kept(own: list[str]) -> str:
 
 def undo_update(archive: Path, m) -> list[str]:
     """Put the server's files back after an update that failed or was cut off, its mod list being still the one from
-    before it: the names of the owner's own mod files that aren't in the backup, treated as in roll_back."""
+    before it: the names of the owner's own mod files that aren't in the backup, treated as in roll_back, and of the
+    worlds and .zip files that they put there since, which stay (ownfiles.added_since says both)."""
     note = load(archive) or {}
-    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m, undoing=True))
+    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m, undoing=True), lambda new: _put_there_since(m, new))
     ownfiles.settle(m, whole=True)
     try:
-        return _own_files_as_then(m, note.get("client_mods"), result, undoing=True)
+        own = _own_files_as_then(m, note.get("client_mods"), result, undoing=True)
     except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
         log.warning("undoing an update: couldn't put a mod file of your own back where it was: %s", e)
-        return _own_names(result["own"])
+        own = _own_names(result["own"])
+    return own + result["since"]
+
+
+def _put_there_since(m, new: Path) -> list[str]:
+    """What's at the top of the server's folder and not in its backup, unpacked at ``new``, and is a world (a folder with
+    one in it, up to two folders down) or a .zip: somebody put it there while the update went on (#689). Not the server's
+    own world (its start makes that), nor what a modpack's new version brought."""
+    from .manager import ITS_OWN
+    levels = {(read_properties(folder / "server.properties").get("level-name") or "world").split("/")[0] for folder in (m.server_dir, new)}
+    packs, out = ownfiles.the_packs_left(m), []
+    for path in sorted(m.server_dir.iterdir()):
+        name = path.name
+        if (os.path.lexists(new / name) or safearchive.is_link(path) or name.lower() in ITS_OWN
+                or any(parts.part_of(name, level) for level in levels)):
+            continue
+        found = [path] if path.suffix.lower() == ".zip" and path.is_file() else [
+            p for down in ("", "*/", "*/*/") for x in ("level.dat", "level.dat_old") for p in path.glob(down + x)]
+        if any(p.relative_to(m.server_dir).as_posix() not in packs for p in found):
+            out.append(name)
+    return out
 
 
 def restore_files(archive: Path, m) -> tuple[dict, str]:

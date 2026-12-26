@@ -450,7 +450,8 @@ def _restore_filter(staging: Path, skipped: safearchive.Skipped):
     return check
 
 
-def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = tuple) -> dict:
+def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = tuple,
+            since: Callable[[Path], Iterable[str]] = lambda new: ()) -> dict:
     """Replace ``server_dir`` with the archive's contents.
 
     The backup is unpacked next to the server first (``<dir>.restoring``); the server is only
@@ -466,11 +467,17 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
     ``own``: gives the mod files of the owner's own in the server folder ("mods/x.jar", or "mods/x.jar.disabled"),
     asked once the backup is unpacked (that can take minutes, and one may be added meanwhile). One the backup hasn't
     got would be gone for good: it's kept, switched off, and ``result["own"]`` says as which file (#595).
+
+    ``since``: gives what else stands in the server folder and stays, by its name there, when it's asked with the unpacked
+    server folder. It's moved into that one, as what the backup left out, and ``result["since"]`` has the names (#689).
     """
     staging = server_dir.with_name(server_dir.name + ".restoring")
     aside = server_dir.with_name(server_dir.name + ".replaced")
     recover(server_dir)
     if staging.exists():
+        if not _put_back_kept(staging, server_dir):  # (never deleted with something of the server's in it)
+            raise RestoreError(f"files of the server's that a restore before this one had moved couldn't be put back: they're in {staging}. "
+                               "The server was left as it was")
         rmtree(staging)
     try:
         size = archive.stat().st_size
@@ -501,6 +508,10 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
         for rel in own():
             if (as_file := keep_switched_off(server_dir / rel, staging / "server" / rel)) is not None:
                 kept_own[rel] = PurePosixPath(rel).with_name(as_file).as_posix()
+        if stays := list(since(staging / "server")):
+            _note_kept(staging, [*result["kept"], *stays])
+            for name in stays:
+                removal.rename(server_dir / name, staging / "server" / name, wait=5)
     except BaseException as e:
         _drop_staging(staging, server_dir)
         reason = _why(e, server_dir)
@@ -538,7 +549,7 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
     rmtree(aside, ignore_errors=True)
     if aside.exists():
         log.warning("the backup is in place, but the server folder it replaced couldn't be deleted: it's in %s", aside)
-    return {**result, "own": kept_own}
+    return {**result, "own": kept_own, "since": stays}
 
 
 OFF = ".disabled"  # (a mod file with this after its name isn't loaded: Manager.set_jar)
@@ -618,8 +629,7 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
             text, theirs = parts.properties_without_secrets(restored)
             private.write_bytes(new / "server.properties",
                                 parts.properties_with_secrets(text, {**mine, **theirs}).encode("latin-1"))
-    (staging / KEPT).parent.mkdir(parents=True, exist_ok=True)
-    (staging / KEPT).write_text(json.dumps(kept), encoding="utf-8")  # (first: an interruption puts them back)
+    _note_kept(staging, kept)
     for rel in kept:
         (new / rel).parent.mkdir(parents=True, exist_ok=True)
         os.replace(server_dir / rel, new / rel)
@@ -627,6 +637,18 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
         log.warning("restoring: the backup's %s couldn't be opened (%s); the server's own were kept",
                     " and ".join(sorted(locked - opened)), why)
     return {"locked": sorted(locked), "opened": sorted(opened), "why": why, "kept": kept}
+
+
+def _note_kept(staging: Path, kept: list[str]) -> None:
+    """Before any of these is moved from the server folder into the unpacked one: an interruption puts them back."""
+    path = staging / KEPT
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(kept, f)
+        f.flush()
+        os.fsync(f.fileno())  # (it's for when the power goes)
+    private.replace(tmp, path)
 
 
 def _left_out(staging: Path) -> list[str]:

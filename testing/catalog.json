@@ -11330,5 +11330,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1314,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server that's off, add a mod that stops Minecraft (the packed mod of test 1297 will do as a file of your own on the Mods page, with another mod to install). As soon as the message says that the server is started to check it, copy a world of yours into the server's folder under a name of its own (Our Castle) and a .zip file beside it. The start fails and the server is put back as it was. The message says that both were added since the update began and are kept in the server's folder, and there they are, whole. (#689)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
