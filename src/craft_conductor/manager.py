@@ -428,24 +428,27 @@ class Manager:
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         return (f"the update ({title}) was interrupted, so the backup {archive.name} was put back"
-                + (f". The world had changed since: as it was, it's in the backup {kept.name}" if kept else ""))
+                + (f". The world had changed since: as it was, it's in the backup {', '.join(kept)}" if kept else ""))
 
-    def _keep_played(self, journal: dict, title: str, archive: Path) -> Path | None:
+    def _keep_played(self, journal: dict, title: str, archive: Path) -> list[str]:
         """Before the backup made before an interrupted update is put back: a backup of the world as it is now, if it
         isn't as it was before the update. A Minecraft the update had started, left running when Craft Conductor was
         ended by force, may have been played on for hours (#609), or someone put a world of their own there (#680).
-        None when it's all as it was then. When in doubt, it's made: one too many is no harm. Made once: when putting
-        the backup back then fails, the next go finds it noted."""
+        No name when it's all as it was then. When in doubt, it's made: one too many is no harm. Made once: when putting
+        the backup back then fails, the next go finds it noted. (Cut off once that's back, the next go makes one more, and
+        both are named: what was played is in the first.)"""
         try:
             since, made = float(journal.get("started") or 0), float(journal.get("kept_at") or 0)
         except (TypeError, ValueError):
             since = made = 0.0
-        before = self.config.backups.dir / Path(str(journal.get("kept") or "-")).name
+        noted = journal.get("kept") or []
+        noted = [Path(str(x)).name for x in (noted if isinstance(noted, list) else [noted])]
+        there = [x for x in noted if made and (self.config.backups.dir / x).is_file()]
         at, (worlds, newest) = time.time(), self._worlds()
         # (a note by an earlier version says only when it began)
         same = worlds == journal["worlds"] if "worlds" in journal else newest <= max(since, made)
-        there = before if made and before.is_file() else None
-        if not worlds or same and (there or not made and newest < math.inf):  # (not when that one was deleted meanwhile)
+        last = there and there[-1] == noted[-1]  # (not when that one was deleted meanwhile)
+        if not worlds or same and (last or not made and newest < math.inf):
             return there
         from . import snapshots
         cfg = self.config.backups
@@ -456,9 +459,10 @@ class Manager:
                                f"played on since. It couldn't be backed up, so the backup {archive.name} wasn't put "
                                f"back: {e}") from e
         snapshots.record(kept, self, ["world"])
-        self._journal_write({**journal, "kept": kept.name, "kept_at": at, "worlds": worlds})
+        there.append(kept.name)
+        self._journal_write({**journal, "kept": there, "kept_at": at, "worlds": worlds})
         log.warning("the world has changed since that update: as it is now, it's in the backup %s", kept.name)
-        return kept
+        return there
 
     def _worlds(self) -> tuple[str, float]:
         """The worlds in the server's folder, and whatever else is there that isn't Minecraft's own, a mod or a setting (a
