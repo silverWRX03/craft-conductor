@@ -2,6 +2,7 @@
 
 import pytest
 
+from craft_conductor import config as configmod
 from craft_conductor.config import ModSpec
 from craft_conductor.http import HttpError
 from craft_conductor.mods.curseforge import API, CurseForgeProvider
@@ -9,6 +10,7 @@ from craft_conductor.mods.modrinth import API as MODRINTH, ModrinthProvider
 from craft_conductor.web import mod_requirements
 
 from cfstand import CurseForge
+from test_hub import login
 from test_planner import planner
 
 
@@ -65,3 +67,82 @@ def test_a_library_with_many_files_for_other_loaders_is_found(http, index):
     http.json[f"{API}/mods/701/files"] = listing
     assert provider.resolve(ModSpec("curseforge", "700"), "1.21.1", ("fabric",), "release").dependencies == ["701"]
     assert provider.resolve(ModSpec("curseforge", "701"), "1.21.1", ("fabric",), "release").version_id == str(mine["id"])
+
+
+@pytest.fixture
+def shop(hub_env, monkeypatch):
+    """The test server with CurseForge switched on."""
+    hub, c = hub_env
+    login(c)
+    m = hub.get("alpha").m
+    load = m.reload_config
+
+    def reload_config(*a, **kw):
+        out = load(*a, **kw)
+        m.providers["curseforge"] = CurseForgeProvider(hub.http, "key")
+        m.config.curseforge_api_key = "key"
+        return out
+    monkeypatch.setattr(m, "reload_config", reload_config)
+    reload_config()
+    hub.http.json[f"{MODRINTH}/search"] = {"hits": [], "total_hits": 0}
+    return hub, c, CurseForge(hub.http), m
+
+
+def add(shop, mod_id: str, **more) -> dict:
+    _, c, _, _ = shop
+    status, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": [{"source": "curseforge", "id": mod_id, "name": "It", **more}]})
+    assert status == 200, r
+    return r
+
+
+def listed(shop) -> list[str]:
+    return [f"{x.source}:{x.id}" for x in configmod.load(shop[3].config.root).mods]
+
+
+def test_a_mod_that_fits_is_added_with_what_it_needs(shop):
+    _, _, site, m = shop
+    site.add(700, "backpacks", "Backpacks", ["1.21.1"], ["Fabric", "NeoForge"], deps=[701, 702])
+    site.add(701, "neolib", "Neo Lib", ["1.21.1"], ["NeoForge"], index=True)
+    site.add(702, "lib", "Lib", ["1.21.1"], ["Fabric"])
+    assert add(shop, "700")["added"] == ["Backpacks"] and "curseforge:backpacks" in listed(shop)
+    assert m.planner().plan_for("1.21.1").blockers == []
+
+
+def test_a_mod_that_doesnt_fit_isnt_added_and_its_said_why(shop):
+    """It was added without a word, and no update went in after that (#728)."""
+    hub, _, site, _ = shop
+    before = listed(shop)
+    site.add(700, "backpacks", "Backpacks", ["1.21.1"], ["Fabric"], deps=[701])
+    site.add(701, "oldlib", "Old Lib", ["1.20.1"], ["Fabric"])
+    site.add(710, "neomod", "Neo Mod", ["1.21.1"], ["NeoForge"])
+    hub.http.json[f"{API}/mods/710/files"] = {"data": [site.files[710]]}  # (the site's own filter lets it through)
+    site.add(720, "quiet", "Quiet Mod", ["1.21.1"], ["Fabric"])
+    hub.http.json[f"{API}/mods/720/files"] = HttpError("x", 503, "down")
+    for mod_id, why in (("700", "Backpacks requires Old Lib, but no compatible Old Lib release was found"),
+                        ("710", "Neo Mod has no Fabric build for Minecraft 1.21.1"), ("720", "couldn't check Quiet Mod")):
+        r = add(shop, mod_id)
+        assert r["added"] == [] and why in r["skipped"][0]["reason"], r
+    assert listed(shop) == before
+
+
+def test_a_mod_with_only_early_builds_asks_first(shop):
+    _, _, site, m = shop
+    site.add(700, "fresh", "Fresh", ["1.21.1"], ["Fabric"], release=2)
+    site.add(701, "wants", "Wants", ["1.21.1"], ["Fabric"], deps=[700])
+    for mod_id in ("700", "701"):
+        r = add(shop, mod_id)
+        assert r["added"] == [] and r["skipped"][0]["early"] == "beta" and r["skipped"][0]["reason"].startswith("Fresh only has beta builds"), r
+    assert add(shop, "700", channel="beta")["added"] == ["Fresh"]
+    assert m.planner().plan_for("1.21.1").blockers == []
+
+
+def test_the_mod_browser_shows_only_files_for_this_loader(shop):
+    hub, c, site, _ = shop
+    site.add(710, "neomod", "Neo Mod", ["1.21.1"], ["NeoForge"])
+    hub.http.json[f"{API}/mods/710/files"] = {"data": [site.files[710]]}
+    site.add(711, "fabmod", "Fab Mod", ["1.21.1"], ["Fabric"])
+    site.add(712, "down", "Down Mod", ["1.21.1"], ["Fabric"])
+    hub.http.json[f"{API}/mods/712/files"] = HttpError("x", 503, "down")
+    status, r, _ = c.get("/api/servers/alpha/browse/search?type=mod&q=mod&source=curseforge")
+    assert status == 200 and {x["name"]: x["channel"] for x in r["results"]} == {"Fab Mod": "release", "Down Mod": None}, r
+    assert r["hidden"] == 1

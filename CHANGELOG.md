@@ -150,6 +150,7 @@ its fix will say which version it's in.
 - Prism Launcher showed no name, or only a part, for a server with a comma, a semicolon or quotes in its name; with quotes, the server's address and the memory setting were lost too. Your friends' next **Update** puts a game that's there already right (#719).
 - **Check my setup** and the Friends page said that a playit.gg address leads to another server when the server's name has colours, though it was the right one (#714).
 - A mod from CurseForge with one file for several loaders couldn't be installed when it needs another loader's library there, and no other update went in while it was on the list: Zoomify on a NeoForge server, for example. What's only for other loaders is left out now, as for mods from Modrinth (#716).
+- **Add** in the mod browser took mods from CurseForge that can't be installed (they need a mod that has no version for your Minecraft, or are for another loader), and after that no update went in. It says why now, as for mods from Modrinth, and asks when there are only early builds. The browser no longer lists mods whose files are for another loader (#728).
 
 ## 0.31.4 (2026-12-19)
 

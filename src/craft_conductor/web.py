@@ -1528,7 +1528,7 @@ def mod_requirements(provider: ModrinthProvider, mod_id: str, loaders: tuple[str
             f: ModFile = sites[source].resolve(spec, version, loaders, channel)
         except Unavailable:
             return None
-        return {"deps": [(source, x) for x in f.dependencies], "channel": None}
+        return {"deps": [(source, x) for x in f.dependencies], "channel": f.channel}
 
     same: dict[tuple[str, str], Any] = {}
 
@@ -4388,14 +4388,14 @@ class Api:
 
     def _list_server_mod(self, source: str, project, required: bool, early: str | None = None) -> list[dict]:
         """Put a mod in craft-conductor.toml (it's installed with the next update); returns the mods it
-        needs, which come along (mod_requirements' answers: name, id, slug, environment...). A Modrinth
-        mod without a build for this server is refused."""
+        needs, which come along (mod_requirements' answers: name, id, slug, environment...). A mod
+        without a build for this server is refused (from Modrinth or CurseForge, #728)."""
         deps = []
-        if source == "modrinth" and self.m.loader.mod_loaders:
+        if source in ("modrinth", "curseforge") and self.m.loader.mod_loaders:
             # Only mods that work on this server's Minecraft, and say what comes along with them.
             try:
-                req = mod_requirements(self._modrinth(), project.id, self.m.loader.mod_loaders, self.m.lock.minecraft,
-                                       channel=lowest(self.m.config.updates.mod_channel, early),
+                req = mod_requirements(self._modrinth(), project.id if source == "modrinth" else project.key,
+                                       self.m.loader.mod_loaders, self.m.lock.minecraft, channel=lowest(self.m.config.updates.mod_channel, early),
                                        curseforge=self.m.providers.get("curseforge"))
             except (ModError, HttpError, Unavailable) as e:
                 raise ApiError(400, f"couldn't check {project.name}'s required mods: {e}") from e
@@ -4422,14 +4422,14 @@ class Api:
         return deps
 
     def _early_only(self, project, has_release: bool) -> tuple[str, list[str], bool] | None:
-        """A Modrinth mod that can't be added with release builds: the early channel (beta, else alpha)
+        """A mod that can't be added with release builds: the early channel (beta, else alpha)
         it and what it needs can be, the mods that only have such builds (the mod itself only when it
         has no release: ``has_release``, what it needs failed), and whether the mod takes an early build
         itself with that channel; None when none can be had."""
         for channel in ("beta", "alpha"):
             try:
-                req = mod_requirements(self._modrinth(), project.id, self.m.loader.mod_loaders, self.m.lock.minecraft,
-                                       channel=channel, curseforge=self.m.providers.get("curseforge"))
+                req = mod_requirements(self._modrinth(), project.id if project.source == "modrinth" else project.key,
+                                       self.m.loader.mod_loaders, self.m.lock.minecraft, channel=channel, curseforge=self.m.providers.get("curseforge"))
             except (ModError, HttpError, Unavailable):
                 return None
             if req is not None and req["compatible"]:
