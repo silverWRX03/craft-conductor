@@ -5370,5 +5370,6 @@
   "{setting}: the modpack has its own.": "{setting}: 모드팩에 자체 설정이 있습니다.",
   "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "포트: 모드팩은 {now}을(를) 원하지만 여기서 이미 쓰고 있어 선택한 포트를 유지합니다: {chosen}.",
   "The modpack wanted remote control of the server on; it stays off.": "모드팩이 서버 원격 제어를 켜려고 했습니다. 원격 제어는 꺼진 상태로 유지됩니다.",
-  "The modpack brought its own list of operators or allowed players; it wasn't used.": "모드팩에 자체 관리자 또는 허용된 플레이어 목록이 있었습니다. 이 목록은 사용하지 않았습니다."
+  "The modpack brought its own list of operators or allowed players; it wasn't used.": "모드팩에 자체 관리자 또는 허용된 플레이어 목록이 있었습니다. 이 목록은 사용하지 않았습니다.",
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path}을(를) 삭제하지 않았습니다. 유지되는 {link}이(가) 그곳으로 이어지기 때문입니다(링크 또는 정션)"
 }

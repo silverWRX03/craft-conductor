@@ -5370,5 +5370,6 @@
   "{setting}: the modpack has its own.": "{setting}: Das Modpack hat eine eigene Einstellung.",
   "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Port: Das Modpack will {now}, der hier schon benutzt wird, deshalb bleibt deiner: {chosen}.",
   "The modpack wanted remote control of the server on; it stays off.": "Das Modpack wollte die Fernsteuerung des Servers einschalten; sie bleibt aus.",
-  "The modpack brought its own list of operators or allowed players; it wasn't used.": "Das Modpack brachte eine eigene Liste mit Operatoren oder zugelassenen Spielern mit; sie wurde nicht verwendet."
+  "The modpack brought its own list of operators or allowed players; it wasn't used.": "Das Modpack brachte eine eigene Liste mit Operatoren oder zugelassenen Spielern mit; sie wurde nicht verwendet.",
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} wurde nicht gelöscht, weil {link} bleibt und dorthin führt (ein Link oder eine Junction)"
 }

@@ -5370,5 +5370,6 @@
   "{setting}: the modpack has its own.": "{setting}: لحزمة الإضافات إعدادها الخاص.",
   "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "المنفذ: تريد حزمة الإضافات {now}، وهو مستخدم هنا بالفعل، لذلك يبقى منفذك: {chosen}.",
   "The modpack wanted remote control of the server on; it stays off.": "أرادت حزمة الإضافات تشغيل التحكم عن بُعد في الخادم؛ يبقى متوقفًا.",
-  "The modpack brought its own list of operators or allowed players; it wasn't used.": "جلبت حزمة الإضافات قائمتها الخاصة بالمشرفين أو اللاعبين المسموح لهم؛ لم تُستخدم."
+  "The modpack brought its own list of operators or allowed players; it wasn't used.": "جلبت حزمة الإضافات قائمتها الخاصة بالمشرفين أو اللاعبين المسموح لهم؛ لم تُستخدم.",
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "لم يُحذف {path}، لأن {link} يبقى ويؤدي إليه (رابط أو وصلة)"
 }

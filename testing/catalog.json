@@ -11114,5 +11114,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1290,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a Craft Conductor folder made for this test, make two servers, Alpha and Beta, and press Back up now once on each one's Backups page. Quit Craft Conductor. In Alpha's folder rename backups to saves, and in its craft-conductor.toml, under [backups], write dir = \"D:/other backups\" (a new folder outside the Craft Conductor folder). In Beta's backups folder make a junction to Alpha's world folder (Command Prompt: mklink /J \"<Beta's folder>\\backups\\linked\" \"<Alpha's folder>\\server\\world\"). Start Craft Conductor and open Uninstall Craft Conductor…, tick servers and leave backups unticked. Before you press Uninstall: Kept names Alpha's saves folder, and For you to do says that Alpha's world wasn't deleted because the junction leads to it. Go through with it: both servers are gone, but the backup in saves, Beta's backup and everything in Alpha's world are still there, and the report says the same. Do it again with one new server whose server\\mods folder was moved into its own backups folder, with a junction in its place, and only backups ticked: the backup is gone, the server still has its mods, and the report names that folder. Last, two ordinary servers with a backup each and only servers ticked: the list and the report say nothing about links (#656).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
