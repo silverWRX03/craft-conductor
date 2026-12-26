@@ -182,6 +182,16 @@ def test_a_damaged_note(server, http, modrinth, monkeypatch, note, then):
     assert world(m.server_dir) == REAL
 
 
+def test_with_a_file_where_its_folder_was(server, http, monkeypatch):
+    m, without = server
+    put(m.server_dir.with_name("server.restoring"), {backup.KEPT: b'["maps/web", "world"]', "server/maps/web/a.png": b"mine"})
+    put(m.server_dir, {"maps": b"a file"})
+    now = fresh(m, http)
+    now.recover()
+    kept, = beside(m)
+    assert f"{LOOK}{kept}: look there" in now.recovered["message"] and (kept / "server/maps/web/a.png").read_bytes() == b"mine"
+
+
 def test_a_damaged_note_with_nothing_left(server, http, monkeypatch):
     """Cut off after the folders were swapped: there's nothing of the server's in it."""
     m, without = server
