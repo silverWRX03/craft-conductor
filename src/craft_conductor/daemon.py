@@ -1041,6 +1041,8 @@ class Daemon:
                 if idle:
                     self._watch_config()
                     self._watch_lock()
+                else:
+                    self.m.watch_list()
                 self._run_schedules(idle)  # (busy too: a time that comes meanwhile waits, it isn't skipped)
                 if idle:
                     self._watch_lag()
@@ -1409,7 +1411,8 @@ class Daemon:
 
         def copys(cfg):  # (an update that goes without some mods is tried that way too)
             m = make(cfg)
-            m.leaving = leaving
+            if leaving:
+                m.go_without(*leaving)
             return m
         r = rehearsal.Rehearsal(self, copys, target=target, minutes=minutes or rehearsal.WATCH_DEFAULT)
         r.for_fingerprint = fingerprint
@@ -1455,7 +1458,8 @@ class Daemon:
         """The admin's answer to a reminder: update without the mods that haven't caught up. They go from the mod list once
         the update is in: when it isn't done, the server keeps them (#703)."""
         self._check_left_running()
-        self.m.leaving, said = (version, frozenset(mods)), ""
+        self.m.go_without(version, mods)
+        said = ""
         try:
             said = self.check_for_updates(force=True, target=version)
         finally:

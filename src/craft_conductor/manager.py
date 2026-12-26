@@ -160,6 +160,14 @@ def left_out(lock: Lock, plan: Plan) -> None:
     lock.players = [copy.copy(m) for m in plan.players]
 
 
+def _chosen_since(mod: str, then: list[str], now: list[str]) -> bool:
+    """Whether ``mod`` was taken off the mod list since it was ``then``, or added again: that puts it at the end, behind the ones
+    that came after it."""
+    if mod not in now or mod not in then:
+        return True
+    return not set(then[then.index(mod) + 1:]).isdisjoint(now[:now.index(mod)])
+
+
 def config_stamp(config) -> tuple | None:
     """What craft-conductor.toml looked like when it was last read (its time and size): a different one
     means it was changed since, by hand or by another program."""
@@ -199,6 +207,10 @@ class Manager:
         self.put_off: set[str] = set()
         #: the mods ("source:id") that an update to this Minecraft was asked to go without: they stay on the list until it's in (#703)
         self.leaving: tuple[str, frozenset[str]] | None = None
+        #: the ones of them that nobody took off or added again by hand since, and the mod list as it was then (go_without)
+        self._going: list[str] = []
+        self._list_then: list[str] = []
+        self._list_stamp: tuple | None = None
         self._found: dict[str, str] = {}  # what the last check found the listed mods to be: "source:id" as listed -> key
         self._launching, self.closing = threading.Lock(), False  # (no_more_starts)
         #: called with every line of server output (the web UI's console uses this)
@@ -272,7 +284,8 @@ class Manager:
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
-                                 "undone": self._new_in(plan), "started": time.time(), "worlds": worlds, "unlist": plan.unlist})
+                                 "undone": self._new_in(plan), "started": time.time(), "worlds": worlds,
+                                 "unlist": [x for x in plan.unlist if x in self._going], "listed": self._list_then})
 
     def off_in(self, plan: Plan) -> list[str]:
         """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if the server doesn't start."""
@@ -318,12 +331,51 @@ class Manager:
             except OSError as e:  # (tried again the next time)
                 log.warning("couldn't note that a mod of an undone update was taken off the list: %s", e)
 
-    def _off_the_list(self, mods: list[str]) -> None:
+    def go_without(self, version: str, mods: Collection[str]) -> None:
+        """The next update to this Minecraft is asked to go without these mods ("source:id", see ``leaving``)."""
+        with self._noting:
+            self.leaving, self._going, self._list_then = (version, frozenset(mods)), list(mods), [s.label for s in self.config.mods]
+
+    def _newer_choice(self, listed: list[str]) -> None:
+        """The mod list is ``listed`` now. A mod that was taken off it by hand since an update was asked to go without it, or
+        added again, is the owner's to say: that update doesn't take it off the list any more (#703)."""
+        with self._noting:
+            going = [x for x in self._going if not _chosen_since(x, self._list_then, listed)]
+            if len(going) == len(self._going):
+                return
+            self._going = going
+            if self.leaving:
+                self.leaving = (self.leaving[0], frozenset(going))
+            try:  # (for one that's cut off)
+                if self.journal_path.exists():
+                    journal = json.loads(private.read_text(self.journal_path))
+                    left = [x for x in journal.get("unlist") or [] if x in going]
+                    if left != (journal.get("unlist") or []):
+                        self._journal_write({**journal, "unlist": left})
+            except (OSError, ValueError, TypeError, AttributeError) as e:
+                log.warning("couldn't note that the mod list was changed during the update: %s", e)
+
+    def watch_list(self) -> None:
+        """While an update runs, craft-conductor.toml isn't read again when it's changed by hand or by a command: only looked
+        at for the mods it was asked to go without (a mod may go and come back before it's done)."""
+        stamp = config_stamp(self.config) if self._going else None
+        if stamp is None or stamp in (self._list_stamp, self.config_stamp):
+            return
+        from . import config as configmod
+        self._list_stamp = stamp
+        try:
+            listed = [s.label for s in configmod.load(self.config.root).mods]
+        except Exception:  # (half-typed: looked at again when it changes again)
+            return
+        self._newer_choice(listed)
+
+    def _off_the_list(self, mods: list[str], listed: list[str]) -> None:
         """An update that was asked to go without these mods ("source:id") is in: only now they go from craft-conductor.toml,
-        so that one that isn't done leaves them there (#703)."""
+        so that one that isn't done leaves them there (#703). Not one that was added again since the list was ``listed``."""
         from . import config as configmod
         try:
-            for source, _, mod_id in (str(x).partition(":") for x in mods):
+            now = [s.label for s in configmod.load(self.config.root).mods] if mods else []
+            for source, _, mod_id in (x.partition(":") for x in map(str, mods) if not _chosen_since(x, listed, now)):
                 if configmod.remove_mod(self.config.path, source, mod_id):
                     log.info("removed %s from craft-conductor.toml, as the server moved to Minecraft %s", mod_id, self.lock.minecraft)
             if mods:
@@ -333,10 +385,11 @@ class Manager:
 
     def _journal_end(self) -> None:
         ownfiles.settle(self)
-        try:
-            self.journal_path.unlink(missing_ok=True)
-        except OSError as e:  # (harmless: a note older than the lock file counts as finished)
-            log.warning("couldn't remove %s: %s", self.journal_path.name, e)
+        with self._noting:  # (_newer_choice writes it too)
+            try:
+                self.journal_path.unlink(missing_ok=True)
+            except OSError as e:  # (harmless: a note older than the lock file counts as finished)
+                log.warning("couldn't remove %s: %s", self.journal_path.name, e)
         self._forget_undone()
 
     def forget_interrupted_update(self, needed: Collection[str] = ()) -> str:
@@ -415,7 +468,7 @@ class Manager:
         rmtree(self.staging_dir, ignore_errors=True)  # (its downloads, no longer needed either way)
         if journal.get("lock") != self._lock_stamp():
             # The new craft-conductor.lock.json was saved: the update had finished, only the note was left.
-            self._off_the_list(journal.get("unlist") or [])
+            self._off_the_list(journal.get("unlist") or [], journal.get("listed") or [])
             self._journal_end()
             return f"the update ({title}) had finished"
         if archive is None:  # (a first install into an empty folder: there was nothing to keep)
@@ -557,6 +610,7 @@ class Manager:
             cf.api_key = new.curseforge_api_key
         hold(self.providers, new.pins)
         self.config_stamp = stamp
+        self._newer_choice([s.label for s in new.mods])
         self._forget_undone()
 
     # ------------------------------------------------------------- planning
@@ -1005,7 +1059,8 @@ class Manager:
                 held = self.config.server.loader_version
                 if e.status not in (400, 404) or not held or held != plan.loader_version or held not in e.url:
                     raise
-                name = LOADER_NAMES.get(self.loader.name, self.loader.name)  # (a modpack's build that was taken down, #734; Fabric's site says 400)
+                # (a modpack's build that was taken down, #734: Fabric's site says 400)
+                name = LOADER_NAMES.get(self.loader.name, self.loader.name)
                 raise UpgradeError(f"{name} {held} isn't available any more: choose another version of the modpack, or change "
                                    "loader_version in craft-conductor.toml") from e
         return Staged(self.staging_dir, java, info.java_major, runtime)
@@ -1262,7 +1317,7 @@ class Manager:
             return self._rollback(plan, title, e, archive, (restart or was_running) and make_backup)
         finally:
             rmtree(self.staging_dir, ignore_errors=True)
-        self._off_the_list(plan.unlist)
+        self._off_the_list([x for x in plan.unlist if x in self._going], self._list_then)
         self._journal_end()  # (the new lock file is saved: the update is done)
 
         if archive is not None and not worth_keeping:
