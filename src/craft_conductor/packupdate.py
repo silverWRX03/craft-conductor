@@ -46,6 +46,7 @@ from .modpack import MODRINTH_FILE, ModpackError
 from .parts import IP_FILES, LOG_FOLDERS, OLD_PLAYER_FILES, PLAYER_FILES
 from .planner import installed
 from .properties import as_minecraft_reads, number, read_properties, remotely_controlled, take_over, write_properties
+from .removal import rmtree
 
 log = logging.getLogger(__name__)
 
@@ -132,14 +133,14 @@ def open_member(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> safearchive.Memb
 
 
 def put_file(server_dir: Path, parts: tuple[str, ...], put, root: Path | None = None):
-    """One of a pack's own files into the server folder: ``put(folder)`` writes it (its answer comes back). In
-    server.properties, the settings a server keeps as its own stay as they are (properties.take_over).
+    """One of a pack's own files into the server folder, whole or not at all: ``put(folder)`` writes it (its answer comes
+    back). In server.properties, the settings a server keeps as its own stay as they are (properties.take_over).
     ``root``: of a new server, whose setup remembers which settings, and which files for its world, came from the pack."""
     if not is_settings(server_dir, parts):
         if root:
             from .setup import put_packs_file
             return put_packs_file(root, server_dir, parts, put)
-        return put(server_dir)
+        return _put_whole(server_dir, parts, put)
     if safearchive.is_link(server_dir / SERVER_SETTINGS):
         raise safearchive.UnsafeName("it would replace a link")
     done, theirs = _packs_settings(server_dir, parts, put)
@@ -148,6 +149,34 @@ def put_file(server_dir: Path, parts: tuple[str, ...], put, root: Path | None = 
         note_packs_settings(root, theirs)
     take_over(server_dir / SERVER_SETTINGS, theirs)
     return done
+
+
+def _half_written(server_dir: Path) -> Path:
+    """Where a pack's file is until all of it is there: beside the server's folder, as a backup that's put back is. (It's cleared
+    away at each start, so its name is nobody else's.)"""
+    return server_dir.with_name(server_dir.name + ".craft-conductor-pack")
+
+
+def _put_whole(server_dir: Path, parts: tuple[str, ...], put):
+    """``put(folder)`` writes one of a pack's files, and then it's moved to its place: one that's half there (a full disk, or
+    ended by force) would be taken for the person's, a world's level.dat too (#689)."""
+    target, away = server_dir.joinpath(*parts), _half_written(server_dir)
+    above = [server_dir.joinpath(*parts[:n]) for n in range(1, len(parts))]
+    if safearchive.is_link(target) or target.is_dir() or any(safearchive.is_link(p) or p.exists() and not p.is_dir() for p in above):
+        return put(server_dir)  # (it says why it can't be)
+    try:
+        away.mkdir(exist_ok=True)
+        done, whole = put(away), away.joinpath(*parts)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            if target.exists():
+                shutil.copymode(target, whole)
+            private.replace(whole, target)
+        except OSError:  # (the running server has the one that's there open, say)
+            return put(server_dir)
+        return done
+    finally:
+        rmtree(away, ignore_errors=True)
 
 
 def is_settings(server_dir: Path, parts: tuple[str, ...]) -> bool:
@@ -538,7 +567,9 @@ class Change:
         server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else _saved(self.m)
         self.files, own = {}, server_dir / SERVER_SETTINGS
         there = own.is_file()
-        worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")}  # (not one that only comes in now)
+        left = ownfiles.the_packs_left(self.m)  # (nobody played these yet: an update that was cut off was putting them in)
+        worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")  # (not one that only comes in now)
+                  if p.relative_to(server_dir).as_posix() not in left}
         coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)
                   and not is_settings(server_dir, PurePosixPath(rel).parts)}
         # Your own mod files by the name of one that comes (asked before those are noted).
@@ -745,6 +776,7 @@ def recover(m, went_in: str) -> str:
     """Put an update of the pack that was cut off right, after the server's files were (Manager.recover). The settings said
     the new version from its first moment on: it was never offered again, and the version after it took its mods for ones
     held by hand (#644). What there's to say, a line each ("": nothing)."""
+    rmtree(_half_written(m.server_dir), ignore_errors=True)
     note, details = _cut_off(m), []
     if not note:
         return ""

@@ -1396,13 +1396,79 @@ def test_what_a_modpacks_new_version_brought_goes_with_it(make_config, http, mod
     assert update(m).ok
     before = files_of(m.server_dir)
     publish(http, "PACKV002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [good, crash],
-            {"overrides/extras.zip": "the pack's", "overrides/saves/Lobby/level.dat": "the pack's"})
+            {"overrides/extras.zip": "the pack's", "overrides/saves/Lobby/level.dat": "the pack's", "server-overrides/saves/LOBBY/level.dat": "its last"})
     came = []
     while_it_starts(m, lambda: (came.extend(sorted(files_of(m.server_dir))), put(m.server_dir, CASTLE)))
     with pytest.raises(modpack.ModpackError, match="rolled back") as e:
         packupdate.run(daemon_of(m), "PACKV002")
     assert {"extras.zip", "saves/Lobby/level.dat"} <= set(came)
     assert files_of(m.server_dir) == {**before, **CASTLE} and (STAYS + "Our Castle") in str(e.value), str(e.value)
+
+
+@pytest.fixture
+def new_files(make_config, http, modrinth):
+    """``go(same_mods)``: a server made from a modpack whose next version brings a world, a .zip and other settings, and those files."""
+    def go(same_mods):
+        for n, files in ((1, {"config/a.txt": "one"}), (2, new := {"config/a.txt": "two", "extras.zip": "the pack's", "Lobby/level.dat": "the pack's",
+                                                                   "Lobby/region/r.0.0.mca": "the pack's"})):
+            good = build(http, modrinth, "GOODMODA", f"GOODV00{1 if same_mods else n}", "Good Mod")
+            publish(http, f"PACKV00{n}", f"Test Pack 1.{n}", f"2026-0{n}-01T00:00:00Z", [good], {f"overrides/{k}": v for k, v in files.items()})
+        cfg = make_config()
+        modpack.apply(cfg.root, "PACKV001", http)
+        m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+        assert update(m).ok
+        return m, {k: v.encode() for k, v in new.items()}
+    return go
+
+
+@pytest.mark.parametrize("same_mods", [False, True], ids=["other mods too", "only its own files"])
+@pytest.mark.parametrize("ends", ["a full disk", "by force"])
+@pytest.mark.parametrize("name", ["Lobby/level.dat", "Lobby/region/r.0.0.mca", "extras.zip", "config/a.txt"])
+def test_a_modpacks_file_thats_half_there_is_nobodys(new_files, http, monkeypatch, name, ends, same_mods):
+    """A half level.dat, or .zip, wasn't the pack's by its checksum, so it was kept as the person's when the update was put
+    back; the next update left that broken world as it was."""
+    m, new = new_files(same_mods)
+    before, real, left = files_of(m.server_dir), packupdate.copy_member, []
+
+    def half(z, member, folder, parts):
+        done = real(z, member, folder, parts)
+        if "/".join(parts) == name:
+            folder.joinpath(*parts).write_bytes(b"th")
+            left.extend(k for k, v in files_of(m.server_dir).items() if v == b"th")
+            raise OSError(28, "No space left on device") if "disk" in ends else Off
+        return done
+    with monkeypatch.context() as mp:
+        mp.setattr(packupdate, "copy_member", half)
+        if ends == "by force":
+            mp.setattr(packupdate, "rmtree", lambda *a, **k: None)
+        with pytest.raises(Off if ends == "by force" else (OSError, modpack.ModpackError)) as e:
+            packupdate.run(daemon_of(m), "PACKV002")
+    assert not left and "Added since" not in str(e.value) and nothing_beside(m) is (ends != "by force")
+    now = fresh(m, http)
+    now.recover()
+    assert "Added since" not in (now.recovered or {}).get("message", "") and nothing_beside(m)
+    there = files_of(m.server_dir)
+    if same_mods and ends == "by force":   # (what's in stays, and the next update goes on)
+        assert there.keys() - before.keys() <= new.keys() and all(v == new.get(k, v) or v == before.get(k) for k, v in there.items())
+    else:
+        assert there == before
+    message = packupdate.run(daemon_of(now), "PACKV002")
+    assert "the world stays" not in message and "kept" not in message, message
+    assert {k: v for k, v in files_of(m.server_dir).items() if "mods/" not in k} == {**{k: v for k, v in before.items() if "mods/" not in k}, **new} and nothing_beside(m)
+
+
+def test_a_modpacks_file_that_cant_be_moved_to_its_place_is_written_there(new_files, monkeypatch):
+    """...as before: the running server has the one that's there open, say."""
+    m, new = new_files(True)
+    move = packupdate.private.replace
+
+    def in_use(src, dst):
+        if Path(dst) == m.server_dir / "config" / "a.txt":
+            raise PermissionError(13, "The process cannot access the file", str(dst))
+        return move(src, dst)
+    monkeypatch.setattr(packupdate.private, "replace", in_use)
+    packupdate.run(daemon_of(m), "PACKV002")
+    assert new.items() <= files_of(m.server_dir).items() and nothing_beside(m)
 
 
 @pytest.mark.parametrize("after", [False, True], ids=["before the step", "after the step"])
