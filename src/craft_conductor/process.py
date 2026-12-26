@@ -20,12 +20,17 @@ READY = re.compile(r"\]: Done \([\d.,]+s\)!|^Done \([\d.,]+s\)!")
 SAVED = re.compile(r"Saved the (?:game|world)")  # save-all's answer ("world" before Minecraft 1.13)
 SAVE_TIMEOUT = 60  # seconds a big world on a slow disk may take to be written out
 PLAYERS = re.compile(r"There are (\d+) (?:of a max of|/) ?(\d+) players online")
-# Anchored right after the logger prefix so chat ("<Steve> Bob joined the game") can't spoof it.
-# Minecraft 26.x logs these as system chat ("]: System chat: Steve joined the game").
+# Read from the start of the line, so that nothing a player writes ("<Steve> x]: Bob joined the game") can look like it.
+# Minecraft 26.x logs these as system chat ("]: System chat: Steve joined the game"). A name with a team's prefix or suffix
+# ("[Red] Steve joined the game", or any text) can't be told from chat, "/say" or a mob's name there, so it's taken from what
+# Minecraft notes for itself, always with the bare name (#726): "Steve[/192.0.2.1:50000] logged in with entity id 7 at (..."
+# just before someone joins, and "Steve lost connection: Disconnected" just before they leave.
 #: (a Bedrock player's name, through Floodgate, starts with its prefix: "." unless set otherwise, #212)
 _PLAYER = r"((?:[^\sA-Za-z0-9_\[\]<>]{1,3})?[A-Za-z0-9_]{1,16})"
-JOINED = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" joined the game$")
-LEFT = re.compile(r"\]: (?:System chat: )?" + _PLAYER + r" left the game$")
+_LOGGED = r"^[^\[\]<>]{0,40}(?:\[[^\[\]]*\] ?)+: "
+JOINED = re.compile(_LOGGED + r"(?:System chat: (?=\S+ joined the game$))?" + _PLAYER +
+                    r"(?: joined the game$|\[\S[^<>]{0,80}\] logged in with entity id \d+ at \()")
+LEFT = re.compile(_LOGGED + r"(?:System chat: (?=\S+ left the game$))?" + _PLAYER + r"(?: left the game$| lost connection: )")
 # "stop", typed in the console or used by an operator in the game (#626). Minecraft answers the command, before it says
 # "Stopping server", which it says after a crash too. Read from the start of the line, so that nothing a player writes
 # ("<Steve> ...") can look like it; a name can have a team's prefix ("[Admin] Steve").

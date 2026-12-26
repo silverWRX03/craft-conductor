@@ -389,6 +389,69 @@ def test_bedrock_players_show_as_online():
     assert JOINED.search("[12:00:01] [Server thread/INFO]: <Steve> Bob joined the game") is None
 
 
+LOG = "[12:00:01] [Server thread/INFO]: "
+
+
+@pytest.mark.parametrize("prefix", ["[12:00:01] [Server thread/INFO]: ", "[12:00:01 INFO]: ", "12:00:01 [Server thread/INFO]: ",
+                                    "[12:00:01] [Server thread/INFO] [minecraft/MinecraftServer]: ",
+                                    "[26Dec2026 12:00:01.123] [Server thread/INFO] [net.minecraft.server.players.PlayerList/]: "])
+@pytest.mark.parametrize("shown", ["Steve", "[Red] Steve", "Steve [AFK]", "Admin | Steve", "\u2605Steve\u2605"])
+def test_players_in_a_team_are_counted(prefix, shown):
+    """Someone whose name shows with a team's prefix or suffix wasn't counted: a restart that waits for an empty server
+    threw them out (#726). Minecraft logs their bare name itself."""
+    from craft_conductor.process import JOINED, LEFT
+    online = set()
+
+    def line(text):
+        if m := JOINED.search(prefix + text):
+            online.add(m.group(1))
+        elif m := LEFT.search(prefix + text):
+            online.discard(m.group(1))
+    for address in ("/192.0.2.1:50000", "/[2001:db8:0:0:0:0:0:1]:50000", "IP hidden", "local"):
+        line(f"Steve[{address}] logged in with entity id 2589 at (1.27, 110.0, -2.3)")
+        line(f"{shown} joined the game")
+        assert online == {"Steve"}, address
+        line("Steve lost connection: Disconnected")
+        line(f"{shown} left the game")
+        assert not online
+
+
+@pytest.mark.parametrize("text", [
+    "<Evil> Steve {did}", "<Evil> x]: Steve {did}", "[Not Secure] <Evil> [x]: Steve {did}", "<[Red] Evil> ]: Steve {did}",
+    "[Not Secure] [Evil] Steve {did}", "[Evil] Steve {did}", "* Evil Steve {did}", "[x]: Steve {did}", "[x] [y]: Steve {did}",
+    "Evil was slain by Steve {did}", "-> [Red] <Evil> Steve {did}", "System chat: <Evil> Steve {did}", "Evil: Steve {did}",
+    "System chat: Evil was slain by Steve {did}",
+    "<Evil> x]: Steve[/192.0.2.1:5] logged in with entity id 1 at (", "* Evil Steve[/192.0.2.1:5] logged in with entity id 1 at (",
+    "Evil was slain by Steve[/192.0.2.1:5] logged in with entity id 1 at (", "System chat: Steve[x] logged in with entity id 1 at (",
+    "<Evil> x]: Steve lost connection: x", "* Evil Steve lost connection: x", "System chat: Steve lost connection: x",
+    "Steve (/192.0.2.1:56021) lost connection: You are banned from this server."])
+def test_what_a_player_writes_is_nobody_joining_or_leaving(text):
+    from craft_conductor.process import JOINED, LEFT
+    for did in ("joined the game", "left the game"):
+        line = LOG + text.format(did=did)
+        assert JOINED.search(line) is None and LEFT.search(line) is None, line
+
+
+def test_a_restart_that_waits_for_an_empty_server_sees_someone_in_a_team(hub_env):
+    import time
+
+    from test_hub import login
+    from test_web import wait_for
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    assert c.post("/api/servers/alpha/server/start")[0] == 200
+    wait_for(lambda: d.state == "running" and d.started_at)
+    for text in ("Steve[/192.0.2.1:50000] logged in with entity id 7 at (1.5, 64.0, -2.5)", "[Red] Steve joined the game"):
+        d._on_line(LOG + text)
+    d.m.config.schedule.restart_when_empty = True
+    asked = []
+    d.submit = lambda what, *a: asked.append(what) or True
+    d._restart_owed = time.time() + 5
+    d._run_schedules(True)
+    assert c.get("/api/servers/alpha/players")[1]["online"] == ["Steve"] and "scheduled restart" not in asked
+
+
 def test_a_busy_mojang_is_never_no_such_account(server, http):
     """Mojang answering a name lookup with 429 (too many lookups from one network) said "there is no
     Minecraft account named …" (#307). The other lookup is asked; when both are busy it says so."""
