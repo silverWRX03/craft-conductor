@@ -11450,5 +11450,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1319,
+    "section": "0.31.5 candidate fixes",
+    "step": "Two throwaway servers. Close Craft Conductor, move the first server's own folder (server) somewhere else and write that place in its craft-conductor.toml, under [server]: dir = '<the full path>'. Open Craft Conductor, set Also copy every backup to under Backup settings to any folder, make a backup, and empty that setting again. Export the server with its backups, and import the file as a new server. Start and stop both once. On the imported one, Backups, Restore…, Roll back the whole server to that backup, twice. Its folder (Open folder) is still its own, Also copy every backup to is still empty, and the first server's world is as you left it: put a sign down in it before, and look for it after. (#706)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

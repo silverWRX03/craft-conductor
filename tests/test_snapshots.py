@@ -109,6 +109,57 @@ def test_rolling_back_keeps_where_the_backups_are_kept(make_config, http, modrin
     assert "dir" not in tomllib.loads(configmod.read_text(cfg.path)).get("backups", {})
 
 
+def test_rolling_back_an_imported_server_keeps_its_own_folders(make_config, http, modrinth, tmp_path):
+    """The backups that came along are of the first server, whose folder is somewhere else: rolled back to one, the
+    imported server used that folder too, and the next roll back wrote over the first server's world (#706)."""
+    from craft_conductor import transfer
+    cfg = make_config()
+    first = tmp_path / "my minecraft"
+    cfg.server.dir.rename(first)
+    configmod.set_value(cfg.path, "server", "dir", configmod.toml_string(str(first)))
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    (first / "world").mkdir()
+    (first / "world" / "level.dat").write_bytes(b"then")
+    assert "created" in Daemon(m, autostart=False).backup_now("then")
+    archive = backup.list_backups(m.config.backups.dir)[-1]
+    out = transfer.export(m, tmp_path / "x.craft-conductor.zip", include_backups=True)
+    transfer.import_into(out, tmp_path / "new")
+    (first / "world" / "level.dat").write_bytes(b"months later")
+    new = manager(configmod.load(tmp_path / "new"), http, ["1.21.1"])
+    for _ in range(2):
+        assert snapshots.roll_back(new.config.backups.dir / archive.name, new).startswith("rolled back")
+        assert new.server_dir == (tmp_path / "new" / "server").resolve()
+    assert (first / "world" / "level.dat").read_bytes() == b"months later"
+
+
+@pytest.mark.parametrize("now", ["set", "not set", "damaged", "gone"])
+def test_rolling_back_keeps_this_computers_folders(make_config, http, modrinth, tmp_path, now):
+    """A backup made on another system can have a folder to copy to that isn't one here: the settings couldn't be read
+    any more, and the server was missing from the list (#706)."""
+    cfg = make_config()
+    if now != "not set":
+        configmod.set_value(cfg.path, "backups", "copy_to", configmod.toml_string(str(tmp_path / "usb")))
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    assert "created" in Daemon(m, autostart=False).backup_now("then")
+    archive = backup.list_backups(cfg.backups.dir)[-1]
+    note = snapshots.load(archive)
+    for table, key, value in (("server", "dir", "../other/server"), ("backups", "dir", "../other/backups"),
+                              ("backups", "copy_to", "not/a/full/path")):
+        note["toml"] = configmod.with_value(note["toml"], table, key, json.dumps(value))
+    snapshots.note_path(archive).write_text(json.dumps(note), encoding="utf-8")
+    if now == "damaged":
+        cfg.path.write_text("[server\n", encoding="utf-8")
+    elif now == "gone":
+        cfg.path.unlink()
+    assert snapshots.roll_back(archive, m).startswith("rolled back")
+    after = configmod.load(cfg.root)
+    assert (after.server.dir, after.backups.dir) == (cfg.server.dir, cfg.backups.dir)
+    assert after.backups.copy_to == (None if now == "not set" else tmp_path / "usb")
+    assert "../other" not in configmod.read_text(cfg.path)
+
+
 def links_now(m) -> tuple:
     m.reload_config()
     c = m.config.client

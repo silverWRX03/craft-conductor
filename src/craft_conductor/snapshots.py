@@ -227,7 +227,6 @@ def changes(before: dict, after: dict) -> list[str]:
 
 
 _listed: dict[Path, tuple[tuple, dict]] = {}  # (the Backups page asks every few seconds)
-_UNKNOWN = object()  # (roll_back: where the backups are kept couldn't be read)
 
 
 def listing(backups_dir: Path) -> dict[str, dict]:
@@ -288,6 +287,32 @@ def _with_links(text: str, links: dict) -> str:
         if then.get(key, type(value)()) != value:
             text = configmod.with_value(text, "client", key, json.dumps(value))
     return text
+
+
+FOLDERS = (("server", "dir"), ("backups", "dir"), ("backups", "copy_to"))  # (where this computer keeps the server's things)
+
+
+def _with_folders(text: str, current: str | None, m) -> str:
+    """A craft-conductor.toml's text with the folders the server uses now (``current``: its text now). The backup's own may be
+    another server's (it was imported since) or another computer's, or lose the backups that moved (#136, #706)."""
+    try:
+        now = tomllib.loads(current or "")
+    except tomllib.TOMLDecodeError:
+        now = {}
+    if not now:  # (its settings are gone or damaged: as they were when they were last read)
+        c, root = m.config, m.config.root
+        now = {"server": {"dir": _in_root(c.server.dir, root)}, "backups": {
+            "dir": _in_root(c.backups.dir, root), **({"copy_to": str(c.backups.copy_to)} if c.backups.copy_to else {})}}
+    for table, key in FOLDERS:
+        value = now.get(table, {}).get(key)
+        text = configmod.without_value(text, table, key) if value is None else \
+            configmod.with_value(text, table, key, configmod.toml_string(str(value)))
+    return text
+
+
+def _in_root(path: Path, root: Path) -> str:
+    root = root.resolve()
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else str(path)
 
 
 def _own_files_as_then(m, players_had: object, result: dict, undoing: bool = False) -> list[str]:
@@ -395,19 +420,14 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
 
 def roll_back(archive: Path, m) -> str:
     """Put the whole server back as it was in ``archive``: its files, and (for a snapshot) its
-    craft-conductor settings and mod list. Its invite links stay as they are now. The server must be stopped."""
+    craft-conductor settings and mod list. Its invite links and its folders stay as they are now. The server must be
+    stopped."""
     from . import packupdate
     note = load(archive)
     root = m.config.root
     toml_path = root / CONFIG_NAME
     current = configmod.read_text(toml_path) if toml_path.exists() else None
     mine = _secrets(current, {})["toml"]
-    # Where the backups are kept now (Folders → Backups may have moved them since): the backup's own
-    # setting would lose them.
-    try:
-        backups_dir = tomllib.loads(current).get("backups", {}).get("dir") if current is not None else _UNKNOWN
-    except tomllib.TOMLDecodeError:
-        backups_dir = _UNKNOWN  # (can't tell: the backup's own setting stays)
     links = _links(root, m)
     result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
     if m.loader.mods_folder in result["kept"]:
@@ -425,7 +445,7 @@ def roll_back(archive: Path, m) -> str:
     for name, text in ((CONFIG_NAME, note.get("toml")), (lockmod.LOCK_NAME, note.get("lock"))):
         if text is not None:
             if name == CONFIG_NAME:
-                text = _with_links(text, links)
+                text = _with_folders(_with_links(text, links), current, m)
             tmp = root / (name + ".rollback")
             configmod.write_text(tmp, text)
             private.replace(tmp, root / name)
@@ -436,10 +456,6 @@ def roll_back(archive: Path, m) -> str:
         else:
             pack_state.parent.mkdir(parents=True, exist_ok=True)
             configmod.write_text(pack_state, note["pack"])
-    if isinstance(backups_dir, str):
-        configmod.set_value(toml_path, "backups", "dir", configmod.toml_string(backups_dir))
-    elif backups_dir is None:
-        configmod.unset_value(toml_path, "backups", "dir")
     theirs = None
     if note.get("secrets"):
         try:
