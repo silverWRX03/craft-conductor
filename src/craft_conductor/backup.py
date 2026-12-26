@@ -470,14 +470,14 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
 
     ``since``: gives what else stands in the server folder and stays, by its name there, when it's asked with the unpacked
     server folder. It's moved into that one, as what the backup left out, and ``result["since"]`` has the names (#689).
+
+    ``result["said"]``: what there's to say of a restore before this one that was cut off, a line each.
     """
     staging = server_dir.with_name(server_dir.name + ".restoring")
     aside = server_dir.with_name(server_dir.name + ".replaced")
-    recover(server_dir)
+    # (raises while something of the server's is still in ``staging``)
+    said = [x for x in (recover(server_dir) or "").splitlines() if x not in (PUT_BACK, CUT_OFF)]
     if staging.exists():
-        if not _put_back_kept(staging, server_dir):  # (never deleted with something of the server's in it)
-            raise RestoreError(f"files of the server's that a restore before this one had moved couldn't be put back: they're in {staging}. "
-                               "The server was left as it was")
         rmtree(staging)
     try:
         size = archive.stat().st_size
@@ -549,7 +549,7 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
     rmtree(aside, ignore_errors=True)
     if aside.exists():
         log.warning("the backup is in place, but the server folder it replaced couldn't be deleted: it's in %s", aside)
-    return {**result, "own": kept_own, "since": stays}
+    return {**result, "own": kept_own, "since": stays, "said": said}
 
 
 OFF = ".disabled"  # (a mod file with this after its name isn't loaded: Manager.set_jar)
@@ -661,38 +661,58 @@ def _left_out(staging: Path) -> list[str]:
             and not any(p in ("", ".", "..") for p in x.split("/"))] if isinstance(found, list) else []
 
 
-def _put_back_kept(staging: Path, server_dir: Path) -> bool:
-    """Move what a restore took from the server folder (``kept.json``) back into it: whether all of it is."""
+def _put_back_kept(staging: Path, server_dir: Path) -> str:
+    """Move what a restore took from the server folder (``kept.json``) back into it. While something can't be moved, that
+    raises a RestoreError, and all of it stays for the next go. What has something else in its place by now (a world the
+    server made since) or no server folder to go to, or may be the server's (the note is damaged), is never deleted:
+    ``staging`` gets a name of its own then, and the answer says so (#691)."""
+    new, here, error = staging / "server", server_dir.is_dir(), None
     try:
-        kept = json.loads((staging / KEPT).read_text(encoding="utf-8"))
+        kept, keep = private.read_json(staging / KEPT), False
+        if not isinstance(kept, list):  # (0.31.4 and the power going: what the server folder hasn't got goes back)
+            keep = new.is_dir()
+            kept = [p.name for p in new.iterdir() if not (server_dir / p.name).exists()] if keep and here else []
     except FileNotFoundError:
-        return True
-    except (OSError, ValueError):
-        return False
-    left = []
-    for rel in kept if isinstance(kept, list) else []:
-        moved, home = staging / "server" / str(rel), server_dir / str(rel)
+        return ""
+    except OSError as e:
+        kept, keep, error = [], False, e
+    for rel in map(str, kept):
         try:
-            if moved.exists() and not home.exists() and server_dir.is_dir():
-                home.parent.mkdir(parents=True, exist_ok=True)
-                os.replace(moved, home)
+            if not os.path.lexists(new / rel):
+                continue
+            if not here or os.path.lexists(server_dir / rel):
+                keep = True
+            else:
+                (server_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+                removal.rename(new / rel, server_dir / rel, wait=0 if error else 5)
         except OSError as e:
-            log.error("couldn't put %s back into %s: it's in %s (%s)", rel, server_dir, moved, e)
-            left.append(rel)
-    if left:  # (kept.json stays, so recover() tries again when Craft Conductor next starts)
-        return False
+            log.error("couldn't put %s back into %s: it's in %s (%s)", rel, server_dir, new, e)
+            error = e
+    aside = staging.with_name(f"{staging.name}-{time.strftime('%Y%m%d-%H%M%S')}")
+    try:
+        if error is None and keep:
+            removal.rename(staging, aside, wait=5)
+    except OSError as e:
+        error = e
+    if error is not None:
+        raise RestoreError(f"files of the server's that a restore had moved couldn't be put back: they're in {staging}. "
+                           "If another program has one of them open, close it, then try again") from error
+    if keep:
+        said = f"files of the server's that a restore had moved may still be in {aside}: look there before you delete it"
+        log.warning("%s", said)
+        return said
     (staging / KEPT).unlink(missing_ok=True)
-    return True
+    return ""
 
 
 def _drop_staging(staging: Path, server_dir: Path) -> None:
     """A restore that didn't go ahead: put back what it took from the server folder, then remove its
     unpacked copy. Not while something of the server's couldn't be put back: it's still in there."""
-    if _put_back_kept(staging, server_dir):
+    try:
+        _put_back_kept(staging, server_dir)
         rmtree(staging, ignore_errors=True)
-    else:
-        log.error("the restore's unpacked copy %s is kept: it holds the server's own files that couldn't be put "
-                  "back (they're put back when Craft Conductor next starts)", staging)
+    except RestoreError as e:
+        log.error("the restore's unpacked copy is kept: %s", e)
 
 
 def _in_use(e: OSError, server_dir: Path) -> str | None:
@@ -733,7 +753,8 @@ def recover(server_dir: Path) -> str | None:
     backup in (the computer turned off between the two renames): the old folder is still there,
     complete, as ``<dir>.replaced``. A restore stopped while unpacking (``<dir>.restoring`` with
     nothing of the server's in it) changed nothing: its half-unpacked copy is removed, and said.
-    Returns what was done (PUT_BACK or CUT_OFF), or None."""
+    Returns what was done (PUT_BACK, also with a line on what couldn't go back to its place, or CUT_OFF), or None. Raises a
+    RestoreError while something of the server's is in there and can't be put back: the server mustn't start without it."""
     aside = server_dir.with_name(server_dir.name + ".replaced")
     done = None
     if aside.is_dir() and not server_dir.exists():
@@ -742,9 +763,8 @@ def recover(server_dir: Path) -> str | None:
         done = PUT_BACK
     staging = server_dir.with_name(server_dir.name + ".restoring")
     if (staging / KEPT).is_file():
-        if server_dir.is_dir():
-            _put_back_kept(staging, server_dir)
-            done = PUT_BACK
+        said = _put_back_kept(staging, server_dir)
+        done = "\n".join(x for x in (PUT_BACK if server_dir.is_dir() else "", said) if x) or None
     elif staging.is_dir() and server_dir.is_dir():  # (only the backup's files: nothing of the server's to lose)
         rmtree(staging, ignore_errors=True)
         log.warning("a restore into %s was stopped while unpacking; the server is as it was, and the "

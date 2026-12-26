@@ -11338,5 +11338,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1316,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a throwaway server that's off and has a world, make what a restore that was cut off leaves. Close Craft Conductor. Beside the server's folder (server), make the folder server.restoring with two folders in it, server and craft-conductor. Move the world folder from server into server.restoring\\server, and write the file server.restoring\\craft-conductor\\kept.json with just [\"world\"] in it. Hold the world's level.dat open: in PowerShell, $f = [IO.File]::Open('<its full path>', 'Open', 'Read', 'None'). Open Craft Conductor and press Start: the server doesn't start, and the message names the folder the world is in and says to close the program that has a file open. In PowerShell, $f.Close(), then press Start again: the server starts with its own world, and the message says that the server folder was put back. (#691)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

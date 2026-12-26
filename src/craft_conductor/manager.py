@@ -348,9 +348,10 @@ class Manager:
         self.check_left_running()  # (its files are in use: and what's put back would be written over)
         went_in = packupdate.went_in(self)
         done, own = [], []
-        restored = backup.recover(self.server_dir)
-        if restored:
-            done.append(restored)
+        try:
+            done += (backup.recover(self.server_dir) or "").splitlines()
+        except backup.RestoreError as e:  # (its world, say, is still beside it: the server would make a new one, #691)
+            raise UpgradeError(str(e)) from e
         try:
             if world.recover(world.level_dir(self.server_dir)):
                 done.append("the world was put back (replacing it had been interrupted)")
