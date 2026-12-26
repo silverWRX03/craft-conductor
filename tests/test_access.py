@@ -593,3 +593,31 @@ def test_a_taken_port_names_the_server_to_the_owner_only():
     status = access.server_answer(sam, "alpha", "/api/status", {"last_job": {"message": taken}})
     assert status["last_job"]["message"] == said
     assert access.server_answer(access.OWNER_SUBJECT, "alpha", "/api/status", {"last_job": {"message": taken}})["last_job"]["message"] == taken
+
+
+@pytest.mark.parametrize("key", access.SETTINGS_OWNER_ONLY)
+def test_the_owners_settings_are_for_the_owner(key):
+    now = {"discord_webhook": "", "tunnel_address": "", "backup_include": ["mods"], "port": 25565}
+    for value in (None, [], "", {}, now.get(key), "x"):
+        assert access.OWNER in access.body_needs("/api/settings", {key: value}, now), value
+
+
+@pytest.mark.parametrize("sent, now, same", [
+    ("6G", "6G", True), (True, "true", True), ("true", True, True), (3, "3", True), ([10, 5], ["10", "5"], True),
+    (None, "", False), (None, None, False), ([], "", False), ("", [], False), (["6", "G"], "6G", False), ([], [1], False),
+    (" 6G", "6G", False)])
+def test_a_setting_counts_as_unchanged_only_when_it_is(sent, now, same):
+    assert (access.body_needs("/api/settings", {"memory": sent}, {"memory": now}) == []) is same
+    assert (access.body_needs("/api/settings", {"properties": {"level-name": sent}}, {"properties": {"level-name": now}}) == []) is same
+
+
+def test_command_blocks_need_the_same_right_as_a_game_rule(hub_env):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    helper, pid = invite(hub, c, "Sam", {"alpha": ["settings.safe"]})
+    change = lambda rule: helper.post("/api/servers/alpha/world/rule", {"rule": rule, "value": "true"})  # noqa: E731
+    for rule in ("commandBlocksEnabled", "enableCommandBlocks", "command_blocks_enabled", "command_blocks_work", "minecraft:command_blocks_work"):
+        assert change(rule)[0] == 403, rule
+    assert change("keep_inventory")[0] == 409   # (allowed: only, the server isn't running)
+    assert access.body_needs("/api/world/rule", {"rule": "command_blocks_work"}) == \
+        access.body_needs("/api/settings", {"properties": {"enable-command-block": True}})
