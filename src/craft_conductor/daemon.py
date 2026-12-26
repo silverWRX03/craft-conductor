@@ -288,6 +288,7 @@ class Daemon:
         self._hours_was_on: bool | None = None
         self._hours_stop_owed: float | None = None
         self._hours_waiting_said = False
+        self._stopped = None  # the process that someone stopped last (one that an update only tries isn't one, #697)
         self.keep_on: float | str | None = None
         self.meter = None        # recent TPS samples (perf.Meter), made when first asked for
         self.crashed_at = None   # when the server last stopped unexpectedly
@@ -603,6 +604,7 @@ class Daemon:
 
     def _stay_off(self) -> None:
         """The server was stopped by someone: nothing starts it again by itself."""
+        self._stopped = self.proc
         self.want_running = self.gave_up = False
         self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
         self._hours_stop_owed = None
@@ -811,6 +813,8 @@ class Daemon:
         on = schedule.hours_on_at(sch.hours, now)
         was, self._hours_was_on = self._hours_was_on, on
         running = self.proc is not None and self.proc.running
+        # (a job runs one that's off, to try it: an update, which stops it again)
+        tried = running and not idle and not self.want_running and self.proc is not self._stopped and self.proc.typed_stop.by is None
         stamp = now.timestamp()
         if on:
             self._hours_stop_owed = None
@@ -819,7 +823,7 @@ class Daemon:
                     self.keep_on = None
                 if self.left_running():
                     self._hours_was_on = was  # (started once its Minecraft from before has ended)
-                elif not running:
+                elif not running or tried:
                     if not idle or not self.submit("scheduled start", self.start_server):
                         self._hours_was_on = was  # (busy: started as soon as the job is done)
                     else:
