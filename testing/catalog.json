@@ -11234,5 +11234,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1307,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a new server, press Download mods and add a mod that only players can run (its test start fails over net/minecraft/client). Then press Modpacks and choose a pack that has that mod too. Create my server. When the setup fails, press Move ... to players' mods once. Manage Mods doesn't have it for the server any more, nor the mods that only it needed, and has it for players. Create my server: the mod isn't on the server, and the box doesn't ask about it again. The same with Leave ... out: it's in neither. If another mod you picked needs it, it asks whether to remove that one too, and Cancel changes nothing. (#682)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

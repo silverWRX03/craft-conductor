@@ -24,14 +24,14 @@ views.setup = () => {
       : "✓ {name} is left out. Press Create my server to try again.", st.playersOnlyDone));
     const c = setupPlayersOnlyMod(error);
     if (!c) return null;
-    const apply = (toPlayers) => {
-      const { channel } = c.pack || st.mods.get(c.key) || {};
+    const apply = async (toPlayers) => {
+      const { channel } = st.mods.get(c.key) || c.pack || {};
+      await setupRemoveMod(c.key);  // (picked, maybe besides being in the pack, #682: as when it's taken off by hand)
+      if (st.mods.has(c.key)) return;  // (another one needs it, and stays)
       if (c.pack) {
         const removed = st.modpack.removed instanceof Set ? st.modpack.removed : new Set();
         removed.add(c.pack.path);
         st.modpack.removed = removed;
-      } else {
-        st.mods.delete(c.key);
       }
       if (toPlayers) {
         st.clientMods.set(c.key, c.name);
