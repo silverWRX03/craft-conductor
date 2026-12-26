@@ -925,6 +925,7 @@ def cmd_cmd(args) -> int:
 
 
 def cmd_backup(args) -> int:
+    from . import snapshots
     m = _manager(args)
     if args.list:
         for path in backup.list_backups(m.config.backups.dir):
@@ -936,6 +937,7 @@ def cmd_backup(args) -> int:
         print("warning: the server is running; the backup may catch the world mid-save")
     path = backup.create(m.server_dir, m.config.backups.dir, args.label, m.config.backups.exclude,
                          m.config.backups.include)
+    snapshots.record(path, m, m.config.backups.include)
     backup.prune(m.config.backups.dir, m.config.backups.keep)
     print(f"created {path}")
     return 0
@@ -995,7 +997,13 @@ def cmd_restore(args) -> int:
               f"({result['why']}): the server's own were kept")
     for text in filter(None, (own, also)):
         print(text)
-    print("note: craft-conductor.lock.json was not changed; run `craft-conductor update` to re-sync mods with craft-conductor.toml")
+    note = snapshots.load(archive)
+    if note is None:
+        print("note: this backup doesn't say what was installed; run `craft-conductor update` to put Minecraft and the mods right")
+    else:
+        print("note: craft-conductor.toml was not changed; run `craft-conductor update` to bring what's installed in line with it")
+        if snapshots.another_pack_version(note, m):
+            print("the control panel's Roll back the whole server also puts the modpack's version and settings back")
     return 0
 
 

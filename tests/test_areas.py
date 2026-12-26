@@ -105,7 +105,8 @@ def test_from_the_backups_page(hub_env):
     wait_for(lambda: c.get("/api/servers/alpha/status")[1]["job"] is None, timeout=30)
     last = c.get("/api/servers/alpha/status")[1]["last_job"]
     assert last["ok"] and "put back 1 chunk" in last["message"], last
-    assert any("before-putting-an-area-back" in b["name"] for b in c.get("/api/servers/alpha/backups")[1]["backups"])
+    kept = next(b for b in c.get("/api/servers/alpha/backups")[1]["backups"] if "before-putting-an-area-back" in b["name"])
+    assert kept["snapshot"]  # (with its details, #702)
     with tarfile.open(d.m.config.backups.dir / name) as tar:
         assert any(m.name.endswith("level.dat") for m in tar)
 

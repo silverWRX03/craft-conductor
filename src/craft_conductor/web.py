@@ -6066,7 +6066,7 @@ class Api:
 
     def restore_area(self, q, b) -> dict:
         """Put back one area of the world from a backup (after backing up what's there now)."""
-        from . import areas
+        from . import areas, snapshots
         path = self._backup_path(b)
         if self.d.state != "stopped":
             raise ApiError(409, "stop the server before putting an area back")
@@ -6088,6 +6088,7 @@ class Api:
         def run():
             before = backup.create(self.m.server_dir, self.m.config.backups.dir, "before-putting-an-area-back",
                                    self.m.config.backups.exclude)
+            snapshots.record(before, self.m)
             r = areas.restore_area(path, self.m.server_dir, level, dimension, *coords)
             return (f"put back {r['chunks']} chunk(s) from {path.name}; what was there is in the backup {before.name}")
         return self._job("put back an area", run)
@@ -6228,7 +6229,7 @@ class Api:
 
     def replace_world(self, q, b) -> dict:
         """Swap the server's world for another one (a backup is made first)."""
-        from . import world
+        from . import snapshots, world
         if self.d.state != "stopped":
             raise ApiError(409, "stop the server before replacing its world")
         choice = str(b.get("world", ""))
@@ -6241,6 +6242,7 @@ class Api:
             sd, cfg = self.m.server_dir, self.m.config
             if dest.exists():
                 path = backup.create(sd, cfg.backups.dir, "before-new-world", cfg.backups.exclude)
+                snapshots.record(path, self.m)
                 log.info("backed up the old world to %s", path.name)
             info = world.replace(source, dest)
             if source.parent.parent == self.web.hub.staging_dir:

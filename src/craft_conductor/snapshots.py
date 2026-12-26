@@ -10,6 +10,7 @@ size, and the text of ``craft-conductor.toml`` and ``craft-conductor.lock.json``
 from __future__ import annotations
 
 import base64
+import copy
 import hashlib
 import filecmp
 import json
@@ -399,22 +400,134 @@ def _put_there_since(m, new: Path) -> list[str]:
     return out
 
 
+def _lock_then(note: dict | None) -> lockmod.Lock | None:
+    """What was installed, by a backup's note."""
+    try:
+        return lockmod.Lock.from_dict(json.loads(note["lock"]))
+    except (ValueError, TypeError, AttributeError, KeyError):  # (it doesn't say, or it's damaged)
+        return None
+
+
+def _stays(archive: Path, part: str) -> bool:
+    """Whether restoring this backup leaves that part of the server as it is: the backup doesn't hold it."""
+    about = backup.about(archive)
+    return about is not None and part not in (about.get("holds") or [])
+
+
+def _saved_by(m) -> str | None:
+    """The Minecraft that saved the server's world last: the installed one when the world doesn't say, None without a world."""
+    from . import world
+    try:
+        level = world.level_dir(m.server_dir)
+        if not level.is_dir():
+            return None
+        found = world.version_of(level)
+    except (OSError, ValueError, world.WorldError):
+        found = None
+    return found if found and re.fullmatch(r"[\w. -]{1,40}", found) else m.lock.minecraft
+
+
+def _ids(m, jar: Path) -> set[str]:
+    """What a mod file calls itself (nothing: a plugin, or a file that can't be read)."""
+    from . import modcheck
+    try:
+        return {x.id for x in modcheck.read_file(jar, m.loader.name) if x.file == jar.name}  # (not what's bundled in it)
+    except OSError:
+        return set()
+
+
+def _runtime(m) -> list[tuple]:
+    """The files of the Minecraft and loader that the list says are installed: another version's differ, or aren't there."""
+    files = [*m.lock.runtime_files, *(x[1:] for x in m.lock.launch if x.startswith("@"))]
+    return [(x, sha1_file(p) if (p := m.server_dir / x).is_file() else p.exists()) for x in files]
+
+
+def _before(m) -> dict:
+    """What's there before a backup without details is restored, for _as_found."""
+    there = [(x, p) for x in m.lock.mods if (p := m.mod_path(x)).is_file()]
+    return {"runtime": _runtime(m), "own": {sha1_file(m.server_dir / rel) for rel in ownfiles.own_files(m)},
+            "mods": {(x.filename, sha1_file(p)): x for x, p in there}, "ids": {i for _, p in there for i in _ids(m, p)}}
+
+
+def _as_found(archive: Path, m, before: dict) -> None:
+    """After restoring a backup without details: the list of what's installed keeps only what's surely there, or an update
+    check said "up to date" of an older Minecraft and older mods (#702). Now it puts them right. A mod file is known when
+    it's the one from before, or another backup's details have it; an older build of a mod on the list is noted, so that
+    the update takes it out. When it's another Minecraft, its version is the one that saved the world last."""
+    lock, known = copy.deepcopy(m.lock), dict(before["mods"])
+    notes = [x for a in backup.list_backups(m.config.backups.dir) if (x := _lock_then(load(a))) is not None]
+    for x in (x for then in notes for x in then.mods if x.sha1):
+        known.setdefault((x.filename, x.sha1.lower()), x)
+    if not _stays(archive, "mods"):
+        found = {x.key: x for x in lock.mods if x.datapack}
+        older = {}
+        for jar in sorted(m.mods_dir.glob("*.jar")):
+            sha1 = sha1_file(jar)
+            mod = known.get((jar.name, sha1))
+            if sha1 in before["own"]:
+                continue
+            if mod is not None and mod.key not in found:
+                found[mod.key] = mod
+            elif mod is not None or _ids(m, jar) & before["ids"]:
+                older[jar.name] = sha1
+        lock.mods = list(found.values())
+        ownfiles.replace(m, older)
+    lock.mods = [x for x in lock.mods if not x.datapack or (p := m.mod_path(x)).is_file() and (x.filename, sha1_file(p)) in before["mods"]]
+    if _runtime(m) != before["runtime"]:
+        lock.loader_version = None  # (not known: the update puts this Minecraft or a newer one in whole)
+        saved_by = _saved_by(m)
+        if saved_by and re.fullmatch(r"\d+(\.\d+){1,3}", saved_by):
+            lock.minecraft = saved_by
+        lock.runtime_files += sorted({x for then in notes for x in then.runtime_files if (m.server_dir / x).exists()}
+                                     - set(lock.runtime_files))
+    if lock.to_dict() != m.lock.to_dict():
+        lockmod.save(m.config.root, lock, touch=False)
+        m.lock = lock
+
+
+def _found(archive: Path, m, before: dict) -> None:
+    try:
+        _as_found(archive, m, before)
+    except (OSError, ValueError) as e:  # (the files are back, which is what was asked for)
+        log.warning("restoring: couldn't work out what's installed now: %s", e)
+
+
+def another_pack_version(note: dict, m) -> bool:
+    """Whether the server was on another version of its modpack at the backup than its settings say now."""
+    try:
+        then = tomllib.loads(note.get("toml") or "").get("modpack")
+    except tomllib.TOMLDecodeError:
+        return False
+    now = m.config.modpack
+    return isinstance(then, dict) and now is not None and (then.get("project"), then.get("version")) != (now.project, now.version)
+
+
 def restore_files(archive: Path, m) -> tuple[dict, str]:
-    """Put only the server's files back (the command line's restore; its settings and mod list stay as they are now):
-    backup.restore's answer, and what to say about the owner's own mod files, treated as in roll_back ("": nothing)."""
+    """Put the server's files back, and the list of what's installed with them (the command line's restore; its settings
+    stay as they are now): backup.restore's answer, and what to say about the owner's own mod files, treated as in
+    roll_back ("": nothing)."""
     note = load(archive) or {}
+    then = _lock_then(note)
+    before = _before(m) if then is None else {}
     result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
     own = _own_names(result["own"])
-    try:  # (the mod list isn't put back: the backup's says which of its files were Craft Conductor's, or its pack's)
-        then = {x.filename for x in lockmod.Lock.from_dict(json.loads(note.get("lock") or "{}")).mods}
+    if then is not None:
+        def stays(x) -> bool:
+            return _stays(archive, "world" if x.datapack else "mods")
+        then.mods = [x for x in then.mods if not stays(x)] + [x for x in m.lock.mods if stays(x)]
+        then.needed = list(dict.fromkeys([*then.needed, *m.lock.needed]))
+        lockmod.save(m.config.root, then, touch=False)
+        m.lock = then
+    try:
         packs = json.loads(note.get("pack") or "{}").get("files") or ()
-        if m.loader.mods_folder not in result["kept"]:
+        if not _stays(archive, "mods"):  # (which of its files were its pack's, whose record isn't put back)
             here = {p.name: sha1_file(p) for p in m.mods_dir.glob("*.jar")}
-            ownfiles.replace(m, {name: sha1 for name, sha1 in here.items() if name in then},
-                             {rel: sha1 for name, sha1 in here.items() if (rel := f"{m.loader.mods_folder}/{name}") in packs})
+            ownfiles.replace(m, {}, {rel: sha1 for name, sha1 in here.items() if (rel := f"{m.loader.mods_folder}/{name}") in packs})
         own = _own_files_as_then(m, note.get("client_mods"), result)
     except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
         log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
+    if then is None:
+        _found(archive, m, before)
     return result, _kept(own) if own else ""
 
 
@@ -429,14 +542,16 @@ def roll_back(archive: Path, m) -> str:
     current = configmod.read_text(toml_path) if toml_path.exists() else None
     mine = _secrets(current, {})["toml"]
     links = _links(root, m)
+    before = _before(m) if note is None else {}
     result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
-    if m.loader.mods_folder in result["kept"]:
+    if _stays(archive, "mods"):
         ownfiles.keep_listed(m)
     else:  # (what an update left there went with the folder)
         ownfiles.replace(m, {})
     own, also = _own_names(result["own"]), [*result["said"]]  # (``also``: each on a line of its own, as the page translates a message)
     forget = getattr(m, "forget_interrupted_update", lambda *a: "")  # (this backup was chosen: an interrupted
     if note is None:                                                 # update mustn't put another one back)
+        _found(archive, m, before)
         also += [x for x in [forget()] if x]
         if own:
             also.append(_kept(own))

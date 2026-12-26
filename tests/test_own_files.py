@@ -188,7 +188,7 @@ def test_nothing_stays_noted_once_an_update_is_done_or_put_back(server, http, mo
 
 
 def test_the_mods_a_backup_brings_back_on_the_command_line(server, http, modrinth):
-    """`craft-conductor restore` leaves the mod list as it is: the older mod files it brings back aren't the owner's."""
+    """`craft-conductor restore` leaves the settings as they are: the older mod files it brings back aren't the owner's."""
     m, first = server
     modrinth.version("AAA", "3.0", ["1.21.1"])
     (m.mods_dir / "Mine.jar").write_bytes(jar("mine"))
