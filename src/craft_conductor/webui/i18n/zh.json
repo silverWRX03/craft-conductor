@@ -4346,6 +4346,7 @@
   "on this system, install playit.gg its own way (the steps are on the page)": "在此系统上，请按 playit.gg 自己的方式安装（步骤在页面上）",
   "add a Discord bot first": "请先添加 Discord 机器人",
   "port {port} is already used by {server}, which is running; stop it first, or give this server another port in its Settings": "端口 {port} 已被正在运行的 {server} 使用；请先停止它，或在此服务器的“设置”中换一个端口",
+  "port {port} is already used by another server here, which is running; stop it first, or give this server another port in its Settings": "端口 {port} 已被这里另一个正在运行的服务器使用；请先停止它，或在此服务器的“设置”中换一个端口",
   "that world is open in Minecraft: choose Save and Quit to Title there (or close Minecraft), then try again": "该世界正在 Minecraft 中打开：请在那里保存并退回主菜单（或关闭 Minecraft），然后重试",
   "unknown folder: {name}": "未知的文件夹：{name}",
   "there's no server with that id": "没有使用该 id 的服务器",

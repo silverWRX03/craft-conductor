@@ -11506,5 +11506,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1345,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone as a Viewer of a throwaway server and turn on phone notifications on their device and on yours. Have a friend ask to join with the invite, and then end the server's Java in the Task Manager. You get both messages, whole. The Viewer gets only that the server crashed, without lines of the console, an address or a folder. Make them a Moderator and have another friend ask: now they get the request too. Then start the server while another one of yours, that they weren't given, runs on the same port: your page names that server, theirs says \"another server here\".",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
