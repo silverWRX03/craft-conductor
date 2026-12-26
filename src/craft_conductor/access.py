@@ -461,6 +461,16 @@ def _path_pattern(path: str) -> str:
     return lead + r"[\\/]+".join(map(re.escape, parts)) + r"(?![\w.-])"
 
 
+# Craft Conductor's own messages that name what only the owner sees: another server, the address friends are given.
+_OWNERS = (
+    (re.compile(r"\bport (\d+) is already used by .+, which is running; stop it first, or give this server another port in its Settings"),
+     lambda m: f"port {m[1]} is already used by another server here, which is running; stop it first, or give this server another port in its Settings"),
+    (re.compile(r"(\bport \d+ is already used by another server here \().+?(?=\)(?:;|$))", re.M), r"\1…"),
+    (re.compile(r"(The tunnel answers, but with another server \(\").*(?=\"\): in playit)"), r"\1…"),
+    (re.compile(r"(\bplayit\.gg tunnel (?:stopped working|works again) )\(.+?\)"), r"\1([address hidden])"),
+)
+
+
 def redact(text: str, home: str | None = None, roots=()) -> str:
     """A console line for someone other than the owner: no IP addresses, no folders of this computer
     (its home folder, and ``roots``: the server's own folders, which may be on another drive)."""
@@ -469,7 +479,9 @@ def redact(text: str, home: str | None = None, roots=()) -> str:
 
 
 def hide_folders(text: str, home: str | None = None, roots=()) -> str:
-    """Only the folders: for text whose numbers matter (a Java's version can look like an address)."""
+    """Only the folders (and _OWNERS): for text whose numbers matter (a Java's version can look like an address)."""
+    for pattern, words in _OWNERS:
+        text = pattern.sub(words, text)
     home = home if home is not None else str(Path.home())
     for root in sorted({str(r) for r in roots if r and len(str(r)) > 3}, key=len, reverse=True):
         text = re.sub(_path_pattern(root), lambda m: "[server folder]", text, flags=re.I)
@@ -517,6 +529,24 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     if path == "/api/export" and "folder" in result:
         return {**result, "folder": redact(str(result["folder"]), roots=roots)}
     return result
+
+
+_JOINING = re.compile(r"\S+ (?:asks to join: allow them on|was let in through Discord \()")
+# (the messages that quote the console: the line before the quote)
+_QUOTES = re.compile(r"^(Server (?:stopped unexpectedly|crashed) \([^\n]*|[^\n]*\bserver did not finish starting[^\n]*?):?\n.*", re.M | re.S)
+
+
+def message_answer(subject: Subject, sid: str, message: str, roots=()) -> str | None:
+    """A server's message as an invited person's phone gets it: no more than the control panel shows them (None: nothing)."""
+    if subject.is_owner:
+        return message
+    if _JOINING.match(message):  # (who they are is on the Players page)
+        if not subject.can(sid, SERVER_ROUTES[("GET", "/api/join-requests")]):
+            return None
+        message = re.sub(r" \(/whitelist, by .*\)", "", message)
+    elif not subject.can(sid, SERVER_ROUTES[("GET", "/api/console")]):
+        message = _QUOTES.sub(r"\1", message)
+    return redact(message, roots=roots)
 
 
 HUB_KEEP = ("version", "single", "notice_accepted")

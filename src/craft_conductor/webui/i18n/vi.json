@@ -4346,6 +4346,7 @@
   "on this system, install playit.gg its own way (the steps are on the page)": "trên hệ thống này, hãy cài playit.gg theo cách riêng của nó (các bước có trên trang)",
   "add a Discord bot first": "hãy thêm bot Discord trước",
   "port {port} is already used by {server}, which is running; stop it first, or give this server another port in its Settings": "cổng {port} đã được {server} đang chạy dùng; hãy dừng nó trước, hoặc đặt cổng khác cho máy chủ này trong Cài đặt của nó",
+  "port {port} is already used by another server here, which is running; stop it first, or give this server another port in its Settings": "cổng {port} đã được một máy chủ khác ở đây đang chạy dùng; hãy dừng nó trước, hoặc đặt cổng khác cho máy chủ này trong Cài đặt của nó",
   "that world is open in Minecraft: choose Save and Quit to Title there (or close Minecraft), then try again": "thế giới đó đang mở trong Minecraft: hãy lưu và thoát ra màn hình chính ở đó (hoặc đóng Minecraft), rồi thử lại",
   "unknown folder: {name}": "thư mục không xác định: {name}",
   "there's no server with that id": "không có máy chủ nào có id đó",

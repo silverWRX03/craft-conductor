@@ -511,3 +511,85 @@ def test_a_mod_check_is_followed_only_by_whoever_started_it(hub_env):
     path = f"/api/hub/mods/check?id={r['id']}"
     assert ann.get(path)[0] == 200 and c.get(path)[0] == 200
     assert bob.get(path)[0] == 404
+
+
+# ------------------------------------------------------------------ what a phone gets, and what stays the owner's
+@pytest.fixture
+def phones(hub_env, monkeypatch):
+    """The owner, a viewer, a moderator and someone who reads the console, each with a phone: what they get."""
+    hub, c = hub_env
+    owner_ready(hub, c)
+    key = webpush.b64u(webpush.public_bytes(webpush.public_of(webpush.new_private())))
+    names = {"owner": "owner"}
+    got: dict[str, list[str]] = {}
+    people = {"owner": c}
+    for name, caps in (("viewer", ["status.view"]), ("moderator", sorted(access.PRESETS["moderator"])), ("reader", ["logs.view"])):
+        people[name], pid = invite(hub, c, name, {"alpha": caps})
+        names[f"user:{pid}"] = name
+    for name, client in people.items():
+        assert client.post("/api/hub/phone/subscribe", {"endpoint": f"https://fcm.googleapis.com/fcm/send/{name}", "name": "Phone",
+                                                        "keys": {"p256dh": key, "auth": webpush.b64u(b"1" * 16)}})[0] == 200
+    monkeypatch.setattr(hub.push, "_post", lambda k, s, payload, tag: got.setdefault(names[s["who"]], []).append(
+        json.loads(payload)["body"]) or 201)
+
+    def send(message: str) -> dict[str, str]:
+        got.clear()
+        monkeypatch.setattr(hub.push, "notify", lambda title, body, **kw: hub.push.send_now({"title": title, "body": body, "sid": kw["sid"]}))
+        hub.phone_notify("alpha", message)
+        assert all(len(x) == 1 for x in got.values())
+        return {name: x[0] for name, x in got.items()}
+    return hub, send
+
+
+def test_a_crash_on_a_phone_says_what_the_panel_shows(phones):
+    hub, send = phones
+    folder = str(hub.get("alpha").m.server_dir)
+    message = ("Server crashed (exit code 1); restarting.\nBob[/203.0.113.77:50123] logged in\n<Bob> hello\n"
+               f"The details are in {folder}")
+    got = send(message)
+    assert got["owner"] == message[:push.BODY_CHARS]   # (as before)
+    assert got["viewer"] == got["moderator"] == "Server crashed (exit code 1); restarting."
+    assert got["reader"].startswith("Server crashed (exit code 1); restarting.\nBob[/[address hidden]] logged in\n<Bob> hello\n")
+    assert "203.0.113" not in got["reader"] and folder not in got["reader"]
+    undone = "Update failed and was rolled back (Minecraft 1.21.1): server did not finish starting. Why:\n<Bob> hello"
+    got = send(undone)
+    assert got["owner"] == undone and "hello" in got["reader"]
+    assert got["viewer"] == undone.partition(":\n<")[0]
+
+
+def test_long_messages_on_a_phone(phones):
+    _, send = phones
+    message = "x" * (push.BODY_CHARS - 8) + " 203.0.113.77"
+    got = send(message)
+    assert got["owner"].endswith(" 203.0.1") and got["reader"].endswith(" [addres")
+
+
+def test_other_messages_on_a_phone(phones):
+    hub, send = phones
+    folder = hub.get("alpha").m.server_dir
+    got = send(f"Download them, put the files in {folder}, then update again")
+    assert str(folder) in got["owner"] and got["viewer"] == "Download them, put the files in [server folder], then update again"
+    got = send("playit.gg tunnel stopped working (home.example.net:12345). The tunnel answers, but with another server "
+               "(\"Club (old)\"): in playit.gg, point it at this server's port.")
+    assert "home.example.net" in got["owner"] and "Club" in got["owner"]
+    assert got["viewer"] == ("playit.gg tunnel stopped working ([address hidden]). The tunnel answers, but with another server (\"…\"): "
+                             "in playit.gg, point it at this server's port.")
+    asks = "Newbie asks to join: allow them on the Players page in Craft Conductor."
+    assert send(asks) == {"owner": asks, "moderator": asks}   # (those who see the requests on the Players page)
+    let_in = "Crashed_1 was let in through Discord (/whitelist, by someone)."
+    assert send(let_in) == {"owner": let_in, "moderator": "Crashed_1 was let in through Discord."}
+    up = "Server is up (Minecraft 1.21.1)"
+    assert set(send(up).values()) == {up}
+
+
+def test_a_taken_port_names_the_server_to_the_owner_only():
+    taken = "port 25565 is already used by The, Club, which is running; stop it first, or give this server another port in its Settings"
+    said = "port 25565 is already used by another server here, which is running; stop it first, or give this server another port in its Settings"
+    assert access.redact(f"start failed: {taken}\nmore", home="") == f"start failed: {said}\nmore"
+    assert access.redact(said, home="") == said
+    assert access.hide_folders("port 25565 is already used by another server here (club); pick another", home="") == \
+        "port 25565 is already used by another server here (…); pick another"
+    sam = access.Subject("user", user_id="1", grants={"alpha": frozenset({"status.view"})})
+    status = access.server_answer(sam, "alpha", "/api/status", {"last_job": {"message": taken}})
+    assert status["last_job"]["message"] == said
+    assert access.server_answer(access.OWNER_SUBJECT, "alpha", "/api/status", {"last_job": {"message": taken}})["last_job"]["message"] == taken

@@ -37,6 +37,7 @@ MAX_SUBSCRIPTIONS = 20         # the owner's devices
 PERSON_SUBSCRIPTIONS = 5       # each invited person's (their own: they can't fill the owner's)
 PAST_KEPT = 20                 # devices that aren't on any more, remembered for each person
 SUBJECT = "https://github.com/silverWRX03/craft-conductor"
+BODY_CHARS = 300         # of a message, on the phone
 TTL = 24 * 3600          # a phone that's off gets it when it's back on, within a day
 PUSH_HOSTS = re.compile(
     r"(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|"
@@ -116,6 +117,8 @@ class Push:
         # Whether someone ("user:<id>") may hear about a server (set by the web UI from their grants).
         # The owner hears about everything; notifications that aren't about one server are the owner's.
         self.audience: Callable[[str, str], bool] | None = None
+        # What someone other than the owner reads of a server's message (None: it isn't sent to them).
+        self.words: Callable[[str, str, str], str | None] | None = None
 
     # --------------------------------------------------------------- the file
     def _load(self) -> dict:
@@ -307,7 +310,7 @@ class Push:
         if not self.path.exists():
             return  # nobody asked for notifications yet
         try:
-            self.queue.put_nowait({"title": title[:80], "body": body[:300], "url": url, "tag": tag[:60],
+            self.queue.put_nowait({"title": title[:80], "body": body, "url": url, "tag": tag[:60],
                                    "kind": kind if kind in KINDS else kind_of(body), "sid": sid})
         except queue.Full:
             log.warning("too many phone notifications waiting; dropping one")
@@ -341,13 +344,18 @@ class Push:
             subs = [s for s in subs if s.get("who") == "owner" or (
                 s.get("who") and sid and self.audience is not None and self.audience(s["who"], sid))]
         message = {k: v for k, v in message.items() if k not in ("kind", "sid")}
+        body = str(message.get("body", ""))
         if sid:
             message["sid"] = sid  # (the page's bell shows which server it was about)
         results, gone = [], []
         for s in subs:
             # Whose device it is: the page keeps a push for its bell only when that person is signed in there
             # (someone else signing in on the same browser doesn't see it). Encrypted for this device alone.
-            payload = json.dumps({**message, "who": s.get("who") or ""}, separators=(",", ":")).encode()
+            text = body if only or s.get("who") == "owner" or self.words is None else self.words(s["who"], sid, body)
+            if text is None:
+                continue
+            # (cut only now: a piece of an address or folder wouldn't be known as one)
+            payload = json.dumps({**message, "body": text[:BODY_CHARS], "who": s.get("who") or ""}, separators=(",", ":")).encode()
             try:
                 status = self._post(key, s, payload, message.get("tag") or "")
             except (OSError, ValueError) as e:

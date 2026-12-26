@@ -4346,6 +4346,7 @@
   "on this system, install playit.gg its own way (the steps are on the page)": "على هذا النظام، ثبّت playit.gg بطريقته الخاصة (الخطوات في الصفحة)",
   "add a Discord bot first": "أضف بوت Discord أولًا",
   "port {port} is already used by {server}, which is running; stop it first, or give this server another port in its Settings": "المنفذ {port} يستخدمه بالفعل {server}، وهو يعمل؛ أوقفه أولًا، أو أعطِ هذا الخادم منفذًا آخر في الإعدادات الخاصة به",
+  "port {port} is already used by another server here, which is running; stop it first, or give this server another port in its Settings": "المنفذ {port} يستخدمه بالفعل خادم آخر هنا، وهو يعمل؛ أوقفه أولًا، أو أعطِ هذا الخادم منفذًا آخر في الإعدادات الخاصة به",
   "that world is open in Minecraft: choose Save and Quit to Title there (or close Minecraft), then try again": "هذا العالم مفتوح في Minecraft: احفظ واخرج إلى القائمة الرئيسية هناك (أو أغلق Minecraft)، ثم حاول مجددًا",
   "unknown folder: {name}": "مجلد غير معروف: {name}",
   "there's no server with that id": "لا يوجد خادم بهذا المعرّف",

@@ -4346,6 +4346,7 @@
   "on this system, install playit.gg its own way (the steps are on the page)": "sur ce système, installez playit.gg à sa façon (les étapes sont sur la page)",
   "add a Discord bot first": "ajoutez d'abord un bot Discord",
   "port {port} is already used by {server}, which is running; stop it first, or give this server another port in its Settings": "le port {port} est déjà utilisé par {server}, qui est en marche ; arrêtez-le d'abord, ou donnez à ce serveur un autre port dans ses Paramètres",
+  "port {port} is already used by another server here, which is running; stop it first, or give this server another port in its Settings": "le port {port} est déjà utilisé par un autre serveur ici, qui est en marche ; arrêtez-le d'abord, ou donnez à ce serveur un autre port dans ses Paramètres",
   "that world is open in Minecraft: choose Save and Quit to Title there (or close Minecraft), then try again": "ce monde est ouvert dans Minecraft : sauvegardez et revenez au menu principal (ou fermez Minecraft), puis réessayez",
   "unknown folder: {name}": "dossier inconnu : {name}",
   "there's no server with that id": "aucun serveur n'a cet identifiant",

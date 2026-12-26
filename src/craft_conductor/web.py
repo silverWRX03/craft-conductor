@@ -243,7 +243,7 @@ class WebUI:
         if gone:
             log.warning("%d paired phone(s) from before phones belonged to a person no longer sign in: "
                         "pair them again for a person (Craft Conductor settings → People)", gone)
-        hub.push.audience = self._may_hear
+        hub.push.audience, hub.push.words = self._may_hear, self._words_for
         self.lock = threading.Lock()
         self.network_lock = threading.Lock()
         self.httpd: ThreadingHTTPServer | None = None
@@ -512,6 +512,13 @@ class WebUI:
         """For phone notifications: whether this person may hear about this server now."""
         found = self.users.subject(who.removeprefix("user:")) if who.startswith("user:") else None
         return found is not None and found.can(sid, "status.view")
+
+    def _words_for(self, who: str, sid: str, message: str) -> str | None:
+        """For phone notifications: what this person reads of a server's message (None: nothing)."""
+        found, d = self.users.subject(who.removeprefix("user:")), self.hub.get(sid)
+        if found is None or d is None:
+            return None
+        return access.message_answer(found, sid, message, roots=(d.m.config.root, d.m.server_dir))
 
     def sign_out_person(self, user_id: str) -> None:
         """Someone was removed, or given a new sign-in link: their sessions, phones, passkeys and
