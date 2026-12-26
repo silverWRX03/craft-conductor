@@ -4036,6 +4036,7 @@
   "the world's folder name (level-name) isn't a plain folder name": "tên thư mục thế giới (level-name) không phải là tên thư mục đơn giản",
   "that's a big area: put back at most {x} × {z} blocks at a time": "khu vực đó lớn quá: mỗi lần khôi phục tối đa {x} × {z} khối",
   "there's nothing of that area in the backup or the world": "không có gì của khu vực đó trong bản sao lưu hay trong thế giới",
+  "the backup doesn't hold that dimension, so the world was left as it is": "bản sao lưu không chứa chiều không gian đó, nên thế giới được giữ nguyên",
   "pick how long the links work": "hãy chọn liên kết có hiệu lực bao lâu",
   "pick how long the links work: 1, 3 or 7 days": "hãy chọn liên kết có hiệu lực bao lâu: 1, 3 hoặc 7 ngày",
   "CurseForge mods need a CurseForge API key": "mod CurseForge cần khóa API CurseForge",

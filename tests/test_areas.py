@@ -3,6 +3,8 @@
 import gzip
 import tarfile
 
+import pytest
+
 from craft_conductor import areas, backup
 
 from test_hub import login
@@ -57,7 +59,6 @@ def test_one_area_is_put_back(tmp_path):
     assert blocks(sd / "world", -2, -2) == blocks(sd / "world", 0, 0) == "minecraft:grass_block"
     assert blocks(sd / "world", 1, 1) == blocks(sd / "world", -3, -3) == "minecraft:dirt"  # outside: as it is now
     # the nether folder doesn't exist in either: nothing to do
-    import pytest
     with pytest.raises(areas.AreaError):
         areas.restore_area(b, sd, "world", "nether", 0, 0, 1, 1)
     with pytest.raises(areas.AreaError):
@@ -107,3 +108,70 @@ def test_from_the_backups_page(hub_env):
     assert any("before-putting-an-area-back" in b["name"] for b in c.get("/api/servers/alpha/backups")[1]["backups"])
     with tarfile.open(d.m.config.backups.dir / name) as tar:
         assert any(m.name.endswith("level.dat") for m in tar)
+
+
+HERE = [(x, z) for x in range(-3, 3) for z in range(-3, 3)]
+LAYOUTS = {"old": ("world", "world/DIM-1"), "Paper": ("world", "world_nether/DIM-1"),
+           "26": ("world/dimensions/minecraft/overworld", "world/dimensions/minecraft/the_nether"),
+           "renamed": ("castle", "castle/DIM-1")}
+
+
+def make_layout(sd, layout, block):
+    """A server with an Overworld and a Nether, where that layout has them: their folders."""
+    import shutil
+    for old in ("world", "world_nether", "castle"):
+        shutil.rmtree(sd / old, ignore_errors=True)
+    folders = [sd / x for x in LAYOUTS[layout]]
+    for folder in folders:
+        folder.mkdir(parents=True)
+        write_world(folder, {c: chunk(*c, block=block) for c in HERE})
+    (sd / "server.properties").write_text("level-name=castle\n" if layout == "renamed" else "")
+    return folders
+
+
+@pytest.mark.parametrize("now", LAYOUTS)
+@pytest.mark.parametrize("then", LAYOUTS)
+@pytest.mark.parametrize("dimension", [0, 1], ids=["overworld", "nether"])
+def test_an_area_is_found_where_the_backup_keeps_it(tmp_path, monkeypatch, then, now, dimension):
+    """The backup was looked in for the folder the server uses now: with nothing there, the land was removed (#699)."""
+    sd = tmp_path / "server"
+    make_layout(sd, then, "minecraft:grass_block")
+    b = backup.create(sd, tmp_path / "backups", "x", [])
+    if then == "renamed":  # (one from before backups said what they hold)
+        monkeypatch.setattr(backup, "about", lambda archive: None)
+    folder = make_layout(sd, now, "minecraft:dirt")[dimension]
+    r = areas.restore_area(b, sd, "castle" if now == "renamed" else "world", ("overworld", "nether")[dimension], -20, -20, 15, 15)
+    assert r["chunks"] == 9
+    assert {blocks(folder, *c) for c in HERE if c[0] in (-2, -1, 0) and c[1] in (-2, -1, 0)} == {"minecraft:grass_block"}
+    assert blocks(folder, 1, 1) == blocks(folder, -3, -3) == "minecraft:dirt"
+
+
+@pytest.mark.parametrize("why", ["no world in it", "never been there", "Minecraft 26's, with an old Nether left"])
+def test_a_backup_without_that_dimension_leaves_the_world_alone(tmp_path, why):
+    import shutil
+    sd = tmp_path / "server"
+    folders = make_layout(sd, "old" if why == "no world in it" else "26", "minecraft:grass_block")
+    if why != "no world in it":
+        shutil.rmtree(folders[1])
+    if why.startswith("Minecraft"):
+        (sd / "world" / "DIM-1").mkdir()
+        write_world(sd / "world" / "DIM-1", {(0, 0): chunk(0, 0)})
+    b = backup.create(sd, tmp_path / "backups", "x", [], ["mods"] if why == "no world in it" else None)
+    folder = make_layout(sd, "26", "minecraft:dirt")[1]
+    before = {p: p.read_bytes() for p in folder.rglob("*.mca")}
+    with pytest.raises(areas.AreaError, match="the world was left as it is"):
+        areas.restore_area(b, sd, "world", "nether", 0, 0, 1, 1)
+    assert before and {p: p.read_bytes() for p in folder.rglob("*.mca")} == before
+
+
+def test_two_worlds_in_a_backup(tmp_path):
+    """The one by the name of the server's world now, also when the server used another one then."""
+    sd = tmp_path / "server"
+    folder = make_layout(sd, "renamed", "minecraft:grass_block")[0]
+    (sd / "world").mkdir()
+    write_world(sd / "world", {c: chunk(*c, block="minecraft:sand") for c in HERE})
+    (sd / "server.properties").write_text("level-name=world\n")
+    b = backup.create(sd, tmp_path / "backups", "x", [])
+    folder = make_layout(sd, "renamed", "minecraft:dirt")[0]
+    areas.restore_area(b, sd, "castle", "overworld", 0, 0, 1, 1)
+    assert blocks(folder, 0, 0) == "minecraft:grass_block"
