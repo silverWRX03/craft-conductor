@@ -1197,11 +1197,13 @@ class Hub:
 
     def _starts_clean(self, sid: str) -> None:
         """A new server gets this id: nothing of an earlier one with it carries over (one whose folder was deleted by
-        hand, say): what people may do there."""
+        hand, say): what people may do there, and friends waiting to be let in (#721)."""
         from .users import Users
         users = self.ui.users if self.ui is not None else Users(self.state_dir)
         if users.forget_server(sid):
             log.info("nobody has a grant for the earlier %s any more", sid)
+        with self._requests_lock:
+            self.join_requests.pop(sid, None)
 
     def create(self, spec: setupmod.SetupSpec) -> str:
         """Make a new server folder from the setup page and start installing it (not running it)."""

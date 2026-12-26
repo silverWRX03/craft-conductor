@@ -11530,5 +11530,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1348,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server called Old Club with its whitelist on, let a friend's page ask to join and leave the request waiting. Delete the server with its files, and make a new one called Old Club. Its Players page shows no request, and its card has no red dot. (#721)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

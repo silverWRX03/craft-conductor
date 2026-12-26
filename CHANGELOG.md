@@ -145,6 +145,7 @@ its fix will say which version it's in.
 - Phone notifications of people you've invited to the control panel say no more than its pages show them: the console's lines are for those who may read the console, addresses and folders are hidden, and a friend's request to join goes to those who manage players. Your own notifications are as before. And when another server uses the port, only you see its name.
 - People you've invited who may change everyday settings can change only those: the settings that are yours stay as you set them. On newer Minecraft versions, where command blocks are switched on by a game rule, that needs the right for command blocks, as the setting does.
 - When you had deleted a server's folder by hand, a new server with its name let in the people you had invited to the old one. A new server starts with nobody now. The folder of a server that's only away for a while keeps its people.
+- A new server with the name of one you had deleted showed that one's requests to join, until Craft Conductor was opened again (#721).
 
 ## 0.31.4 (2026-12-19)
 
