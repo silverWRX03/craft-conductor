@@ -4047,6 +4047,9 @@ class Api:
                  "channel": s.channel, "datapack": s.datapack}
                 for s in own if s.id != "fabric-api" or s.channel or len(own) == 1]  # (else setup adds it itself)
         local = self.m.unmanaged_jars() if self.d.setup_pending else []
+        if local:  # (not the modpack's own: they come and go with it)
+            packs = setupmod.packs_own(cfg.root, self.m.mods_dir)
+            local = [x for x in local if x not in packs]
         client_local = [p.name for p in local_jars(cfg)] if self.d.setup_pending else []
         motd = setupmod.settings_as_chosen(cfg).get("motd", "")
         rec, note = cfg.modpack, setupmod.noted(cfg.root) if chosen else {}
@@ -4111,6 +4114,7 @@ class Api:
             self.d.setup_without_world = b.get("replace_world") is True and not spec.world
             # A try before that couldn't be undone is undone first: later, that would go over this one's files (#667).
             self.m.recover()
+            setupmod.packs_files_out(root, server_dir)  # (before your own files come: one may be the same as the modpack's)
             self._retry_matches_the_form(b)
             if spec.local_mods:
                 self.web.hub.take_staged(spec.local_mods, self.m.mods_dir)
