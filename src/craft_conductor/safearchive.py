@@ -10,11 +10,13 @@ the disk is nearly full. The helpers here refuse all of that, and say why in the
 
 from __future__ import annotations
 
+import errno
 import logging
 import os
 import re
 import shutil
 import struct
+import zipfile
 from pathlib import Path
 from typing import BinaryIO, Callable
 
@@ -156,6 +158,40 @@ def check_zip(path: Path, max_entries: int, error: Callable[[str], Exception]) -
     if entries > max_entries or cd_size > max_entries * 200:
         log.warning("refused %s: it lists %d files (at most %d)", printable(path.name), entries, max_entries)
         raise error(f"that file holds too many files ({entries:,}; at most {max_entries:,} can be unpacked)")
+
+
+def damage(e: Exception) -> Exception:
+    """``e``, from reading a zip, when it says that the zip is damaged inside: each way of packing has an error of its own
+    for that, and so has a wrong checksum (#672). Any other is raised again as it is: the computer's own (no access, a
+    drive that's gone: it has a number), or that the zip has a password."""
+    if (isinstance(e, MemoryError) or isinstance(e, RuntimeError) and not isinstance(e, NotImplementedError)
+            or isinstance(e, OSError) and e.errno not in (None, errno.EINVAL)):  # (EINVAL: it points outside itself)
+        raise e
+    return e
+
+
+class Member:
+    """A file in a zip, open for reading only: ``error`` when it turns out to be damaged. Where it's written to isn't
+    part of it: a full disk stays a full disk."""
+
+    def __init__(self, z: zipfile.ZipFile, member: zipfile.ZipInfo, error: Exception):
+        self.error = error
+        try:
+            self.file = z.open(member)
+        except Exception as e:
+            raise error from damage(e)
+
+    def read(self, size: int = -1) -> bytes:
+        try:
+            return self.file.read(size)
+        except Exception as e:
+            raise self.error from damage(e)
+
+    def __enter__(self) -> Member:
+        return self
+
+    def __exit__(self, *_) -> None:
+        self.file.close()
 
 
 def free_bytes(path: Path) -> int | None:

@@ -20,6 +20,7 @@ import re
 import shutil
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 
 from . import nbt, safearchive
@@ -37,6 +38,9 @@ OPEN_IN_MINECRAFT = ("that world is open in Minecraft: choose Save and Quit to T
 
 class WorldError(ValueError):
     pass
+
+
+DAMAGED = "that file isn't a .zip, or it's damaged"
 
 
 def in_use(folder: Path) -> bool:
@@ -91,7 +95,7 @@ def level_info(level_dat: bytes) -> dict:
     """The world's name, the Minecraft version it was last played on, and the mods whose data it has."""
     try:
         data = nbt.loads(gzip.decompress(level_dat)).get("Data", {})
-    except (OSError, EOFError, nbt.NBTError):
+    except (OSError, EOFError, zlib.error, nbt.NBTError):
         return {}
     version = data.get("Version") if isinstance(data.get("Version"), dict) else {}
     packs = data.get("DataPacks") if isinstance(data.get("DataPacks"), dict) else {}
@@ -130,7 +134,7 @@ def _extract(z: zipfile.ZipFile, prefix: str, dest: Path, skipped: safearchive.S
             rel = safearchive.parts(name[len(prefix):])
             if rel[-1] in SKIP:
                 continue
-            with safearchive.open_new(dest, (sub, *rel) if sub else rel) as out, z.open(member) as src:
+            with safearchive.open_new(dest, (sub, *rel) if sub else rel) as out, safearchive.Member(z, member, WorldError(DAMAGED)) as src:
                 shutil.copyfileobj(src, out, 1 << 20)
         except safearchive.UnsafeName as e:
             skipped.add(member.filename, str(e))
@@ -151,8 +155,10 @@ def inspect_zip(archive: Path) -> dict:
             level = next(i for i in infos if i.filename.replace("\\", "/") == prefix + "level.dat")
             info = level_info(z.read(level)) if level.file_size <= 16 << 20 else {}
             size = sum(i.file_size for i in infos)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, StopIteration) as e:
-        raise WorldError("that file isn't a .zip, or it's damaged") from e
+    except WorldError:
+        raise
+    except Exception as e:
+        raise WorldError(DAMAGED) from safearchive.damage(e)
     if size > MAX_WORLD:
         log.warning("refused the world %s: it unpacks to %s (at most %s)", safearchive.printable(archive.name),
                     safearchive.size_words(size), safearchive.size_words(MAX_WORLD))

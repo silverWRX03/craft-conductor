@@ -128,7 +128,7 @@ def read_profile(server_dir: Path, since: float) -> str:
                 with zipfile.ZipFile(path) as z:
                     names = [n for n in z.namelist() if n.endswith(".txt") and "profil" in n.lower()]
                     text = "\n".join(z.read(n).decode("utf-8", "replace") for n in names[:3])
-        except (OSError, zipfile.BadZipFile):
+        except Exception:  # (it can't be read, or it's damaged: each way of packing has an error of its own, #672)
             continue
         if _LINE.search(text) or any(_LINE.match(line) for line in text.splitlines()[:200]):
             return text

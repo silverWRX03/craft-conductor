@@ -138,18 +138,20 @@ def read_manifest(pack: Path) -> tuple[dict, zipfile.ZipFile]:
     safearchive.check_zip(pack, MAX_PACK_FILES, ModpackError)
     try:
         z = zipfile.ZipFile(pack)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as e:
-        raise ModpackError("that file isn't a CurseForge modpack, or it's damaged") from e
+    except Exception as e:
+        raise ModpackError("that file isn't a CurseForge modpack, or it's damaged") from safearchive.damage(e)
     try:
         info = z.getinfo("manifest.json")
         if info.file_size > MAX_INDEX:
             raise ModpackError("that modpack's list of files is too big")
         manifest = json.loads(z.read(info).decode("utf-8-sig"))
-    except (KeyError, ValueError, zipfile.BadZipFile, EOFError, ModpackError) as e:
+    except Exception as e:
         z.close()
         if isinstance(e, ModpackError):
             raise
-        raise ModpackError("that file isn't a CurseForge modpack (no manifest.json)") from e
+        if isinstance(e, (KeyError, ValueError)):
+            raise ModpackError("that file isn't a CurseForge modpack (no manifest.json)") from e
+        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e)
     mc = manifest.get("minecraft") if isinstance(manifest, dict) else None
     files = manifest.get("files") if isinstance(manifest, dict) else None
     if not isinstance(mc, dict) or not isinstance(files, list) or not all(
@@ -192,7 +194,7 @@ def _server_jars(api: _Api, mod: dict, f: dict, tmp: Path) -> set[str] | None:
             # Only its list of files matters, and server packs can be far bigger than a modpack
             # (All the Mods 11's is over 600 MB): read the list from the server, not the pack.
             listed = remotezip.names(api.http, sf["downloadUrl"])
-        except (HttpError, OSError, zipfile.BadZipFile, EOFError, ValueError, KeyError) as e:
+        except (HttpError, OSError, zipfile.BadZipFile, EOFError, ValueError, KeyError, NotImplementedError) as e:  # (the last: #672)
             log.info("couldn't read %s's server pack from the server (%s); downloading it", mod.get("name"), e)
             path = _download(api, mod, sf, tmp / "server-pack.zip", "server pack")
             safearchive.check_zip(path, MAX_PACK_FILES, ModpackError)
