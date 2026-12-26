@@ -1158,7 +1158,6 @@ def _update(d, change: Change) -> str:
     stopped = False  # (stopped to put its files back after a failed update: started again after)
     try:
         change.settings()
-        m.leaving = None  # (what's left out of it is for the pack to say)
         decision, changes = m.check(p.minecraft, retry_failed=True)
         if decision.plan is None:
             blocked = decision.blocked[0] if decision.blocked else None
