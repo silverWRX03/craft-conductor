@@ -1615,9 +1615,9 @@ def test_ones_own_files_with_the_names_of_the_modpacks_are_kept(setup, http, mod
     def there():
         return {k: v for k, v in {**the_rest(setup), **{k: (setup.server / k).read_text() for k in kept if (setup.server / k).exists()}}.items() if "good" not in k.lower()}
     for n in (1, 2, 3):
-        if n == 3:   # (a mod wrote its settings file anew at the test start: each of them is kept once)
-            (setup.server / "config" / "deep" / "er" / "b.txt").write_text("by the mod")
-            kept["config/deep/er/b.txt.old"] = "by the mod"
+        if n == 3:   # (one more is changed after a try: each of them is kept once)
+            (setup.server / "config" / "deep" / "er" / "b.txt").write_text("changed")
+            kept["config/deep/er/b.txt.old"] = "changed"
         setup.is_down = "late" if n < 3 else False
         assert setup.restart().again(**sent)[0] == 200
         job = setup.wait()
@@ -1653,6 +1653,46 @@ def test_they_have_their_names_back_without_the_modpack(setup, http, modrinth, s
     expected = {"config/a.toml": "mine, changed", "config/deep/er/b.txt": "mine"}
     assert the_rest(setup) == {**expected, **({} if same else {"readme.txt": "another of mine"})}
     assert (setup.server / "readme.txt.old").read_text() == "mine"
+
+
+@pytest.mark.parametrize("cut_off", [False, True])
+@pytest.mark.parametrize("then", ["the same modpack", "no modpack", "one was changed after the try"])
+def test_what_the_test_start_writes_in_the_modpacks_files_isnt_the_persons(setup, http, modrinth, monkeypatch, then, cut_off):
+    """Mods write their settings files anew as Minecraft starts. A start that failed is undone, those files too: at once, or
+    when Craft Conductor, closed in the middle of it, is opened again. So none of them is kept as if somebody had put it there."""
+    modrinth.project("BADMOD", "badmod", "Bad mod")
+    modrinth.version("BADMOD", "1.0", ["1.21.1"], filename="crash-1.0.jar")
+    sent, start, starts = pack(http, modrinth, **OTHERS), Manager.start_server, []
+
+    def writes_settings(self, *a, **k):
+        starts.append({k: v for k, v in the_rest(setup).items() if "Good" not in k} if setup.sid else None)
+        for name in ("config/a.toml", "config/deep/er/b.txt", "config/new.toml"):
+            (self.server_dir / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.server_dir / name).write_text("by a mod")
+        return start(self, *a, **k)
+
+    def closed(*a, **k):
+        raise KeyError("closed")
+    monkeypatch.setattr(Manager, "start_server", writes_settings)
+    with monkeypatch.context() as m:
+        if cut_off:
+            m.setattr(Manager, "_rollback", closed)
+        setup.first_try(False, **sent, mods=["badmod"])
+    assert len(starts) == 1 and (setup.server / "config" / "new.toml").exists() is cut_off
+    if cut_off:
+        setup.restart()
+        wait_for(lambda: not setup.hub.get(setup.sid).m.journal_path.exists(), SLOW)
+    assert the_rest(setup) == OTHERS
+    if "changed" in then:
+        (setup.server / "config" / "a.toml").write_text("mine")
+    assert setup.again(**(without(sent) if then == "no modpack" else sent))[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    if "changed" in then:
+        assert starts[1] == {**OTHERS, "config/a.toml.old": "mine"} and job["message"].splitlines()[1:] == [KEPT_FILES.format("config/a.toml.old")]
+    else:
+        assert starts[1] == ({} if then == "no modpack" else OTHERS) and "\n" not in job["message"], job["message"]
+        assert not [*setup.server.rglob("*.old*")] and not [x for x in activity(setup) if "they're kept as" in x]
 
 
 def test_they_are_never_lost_wherever_a_try_is_ended(setup, http, modrinth, monkeypatch, tmp_path):
