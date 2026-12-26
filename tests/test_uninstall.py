@@ -2635,7 +2635,7 @@ def test_the_games_stay_when_a_folder_cant_be_looked_at(games, monkeypatch, wher
         monkeypatch.setattr(os, "scandir", scandir)
     parts = _games_parts(games, games=True)
     monkeypatch.setattr(os, "scandir", scandir)
-    line = f"{locked} couldn't be looked at (Access is denied), and a link in it may lead to these games, so they stay"
+    line = f"{locked} couldn't be looked at (Access is denied), and a link in it may lead here, so all of this stays"
     if when == "there already":
         for p in parts[:2]:
             assert p.paths == [] and p.action.startswith("listed for you: the inst") and p.manual is None
@@ -2644,6 +2644,101 @@ def test_the_games_stay_when_a_folder_cant_be_looked_at(games, monkeypatch, wher
     monkeypatch.setattr(os, "scandir", real)
     assert {name: _files(games[name]) for name in before} == before and " ".join(report.manual).count(line) == 2 and not report.failed
     assert ("craft-conductor-alpha" in _profiles(games)["profiles"]) is (when == "there already")
+
+
+PLAYERS = {   # (a game that stays, by its folder)
+    "your own installation": "user/mine", "in the launcher's own folder": "mc/saves", "an instance in Prism": "instances/My Pack/.minecraft",
+    "a profile in the Modrinth App": "modrinth/profiles/Sky", "a profile in CurseForge": "user/no-curseforge/Instances/Pack",
+    "a kept game of Craft Conductor's": "alpha_game/saves",
+}
+LED_TO = {   # (what a link in it leads to: where, what's ticked, and the servers and worlds that go when the servers are)
+    "a server's world": ("alpha/server/world", ("servers",), (["alpha", "beta"], 1)),
+    "a server's world, the games ticked too": ("alpha/server/world", ("servers", "games"), (["alpha", "beta"], 1)),
+    "a server": ("alpha", ("servers", "backups"), (["beta"], 1)),
+    "its backups": ("alpha/backups", ("servers", "backups"), (["alpha", "beta"], 2)),
+    "the exports": ("home/exports", ("exports",), (["alpha", "beta"], 2)),
+    "one of the games": ("sky_game/saves", ("games",), (["alpha", "beta"], 2)),
+}
+
+
+def _at(games, where: str) -> Path:
+    top, _, rest = where.partition("/")
+    return games[top] / rest if rest else games[top]
+
+
+@pytest.mark.parametrize("when", ["there already", "made meanwhile"])
+@pytest.mark.parametrize("what", LED_TO)
+@pytest.mark.parametrize("who", PLAYERS)
+def test_what_a_game_that_stays_leads_to_stays_whatever_it_is(games, who, what, when):
+    """A server's world went, though a game that stays plays it through a link (#688)."""
+    where, ticks, asked = LED_TO[what]
+    if "kept" in who and "games" in ticks:
+        pytest.skip("it isn't kept then")
+    target, link, choices = _at(games, where), _at(games, PLAYERS[who]) / "Linked", Choices(**dict.fromkeys(ticks, True))
+    link.parent.mkdir(parents=True, exist_ok=True)
+    line = f"{target} wasn't deleted, because {link} is kept and leads to it"
+    before = _files(target)
+    if when == "there already":
+        _link(link, target, _any_link_kind())
+        assert uninstall.what_goes(games["home"], games["env"], choices) == asked
+    parts = [p for p in uninstall.plan(games["home"], choices, env=games["env"]) if p.key in ("games", *uninstall.PLACES)]
+    listed = [(p.manual or "").count(line) for p in parts]   # (each part says it of what's its own)
+    assert max(listed) == (when == "there already"), parts
+    if when == "made meanwhile":
+        _link(link, target, _any_link_kind())
+    report = uninstall.run(parts, runner=Closed())
+    assert _files(target) == before and before and os.path.lexists(link)
+    assert not report.failed and sum(line in x for x in report.manual) == (2 if "backups" in ticks else 1), report
+    # (the rest goes)
+    assert games["beta"].exists() is ("servers" not in ticks) and (games["ours"] / "servers.json").exists() is ("games" not in ticks)
+    assert (games["alpha"] / "craft-conductor.toml").exists() is ("servers" not in ticks or what == "a server")
+    if "backups" in ticks:
+        assert (games["alpha"] / "backups" / "alpha-1.tar.gz").exists()   # (in what stays, both times)
+
+
+def test_nothing_is_deleted_when_a_game_that_stays_cant_be_looked_at(games, monkeypatch):
+    """A link in it may lead to anything that's ticked."""
+    locked, real = games["modrinth"] / "profiles" / "Sky", os.scandir
+
+    def scandir(path="."):
+        if os.path.normcase(str(path)) == os.path.normcase(str(locked)):
+            raise PermissionError(13, "Access is denied", str(path))
+        return real(path)
+    monkeypatch.setattr(os, "scandir", scandir)
+    before, choices = _files(games["home"] / "servers"), Choices(servers=True, backups=True, exports=True)
+    assert uninstall.what_goes(games["home"], games["env"], choices) == ([], 0)
+    parts = [p for p in uninstall.plan(games["home"], choices, env=games["env"]) if p.key in uninstall.PLACES]
+    line = f"{locked} couldn't be looked at (Access is denied), and a link in it may lead here, so all of this stays"
+    for part in parts:
+        assert part.paths == [] and not part.kept and part.action.startswith("listed for you: kept in ") and line in part.manual, part
+    report = uninstall.run(parts, runner=Closed())
+    assert _files(games["home"] / "servers") == before and (games["home"] / "exports").exists()
+    assert not report.removed and not report.failed and len(report.manual) == 3
+
+
+def test_a_server_that_didnt_stop_keeps_the_game_it_leads_to(games):
+    """The report said that it was kept, and its worlds were gone (#688)."""
+    for link, game in (("linked", games["sky_game"]), ("prism", games["p_alpha"] / ".minecraft")):
+        _link(games["alpha"] / "server" / link, game / "saves", _any_link_kind())
+    parts = [p for p in uninstall.plan(games["home"], Choices(servers=True, games=True), env=games["env"]) if p.key in ("games", "servers")]
+    assert not any("is kept and leads to it" in (p.manual or "") for p in parts)   # (both go, if it stops)
+    before = _files(games["sky_game"] / "saves"), _files(games["p_alpha"] / ".minecraft" / "saves")
+    report = uninstall.run(parts, runner=Closed(), stop_servers=lambda: [games["alpha"]])
+    assert (_files(games["sky_game"] / "saves"), _files(games["p_alpha"] / ".minecraft" / "saves")) == before and all(before)
+    assert not games["alpha_game"].exists() and not (games["p_alpha"] / "instance.cfg").exists() and not games["beta"].exists()
+    assert str(games["sky_game"] / "saves") in " ".join(report.kept) and len(report.failed) == 1, report   # (only that it didn't stop)
+
+
+def test_the_games_are_only_looked_through_when_something_of_theirs_can_go(games, monkeypatch):
+    """Every tick asks for the list again: each folder is looked in once for it, and none when nothing with worlds is ticked."""
+    deep = games["modrinth"] / "profiles" / "Sky" / "saves" / "Big" / "region"
+    deep.mkdir(parents=True)
+    seen, real = [], uninstall._look_in
+    monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(Path(folder)) or real(folder, *rest))
+    for choices, times in ((Choices(), 0), (Choices(games=True), 1), (Choices(servers=True, backups=True, exports=True, games=True), 1)):
+        seen.clear()
+        uninstall.plan(games["home"], choices, env=games["env"])
+        assert seen.count(deep) == times, choices
 
 
 def test_a_version_that_another_installation_uses_now_stays_with_its_loader(games):

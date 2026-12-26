@@ -11314,5 +11314,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1312,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, on a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers, Alpha and Sky, start each once and stop it. In the launcher, make an installation of your own with a new, empty folder as its game folder, and close the launcher. In a Command Prompt, make a link to Alpha's world in it: mkdir \"<your installation's folder>\\saves\", then mklink /J \"<your installation's folder>\\saves\\Alpha\" \"<the Craft Conductor folder>\\servers\\alpha\\server\\world\". Open Uninstall Craft Conductor?, and tick Delete my servers and worlds: the question says 2 servers and 1 world. After Delete them, under For you to do it says that Alpha's world folder wasn't deleted, because saves\\Alpha in your installation is kept and leads to it. Press Uninstall: Sky's folder is gone, of Alpha's only the world is left, the report says the same as the list, and your own installation still has the world in its single-player list. If you have Prism Launcher, the Modrinth App or CurseForge, do it once more with the link in the saves folder of an instance or profile there (#688).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

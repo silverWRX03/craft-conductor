@@ -5379,9 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "整合包自带管理员或允许加入的玩家名单；该名单未被使用。",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "未删除 {path}，因为 {link} 会保留并指向它（链接或目录联接）",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} 指向 {target}（链接或目录联接），那里没有删除其他任何内容",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "无法查看 {path}（{why}），其中的链接可能指向这些游戏，所以它们会保留；如果不想要，请自行删除",
   "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "看来是这个模组的问题：{mods}（它的文件已损坏：“{file}”）",
   "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "看来是这些模组的问题：{mods}（它的文件已损坏：“{file}”）",
   "{mod}: its file is damaged.": "{mod}：它的文件已损坏。",
-  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}（Craft Conductor 自带的玩家延迟助手）：它的文件已损坏。"
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}（Craft Conductor 自带的玩家延迟助手）：它的文件已损坏。",
+  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "无法查看 {path}（{why}），其中的链接可能指向这里，所以这些都会保留；如果不想要，请自行删除"
 }
