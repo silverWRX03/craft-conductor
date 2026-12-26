@@ -560,7 +560,7 @@ class Manager:
 
     # ------------------------------------------------------------- planning
     def planner(self) -> Planner:
-        return Planner(self.config, self.lock, self.mojang, self.loader, self.providers, self.unmanaged_jars(),
+        return Planner(self.config, self.lock, self.mojang, self.loader, self.providers, self.unverified_jars(),
                        self.leaving)
 
     def check(self, target: str | None = None, retry_failed: bool = False) -> tuple[Decision, Changes | None]:
@@ -789,6 +789,15 @@ class Manager:
             return []
         managed = {m.filename for m in self.lock.mods}
         return sorted(p.name for p in mods_dir.glob("*.jar") if p.name not in managed and not pinghelper.is_helper(p.name))
+
+    def unverified_jars(self) -> list[str]:
+        """The jars there that nothing says work on another Minecraft. Not a modpack's own while the pack is updated
+        (packupdate.Change): its new version has others for them, or takes them off (#722)."""
+        jars = self.unmanaged_jars()
+        if not jars or not getattr(self, "settings_before", None):
+            return jars
+        yours = {Path(x).name for x in ownfiles.own_files(self)}
+        return [x for x in jars if x in yours]
 
     def disabled_jars(self) -> list[str]:
         """Jars switched off by hand (``.jar.disabled``): the server doesn't load them."""
@@ -1105,7 +1114,7 @@ class Manager:
         changes = plan.changes(self.lock)
         if changes.minecraft and self.lock.installed and plan.minecraft != self.lock.minecraft:
             left = {p.name for p in [*ownfiles.left_behind(self), *ownfiles.other_builds(self, plan)]}
-            local = [x for x in self.unmanaged_jars() if x not in left]
+            local = [x for x in self.unverified_jars() if x not in left]
             if local:
                 return Result(False, "Minecraft compatibility is unverified for local files: " + ", ".join(local)
                               + ". Identify or disable them on the Mods page before upgrading.", server)
