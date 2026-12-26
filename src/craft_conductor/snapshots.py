@@ -358,7 +358,10 @@ def _put_there_since(m, new: Path) -> list[str]:
     own world (its start makes that), nor what a modpack's new version brought."""
     from .manager import ITS_OWN
     levels = {(read_properties(folder / "server.properties").get("level-name") or "world").split("/")[0] for folder in (m.server_dir, new)}
-    packs, out = ownfiles.the_packs_left(m), []
+    packs, out = [m.server_dir / rel for rel in ownfiles.the_packs_left(m)], []
+
+    def its(p: Path) -> bool:  # (a modpack may have it by two names that are one here: "Lobby" and "lobby")
+        return any(str(x).lower() == str(p).lower() and os.path.samefile(x, p) for x in packs)
     for path in sorted(m.server_dir.iterdir()):
         name = path.name
         if (os.path.lexists(new / name) or safearchive.is_link(path) or name.lower() in ITS_OWN
@@ -366,7 +369,7 @@ def _put_there_since(m, new: Path) -> list[str]:
             continue
         found = [path] if path.suffix.lower() == ".zip" and path.is_file() else [
             p for down in ("", "*/", "*/*/") for x in ("level.dat", "level.dat_old") for p in path.glob(down + x)]
-        if any(p.relative_to(m.server_dir).as_posix() not in packs for p in found):
+        if not all(map(its, found)):
             out.append(name)
     return out
 
