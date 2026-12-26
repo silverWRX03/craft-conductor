@@ -36,10 +36,10 @@ server that's still running. It goes by where it really is, whatever its path is
 time around it (``_carve``: in the plan, and again right before deleting). So a server's own backups
 folder survives deleting the server, and what the plan, the question and the report say comes from
 the same list. What a link in something that's kept leads to stays with it, and the plan says so
-(``Inventory.stay``, #656). So does what of a launcher game a link in the folder of another one, which stays, leads to
-(``_played_through``, #684). And backups that no settings name are looked for in all that goes, by the folders' listings
-alone (``Inventory.find_older``). A chosen place (servers, backups, exports) is deleted whole only when it holds nothing
-but Craft Conductor's own entries: it may be the person's Documents folder. Likewise a server's folder
+(``Inventory.stay``, #656). The same goes for a link in the folder of a game that stays in a launcher, the person's own
+too (``_played_through``, #684, #688). And backups that no settings name are looked for in all that goes, by the folders'
+listings alone (``Inventory.find_older``). A chosen place (servers, backups, exports) is deleted whole only when it holds
+nothing but Craft Conductor's own entries: it may be the person's Documents folder. Likewise a server's folder
 is deleted whole only when it's in the servers place (Hub.delete_server's rule): from any other only
 the server's own pieces go, a ``[server] dir`` outside it is listed, never deleted, and a backups
 folder the person pointed a server at loses only its backups. A server that didn't stop
@@ -73,6 +73,7 @@ import sys
 import tomllib
 import dataclasses
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path, PureWindowsPath
 from typing import Callable, Iterable, Iterator, Mapping, Protocol
 
@@ -236,7 +237,7 @@ class Part:
     this account's Java folder in ProgramData: see ``refusal``); ``above``: a folder, and the one above
     it (or itself) from where no link may be on the way to what's in it; ``keep`` and ``whole``: what
     stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already; ``links``: the ones among ``paths``
-    that go, and only they."""
+    that go, and only they; ``look``: what the games that stay lead to, looked at right before deleting (``_played_through``)."""
     key: str
     label: str
     present: bool
@@ -247,6 +248,7 @@ class Part:
     known: list[Path] = field(default_factory=list)
     user_home: Path | None = None
     remove: Callable[[Runner], Outcome] | None = field(default=None, repr=False, compare=False)
+    look: Callable[[list[Path]], tuple[list[tuple[Path, Path]], Phrase | None]] | None = field(default=None, repr=False, compare=False)
     per_server: dict[Path, list[Path]] = field(default_factory=dict)
     emptied: list[Path] = field(default_factory=list)
     system_ok: list[Path] = field(default_factory=list)
@@ -662,11 +664,12 @@ class Inventory:
     keep: list[Path] = field(default_factory=list)   # what nothing deleted may take with it
     whole: list[Path] = field(default_factory=list)  # where nothing is deleted at all: behind a link, by where that really is
     led: list[tuple[Path, Path]] = field(default_factory=list)  # each link in something that's kept, and where it leads (``stay``)
-    played: list[tuple[Path, Path]] = field(default_factory=list)  # the same for the games that stay in the launchers (``_played_through``)
     older: list[Path] = field(default_factory=list)  # the folders with backups that no settings name (``find_older``)
     asked: frozenset[str] = frozenset()              # what the tick boxes ask to delete, before what stays is taken out
     behind: list[tuple[Path, Path]] = field(default_factory=list)  # each of those links, and the folder (as written) it hides
     real: _Real = field(default_factory=_Real)
+    launchers: _Launchers | None = None              # what's in the launchers on this computer
+    unseen: Phrase | None = None                     # what's said when a game that stays may lead to anything ticked (``_played_through``)
 
     def own_folder(self, sid: str) -> bool:
         """The server's folder is Craft Conductor's own: it's in the servers place (Hub.delete_server's
@@ -817,7 +820,7 @@ class Inventory:
     def staying(self, key: str) -> tuple[list[Path], list[Path], list[tuple[Path, Path]]]:
         """What stays in the way of the part ``key``: ``keep``, ``whole`` and ``led``. (What a link hides stays from the places'
         parts; the settings, say, never go by way of one. And the program goes, whatever leads to the folder it's in.)"""
-        led = [] if key == "program" else [*self.led, *self.played] if key == "games" else self.led
+        led = [] if key == "program" else self.led
         return ([*self.keep], [*self.whole], led) if key in PLACES else ([*self.keep, *self.whole], [], led)
 
     def without_kept(self, key: str, paths: list[Path]) -> tuple[list[Path], list[Phrase]]:
@@ -999,6 +1002,13 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
     if choices.keep_lockbox_key:
         inv.keep.append(inv.key_file())
     inv.whole += [p for sid in inv.servers for p in inv.copies_of(sid, before=True)]  # (listed for the person)
+    inv.launchers = _launchers(inv)
+    minecraft, prism = inv.launchers.minecraft, inv.launchers.in_prism
+    if not choices.games:
+        inv.stay([*minecraft.keep, *prism.keep])
+    if choices.servers or choices.backups or choices.exports or choices.games and (minecraft.paths or prism.paths):
+        led, inv.unseen = _played_through(inv, [*minecraft.paths, *minecraft.keep, *prism.paths])
+        inv.led += led
     return inv
 
 
@@ -1042,13 +1052,16 @@ def _place_part(inv: Inventory, key: str, label: str, ticked: bool, paths: list[
         action = deleted(paths)
         if links or left or notes and not paths:
             action = _not_all(action)
+        if paths and inv.unseen:   # (what leads to them can't be told, so they all stay)
+            left, paths, action = [*left, inv.unseen], [], phrase("listed for you: {what}", what=kept)
         manual = _with(label, manual, [*left, *(notes or [])]) if present else None
     home = inv.user_home
     guards = {root: [p for p in pieces if not _dangerous(p, home)] for root, pieces in (per_server or {}).items()}
     return Part(key=key, label=label, present=present, action=action if present else phrase("nothing here"),
                 paths=paths, manual=manual, kept=present and not ticked,
                 known=[k for k in known if not _dangerous(k, home)], user_home=home, per_server=guards,
-                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)], above=inv.above())
+                emptied=[e for e in (emptied or []) if ticked and present and not _dangerous(e, home)], above=inv.above(),
+                look=partial(_played_through, inv))
 
 
 def _not_all(action: str) -> Phrase:
@@ -1945,18 +1958,37 @@ def _still_used(found: _Games, versions: Path, stays: list[tuple[str, dict]], ho
         for folder, worlds, names in users.values()]
 
 
-def _played_through(inv: Inventory, mc: Path, prism: list[Path], going: list[Path]) -> tuple[list[tuple[Path, Path]], list[Phrase]]:
-    """The links in the folders of the games that stay, with where each leads (#684): of every installation in the launcher and
-    every instance in Prism, and of what else is in Craft Conductor's folder, besides what's ``going``. And what to say when a
-    folder can't be looked at, as a link in it may lead to a game. .minecraft may be big, and holds the games that go too: what's
-    right in it, and right in the folders there, is looked at. Of a game folder that holds more than a game (the home folder, a
-    whole drive), its worlds are."""
+@dataclass
+class _Launchers:
+    """The launchers on this computer, and Craft Conductor's games in them."""
+    mc: Path                 # the Minecraft Launcher's folder
+    prism: list[Path]        # Prism's own folders
+    others: list[Path]       # where the Modrinth App and CurseForge keep their profiles
+    minecraft: _Games
+    in_prism: _Games
+
+
+def _launchers(inv: Inventory) -> _Launchers:
+    from . import join, launchers
+    env, home = {k.upper(): v for k, v in inv.env.items()}, inv.user_home  # (the person's own folders, never this process's)
+    mc, prism = join.minecraft_dir(env, home), [d for d in launchers.prism_dirs(env, home) if d.is_dir()]
+    others = [*(d / "profiles" for d in launchers.modrinth_dirs(env, home)), *(d / "Instances" for d in launchers.curseforge_dirs(env, home))]
+    return _Launchers(mc, prism, others, _minecraft_games(mc), _prism_games(prism))
+
+
+def _played_through(inv: Inventory, going: list[Path]) -> tuple[list[tuple[Path, Path]], Phrase | None]:
+    """The links in the folders of the games that stay, with where each leads (#684, #688): of every installation in the launcher, every
+    instance in Prism and every profile in the Modrinth App and CurseForge, and of what else is in Craft Conductor's folder,
+    besides what's ``going``. And what to say when a folder can't be looked at, as a link in it may lead to anything.
+    .minecraft may be big, and holds the games that go too: what's right in it, and right in the folders there, is looked at. Of
+    a game folder that holds more than a game (the home folder, a whole drive), its worlds are."""
     from . import launchers
     from .join import PROFILE_FILES
-    real, homes, ours = _Real(), [inv.user_home, inv.home, mc], mc / "craft-conductor"
+    mc, ours = inv.launchers.mc, inv.launchers.mc / "craft-conductor"
+    real, homes = _Real(), [inv.user_home, inv.home, mc]
     gone = {os.path.normcase(os.path.realpath(p)) for p in going}
     found = [*(_entries(ours) if os.path.normcase(os.path.realpath(ours)) not in gone else []),
-             *(e for d in prism for e in _entries(launchers.prism_instances(d)))]
+             *(e for d in (*map(launchers.prism_instances, inv.launchers.prism), *inv.launchers.others) for e in _entries(d))]
     for name in PROFILE_FILES:
         try:
             found += [Path(d) for p in _launcher_file(mc / name)[1].values()
@@ -1975,21 +2007,8 @@ def _played_through(inv: Inventory, mc: Path, prism: list[Path], going: list[Pat
     inside, links, _ = _look_in(mc, real.failed)
     links += [link for folder in inside if _lex(folder) != _lex(ours) for link in _look_in(folder, real.failed)[1]]
     led = _led_to([*tops, *(Path(x) for x in links if _lex(x) != _lex(ours))], real, homes, gone)
-    return led, [phrase("{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them "
-                        "yourself if you don't want them", path=path, why=why(e)) for path, e in [*real.failed.items()][:1]]
-
-
-Look = Callable[[list[Path]], "tuple[list[tuple[Path, Path]], list[Phrase]]"]  # (``_played_through``, for what's going)
-
-
-def _not_played_through(part: Part, paths: list[Path], look: Look, going: list[Path], out: Outcome) -> list[Path]:
-    """``paths`` without what a game that stays leads to now, by a link made since the list was: that's said in ``out``."""
-    led, unseen = look([*paths, *going])
-    home, real = part.user_home or Path.home(), _Real()
-    paths = _carve(paths, [], part.whole, home, real)
-    held, said = _held_by_links(paths, led, real)
-    out.manual += [about(part.label, x) for x in (unseen if paths else []) or said]
-    return [] if unseen else _carve(paths, [], held, home, real)
+    return led, next((phrase("{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it "
+                             "yourself if you don't want it", path=path, why=why(e)) for path, e in real.failed.items()), None)
 
 
 def _launcher_open(runner: Runner, key: str) -> bool | None:
@@ -2015,12 +2034,9 @@ def _with_worlds(inv: Inventory, games: str, found: _Games) -> str:
     return phrase("{games} with the {n} world in them" if n == 1 else "{games} with the {n} worlds in them", games=games, n=n)
 
 
-def _minecraft_part(inv: Inventory, mc: Path, found: _Games, look: Look, others: list[Path]) -> Part | None:
-    """``others``: what goes in Prism."""
+def _minecraft_part(inv: Inventory) -> Part | None:
     label = phrase("Minecraft Launcher games")
-    ticked = inv.choices.games
-    if not ticked:
-        inv.stay(found.keep)
+    mc, found, ticked = inv.launchers.mc, inv.launchers.minecraft, inv.choices.games
     if not (found.names or found.paths) and not (ticked and found.listed):
         return None
     games = _with_worlds(inv, phrase("the installation {names}" if len(found.names) == 1 else "the installations {names}",
@@ -2040,7 +2056,7 @@ def _minecraft_part(inv: Inventory, mc: Path, found: _Games, look: Look, others:
     if found.listed and (found.names or found.paths) and not found.stays:
         action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
-                user_home=inv.user_home)
+                user_home=inv.user_home, look=lambda going: _played_through(inv, [*going, *inv.launchers.in_prism.paths]))
 
     def remove(runner: Runner) -> Outcome:
         out = Outcome(manual=[about(label, x) for x in found.listed])
@@ -2073,7 +2089,7 @@ def _minecraft_part(inv: Inventory, mc: Path, found: _Games, look: Look, others:
         hold = [p for k in left for p in found.held.get(k, [])]
         used, said = _still_used(found, mc / "versions", [(str(p.get("name") or key), p) for _, key, p in now], hold)
         out.manual += [about(label, x) for x in said]
-        paths = _not_played_through(part, _carve(found.paths, [], [*hold, *used], inv.user_home, _Real()), look, others, out)
+        paths = _carve(found.paths, [], [*hold, *used], inv.user_home, _Real())
         out.add(delete_paths(dataclasses.replace(part, paths=paths), runner))
         return out
     part.remove = remove
@@ -2124,11 +2140,9 @@ def _prism_games(dirs: Iterable[Path]) -> _Games:
     return found
 
 
-def _prism_part(inv: Inventory, found: _Games, look: Look) -> Part | None:
+def _prism_part(inv: Inventory) -> Part | None:
     label = phrase("Prism Launcher games")
-    ticked = inv.choices.games
-    if not ticked:
-        inv.stay(found.keep)
+    found, ticked = inv.launchers.in_prism, inv.choices.games
     if not found.paths and not (ticked and found.listed):
         return None
     games = _with_worlds(inv, phrase("the instance {names}" if len(found.names) == 1 else "the instances {names}",
@@ -2141,7 +2155,7 @@ def _prism_part(inv: Inventory, found: _Games, look: Look) -> Part | None:
     if found.listed and found.paths:
         action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
-                user_home=inv.user_home)
+                user_home=inv.user_home, look=partial(_played_through, inv))
 
     def remove(runner: Runner) -> Outcome:
         out = Outcome(manual=[about(label, x) for x in found.listed])
@@ -2151,8 +2165,7 @@ def _prism_part(inv: Inventory, found: _Games, look: Look) -> Part | None:
                 "instances {names} in it (right-click, Delete), or these folders: {folders}",
                 names=_names(found.names), folders=", ".join(str(p) for p in part.paths))))
             return out
-        paths = _not_played_through(part, part.paths, look, [], out)
-        out.add(delete_paths(dataclasses.replace(part, paths=paths), runner))
+        out.add(delete_paths(part, runner))
         return out
     part.remove = remove
     return part
@@ -2192,7 +2205,7 @@ def _games_parts(inv: Inventory) -> list[Part]:
     """Games Craft Conductor set up in launchers (Play on this computer, single-player games, a friend's
     joined servers): only what was recorded, and only when ticked (see the notes above GAME_PREFIX)."""
     from types import SimpleNamespace
-    from . import join, launchers, singleplayer
+    from . import launchers, singleplayer
     env = {k.upper(): v for k, v in inv.env.items()}  # (the person's own folders, never this process's)
     home = inv.user_home
     made: list[dict] = []
@@ -2205,17 +2218,10 @@ def _games_parts(inv: Inventory) -> list[Part]:
         names = [str(g.get("name")) for g in made if isinstance(g, dict) and key in (g.get("launchers") or [])]
         if names or any(d.is_dir() for d in dirs):
             apps.append((key, names))
-    mc, dirs = join.minecraft_dir(env, home), [d for d in launchers.prism_dirs(env, home) if d.is_dir()]
-    found, prism = _minecraft_games(mc), _prism_games(dirs)
-
-    def look(going: list[Path]) -> tuple[list[tuple[Path, Path]], list[Phrase]]:
-        return _played_through(inv, mc, dirs, going)
-    if inv.choices.games and (found.paths or prism.paths):
-        inv.played, unseen = look([*found.paths, *found.keep, *prism.paths])
-        for games in (found, prism) if unseen else ():
-            if games.paths:   # (what leads to them can't be told: they all stay, in the launcher's list too)
-                games.listed, games.paths, games.edits, games.stays = [*unseen, *games.listed], [], {}, True
-    parts = [_minecraft_part(inv, mc, found, look, prism.paths), _prism_part(inv, prism, look), _imported_part(inv, apps)]
+    for games in (inv.launchers.minecraft, inv.launchers.in_prism) if inv.unseen and inv.choices.games else ():
+        if games.paths:   # (what leads to them can't be told: they all stay, in the launcher's list too)
+            games.listed, games.paths, games.edits, games.stays = [inv.unseen, *games.listed], [], {}, True
+    parts = [_minecraft_part(inv), _prism_part(inv), _imported_part(inv, apps)]
     parts = [p for p in parts if p is not None]
     return parts or [_absent("games", phrase("Games in launchers"), inv)]
 
@@ -2307,7 +2313,15 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
     """Delete a part's paths, each checked again first (``refusal``), and again around what stays (``_carve``); one that
     fails doesn't stop the others."""
     out = Outcome()
-    home, real = part.user_home or Path.home(), _Real()
+    home, real, whole = part.user_home or Path.home(), _Real(), part.whole
+    if part.look is not None and (going := _carve(part.paths, part.keep, whole, home, real)):
+        led, unseen = part.look(part.paths)   # (what a game that stays leads to now: a link may have been made since the list was)
+        if unseen:
+            out.manual.append(about(part.label, unseen))
+            return out
+        held, said = _held_by_links(going, led, real)
+        whole = [*whole, *held]
+        out.manual += [about(part.label, x) for x in said]
 
     def delete(path: Path, found: bool = False) -> None:
         try:
@@ -2326,7 +2340,7 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
         if no:
             out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
             return
-        rest = _carve([path], part.keep, part.whole, home, real)
+        rest = _carve([path], part.keep, whole, home, real)
         if rest != [path]:
             for p in rest:
                 delete(p, True)
@@ -2397,12 +2411,14 @@ def _hold_running(parts: list[Part], running: list[Path], everyone: bool) -> lis
                      for root, pieces in part.per_server.items() if pieces and (every or any(real.same(root, r) for r in running))})
     kept = [p for h in held for own, _ in h.values() for p in own]
     led = [p for h in held for _, there in h.values() for p in there]
-    out = {id(part): (dataclasses.replace(part, keep=[*part.keep, *kept], whole=[*part.whole, *led, *(p for own, _ in h.values() for p in own)],
-                                          emptied=[e for e in part.emptied if not any(real.same(e, r) for r in h)]),
-                      [about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
-                                                paths=", ".join(str(p) for p in (*own, *there)), root=root)) for root, (own, there) in h.items()])
-           for part, h in zip(todo, held)}
-    return [out.get(id(part), (part, [])) for part in parts]
+    said: dict[int, list[str]] = {}
+    for part, h in zip(todo, held):   # (the part itself is changed: one with work of its own, ``remove``, goes by it)
+        part.keep = [*part.keep, *kept]
+        part.whole = [*part.whole, *led, *(p for own, _ in h.values() for p in own)]
+        part.emptied = [e for e in part.emptied if not any(real.same(e, r) for r in h)]
+        said[id(part)] = [about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
+                                                   paths=", ".join(str(p) for p in (*own, *there)), root=root)) for root, (own, there) in h.items()]
+    return [(part, said.get(id(part), [])) for part in parts]
 
 
 def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress | None = None,

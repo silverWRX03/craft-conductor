@@ -5379,9 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "मॉडपैक अपनी ऑपरेटरों या अनुमति वाले खिलाड़ियों की सूची लाया था; उसका उपयोग नहीं किया गया।",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} नहीं मिटाया गया, क्योंकि {link} रखा जाता है और वहाँ तक ले जाता है (लिंक या जंक्शन)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ और कुछ नहीं मिटाया गया",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "{path} को देखा नहीं जा सका ({why}), और उसके अंदर का कोई लिंक इन गेम तक ले जा सकता है, इसलिए ये रहते हैं; अगर ये नहीं चाहिए तो इन्हें खुद मिटाएँ",
   "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "लगता है कि समस्या यह मॉड है: {mods} (इसकी फ़ाइल खराब है: \"{file}\")",
   "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "लगता है कि समस्या ये मॉड हैं: {mods} (इसकी फ़ाइल खराब है: \"{file}\")",
   "{mod}: its file is damaged.": "{mod}: इसकी फ़ाइल खराब है।",
-  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (खिलाड़ियों के पिंग के लिए Craft Conductor का अपना सहायक): इसकी फ़ाइल खराब है।"
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (खिलाड़ियों के पिंग के लिए Craft Conductor का अपना सहायक): इसकी फ़ाइल खराब है।",
+  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path} को देखा नहीं जा सका ({why}), और उसके अंदर का कोई लिंक यहाँ तक ले जा सकता है, इसलिए यह सब रहता है; अगर यह नहीं चाहिए तो इसे खुद मिटाएँ"
 }
