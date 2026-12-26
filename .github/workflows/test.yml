@@ -23,8 +23,8 @@ permissions:
 jobs:
   pytest:
     runs-on: ${{ matrix.os }}
-    # About 30 minutes on Linux, 40 on Windows and macOS (Windows starts processes slowly).
-    timeout-minutes: 60
+    # About 40 minutes on Linux, 55 on Windows and macOS (Windows starts processes slowly).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
