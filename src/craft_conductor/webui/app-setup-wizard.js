@@ -489,7 +489,7 @@ views.setup = () => {
         motd: st.motd, max_players: st.max_players, difficulty: st.difficulty, gamemode: st.gamemode, port: st.port,
         network_access: st.network_access, accept_eula: true,
         // (what a first try sent is in the server's settings: put back to the usual value, that's sent too)
-        properties: Object.fromEntries(Object.entries(st.properties).filter(([k, v]) => v !== propDefaults[k] || k in (st.propsSent || {}))),
+        properties: Object.fromEntries(Object.entries(st.properties).filter(([k, v]) => (v !== propDefaults[k] || k in (st.propsSent || {})) && !(k in goneSettings(st.minecraft)))),
         // (trying again after a failed first start: the files sent then are in the server already. Only what was
         // added since is sent, and what was taken off the form since is taken out of the server: #235)
         friends: !!st.friends, local_mods: st.localMods.filter((m) => !sent.ids.has(m.id)).map((m) => m.id),
@@ -569,7 +569,7 @@ views.setup = () => {
       h("summary", {}, "Advanced settings (optional)"),
       h("p", { class: "muted small" }, "PvP, spawn protection, view distance, and other server.properties options."),
       // The World card above covers the seed, type, structures and hardcore.
-      propsEditor(opts.properties_schema.filter((p) => !WORLD_CARD_PROPS.includes(p.key)), st.properties));
+      propsEditor(opts.properties_schema.filter((p) => !WORLD_CARD_PROPS.includes(p.key)), st.properties, goneSettings(st.minecraft)));
     advanced.addEventListener("toggle", () => { st.advancedOpen = advanced.open; });
 
     const almostDone = h("div", { class: "mt" }, card("Almost done",

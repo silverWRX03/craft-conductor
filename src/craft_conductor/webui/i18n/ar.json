@@ -5420,5 +5420,9 @@
   "Changing this is the owner's (or someone they gave it to)": "تغيير هذا من صلاحيات المالك (أو من منحه إياها)",
   "What's greyed out here is the owner's to change (or someone they gave it to).": "ما يظهر باهتًا هنا يغيّره المالك (أو من منحه ذلك).",
   "This server has no invite links yet: they're made when the owner opens this page.": "ليس لهذا الخادم روابط دعوة بعد: تُنشأ عندما يفتح المالك هذه الصفحة.",
-  "No mod has config files here yet.": "لا يوجد هنا مود له ملفات إعدادات بعد."
+  "No mod has config files here yet.": "لا يوجد هنا مود له ملفات إعدادات بعد.",
+  "Does nothing any more in this Minecraft version.": "لم يعد له أي تأثير في إصدار Minecraft هذا.",
+  "Start the server to see and change this: this Minecraft version keeps it in the world.": "شغّل الخادم لرؤية هذا وتغييره: إصدار Minecraft هذا يحفظه في العالم.",
+  "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "لم يتغيّر لأن اللعبة لم تؤكده: {settings}. تم حفظ كل ما عداه.",
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "شغّل الخادم أولاً: لا يمكن تغيير PvP والوحوش والعالم السفلي وكتل الأوامر إلا أثناء عمله"
 }

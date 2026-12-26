@@ -5420,5 +5420,9 @@
   "Changing this is the owner's (or someone they gave it to)": "इसे बदलना मालिक का काम है (या जिसे उन्होंने यह अनुमति दी हो)",
   "What's greyed out here is the owner's to change (or someone they gave it to).": "यहाँ जो धुंधला है उसे बदलना मालिक का काम है (या जिसे उन्होंने यह अनुमति दी हो)।",
   "This server has no invite links yet: they're made when the owner opens this page.": "इस सर्वर के अभी कोई आमंत्रण लिंक नहीं हैं: वे तब बनते हैं जब मालिक यह पेज खोलता है।",
-  "No mod has config files here yet.": "यहाँ अभी किसी मॉड की कॉन्फ़िग फ़ाइलें नहीं हैं।"
+  "No mod has config files here yet.": "यहाँ अभी किसी मॉड की कॉन्फ़िग फ़ाइलें नहीं हैं।",
+  "Does nothing any more in this Minecraft version.": "Minecraft के इस संस्करण में अब इसका कोई असर नहीं है।",
+  "Start the server to see and change this: this Minecraft version keeps it in the world.": "इसे देखने और बदलने के लिए सर्वर शुरू करें: Minecraft का यह संस्करण इसे दुनिया में रखता है।",
+  "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "नहीं बदला, क्योंकि गेम ने इसकी पुष्टि नहीं की: {settings}। बाकी सब सहेज लिया गया है।",
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "पहले सर्वर शुरू करें: PvP, राक्षस, नेदर और कमांड ब्लॉक केवल उसके चलते समय बदले जा सकते हैं"
 }

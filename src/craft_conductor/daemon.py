@@ -22,11 +22,12 @@ from collections import deque
 from pathlib import Path
 from typing import Any, Callable
 
-from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
+from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod, worldtools
 from .http import HttpError, sha1_file
 from .java import process_mark, same_process
 from .manager import ClosingDown, LeftRunning, Manager, ManualDownloadRequired, Result, still_there
 from .process import JOINED, LEFT, READY, ServerProcess, TypedStop, check_command, exit_words
+from .properties import read_properties
 
 log = logging.getLogger(__name__)
 
@@ -378,6 +379,12 @@ class Daemon:
             hub = getattr(self, "hub", None)
             if hub is not None:
                 threading.Thread(target=hub.after_ready, args=(self,), daemon=True, name="after-ready").start()
+            if self.proc and worldtools.first_waiting(self.m.config.state_dir):  # (a new server: what was chosen for it, #725)
+                threading.Thread(target=self._first_rules, args=(self.proc,), daemon=True, name="first-rules").start()
+
+    def _first_rules(self, proc: ServerProcess) -> None:
+        set_current_server(self.server_id)
+        worldtools.first_rules(proc, self.m)
 
     def send_command(self, command: str) -> None:
         if not self.proc or not self.proc.running:
@@ -1558,6 +1565,9 @@ class Daemon:
             modpack.apply(self.m.config.root, spec.modpack_version, self.m.http, exclude=spec.modpack_exclude)
         self.m.reload_config()
         setupmod.whitelist_as_chosen(self.m.server_dir, spec)  # a modpack's server.properties may turn it on
+        # (with a world of one's own only what was picked on the setup page: a modpack's settings weren't made for it)
+        worldtools.note_first(self.m.config.state_dir, spec.properties if spec.world_source is not None else
+                              read_properties(self.m.server_dir / "server.properties"))
         if spec.owner_name:  # (the person's own name: on the whitelist, so they aren't locked out of their server)
             from .http import HttpError
             from .players import Players, PlayerError

@@ -513,7 +513,7 @@ function worldTools() {
       const input = x.kind === "bool" ? h("input", { type: "checkbox", checked: x.value === "true" }) : h("input", { type: "number", value: x.value, class: "narrow" });
       input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), tf("{id} changed", { id: x.id })));
       // (command blocks: the same permission as the setting they were, access.RULE_NEEDS)
-      if (/^commandblocks(enabled|work)$/.test(x.id.replace(/_/g, "").toLowerCase()) && !maySetProperty("enable-command-block")) notYours(input);
+      if (/^commandblocks(enabled|work)$|^enablecommandblocks$/.test(x.id.replace(/_/g, "").toLowerCase()) && !maySetProperty("enable-command-block")) notYours(input);
       return h("label", { class: "row rule" }, input, h("span", { class: "grow" }, h("code", {}, x.id), " ", h("span", { class: "muted small" }, x.words)));
     };
     const otherName = h("input", { placeholder: "any game rule", class: "mono" }), otherValue = h("input", { placeholder: "true, false or a number", class: "mono" });
@@ -670,10 +670,13 @@ views.settings = () => {
     // (each box beside its words, whatever the width: see .checks and .check-row)
     const chk = (k, text, tip) => h("label", { class: "row check-row" }, (f[k] = h("input", { type: "checkbox", checked: s[k] })), h("span", {}, text, tip ? infoTip(tip) : null));
     const advanced = { ...s.properties };
+    // In newer Minecraft some are game rules, which only a running server has (#725), and two do nothing any more (#740).
+    const off = Object.fromEntries([...(s.gone_settings || []).map((k) => [k, GONE_SETTING]),
+      ...(s.game_rules || []).filter((k) => !(k in s.properties)).map((k) => [k, "Start the server to see and change this: this Minecraft version keeps it in the world."])]);
     const advancedEl = h("details", { class: "advanced mt-l" },
       h("summary", {}, "Advanced server settings"),
       h("p", { class: "muted small" }, "Additional server.properties options (apply on next restart)."),
-      propsEditor(s.properties_schema, advanced));
+      propsEditor(s.properties_schema, advanced, off));
     fill(form,
       h("h3", {}, "Updates"),
       h("div", { class: "grid" },
@@ -752,7 +755,9 @@ views.settings = () => {
       }
       const r = await act(async () => {  // ("Settings saved" only when they were: keeping the whitelist on saves nothing)
         const saved = await whitelistOffAsked((extra) => api("/api/settings", { method: "POST", body: { ...body, ...extra } }));
-        if (saved) toast("Settings saved");
+        const missed = saved ? (saved.not_set || []).map((k) => t((s.properties_schema.find((p) => p.key === k) || {}).label || k)) : [];
+        if (missed.length) toast(tf("Not changed, because the game didn't confirm it: {settings}. Everything else is saved.", { settings: missed.join(", ") }), true);
+        else if (saved) toast("Settings saved");
         return saved;
       });
       if (r) setEdited(false);

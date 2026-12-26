@@ -5,7 +5,13 @@ loader and version that has them, and nothing is edited behind the server's back
 
 from __future__ import annotations
 
+import json
+import logging
 import re
+import time
+from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 # (id, kind, what it does). Newer Minecraft spells rule names in snake_case (keep_inventory);
 # both spellings are tried, and a rule this server doesn't know by either is left out.
@@ -116,7 +122,138 @@ def set_rule(proc, rule: str, value: str) -> str:
     if not RULE_NAME.fullmatch(rule) or not VALUE.fullmatch(value):
         raise ValueError("a game rule is a name and true, false or a number")
     proc.send(f"gamerule {rule} {value}")
+    proc.setting_rules = (None, {})  # (it may be one of SETTING_RULES: asked again at the next look)
     return f"game rule {rule} set to {value}"  # (words at its start: the page translates it with names in it, #549)
+
+
+# ------------------------------------------------- settings that Minecraft made game rules (#725)
+# Minecraft 1.21.9 (snapshot 25w35a) took these out of server.properties: the world has them, as game rules, and what
+# the file says does nothing. Each with its name there, before 1.21.11 and since.
+SETTING_RULES = {"allow-nether": ("allowEnteringNetherUsingPortals", "allow_entering_nether_using_portals"),
+                 "pvp": ("pvp", "pvp"),
+                 "spawn-monsters": ("spawnMonsters", "spawn_monsters"),
+                 "enable-command-block": ("commandBlocksEnabled", "command_blocks_work")}
+# Taken out of it in 1.21.2 (snapshot 24w33a), with nothing in their place (#740).
+GONE_SETTINGS = ("spawn-animals", "spawn-npcs")
+FIRST_RULES = "first-game-rules.json"  # (in the server's state folder: what was chosen when it was made)
+_NOW_SET = re.compile(r"(?:Gamerule|Game rule)\s+(\S+)\s+is (?:now|already) set to:?\s*(\S+)", re.I)  # (already: 26.x)
+
+
+def _since(minecraft: str | None, release: tuple[int, int, int], week: tuple[int, int]) -> bool:
+    """Whether this Minecraft is that release or newer; of the weekly snapshots, that week's or newer."""
+    text = minecraft or ""
+    if m := re.match(r"(\d\d)w(\d\d)", text):
+        return (int(m[1]), int(m[2])) >= week
+    m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?(?![\d.])", text)
+    return bool(m) and tuple(int(x or 0) for x in m.groups()) >= release
+
+
+def setting_rules(minecraft: str | None) -> dict[str, str]:
+    """The server.properties settings that are game rules in this version, each with the rule's name ({}: none are)."""
+    if not _since(minecraft, (1, 21, 9), (25, 35)):
+        return {}
+    new = _since(minecraft, (1, 21, 11), (25, 44))
+    return {key: names[new] for key, names in SETTING_RULES.items()}
+
+
+def gone_settings(minecraft: str | None) -> list[str]:
+    """The settings that do nothing any more in this version."""
+    return list(GONE_SETTINGS) if _since(minecraft, (1, 21, 2), (24, 33)) else []
+
+
+def read_settings(proc, minecraft: str | None, max_age: float = 30) -> dict[str, str]:
+    """What the game uses for setting_rules(), by their names in server.properties; {} when it doesn't say, within about
+    two seconds for all of them. Each question is a line on the console, so an answer is good for ``max_age`` seconds,
+    however many pages are open; no answer isn't asked for again sooner either."""
+    at, got = getattr(proc, "setting_rules", (None, {}))
+    if at is not None and time.monotonic() - at < max_age:
+        return dict(got)
+    got, deadline = {}, time.monotonic() + 2
+    for key, name in setting_rules(minecraft).items():
+        value = proc.ask(f"gamerule {name}", _answer, timeout=max(0.1, min(1, deadline - time.monotonic())))
+        if value is None:
+            got = {}  # (busy, or still starting: some known and some not would only puzzle)
+            break
+        if value in ("true", "false"):
+            got[key] = value
+    proc.setting_rules = (time.monotonic(), got)
+    return dict(got)
+
+
+def _confirmed(name: str):
+    def parse(lines: list[str]):
+        for line in lines:
+            if (m := _NOW_SET.search(line)) and m[1].lower().removeprefix("minecraft:") == name.lower():
+                return m[2].rstrip(".").lower()
+        return False if _answer(lines) is False else None
+    return parse
+
+
+def change_settings(proc, minecraft: str | None, values: dict[str, str]) -> list[str]:
+    """Set these settings as game rules; returns the ones that the game didn't confirm."""
+    rules, missed = setting_rules(minecraft), []
+    known = getattr(proc, "setting_rules", (None, {}))[1]
+    for key, value in values.items():
+        message = f"game rule {rules[key]} set to {value}"
+        if proc.ask(f"gamerule {rules[key]} {value}", _confirmed(rules[key]), timeout=3) == value:
+            known[key] = value
+            log.info("game rule: %s", message)
+        else:
+            missed.append(key)
+            proc.setting_rules = (None, {})  # (what it is now isn't known: asked at the next look)
+    return missed
+
+
+def note_first(state_dir: Path, chosen: dict[str, str]) -> None:
+    """A new server is about to be made: what was chosen for it (``chosen``, as in server.properties) of the settings
+    that may be game rules in its version, for first_rules(). Only what isn't as usual: nothing is set that nobody chose."""
+    from .serverprops import BY_KEY
+    note = {k: chosen[k] for k in SETTING_RULES if chosen.get(k) in ("true", "false") and chosen[k] != BY_KEY[k].default}
+    _write_first(state_dir, note)
+
+
+def _write_first(state_dir: Path, note: dict[str, str]) -> None:
+    path = state_dir / FIRST_RULES
+    if not note:
+        path.unlink(missing_ok=True)
+        return
+    state_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(note), encoding="utf-8")
+
+
+def first_waiting(state_dir: Path) -> bool:
+    return (state_dir / FIRST_RULES).exists()
+
+
+def first_rules(proc, manager, wait: float = 2) -> None:
+    """A new server is up for the first time: set what was chosen for it (note_first). Each goes from the note once the
+    game confirmed it, or when somebody set that rule themselves meanwhile; what's left waits for the next start."""
+    state_dir = manager.config.state_dir
+    try:
+        note = json.loads((state_dir / FIRST_RULES).read_text(encoding="utf-8"))
+        note = {k: v for k, v in note.items() if k in SETTING_RULES and v in ("true", "false")}
+    except (OSError, ValueError, AttributeError):
+        return
+    if not note:
+        return
+    rules: dict[str, str] = {}
+
+    def done(key: str) -> bool:  # (set in this run already: by somebody, or by us and only the answer came late)
+        name = rules[key].lower()
+        return any((m := _NOW_SET.search(x)) and m[1].lower().removeprefix("minecraft:") == name for x in proc.tail(500))
+    for _ in range(10):
+        minecraft = manager.lock.minecraft  # (written down only once the server passed its first start)
+        rules = setting_rules(minecraft)
+        if minecraft and not rules:
+            note = {}  # (an older Minecraft: it reads them in server.properties)
+        if rules and proc.running:
+            missed = change_settings(proc, minecraft, {k: v for k, v in note.items() if not done(k)})
+            note = {k: note[k] for k in missed}
+        if not note or not proc.running:
+            break
+        time.sleep(wait)
+        wait = min(60, wait * 2)
+    _write_first(state_dir, {k: v for k, v in note.items() if not (rules and done(k))})
 
 
 def border_size(proc) -> float | None:

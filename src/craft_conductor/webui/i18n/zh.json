@@ -5420,5 +5420,9 @@
   "Changing this is the owner's (or someone they gave it to)": "更改此项由所有者负责（或其授权的人）",
   "What's greyed out here is the owner's to change (or someone they gave it to).": "此处变灰的项目由所有者更改（或其授权的人）。",
   "This server has no invite links yet: they're made when the owner opens this page.": "此服务器还没有邀请链接：所有者打开此页面时会创建。",
-  "No mod has config files here yet.": "这里还没有模组有配置文件。"
+  "No mod has config files here yet.": "这里还没有模组有配置文件。",
+  "Does nothing any more in this Minecraft version.": "在此 Minecraft 版本中已不再起作用。",
+  "Start the server to see and change this: this Minecraft version keeps it in the world.": "启动服务器后才能查看和更改：此 Minecraft 版本将它保存在世界中。",
+  "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "未更改，因为游戏没有确认：{settings}。其他内容均已保存。",
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "请先启动服务器：PvP、怪物、下界和命令方块只能在服务器运行时更改"
 }

@@ -5420,5 +5420,9 @@
   "Changing this is the owner's (or someone they gave it to)": "Việc thay đổi mục này là của chủ sở hữu (hoặc người được họ giao)",
   "What's greyed out here is the owner's to change (or someone they gave it to).": "Những mục bị làm mờ ở đây là của chủ sở hữu (hoặc người được họ giao).",
   "This server has no invite links yet: they're made when the owner opens this page.": "Máy chủ này chưa có liên kết mời: chúng được tạo khi chủ sở hữu mở trang này.",
-  "No mod has config files here yet.": "Chưa có mod nào có tệp cấu hình ở đây."
+  "No mod has config files here yet.": "Chưa có mod nào có tệp cấu hình ở đây.",
+  "Does nothing any more in this Minecraft version.": "Không còn tác dụng trong phiên bản Minecraft này.",
+  "Start the server to see and change this: this Minecraft version keeps it in the world.": "Hãy khởi động máy chủ để xem và thay đổi: phiên bản Minecraft này lưu nó trong thế giới.",
+  "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "Chưa thay đổi vì trò chơi không xác nhận: {settings}. Mọi thứ khác đã được lưu.",
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "hãy khởi động máy chủ trước: PvP, quái vật, Nether và khối lệnh chỉ có thể thay đổi khi máy chủ đang chạy"
 }
