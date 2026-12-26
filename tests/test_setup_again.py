@@ -22,6 +22,7 @@ from craft_conductor import access, backup, config as configmod, curseforgepack,
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
 from craft_conductor.http import HttpError
+from craft_conductor.manager import Manager
 from craft_conductor.players import MOJANG_PROFILE
 from craft_conductor.properties import read_properties, write_properties
 
@@ -983,6 +984,275 @@ def test_a_modpacks_files_for_a_world_are_listed_as_they_go_in(setup, http, modr
     setupmod.clear_pending(setup.root)
     setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), lambda folder: None)
     assert not path.exists()
+
+
+def worlds_in(setup):
+    """Everything in the server's folder that's of a world, or was."""
+    return {k: v for k, v in everything_in(setup.server).items() if k.split("/")[0] not in ("config", "mods", "logs") and "/" in k}
+
+
+def without(sent, **more):
+    return {**{k: v for k, v in sent.items() if k != "modpack_version"}, **more}
+
+
+TWO_FOLDERS = {**OWN_WORLD, "world_nether/level.dat": "the pack's", "world_nether/DIM-1/region/r.0.0.mca": "the pack's"}
+CASTLE = {"server.properties": "level-name=castle\n", **{k.replace("world", "castle", 1): v for k, v in OWN_WORLD.items()}}
+
+
+DATA_PACKS = {"world/datapacks/p.zip": "pack", "world/serverconfig/a.toml": "pack"}
+
+
+@pytest.mark.parametrize("theirs, next_try", [
+    (OWN_WORLD, "no modpack"), (TWO_FOLDERS, "no modpack"), (CASTLE, "no modpack"), (DATA_PACKS, "no modpack"),
+    (OWN_WORLD, "one without a world"), (OWN_WORLD, "another world"), (DATA_PACKS, "another world"), (OWN_WORLD, "the same one")])
+def test_a_new_world_after_a_modpack_with_its_own(setup, http, modrinth, theirs, next_try):
+    """The setup page said "New world", with a seed: the server had the world of the modpack that was taken off."""
+    sent = pack(http, modrinth, **theirs, **{"config/a.txt": "x"})
+    setup.first_try("late", **sent)
+    assert {k: v.decode() for k, v in worlds_in(setup).items()} == {k: v for k, v in theirs.items() if "/" in k}
+    others = {}
+    if next_try == "no modpack":
+        sent = without(sent, properties={"level-seed": "424242"})
+    elif next_try != "the same one":
+        others = {"world/level.dat": "another", "world/datapacks/o.zip": "another"} if next_try == "another world" else {}
+        sent = pack(http, modrinth, **others, **{"config/b.txt": "x"})
+    assert setup.restart().current()["world"] is None
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"]
+    expected = theirs if next_try == "the same one" else others
+    assert {k: v.decode() for k, v in worlds_in(setup).items()} == {k: v for k, v in expected.items() if "/" in k}
+    assert not [p for p in setup.server.iterdir() if p.is_dir() and not any(p.rglob("*")) and p.name != "mods"]   # (nor its empty folder)
+    assert not setupmod._packs_list(setup.root).exists()
+    if next_try == "no modpack":
+        assert props_of(setup)["level-seed"] == "424242" and "level-name" not in props_of(setup)
+
+
+@pytest.mark.parametrize("how", ["ended before it", "ended in the middle of it", "ended after it", "the disk is full"])
+def test_a_new_world_after_half_of_a_modpacks(setup, http, modrinth, monkeypatch, how):
+    """The first try stops at one of the files of the modpack's world: the server had what was there of it."""
+    sent, real = pack(http, modrinth, **TWO_FOLDERS), packupdate.copy_member
+    for nth in range(len(TWO_FOLDERS)):   # (a new server each time)
+        done = []
+
+        def cut(z, member, folder, parts):
+            done.append(parts)
+            if len(done) <= nth:
+                return real(z, member, folder, parts)
+            if how == "ended after it":
+                real(z, member, folder, parts)
+            elif how != "ended before it":
+                folder.joinpath(*parts).parent.mkdir(parents=True, exist_ok=True)
+                folder.joinpath(*parts).write_bytes(b"th")
+            raise OSError(errno.ENOSPC, "No space left on device") if how == "the disk is full" else KeyError("ended")
+        with monkeypatch.context() as m:
+            m.setattr(packupdate, "copy_member", cut)
+            setup.first_try(False, **{**sent, "port": 25600 + nth})
+        assert len(done) == nth + 1
+        assert setup.again(**without(sent, port=25600 + nth))[0] == 200 and setup.wait()["ok"]
+        assert worlds_in(setup) == {} and not (setup.server / "world").exists(), done
+
+
+MY_WORLD = {"level.dat": WORLD, "region/r.9.9.mca": b"the pack's", "datapacks/both.zip": b"mine", "datapacks/same.zip": b"pack", "datapacks/folder/pack.mcmeta": b"mine", "notes.txt": b"mine"}
+FOR_ANY = {"world/datapacks/p.zip": "pack", "world/datapacks/both.zip": "pack", "world/datapacks/same.zip": "pack", "world/datapacks/folder/pack.mcmeta": "pack",
+           "world/datapacks/folder/data/a.json": "pack", "world/datapacks/theirs/pack.mcmeta": "pack", "world/serverconfig/a.toml": "pack"}
+WITH_THEIRS = {**MY_WORLD, **{k[6:]: v.encode() for k, v in FOR_ANY.items() if k[6:] not in MY_WORLD}}
+
+
+def of_the_person(setup, tmp_path, monkeypatch, which):
+    """Their own world, uploaded or one of this computer's."""
+    if which == "upload":
+        return setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in MY_WORLD.items()}))
+    save = tmp_path / "saves" / "My Castle"
+    for k, v in MY_WORLD.items():
+        (save / k).parent.mkdir(parents=True, exist_ok=True)
+        (save / k).write_bytes(v)
+    monkeypatch.setattr("craft_conductor.world.find_save", lambda sid, sources=None: save)
+    return "save:" + "a" * 16
+
+
+@pytest.mark.parametrize("which", ["upload", "own"])
+@pytest.mark.parametrize("own_world", [False, True])
+def test_the_persons_world_without_the_modpacks_data_packs(setup, http, modrinth, monkeypatch, tmp_path, which, own_world):
+    """...once the modpack is taken off. One of the person's own by the same name stays, whatever is in it; and so does
+    their land, though the modpack has the same (they played its world)."""
+    sent = pack(http, modrinth, **(sent_files := {**(OWN_WORLD if own_world else {}), **FOR_ANY}))
+    setup.first_try("late", **sent, world=of_the_person(setup, tmp_path, monkeypatch, which))
+    world_folder = setup.server / "world"
+    assert everything_in(world_folder) == WITH_THEIRS
+    setup.is_down = "late"   # (with the same modpack, it's as before)
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"] and everything_in(world_folder) == WITH_THEIRS
+    setup.is_down = True     # (no modpack got as far as the server)
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"] and everything_in(world_folder) == MY_WORLD
+    setup.is_down = False
+    real, room = packupdate.copy_member, []
+    with monkeypatch.context() as m:   # (the disk is full at its second file, and at its last one)
+        m.setattr(packupdate, "copy_member", lambda *a: real(*a) if room.pop() else disk_full())
+        for left in (1, len(sent_files) - 1):
+            room[:] = [False, *[True] * left]
+            assert setup.again(**sent)[0] == 200 and "space" in setup.wait()["message"] and everything_in(world_folder) == MY_WORLD, left
+    setup.is_down = "late"
+    assert setup.restart().again(**sent)[0] == 200 and not setup.wait()["ok"] and everything_in(world_folder) == WITH_THEIRS
+    setup.is_down = False
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert everything_in(world_folder) == MY_WORLD and setup.worlds() == ["world"]
+
+
+def test_half_of_a_modpacks_world_isnt_kept_beside_the_persons(setup, http, modrinth, monkeypatch):
+    """The modpack was picked at the second try, and then the disk was full."""
+    setup.first_try("late", port=25599, world=setup.upload())
+    real, room = packupdate.copy_member, [False, True, True]
+    with monkeypatch.context() as m:
+        m.setattr(packupdate, "copy_member", lambda *a: real(*a) if room.pop() else disk_full())
+        assert setup.again(**pack(http, modrinth, **TWO_FOLDERS))[0] == 200 and "space" in setup.wait()["message"]
+    assert worlds_in(setup) == {"world/level.dat": WORLD}
+    assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"] and worlds_in(setup) == {"world/level.dat": WORLD}
+
+
+@pytest.mark.parametrize("own_world", [False, True])
+def test_the_persons_world_is_whole_wherever_two_tries_were_ended(setup, http, modrinth, monkeypatch, tmp_path, own_world):
+    """The second try is ended at each of its steps; the third one is without the modpack."""
+    sent, moments = pack(http, modrinth, **{**(OWN_WORLD if own_world else {}), **FOR_ANY}), []
+    setup.first_try("late", **sent, world=of_the_person(setup, tmp_path, monkeypatch, "upload"))
+
+    def ended_at(module, name):
+        real = getattr(module, name)
+
+        def step(*a, **k):
+            moments.append(shutil.copytree(setup.root, tmp_path / "moments" / f"{len(moments)}-{name}", ignore=shutil.ignore_patterns("*.tmp", "logs")))
+            return real(*a, **k)
+        m.setattr(module, name, step)
+    setup.is_down = "late"
+    with monkeypatch.context() as m:
+        for module, name in ((packupdate, "copy_member"), (setupmod, "_take_out"), (setupmod, "_write_note"), (world, "put"), (world, "_bring_along"), (world, "rmtree")):
+            ended_at(module, name)
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert len(moments) > 12
+    setup.hub.delete(setup.sid, delete_files=True)
+    wrong = []
+    for copy in moments:
+        setup.sid = f"copy{copy.name}".replace("_", "-")
+        shutil.copytree(copy, root := setup.hub.home / "servers" / setup.sid)
+        setup.hub._attach(setup.sid, root)
+        assert setup.again(**without(sent))[0] == 200
+        setup.wait()
+        if everything_in(setup.server / "world") != MY_WORLD or setup.worlds() != ["world"]:
+            wrong.append((copy.name, sorted(worlds_in(setup)), setup.hub.get(setup.sid).last_job))
+        setup.hub.delete(setup.sid, delete_files=True)
+    assert not wrong
+
+
+def test_a_modpacks_world_that_was_opened_since_is_kept_by_another_name(setup, http, modrinth, caplog):
+    """The computer went off during the test start: Minecraft had changed some of its files, and made others."""
+    setup.first_try("late", **(sent := pack(http, modrinth, **{**TWO_FOLDERS, **DATA_PACKS})))
+    (setup.server / "world" / "level.dat").write_bytes(b"opened")
+    (setup.server / "world" / "region" / "r.5.5.mca").write_bytes(b"made since")
+    was = worlds_in(setup)
+    with caplog.at_level("INFO"):
+        assert setup.restart().again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert worlds_in(setup) == {k.replace("world", "world-old", 1): v for k, v in was.items()}
+    assert "it's kept as world-old" in caplog.text
+
+
+@pytest.mark.parametrize("files", ["level.dat region/r.7.7.mca", "level.dat region/r.9.9.mca datapacks/p.zip", "level.dat region/r.9.9.mca region/r.7.7.mca"])
+@pytest.mark.parametrize("when", ["before the first try", "between two", "between two, of the same modpack"])
+def test_a_world_that_was_put_there_by_hand_stays_where_it_is(setup, http, modrinth, monkeypatch, when, files):
+    """...with files by the same names as the modpack's, or others."""
+    by_hand = {f"world/{x}": b"by hand" for x in files.split()}
+
+    def put_it_there(server):
+        shutil.rmtree(server / "world" / "region", ignore_errors=True)   # (the modpack's data packs are still beside it)
+        for k, v in by_hand.items():
+            (server / k).parent.mkdir(parents=True, exist_ok=True)
+            (server / k).write_bytes(v)
+    sent, real = pack(http, modrinth, **{**OWN_WORLD, **DATA_PACKS}), setupmod.configure
+    with monkeypatch.context() as m:
+        if when == "before the first try":
+            m.setattr(setupmod, "configure", lambda root, spec: (put_it_there(root / "server"), real(root, spec))[1])
+        setup.first_try("late", **sent)
+    if when != "before the first try":
+        put_it_there(setup.server)
+    if when.endswith("the same modpack"):   # (it goes over the files of the same name, as a modpack does)
+        setup.is_down = "late"
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+        setup.is_down = False
+    was = worlds_in(setup)
+    assert "r.7.7" not in files or was["world/region/r.7.7.mca"] == b"by hand"
+    assert setup.restart().again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert {k: worlds_in(setup).get(k) for k in by_hand} == {k: was[k] for k in by_hand} and setup.worlds() == ["world"]
+
+
+@pytest.mark.parametrize("which", ["no list", "a damaged one", "one that names other files"])
+def test_nothing_of_a_world_is_deleted_on_a_guess(setup, http, modrinth, tmp_path, which):
+    """A first try by an earlier version left no list. And a list can't name anything outside the server's folder."""
+    setup.first_try("late", **(sent := pack(http, modrinth, **{**TWO_FOLDERS, **DATA_PACKS})))
+    listed, outside = setupmod._packs_list(setup.root), [tmp_path / "level.dat", setup.root / "level.dat", setup.server / "world" / "mine.txt"]
+    for p in outside:
+        p.write_bytes(b"mine")
+    if which == "no list":
+        listed.unlink()
+    elif which == "a damaged one":
+        listed.write_bytes(b"\n\xff\xfe[\n[1, 2]\n{}\n" + b"[" * 5000 + b'\n["world/level.dat"')
+    else:
+        names = ["../level.dat", str(tmp_path / "level.dat"), "world/../../level.dat", "world/../../../level.dat", "/level.dat", "world\\..\\..\\level.dat"]
+        listed.write_bytes(b"".join(b"\n" + json.dumps([n, w]).encode() for n in names for w in ("new", hashlib.sha1(b"mine").hexdigest())))
+    was = worlds_in(setup)
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert worlds_in(setup) == was and all(p.read_bytes() == b"mine" for p in outside)
+
+
+def link_to(link, folder):
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(folder), str(link))
+    else:
+        link.symlink_to(folder, target_is_directory=True)
+
+
+@pytest.mark.parametrize("link", ["world", "world/region"])
+def test_a_folder_elsewhere_that_a_link_leads_to_keeps_its_files(setup, http, modrinth, tmp_path, link):
+    setup.first_try("late", **(sent := pack(http, modrinth, **{**OWN_WORLD, **DATA_PACKS})))
+    shutil.move(setup.server / link, elsewhere := tmp_path / "elsewhere")
+    link_to(setup.server / link, elsewhere)
+    was = everything_in(elsewhere)
+    assert was and setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert everything_in(elsewhere) == was
+
+
+def test_a_curseforge_modpacks_world_goes_too(tmp_path, http):
+    root, spec, cfg = curseforge_try(tmp_path, http, "level-name=castle\n", **{f"overrides/castle/{x}": "the pack's" for x in ("level.dat", "region/r.0.0.mca")})
+    curseforgepack.apply(root, spec.modpack_version, http, "key")
+    server = configmod.load(root).server.dir
+    assert (server / "castle" / "region" / "r.0.0.mca").exists()
+    spec.modpack_version = ""
+    setupmod.configure(root, spec)
+    assert not (server / "castle").exists() and read_properties(server / "server.properties").get("level-name", "world") == "world"
+
+
+@pytest.mark.parametrize("cut_off", [False, True])
+def test_a_new_world_after_a_modpack_whose_test_start_failed(setup, http, modrinth, monkeypatch, cut_off):
+    """...as a mod picked with it stops (the stand-in) Minecraft, which had opened the world. What it changed is put back:
+    at once, or when Craft Conductor, closed in the middle of it, is opened again."""
+    modrinth.project("BADMOD", "badmod", "Bad mod")
+    modrinth.version("BADMOD", "1.0", ["1.21.1"], filename="crash-1.0.jar")
+    sent, start = pack(http, modrinth, **{**TWO_FOLDERS, **DATA_PACKS}), Manager.start_server
+
+    def opens_the_world(self, *a, **k):
+        for name in ("level.dat", "region/r.5.5.mca"):
+            (self.server_dir / "world" / name).write_bytes(b"opened")
+        return start(self, *a, **k)
+
+    def closed(*a, **k):
+        raise KeyError("closed")
+    with monkeypatch.context() as m:
+        m.setattr(Manager, "start_server", opens_the_world)
+        if cut_off:
+            m.setattr(Manager, "_rollback", closed)
+        setup.first_try(False, **sent, mods=["badmod"])
+    assert setup.level() == (b"opened" if cut_off else b"the pack's")
+    setup.restart()
+    wait_for(lambda: setup.level() == b"the pack's", SLOW)
+    wait_for(lambda: not setup.hub.get(setup.sid).m.journal_path.exists(), SLOW)
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert worlds_in(setup) == {} and not (setup.server / "world-old").exists()
 
 
 # ------------------------------------------------------------------ the whole form
