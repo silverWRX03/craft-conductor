@@ -1622,6 +1622,7 @@ class _Games:
     edits: dict[Path, dict[str, tuple[str, str]]] = field(default_factory=dict)
     held: dict[str, list[Path]] = field(default_factory=dict)  # key -> what goes only once it's out of the file
     backups: list[Path] = field(default_factory=list)
+    unread: list[Path] = field(default_factory=list)     # the launcher's files that couldn't be read (said in ``listed``)
 
 
 def _in(path: str, folder: Path, exact: bool = False) -> bool:
@@ -1681,6 +1682,15 @@ def _not_through_links(found: _Games) -> None:
     found.paths = ok
 
 
+def _launcher_file(f: Path) -> tuple[dict, dict]:
+    """What's in the launcher's file ``f``, and the installations in it; raises when that can't be read."""
+    data = json.loads(f.read_text(encoding="utf-8"))
+    profiles = data.get("profiles") if isinstance(data, dict) else None
+    if not isinstance(profiles, dict):
+        raise ValueError(phrase("it has no list of installations"))
+    return data, profiles
+
+
 def _minecraft_games(mc: Path) -> _Games:
     """Craft Conductor's installations in the Minecraft Launcher (``mc``: its folder), as recorded."""
     from .join import PROFILE_FILES, _SLUG
@@ -1693,12 +1703,10 @@ def _minecraft_games(mc: Path) -> _Games:
         if not os.path.lexists(f):
             continue
         try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-            profiles = data.get("profiles") if isinstance(data, dict) else None
-            if not isinstance(profiles, dict):
-                raise ValueError(phrase("it has no list of installations"))
+            _, profiles = _launcher_file(f)
         except (OSError, ValueError) as e:
             unreadable = True
+            found.unread.append(f)
             found.listed.append(phrase("{file} couldn't be read ({why}), so it wasn't changed and the games in {folder} stay; "
                                        "delete Craft Conductor's installations (named after its servers and games) in the "
                                        "launcher yourself if you don't want them", file=f, why=why(e), folder=ours))
@@ -1838,10 +1846,7 @@ def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) ->
     try:
         if folders.link_stat(os.lstat(f)):
             raise ValueError(phrase("it's a link, so what it leads to isn't changed"))
-        data = json.loads(f.read_text(encoding="utf-8"))
-        profiles = data.get("profiles") if isinstance(data, dict) else None
-        if not isinstance(profiles, dict):
-            raise ValueError(phrase("it has no list of installations"))
+        data, profiles = _launcher_file(f)
     except FileNotFoundError:
         return [], [], [], []  # (gone, with everything in it)
     except (OSError, ValueError) as e:
@@ -1869,6 +1874,52 @@ def _drop_profiles(f: Path, keys: dict[str, tuple[str, str]], runner: Runner) ->
     except Exception as e:
         return [], list(keys), [phrase("{file} couldn't be written ({why})", file=f, why=why(e))], [*later, by_hand]
     return gone, left, [], later
+
+
+def _launcher_now(mc: Path, found: _Games) -> tuple[list[tuple[Path, str, dict]], list[str]]:
+    """Every installation in the launcher now (its file, its key, what the file says of it), and what the report says of a
+    file that can't be read any more."""
+    from .join import PROFILE_FILES
+    now: list[tuple[Path, str, dict]] = []
+    failed: list[str] = []
+    for f in (mc / name for name in PROFILE_FILES):
+        try:
+            now += [(f, key, p) for key, p in _launcher_file(f)[1].items() if isinstance(p, dict)]
+        except FileNotFoundError:
+            continue
+        except (OSError, ValueError) as e:
+            if f not in found.unread:   # (that one was listed, and what's deleted was chosen without it)
+                failed.append(phrase("{file} couldn't be read ({why})", file=f, why=why(e)))
+    return now, failed
+
+
+def _still_used(found: _Games, versions: Path, stays: list[tuple[str, dict]], hold: list[Path]) -> tuple[list[Path], list[str]]:
+    """What of ``found.paths`` the installations that stay (name, what the launcher's file says of each) use now, besides what's
+    in ``hold``: their game folders, and their versions with what those are built on; and what the report says of it (#679)."""
+    real = _Real()
+    users: dict[str, tuple[Path, bool, list[str]]] = {}   # (each with whether it's a game folder, and who uses it)
+
+    def use(folder: Path, name: str, worlds: bool) -> None:
+        if os.path.lexists(folder) and any(real.inside(folder, p) for p in found.paths) and not any(real.inside(folder, h) for h in hold):
+            users.setdefault(_lex(folder), (folder, worlds, []))[2].append(name)
+    for name, p in stays:
+        try:
+            if isinstance(game := p.get("gameDir"), str) and game:
+                use(next((e for e in found.keep if real.inside(game, e)), Path(game)), name, True)
+        except (ValueError, OSError):  # (not a folder's name: a NUL in it, say)
+            pass
+        version, seen = p.get("lastVersionId"), set[str]()
+        while isinstance(version, str) and version and version not in seen:
+            seen.add(version)
+            try:
+                use(versions / version, name, False)
+                version = _inherits(versions / version)
+            except (ValueError, OSError):
+                break
+    return [folder for folder, _, _ in users.values()], [
+        phrase("{folder} is also the game folder of the installation {names}, so it stays with its worlds", folder=folder, names=_names(names))
+        if worlds else phrase("{folder} is also used by the installation {names}, so it stays", folder=folder, names=_names(names))
+        for folder, worlds, names in users.values()]
 
 
 def _launcher_open(runner: Runner, key: str) -> bool | None:
@@ -1930,17 +1981,28 @@ def _minecraft_part(inv: Inventory, mc: Path) -> Part | None:
             out.manual.insert(0, about(label, phrase("{todo}, and these folders: {folders}", todo=todo, folders=where)
                                        if where else todo))
             return out
+        now, unread = _launcher_now(mc, found)
+        if unread:   # (what's used now can't be told, so everything stays)
+            out.failed += [about(label, x) for x in unread]
+            if found.edits:
+                out.manual.append(about(label, phrase("delete the installations {names} in the launcher yourself (their folders were kept)",
+                                                      names=_names(n for keys in found.edits.values() for _, n in keys.values()))))
+            return out
         left: list[str] = []
         for f, keys in found.edits.items():
             gone, kept, failed, later = _drop_profiles(f, keys, runner)
             left += kept
+            now = [(at, key, p) for at, key, p in now if at != f or key not in keys or key in kept]
             out.failed += [about(label, x) for x in failed]
             out.manual += [about(label, x) for x in later]
             if gone:
                 out.removed.append(about(label, phrase("took the installations {names} out of {file}", names=_names(gone), file=f.name)))
-        # (what belongs to an installation still in the launcher stays: its folder, its version, the backups)
+        # (what belongs to an installation still in the launcher stays: its folder, its version, the backups; and what
+        # any of them uses now, as it may have been changed or made since the list was, #679)
         hold = [p for k in left for p in found.held.get(k, [])]
-        paths = _carve(found.paths, [], hold, inv.user_home, _Real())
+        used, said = _still_used(found, mc / "versions", [(str(p.get("name") or key), p) for _, key, p in now], hold)
+        out.manual += [about(label, x) for x in said]
+        paths = _carve(found.paths, [], [*hold, *used], inv.user_home, _Real())
         out.add(delete_paths(dataclasses.replace(part, paths=paths), runner))
         return out
     part.remove = remove

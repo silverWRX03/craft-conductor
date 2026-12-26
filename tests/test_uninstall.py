@@ -2429,6 +2429,91 @@ def test_what_stays_and_goes_when_an_installation_changed_meanwhile(games):
     assert not report.failed and str(games["alpha_game"]) in " ".join(report.removed) and '"Sky" changed' in " ".join(report.manual)
 
 
+def _changed(games, change) -> uninstall.Report:
+    """A real uninstall of the games, with the launcher's installations changed by ``change`` after the plan."""
+    parts = _games_parts(games, games=True)
+    data = _profiles(games)
+    change(data["profiles"])
+    (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    class Closed(uninstall.SystemRunner):
+        def launcher_running(self, key):
+            return False
+    return uninstall.run(parts, runner=Closed())
+
+
+@pytest.mark.parametrize("who", ["Sky, changed", "a new one", "one that was there", "in the other file", "in a folder in it", "by a link"])
+def test_a_game_folder_that_another_installation_plays_in_now_stays(games, who):
+    """It went with its worlds, as the installation used another folder when the list was made (#679)."""
+    alpha, sky = games["alpha_game"], games["sky_game"]
+    (alpha / "saves" / "New World").mkdir(parents=True)
+    before, folder = sorted(alpha.rglob("*")), str(alpha)
+    if who == "in a folder in it":
+        folder = str(alpha / "saves")
+    elif who == "by a link":
+        folder = str(games["user"] / "linked")
+        _link(Path(folder), alpha, _any_link_kind())
+
+    def change(profiles):
+        if "changed" in who:
+            profiles["craft-conductor-sky"]["gameDir"] = folder
+        elif "was there" in who:
+            profiles["4f1c0e0a2b"]["gameDir"] = folder
+        elif "other file" in who:
+            (games["mc"] / "launcher_profiles_microsoft_store.json").write_text(json.dumps({"profiles": {"n": {"name": "New", "gameDir": folder}}}), encoding="utf-8")
+        else:
+            profiles["n"] = {"name": "New", "gameDir": folder}
+    report = _changed(games, change)
+    assert not report.failed and sorted(alpha.rglob("*")) == before and "craft-conductor-alpha" not in _profiles(games)["profiles"]
+    name = "Sky" if "changed" in who else json.loads(games["profiles_text"])["profiles"]["4f1c0e0a2b"]["name"] if "was there" in who else "New"
+    assert " ".join(report.manual).count(f'{alpha} is also the game folder of the installation "{name}", so it stays with its worlds') == 1
+    assert str(alpha) not in " ".join(report.removed)
+    assert sky.exists() is ("changed" in who) and not (games["ours"] / "servers.json").exists()   # (the rest goes)
+
+
+def test_the_folder_around_the_games_stays_when_an_installation_plays_in_it_now(games):
+    ours = games["ours"]
+
+    def change(profiles):
+        profiles["craft-conductor-sky"]["gameDir"] = str(ours)
+        (ours / "saves" / "New World").mkdir(parents=True)   # (played there since)
+        (ours / "saves" / "New World" / "level.dat").write_bytes(b"world")
+    report = _changed(games, change)
+    assert not report.failed and (ours / "saves" / "New World" / "level.dat").read_bytes() == b"world" and games["sky_game"].is_dir()
+    assert f'{ours} is also the game folder of the installation "Sky", so it stays with its worlds' in " ".join(report.manual)
+
+
+def test_a_version_that_another_installation_uses_now_stays_with_its_loader(games):
+    loader, version = _loader_game(games), games["versions"] / "craft-conductor-sky"
+    report = _changed(games, lambda profiles: profiles.update(n={"name": "New", "lastVersionId": version.name}))
+    assert not report.failed and loader.is_dir() and version.is_dir() and not games["sky_game"].exists()
+    for stays in (loader, version):
+        assert " ".join(report.manual).count(f'{stays} is also used by the installation "New", so it stays') == 1
+
+
+def test_an_installation_in_the_launchers_own_folder_keeps_nothing(games):
+    """One without a game folder plays in .minecraft itself, which the games are in: that's no reason to keep them."""
+    report = _changed(games, lambda profiles: profiles.update(
+        n={"name": "New"}, m={"name": "Named", "gameDir": str(games["mc"])}, o={"name": "Odd", "gameDir": "a\0b", "lastVersionId": "a\0b"}))
+    assert not report.failed and not games["ours"].exists() and not (games["versions"] / "craft-conductor-alpha").exists()
+    assert not any(x in " ".join(report.manual) for x in ('"New"', '"Named"', '"Odd"'))
+
+
+@pytest.mark.parametrize("name", ["launcher_profiles.json", "launcher_profiles_microsoft_store.json"])
+def test_everything_stays_when_a_launchers_file_cant_be_read_any_more(games, name):
+    """What the installations use can't be told then (#679)."""
+    parts = _games_parts(games, games=True)
+    (games["mc"] / name).write_text("{not json", encoding="utf-8")
+    before = {p: p.read_bytes() for p in games["mc"].rglob("*") if p.is_file()}
+
+    class Closed(uninstall.SystemRunner):
+        def launcher_running(self, key):
+            return False
+    report = uninstall.run(parts, runner=Closed())
+    assert {p: p.read_bytes() for p in games["mc"].rglob("*") if p.is_file()} == before
+    assert name in " ".join(report.failed) and "(their folders were kept)" in " ".join(report.manual)
+
+
 def test_an_unreadable_launchers_file_is_never_rewritten(games):
     (games["mc"] / "launcher_profiles.json").write_text("{not json", encoding="utf-8")
     runner = GameRunner(games["user"], running=())

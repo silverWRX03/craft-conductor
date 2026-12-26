@@ -11252,6 +11252,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1305,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers, Alpha and Sky, press Play on this computer on each with the Minecraft Launcher, and make a single-player world in Alpha's installation. Close the launcher. Open Uninstall Craft Conductor…, tick Delete the games it set up in launchers and leave the window open. Open the Minecraft Launcher, edit the Sky installation and pick Alpha's folder (.minecraft/craft-conductor/alpha) as its game folder, save, and close the launcher again. Now press Uninstall. Alpha's installation is gone from the launcher, but its folder is still there with the world in it, and Sky opens that world. The report says that Alpha's folder is also the game folder of the installation \"Sky\", so it stays with its worlds, and no step has a red mark (#679).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1306,
     "section": "0.31.5 candidate fixes",
     "step": "On Windows. Let a server of yours that isn't in Craft Conductor run on port 25570. Make a new Fabric server on that port. While it downloads, open a Command Prompt and go (cd) into the new server's own server folder, so that Windows can't move that folder. The setup fails at the first start over the port, and says that putting the backup back failed too. Close the Command Prompt and the other server. Copy a singleplayer world of your own to world in that server folder (in place of the one that's there). Press Create my server again on the server's setup page. The message about it names a backup with world-before-putting-back in its name. It's on the Backups page, and after Restore your own world is in the server. (#680)",
