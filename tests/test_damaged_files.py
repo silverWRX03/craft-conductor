@@ -50,7 +50,7 @@ def damaged(data: bytes, name: str, how: str) -> bytes:
     elif how == "unknown packing":
         data[listed + 10] = 200
     elif how == DEFLATE64:
-        data[listed + 10] = 9
+        data[listed + 10] = data[info.header_offset + 8] = 9  # (in the file's own header too: Python 3.15 compares the two)
     elif how == "points outside":
         end = data.rindex(b"PK\5\6") + 16
         data[end:end + 4] = (int.from_bytes(data[end:end + 4], "little") + 100000).to_bytes(4, "little")
