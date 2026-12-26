@@ -3,6 +3,7 @@ world is saved, and until then touches none of the server's files."""
 
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -378,6 +379,32 @@ def test_a_world_copied_there_by_hand_is_kept(server, modrinth, http, monkeypatc
 PUT = {"a folder in a folder": "Castle/Castle/level.dat", "among saves": "saves/Castle/level.dat", "deeper": "Stuff/mine/saves/Castle/level.dat",
        "a game's whole folder": ".minecraft/saves/Castle/level.dat", "without a level.dat": "Castle/region/r.7.7.mca",
        "only level.dat_old": "Castle/level.dat_old", "a zip": "Castle.zip", "a zip in a folder": "Castle/Castle.zip", "a build": "tower.schem"}
+
+
+def test_the_backup_with_what_was_played_is_named(server, modrinth, http, monkeypatch):
+    """Ended once more when the backup from before the update was back already: the next start makes one more of the world,
+    as it's another one than was played, and named only that."""
+    m = server
+    copied_in(m.server_dir, "world")
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    cut_off(m, monkeypatch)
+    (m.server_dir / "world" / "level.dat").write_bytes(b"played on for hours")
+
+    class Ended(BaseException):
+        pass
+    for _ in range(2):  # (also when that happens twice)
+        with monkeypatch.context() as mp:
+            mp.setattr(backup, "rmtree", lambda *a, **k: (_ for _ in ()).throw(Ended))
+            with pytest.raises(Ended):
+                manager(configmod.load(m.config.root), http, ["1.21.1"]).recover()
+        assert (m.server_dir / "world" / "level.dat").read_bytes() == b"by hand"
+        for name in (".restoring", ".replaced"):
+            shutil.rmtree(m.server_dir.with_name(m.server_dir.name + name), ignore_errors=True)
+    said, kept = put_back_later(m, http)
+    names = [n for n in backups(m) if "world-before-putting-back" in n]
+    assert [x["world/level.dat"] for x in kept] == [b"played on for hours", b"by hand"]
+    assert f"The world had changed since: as it was, it's in the backup {names[0]}, {names[1]}" in said, said
+    assert (m.server_dir / "world" / "level.dat").read_bytes() == b"by hand"
 
 
 @pytest.mark.parametrize("cut", [False, True], ids=["it failed", "it was cut off"])
