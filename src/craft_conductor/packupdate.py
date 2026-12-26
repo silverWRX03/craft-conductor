@@ -130,8 +130,11 @@ def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, p
 def put_file(server_dir: Path, parts: tuple[str, ...], put, root: Path | None = None):
     """One of a pack's own files into the server folder: ``put(folder)`` writes it (its answer comes back). In
     server.properties, the settings a server keeps as its own stay as they are (properties.take_over).
-    ``root``: of a new server, whose setup remembers which settings came from the pack."""
+    ``root``: of a new server, whose setup remembers which settings, and which files for its world, came from the pack."""
     if not is_settings(server_dir, parts):
+        if root:
+            from .setup import put_packs_file
+            return put_packs_file(root, server_dir, parts, put)
         return put(server_dir)
     if safearchive.is_link(server_dir / SERVER_SETTINGS):
         raise safearchive.UnsafeName("it would replace a link")

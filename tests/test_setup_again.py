@@ -953,6 +953,38 @@ def test_the_world_set_aside_isnt_lost_when_only_the_server_goes(setup):
     assert (server / "world" / "level.dat").read_bytes() == WORLD and not (root / ".craft-conductor" / "setup-world").exists()
 
 
+# ------------------------------------------------------------------ what a modpack brought for the world (#653)
+def test_a_modpacks_files_for_a_world_are_listed_as_they_go_in(setup, http, modrinth, monkeypatch):
+    """...with whether something was there before, and their checksum once they're in; not its configs."""
+    sent, real = pack(http, modrinth, **OWN_WORLD, **{"config/a.txt": "x", "kubejs/data/a.js": "x", "readme.txt": "x"}), packupdate.copy_member
+
+    def cut(z, member, folder, parts):
+        if parts[-1] == "p.zip":
+            (folder / "world" / "datapacks").mkdir()
+            (folder / "world" / "datapacks" / "p.zip").write_bytes(b"pa")
+            disk_full()
+        return real(z, member, folder, parts)
+    monkeypatch.setattr(packupdate, "copy_member", cut)
+    setup.first_try(False, **sent)
+    of = {k: hashlib.sha1(v.encode()).hexdigest() for k, v in OWN_WORLD.items()}
+    listed = {**{k: (True, v) for k, v in of.items()}, "world/datapacks/p.zip": (True, "")}
+    assert setupmod._packs_files(setup.root) == listed
+    # A line that was cut off, or isn't one of these, leaves the others as they are.
+    path = setupmod._packs_list(setup.root)
+    path.write_bytes(path.read_bytes() + b'\n["world/level.d' + b"".join(b"\n" + x for x in (
+        b"5", b"[1, 2]", b'["world/../../alpha/x", "new"]', b'["/etc/x", "new"]', b'["world/b", "xyz"]', b'["world/c", 5]', b"\xff")))
+    assert setupmod._packs_files(setup.root) == listed
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), lambda folder: of["world/region/r.9.9.mca"])
+    (setup.server / "world" / "mine.txt").write_bytes(b"mine")
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "mine.txt"), lambda folder: None)
+    assert setupmod._packs_files(setup.root) == {**listed, "world/level.dat": (True, of["world/region/r.9.9.mca"]),
+                                                 "world/mine.txt": (False, hashlib.sha1(b"mine").hexdigest())}
+    # A server that's done has no such list, and gets none.
+    setupmod.clear_pending(setup.root)
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), lambda folder: None)
+    assert not path.exists()
+
+
 # ------------------------------------------------------------------ the whole form
 CHOSEN = {
     "loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "port": 25590, "difficulty": "hard", "gamemode": "creative",
