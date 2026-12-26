@@ -162,6 +162,27 @@ def test_a_restart_that_waits_when_the_hours_end(pack, monkeypatch, keep):
         assert now["last_job"]["ok"] and s.updated() and now["state"] == "stopped" and not s.d.want_running, now["last_job"]
 
 
+@pytest.mark.parametrize("ends", ["it runs", "it fails"])
+def test_a_start_under_way_when_the_hours_end(pack, monkeypatch, ends):
+    """It goes on, and then the server is stopped as one that ran; when it fails, no update starts it later."""
+    s, there, go_on, real = pack, threading.Event(), threading.Event(), pack.d._before_start
+    s.d.stop_server()
+    monkeypatch.setattr(s.d, "_before_start", lambda: (there.set(), go_on.wait(30), real())[2])
+    if ends == "it fails":
+        s.blame(f"badmod-1.0.jar|{BUG}")
+    s.d.last_job = None
+    assert s.c.post("/api/servers/alpha/server/start")[0] == 200 and there.wait(30)
+    hours_over(s, monkeypatch, idle=False)
+    go_on.set()
+    wait_for(lambda: s.d.last_job is not None and s.d.job is None, timeout=60)
+    assert s.d.last_job["ok"] is (ends == "it runs"), s.d.last_job
+    s.d._run_hours(NOON + datetime.timedelta(minutes=1), True)
+    wait_for(lambda: s.d.job is None and not s.d.want_running, timeout=60)
+    s.blame()
+    now = update(s)
+    assert now["last_job"]["ok"] and s.updated() and now["state"] == "stopped" and not s.d.want_running, now["last_job"]
+
+
 def test_what_waits_for_the_next_start_is_still_said(pack):
     """The server ran out of memory and got more, "from its next start": a version with only its own files doesn't start it again."""
     s = pack

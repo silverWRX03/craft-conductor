@@ -831,16 +831,17 @@ class Daemon:
         if isinstance(self.keep_on, float) and not kept:  # the hour or two asked for is over
             self.keep_on, over = None, True
         if over:
-            self.gave_up = False  # (one that wouldn't run stays off too: an update doesn't start it now)
-            if running:
-                self._hours_stop_owed = stamp
-            elif self.want_running and (idle or (self.job or {}).get("name") == AFTER_CRASH):
-                self.want_running = False  # (nor one whose Start failed, or that waits to be restarted after a crash, #676)
-                log.info("server hours are over: the server isn't started again until they begin, or you press Start")
-        if self._hours_stop_owed is None or not idle:
+            self._hours_stop_owed = stamp
+        if self._hours_stop_owed is None:
             return
-        if not running:
-            self._hours_stop_owed = None
+        if not running and (idle or (self.job or {}).get("name") == AFTER_CRASH):
+            if self.want_running:
+                log.info("server hours are over: the server isn't started again until they begin, or you press Start")
+            self.want_running = self.gave_up = False  # (it wouldn't run, or waits to be restarted: no update starts it now, #676)
+            if idle:  # (a restart that had just begun is stopped once it's done)
+                self._hours_stop_owed = None
+            return
+        if not idle:
             return
         if sch.wait_for_players and self.players and stamp - self._hours_stop_owed < sch.wait_minutes * 60:
             if not self._hours_waiting_said:
