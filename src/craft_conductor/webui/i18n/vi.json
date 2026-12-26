@@ -3790,6 +3790,7 @@
   "{mod} only runs on players' computers: it stays with Players": "{mod} chỉ chạy trên máy của người chơi: nó vẫn ở mục Người chơi",
   "{mod} is already listed": "{mod} đã có trong danh sách",
   "{mod} is already listed, from {site}": "{mod} đã có trong danh sách, từ {site}",
+  "{mod} is on this server already, from {site}. If this is the same mod, the server won't start with both": "{mod} đã có trên máy chủ này, từ {site}. Nếu đây là cùng một mod, máy chủ sẽ không khởi động được với cả hai",
   "couldn't check {mod}'s required mods: {reason}": "không kiểm tra được các mod mà {mod} cần: {reason}",
   "can't add {mod}: {reason}": "không thêm được {mod}: {reason}",
   "can't add {mod}: no compatible build": "không thêm được {mod}: không có bản tương thích",

@@ -3790,6 +3790,7 @@
   "{mod} only runs on players' computers: it stays with Players": "لا يعمل {mod} إلا على أجهزة اللاعبين: يبقى ضمن اللاعبون",
   "{mod} is already listed": "{mod} موجود في القائمة بالفعل",
   "{mod} is already listed, from {site}": "{mod} موجود في القائمة بالفعل، من {site}",
+  "{mod} is on this server already, from {site}. If this is the same mod, the server won't start with both": "{mod} موجود على هذا الخادم بالفعل، من {site}. إذا كان هذا هو المود نفسه، فلن يبدأ الخادم بوجود الاثنين معًا",
   "couldn't check {mod}'s required mods: {reason}": "تعذّر فحص الإضافات التي يحتاجها {mod}: {reason}",
   "can't add {mod}: {reason}": "لا يمكن إضافة {mod}: {reason}",
   "can't add {mod}: no compatible build": "لا يمكن إضافة {mod}: لا يوجد إصدار متوافق",

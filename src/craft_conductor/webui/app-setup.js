@@ -73,8 +73,18 @@ const EARLY_WARNING = "Early builds (alpha and beta) are unfinished: they can cr
   "or damage your world. Back up before you rely on them.";
 const channelTag = (c) => (c && c !== "release" ? h("span", { class: "tag warn", title: EARLY_WARNING }, t(c === "alpha" ? "alpha only" : "beta only")) : null);
 // The mod browser's Add selected mods, for a server: the ones skipped because what they need only has
-// early builds are asked about once, then added with that channel (#133).
+// early builds are asked about once, then added with that channel (#133). One picked by itself is asked about
+// too when the server has a mod of that name from the other site: it can be another mod (#717).
+const askSameName = (reason) => ask(`${t(reason)}.` + "\n\n" + t("Add it anyway?"), { ok: "Add anyway" });
 async function addManyEarly(target, mods, r) {
+  const same = mods.length === 1 && r.skipped.find((x) => x.same_name);
+  if (same) {
+    if (!(await askSameName(same.reason))) return r;
+    const it = [{ ...mods[0], same_name: true }];
+    const now = await api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods: it } })
+      .catch((e) => { toast(e.message, true); return null; });
+    return now ? addManyEarly(target, it, now) : r;
+  }
   const early = r.skipped.filter((x) => x.early);
   if (!early.length || !(await ask(`${early.map((x) => t(x.reason)).join(". ")}.` + "\n\n" + EARLY_WARNING + "\n\n"
     + t(early.length === 1 ? "Add it anyway?" : "Add them anyway?"), { id: "early-builds", ok: "Add anyway" }))) return r;
@@ -85,6 +95,14 @@ async function addManyEarly(target, mods, r) {
   if (!more) return r;
   return { ...r, ...more, added: [...r.added, ...more.added], skipped: [...r.skipped.filter((x) => !x.early), ...more.skipped],
     for_players: [...(r.for_players || []), ...(more.for_players || [])] };
+}
+// One mod on the server whose page is open; null when the person says no to that question.
+async function addServerMod(body) {
+  try { return await api("/api/mods/add", { method: "POST", body }); }
+  catch (e) {
+    if (e.confirm !== "same-name") throw e;
+    return (await askSameName(e.message)) ? api("/api/mods/add", { method: "POST", body: { ...body, same_name: true } }) : null;
+  }
 }
 async function confirmEarly(mods) {
   const early = mods.filter((m) => m.channel && m.channel !== "release");

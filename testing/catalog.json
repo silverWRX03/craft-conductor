@@ -11626,5 +11626,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1360,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server, add a mod from Modrinth in the mod browser. Then find another mod with the same name on CurseForge (two different Backpacks, for example), tick only that one and press Add selected mods. A question says that a mod with that name is on the server already, from Modrinth. Cancel: it isn't added. Again, with Add anyway: it's on the mod list. Ticked together with other mods, it's left out and the message says why. (#717)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1361,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a throwaway Minecraft folder that a friend's invite sets up, put a file of your own in resourcepacks, with the name of a resource pack of the server's modpack. Set the game up: the lines say that it was there already, and it's still your file. Press Update again: that's not said a second time. Then update the server to a version of the modpack without that resource pack, and press Update as the friend: your file is still there. (#715)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

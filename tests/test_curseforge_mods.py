@@ -1,5 +1,9 @@
 """Mods from CurseForge: what they need on this server's loader, and whether they fit before they're added."""
 
+import os
+import subprocess
+from pathlib import Path
+
 import pytest
 
 from craft_conductor import config as configmod
@@ -162,6 +166,70 @@ def test_the_same_mod_from_the_other_site_isnt_added_twice(shop, modrinth, first
     assert r["added"] == ["Just Enough Items (JEI)"] and len(listed(shop)) == len(before) + 1
     assert [x["reason"] for x in r["skipped"]] == [f"Just Enough Items (JEI) is already listed, from {'Modrinth' if first == 'modrinth' else 'CurseForge'}"]
     assert add(shop, "711")["added"] == ["JEI Tweaks"]  # (another mod is another mod)
+
+
+def two_backpacks(shop, modrinth) -> None:
+    """Anna's from Modrinth, on the server, and Ben's on CurseForge: two mods with the same name."""
+    hub, _, site, _ = shop
+    modrinth.project("BPMOD", "backpacks-by-anna", "Backpacks", client_side="required", server_side="required")
+    modrinth.version("BPMOD", "1.0", ["1.21.1"])
+    hub.http.json[f"{MODRINTH}/search"] = {"hits": [{"project_id": "BPMOD", "slug": "backpacks-by-anna", "title": "Backpacks"}]}
+    f = site.add(700, "backpacks-by-ben", "Backpacks", ["1.21.1"], ["Fabric"])
+    f["hashes"] = [{"value": "a" * 40, "algo": 1}]
+    hub.http.posts[f"{MODRINTH}/version_files"] = {}
+
+
+ASKED = "Backpacks is on this server already, from {}. If this is the same mod, the server won't start with both"
+
+
+@pytest.mark.parametrize("first", ["modrinth", "curseforge"])
+def test_another_mod_with_the_same_name_is_asked_about(shop, modrinth, first):
+    """It was refused, with no way to add it (#717)."""
+    _, c, _, m = shop
+    two_backpacks(shop, modrinth)
+    both = [{"source": "modrinth", "id": "backpacks-by-anna", "name": "Backpacks"}, {"source": "curseforge", "id": "700", "name": "Backpacks"}]
+    one, two = both if first == "modrinth" else both[::-1]
+    asked = ASKED.format("Modrinth" if first == "modrinth" else "CurseForge")
+    _, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": [one, two]})
+    assert r["added"] == ["Backpacks"] and r["skipped"] == [{"name": "Backpacks", "reason": asked, "same_name": True}]
+    status, r, _ = c.post("/api/servers/alpha/mods/add", two)
+    assert status == 409 and r["error"] == asked and r["confirm"] == "same-name"
+    _, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": [{**two, "same_name": True}]})
+    assert r["added"] == ["Backpacks"] and {"modrinth:backpacks-by-anna", "curseforge:backpacks-by-ben"} <= set(listed(shop))
+    plan = m.planner().plan_for("1.21.1")
+    assert plan.blockers == [] and len([x for x in plan.mods if x.name == "Backpacks"]) == 2
+
+
+def test_the_same_file_on_both_sites_is_the_same_mod(shop, modrinth):
+    """With another slug on each site: Modrinth knows CurseForge's file as its own mod's."""
+    hub, c, _, _ = shop
+    two_backpacks(shop, modrinth)
+    hub.http.posts[f"{MODRINTH}/version_files"] = lambda body: {body["hashes"][0]: {"project_id": "BPMOD"}} if body["hashes"] == ["a" * 40] else {}
+    assert add(shop, "backpacks-by-anna", source="modrinth")["added"] == ["Backpacks"]
+    status, r, _ = c.post("/api/servers/alpha/mods/add", {"source": "curseforge", "id": "700", "same_name": True})
+    assert status == 409 and r["error"] == "Backpacks is already listed, from Modrinth" and not r.get("confirm")
+
+
+def test_a_mod_for_friends_isnt_put_on_the_server_twice(shop, modrinth):
+    """Picked for players, a mod that runs on both sides goes on the server too: not when it's there from the other site."""
+    _, c, _, _ = shop
+    two_backpacks(shop, modrinth)
+    assert add(shop, "700")["added"] == ["Backpacks"]
+    before = listed(shop)
+    status, r, _ = c.post("/api/servers/alpha/client", {"mods": ["backpacks-by-anna"]})
+    assert status == 200 and r["also_on_server"] == [] and listed(shop) == before
+    assert r["server_skipped"] == [{"name": "Backpacks", "reason": ASKED.format("CurseForge")}]
+
+
+@pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")), reason="optional browser verification")
+def test_the_page_asks_about_the_same_name(shop, modrinth):
+    _, c, _, _ = shop
+    two_backpacks(shop, modrinth)
+    assert add(shop, "backpacks-by-anna", source="modrinth")["added"] == ["Backpacks"]
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_same_name.cjs")), c.base],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "curseforge:backpacks-by-ben" in listed(shop)
 
 
 def test_a_mod_is_added_while_the_other_site_cant_be_asked(shop, modrinth):

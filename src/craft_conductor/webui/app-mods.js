@@ -250,7 +250,7 @@ views.mods = () => {
     // On the server too (Both: friends keep it meanwhile, #627), or only there (Server: out of friends' extras).
     const toServer = (slug, name) => async (to) => {
       const [source, id] = slug.startsWith("curseforge:") ? ["curseforge", slug.slice(11)] : ["modrinth", slug];
-      const res = await act(() => api("/api/mods/add", { method: "POST", body: { source, id } }));
+      const res = await act(() => addServerMod({ source, id }));
       if (!res) return false;
       if (to === "server") await saveExtras((f.mods || []).filter((x) => x !== slug)).catch((e) => toast(e.message, true));
       if (res.key) await api("/api/mods/side", { method: "POST", body: { key: res.key, side: to } }).catch((e) => toast(e.message, true));
