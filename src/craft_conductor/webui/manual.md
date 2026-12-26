@@ -817,7 +817,7 @@ Some always stay yours, whatever you tick: the setup check (**Check my setup**) 
 
 **The list** shows each person with their username (or **invite not used yet** and when the link stops working), what they may do on each server, a warning when they have risky permissions, and their paired phones:
 
-- **Edit**: their name, their servers and what they may do. It counts at once, even for pages they have open.
+- **Edit**: their name, their servers and what they may do. It counts at once, even for pages they have open. A server of theirs whose folder is away just now is listed by its folder's name, and what they may do there stays unless you change it.
 - **New sign-in link**: when they forgot their password, or the first link expired. Their password, fingerprint sign-ins and paired phones stop working at once, until they use the new link (their username stays).
 - **Cancel the link**: an invite not used yet stops working.
 - **Remove**: they're signed out everywhere at once, their phones and fingerprint sign-ins too.

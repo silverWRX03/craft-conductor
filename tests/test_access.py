@@ -665,6 +665,32 @@ def test_a_new_server_has_no_requests_of_a_deleted_one(hub_env):
     assert c.get("/api/servers/alpha/join-requests")[1]["requests"] == []
 
 
+@pytest.mark.parametrize("how", ["can't be read", "away"])
+def test_someones_rights_can_be_changed_while_a_server_isnt_there(hub_env, how):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    _, pid = invite(hub, c, "Sam", {"alpha": ["status.view", "server.power"], "main": ["status.view"]})
+    root, away = without_folder(hub, "alpha")
+    if how != "away":
+        config = away / "craft-conductor.toml"
+        config.write_text(config.read_text(encoding="utf-8") + "\n[oops\n", encoding="utf-8")
+        away.rename(root)
+        hub.scan()
+        assert hub.get("alpha") is None
+    listed = [s["id"] for s in c.get("/api/hub/users")[1]["servers"]]
+    assert ("alpha" in listed) is (how != "away")
+
+    def save(**grants):
+        assert c.post("/api/hub/users/update", {"id": pid, "name": "Sam", "grants": grants})[0] == 200
+        return hub.ui.users.subject(pid).grants
+    # (what the form shows is sent: alpha too, while it's on the list)
+    shown = {"alpha": ["status.view", "server.power"]} if "alpha" in listed else {}
+    now = save(**shown, main=["status.view", "players.moderate"])
+    assert now == {"alpha": {"status.view", "server.power"}, "main": {"status.view", "players.moderate"}}
+    assert set(save(alpha=[], main=["status.view"])) == {"main"}   # (taken away in the form)
+    assert c.post("/api/hub/users/update", {"id": pid, "grants": {"nowhere": ["status.view"]}})[0] == 400
+
+
 def test_a_folder_that_was_away_keeps_its_rights(hub_env):
     hub, c = hub_env
     owner_ready(hub, c)
