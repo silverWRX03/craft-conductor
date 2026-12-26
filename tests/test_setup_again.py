@@ -1140,26 +1140,15 @@ def test_the_persons_world_is_whole_wherever_two_tries_were_ended(setup, http, m
     assert not wrong
 
 
-def test_a_modpacks_world_that_was_opened_since_is_kept_by_another_name(setup, http, modrinth, caplog):
-    """The computer went off during the test start: Minecraft had changed some of its files, and made others."""
-    setup.first_try("late", **(sent := pack(http, modrinth, **{**TWO_FOLDERS, **DATA_PACKS})))
-    (setup.server / "world" / "level.dat").write_bytes(b"opened")
-    (setup.server / "world" / "region" / "r.5.5.mca").write_bytes(b"made since")
-    was = worlds_in(setup)
-    with caplog.at_level("INFO"):
-        assert setup.restart().again(**without(sent))[0] == 200 and setup.wait()["ok"]
-    assert worlds_in(setup) == {k.replace("world", "world-old", 1): v for k, v in was.items()}
-    assert "it's kept as world-old" in caplog.text
-
-
 @pytest.mark.parametrize("files", ["level.dat region/r.7.7.mca", "level.dat region/r.9.9.mca datapacks/p.zip", "level.dat region/r.9.9.mca region/r.7.7.mca"])
-@pytest.mark.parametrize("when", ["before the first try", "between two", "between two, of the same modpack"])
+@pytest.mark.parametrize("when", ["before the first try", "between two", "between two, over the modpack's", "between two, of the same modpack"])
 def test_a_world_that_was_put_there_by_hand_stays_where_it_is(setup, http, modrinth, monkeypatch, when, files):
-    """...with files by the same names as the modpack's, or others."""
+    """...with files by the same names as the modpack's, or others; in place of the modpack's world, or copied over it."""
     by_hand = {f"world/{x}": b"by hand" for x in files.split()}
 
     def put_it_there(server):
-        shutil.rmtree(server / "world" / "region", ignore_errors=True)   # (the modpack's data packs are still beside it)
+        if "over" not in when:
+            shutil.rmtree(server / "world" / "region", ignore_errors=True)   # (the modpack's data packs are still beside it)
         for k, v in by_hand.items():
             (server / k).parent.mkdir(parents=True, exist_ok=True)
             (server / k).write_bytes(v)

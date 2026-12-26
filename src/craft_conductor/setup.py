@@ -262,16 +262,6 @@ def _clear_away(server_dir: Path) -> None:
                 rmtree(p, ignore_errors=True)
 
 
-def _put_by(level: Path) -> Path:
-    """Keep the world at ``level`` under another name (the answer)."""
-    n, kept = 2, level.with_name(level.name + "-old")
-    while _sides(kept) or kept.exists():
-        n, kept = n + 1, level.with_name(f"{level.name}-old{n}")
-    for folder in _sides(level):
-        os.rename(folder, kept.with_name(kept.name + folder.name[len(level.name):]))
-    return kept
-
-
 def _make_way(level: Path, packs: dict) -> None:
     """The chosen world is about to come to ``level``. A modpack's own world gives way to it, and leaves what it brings
     for any world. A world setup doesn't know (the first try's test start made it, or it was put there by hand) is
@@ -285,7 +275,11 @@ def _make_way(level: Path, packs: dict) -> None:
     known = {p.split("/")[0] for p in theirs}
     if not any(world.of_a_world(p.name) and (folder != level or p.name not in known) for folder in _sides(level) for p in folder.iterdir()):
         return
-    kept = _put_by(level)
+    n, kept = 2, level.with_name(level.name + "-old")
+    while _sides(kept) or kept.exists():
+        n, kept = n + 1, level.with_name(f"{level.name}-old{n}")
+    for folder in _sides(level):
+        os.rename(folder, kept.with_name(kept.name + folder.name[len(level.name):]))
     for p in theirs:
         if not world.of_a_world(p.split("/")[0]) and (kept / p).is_file():
             (level / p).parent.mkdir(parents=True, exist_ok=True)
@@ -420,8 +414,8 @@ def _take_out(files: list[Path], below: Path) -> None:
 
 def _packs_world_out(root: Path, server_dir: Path) -> None:
     """The next try starts without what the last one's modpack put in the world's folder (#653). Only files that are still
-    as it put them there go, and its own world only when all of it is. One that was changed since is kept under another
-    name; one that setup doesn't know stays, and so does anything a version before this list put there."""
+    as it put them there go, and its own world only when all of it is: else the person may have put theirs over it.
+    What a version before this list put there stays."""
     from . import world
     if not (files := _packs_files(root)):
         return
@@ -433,25 +427,16 @@ def _packs_world_out(root: Path, server_dir: Path) -> None:
         there = server_dir / name
         tops_here = {t: side for t in tops for side in _SIDES if _same_folder(server_dir / t, server_dir / (name + side))}
         theirs = {p: x for p, x in files.items() if p.split("/")[0] in tops_here}
-        # What it brought for its own world, and for any: by their place in the world's folder.
-        its_world, extras = {}, {}
-        for p, x in theirs.items():
-            top, inside = p.split("/", 1)
-            if not tops_here[top]:
-                (its_world if world.of_a_world(inside.split("/")[0]) else extras)[inside] = p
         if theirs and mine and chosen["own"] is not None and _same_folder(there, server_dir / chosen["folder"]):
             # The person's own (set aside, it may have the modpack's files in it already): it stays, without them.
-            _take_out([mine / x for x, p in extras.items()
-                       if x not in chosen["own"] and theirs[p][1] and _still_the_packs(mine / x, mine, *theirs[p])], mine)
+            extras = {p.split("/", 1)[1]: x for p, x in theirs.items() if not tops_here[p.split("/")[0]] and x[1]}
+            _take_out([mine / p for p, x in extras.items() if not world.of_a_world(p.split("/")[0])
+                       and p not in chosen["own"] and _still_the_packs(mine / p, mine, *x)], mine)
         if not theirs or mine and _same_folder(there, mine):
             continue
         same = {p for p, x in theirs.items() if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *x)}
         if {p.lower() for p in _of_the_world(server_dir, there)} <= {p.lower() for p in same}:
             _take_out([server_dir / p for p in same], server_dir)
-        # Opened by Minecraft: all of its files are there, and some have changed. Else it may have been put there by hand.
-        elif any(p in same and theirs[p][1] for p in its_world.values()) and all(
-                theirs[p][0] and (server_dir / p).exists() for x, p in its_world.items() if x != "session.lock"):
-            log.info("the last modpack's world was changed since it was put there: it's kept as %s", _put_by(there).name)
     private.unlink(_packs_list(root))  # (last: cut off before, all of this is done again)
 
 
