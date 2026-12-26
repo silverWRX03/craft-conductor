@@ -571,7 +571,7 @@ def test_other_messages_on_a_phone(phones):
     assert str(folder) in got["owner"] and got["viewer"] == "Download them, put the files in [server folder], then update again"
     got = send("playit.gg tunnel stopped working (home.example.net:12345). The tunnel answers, but with another server "
                "(\"Club (old)\"): in playit.gg, point it at this server's port.")
-    assert "home.example.net" in got["owner"] and "Club" in got["owner"]
+    assert got["owner"].startswith("playit.gg tunnel stopped working (home.example.net:12345). ") and "Club" in got["owner"]
     assert got["viewer"] == ("playit.gg tunnel stopped working ([address hidden]). The tunnel answers, but with another server (\"…\"): "
                              "in playit.gg, point it at this server's port.")
     asks = "Newbie asks to join: allow them on the Players page in Craft Conductor."

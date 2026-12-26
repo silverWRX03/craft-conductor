@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import config as configmod, join, launchers, packfiles
+from craft_conductor import config as configmod, curseforgepack, join, launchers, packfiles
 from craft_conductor.mods import curseforge as cf
 from craft_conductor.mods.modrinth import API as MODRINTH
 
@@ -58,6 +58,7 @@ def test_the_server_names_its_modpack_file(http, tmp_path):
     http.posts[f"{cf.API}/mods/files"] = lambda body: {"data": [{"id": 9001, "downloadUrl": CF_URL, "fileLength": len(data),
                                                                   "hashes": [{"value": hashlib.sha1(data).hexdigest(), "algo": 1}]}]}
     packfiles._known.clear()
+    curseforgepack._previews.clear()  # (another test's pack with the same ids, and what it lists)
     m = SimpleNamespace(config=SimpleNamespace(modpack=configmod.Modpack("curseforge", "500", "9001", "Big Pack 1.0"), state_dir=tmp_path),
                         loader=SimpleNamespace(mods_folder="mods"), http=http,
                         providers={"curseforge": SimpleNamespace(api_key="test-key-not-real")})
