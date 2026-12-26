@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..http import HttpError
 from .base import Loader, Runtime, run_installer, version_key
 
 FABRIC_META = "https://meta.fabricmc.net/v2"
@@ -52,11 +53,23 @@ class QuiltLoader(Loader):
             return max(stable, key=version_key) if stable else None
         return self._safe_latest(fetch)
 
+    def _still_there(self, minecraft: str, version: str) -> None:
+        """Nothing was installed: raises when that's because Quilt's site doesn't have this version any more (#734)."""
+        try:
+            self.http.get_json(f"{QUILT_META}/versions/loader/{minecraft}/{version}/server/json")
+        except HttpError as e:
+            if e.status == 404:
+                raise
+
     def install(self, minecraft: str, version: str, dest: Path, java: str) -> Runtime:
         installer_version = self.http.get_json(f"{QUILT_META}/versions/installer")[0]["version"]
         jar = dest / "quilt-installer.jar"
         self.http.download(f"{QUILT_MAVEN}/{installer_version}/quilt-installer-{installer_version}.jar", jar)
-        run_installer(java, jar, ["install", "server", minecraft, version, "--download-server",
-                                  f"--install-dir={dest}"], cwd=dest)
+        try:
+            run_installer(java, jar, ["install", "server", minecraft, version, "--download-server",
+                                      f"--install-dir={dest}"], cwd=dest)
+        finally:
+            if not (dest / self.launcher).is_file():
+                self._still_there(minecraft, version)
         return Runtime(files=[self.launcher, "server.jar", "libraries"],
                        launch=["-jar", self.launcher, "nogui"])
