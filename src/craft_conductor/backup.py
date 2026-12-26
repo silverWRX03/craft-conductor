@@ -511,7 +511,7 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
         if stays := list(since(staging / "server")):
             _note_kept(staging, [*result["kept"], *stays])
             for name in stays:
-                removal.rename(server_dir / name, staging / "server" / name, wait=5)
+                removal.rename(server_dir / name, staging / "server" / name)  # (just copied there: an antivirus may hold it)
     except BaseException as e:
         _drop_staging(staging, server_dir)
         reason = _why(e, server_dir)

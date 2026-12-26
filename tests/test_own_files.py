@@ -1471,6 +1471,23 @@ def test_one_that_cant_be_moved_stays_where_it_is(server, http, monkeypatch):
     assert "The world had changed since: as it was, it's in the backup" in message
 
 
+def test_one_thats_in_use_for_a_while(server, monkeypatch):
+    """Another program (what copies it there, an antivirus) lets go of it after half a minute: it's waited for."""
+    m, _ = server
+    before, real, clock = files_of(m.server_dir), Path.rename, [0.0]
+    while_it_starts(m, lambda: put(m.server_dir, CASTLE))
+
+    def rename(self, target):
+        if self.name == "Our Castle" and clock[0] < 30:
+            raise PermissionError(13, "The process cannot access the file", str(self))
+        return real(self, target)
+    monkeypatch.setattr(Path, "rename", rename)
+    monkeypatch.setattr(backup.removal, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=lambda s: clock.__setitem__(0, clock[0] + s)))
+    text = update(m).text
+    assert "rolled back" in text and text.endswith(STAYS + "Our Castle"), text
+    assert files_of(m.server_dir) == {**before, **CASTLE} and nothing_beside(m) and 30 <= clock[0] < 31
+
+
 def test_the_unpacked_copy_isnt_deleted_while_something_is_in_it(server, monkeypatch):
     m, first = server
     staging = m.server_dir.with_name(m.server_dir.name + ".restoring")
