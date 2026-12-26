@@ -5424,5 +5424,6 @@
   "Does nothing any more in this Minecraft version.": "Minecraft के इस संस्करण में अब इसका कोई असर नहीं है।",
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "इसे देखने और बदलने के लिए सर्वर शुरू करें: Minecraft का यह संस्करण इसे दुनिया में रखता है।",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "नहीं बदला, क्योंकि गेम ने इसकी पुष्टि नहीं की: {settings}। बाकी सब सहेज लिया गया है।",
-  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "पहले सर्वर शुरू करें: PvP, राक्षस, नेदर और कमांड ब्लॉक केवल उसके चलते समय बदले जा सकते हैं"
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "पहले सर्वर शुरू करें: PvP, राक्षस, नेदर और कमांड ब्लॉक केवल उसके चलते समय बदले जा सकते हैं",
+  "The server didn't say in time what this is. Open this page again in a moment.": "सर्वर ने समय पर नहीं बताया कि यह क्या है। थोड़ी देर में यह पेज फिर से खोलें।"
 }

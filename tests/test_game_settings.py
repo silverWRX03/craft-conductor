@@ -94,6 +94,24 @@ def test_the_settings_page_has_what_the_game_uses(new_minecraft):
     assert rules_in(folder) == RULES        # nothing in the world changed by looking
 
 
+def test_an_answer_about_another_rule_is_not_taken(new_minecraft):
+    """The Settings page asks for its switches and World tools for theirs at the same moment."""
+    d, c, folder = new_minecraft
+
+    class Crossed:
+        """The console with somebody else's answers on it, just before ours."""
+        def ask(self, command, parse, timeout=5):
+            return parse(["[Server thread/INFO]: Game rule keep_inventory is currently set to false", "Incorrect argument for command at position 9",
+                          *([] if command.startswith("gamerule keep") else [f"Game rule {command.split()[1]} is currently set to true"])])
+    assert worldtools.read_settings(Crossed(), "26.3") == dict.fromkeys(worldtools.SETTING_RULES, "true")
+
+    class Ours(Crossed):
+        def ask(self, command, parse, timeout=5):
+            return parse(["Game rule pvp is currently set to true", f"Game rule {command.split()[1]} is currently set to false"])
+    assert {r["value"] for r in worldtools.read_rules(Ours(), "26.3")} == {"false"}
+    assert d.proc.ask("gamerule nothing", worldtools._confirmed("pvp"), timeout=0.5) is None
+
+
 def test_only_what_was_flipped_is_set(new_minecraft):
     d, c, folder = new_minecraft
     r = c.post(BASE + "/settings", {"warn_minutes": [5], "properties": {"view-distance": "8"}})
@@ -137,7 +155,7 @@ def test_a_game_that_does_not_answer_or_is_off(new_minecraft):
     s = c.get(BASE + "/settings")[1]
     assert not set(s["game_rules"]) & set(s["properties"]) and "view-distance" in s["properties"]   # not known, and not the file's
     c.get(BASE + "/settings")
-    assert len(asked(folder)) == 1 and time.monotonic() - began < 30
+    assert len(asked(folder)) == 1 and time.monotonic() - began < 30 and s["game_runs"]
     assert c.post(BASE + "/server/stop")[0] == 200
     wait_for(lambda: d.state == "stopped")
     assert "pvp" not in c.get(BASE + "/settings")[1]["properties"]

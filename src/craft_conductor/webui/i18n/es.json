@@ -5424,5 +5424,6 @@
   "Does nothing any more in this Minecraft version.": "Ya no hace nada en esta versión de Minecraft.",
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "Inicia el servidor para verlo y cambiarlo: esta versión de Minecraft lo guarda en el mundo.",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "No se ha cambiado porque el juego no lo confirmó: {settings}. Todo lo demás está guardado.",
-  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "inicia primero el servidor: el PvP, los monstruos, el Nether y los bloques de comandos solo se pueden cambiar mientras funciona"
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "inicia primero el servidor: el PvP, los monstruos, el Nether y los bloques de comandos solo se pueden cambiar mientras funciona",
+  "The server didn't say in time what this is. Open this page again in a moment.": "El servidor no ha dicho a tiempo cómo está esto. Vuelve a abrir esta página en un momento."
 }
