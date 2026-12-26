@@ -5379,5 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "جلبت حزمة الإضافات قائمتها الخاصة بالمشرفين أو اللاعبين المسموح لهم؛ لم تُستخدم.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "لم يُحذف {path}، لأن {link} يبقى ويؤدي إليه (رابط أو وصلة)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} يؤدي إلى {target} (رابط أو وصلة)، ولم يُحذف شيء آخر هناك",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "تعذّر الاطّلاع على {path} ({why})، وقد يؤدي رابط بداخله إلى هذه الألعاب، لذلك تبقى؛ احذفها بنفسك إن كنت لا تريدها"
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "تعذّر الاطّلاع على {path} ({why})، وقد يؤدي رابط بداخله إلى هذه الألعاب، لذلك تبقى؛ احذفها بنفسك إن كنت لا تريدها",
+  "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "يبدو أن المشكلة في هذه الإضافة: {mods} (ملفها تالف: \"{file}\")",
+  "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "يبدو أن المشكلة في هذه الإضافات: {mods} (ملفها تالف: \"{file}\")",
+  "{mod}: its file is damaged.": "{mod}: ملفها تالف.",
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (مساعد Craft Conductor نفسه لإظهار ping اللاعبين): ملفها تالف."
 }

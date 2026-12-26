@@ -5379,5 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "Le modpack avait sa propre liste d'opérateurs ou de joueurs autorisés ; elle n'a pas été utilisée.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} n'a pas été supprimé, car {link} est gardé et y mène (un lien ou une jonction)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} mène à {target} (un lien ou une jonction), et rien d'autre n'y a été supprimé",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "impossible de regarder {path} ({why}), et un lien qui s'y trouve pourrait mener à ces jeux, donc ils restent ; supprimez-les vous-même si vous n'en voulez pas"
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "impossible de regarder {path} ({why}), et un lien qui s'y trouve pourrait mener à ces jeux, donc ils restent ; supprimez-les vous-même si vous n'en voulez pas",
+  "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "On dirait que ce mod est le problème : {mods} (son fichier est endommagé : \"{file}\")",
+  "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "On dirait que ces mods sont le problème : {mods} (son fichier est endommagé : \"{file}\")",
+  "{mod}: its file is damaged.": "{mod} : son fichier est endommagé.",
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (l'outil de Craft Conductor lui-même pour le ping des joueurs) : son fichier est endommagé."
 }

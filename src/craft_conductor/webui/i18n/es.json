@@ -5379,5 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "El modpack traía su propia lista de operadores o jugadores permitidos; no se ha usado.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} no se borró, porque {link} se conserva y lleva allí (un enlace o una unión)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} lleva a {target} (un enlace o una unión), y allí no se borró nada más",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "no se pudo mirar {path} ({why}), y un enlace que haya dentro podría llevar a estos juegos, así que se quedan; bórralos tú si no los quieres"
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "no se pudo mirar {path} ({why}), y un enlace que haya dentro podría llevar a estos juegos, así que se quedan; bórralos tú si no los quieres",
+  "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "Parece que el problema es este mod: {mods} (su archivo está dañado: \"{file}\")",
+  "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "Parece que el problema son estos mods: {mods} (su archivo está dañado: \"{file}\")",
+  "{mod}: its file is damaged.": "{mod}: su archivo está dañado.",
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (el ayudante propio de Craft Conductor para el ping de los jugadores): su archivo está dañado."
 }

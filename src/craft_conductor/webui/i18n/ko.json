@@ -5379,5 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "모드팩에 자체 관리자 또는 허용된 플레이어 목록이 있었습니다. 이 목록은 사용하지 않았습니다.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path}을(를) 삭제하지 않았습니다. 유지되는 {link}이(가) 그곳으로 이어지기 때문입니다(링크 또는 정션)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link}은(는) {target}(으)로 이어지며(링크 또는 정션) 그곳의 다른 것은 아무것도 삭제하지 않았습니다",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "{path}을(를) 확인하지 못했습니다({why}). 그 안의 링크가 이 게임들로 이어질 수 있어 게임은 그대로 둡니다. 원하지 않으면 직접 삭제하세요"
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "{path}을(를) 확인하지 못했습니다({why}). 그 안의 링크가 이 게임들로 이어질 수 있어 게임은 그대로 둡니다. 원하지 않으면 직접 삭제하세요",
+  "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "이 모드가 문제인 것 같습니다: {mods}(파일이 손상되었습니다: \"{file}\")",
+  "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "이 모드들이 문제인 것 같습니다: {mods}(파일이 손상되었습니다: \"{file}\")",
+  "{mod}: its file is damaged.": "{mod}: 파일이 손상되었습니다.",
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}(플레이어 핑을 위한 Craft Conductor 자체 도우미): 파일이 손상되었습니다."
 }
