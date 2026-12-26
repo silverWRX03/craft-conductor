@@ -11220,6 +11220,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1300,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a Craft Conductor folder made for this test, with two servers, Alpha and Beta: quit Craft Conductor, move the java folder in .craft-conductor to another drive and make a junction to it where it was (Command Prompt: mklink /J \"<the folder>\\.craft-conductor\\java\" \"D:\\java-moved\"). Start Craft Conductor, open Uninstall Craft Conductor… and tick Keep the backup lock key. For you to do says that the java link leads to the folder on the other drive and that nothing is deleted there. Go through with it: no step has a red mark, only backup.key is left in .craft-conductor, the folder on the other drive is still complete, and the report says the same as the list did. The second half needs a server that doesn't stop, which can't be made by hand on purpose; the automated tests cover it: with a junction in Alpha's server folder to Beta's whole folder, both ticked and Alpha still running, Beta stays complete and is named under Kept (#674).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1301,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server with two small mods, with Auto-update off, start it once and stop it. Take one of the mods off with Remove on the Mods page. Start another server of yours on the same port, outside Craft Conductor, or let another program take that port. Press Start: it fails and says that another program is using the port. Close the other program and press Start again: the server runs, and the removed mod's file is gone from the mods folder. The same with Auto-update on. (#675)",

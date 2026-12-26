@@ -24,7 +24,8 @@ doesn't hold) the person's home folder, a drive root or a system folder, and is 
 part's known places (``safe_to_delete``), and nothing is deleted through a link or junction between
 that place and the path, the place included (the part lists such a link for the person instead; for a
 server's own backups the servers place and the server's folder count too). A link inside a folder that
-goes is only unlinked, and the report says where it led.
+goes is only unlinked, and the plan and the report say where it led; so is one right in the settings folder,
+when that's deleted one entry at a time (#674).
 ``run`` checks every path again right before deleting it; a path refused then is a failure in the
 report, never a crash.
 
@@ -1146,7 +1147,7 @@ def _state_part(inv: Inventory) -> Part:
                 action=phrase("deleted: {what}", what=what) if present else phrase("nothing here"),
                 paths=[state] if present else [], known=[state], user_home=inv.user_home,
                 # (#403: a server still running may be running on the shared Java: it stays with that server)
-                per_server={root: [java] for root in inv.servers.values()} if _plain_dir(java) else {})
+                per_server={root: [java] for root in inv.servers.values()} if os.path.lexists(java) else {})
 
 
 def _java_part(inv: Inventory) -> Part:
@@ -2130,15 +2131,18 @@ def plan(home: Path, choices: Choices, *, env: Mapping[str, str] | None = None, 
             if part.key not in PLACES:   # (those have it done already)
                 part.paths, held = inv.without_kept(part.key, part.paths)
                 part.action, part.manual = _not_all(part.action) if held else part.action, _with(part.label, part.manual, held)
-            going += part.paths
+            going += [p for p in part.paths if not _is_link(p)]   # (of a link only the link goes)
     said_already: set[str] = set()
     for part in parts:
         if part.present and not part.kept:
-            leads = [(link, target) for p in part.paths if _plain_dir(p) for link, target in _leads_elsewhere(p, inv.real)
+            # (what stays in the settings folder has it opened up: a link right in it goes, and only the link, #674)
+            links = [p for p in part.paths if _is_link(p)] if part.key not in PLACES and part.remove is None else []
+            leads = [(link, target) for p in part.paths
+                     for link, target in ([(p, _leads_to(str(p)) or p)] if p in links else _leads_elsewhere(p, inv.real) if _plain_dir(p) else [])
                      if _lex(link) not in said_already
                      and not any(inv.real.inside(target, x) or inv.real.inside(x, target) for x in going)]
             said_already |= {_lex(link) for link, _ in leads}
-            part.leads = [link for link, _ in leads]
+            part.leads = [*links, *(link for link, _ in leads if link not in links)]
             part.manual = _with(part.label, part.manual, [_lead(link, target) for link, target in leads])
     return parts
 
@@ -2165,7 +2169,9 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
         if found and folders.link_stat(st):
             lead(path, real.real(path))  # (in a folder that's opened up only now: the link stays too)
             return
-        no = refusal(path, home, part.known, part.system_ok, _looked_from(part, path))
+        # (a link that was one when the plan was made, and said to go: only the link does)
+        link = folders.link_stat(st) and path in part.leads and path in part.paths and link_on_the_way(path, part.known) == path
+        no = None if link else refusal(path, home, part.known, part.system_ok, _looked_from(part, path))
         if no:
             out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
             return
@@ -2174,11 +2180,12 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
             for p in rest:
                 delete(p, True)
             return
-        out.tried.append(real.real(path))
-        for link, target in _leads_elsewhere(path) if stat.S_ISDIR(st.st_mode) else []:
-            lead(link, target)
+        folder = stat.S_ISDIR(st.st_mode) and not link
+        out.tried += [] if link else [real.real(path)]
+        for inner, target in _leads_elsewhere(path) if folder else []:
+            lead(inner, target)
         try:
-            if stat.S_ISDIR(st.st_mode):
+            if folder:
                 runner.delete_tree(path)
             else:
                 runner.delete_file(path)
@@ -2223,23 +2230,25 @@ StopServers = Callable[[], "Iterable[Path | str] | None"]
 
 def _hold_running(parts: list[Part], running: list[Path], everyone: bool) -> list[tuple[Part, list[str]]]:
     """``parts`` without what belongs to a server that's still running (R13), and what the report says of each: that
-    server's folders, its own backups, and what links in them lead to stay, whichever part they're in the way of. A running
-    server that's none of a part's servers can't be told apart, so every server is kept (fail closed)."""
-    real = _Real()
+    server's folders, its own backups, and what links in them lead to stay, whichever part they're in the way of (another
+    server's whole folder too, #674). A running server that's none of a part's servers can't be told apart, so every server
+    is kept (fail closed)."""
+    real, home = _Real(), [k.parent for part in parts if part.key == "state" for k in part.known]
     todo = [part for part in parts if part.present and not part.kept]
     going = [p for part in todo for p in part.paths]
-    held: list[dict[Path, list[Path]]] = []   # (each part's: a server's folder -> what stays of it)
+    held: list[dict[Path, tuple[list[Path], list[Path]]]] = []   # (each part's: a server's folder -> its own there, where links lead)
     for part in todo:
         every = everyone or any(not any(real.same(root, r) for root in part.per_server) for r in running)
-        held.append({root: [*pieces, *(target for _, target in _led_to(pieces, real, [part.user_home or Path.home()])
-                                       if not real.inside(root, target) and not any(real.inside(target, x) for x in pieces)
-                                       and any(real.inside(target, x) for x in going))]
+        held.append({root: (pieces, [target for _, target in _led_to(pieces, real, [part.user_home or Path.home(), *home])
+                                     if not real.inside(root, target) and not any(real.inside(target, x) for x in pieces)
+                                     and any(real.inside(target, x) or real.inside(x, target) for x in going)])
                      for root, pieces in part.per_server.items() if pieces and (every or any(real.same(root, r) for r in running))})
-    kept = [p for h in held for stay in h.values() for p in stay]
-    out = {id(part): (dataclasses.replace(part, keep=[*part.keep, *kept], whole=[*part.whole, *(p for root in h for p in part.per_server[root])],
+    kept = [p for h in held for own, _ in h.values() for p in own]
+    led = [p for h in held for _, there in h.values() for p in there]
+    out = {id(part): (dataclasses.replace(part, keep=[*part.keep, *kept], whole=[*part.whole, *led, *(p for own, _ in h.values() for p in own)],
                                           emptied=[e for e in part.emptied if not any(real.same(e, r) for r in h)]),
                       [about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
-                                                paths=", ".join(str(p) for p in stay), root=root)) for root, stay in h.items()])
+                                                paths=", ".join(str(p) for p in (*own, *there)), root=root)) for root, (own, there) in h.items()])
            for part, h in zip(todo, held)}
     return [out.get(id(part), (part, [])) for part in parts]
 
@@ -2473,6 +2482,8 @@ class SystemRunner:
         try:
             os.unlink(path)
         except PermissionError:
+            if _is_link(path):
+                raise  # (that would change what it leads to)
             os.chmod(path, stat.S_IWRITE | stat.S_IREAD)  # (a read-only file: Windows won't delete it otherwise)
             os.unlink(path)
 
