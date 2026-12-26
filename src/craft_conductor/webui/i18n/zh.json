@@ -5063,6 +5063,8 @@
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "暂时无法获取整合包自带的设置和脚本：没有更改其中任何内容。请稍后再按一次更新",
   "download {file} yourself and put it in {folder}: {url}": "请自行下载 {file} 并放入 {folder}：{url}",
   "{file} is gone from its site: you get the rest without it": "{file} 已从其网站消失：你会得到除它以外的其余内容",
+  "{file} in {folder} was there already: it's left as it is": "{file} 原本就在 {folder} 中：保持原样",
+  "couldn't get {file} just now: you get the rest, and the next update tries it again": "暂时无法获取 {file}：你会得到其余内容，下次更新时会再试",
   "downloading {name}'s settings and scripts": "正在下载 {name} 的设置和脚本",
   "{range} or {ranges}": "{range} 或 {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "{mod} 需要 {other}（{ranges}），但缺少它。",
