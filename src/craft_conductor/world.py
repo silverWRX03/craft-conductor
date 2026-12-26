@@ -145,6 +145,7 @@ def _extract(z: zipfile.ZipFile, prefix: str, dest: Path, skipped: safearchive.S
 
 def inspect_zip(archive: Path) -> dict:
     safearchive.check_zip(archive, MAX_WORLD_FILES, WorldError)
+    level = None
     try:
         with zipfile.ZipFile(archive) as z:
             infos = z.infolist()
@@ -158,7 +159,7 @@ def inspect_zip(archive: Path) -> dict:
     except WorldError:
         raise
     except Exception as e:
-        raise WorldError(DAMAGED) from safearchive.damage(e)
+        raise WorldError(DAMAGED) from safearchive.damage(e, level)
     if size > MAX_WORLD:
         log.warning("refused the world %s: it unpacks to %s (at most %s)", safearchive.printable(archive.name),
                     safearchive.size_words(size), safearchive.size_words(MAX_WORLD))

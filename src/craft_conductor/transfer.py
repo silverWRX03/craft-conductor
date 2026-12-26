@@ -251,12 +251,14 @@ def _put_in_place(tmp: Path, dest: Path) -> Path:
 
 def read_manifest(archive: Path) -> dict:
     safearchive.check_zip(archive, MAX_IMPORT_FILES, TransferError)
+    member = None
     try:
         with zipfile.ZipFile(archive) as z:
             names = set(z.namelist())
-            raw = z.read(MANIFEST) if MANIFEST in names and configmod.CONFIG_NAME in names else None
+            member = z.getinfo(MANIFEST) if MANIFEST in names and configmod.CONFIG_NAME in names else None
+            raw = z.read(member) if member else None
     except Exception as e:
-        raise TransferError(DAMAGED) from safearchive.damage(e)
+        raise TransferError(DAMAGED) from safearchive.damage(e, member)
     if raw is None:
         raise TransferError("that file isn't a Craft Conductor server export (made with Export on a server's Settings page)")
     try:
@@ -299,13 +301,15 @@ def import_into(archive: Path, root: Path, say: Callable[[str], None] = log.info
     if locked and not skip_locked:
         if not password or not password.strip():
             raise NeedsPassword(locked)
+        member = None
         try:
             with zipfile.ZipFile(archive) as z:
-                data = z.read(LOCKED_ZIP)
+                member = z.getinfo(LOCKED_ZIP)
+                data = z.read(member)
         except KeyError:
             raise TransferError("the export's locked part is missing") from None
         except Exception as e:
-            raise TransferError("the export's locked part is damaged") from safearchive.damage(e)
+            raise TransferError("the export's locked part is damaged") from safearchive.damage(e, member)
         try:
             opened = secretzip.decrypt(data, password.strip())
         except secretzip.BadPassword:
@@ -350,7 +354,7 @@ def import_into(archive: Path, root: Path, say: Callable[[str], None] = log.info
         if manifest.get("friends_id"):  # (its id for friends' computers: hub.import_archive makes a new one for a copy)
             cfg.state_dir.mkdir(parents=True, exist_ok=True)
             (cfg.state_dir / clientpack.FRIENDS_ID).write_text(manifest["friends_id"] + "\n", encoding="ascii")
-    except (ConfigError, OSError, zipfile.BadZipFile, ValueError, RuntimeError) as e:  # (RuntimeError: it has a password)
+    except (ConfigError, OSError, zipfile.BadZipFile, ValueError, RuntimeError) as e:  # (RuntimeError: a password, or a packing Python can't read)
         rmtree(root, ignore_errors=True)
         raise TransferError(f"couldn't import it: {e}") from e
     say(f"imported {manifest.get('name') or manifest.get('folder') or 'a server'} ({count} files)")  # (no name: damaged, #287)

@@ -160,12 +160,22 @@ def check_zip(path: Path, max_entries: int, error: Callable[[str], Exception]) -
         raise error(f"that file holds too many files ({entries:,}; at most {max_entries:,} can be unpacked)")
 
 
-def damage(e: Exception) -> Exception:
-    """``e``, from reading a zip, when it says that the zip is damaged inside: each way of packing has an error of its own
-    for that, and so has a wrong checksum (#672). Any other is raised again as it is: the computer's own (no access, a
-    drive that's gone: it has a number), or that the zip has a password."""
-    if (isinstance(e, MemoryError) or isinstance(e, RuntimeError) and not isinstance(e, NotImplementedError)
-            or isinstance(e, OSError) and e.errno not in (None, errno.EINVAL)):  # (EINVAL: it points outside itself)
+#: ways of packing that exist and that Python can't read, or not every Python, by their number in a zip. Windows uses 9,
+#: Deflate64, for very big files. (Not 99, for one with a password: a whole zip has it marked as that too, said before. Nor
+#: bzip2 and LZMA, 12 and 14: a Python without them says so with another error, which is raised again as well.)
+_PACKINGS = frozenset({1, 2, 3, 4, 5, 6, 9, 10, 16, 18, 19, 20, 93, 94, 95, 96, 97, 98})
+
+
+def damage(e: Exception, member: zipfile.ZipInfo | None = None) -> Exception:
+    """``e``, from reading a zip (``member``: the file in it), when it says that the zip is damaged inside: each way of
+    packing has an error of its own for that, and so has a wrong checksum (#672). Any other is raised again as it is: the
+    computer's own (no access, a drive that's gone: it has a number), that the zip has a password, or that Python can't
+    read the way ``member`` is packed (nothing is wrong with the zip then)."""
+    if isinstance(e, NotImplementedError):
+        whole = member is not None and (member.compress_type in _PACKINGS or member.flag_bits & 0x41 == 0x41)  # (a strong password)
+    else:
+        whole = isinstance(e, (MemoryError, RuntimeError)) or isinstance(e, OSError) and e.errno not in (None, errno.EINVAL)
+    if whole:  # (EINVAL: it points outside itself)
         raise e
     return e
 
@@ -175,17 +185,17 @@ class Member:
     part of it: a full disk stays a full disk."""
 
     def __init__(self, z: zipfile.ZipFile, member: zipfile.ZipInfo, error: Exception):
-        self.error = error
+        self.error, self.member = error, member
         try:
             self.file = z.open(member)
         except Exception as e:
-            raise error from damage(e)
+            raise error from damage(e, member)
 
     def read(self, size: int = -1) -> bytes:
         try:
             return self.file.read(size)
         except Exception as e:
-            raise self.error from damage(e)
+            raise self.error from damage(e, self.member)
 
     def __enter__(self) -> Member:
         return self

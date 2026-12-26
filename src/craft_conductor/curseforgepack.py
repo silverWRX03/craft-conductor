@@ -151,7 +151,7 @@ def read_manifest(pack: Path) -> tuple[dict, zipfile.ZipFile]:
             raise
         if isinstance(e, (KeyError, ValueError)):
             raise ModpackError("that file isn't a CurseForge modpack (no manifest.json)") from e
-        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e)
+        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e, info)
     mc = manifest.get("minecraft") if isinstance(manifest, dict) else None
     files = manifest.get("files") if isinstance(manifest, dict) else None
     if not isinstance(mc, dict) or not isinstance(files, list) or not all(
