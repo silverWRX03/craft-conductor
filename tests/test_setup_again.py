@@ -21,6 +21,7 @@ from craft_conductor import access, backup, config as configmod, curseforgepack,
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
+from craft_conductor import http as http_module
 from craft_conductor.http import HttpError
 from craft_conductor.manager import LeftRunning, Manager
 from craft_conductor.players import MOJANG_PROFILE
@@ -955,9 +956,10 @@ def test_the_world_set_aside_isnt_lost_when_only_the_server_goes(setup):
 
 
 # ------------------------------------------------------------------ what a modpack brought for the world (#653)
-def test_a_modpacks_files_for_a_world_are_listed_as_they_go_in(setup, http, modrinth, monkeypatch):
-    """...with whether something was there before, and their checksum once they're in; not its configs."""
-    sent, real = pack(http, modrinth, **OWN_WORLD, **{"config/a.txt": "x", "kubejs/data/a.js": "x", "readme.txt": "x"}), packupdate.copy_member
+def test_a_modpacks_files_are_listed_as_they_go_in(setup, http, modrinth, monkeypatch):
+    """...with whether something was there before, and their checksum once they're in."""
+    others = {"config/a.txt": "x", "kubejs/data/a.js": "x", "readme.txt": "x"}
+    sent, real = pack(http, modrinth, **others, **OWN_WORLD), packupdate.copy_member
 
     def cut(z, member, folder, parts):
         if parts[-1] == "p.zip":
@@ -967,7 +969,7 @@ def test_a_modpacks_files_for_a_world_are_listed_as_they_go_in(setup, http, modr
         return real(z, member, folder, parts)
     monkeypatch.setattr(packupdate, "copy_member", cut)
     setup.first_try(False, **sent)
-    of = {k: hashlib.sha1(v.encode()).hexdigest() for k, v in OWN_WORLD.items()}
+    of = {k: hashlib.sha1(v.encode()).hexdigest() for k, v in {**others, **OWN_WORLD}.items()}
     listed = {**{k: (True, v) for k, v in of.items()}, "world/datapacks/p.zip": (True, "")}
     assert setupmod._packs_files(setup.root) == listed
     # A line that was cut off, or isn't one of these, leaves the others as they are.
@@ -1409,6 +1411,108 @@ def test_only_names_of_folders_are_taken_from_the_note(tmp_path):
     for by_hand, read in (("x", {}), (["world"], {}), ({"world-old": "world", "../x": "world", "a": "../../x", "b": 5, "c": "", ".d": "", "e": "x/y"}, {"world-old": "world", "c": ""})):
         setupmod.pending_path(tmp_path).write_text(json.dumps({"by_hand": by_hand}), encoding="utf-8")
         assert setupmod.noted(tmp_path)["by_hand"] == read
+
+
+# ------------------------------------------------------------------ the rest of what a modpack brought (#671)
+OTHERS = {"config/a.toml": "the pack's", "config/deep/er/b.txt": "the pack's", "kubejs/server_scripts/c.js": "the pack's", "readme.txt": "the pack's",
+          "mods/packed-1.0.jar": "PK packed", "resourcepacks/r.zip": "the pack's"}
+
+
+def the_rest(setup):
+    """Everything in the server's folder that isn't of a world, Craft Conductor's own or the stand-in Minecraft's."""
+    return {k: v.decode() for k, v in everything_in(setup.server).items() if k in OTHERS or k.split("/")[0] in ("config", "kubejs", "mods", "resourcepacks", "scripts")}
+
+
+@pytest.mark.parametrize("next_try", ["no modpack", "another one", "the same one"])
+def test_a_modpacks_other_files_go_with_it(setup, http, modrinth, next_try):
+    """Its settings, scripts and packed mods stayed: when one of those had stopped Minecraft, so did the next try."""
+    sent = pack(http, modrinth, **OTHERS, **DATA_PACKS)
+    setup.first_try("late", **sent)
+    assert the_rest(setup) == OTHERS
+    expected = OTHERS
+    if next_try == "no modpack":
+        sent, expected = without(sent), {}
+    elif next_try == "another one":
+        sent = pack(http, modrinth, **(expected := {"config/a.toml": "another", "scripts/z.zs": "another"}))
+    assert setup.restart().again(**sent)[0] == 200 and setup.wait()["ok"]
+    assert {k: v for k, v in the_rest(setup).items() if "good" not in k.lower()} == expected
+    assert not [d for d in setup.server.rglob("*") if d.is_dir() and not any(d.iterdir()) and d.name != "mods"]   # (nor empty folders)
+
+
+def test_what_the_person_changed_or_had_there_stays(setup, http, modrinth):
+    setup.first_try("late", port=25599, local_mods=[setup.upload("mine-1.0.jar", b"PK mine")])
+    (setup.server / "config").mkdir(exist_ok=True)
+    (setup.server / "config" / "before.txt").write_bytes(b"mine")
+    sent = pack(http, modrinth, **{**OTHERS, "config/before.txt": "the pack's", "mods/mine-1.0.jar": "PK the pack's"})
+    setup.is_down = "late"
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert setup.current()["local"] == ["mine-1.0.jar"]   # (it stays without the modpack, so it's in the form)
+    (setup.server / "config" / "a.toml").write_bytes(b"changed")
+    (setup.server / "config" / "deep" / "mine.txt").write_bytes(b"mine")
+    setup.is_down = False
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    # (what the modpack had written over is there with the modpack's text, as nothing knows what it was before)
+    assert the_rest(setup) == {"config/a.toml": "changed", "config/deep/mine.txt": "mine", "config/before.txt": "the pack's", "mods/mine-1.0.jar": "PK the pack's"}
+
+
+def test_a_mod_file_of_ones_own_thats_the_same_as_the_modpacks_stays(setup, http, modrinth):
+    """It's added on the setup page as the modpack is taken off."""
+    sent = pack(http, modrinth, **OTHERS)
+    setup.first_try("late", **sent)
+    assert setup.again(**without(sent), local_mods=[setup.upload("packed-1.0.jar", b"PK packed")])[0] == 200 and setup.wait()["ok"]
+    assert the_rest(setup) == {"mods/packed-1.0.jar": "PK packed"}
+
+
+def test_the_form_has_ones_own_mod_files_not_the_modpacks(setup, http, modrinth, monkeypatch):
+    """Opened again, it listed a packed mod as one of the person's: with the modpack taken off it was still in the form. A
+    file is only read again once it has changed."""
+    sent = pack(http, modrinth, **OTHERS, **{"mods/b-1.0.jar": "PK b"})
+    setup.first_try("late", **sent, local_mods=[setup.upload("mine-1.0.jar", b"PK mine")])
+    read, real = [], http_module.sha1_file
+    monkeypatch.setattr(http_module, "sha1_file", lambda path: (read.append(Path(path).name), real(path))[1])
+    setup.restart()
+    assert [setup.current()["local"] for _ in range(3)] == [["mine-1.0.jar"]] * 3
+    assert sorted(x for x in read if x.endswith(".jar")) == ["b-1.0.jar", "packed-1.0.jar"]
+    (setup.server / "mods" / "b-1.0.jar").write_bytes(b"PK another of mine")   # (in its place: this one stays, so it can be taken off)
+    assert setup.current()["local"] == ["b-1.0.jar", "mine-1.0.jar"]
+    setupmod._packs_list(setup.root).unlink()   # (a first try by an earlier version: nobody knows)
+    assert setup.current()["local"] == ["b-1.0.jar", "mine-1.0.jar", "packed-1.0.jar"]
+
+
+def test_a_packed_mod_that_stops_minecraft_is_gone_at_the_next_try(setup, http, modrinth):
+    sent = pack(http, modrinth, **{"mods/crash-1.0.jar": "PK crash", "config/a.toml": "x"})
+    setup.first_try(False, **sent)
+    assert the_rest(setup)
+    assert setup.again(**without(sent))[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    assert the_rest(setup) == {}
+
+
+def test_taking_a_modpacks_files_out_is_finished_when_it_was_cut_off(setup, http, modrinth, monkeypatch):
+    sent, real, left = pack(http, modrinth, **OTHERS, **OWN_WORLD), setupmod.private.unlink, [3]
+    setup.first_try("late", **sent)
+
+    def cut(path):
+        left[0] -= 1
+        if not left[0]:
+            raise PermissionError("in use")
+        return real(path)
+    with monkeypatch.context() as m:
+        m.setattr(setupmod.private, "unlink", cut)
+        assert setup.again(**without(sent))[0] == 200 and "in use" in setup.wait()["message"]
+    assert 0 < len({**the_rest(setup), **worlds_in(setup)}) < len({**OTHERS, **OWN_WORLD})
+    assert setup.restart().again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert the_rest(setup) == {} == worlds_in(setup)
+
+
+def test_the_files_stay_in_a_folder_that_a_link_leads_to(setup, http, modrinth, tmp_path):
+    setup.first_try("late", **(sent := pack(http, modrinth, **OTHERS)))
+    shutil.move(setup.server / "config", elsewhere := tmp_path / "elsewhere")
+    link_to(setup.server / "config", elsewhere)
+    was = everything_in(elsewhere)
+    assert was and setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert everything_in(elsewhere) == was and not (setup.server / "kubejs").exists()
 
 
 # ------------------------------------------------------------------ the first try couldn't be undone (#667)

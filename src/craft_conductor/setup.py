@@ -333,7 +333,7 @@ def world_back(root: Path, server_dir: Path, spec: SetupSpec | None = None) -> N
     hand goes back too; when it can't, it's said (``spec``: that try's)."""
     place = brought_in(root, server_dir)
     if place == _aside(root):
-        _packs_world_out(root, server_dir)
+        packs_files_out(root, server_dir)
         place = server_dir / (noted(root)["world"]["folder"] or "world")
         _make_way(place, root)
         _remove_world(place)
@@ -349,7 +349,6 @@ def forget_world(root: Path, server_dir: Path) -> None:
     setup didn't put there is kept, under another name (#670), and so are those that made way for the one before."""
     from . import world
     from .http import sha1_file
-    _packs_world_out(root, server_dir)
     if there := brought_in(root, server_dir):
         if there != _aside(root) and noted(root)["world"]["level"] not in ("", sha1_file(there / "level.dat")):
             _put_by(there, root)
@@ -374,19 +373,16 @@ def let_go(root: Path, server_dir: Path) -> None:
     rmtree(_kept_world_dir(root), ignore_errors=True)
 
 
-# What a modpack puts in a world's folder is listed as it goes in, a line for each step: a try that's cut off, or runs into
-# a full disk, leaves no other record of it. (Which folder is the world's is only known once all of the modpack is in.)
-_NO_WORLDS = {"mods", "config", "defaultconfigs", "kubejs", "scripts", "resourcepacks", "shaderpacks", "plugins"}
-
-
+# What a modpack puts in the server's folder is listed as it goes in, a line for each step: a try that's cut off, or runs into
+# a full disk, leaves no other record of it.
 def _packs_list(root: Path) -> Path:
     return pending_path(root).with_name("setup-pack")
 
 
 def put_packs_file(root: Path, server_dir: Path, parts: tuple[str, ...], put):
     """``put(server_dir)`` writes one of a modpack's files (packupdate.put_file; its answer comes back). Until setup is
-    done, one that may be for a world is listed (_packs_files): before it's written, and after."""
-    if len(parts) < 2 or parts[0].lower() in _NO_WORLDS or not is_pending(root):
+    done, it's listed (_packs_files): before it's written, and after."""
+    if not is_pending(root):
         return put(server_dir)
     from .http import sha1_file
     target = server_dir.joinpath(*parts)
@@ -425,7 +421,8 @@ def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
 def _still_the_packs(path: Path, below: Path, new: bool, sha1: str) -> bool:
     """Whether a file is as the modpack put it there (or was putting it there), where there was none before."""
     from .http import sha1_file
-    if not new or any(safearchive.is_link(p) for p in (path, *path.parents) if p.is_relative_to(below)) or not path.is_file():
+    upto = len(path.parts) - len(below.parts) + 1  # (the file, and its folders up to ``below``)
+    if not new or any(safearchive.is_link(p) for p in (path, *path.parents)[:upto]) or not path.is_file():
         return False
     return not sha1 or sha1_file(path) == sha1
 
@@ -464,9 +461,28 @@ def _take_out(files: list[Path], below: Path) -> None:
                 break
 
 
-def _packs_world_out(root: Path, server_dir: Path) -> None:
-    """The next try starts without what the last one's modpack put in the world's folder (#653). Only files that are still
-    as it put them there go, and its own world only when all of it is: else the person may have put theirs over it.
+@functools.lru_cache(maxsize=1024)
+def _sum_then(path: Path, size: int, mtime_ns: int) -> str:
+    from .http import sha1_file
+    return sha1_file(path)
+
+
+def packs_own(root: Path, folder: Path) -> set[str]:
+    """The files in ``folder`` (the server's mods) that go when the last try's modpack isn't chosen any more (packs_files_out),
+    for the setup page. It asks each time it's opened, so a file is only read again once it has changed."""
+    out = set()
+    for path, (new, sha1) in _packs_files(root).items():
+        if new and path.rpartition("/")[0] == folder.name:
+            with contextlib.suppress(OSError):
+                there = (file := folder.parent / path).stat()
+                if not sha1 or _sum_then(file, there.st_size, there.st_mtime_ns) == sha1:
+                    out.add(file.name)
+    return out
+
+
+def packs_files_out(root: Path, server_dir: Path) -> None:
+    """The next try starts without what the last one's modpack put in the server's folder (#653, #671). Only files that are
+    still as it put them there go, and its own world only when all of it is: else the person may have put theirs over it.
     What a version before this list put there stays."""
     from . import world
     if not (files := _packs_files(root)):
@@ -474,7 +490,7 @@ def _packs_world_out(root: Path, server_dir: Path) -> None:
     chosen, mine = noted(root).get("world") or {}, brought_in(root, server_dir)
     level = read_properties(server_dir / "server.properties").get("level-name") or "world"
     tops = {p.split("/")[0] for p in files}
-    names = {level, *(p.split("/")[0] for p in files if p.count("/") == 1 and p.endswith("/level.dat"))}
+    names, others = {level, *(p.split("/")[0] for p in files if p.count("/") == 1 and p.endswith("/level.dat"))}, set(files)
     for name in names - {n + side for n in names for side in _SIDES if side}:
         there = server_dir / name
         tops_here = {t: side for t in tops for side in _SIDES if _same_folder(server_dir / t, server_dir / (name + side))}
@@ -484,11 +500,13 @@ def _packs_world_out(root: Path, server_dir: Path) -> None:
             extras = {p.split("/", 1)[1]: x for p, x in theirs.items() if not tops_here[p.split("/")[0]] and x[1]}
             _take_out([mine / p for p, x in extras.items() if not world.of_a_world(p.split("/")[0])
                        and p not in chosen["own"] and _still_the_packs(mine / p, mine, *x)], mine)
+        others -= theirs.keys()
         if not theirs or mine and _same_folder(there, mine):
             continue
         same = {p for p, x in theirs.items() if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *x)}
         if {p.lower() for p in _of_the_world(server_dir, there)} <= {p.lower() for p in same}:
             _take_out([server_dir / p for p in same], server_dir)
+    _take_out([server_dir / p for p in others if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *files[p])], server_dir)
     private.unlink(_packs_list(root))  # (last: cut off before, all of this is done again)
 
 
@@ -987,7 +1005,7 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     if is_pending(root):  # (not a mod check's or a trial's copy, or the terminal wizard)
         spec.unfinished = root
         server_dir = configmod.load(root).server.dir if (root / configmod.CONFIG_NAME).exists() else root / "server"
-        _packs_world_out(root, server_dir)  # (first: the settings still say which folder that modpack's world is in)
+        packs_files_out(root, server_dir)  # (first: the settings still say which folder that modpack's world is in)
         _settings_back(root, server_dir)
         _note(root, server_dir, spec)
         world_back(root, server_dir)
