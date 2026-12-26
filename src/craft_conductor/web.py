@@ -6033,13 +6033,12 @@ class Api:
         return self._job("download backup", run)
 
     def backup_changes(self, q, b) -> dict:
-        """What rolling back to a backup would undo (what changed since it was made)."""
+        """What rolling back to a backup would undo (what changed since it was made), and what it leaves as it is."""
         from . import snapshots
         path = self._backup_path(q)
         note = snapshots.load(path)
-        if note is None:
-            return {"snapshot": False, "undo": None}
-        return {"snapshot": True, "undo": snapshots.changes(note, snapshots.describe(self.m))}
+        return {"snapshot": note is not None, "undo": snapshots.undone_by(path, self.m) if note is not None else None,
+                "stays": snapshots.left_as_is(path, self.m)}
 
     def _backup_path(self, b) -> Path:
         name = str(b.get("name", ""))

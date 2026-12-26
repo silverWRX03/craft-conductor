@@ -476,6 +476,7 @@ Restoring is safe:
 - A damaged backup, one that's too big for the free disk space, or one with a file that would land outside the server's folder is refused. The server stays exactly as it was.
 - If a backup left something out (say the logs), the server keeps its own copy of it.
 - Is a folder in the server's folder a link to another disk (the world, say)? Backups hold what it leads to. Restoring puts that back as an ordinary folder in the server's folder, and what's on the other disk stays as it is.
+- A backup without the world or the mods still puts Minecraft's version back. When that's another version than the server has now, the question before it says what can happen: an older Minecraft can lose what the newer one added to the world, and mods for another version may not start.
 - A backup that was cut short (the disk filled up, or Craft Conductor stopped while making it) is never listed, and its unfinished file is removed.
 - Backups made before Craft Conductor 0.15 only hold the files: **Restore the whole server** puts those back, and an update check then puts Minecraft and the mods right.
 

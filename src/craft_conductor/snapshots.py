@@ -427,6 +427,33 @@ def _saved_by(m) -> str | None:
     return found if found and re.fullmatch(r"[\w. -]{1,40}", found) else m.lock.minecraft
 
 
+def left_as_is(archive: Path, m) -> list[str]:
+    """What's said of a world and mods that this backup doesn't hold, before it's restored and after: they stay, and
+    Minecraft's version doesn't (#704). A line each, which the page translates."""
+    from . import packupdate
+    then, now, saved, out = (load(archive) or {}).get("minecraft"), m.lock.minecraft, _saved_by(m), []
+    if _stays(archive, "world"):
+        if then and saved and then != saved and not packupdate._older(saved, then):  # (also when it can't be told)
+            out.append(f"The world isn't in this backup: it stays as Minecraft {saved} saved it, and the server gets Minecraft {then}. "
+                       f"Opening it in an older version can lose what {saved} added (blocks, items, whole chunks).")
+        else:
+            out.append("The world isn't in this backup: it stays as it is.")
+    if _stays(archive, "mods") and m.loader.name != "vanilla":
+        if then and now and then != now:
+            out.append(f"The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, "
+                       "so it may not start.")
+        else:
+            out.append("The mods aren't in this backup: they stay as they are.")
+    return out
+
+
+def undone_by(archive: Path, m) -> list[str]:
+    """What rolling back to this backup undoes (one with a note): not in what it doesn't hold."""
+    now = describe(m)
+    kept = {key: now[key] for part, key in (("world", "world_bytes"), ("mods", "mods"), ("configs", "configs")) if _stays(archive, part)}
+    return changes({**(load(archive) or {}), **kept}, now)
+
+
 def _ids(m, jar: Path) -> set[str]:
     """What a mod file calls itself (nothing: a plugin, or a file that can't be read)."""
     from . import modcheck
@@ -542,13 +569,13 @@ def roll_back(archive: Path, m) -> str:
     current = configmod.read_text(toml_path) if toml_path.exists() else None
     mine = _secrets(current, {})["toml"]
     links = _links(root, m)
-    before = _before(m) if note is None else {}
+    before, left = _before(m) if note is None else {}, left_as_is(archive, m)
     result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
     if _stays(archive, "mods"):
         ownfiles.keep_listed(m)
     else:  # (what an update left there went with the folder)
         ownfiles.replace(m, {})
-    own, also = _own_names(result["own"]), [*result["said"]]  # (``also``: each on a line of its own, as the page translates a message)
+    own, also = _own_names(result["own"]), [*left, *result["said"]]  # (``also``: each on a line of its own, as the page translates a message)
     forget = getattr(m, "forget_interrupted_update", lambda *a: "")  # (this backup was chosen: an interrupted
     if note is None:                                                 # update mustn't put another one back)
         _found(archive, m, before)

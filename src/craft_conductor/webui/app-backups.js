@@ -67,19 +67,25 @@ views.backups = () => {
         : h("span", { class: "small bad-text", title: c.detail }, "✗ ", t(c.detail));
     const rollBack = async (b) => {
       const c = await api(`/api/backups/changes?name=${encodeURIComponent(b.name)}`).catch(() => null);
-      const undo = c && c.undo;
+      const undo = c && c.undo, noWorld = !!b.holds && !b.holds.includes("world");
+      // (what the backup doesn't hold stays, and Minecraft's version goes back all the same: said here, #704)
+      const others = BACKUP_PARTS.filter(([key]) => b.holds && !b.holds.includes(key) && !(c ? ["world", "mods", "secrets", "logs"] : ["secrets", "logs"]).includes(key));
+      const stays = [...((c && c.stays) || []).map((x) => t(x)),
+        others.length ? tf("Not in this backup, so it stays as it is now: {parts}", { parts: others.map(([, text]) => t(text)).join(", ") }) : null]
+        .filter(Boolean).map((x) => "\n\n" + x).join("");
       const msg = !c || !c.snapshot
         ? tf("Replace the server's files with {name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)", { name: b.name })
         : undo.length ? tf("Roll the whole server back to {time}? This undoes:", { time: fmtTime(b.time) }) + "\n\n" + undo.slice(0, 12).map((x) => "• " + x).join("\n")
-          + (undo.length > 12 ? "\n• " + tf("…and {n} more", { n: undo.length - 12 }) : "") + "\n\n" + t("World changes since then are lost too.")
+          + (undo.length > 12 ? "\n• " + tf("…and {n} more", { n: undo.length - 12 }) : "") + (noWorld ? "" : "\n\n" + t("World changes since then are lost too."))
+          : noWorld ? tf("Roll the whole server back to {time}? Nothing that this backup holds has changed since then.", { time: fmtTime(b.time) })
           : tf("Roll the whole server back to {time}? Nothing but the world has changed since then; world changes since then are lost.", { time: fmtTime(b.time) });
       if (!can("backups.restore")) { toast("Restoring backups is the owner's (or someone they gave it to).", true); return; }
-      if (await ask(msg, { ok: c && c.snapshot ? "Roll back" : "Restore", danger: true }))
+      if (await ask(msg + stays, { ok: c && c.snapshot ? "Roll back" : "Restore", danger: true }))
         act(() => api("/api/backups/restore", { method: "POST", body: { name: b.name } }), "Rolling back…");
     };
     const openRestoreChoice = (b) => {
       if ($("#restore-choice")) return;
-      const noWorld = !!b.holds && !b.holds.includes("world");
+      const noWorld = !!b.holds && !b.holds.includes("world"), noMods = !!b.holds && !b.holds.includes("mods");
       const close = () => { document.removeEventListener("keydown", onKey, true); const el = $("#restore-choice"); if (el) el.remove(); };
       const onKey = (e) => { if (e.key === "Escape") { e.preventDefault(); close(); } };
       document.addEventListener("keydown", onKey, true);
@@ -91,7 +97,8 @@ views.backups = () => {
           h("div", { class: "choices two mt-s" },
             h("button", { type: "button", class: "choice", onclick: () => { close(); rollBack(b); } },
               h("strong", {}, b.snapshot ? "Roll back the whole server" : "Restore the whole server"),
-              h("span", { class: "small muted" }, "Put the whole server (world, mods and settings) back to how it was in this backup.")),
+              h("span", { class: "small muted" }, noWorld || noMods ? "Put back what this backup holds; the rest stays as it is now."
+                : "Put the whole server (world, mods and settings) back to how it was in this backup.")),
             h("button", { type: "button", class: "choice", disabled: noWorld,
               onclick: () => { close(); openAreaRestore(b); } },
               h("strong", {}, "Put back an area…"),
