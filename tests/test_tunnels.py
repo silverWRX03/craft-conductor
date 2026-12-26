@@ -835,13 +835,23 @@ def test_funnel_only_when_its_rule_is_off(hub_env, monkeypatch):
     assert c.post("/api/hub/phone/tailscale", {"on": True, "funnel": True})[1]["ok"]
     assert served == [(hub.ui.doors.port("tailscale"), True)]
 
+
+LEFT = ["2026-10-16T00:10:00Z ERR  error=\"Incoming request ended abruptly: context canceled\" connIndex=0 event=1 ingressRule=0 "
+        "originService=http://127.0.0.1:47000",
+        "2026-10-16T00:10:00Z ERR Request failed error=\"Incoming request ended abruptly: context canceled\" connIndex=0 "
+        "dest=https://made-up-name.trycloudflare.com/api/status event=0 ip=192.0.2.1 type=http",
+        "2026-10-16T00:10:00Z ERR failed to serve incoming request error=\"Failed to proxy HTTP: context canceled\""]
+
+
 @pytest.mark.parametrize("lines,reason", [
     ([WORKS], ""),
     ([WORKS, "2026-10-16T00:06:00Z WRN Your version is outdated"], ""),
     (["2026-10-16T00:04:00Z ERR Failed to dial a quic connection error=\"timeout\"", WORKS], ""),  # (it worked after that)
     ([WORKS, "2026-10-16T00:06:00Z ERR Initiating shutdown error=\"lost\"", "2026-10-16T00:06:01Z INF Metrics server stopped"],
      "Initiating shutdown error=\"lost\""),
-    ([WORKS, "panic: out of memory"], "panic: out of memory")])
+    ([WORKS, "panic: out of memory"], "panic: out of memory"),
+    ([WORKS, *LEFT], ""),  # (a visitor who closed the page while it loaded)
+    ([WORKS, "2026-10-16T00:06:00Z ERR Initiating shutdown error=\"lost\"", *LEFT], "Initiating shutdown error=\"lost\"")])
 def test_a_cloudflare_tunnel_that_ends_by_itself_gives_a_reason_only_when_there_is_one(cloudflare_door, monkeypatch, lines, reason):
     """The last line of cloudflared's log was given as the reason, whatever it said (#733)."""
     hub, c = cloudflare_door
