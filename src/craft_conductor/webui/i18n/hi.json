@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "दुनिया वैसी ही रहती है जैसी आप खेलते हैं: उसके लिए मॉडपैक की अपनी फ़ाइलें इस्तेमाल नहीं की गईं",
   "left out as before: {names}": "पहले की तरह छोड़े गए: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "आपका सर्वर तैयार है (Minecraft {minecraft}); खेलने के लिए शुरू करें दबाएँ",
+  "There was a world in the server's folder already: it's kept as {world}.": "सर्वर के फ़ोल्डर में पहले से एक दुनिया थी: वह {world} नाम से रखी गई है।",
   "your server is ready: Minecraft {minecraft}": "आपका सर्वर तैयार है: Minecraft {minecraft}",
   "downloaded {file} from {place}": "{file} को {place} से डाउनलोड किया",
   "{file} is fine: {detail}": "{file} ठीक है: {detail}",

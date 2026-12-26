@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "يبقى العالم كما تلعب فيه: لم تُستخدم ملفات الحزمة الخاصة به",
   "left out as before: {names}": "مستبعدة كما من قبل: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "خادمك جاهز (Minecraft {minecraft})؛ اضغط تشغيل لتلعب",
+  "There was a world in the server's folder already: it's kept as {world}.": "كان في مجلد الخادم عالم من قبل: وهو محفوظ باسم {world}.",
   "your server is ready: Minecraft {minecraft}": "خادمك جاهز: Minecraft {minecraft}",
   "downloaded {file} from {place}": "تم تنزيل {file} من {place}",
   "{file} is fine: {detail}": "{file} سليم: {detail}",
