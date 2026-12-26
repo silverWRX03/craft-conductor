@@ -345,11 +345,22 @@
     return { active, on: false, hours: active ? s.settings.hours : [], next: null, next_starts: null, kept: null };
   };
   sim.hoursNow = hoursNow;
+  // As worldtools.py: from 1.21.9 on these are the world's (known only while the server runs), from 1.21.2 on two do nothing.
+  const since = (version, release) => {
+    const v = String(version || "0").split(".").map((x) => parseInt(x, 10) || 0), i = release.findIndex((x, n) => (v[n] || 0) !== x);
+    return i < 0 || (v[i] || 0) > release[i];
+  };
+  const gameSettings = (s) => {
+    const game_rules = since(s.minecraft, [1, 21, 9]) ? ["allow-nether", "pvp", "spawn-monsters", "enable-command-block"] : [];
+    const game_runs = s.state === "running";
+    return { game_rules, game_runs, gone_settings: since(s.minecraft, [1, 21, 2]) ? ["spawn-animals", "spawn-npcs"] : [],
+      properties: Object.fromEntries(Object.entries(s.properties).filter(([k]) => game_runs || !game_rules.includes(k))) };
+  };
   const settingsAnswer = (s) => ({
     ...s.settings, memory: `${s.memory_gb}G`, cpu_count: 8, can_pin_cores: true, backup_copy_ok: true, hours_now: hoursNow(s),
     schedule_restart_words: scheduleWords(s.settings.schedule_restart), schedule_restart_next: s.settings.schedule_restart ? now() + 6 * 3600 : null,
     schedule_backup_words: scheduleWords(s.settings.schedule_backup), schedule_backup_next: s.settings.schedule_backup ? now() + 9 * 3600 : null,
-    port: Number(s.port), properties: { ...s.properties }, properties_schema: cat().propertiesSchema(),
+    port: Number(s.port), ...gameSettings(s), properties_schema: cat().propertiesSchema(),
     choices: { strategy: ["latest", "mods-only", "pinned"], mod_channel: ["release", "beta", "alpha"] },
   });
   const saveSettings = (s, body) => {
