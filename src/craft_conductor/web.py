@@ -4109,6 +4109,8 @@ class Api:
             # In the job: a second click, or a second browser, while a setup runs is refused (busy) before
             # it removes or moves anything the running one uses.
             self.d.setup_without_world = b.get("replace_world") is True and not spec.world
+            # A try before that couldn't be undone is undone first: later, that would go over this one's files (#667).
+            self.m.recover()
             self._retry_matches_the_form(b)
             if spec.local_mods:
                 self.web.hub.take_staged(spec.local_mods, self.m.mods_dir)
