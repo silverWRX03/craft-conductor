@@ -104,6 +104,69 @@ WantedBy={"multi-user.target" if system else "default.target"}
 Runner = Callable[..., subprocess.CompletedProcess]
 
 
+def _unit_from(cgroup: str) -> tuple[bool, str] | None:
+    """The unit /proc/self/cgroup says a process is in: (is it the person's own manager's, its name)."""
+    lines = cgroup.splitlines()
+    # (systemd's own line: "0::/..." with cgroup v2, ":name=systemd:/..." with v1)
+    for line in [x for x in lines if x.startswith("0::")] or [x for x in lines if ":name=systemd:" in x]:
+        path = line.rpartition(":")[2].rstrip("/")
+        name = path.rpartition("/")[2]
+        if name.endswith(".service"):
+            return "/user@" in path, name
+    return None
+
+
+def _ours_up(proc: Path) -> list[int]:
+    """This process and the ones it came from, as long as those are this same program. The one-file program is two
+    processes (one unpacks and starts the other), and one more after each restart into a new version."""
+    pids = [os.getpid()]
+    if selfupdate.frozen():
+        name = Path(sys.executable).name
+        for _ in range(50):
+            try:
+                parent = int((proc / str(pids[-1]) / "stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[1])
+                exe = os.readlink(proc / str(parent) / "exe").removesuffix(" (deleted)")  # (replaced by an update)
+            except (OSError, ValueError, IndexError):
+                break
+            if os.path.basename(exe) != name or parent in pids:
+                break
+            pids.append(parent)
+    return pids
+
+
+def running_as(runner: Runner = subprocess.run, proc: Path = Path("/proc")) -> str | None:
+    """The systemd service this Craft Conductor is, as "user:NAME" or "system:NAME". None when it isn't one: started by
+    hand, or from another service (a service's main process is what counts)."""
+    try:
+        found = _unit_from((proc / "self" / "cgroup").read_text(encoding="utf-8")) if supported() else None
+        if found is None:
+            return None
+        said = ("user:" if found[0] else "system:") + found[1]
+        main = control(said, "show", "--property=MainPID", runner=runner, timeout=20).stdout.strip().rpartition("=")[2]
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return said if main.isdigit() and int(main) in _ours_up(proc) else None
+
+
+def control(said: str, *verb: str, runner: Runner = subprocess.run, timeout: float = 60) -> subprocess.CompletedProcess:
+    """``systemctl VERB`` for a service as ``running_as`` says it."""
+    whose, _, name = said.partition(":")
+    return runner(["systemctl", *(["--user"] if whose == "user" else []), "--no-ask-password", *verb, name],
+                  capture_output=True, text=True, errors="replace", timeout=timeout)
+
+
+def run_apart(said: str, argv: list[str], env: dict[str, str], runner: Runner = subprocess.run) -> bool:
+    """Start ``argv`` in a unit of its own beside the service ``said``, so that it isn't ended with it: systemd ends
+    everything a service started when its main process ends (#712)."""
+    try:
+        return runner(["systemd-run", *(["--user"] if said.startswith("user:") else []), "--no-ask-password", "--quiet", "--collect",
+                       "--description=Craft Conductor: watches its update", *(f"--setenv={k}={v}" for k, v in env.items()),
+                       "--", *(a.replace("$", "$$") for a in argv)],
+                      capture_output=True, text=True, errors="replace", timeout=30).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _run(runner: Runner, args: list[str], check: bool = True) -> subprocess.CompletedProcess:
     proc = runner(args, capture_output=True, text=True, errors="replace")
     if check and proc.returncode != 0:

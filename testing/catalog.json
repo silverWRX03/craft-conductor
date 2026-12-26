@@ -11434,5 +11434,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1332,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Linux (Ubuntu), as root, with Craft Conductor of this version installed as a service (craft-conductor service install --panel) and a throwaway server running: let it update to a test build that passes its check but stops right after it starts. Within a minute the control panel is back on the version from before and says that the update didn't work. systemctl status craft_conductor.service says active, and only that one Craft Conductor runs. Start the server, then stop the service (systemctl stop): the server's log says that the world was saved. (#712)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1333,
+    "section": "0.31.5 candidate fixes",
+    "step": "The same as 1332 for a normal user's service (installed without root; systemctl --user), with a test build that hangs right after it starts instead of stopping: after about 3 minutes the version from before is back and runs as the service. Then update to a build that works: it stays, and systemctl --user status says active. (#712)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

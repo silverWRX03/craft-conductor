@@ -10,7 +10,8 @@ in the state folder): the executable, or the installed Python package with its m
    the new one is broken) waits for the new copy to confirm that it's up (``confirm``). If that doesn't
    happen in ``GUARD_SECONDS`` of the restart, or the new copy dies in its first seconds, the guard stops
    it, puts the previous version back, starts that, and leaves the outcome in ``update-result.json`` so the
-   restored copy can tell the person (and their phones) what happened.
+   restored copy can tell the person (and their phones) what happened. When Craft Conductor is a systemd
+   service, the guard runs in a unit of its own, and has systemd stop and start the service (#712).
 
 All of it is in the state folder, nothing is sent anywhere, and every file touched is Craft
 Conductor's own program files. Whatever can't be put back is said plainly, never hidden.
@@ -42,6 +43,8 @@ NEW_COPY = "self-update-new.pid"    # the process the restart started (kept apar
 RESULT = "update-result.json"       # how the last update ended (read by the page and the phones)
 BACKUP = "update-backup"
 GUARD_ENV = "CRAFT_CONDUCTOR_UPDATE_GUARD"   # set to the state folder: this process is the guard
+SERVICE_ENV = "CRAFT_CONDUCTOR_UPDATE_SERVICE"  # for the guard: the systemd service that's updated (service.running_as)
+STOP_SECONDS = 240       # how long systemd may take to stop it (its unit gives the Minecraft servers 180)
 GUARD_SECONDS = 180      # how long the new copy has, after the restart, to say it's up
 STABLE_SECONDS = 15      # and how long it must then stay up before the previous version is let go
 PREFLIGHT_SECONDS = 90
@@ -248,7 +251,7 @@ def public(data: dict | None) -> dict | None:
 # ------------------------------------------------------------------ the guard
 def spawn_guard(state_dir: Path, backup: Path, popen=subprocess.Popen) -> None:
     """Start the guard, from the kept previous version: it works whatever state the new one is in."""
-    from . import selfupdate
+    from . import selfupdate, service
     plan = _read(Path(backup) / "plan.json")
     if not plan:
         return
@@ -260,6 +263,13 @@ def spawn_guard(state_dir: Path, backup: Path, popen=subprocess.Popen) -> None:
     else:
         argv = [sys.executable, "-m", "craft_conductor"]
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(prev), env.get("PYTHONPATH", "")]))
+    if said := service.running_as():
+        # (a unit starts with an environment of its own: only what the guard needs goes along)
+        own = {k: env[k] for k in ("PATH", "HOME", "LANG", "TMPDIR", "PYTHONPATH", "PYINSTALLER_RESET_ENVIRONMENT") if env.get(k)}
+        if service.run_apart(said, argv, {**own, GUARD_ENV: os.path.abspath(state_dir), SERVICE_ENV: said}):
+            return
+        log.warning("systemd couldn't start what watches the update apart from %s: if the new version doesn't start, the one from "
+                    "before may have to be put back by hand", said)
     kwargs: dict = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "env": env}
     if os.name == "nt":
         # (a console of its own with no window, not DETACHED_PROCESS: with no console at all, what it starts gets a window)
@@ -363,6 +373,9 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
     from . import selfupdate
     old, new = data.get("from", ""), data.get("to", "")
     log.error("update to %s didn't work (%s); putting %s back", new, why, old)
+    said = os.environ.get(SERVICE_ENV, "")
+    if said:  # (first: systemd would start the new version again meanwhile)
+        _service(said, "stop")
     for ours in _to_end(state_dir, data):
         _stop(ours, sleep=sleep)
     (state_dir / PENDING).unlink(missing_ok=True)
@@ -371,9 +384,14 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
     except RollbackError as e:
         record_result(state_dir, False, old, new, f"The update to {new} didn't work ({why}), and Craft Conductor {old} "
                       f"couldn't be put back: {e}", reverted=False)
+        if said:  # (as systemd would: what's there may still come up)
+            _service(said, "start")
         return "abandoned"
     record_result(state_dir, False, old, new, f"The update to {new} didn't work ({why}); Craft Conductor {old} is back",
                   reverted=True)
+    if said:
+        _service(said, "start")
+        return "reverted"
     env = selfupdate.restart_env()
     env[selfupdate.RESTARTED_ENV] = "1"
     kwargs: dict = {"env": env, "stdin": subprocess.DEVNULL}
@@ -383,6 +401,16 @@ def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, pop
         kwargs["start_new_session"] = True
     popen(list(data.get("argv") or []), **kwargs)
     return "reverted"
+
+
+def _service(said: str, verb: str) -> None:
+    from . import service
+    try:
+        done = service.control(said, verb, timeout=STOP_SECONDS)
+        if done.returncode:
+            log.error("systemd couldn't %s %s: %s", verb, said, (done.stderr or done.stdout or "").strip())
+    except (OSError, subprocess.SubprocessError) as e:
+        log.error("systemd couldn't %s %s: %s", verb, said, e)
 
 
 def run_guard_from_env() -> int | None:
