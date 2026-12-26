@@ -95,6 +95,7 @@ def clear_pending(root: Path) -> None:
     with contextlib.suppress(OSError):  # (left behind, it does nothing)
         private.unlink(_packs_list(root))
     rmtree(_kept_world_dir(root), ignore_errors=True)
+    rmtree(_half_written(root), ignore_errors=True)
 
 
 def noted(root: Path) -> dict:
@@ -257,9 +258,11 @@ def _remove_world(there: Path) -> None:
         rmtree(folder)
 
 
-def _clear_away(server_dir: Path) -> None:
+def _clear_away(root: Path, server_dir: Path) -> None:
     """What a try that was ended while it brought the world in left beside it (world.install, world.put): half a copy of it,
-    and the modpack's files for the world, which are in the world too. Never a folder with a whole world of its own."""
+    and the modpack's files for the world, which are in the world too. Never a folder with a whole world of its own.
+    And a modpack's file that it was writing."""
+    rmtree(_half_written(root), ignore_errors=True)
     for p in server_dir.glob(".*"):
         if p.name.endswith(".importing") or p.name.endswith(".replaced") and not (p / "level.dat").exists():
             if p.is_dir() and not safearchive.is_link(p):
@@ -373,6 +376,7 @@ def let_go(root: Path, server_dir: Path) -> None:
         log.warning("couldn't put the world back in the server's folder, so it stays in %s: %s", _aside(root), e)
         return
     rmtree(_kept_world_dir(root), ignore_errors=True)
+    rmtree(_half_written(root), ignore_errors=True)
 
 
 # What a modpack puts in the server's folder is listed as it goes in, a line for each step: a try that's cut off, or runs into
@@ -381,26 +385,46 @@ def _packs_list(root: Path) -> Path:
     return pending_path(root).with_name("setup-pack")
 
 
+def _half_written(root: Path) -> Path:
+    """Where a modpack's new file is until all of it is there: beside the server's folder (its path there isn't longer than the
+    one it gets: Windows can refuse a long one). It goes when setup is done, or tried again."""
+    return root / ".pack"
+
+
 def put_packs_file(root: Path, server_dir: Path, parts: tuple[str, ...], put):
-    """``put(server_dir)`` writes one of a modpack's files (packupdate.put_file; its answer comes back). Until setup is
-    done, it's listed (_packs_files): before it's written, and after."""
+    """``put(folder)`` writes one of a modpack's files into the server's folder (packupdate.put_file; its answer comes back).
+    Until setup is done, it's listed (_packs_files). A new one goes to its place whole, when its checksum is in the list: a
+    file that's there without one may be the person's."""
     if not is_pending(root):
         return put(server_dir)
     from .http import sha1_file
-    target = server_dir.joinpath(*parts)
-    with open(_packs_list(root), "ab", buffering=0) as f:
-        def note(what: str) -> None:  # (a new line first: one that was cut off doesn't spoil the next)
-            f.write(b"\n" + json.dumps(["/".join(parts), what]).encode())
-        note("over" if os.path.lexists(target) else "new")
-        done = put(server_dir)
-        with contextlib.suppress(OSError):
-            note(done if isinstance(done, str) else sha1_file(target))
+    path, target, away = "/".join(parts), server_dir.joinpath(*parts), _half_written(root)
+
+    def note(*what: str) -> None:  # (a new line first: one that was cut off doesn't spoil the next)
+        with open(_packs_list(root), "ab", buffering=0) as f:
+            f.write(b"".join(b"\n" + json.dumps([path, x]).encode() for x in what))
+    # Over what's there (but not over the modpack's own, that's in it twice), or refused; or it can't be moved: another drive.
+    if (os.path.lexists(target) and not _still_the_packs(target, server_dir, *_packs_files(root).get(path, (False, "")))
+            or any(safearchive.is_link(p) or p.exists() and not p.is_dir() for p in (server_dir.joinpath(*parts[:n]) for n in range(1, len(parts))))
+            or server_dir.stat().st_dev != root.stat().st_dev):
+        note("over")
+        return put(server_dir)
+    away.mkdir(exist_ok=True)
+    try:
+        done = put(away)
+        whole = away.joinpath(*parts)
+        note("new", done if isinstance(done, str) else sha1_file(whole))
+        target.parent.mkdir(parents=True, exist_ok=True)
+        private.replace(whole, target)
+    except BaseException:
+        rmtree(away, ignore_errors=True)
+        raise
     return done
 
 
 def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
     """What the last try's modpack put in, or was putting in when it was cut off: path -> whether nothing was there before,
-    and its checksum ("" when it was cut off before that was known)."""
+    and its checksum ("": it's written over something, or not moved there whole)."""
     out: dict[str, tuple[bool, str]] = {}
     try:
         lines = private.read_bytes(_packs_list(root)).split(b"\n")
@@ -421,12 +445,12 @@ def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
 
 
 def _still_the_packs(path: Path, below: Path, new: bool, sha1: str) -> bool:
-    """Whether a file is as the modpack put it there (or was putting it there), where there was none before."""
+    """Whether a file is as the modpack put it there, where there was none before."""
     from .http import sha1_file
     upto = len(path.parts) - len(below.parts) + 1  # (the file, and its folders up to ``below``)
-    if not new or any(safearchive.is_link(p) for p in (path, *path.parents)[:upto]) or not path.is_file():
+    if not new or not sha1 or any(safearchive.is_link(p) for p in (path, *path.parents)[:upto]) or not path.is_file():
         return False
-    return not sha1 or sha1_file(path) == sha1
+    return sha1_file(path) == sha1
 
 
 def _of_the_world(server_dir: Path, there: Path) -> list[str]:
@@ -477,7 +501,7 @@ def packs_own(root: Path, folder: Path) -> set[str]:
         if new and path.rpartition("/")[0] == folder.name:
             with contextlib.suppress(OSError):
                 there = (file := folder.parent / path).stat()
-                if not sha1 or _sum_then(file, there.st_size, there.st_mtime_ns) == sha1:
+                if sha1 and _sum_then(file, there.st_size, there.st_mtime_ns) == sha1:
                     out.add(file.name)
     return out
 
@@ -499,7 +523,7 @@ def packs_files_out(root: Path, server_dir: Path) -> None:
         theirs = {p: x for p, x in files.items() if p.split("/")[0] in tops_here}
         if theirs and mine and chosen["own"] is not None and _same_folder(there, server_dir / chosen["folder"]):
             # The person's own (set aside, it may have the modpack's files in it already): it stays, without them.
-            extras = {p.split("/", 1)[1]: x for p, x in theirs.items() if not tops_here[p.split("/")[0]] and x[1]}
+            extras = {p.split("/", 1)[1]: x for p, x in theirs.items() if not tops_here[p.split("/")[0]]}
             _take_out([mine / p for p, x in extras.items() if not world.of_a_world(p.split("/")[0])
                        and p not in chosen["own"] and _still_the_packs(mine / p, mine, *x)], mine)
         others -= theirs.keys()
@@ -1011,7 +1035,7 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
         _settings_back(root, server_dir)
         _note(root, server_dir, spec)
         world_back(root, server_dir)
-        _clear_away(server_dir)
+        _clear_away(root, server_dir)
         if there := brought_in(root, server_dir):
             _move_world(there, _aside(root))
         if spec.modpack_version:

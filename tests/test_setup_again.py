@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import access, backup, config as configmod, curseforgepack, packupdate, reach, setup as setupmod, transfer, world
+from craft_conductor import access, backup, config as configmod, curseforgepack, packupdate, private, reach, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
@@ -963,28 +963,30 @@ def test_a_modpacks_files_are_listed_as_they_go_in(setup, http, modrinth, monkey
 
     def cut(z, member, folder, parts):
         if parts[-1] == "p.zip":
-            (folder / "world" / "datapacks").mkdir()
+            (folder / "world" / "datapacks").mkdir(parents=True)
             (folder / "world" / "datapacks" / "p.zip").write_bytes(b"pa")
             disk_full()
         return real(z, member, folder, parts)
     monkeypatch.setattr(packupdate, "copy_member", cut)
     setup.first_try(False, **sent)
     of = {k: hashlib.sha1(v.encode()).hexdigest() for k, v in {**others, **OWN_WORLD}.items()}
-    listed = {**{k: (True, v) for k, v in of.items()}, "world/datapacks/p.zip": (True, "")}
-    assert setupmod._packs_files(setup.root) == listed
+    listed = {k: (True, v) for k, v in of.items() if k != "world/datapacks/p.zip"}   # (it never got there)
+    assert setupmod._packs_files(setup.root) == listed and not (setup.server / "world" / "datapacks").exists()
     # A line that was cut off, or isn't one of these, leaves the others as they are.
     path = setupmod._packs_list(setup.root)
     path.write_bytes(path.read_bytes() + b'\n["world/level.d' + b"".join(b"\n" + x for x in (
         b"5", b"[1, 2]", b'["world/../../alpha/x", "new"]', b'["/etc/x", "new"]', b'["world/b", "xyz"]', b'["world/c", 5]', b"\xff")))
     assert setupmod._packs_files(setup.root) == listed
-    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), lambda folder: of["world/region/r.9.9.mca"])
+    def puts(*parts, data=b"the pack's"):
+        return lambda folder: (folder.joinpath(*parts[:-1]).mkdir(parents=True, exist_ok=True), folder.joinpath(*parts).write_bytes(data)) and None
+    # Twice in one modpack: the second one counts. Over one of the person's: it's not the modpack's to take out.
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), puts("world", "level.dat"))
     (setup.server / "world" / "mine.txt").write_bytes(b"mine")
-    setupmod.put_packs_file(setup.root, setup.server, ("world", "mine.txt"), lambda folder: None)
-    assert setupmod._packs_files(setup.root) == {**listed, "world/level.dat": (True, of["world/region/r.9.9.mca"]),
-                                                 "world/mine.txt": (False, hashlib.sha1(b"mine").hexdigest())}
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "mine.txt"), puts("world", "mine.txt"))
+    assert setupmod._packs_files(setup.root) == {**listed, "world/level.dat": (True, hashlib.sha1(b"the pack's").hexdigest()), "world/mine.txt": (False, "")}
     # A server that's done has no such list, and gets none.
     setupmod.clear_pending(setup.root)
-    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), lambda folder: None)
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), puts("world", "level.dat"))
     assert not path.exists()
 
 
@@ -1487,6 +1489,74 @@ OTHERS = {"config/a.toml": "the pack's", "config/deep/er/b.txt": "the pack's", "
 def the_rest(setup):
     """Everything in the server's folder that isn't of a world, Craft Conductor's own or the stand-in Minecraft's."""
     return {k: v.decode() for k, v in everything_in(setup.server).items() if k in OTHERS or k.split("/")[0] in ("config", "kubejs", "mods", "resourcepacks", "scripts")}
+
+
+def half_of_it(name, then):
+    """packupdate.copy_member that writes half of ``name``, does ``then()``, and goes on."""
+    real = packupdate.copy_member
+
+    def step(z, member, folder, parts):
+        if "/".join(parts) == name:
+            folder.joinpath(*parts[:-1]).mkdir(parents=True, exist_ok=True)
+            folder.joinpath(*parts).write_bytes(b"th")
+            then()
+        return real(z, member, folder, parts)
+    return step
+
+
+def ones_own_there(setup, name):
+    """The person puts their own file there, and tries again without the modpack; whether something was there before."""
+    was = (setup.server / name).exists()
+    (setup.server / name).parent.mkdir(exist_ok=True)
+    (setup.server / name).write_bytes(b"PK mine")
+    assert setup.current()["local"] == (["packed-1.0.jar"] if name.startswith("mods/") else []), setup.sid
+    status, r, _ = setup.again(port=25599)
+    assert status == 200 and setup.wait()["ok"], (setup.sid, r)
+    assert the_rest(setup) == {name: "PK mine"}, setup.sid
+    assert [p.name for p in setup.root.iterdir() if p.name.startswith(".")] == [".craft-conductor"], setup.sid
+    return was
+
+
+THREE = pytest.mark.parametrize("name", ["config/a.toml", "mods/packed-1.0.jar", "readme.txt"])
+
+
+@THREE
+def test_ones_own_file_stays_where_the_disk_was_full(setup, http, modrinth, monkeypatch, name):
+    """The first try ended in the middle of a file of the modpack's. One's own of that name was deleted at the next try."""
+    with monkeypatch.context() as m:
+        m.setattr(packupdate, "copy_member", half_of_it(name, disk_full))
+        setup.first_try(False, **pack(http, modrinth, **OTHERS))
+    assert not ones_own_there(setup, name)
+
+
+@THREE
+def test_ones_own_file_stays_where_craft_conductor_was_closed(setup, http, modrinth, monkeypatch, tmp_path, name):
+    """The same when it was closed then, just before the whole file went to its place, or just after."""
+    moments, move, root = [], private.replace, setup.hub.home / "servers" / "second"
+
+    def closed(when):
+        moments.append(when)
+        shutil.copytree(root, tmp_path / when, ignore=shutil.ignore_patterns("*.tmp", "logs"))
+
+    def moved(src, dest):
+        its = dest == root / "server" / name
+        if its:
+            closed("before")
+        move(src, dest)
+        if its:
+            closed("after")
+    with monkeypatch.context() as m:
+        m.setattr(packupdate, "copy_member", half_of_it(name, lambda: closed("half")))
+        m.setattr(private, "replace", moved)
+        setup.first_try("late", **pack(http, modrinth, **OTHERS))
+    setup.hub.delete(setup.sid, delete_files=True)
+    for when in moments:
+        setup.sid = f"closed-{when}"
+        shutil.copytree(tmp_path / when, copy := setup.hub.home / "servers" / setup.sid)
+        setup.hub._attach(setup.sid, copy)
+        assert ones_own_there(setup, name) == (when == "after")
+        setup.hub.delete(setup.sid, delete_files=True)
+    assert moments == ["half", "before", "after"]
 
 
 @pytest.mark.parametrize("next_try", ["no modpack", "another one", "the same one"])
