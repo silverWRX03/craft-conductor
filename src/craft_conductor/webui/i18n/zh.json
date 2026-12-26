@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "世界保持你游玩时的样子：没有使用整合包自带的世界文件",
   "left out as before: {names}": "与之前一样未包含：{names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "你的服务器已就绪（Minecraft {minecraft}）；按“启动”开始游戏",
+  "There was a world in the server's folder already: it's kept as {world}.": "服务器文件夹中原本已有一个世界：它保留为 {world}。",
   "your server is ready: Minecraft {minecraft}": "你的服务器已就绪：Minecraft {minecraft}",
   "downloaded {file} from {place}": "已从 {place} 下载 {file}",
   "{file} is fine: {detail}": "{file} 没有问题：{detail}",

@@ -4120,10 +4120,11 @@ class Api:
             if spec.manual_files and self.m.config.manual_dir:
                 self.web.hub.take_staged(spec.manual_files, self.m.config.manual_dir)  # mods downloaded by hand
             try:
-                return self.d.run_setup(spec)
+                return "\n".join([self.d.run_setup(spec), *(f"There was a world in the server's folder already: it's kept as {name}."
+                                                            for name in spec.kept_worlds)])
             except Exception:
                 try:
-                    setupmod.world_back(root, server_dir)
+                    setupmod.world_back(root, server_dir, spec)
                 except (OSError, ValueError) as e:  # (it's still where it was set aside: the next try finds it there)
                     log.warning("couldn't put the world back in the server's folder: %s", e)
                 raise

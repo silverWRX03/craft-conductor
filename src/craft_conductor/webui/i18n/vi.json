@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "thế giới vẫn giữ nguyên như bạn đang chơi: các tệp của modpack dành cho nó không được dùng",
   "left out as before: {names}": "vẫn bỏ ra như trước: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "máy chủ của bạn đã sẵn sàng (Minecraft {minecraft}); nhấn Khởi động để chơi",
+  "There was a world in the server's folder already: it's kept as {world}.": "Trong thư mục của máy chủ đã có sẵn một thế giới: nó được giữ với tên {world}.",
   "your server is ready: Minecraft {minecraft}": "máy chủ của bạn đã sẵn sàng: Minecraft {minecraft}",
   "downloaded {file} from {place}": "đã tải {file} từ {place}",
   "{file} is fine: {detail}": "{file} không có vấn đề: {detail}",

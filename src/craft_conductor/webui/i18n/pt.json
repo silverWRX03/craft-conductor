@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "o mundo continua como você o joga: os arquivos do próprio modpack para ele não foram usados",
   "left out as before: {names}": "deixados de fora, como antes: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "seu servidor está pronto (Minecraft {minecraft}); pressione Iniciar para jogar",
+  "There was a world in the server's folder already: it's kept as {world}.": "Já havia um mundo na pasta do servidor: ele foi mantido como {world}.",
   "your server is ready: Minecraft {minecraft}": "seu servidor está pronto: Minecraft {minecraft}",
   "downloaded {file} from {place}": "{file} baixado de {place}",
   "{file} is fine: {detail}": "{file} está em ordem: {detail}",

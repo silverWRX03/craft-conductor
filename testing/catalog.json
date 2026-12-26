@@ -11196,6 +11196,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1296,
+    "section": "0.31.5 candidate fixes",
+    "step": "Let the setup of a new server without a modpack fail (add a mod that stops Minecraft). Copy a world of your own into the server's folder as server\\world. On the setup page, take that mod off, pick a modpack that brings a world of its own (as in test 1293) and press Create my server: the message that the server is ready also says that a world was there already and is kept as world-old. The server has the modpack's world, and server\\world-old is your world, whole. Do it again with a first try whose modpack brings a world: replace server\\world by hand with your own, and pick another world on the setup page. The server has the one you picked, and yours is in world-old. (#670)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1299,
     "section": "0.31.5 candidate fixes",
     "step": "On a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers and press Play on this computer on each with the Minecraft Launcher, so the launcher has an installation for each. Close the launcher. Open Uninstall Craft Conductor…, tick Delete the games it set up in launchers and leave the window open. Open the Minecraft Launcher, edit one of the two installations and give it another game folder, save, and close the launcher again. Now press Uninstall. The other installation and its folder are gone; the changed one is still in the launcher, and its old game folder, with its worlds, is still in .minecraft/craft-conductor. The report says that the changed installation stays, and no step has a red mark (#673).",

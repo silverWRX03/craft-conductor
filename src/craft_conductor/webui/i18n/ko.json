@@ -3431,6 +3431,7 @@
   "the world stays as you play it: the pack's own files for it weren't used": "월드는 플레이하던 그대로 유지됩니다. 모드팩에 들어 있는 월드 파일은 사용하지 않았습니다",
   "left out as before: {names}": "이전처럼 제외함: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "서버가 준비되었습니다(Minecraft {minecraft}). 플레이하려면 시작을 누르세요",
+  "There was a world in the server's folder already: it's kept as {world}.": "서버 폴더에 이미 월드가 있었습니다: {world}(으)로 보관됩니다.",
   "your server is ready: Minecraft {minecraft}": "서버가 준비되었습니다: Minecraft {minecraft}",
   "downloaded {file} from {place}": "{place}에서 {file} 다운로드함",
   "{file} is fine: {detail}": "{file}은(는) 정상입니다: {detail}",
