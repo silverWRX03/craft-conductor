@@ -672,7 +672,8 @@ views.settings = () => {
     const advanced = { ...s.properties };
     // In newer Minecraft some are game rules, which only a running server has (#725), and two do nothing any more (#740).
     const off = Object.fromEntries([...(s.gone_settings || []).map((k) => [k, GONE_SETTING]),
-      ...(s.game_rules || []).filter((k) => !(k in s.properties)).map((k) => [k, "Start the server to see and change this: this Minecraft version keeps it in the world."])]);
+      ...(s.game_rules || []).filter((k) => !(k in s.properties)).map((k) => [k, s.game_runs ? "The server didn't say in time what this is. Open this page again in a moment."
+        : "Start the server to see and change this: this Minecraft version keeps it in the world."])]);
     const advancedEl = h("details", { class: "advanced mt-l" },
       h("summary", {}, "Advanced server settings"),
       h("p", { class: "muted small" }, "Additional server.properties options (apply on next restart)."),

@@ -63,13 +63,20 @@ _CHUNKY = re.compile(r"\[Chunky\].*?(?:Task running|Task finished|Processed)[^\n
 _CHUNKY_DONE = re.compile(r"\[Chunky\].*?(Task finished|Task cancelled|Task stopped)", re.I)
 
 
-def _answer(lines: list[str]):
-    for line in lines:
-        if m := _CURRENT.search(line):
-            return m.group(2).rstrip(".")
-        if re.search(r"Incorrect argument|Unknown or incomplete command|Unknown game ?rule", line, re.I):
-            return False  # this name isn't known to this version
-    return None
+def _is(said: str, name: str) -> bool:
+    return said.lower().removeprefix("minecraft:") == name.lower()
+
+
+def _answer(name: str, refusals: bool = True):
+    """Finds the answer about this rule: the Settings page asks about several at once, from two places."""
+    def parse(lines: list[str]):
+        for line in lines:
+            if (m := _CURRENT.search(line)) and _is(m.group(1), name):
+                return m.group(2).rstrip(".")
+            if refusals and re.search(r"Incorrect argument|Unknown or incomplete command|Unknown game ?rule", line, re.I):
+                return False  # this name isn't known to this version
+        return None
+    return parse
 
 
 def read_rules(proc, minecraft: str | None = None) -> list[dict]:
@@ -102,7 +109,7 @@ def read_rules(proc, minecraft: str | None = None) -> list[dict]:
         refused = 0
         candidates = list(dict.fromkeys(n for n in names if n))
         for name in candidates:
-            got = proc.ask(f"gamerule {name}", _answer, timeout=2)
+            got = proc.ask(f"gamerule {name}", _answer(name), timeout=2)
             if got is None:
                 return out  # not answering (busy, or still starting): don't make the page wait 2 s for every rule
             if got is not False:
@@ -164,18 +171,18 @@ def gone_settings(minecraft: str | None) -> list[str]:
 def read_settings(proc, minecraft: str | None, max_age: float = 30) -> dict[str, str]:
     """What the game uses for setting_rules(), by their names in server.properties; {} when it doesn't say, within about
     two seconds for all of them. Each question is a line on the console, so an answer is good for ``max_age`` seconds,
-    however many pages are open; no answer isn't asked for again sooner either."""
+    however many pages are open (no answer: for five)."""
     at, got = getattr(proc, "setting_rules", (None, {}))
-    if at is not None and time.monotonic() - at < max_age:
+    if at is not None and time.monotonic() - at < (max_age if got else min(max_age, 5)):
         return dict(got)
     got, deadline = {}, time.monotonic() + 2
     for key, name in setting_rules(minecraft).items():
-        value = proc.ask(f"gamerule {name}", _answer, timeout=max(0.1, min(1, deadline - time.monotonic())))
-        if value is None:
+        # (this version has the rule, so a refusal on the console is about somebody else's question)
+        value = proc.ask(f"gamerule {name}", _answer(name, refusals=False), timeout=max(0.1, deadline - time.monotonic()))
+        if value not in ("true", "false"):
             got = {}  # (busy, or still starting: some known and some not would only puzzle)
             break
-        if value in ("true", "false"):
-            got[key] = value
+        got[key] = value
     proc.setting_rules = (time.monotonic(), got)
     return dict(got)
 
@@ -183,9 +190,9 @@ def read_settings(proc, minecraft: str | None, max_age: float = 30) -> dict[str,
 def _confirmed(name: str):
     def parse(lines: list[str]):
         for line in lines:
-            if (m := _NOW_SET.search(line)) and m[1].lower().removeprefix("minecraft:") == name.lower():
+            if (m := _NOW_SET.search(line)) and _is(m[1], name):
                 return m[2].rstrip(".").lower()
-        return False if _answer(lines) is False else None
+        return None
     return parse
 
 
@@ -239,8 +246,7 @@ def first_rules(proc, manager, wait: float = 2) -> None:
     rules: dict[str, str] = {}
 
     def done(key: str) -> bool:  # (set in this run already: by somebody, or by us and only the answer came late)
-        name = rules[key].lower()
-        return any((m := _NOW_SET.search(x)) and m[1].lower().removeprefix("minecraft:") == name for x in proc.tail(500))
+        return any((m := _NOW_SET.search(x)) and _is(m[1], rules[key]) for x in proc.tail(500))
     for _ in range(10):
         minecraft = manager.lock.minecraft  # (written down only once the server passed its first start)
         rules = setting_rules(minecraft)

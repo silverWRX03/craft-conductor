@@ -6571,7 +6571,7 @@ class Api:
         from . import worldtools
         props, rules = serverprops.current(read_properties(self.m.server_dir / "server.properties")), worldtools.setting_rules(self.m.lock.minecraft)
         return {"properties": {k: v for k, v in props.items() if k not in rules} | (self._game_settings() if rules else {}),
-                "game_rules": list(rules), "gone_settings": worldtools.gone_settings(self.m.lock.minecraft)}
+                "game_rules": list(rules), "game_runs": self.d.state == "running", "gone_settings": worldtools.gone_settings(self.m.lock.minecraft)}
 
     def _schedule_info(self) -> dict:
         import datetime as dt

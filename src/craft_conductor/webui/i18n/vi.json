@@ -5424,5 +5424,6 @@
   "Does nothing any more in this Minecraft version.": "Không còn tác dụng trong phiên bản Minecraft này.",
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "Hãy khởi động máy chủ để xem và thay đổi: phiên bản Minecraft này lưu nó trong thế giới.",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "Chưa thay đổi vì trò chơi không xác nhận: {settings}. Mọi thứ khác đã được lưu.",
-  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "hãy khởi động máy chủ trước: PvP, quái vật, Nether và khối lệnh chỉ có thể thay đổi khi máy chủ đang chạy"
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "hãy khởi động máy chủ trước: PvP, quái vật, Nether và khối lệnh chỉ có thể thay đổi khi máy chủ đang chạy",
+  "The server didn't say in time what this is. Open this page again in a moment.": "Máy chủ không kịp cho biết giá trị này. Hãy mở lại trang này sau giây lát."
 }
