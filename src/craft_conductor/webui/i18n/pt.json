@@ -3799,6 +3799,7 @@
   "only .jar files can be added as mods": "só arquivos .jar podem ser adicionados como mods",
   "only .jar files can be added for players": "só arquivos .jar podem ser adicionados para os jogadores",
   "only .jar and .zip files can be added here": "aqui só podem ser adicionados arquivos .jar e .zip",
+  "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first": "o nome desse arquivo não pode ser usado: é longo demais ou tem um sinal que nomes de arquivo não podem ter. Renomeie o arquivo primeiro",
   "this server wasn't made from a modpack": "este servidor não foi criado a partir de um modpack",
   "which version of the pack?": "qual versão do pacote?",
   "which mod?": "qual mod?",

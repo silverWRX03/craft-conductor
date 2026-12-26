@@ -156,6 +156,7 @@ its fix will say which version it's in.
 - The same mod could be added from Modrinth and from CurseForge, and then both files were installed. The second one isn't added now, and the message says from which site it's there already (#717).
 - When Modrinth or CurseForge stopped answering while several mods were being added, it only said that it failed, though some were added, and these weren't in your friends' mods. It says now which were added and which weren't, and why; the others stay ticked (#718).
 - **Use my public IP** could save an IPv6 address, and invite links with it didn't open. It takes only an IPv4 address now, and says so when it can't find one (#720).
+- Mod files with other letters or signs in their name (**мод.jar**, **Rückkehr.jar**, **Let's Do! & more #2.jar**) were refused with "only .jar files can be added". The Mods page, the setup page and the Friends page take them now, and your friends get them. A name that can't be used is refused with the real reason (#739).
 
 ## 0.31.4 (2026-12-19)
 

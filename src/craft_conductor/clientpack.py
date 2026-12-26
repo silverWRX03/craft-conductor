@@ -30,6 +30,7 @@ import threading
 import time
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from . import modcheck
@@ -48,7 +49,7 @@ DOWNLOAD_HOSTS = ("cdn.modrinth.com", "edge.forgecdn.net", "mediafilez.forgecdn.
 CACHE_SECONDS = 300
 CLIENT_DIR = "client-mods"  # next to craft-conductor.toml: your own .jar files for players
 LOCAL_URL = "local:"        # in a pack: served by the share server (share.py fills in the address)
-JAR_NAME = re.compile(r"[A-Za-z0-9 ()\[\]+_.,'-]{1,120}\.jar")
+MAX_NAME = 200                  # bytes of a file's name: Linux takes 255, and ".jar.disabled" or a download's own ending comes after it
 
 
 def client_dir(config) -> Path:
@@ -81,6 +82,19 @@ def friends_id(config) -> str:
             config.state_dir.mkdir(parents=True, exist_ok=True)
             (config.state_dir / FRIENDS_ID).write_text(value + "\n", encoding="ascii")
         return value
+
+
+def own_name(name: str, *endings: str) -> str | None:
+    """A file of your own, by the name it's kept under, or None when it can't be used here or on a friend's computer: any
+    letters and signs a file name can have on every system, never a path (#739). Its ending in small letters: some mod
+    loaders only take ".jar"."""
+    stem, dot, ending = name.rpartition(".")
+    name = f"{stem}{dot}{ending.lower()}"
+    ok = stem and f".{ending.lower()}" in endings and safe_file_name(name) and name.isprintable() and len(name.encode()) <= MAX_NAME
+    return name if ok else None
+
+
+JAR_NAME = SimpleNamespace(fullmatch=lambda name: own_name(name, ".jar") == name)  # (asked as the pattern it was)
 
 
 def local_jars(config) -> list[Path]:

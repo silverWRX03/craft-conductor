@@ -125,7 +125,6 @@ SECURITY_HEADERS = {
 
 # Reachable before the first-run notice has been accepted.
 # A sign-in with craft-conductor's one-time password (headless first run) can only replace it.
-STAGED_NAME = re.compile(r"[A-Za-z0-9 ()\[\]+_.,'-]{1,120}\.(jar|zip)")  # a file added on the setup page
 FIRST_SIGN_IN_OK = {"/api/auth/change", "/api/logout", "/api/hub", "/api/notice", "/api/notice/accept", "/api/licenses"}
 NOTICE_EXEMPT = {"/api/notice", "/api/notice/accept", "/api/status", "/api/licenses", "/api/auth/change", "/api/hub",
                  UNINSTALL_PROGRESS}  # (the uninstall's progress: its record of the notice may be gone by then)
@@ -183,6 +182,16 @@ class ApiError(Exception):
         super().__init__(message)
         self.status = status
         self.confirm = confirm  # what the page may ask about and send again (e.g. "whitelist-off")
+
+
+def own_file_name(name: str, refusal: str, *endings: str) -> str:
+    """The name a file from someone's computer is kept under; ``refusal``: what's said of another kind of file."""
+    from .clientpack import own_name
+    if not name.lower().endswith(endings):
+        raise ApiError(400, refusal)
+    if (kept := own_name(name, *endings)) is None:
+        raise ApiError(400, "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first")
+    return kept
 
 
 class PortBusy(OSError):
@@ -3392,9 +3401,7 @@ class HubApi:
     def stage(self, q, handler) -> dict:
         if handler.headers.get("X-CRAFT-CONDUCTOR") != "1":
             raise ApiError(403, "missing X-CRAFT-CONDUCTOR header")
-        name = q.get("filename", "")
-        if not STAGED_NAME.fullmatch(name):
-            raise ApiError(400, "only .jar and .zip files can be added here")
+        name = own_file_name(q.get("filename", ""), "only .jar and .zip files can be added here", ".jar", ".zip")
         if name.startswith(pinghelper.PREFIX):   # (as upload_local: the new server would take it for the helper)
             raise ApiError(400, "that file name is kept for Craft Conductor's own ping helper: rename the file")
         staged = self.hub.stage_upload(handler, name, MAX_ARCHIVE if name.endswith(".zip") else MAX_UPLOAD)
@@ -4168,11 +4175,11 @@ class Api:
         Files of your own taken off the form since (``remove_local``, ``remove_client_local``: their names)
         are taken out, and with ``replace_world`` the world the first try brought in goes (a new world is
         made, or the one now chosen is brought in; what else is in its folder goes in with that one, #693)."""
-        from .clientpack import local_jars
+        from .clientpack import local_jars, own_name
 
         def names(key: str) -> list[str]:
             given = b.get(key)
-            return [x for x in given if isinstance(x, str) and STAGED_NAME.fullmatch(x)][:500] if isinstance(given, list) else []
+            return [n for x in given if isinstance(x, str) and (n := own_name(x, ".jar"))][:500] if isinstance(given, list) else []
         mine = set(self.m.unmanaged_jars())
         for name in names("remove_local"):
             if name in mine:
@@ -4559,9 +4566,7 @@ class Api:
         from .hub import receive
         if handler.headers.get("X-CRAFT-CONDUCTOR") != "1":
             raise ApiError(403, "missing X-CRAFT-CONDUCTOR header")
-        name = q.get("filename", "")
-        if not re.fullmatch(r"[A-Za-z0-9 ()\[\]+_.,'-]{1,120}\.jar", name):
-            raise ApiError(400, "only .jar files can be added as mods")
+        name = own_file_name(q.get("filename", ""), "only .jar files can be added as mods", ".jar")
         if name.startswith(pinghelper.PREFIX):
             raise ApiError(400, "that file name is kept for Craft Conductor's own ping helper: rename the file")
         dest, removed, same = self.m.mods_dir / name, None, False
@@ -5306,13 +5311,11 @@ class Api:
 
     def upload_client_jar(self, q, handler) -> dict:
         """One of your own mod files for players (e.g. a mod that isn't on Modrinth)."""
-        from .clientpack import JAR_NAME, client_dir
+        from .clientpack import client_dir
         from .hub import receive
         if handler.headers.get("X-CRAFT-CONDUCTOR") != "1":
             raise ApiError(403, "missing X-CRAFT-CONDUCTOR header")
-        name = q.get("filename", "")
-        if not JAR_NAME.fullmatch(name):
-            raise ApiError(400, "only .jar files can be added for players")
+        name = own_file_name(q.get("filename", ""), "only .jar files can be added for players", ".jar")
         folder = client_dir(self.m.config)
         folder.mkdir(parents=True, exist_ok=True)
         with self._let_go(folder / name):
