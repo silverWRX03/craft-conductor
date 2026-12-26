@@ -11292,6 +11292,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1310,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a browser with Craft Conductor in another language than English (Craft Conductor settings, Language), sign out and open the developer tools (F12), Network. Right-click the request for i18n/<language>.json, choose to block it, and reload: the sign-in page comes, in English. Take the block away and reload: it's in its language. Now do the same with a gap: on a phone with the control panel, switch the Wi-Fi off, reload, and switch it on again within a second or two; try it a few times. The page opens by itself, at the latest after about 15 seconds, in its language, and the sign-in page has everything it has otherwise: PIN when a PIN is set, Sign in with fingerprint or face when there's a passkey, and Pair with a code. What you typed before that is still there. (#686)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1311,
     "section": "0.31.5 candidate fixes",
     "step": "On Windows, on a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers, Alpha and Sky, press Play on this computer on each with the Minecraft Launcher, and make a single-player world in Alpha's installation. In the launcher, make an installation of your own with a new, empty folder as its game folder, and close the launcher. In a Command Prompt, make its saves folder a link to Alpha's: mklink /J \"<your installation's folder>\\saves\" \"%APPDATA%\\.minecraft\\craft-conductor\\alpha\\saves\". Open Uninstall Craft Conductor?, and tick Delete the games it set up in launchers: under For you to do it says that Alpha's saves folder wasn't deleted, because the saves folder of your installation is kept and leads to it, and the world isn't in the number of worlds that go. Press Uninstall: Alpha and Sky are gone from the launcher, Sky's folder is gone, of Alpha's folder only saves is left, the report says the same as the list, and your own installation still opens the world (#684).",
