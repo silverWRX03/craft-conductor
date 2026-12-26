@@ -234,7 +234,7 @@ def test_the_world_is_still_being_saved_when_its_modpack_is_updated(server, modr
     def write():
         if not works:
             raise OSError("no")
-    change = N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], world=False,
+    change = N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], maybe=[], world=False,
                settings=lambda: None, write=write, undo=lambda: None, done=lambda: None)
     said = []
 
@@ -254,7 +254,7 @@ def test_the_world_is_still_being_saved_when_its_modpack_is_updated(server, modr
 @pytest.fixture
 def the_pack():
     from types import SimpleNamespace as N
-    return N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], world=False,
+    return N(p=N(minecraft="1.21.1", new=N(name="Pack 2", version="V2")), aside=[], maybe=[], world=False,
              settings=lambda: None, write=lambda: None, undo=lambda: None, done=lambda: None)
 
 
