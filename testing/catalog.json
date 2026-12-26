@@ -11522,5 +11522,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1347,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone to a throwaway server called Old Club. Close Craft Conductor, move the server's folder somewhere else and open Craft Conductor again: the server isn't there. Close it, put the folder back and open it: the person sees the server as before. Now close it, delete the folder by hand, open it and make a new server called Old Club: People no longer lists it for that person, and they don't see it.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -144,6 +144,7 @@ its fix will say which version it's in.
 - When one of the first requests of the control panel got lost (a gap in the Wi-Fi), the page stayed in English until a reload, or blank when there was no answer at all; and the sign-in page asked for a password instead of a PIN, without **Sign in with fingerprint or face** and **Pair with a code**. Each is now tried once more, and the page waits a few seconds at most for the words of its language and fills them in when they come later (#686).
 - Phone notifications of people you've invited to the control panel say no more than its pages show them: the console's lines are for those who may read the console, addresses and folders are hidden, and a friend's request to join goes to those who manage players. Your own notifications are as before. And when another server uses the port, only you see its name.
 - People you've invited who may change everyday settings can change only those: the settings that are yours stay as you set them. On newer Minecraft versions, where command blocks are switched on by a game rule, that needs the right for command blocks, as the setting does.
+- When you had deleted a server's folder by hand, a new server with its name let in the people you had invited to the old one. A new server starts with nobody now. The folder of a server that's only away for a while keeps its people.
 
 ## 0.31.4 (2026-12-19)
 
