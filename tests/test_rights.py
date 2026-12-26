@@ -14,7 +14,8 @@ def test_no_invited_person_can_pick_another_world(hub_env, tmp_path, monkeypatch
     lists are the owner's. So the card is only on the owner's page, and no right promises it (#730)."""
     hub, c = hub_env
     owner_ready(hub, c)
-    monkeypatch.setattr(world, "_launcher_saves", lambda: singleplayer(tmp_path))
+    sources = singleplayer(tmp_path)
+    monkeypatch.setattr(world, "_launcher_saves", lambda: sources)
     everything = sorted(c for c in access.CAPS if c != access.OWNER)
     person, _ = invite(hub, c, "Robin", {"alpha": everything})
     replace = "/api/servers/alpha/world/replace"
@@ -23,15 +24,19 @@ def test_no_invited_person_can_pick_another_world(hub_env, tmp_path, monkeypatch
         (sd / name).mkdir(exist_ok=True)
         (sd / name / "level.dat").write_bytes(level_dat(name=name))
     before = (sd / "world" / "level.dat").read_bytes()
-    # A single-player world, an upload: they can't see the one, nor send the other.
+    # A single-player world, an upload: they can't see the one, nor send the other, nor use one that's there.
     assert person.get("/api/hub/saves")[0] == 403
     up = zip_bytes({"New/level.dat": level_dat(name="New")})
     assert person.call("POST", "/api/hub/stage?filename=new.zip", raw=up)[0] == 403
+    save = "save:" + c.get("/api/hub/saves")[1]["worlds"][0]["id"]
+    staged = c.call("POST", "/api/hub/stage?filename=new.zip", raw=up)[1]["id"]
+    for choice in (save, staged):
+        assert person.post(replace, {"world": choice})[0] == 403, choice
     # A world in the server's own folder, in its backups, or anywhere else: no such way, for anyone.
-    for choice in ("other", "world", "../other", str(sd / "other"), "save:other", "backup:x", "x.zip", ""):
-        assert person.post(replace, {"world": choice})[0] == 400, choice
-    assert person.post(replace, {"world": "0" * 16})[0] in (400, 404)
-    assert person.post(replace, {"world": "save:" + "0" * 16})[0] in (400, 404)
+    for choice in ("other", "world", "../other", str(sd / "other"), "save:other", "backup:x", "x.zip", "", "0" * 16, "save:" + "0" * 16):
+        assert person.post(replace, {"world": choice})[0] == 403, choice
+        assert c.post(replace, {"world": choice})[0] in (400, 404), choice
+    assert hub.get("alpha").last_job is None or hub.get("alpha").last_job["name"] != "replace world"
     assert (sd / "world" / "level.dat").read_bytes() == before
 
 
