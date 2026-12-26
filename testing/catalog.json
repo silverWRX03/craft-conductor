@@ -11578,5 +11578,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1354,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server from a CurseForge modpack that lists a mod which CurseForge doesn't have any more (an older pack, one whose mod pages show 'not found'). On the setup page that mod's row says that it's gone from CurseForge and that the server and your friends go without it, and it isn't asked for by hand. The server is made and starts, the activity log names the mod, and it isn't under What friends get. (#727)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

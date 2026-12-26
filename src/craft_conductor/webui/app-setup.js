@@ -505,9 +505,11 @@ function setupServerModItems() {
         versions: onServer && m.project_id ? setupVersions(`pack:${m.path}`, `${m.source}:${m.project_id}`, m.source) : null,
         held: m.project_id ? setupHeld(`${m.source}:${m.project_id}`) : null,
         problems: m.project_id ? problemsFor(st.fileCheck && st.fileCheck.result, `${m.source}:${m.project_id}`, "server") : [],
-        excludedFromCount: !onServer, side: { value: onServer ? "both" : "players", guessed: onServer && m.source === "curseforge" },
+        excludedFromCount: !onServer, side: m.gone ? null : { value: onServer ? "both" : "players", guessed: onServer && m.source === "curseforge" },
         tags: [...(m.manual ? ["manual download"] : [])],
-        detail: onServer ? "" : m.side_from === "modrinth"
+        detail: onServer ? "" : m.gone
+          ? "It's gone from CurseForge, so the server and your friends go without it."
+          : m.side_from === "modrinth"
           ? "No server pack, and Modrinth says it runs only on players' computers: it goes in friends' download, not on the server."
           : m.for_friends
           ? "The pack's server pack leaves it out, so it goes in your friends' download instead of on the server."

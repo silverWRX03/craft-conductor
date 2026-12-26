@@ -269,9 +269,17 @@ def _curseforge(m, version: str) -> Pack:
     info = curseforgepack.preview(m.http, _key(m), f"curseforge:{version}")
     pack = Pack("curseforge", str(info.get("project", "")), version, info["name"], info["minecraft"], info["loader"],
                 loader_version=info.get("loader_version") or "")
+    state = load_state(m.config.root)
+    theirs = {**dict.fromkeys([*state["removed"], *(f"{s.source}:{s.id}" for s in m.config.mods)]), **state["mods"]}
     for x in info["mods"]:
         early = x.get("channel") if x.get("channel") in ("beta", "alpha") else None
         mod = Mod(f"curseforge:{x['project_id']}", x["version_id"], x["name"], x["path"], x["required"], early)
+        if x.get("gone"):  # (from CurseForge: it can't be had, and one from before stays as it is, or removed, #727)
+            for had, now in ((theirs, pack.server), (state["friends"], pack.friends)):
+                if mod.key in had:
+                    mod.version = had[mod.key] or mod.version
+                    now[mod.key] = mod
+            continue
         (pack.server if x["included_on_server"] else pack.friends)[mod.key] = mod
     return pack
 

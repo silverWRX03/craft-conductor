@@ -270,8 +270,15 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
         files = api.files([x["fileID"] for x in entries])
         projects = api.mods(sorted({x["projectID"] for x in entries}))
         on_server = _server_jars(api, mod, f, Path(tmp))
-    mods, other = [], 0
+    mods, gone, other = [], [], 0
     for x in entries:
+        if projects and x["projectID"] not in projects:  # (its maker took it off CurseForge: the pack goes on without it, #727)
+            pid, f = str(x["projectID"]), files.get(x["fileID"]) or {}
+            gone.append({"path": f"mods/{pid}-{x['fileID']}.jar", "name": f.get("displayName") or f"CurseForge {pid}", "slug": "",
+                         "source": "curseforge", "project_id": pid, "version_id": str(x["fileID"]), "version": "", "channel": None,
+                         "minecraft": [minecraft], "loaders": [loader], "required": False, "manual": False, "url": "",
+                         "included_on_server": False, "for_friends": False, "gone": True})
+            continue
         p, mf = projects.get(x["projectID"]) or {}, files.get(x["fileID"]) or {}
         if p.get("classId", cf.MODS_CLASS_ID) != cf.MODS_CLASS_ID:
             other += 1  # (resource packs and shaders: players' things)
@@ -298,7 +305,7 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
             m["side_from"] = "modrinth"  # (no server pack: Modrinth says it only runs on players' computers)
     out = {"source": "curseforge", "name": f"{mod.get('name', 'Modpack')} {f.get('displayName') or ''}".strip(),
            "project": str(mod.get("id", "")),
-           "minecraft": minecraft, "loader": loader, "loader_version": build, "mods": mods, "server_pack": on_server is not None,
+           "minecraft": minecraft, "loader": loader, "loader_version": build, "mods": mods + gone, "server_pack": on_server is not None,
            "sides_from_modrinth": len(players),
            "count": sum(1 for m in mods if m["included_on_server"]),
            "client_only": sum(1 for m in mods if not m["included_on_server"]), "other": other,
@@ -338,10 +345,13 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
             server_dir.mkdir(parents=True, exist_ok=True)
             listed = {(s.source, s.id) for s in cfg.mods}
             excluded = set(exclude)
-            added, friends, removed, left_files = [], [], 0, {}
+            added, friends, removed, unavailable, left_files = [], [], 0, [], {}
             held, players, left_out, files = {}, {}, [], {}  # (what's remembered for updating the pack: packupdate.py)
             for m in info["mods"]:
-                if not m["included_on_server"]:
+                if m.get("gone"):
+                    log.warning("%s isn't on CurseForge any more: the server is set up without it", m["name"])
+                    unavailable.append(m["name"])
+                elif not m["included_on_server"]:
                     key = f"curseforge:{m['project_id']}"
                     friends.append(key)
                     players[key] = m["version_id"]
@@ -383,4 +393,5 @@ def apply(root: Path, version: str, http: HttpClient, key: str, exclude: tuple[s
     log.info("applied %s: Minecraft %s, %s, %d mods from CurseForge, %d for players, %d config files",
              info["name"], minecraft, loader, len(added), len(friends), copied)
     return {"name": info["name"], "minecraft": minecraft, "loader": loader, "mods": len(added), "files": 0,
-            "overrides": copied, "client_only": len(friends), "removed": removed, "friends": friends, "left_out": left_files}
+            "overrides": copied, "client_only": len(friends), "removed": removed, "friends": friends,
+            "unavailable": unavailable, "left_out": left_files}
