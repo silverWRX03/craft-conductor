@@ -106,7 +106,7 @@ def read_index(pack: Path) -> tuple[dict, zipfile.ZipFile]:
             raise
         if isinstance(e, (KeyError, ValueError)):
             raise ModpackError("that file isn't a Modrinth modpack (no modrinth.index.json)") from e
-        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e)
+        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e, info)
     files, deps = index.get("files", []) if isinstance(index, dict) else None, \
         index.get("dependencies", {}) if isinstance(index, dict) else None
     if not isinstance(files, list) or not all(isinstance(f, dict) for f in files) or not isinstance(deps, dict):

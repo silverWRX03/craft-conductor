@@ -1,6 +1,7 @@
 """Files damaged on the disk or on the way (#672). Python has an error of its own for each way of packing (zlib.error,
 LZMAError, an OSError without a number, NotImplementedError ...). A mod's file is passed over; a pack, a world or an
-export is said to be damaged; and what's the computer's own fault is still said as that."""
+export is said to be damaged; and what's the computer's own fault, or a whole zip that Python can't read, is still said
+as that."""
 import errno
 import hashlib
 import io
@@ -26,7 +27,10 @@ from test_world import level_dat, zip_bytes
 
 PACKED = {"deflated": zipfile.ZIP_DEFLATED, "bzip2": zipfile.ZIP_BZIP2, "lzma": zipfile.ZIP_LZMA}
 HOWS = [*PACKED, "wrong checksum", "unknown packing", "points outside", "needs a newer unzipper"]
+DEFLATE64 = "packed as Windows does with very big files"   # (that one isn't damaged: Python can't read it)
 each_how = pytest.mark.parametrize("how", HOWS)
+each_unread = pytest.mark.parametrize("how", [*HOWS, DEFLATE64])
+UNREAD = "That compression method is not supported"   # (Python's own words)
 
 
 def damaged(data: bytes, name: str, how: str) -> bytes:
@@ -45,7 +49,9 @@ def damaged(data: bytes, name: str, how: str) -> bytes:
     elif how == "wrong checksum":
         data[first] ^= 1
     elif how == "unknown packing":
-        data[listed + 10] = 99
+        data[listed + 10] = 200
+    elif how == DEFLATE64:
+        data[listed + 10] = 9
     elif how == "points outside":
         end = data.rindex(b"PK\5\6") + 16
         data[end:end + 4] = (int.from_bytes(data[end:end + 4], "little") + 100000).to_bytes(4, "little")
@@ -59,7 +65,7 @@ def tree(folder) -> dict:
 
 
 # ------------------------------------------------------------------ a mod's file: passed over
-@each_how
+@each_unread
 def test_a_damaged_mod_is_passed_over(make_config, http, modrinth, how):
     """Check my setup answers, and another mod can be added; and nobody says that the damaged one isn't there."""
     modrinth.project("AAA", "goodmod", "Good Mod")
@@ -76,7 +82,7 @@ def test_a_damaged_mod_is_passed_over(make_config, http, modrinth, how):
     assert update(m).ok and {x.name for x in m.lock.mods} == {"Good Mod", "New Mod"}
 
 
-@each_how
+@each_unread
 def test_a_mod_with_a_damaged_library_inside_is_still_known(how):
     inside = "META-INF/jars/library.jar"
     data = io.BytesIO(fabric("needy", "1.0", jars=[{"file": inside}]))
@@ -241,7 +247,7 @@ def test_an_exports_damaged_locked_part(tmp_path, how):
     assert not (tmp_path / "srv").exists()
 
 
-@each_how
+@each_unread
 def test_a_damaged_profile_is_passed_over(tmp_path, how):
     (tmp_path / "debug").mkdir()
     line = "[00] tick(20/1) - 100.00%/100.00%\n"
@@ -251,6 +257,78 @@ def test_a_damaged_profile_is_passed_over(tmp_path, how):
 
 
 # ------------------------------------------------------------------ what isn't the file's fault
+@pytest.mark.parametrize("read, data, name", [
+    (modpack.read_index, make_pack([]), "modrinth.index.json"), (curseforgepack.read_manifest, cf_pack(), "manifest.json"),
+    (transfer.read_manifest, zip_bytes(EXPORT), "craft-conductor-export.json"), (world.inspect_zip, zip_bytes({"level.dat": level_dat()}), "level.dat")],
+    ids=["modrinth", "curseforge", "export", "world"])
+def test_a_zip_python_cant_read_is_not_called_damaged(tmp_path, read, data, name):
+    """Someone could throw a good world away because of that."""
+    file = tmp_path / "x.zip"
+    file.write_bytes(damaged(data, name, DEFLATE64))
+    with pytest.raises(NotImplementedError, match=UNREAD):
+        read(file)
+    file.unlink()
+
+
+def test_nor_when_its_a_file_further_in(tmp_path, http):
+    """A big one, such as a map mod's file in a world."""
+    root, big = tmp_path / "srv", "w/data/map.sqlite"
+    (tmp_path / "w.zip").write_bytes(damaged(zip_bytes({"w/level.dat": level_dat(), big: b"m" * 500}), big, DEFLATE64))
+    (tmp_path / "x.zip").write_bytes(damaged(zip_bytes(EXPORT), "server/world/level.dat", DEFLATE64))
+    (tmp_path / "p.mrpack").write_bytes(damaged(make_pack([], {"overrides/config/a.txt": "one"}), "overrides/config/a.txt", DEFLATE64))
+    assert world.inspect_zip(tmp_path / "w.zip")["size"]
+    with pytest.raises(NotImplementedError, match=UNREAD):
+        world.install(tmp_path / "w.zip", tmp_path / "server" / "world")
+    assert not any(p.is_file() for p in (tmp_path / "server").rglob("*"))
+    with pytest.raises(transfer.TransferError, match=f"couldn't import it: {UNREAD}"):
+        transfer.import_into(tmp_path / "x.zip", tmp_path / "imported")
+    assert not (tmp_path / "imported").exists()
+    setupmod.configure(root, setupmod.SetupSpec.from_dict({"loader": "vanilla", "accept_eula": True}))
+    with pytest.raises(NotImplementedError, match=UNREAD):
+        modpack.apply_file(root, tmp_path / "p.mrpack", http)
+
+
+def test_an_exports_locked_part_that_python_cant_read(tmp_path):
+    details = json.dumps({"format": 1, "name": "X", "locked": [next(iter(transfer.parts.SENSITIVE))]})
+    (tmp_path / "x.zip").write_bytes(damaged(zip_bytes({**EXPORT, "craft-conductor-export.json": details, transfer.LOCKED_ZIP: b"locked " * 50}),
+                                             transfer.LOCKED_ZIP, DEFLATE64))
+    with pytest.raises(NotImplementedError, match=UNREAD):
+        transfer.import_into(tmp_path / "x.zip", tmp_path / "srv", password="test-password")
+
+
+@pytest.mark.parametrize("missing", ["bz2", "lzma"])
+def test_a_python_without_a_way_of_packing_says_so(tmp_path, monkeypatch, missing):
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, "w", PACKED["bzip2" if missing == "bz2" else "lzma"]) as z:
+        z.writestr("modrinth.index.json", "{}")
+    (tmp_path / "x.zip").write_bytes(data.getvalue())
+    monkeypatch.setattr(zipfile, missing, None)
+    with pytest.raises(RuntimeError, match=f"missing.* {missing} module"):
+        modpack.read_index(tmp_path / "x.zip")
+
+
+def test_a_strongly_encrypted_zip_is_not_called_damaged(tmp_path):
+    data = bytearray(zip_bytes(EXPORT))
+    data[data.index(b"PK\1\2") + 8] |= 0x41
+    (tmp_path / "x.zip").write_bytes(data)
+    with pytest.raises(NotImplementedError, match="strong encryption"):
+        transfer.read_manifest(tmp_path / "x.zip")
+
+
+@pytest.mark.parametrize("number, whole", [(9, True), (93, True), (95, True), (98, True),
+                                           (7, False), (8, False), (11, False), (99, False), (200, False)])
+def test_which_ways_of_packing_exist(number, whole):
+    """8 is one that Python can read: the error is about something else in the zip, then. 99 is for a zip with a password,
+    and one that's whole says so before this."""
+    member, e = zipfile.ZipInfo("a"), NotImplementedError(UNREAD)
+    member.compress_type = number
+    if whole:
+        with pytest.raises(NotImplementedError):
+            safearchive.damage(e, member)
+    else:
+        assert safearchive.damage(e, member) is e
+
+
 @pytest.mark.parametrize("read", [modpack.read_index, curseforgepack.read_manifest, transfer.read_manifest, world.inspect_zip],
                          ids=lambda f: f.__module__.rsplit(".", 1)[1])
 def test_a_file_that_may_not_be_read_is_not_called_damaged(tmp_path, monkeypatch, read):
