@@ -172,3 +172,26 @@ def test_a_mod_is_added_while_the_other_site_cant_be_asked(shop, modrinth):
     site.add(711, "tweaks", "Tweaks", ["1.21.1"], ["Fabric"])
     hub.http.json[f"{MODRINTH}/search"] = HttpError("x", 503, "down")
     assert add(shop, "711")["added"] == ["Tweaks"]
+
+
+def test_a_site_that_stops_answering_half_way(shop, modrinth):
+    """It said only that Modrinth had trouble: not what was added, and that wasn't in friends' mods either (#718)."""
+    hub, c, site, m = shop
+    names = ["One", "Two", "Three", "Four"]
+    for n in names:
+        modrinth.project(n.upper() * 2, n.lower(), n, client_side="required", server_side="required")
+        modrinth.version(n.upper() * 2, "1.0", ["1.21.1"])
+    site.add(711, "tweaks", "Tweaks", ["1.21.1"], ["Fabric"])
+    asked = []
+
+    def down(params):
+        asked.append(1)
+        raise HttpError(f"{MODRINTH}/project/three", 503, "down")
+    hub.http.json[f"{MODRINTH}/project/three"] = hub.http.json[f"{MODRINTH}/project/four"] = down
+    picks = [{"source": "modrinth", "id": n.lower(), "name": n} for n in names] + [{"source": "curseforge", "id": "711", "name": "Tweaks"}]
+    status, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": picks})
+    assert status == 200 and r["added"] == ["One", "Two", "Tweaks"]
+    why = "api.modrinth.com is having trouble (HTTP 503); try again in a few minutes"
+    assert r["skipped"] == [{"name": "Three", "reason": why}, {"name": "Four", "reason": why}] and len(asked) == 1
+    m.reload_config()
+    assert m.config.client.mods == ["one", "two"] and [x["name"] for x in r["for_players"]] == ["One", "Two"]

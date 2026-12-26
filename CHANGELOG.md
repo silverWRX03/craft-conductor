@@ -154,6 +154,7 @@ its fix will say which version it's in.
 - A CurseForge modpack with a mod that's gone from CurseForge couldn't be set up, or gave your friends a mod that they couldn't get. It's set up without that mod now, and the setup page and the activity log say so. An update of the pack leaves such a mod alone when your server has it already (#727).
 - Resource packs and shaders that a modpack lists as downloads didn't reach your friends, and nothing said so. Friends get them now, on a server you have already too: with their next **Update**. One that can't be downloaded for them is named, with its link (#715).
 - The same mod could be added from Modrinth and from CurseForge, and then both files were installed. The second one isn't added now, and the message says from which site it's there already (#717).
+- When Modrinth or CurseForge stopped answering while several mods were being added, it only said that it failed, though some were added, and these weren't in your friends' mods. It says now which were added and which weren't, and why; the others stay ticked (#718).
 
 ## 0.31.4 (2026-12-19)
 

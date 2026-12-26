@@ -4489,8 +4489,13 @@ class Api:
         if not isinstance(items, list) or not 0 < len(items) <= 100:
             raise ApiError(400, "pick between 1 and 100 mods")
         added, skipped, both, players = [], [], [], []
+        down: dict[str, str] = {}  # a site that stopped answering, and what's wrong: it isn't asked for each of the rest (#718)
         for item in items:
             if not isinstance(item, dict):
+                continue
+            site = str(item.get("source", "modrinth"))
+            if site in down:
+                skipped.append({"name": item.get("name") or item.get("id"), "reason": down[site]})
                 continue
             try:
                 r = self.add_mod(q, {"source": item.get("source", "modrinth"), "id": item.get("id"),
@@ -4498,6 +4503,10 @@ class Api:
             except (ApiError, ModError, ConfigError) as e:
                 skipped.append({"name": item.get("name") or item.get("id"), "reason": str(e),
                                 **({"early": e.confirm[6:]} if getattr(e, "confirm", "").startswith("early:") else {})})
+                continue
+            except HttpError as e:  # (the ones before it are added, and go in friends' mods below as any others)
+                down[site] = e.friendly
+                skipped.append({"name": item.get("name") or item.get("id"), "reason": e.friendly})
                 continue
             added.append(r["name"])
             if r.get("side") == "players":
