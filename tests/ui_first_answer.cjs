@@ -8,10 +8,11 @@ const assert = require('node:assert/strict');
   const base = process.argv[2], errors = [];
   const said = 'Craft Conductor no respondió. Comprueba la conexión de este dispositivo y vuelve a intentarlo.';
 
+  let signingIn = Promise.resolve();  // (one after another: more than five at once are refused, as a guard against guessing)
   // A page whose first question goes as `answer(n)` says: true, it's passed on; else it's lost. Each in a browser of its own.
   const visit = async (answer, { signedIn = true } = {}) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    const signIn = () => context.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } });
+    const signIn = () => (signingIn = signingIn.then(() => context.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } })));
     if (signedIn) assert.equal((await signIn()).status(), 200);
     await context.addInitScript(() => { localStorage.setItem('craft-conductor-sounds', 'off'); localStorage.setItem('craft-conductor-lang', 'es'); });
     const page = await context.newPage();
