@@ -12,7 +12,6 @@ import io
 import re
 import time
 import zipfile
-import zlib
 from pathlib import Path
 
 from . import pinghelper
@@ -84,7 +83,7 @@ CLOSING = re.compile(r"crash report|Stopping (?:the )?server|Saving (?:players|w
 HARMLESS = re.compile(r"\bError loading class: ")
 # The class Java refused, and which Java it was built for.
 NEWER_CLASS = re.compile(r"([\w$/.-]+) has been compiled by a more recent version(?:[^\n]*?\(class file version (\d+))?")
-DAMAGED = (OSError, EOFError, RuntimeError, ValueError, zipfile.BadZipFile, zlib.error)  # (a mod's file that can't be read)
+DAMAGED = Exception  # (a mod's file that can't be read: each way of packing has an error of its own, lzma's for one, #655)
 INNER_LIMIT = 100 << 20  # (a library inside a mod: read into memory)
 
 
@@ -170,7 +169,7 @@ def _has_class(z: zipfile.ZipFile, name: str, version: int | None, seen: dict[tu
         with z.open(name) as f:
             if version is None or int.from_bytes(f.read(8)[6:], "big") == version:
                 return True
-    except (KeyError, *DAMAGED):
+    except DAMAGED:  # (or it isn't in there)
         pass
     for x in z.infolist():
         if not x.filename.endswith(".jar") or x.file_size > INNER_LIMIT or depth == 5:

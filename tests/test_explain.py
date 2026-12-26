@@ -1,11 +1,13 @@
 """What went wrong: plain words and fix buttons when a server crashes or won't start."""
 
+import zipfile
 from types import SimpleNamespace
 
 import pytest
 
 from craft_conductor import explain
 
+from test_configs import damaged_jars
 from test_hub import login
 from test_web import wait_for
 
@@ -44,6 +46,36 @@ def test_the_mod_to_blame_gets_a_button():
     lines = ["java.lang.NoSuchMethodError: foo", "\tat me.jellysquid.Lithium.x(Lithium.java:3) [lithium.jar:?]"]
     e = explain.explain(lines, None, mods)
     assert e["cause"] == "mod" and e["actions"] == [{"kind": "remove-mod", "filename": "lithium.jar", "name": "Lithium", "label": "Remove Lithium"}]
+
+
+def test_a_start_with_damaged_mod_files_says_what_minecraft_said(hub_env):
+    """It said "Error -3 while decompressing data", and What went wrong stayed empty."""
+    hub, c = hub_env
+    login(c)
+    mods = hub.get("alpha").m.server_dir / "mods"
+    for path, data in damaged_jars(mods):
+        path.write_bytes(data)
+    c.post("/api/servers/alpha/server/start", {})   # (a mod's file that can't be read stops nothing by itself)
+    wait_for(lambda: c.get("/api/servers/alpha/status")[1]["state"] == "running", timeout=30)
+    c.post("/api/servers/alpha/server/stop", {})
+    wait_for(lambda: c.get("/api/servers/alpha/status")[1]["state"] == "stopped", timeout=30)
+    (mods / "crash-1.0.jar").write_bytes(b"PK")
+    c.post("/api/servers/alpha/server/start", {})
+    wait_for(lambda: (s := c.get("/api/servers/alpha/status")[1]).get("problem") or (s["job"] is None and s["last_job"] and not s["last_job"]["ok"]), timeout=30)
+    s = c.get("/api/servers/alpha/status")[1]
+    assert s["problem"] and s["problem"]["cause"] == "mod" and s["problem"]["title"] == "crash-1.0 stopped the server", s["last_job"]
+
+
+def test_the_mod_that_needs_a_newer_java_is_found_beside_damaged_ones(tmp_path):
+    (tmp_path / "mods").mkdir()
+    a_class = b"\xca\xfe\xba\xbe\0\0\0\x41" + bytes(range(256))
+    for path, data in damaged_jars(tmp_path / "mods", "com/example/Good.class", a_class):
+        if not path.name.startswith("packed") or path.name.endswith("-0.jar"):   # (where nothing of the class can be read)
+            path.write_bytes(data)
+    with zipfile.ZipFile(tmp_path / "mods" / "zz-newer-java.jar", "w") as z:   # (looked at last)
+        z.writestr("com/example/Good.class", a_class)
+    said = "java.lang.UnsupportedClassVersionError: com/example/Good has been compiled by a more recent version of the Java Runtime (class file version 65.0)"
+    assert explain._needs_newer_java([said], tmp_path, []).filename == "zz-newer-java.jar"
 
 
 def test_the_dashboard_explains_a_failed_start_and_fixes_it(hub_env):
