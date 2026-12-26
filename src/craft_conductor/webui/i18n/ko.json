@@ -4001,6 +4001,7 @@
   "that pairing code has expired or was already used; make a new one": "이 페어링 코드는 만료되었거나 이미 사용되었습니다. 새로 만드세요",
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "Craft Conductor가 업데이트({title}) 도중에 멈췄고, 백업 {backup}을(를) 되돌리지 못했습니다: {error}",
   "changing the loader of an installed server isn't supported": "이미 설치된 서버의 로더는 바꿀 수 없습니다",
+  "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "{loader} {version}을(를) 더 이상 받을 수 없습니다. 모드팩의 다른 버전을 고르거나 craft-conductor.toml에서 loader_version을 바꾸세요",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod}은(는) Craft Conductor가 관리합니다. 대신 목록에서 제거하세요",
   "there's no {file} in the {folder} folder": "{folder} 폴더에 {file}이(가) 없습니다",
   "a mod's file couldn't be put back: {why}": "모드 파일을 되돌려 놓지 못했습니다: {why}",

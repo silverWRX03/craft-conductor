@@ -4001,6 +4001,7 @@
   "that pairing code has expired or was already used; make a new one": "mã ghép nối đó đã hết hạn hoặc đã được dùng; hãy tạo mã mới",
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "Craft Conductor đã bị dừng giữa chừng một bản cập nhật ({title}), và khôi phục bản sao lưu {backup} thất bại: {error}",
   "changing the loader of an installed server isn't supported": "không hỗ trợ đổi loader của máy chủ đã cài đặt",
+  "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "{loader} {version} không còn nữa: hãy chọn phiên bản khác của modpack, hoặc đổi loader_version trong craft-conductor.toml",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} do Craft Conductor quản lý: thay vào đó hãy gỡ nó khỏi danh sách",
   "there's no {file} in the {folder} folder": "không có {file} trong thư mục {folder}",
   "a mod's file couldn't be put back: {why}": "không thể đặt lại tệp của một mod: {why}",

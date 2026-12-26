@@ -4001,6 +4001,7 @@
   "that pairing code has expired or was already used; make a new one": "انتهت صلاحية رمز الإقران هذا أو استُخدم من قبل؛ أنشئ رمزًا جديدًا",
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "أُوقف Craft Conductor في منتصف تحديث ({title})، وفشلت استعادة النسخة الاحتياطية {backup}: {error}",
   "changing the loader of an installed server isn't supported": "تغيير مُحمّل خادم مثبّت غير مدعوم",
+  "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "لم يعد {loader} {version} متاحًا: اختر إصدارًا آخر من حزمة التعديلات، أو غيّر loader_version في craft-conductor.toml",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "يدير Craft Conductor {mod}: أزله من القائمة بدلًا من ذلك",
   "there's no {file} in the {folder} folder": "لا يوجد {file} في المجلد {folder}",
   "a mod's file couldn't be put back: {why}": "تعذّرت إعادة ملف إحدى الإضافات: {why}",
