@@ -150,7 +150,7 @@ Right after a new Minecraft comes out, some of these mods may not have a version
 **3. Mods** (or plugins)
 
 - **Download mods** opens the mod browser beside the form. Search Modrinth and CurseForge, read a mod's page on the right, tick the ones you want, and press **Add selected mods**.
-- Mods that need other mods bring them along, from Modrinth or CurseForge. A mod found on both is installed once.
+- Mods that need other mods bring them along, from Modrinth or CurseForge. A mod found on both is installed once. If a mod with the same name is on your server from the other site, and it may be another mod, Craft Conductor asks first: tick it by itself, press **Add selected mods**, then **Add anyway**.
 - **Runs on** narrows Modrinth mods by where they run (on the server, or on both the server and players' computers).
 - **Local files** adds `.jar` files from your computer.
 - **Required** mods must work on your Minecraft version, or the server isn't made. An optional mod that doesn't work is left out.

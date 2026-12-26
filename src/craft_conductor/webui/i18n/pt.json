@@ -3790,6 +3790,7 @@
   "{mod} only runs on players' computers: it stays with Players": "{mod} só roda nos computadores dos jogadores: ele fica em Jogadores",
   "{mod} is already listed": "{mod} já está na lista",
   "{mod} is already listed, from {site}": "{mod} já está na lista, do {site}",
+  "{mod} is on this server already, from {site}. If this is the same mod, the server won't start with both": "{mod} já está neste servidor, do {site}. Se for o mesmo mod, o servidor não vai iniciar com os dois",
   "couldn't check {mod}'s required mods: {reason}": "não foi possível verificar os mods de que {mod} precisa: {reason}",
   "can't add {mod}: {reason}": "não dá para adicionar {mod}: {reason}",
   "can't add {mod}: no compatible build": "não dá para adicionar {mod}: não há versão compatível",

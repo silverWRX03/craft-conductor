@@ -4368,15 +4368,13 @@ class Api:
             return {"ok": True, "name": project.name, "deps": [], "side": "players", "key": project.key}
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
             raise ApiError(409, f"{project.name} is already listed")
-        if (site := self._listed_elsewhere(source, project)) is not None:
-            raise ApiError(409, f"{project.name} is already listed, from {site}")
         early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None  # picked with only early builds
         c = self.m.config.client
         names = [f"curseforge:{project.id}"] if source == "curseforge" else [mod_id, project.slug, project.id]
         theirs = [x for x in names if x in c.mods]  # (one of the players' mods)
         if early is None:  # (agreed to there: the choice comes along, #585)
             early = next((c.channels[x] for x in theirs if x in c.channels), None)
-        deps = self._list_server_mod(source, project, bool(b.get("required", True)), early)
+        deps = self._list_server_mod(source, project, bool(b.get("required", True)), early, b.get("same_name") is True)
         if theirs:  # (friends keep it, whatever happens to the update that puts it on the server: #627)
             c = self.m.config.client
             configmod.set_client_mods(self.m.config.path, c.mods, c.channels, kept=theirs)
@@ -4395,8 +4393,10 @@ class Api:
                 for d in deps if d.get("source") == "modrinth" and d.get("environment") == "both" and d.get("id")]
         return out
 
-    def _listed_elsewhere(self, source: str, project) -> str | None:
-        """The other site's name, when the server has this mod from there: two copies would both go in the mods folder (#717)."""
+    def _listed_elsewhere(self, source: str, project) -> tuple[str, bool] | None:
+        """The other site's name, when the server has this mod from there (two copies would both go in the mods folder,
+        #717), and whether that's sure: their slugs are the same, or Modrinth knows CurseForge's file as that mod's. Two
+        mods can have the same name."""
         from .mods.base import SOURCE_NAMES
         other = {"modrinth": "curseforge", "curseforge": "modrinth"}.get(source)
         theirs = {s.id for s in self.m.config.mods if s.source == other}
@@ -4407,12 +4407,32 @@ class Api:
         except (ModError, HttpError) as e:  # (it can't be asked now: no reason to refuse the mod)
             log.info("couldn't check whether %s is here from %s already: %s", project.name, SOURCE_NAMES[other], e)
             return None
-        return SOURCE_NAMES[other] if same is not None and theirs & {same.id, same.slug} else None
+        if same is None or not theirs & {same.id, same.slug}:
+            return None
+        sure = bool(project.slug) and project.slug.lower() == same.slug.lower()
+        if not sure:
+            ours, on_modrinth = (project, same) if source == "curseforge" else (same, project)
+            try:
+                sha1 = self.m.providers["curseforge"].resolve(ModSpec("curseforge", ours.id, pack=True), self.m.lock.minecraft,
+                                                              self.m.loader.mod_loaders, self.m.config.updates.mod_channel).sha1
+                known = self._modrinth().identify([sha1] if sha1 else [])
+                sure = any(v.get("project_id") == on_modrinth.id for v in known.values())
+            except (ModError, HttpError, Unavailable) as e:
+                log.info("couldn't compare %s's files on the two sites: %s", project.name, e)
+        return SOURCE_NAMES[other], sure
 
-    def _list_server_mod(self, source: str, project, required: bool, early: str | None = None) -> list[dict]:
+    def _list_server_mod(self, source: str, project, required: bool, early: str | None = None, same_name: bool = False) -> list[dict]:
         """Put a mod in craft-conductor.toml (it's installed with the next update); returns the mods it
         needs, which come along (mod_requirements' answers: name, id, slug, environment...). A mod
-        without a build for this server is refused (from Modrinth or CurseForge, #728)."""
+        without a build for this server is refused (from Modrinth or CurseForge, #728). ``same_name``: agreed to a second
+        one with that name."""
+        if (there := self._listed_elsewhere(source, project)) is not None:
+            site, sure = there
+            if sure:
+                raise ApiError(409, f"{project.name} is already listed, from {site}")
+            if not same_name:  # (perhaps another mod with that name: asked)
+                raise ApiError(409, f"{project.name} is on this server already, from {site}. If this is the same mod, "
+                                    "the server won't start with both", confirm="same-name")
         deps = []
         if source in ("modrinth", "curseforge") and self.m.loader.mod_loaders:
             # Only mods that work on this server's Minecraft, and say what comes along with them.
@@ -4506,10 +4526,12 @@ class Api:
                 continue
             try:
                 r = self.add_mod(q, {"source": item.get("source", "modrinth"), "id": item.get("id"),
-                                     "required": b.get("required", True) is not False, "channel": item.get("channel")})
+                                     "required": b.get("required", True) is not False, "channel": item.get("channel"),
+                                     "same_name": item.get("same_name")})
             except (ApiError, ModError, ConfigError) as e:
                 skipped.append({"name": item.get("name") or item.get("id"), "reason": str(e),
-                                **({"early": e.confirm[6:]} if getattr(e, "confirm", "").startswith("early:") else {})})
+                                **({"early": e.confirm[6:]} if getattr(e, "confirm", "").startswith("early:") else {}),
+                                **({"same_name": True} if getattr(e, "confirm", "") == "same-name" else {})})
                 continue
             except HttpError as e:  # (the ones before it are added, and go in friends' mods below as any others)
                 down[site] = e.friendly
@@ -4593,7 +4615,7 @@ class Api:
                             return back
                     source, ident = (removed.listed_as or removed.key).split(":", 1)
                     try:
-                        self.add_mod(q, {"source": source, "id": ident, "required": removed.required, "channel": removed.channel})
+                        self.add_mod(q, {"source": source, "id": ident, "required": removed.required, "channel": removed.channel, "same_name": True})
                         return back
                     except (ApiError, ModError, HttpError) as e:
                         log.info("%s can't be put back on the mod list (%s); keeping its file as a local one", removed.name, e)
@@ -4614,7 +4636,7 @@ class Api:
         version = next(iter(found.values()), None)
         if version:
             try:
-                r = self.add_mod(q, {"source": "modrinth", "id": version["project_id"]})
+                r = self.add_mod(q, {"source": "modrinth", "id": version["project_id"], "same_name": True})  # (this very file)
                 dest.unlink(missing_ok=True)  # craft-conductor downloads the right file for each version from now on
                 return {"ok": True, "name": r["name"], "managed": True}
             except ApiError as e:

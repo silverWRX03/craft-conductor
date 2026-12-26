@@ -3790,6 +3790,7 @@
   "{mod} only runs on players' computers: it stays with Players": "{mod} सिर्फ़ खिलाड़ियों के कंप्यूटर पर चलता है: यह खिलाड़ी में ही रहता है",
   "{mod} is already listed": "{mod} पहले से सूची में है",
   "{mod} is already listed, from {site}": "{mod} पहले से सूची में है, {site} से",
+  "{mod} is on this server already, from {site}. If this is the same mod, the server won't start with both": "{mod} इस सर्वर पर पहले से है, {site} से। अगर यह वही मॉड है, तो दोनों के साथ सर्वर शुरू नहीं होगा",
   "couldn't check {mod}'s required mods: {reason}": "{mod} के लिए ज़रूरी मॉड्स जाँचे नहीं जा सके: {reason}",
   "can't add {mod}: {reason}": "{mod} नहीं जोड़ा जा सकता: {reason}",
   "can't add {mod}: no compatible build": "{mod} नहीं जोड़ा जा सकता: कोई मेल खाता बिल्ड नहीं",
