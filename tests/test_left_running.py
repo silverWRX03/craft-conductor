@@ -315,6 +315,115 @@ def test_it_stays_as_it_is_when_the_world_cannot_be_copied(server, modrinth, htt
     assert (world / "level.dat").read_text() == "played on for hours" and fresh.journal_path.exists()
 
 
+# ... or its backup couldn't be put back, and a world was copied there by hand (#680)
+A_YEAR_AGO = time.time() - 365 * 86400
+
+
+def copied_in(server_dir: Path, name: str) -> dict[str, bytes]:
+    """A world of the person's own, copied there as Explorer does it: its files keep their dates. Its files."""
+    files = {f"{name}/level.dat": b"by hand", f"{name}/region/r.7.7.mca": b"built for a year"}
+    for rel, data in files.items():
+        path = server_dir / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        os.utime(path, (A_YEAR_AGO,) * 2)
+    return files
+
+
+def not_put_back(m, monkeypatch) -> None:
+    """An update failed at its start, which had written to the world by then, and the disk was too full to put its backup back."""
+    def start(lock=None):
+        world = m.server_dir / "world"
+        world.mkdir(exist_ok=True)
+        (world / "level.dat").write_text("opened by the new version")
+        raise UpgradeError("it stopped")
+    decision, _ = m.check()
+    with monkeypatch.context() as mp:
+        mp.setattr(m, "start_server", start)
+        mp.setattr(backup, "restore", lambda *a: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+        result = m.apply(decision.plan)
+    assert not result.ok and "putting the backup" in result.message.lower() and m.journal_path.exists(), result.message
+
+
+def put_back_later(m, http) -> tuple[str, list[dict[str, bytes]]]:
+    """What's said, and what's in each backup of the world as it was."""
+    said, kept = manager(configmod.load(m.config.root), http, ["1.21.1"]).recover(), []
+    for name in (n for n in backups(m) if "world-before-putting-back" in n):
+        with tarfile.open(m.config.backups.dir / name) as tar:
+            kept.append({x.name.removeprefix("server/"): tar.extractfile(x).read() for x in tar if x.isfile()})
+    return said, kept
+
+
+@pytest.mark.parametrize("cut", [False, True], ids=["it failed", "it was cut off"])
+@pytest.mark.parametrize("had_one", [False, True], ids=["no world before", "over the world before"])
+@pytest.mark.parametrize("name", ["world", "world_nether", "Our Castle"])
+def test_a_world_copied_there_by_hand_is_kept(server, modrinth, http, monkeypatch, name, had_one, cut):
+    m = server
+    if had_one:
+        (m.server_dir / "world").mkdir()
+        (m.server_dir / "world" / "level.dat").write_text("before the update")
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    (cut_off if cut else not_put_back)(m, monkeypatch)
+    mine = copied_in(m.server_dir, name)
+    said, kept = put_back_later(m, http)
+    assert len(kept) == 1 and mine.items() <= kept[0].items(), kept
+    assert "The world had changed since: as it was, it's in the backup" in said
+    assert not (m.server_dir / name / "region").exists() and (m.server_dir / "mods" / "AAA-1.0.jar").exists()
+    assert (m.server_dir / "world" / "level.dat").exists() == had_one
+
+
+def test_what_the_failed_update_wrote_to_the_world_is_no_reason_for_a_copy(server, modrinth, http, monkeypatch):
+    m = server
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    not_put_back(m, monkeypatch)
+    said, kept = put_back_later(m, http)
+    assert kept == [] and "was put back" in said and "had changed" not in said and not (m.server_dir / "world").exists()
+
+
+def test_a_world_copied_there_stays_when_it_cannot_be_backed_up(server, modrinth, http, monkeypatch):
+    m = server
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    not_put_back(m, monkeypatch)
+    mine = copied_in(m.server_dir, "world")
+    with monkeypatch.context() as mp:
+        mp.setattr(backup, "create", lambda *a, **kw: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+        with pytest.raises(UpgradeError, match="couldn't be backed up, so the backup .* wasn't put back"):
+            put_back_later(m, http)
+    assert m.journal_path.exists() and all((m.server_dir / rel).read_bytes() == data for rel, data in mine.items())
+    assert len(put_back_later(m, http)[1]) == 1
+
+
+def test_each_world_that_is_put_there_is_kept_once(server, modrinth, http, monkeypatch):
+    """The backup can't be put back the next times either: another copy only for another world."""
+    m = server
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    not_put_back(m, monkeypatch)
+    with monkeypatch.context() as mp:
+        mp.setattr(backup, "restore", lambda *a: (_ for _ in ()).throw(backup.RestoreError("in use")))
+        for name in ("world", "Our Castle"):
+            copied_in(m.server_dir, name)
+            for _ in range(2):
+                with pytest.raises(UpgradeError, match="in use"):
+                    put_back_later(m, http)
+    said, kept = put_back_later(m, http)
+    assert len(kept) == 2 and "Our Castle/level.dat" not in kept[0] and "Our Castle/level.dat" in kept[1]
+
+
+@pytest.mark.parametrize("played", [False, True])
+def test_a_note_by_an_earlier_version_goes_by_the_dates(server, modrinth, http, monkeypatch, played):
+    m = server
+    modrinth.version("AAA", "1.1", ["1.21.1"])
+    cut_off(m, monkeypatch)
+    note = json.loads(m.journal_path.read_text())
+    del note["worlds"]
+    m.journal_path.write_text(json.dumps(note))
+    mine = copied_in(m.server_dir, "world")
+    if played:
+        os.utime(m.server_dir / "world" / "level.dat", (time.time() + 5,) * 2)
+    kept = put_back_later(m, http)[1]
+    assert len(kept) == played and all(mine.items() <= x.items() for x in kept)
+
+
 # ------------------------------------------------------------------ in the control panel
 def test_the_page_says_so_and_one_button_ends_it(hub_env, leave, monkeypatch):
     hub, c = hub_env
