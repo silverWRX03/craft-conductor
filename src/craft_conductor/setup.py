@@ -90,6 +90,8 @@ def mark_pending(root: Path, spec: SetupSpec | None = None) -> None:
 
 def clear_pending(root: Path) -> None:
     pending_path(root).unlink(missing_ok=True)
+    with contextlib.suppress(OSError):  # (left behind, it does nothing)
+        private.unlink(_packs_list(root))
     rmtree(_kept_world_dir(root), ignore_errors=True)
 
 
@@ -314,6 +316,54 @@ def let_go(root: Path, server_dir: Path) -> None:
         log.warning("couldn't put the world back in the server's folder, so it stays in %s: %s", _aside(root), e)
         return
     rmtree(_kept_world_dir(root), ignore_errors=True)
+
+
+# What a modpack puts in a world's folder is listed as it goes in, a line for each step: a try that's cut off, or runs into
+# a full disk, leaves no other record of it. (Which folder is the world's is only known once all of the modpack is in.)
+_NO_WORLDS = {"mods", "config", "defaultconfigs", "kubejs", "scripts", "resourcepacks", "shaderpacks", "plugins"}
+
+
+def _packs_list(root: Path) -> Path:
+    return pending_path(root).with_name("setup-pack")
+
+
+def put_packs_file(root: Path, server_dir: Path, parts: tuple[str, ...], put):
+    """``put(server_dir)`` writes one of a modpack's files (packupdate.put_file; its answer comes back). Until setup is
+    done, one that may be for a world is listed (_packs_files): before it's written, and after."""
+    if len(parts) < 2 or parts[0].lower() in _NO_WORLDS or not is_pending(root):
+        return put(server_dir)
+    from .http import sha1_file
+    target = server_dir.joinpath(*parts)
+    with open(_packs_list(root), "ab", buffering=0) as f:
+        def note(what: str) -> None:  # (a new line first: one that was cut off doesn't spoil the next)
+            f.write(b"\n" + json.dumps(["/".join(parts), what]).encode())
+        note("over" if os.path.lexists(target) else "new")
+        done = put(server_dir)
+        with contextlib.suppress(OSError):
+            note(done if isinstance(done, str) else sha1_file(target))
+    return done
+
+
+def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
+    """What the last try's modpack put in, or was putting in when it was cut off: path -> whether nothing was there before,
+    and its checksum ("" when it was cut off before that was known)."""
+    out: dict[str, tuple[bool, str]] = {}
+    try:
+        lines = private.read_bytes(_packs_list(root)).split(b"\n")
+    except OSError:
+        return out
+    for line in lines:
+        try:
+            path, what = json.loads(line)
+            if "/".join(safearchive.parts(path)) != path:
+                continue
+        except (ValueError, TypeError, RecursionError):  # (cut off, or damaged)
+            continue
+        if what in ("new", "over"):
+            out[path] = (out[path][0] if path in out else what == "new", "")
+        elif path in out and isinstance(what, str) and re.fullmatch(r"[0-9a-f]{40}", what):
+            out[path] = (out[path][0], what)
+    return out
 
 
 def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
