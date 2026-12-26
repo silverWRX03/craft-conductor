@@ -178,10 +178,10 @@ def test_an_older_minecraft_is_as_it_was(hub_env):
 def test_a_new_server_gets_what_was_chosen_for_it_once(new_minecraft):
     d, c, folder = new_minecraft
     state = d.m.config.state_dir
+    assert c.post(BASE + "/server/stop")[0] == 200         # (the note is there before a start, as setup writes it)
+    wait_for(lambda: d.state == "stopped")
     worldtools.note_first(state, {"pvp": "false", "spawn-monsters": "true", "enable-command-block": "false", "view-distance": "4"})
     assert json.loads((state / worldtools.FIRST_RULES).read_text()) == {"pvp": "false"}     # (not what's as usual)
-    assert c.post(BASE + "/server/stop")[0] == 200
-    wait_for(lambda: d.state == "stopped")
     worldtools.first_rules(d.proc, d.m, wait=0.1)
     assert worldtools.first_waiting(state)                     # that start failed: it's for the next
     assert c.post(BASE + "/server/start")[0] == 200
