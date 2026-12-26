@@ -11122,5 +11122,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1294,
+    "section": "0.31.5 candidate fixes",
+    "step": "Stop a Fabric server that has a mod with a settings file. Copy that mod's .jar in the mods folder under another name, and damage the copy: write 4 other bytes over the middle of the packed fabric.mod.json (with a hex editor, or ask Claude), so that the file still opens as a .zip but that one file in it doesn't unpack. Press Start: Craft Conductor doesn't stop with \"Error -3 while decompressing data\". Either the server starts, or the Dashboard shows under What went wrong what Minecraft said. Remove the copy: the server starts, and the mod's settings are still named after it. (#655)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

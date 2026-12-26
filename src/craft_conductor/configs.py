@@ -101,7 +101,7 @@ def jar_mods(jar: Path) -> list[tuple[str, str]]:
                     if name:
                         found.append((name.group(1), name.group(1)))
                     break
-    except (OSError, zipfile.BadZipFile, ValueError, KeyError):
+    except Exception:  # (a damaged file: each way of packing has an error of its own, and none of them stops a start, #655)
         pass
     _jar_cache[key] = found
     return found

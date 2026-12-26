@@ -1,6 +1,8 @@
 """Mods' config files: found per mod, read and saved safely."""
 
+import io
 import json
+import random
 import zipfile
 
 import pytest
@@ -44,6 +46,36 @@ def test_files_are_grouped_by_mod(tmp_path):
     assert by["create"] == ["config/create-server.toml", "world/serverconfig/create-server.toml"]
     assert by["create_sa"] == ["config/create_sa-common.toml"]
     assert g["other"] == ["config/jei/jei-server.ini"]  # no JEI jar here; .bin isn't a config
+
+
+def damaged_jars(path, name="fabric.mod.json", text=json.dumps({"id": "good", "name": "Good Mod", "authors": [f"author {i}" for i in range(60)]}).encode()):
+    """Mod files that open, but with this file damaged inside: written over at random places (the same ones every time),
+    or marked as locked, or as packed in a way that Python doesn't know."""
+    at_random = random.Random(655)
+    for way, times in ((zipfile.ZIP_DEFLATED, 40), (zipfile.ZIP_BZIP2, 10), (zipfile.ZIP_LZMA, 20)):
+        whole = io.BytesIO()
+        with zipfile.ZipFile(whole, "w", way) as z:
+            z.writestr(name, text)
+        data, info = whole.getvalue(), zipfile.ZipFile(whole).getinfo(name)
+        first, listed = 30 + len(name), data.index(b"PK\1\2")   # (where its packed text begins, and what the list says of it)
+        for i in range(times):
+            at = first + (at_random.randrange(info.compress_size) if i else 4)
+            yield path / f"packed{way}-{i}.jar", data[:at] + at_random.randbytes(4) + data[at + 4:] if at + 4 < listed else data[:at] + b"\xff" + data[at + 1:]
+        yield path / f"locked{way}.jar", data[:listed + 8] + b"\1" + data[listed + 9:]
+        yield path / f"unknown{way}.jar", data[:listed + 10] + b"\x63" + data[listed + 11:]
+        yield path / f"newer{way}.jar", data[:listed + 6] + b"\xc8" + data[listed + 7:]
+
+
+def test_a_mod_file_thats_damaged_inside_is_passed_over(tmp_path):
+    """The server didn't start: "Error -3 while decompressing data", without saying which file."""
+    failed = []
+    for path, data in damaged_jars(tmp_path):
+        path.write_bytes(data)
+        try:
+            assert configs.jar_mods(path) in ([], [("good", "Good Mod")])
+        except Exception as e:
+            failed.append((path.name, repr(e)))
+    assert not failed
 
 
 def test_the_ping_helper_is_not_a_mod_with_config_files(tmp_path):
