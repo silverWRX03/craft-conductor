@@ -59,8 +59,8 @@ class CurseForgeFixture:
             "dependencies": [{"modId": d, "relationType": cf.REQUIRED_DEPENDENCY} for d in deps]})
 
     def _files(self, mod_id, params):
-        loader = next(name for name, n in cf.LOADER_TYPES.items() if n == int(params["modLoaderType"]))
-        found = [f for f in self.files[mod_id] if loader in f["loaders"]
+        loader = next((name for name, n in cf.LOADER_TYPES.items() if n == int(params.get("modLoaderType", 0))), None)  # (or every loader's)
+        found = [f for f in self.files[mod_id] if (loader is None or loader in f["loaders"])
                  and ("gameVersion" not in params or params["gameVersion"] in f["gameVersions"])]
         start = int(params.get("index", 0))
         return {"data": found[start:start + int(params.get("pageSize", 50))]}

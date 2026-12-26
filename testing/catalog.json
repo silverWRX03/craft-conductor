@@ -11562,5 +11562,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1352,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway NeoForge server, open the mod browser with CurseForge as the source and add Zoomify (its one file is for Fabric and NeoForge, and it lists a library that's for Fabric only). It's added, the update check finds no problem with it, and after the update the server starts with it. The Fabric library isn't on the Mods page. (#716)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
