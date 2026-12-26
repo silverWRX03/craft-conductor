@@ -4338,6 +4338,7 @@
   "the file is empty or too large": "الملف فارغ أو كبير جدًا",
   "couldn't find your public address ({error}); check the internet connection, or type it in under Craft Conductor settings → Sharing": "تعذّر العثور على عنوانك العام ({error})؛ تحقق من الاتصال بالإنترنت، أو اكتبه في إعدادات Craft Conductor ← المشاركة مع الأصدقاء",
   "couldn't find your public address (no answer); check the internet connection, or type it in under Craft Conductor settings → Sharing": "تعذّر العثور على عنوانك العام (لا يوجد رد)؛ تحقق من الاتصال بالإنترنت، أو اكتبه في إعدادات Craft Conductor ← المشاركة مع الأصدقاء",
+  "couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; type the IPv4 address in under Craft Conductor settings → Sharing": "تعذّر العثور على عنوان IPv4 الخاص بك، بل على عنوان IPv6 فقط، ولا يستطيع الأصدقاء استخدامه هنا؛ اكتب عنوان IPv4 في إعدادات Craft Conductor ← المشاركة مع الأصدقاء",
   "this Craft Conductor runs a single server (`craft-conductor run`); use `craft-conductor start` for several": "يشغّل Craft Conductor هذا خادمًا واحدًا (`craft-conductor run`)؛ استخدم `craft-conductor start` لعدة خوادم",
   "the new server is busy; try again": "الخادم الجديد مشغول؛ حاول مجددًا",
   "Craft Conductor is moving its files to another folder; try again when it's done": "ينقل Craft Conductor ملفاته إلى مجلد آخر؛ حاول مجددًا عند الانتهاء",

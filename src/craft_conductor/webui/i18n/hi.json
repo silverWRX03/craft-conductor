@@ -4338,6 +4338,7 @@
   "the file is empty or too large": "फ़ाइल खाली है या बहुत बड़ी है",
   "couldn't find your public address ({error}); check the internet connection, or type it in under Craft Conductor settings → Sharing": "आपका सार्वजनिक पता नहीं मिला ({error}); इंटरनेट कनेक्शन जाँचें, या इसे Craft Conductor सेटिंग्स → दोस्तों के साथ साझा करना में लिखें",
   "couldn't find your public address (no answer); check the internet connection, or type it in under Craft Conductor settings → Sharing": "आपका सार्वजनिक पता नहीं मिला (कोई जवाब नहीं); इंटरनेट कनेक्शन जाँचें, या इसे Craft Conductor सेटिंग्स → दोस्तों के साथ साझा करना में लिखें",
+  "couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; type the IPv4 address in under Craft Conductor settings → Sharing": "आपका IPv4 पता नहीं मिला, केवल एक IPv6 पता मिला, जिसे दोस्त यहाँ इस्तेमाल नहीं कर सकते; IPv4 पता Craft Conductor सेटिंग्स → दोस्तों के साथ साझा करना में लिखें",
   "this Craft Conductor runs a single server (`craft-conductor run`); use `craft-conductor start` for several": "यह Craft Conductor एक ही सर्वर चलाता है (`craft-conductor run`); कई सर्वरों के लिए `craft-conductor start` इस्तेमाल करें",
   "the new server is busy; try again": "नया सर्वर व्यस्त है; फिर कोशिश करें",
   "Craft Conductor is moving its files to another folder; try again when it's done": "Craft Conductor अपनी फ़ाइलें दूसरे फ़ोल्डर में ले जा रहा है; पूरा होने पर फिर कोशिश करें",

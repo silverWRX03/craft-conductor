@@ -644,9 +644,10 @@ class Hub:
                           "https://ifconfig.co/json")
 
     def public_ip(self) -> str:
-        """This network's address on the internet, as other sites see it."""
+        """This network's IPv4 address on the internet, as other sites see it. Never an IPv6 one: the friends' download
+        only listens on IPv4 (#720)."""
         import ipaddress
-        errors = []
+        errors, ipv6 = [], False
         for url in self.PUBLIC_IP_SERVICES:
             try:
                 ip = str(self.http.get_json(url, headers={"Accept": "application/json"}).get("ip", "")).strip()
@@ -654,8 +655,12 @@ class Hub:
             except Exception as e:
                 errors.append(str(e))
                 continue
-            if addr.is_global:
+            if addr.is_global and addr.version == 4:
                 return str(addr)
+            ipv6 = ipv6 or addr.version == 6
+        if ipv6:
+            raise RuntimeError("couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; "
+                               "type the IPv4 address in under Craft Conductor settings → Sharing")
         raise RuntimeError("couldn't find your public address (" + (errors[-1] if errors else "no answer") + "); "
                            "check the internet connection, or type it in under Craft Conductor settings → Sharing")
 

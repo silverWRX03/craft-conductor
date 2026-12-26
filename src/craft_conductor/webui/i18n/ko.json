@@ -4338,6 +4338,7 @@
   "the file is empty or too large": "파일이 비어 있거나 너무 큽니다",
   "couldn't find your public address ({error}); check the internet connection, or type it in under Craft Conductor settings → Sharing": "공개 주소를 찾지 못했습니다({error}). 인터넷 연결을 확인하거나 Craft Conductor 설정 → 친구와 공유에 직접 입력하세요",
   "couldn't find your public address (no answer); check the internet connection, or type it in under Craft Conductor settings → Sharing": "공개 주소를 찾지 못했습니다(응답 없음). 인터넷 연결을 확인하거나 Craft Conductor 설정 → 친구와 공유에 직접 입력하세요",
+  "couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; type the IPv4 address in under Craft Conductor settings → Sharing": "IPv4 주소를 찾지 못했고 친구들이 여기서 사용할 수 없는 IPv6 주소만 찾았습니다. IPv4 주소를 Craft Conductor 설정 → 친구와 공유에 직접 입력하세요",
   "this Craft Conductor runs a single server (`craft-conductor run`); use `craft-conductor start` for several": "이 Craft Conductor는 서버 하나만 실행합니다(`craft-conductor run`). 여러 개를 쓰려면 `craft-conductor start`를 사용하세요",
   "the new server is busy; try again": "새 서버가 사용 중입니다. 다시 시도하세요",
   "Craft Conductor is moving its files to another folder; try again when it's done": "Craft Conductor가 파일을 다른 폴더로 옮기는 중입니다. 끝나면 다시 시도하세요",

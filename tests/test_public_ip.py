@@ -33,6 +33,21 @@ def test_public_ip_lookup(hub_env):
     assert links["local"] is None or join.parse_invite(links["local"]).fp == internet.fp
 
 
+def test_only_an_ipv4_address_is_used(hub_env):
+    """Friends' download only listens on IPv4, and an IPv6 address was saved for it (#720)."""
+    hub, c = hub_env
+    login(c)
+    first, second, third = hub.PUBLIC_IP_SERVICES
+    before = hub.share_settings()["address"]
+    hub.http.json[first] = HttpError(first, None, "no route")
+    hub.http.json[second] = hub.http.json[third] = {"ip": "2606:4700:4700::1111"}
+    status, body, _ = c.post("/api/hub/share/public-ip")
+    assert status != 200 and "couldn't find your IPv4 address, only an IPv6 one" in body["error"]
+    assert hub.share_settings()["address"] == before
+    hub.http.json[third] = {"ip": "93.184.216.34"}
+    assert c.post("/api/hub/share/public-ip")[1]["ip"] == "93.184.216.34"
+
+
 def test_friends_on_the_same_network_join_through_it():
     hub = SimpleNamespace(share_settings=lambda: {"address": "93.184.216.34"})
     server = SimpleNamespace(hub=hub)
