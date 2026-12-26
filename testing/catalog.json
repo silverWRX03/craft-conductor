@@ -11738,5 +11738,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1337,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with Auto-update on and mods from CurseForge only, add one that Modrinth says only runs on players' computers, and update: Manage Mods has it under Players, and it isn't in the mods folder. Keep the server running, make api.modrinth.com unreachable for this computer (in a test: a stand-in that answers 503), wait more than an hour and press Check now, or let the check come by itself. The server isn't restarted, the mod isn't put in the mods folder, and friends still get it. Let Modrinth answer again and check once more: it says up to date. (#724)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

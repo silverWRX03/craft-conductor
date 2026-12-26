@@ -34,11 +34,12 @@ _known: dict[str, tuple[float, Project | None]] = {}  # CurseForge file sha1 -> 
 _known_lock = threading.Lock()
 
 
-def on_modrinth(modrinth: ModrinthProvider, files: list, projects: dict | None = None) -> dict[str, Project]:
+def on_modrinth(modrinth: ModrinthProvider, files: list, projects: dict | None = None,
+                unanswered: set[str] | None = None) -> dict[str, Project]:
     """The same mods on Modrinth, with what Modrinth says about their sides: CurseForge mod key ->
     Modrinth project. ``files`` are CurseForge ModFiles; ``projects`` (key -> CurseForge project)
     gives the slugs and names for the ones whose file Modrinth doesn't have. A failed lookup
-    finds nothing (the mod is then taken to run on servers)."""
+    finds nothing (the mod is then taken to run on servers), and puts its keys in ``unanswered``."""
     projects = projects or {}
     out: dict[str, Project] = {}
     now = time.monotonic()
@@ -53,6 +54,7 @@ def on_modrinth(modrinth: ModrinthProvider, files: list, projects: dict | None =
                 todo.append(f)
     if not todo:
         return out
+    unanswered = set() if unanswered is None else unanswered
     found: dict[str, Project | None] = {}
     try:  # by checksum: one request for them all
         by_sha1 = modrinth.identify([f.sha1 for f in todo if f.sha1])
@@ -65,6 +67,7 @@ def on_modrinth(modrinth: ModrinthProvider, files: list, projects: dict | None =
                 found[f.key] = _project(p)
     except Exception as e:  # (never a reason to fail a check: the mod goes on the server)
         log.info("couldn't ask Modrinth which CurseForge mods run on servers: %s", e)
+        unanswered.update(f.key for f in todo)
         return out
     left = [f for f in todo if f.key not in found and projects.get(f.key) is not None and projects[f.key].slug]
     if left:
@@ -77,11 +80,12 @@ def on_modrinth(modrinth: ModrinthProvider, files: list, projects: dict | None =
                     found[f.key] = _project(p)
         except Exception as e:
             log.info("couldn't look CurseForge mods up on Modrinth by name: %s", e)
+            unanswered.update(f.key for f in left if f.key not in found)
     with _known_lock:
         if len(_known) > 5000:
             _known.clear()
         for f in todo:
-            if f.sha1:
+            if f.sha1 and f.key not in unanswered:
                 _known[f.sha1.lower()] = (now, found.get(f.key))
     out.update({k: p for k, p in found.items() if p is not None})
     return out
@@ -146,6 +150,9 @@ def _wants(infos: list, ids: set[str]) -> str | None:
     return found
 
 
+MODRINTH_SAYS_SO = "(Modrinth says so)"  # (how trim's reason ends then)
+
+
 def trim(m, plan) -> None:
     """Leave off the server the mods of ``plan`` that only players run (changes ``plan``: its
     mods, ``players`` and ``dropped``)."""
@@ -158,10 +165,13 @@ def trim(m, plan) -> None:
     curseforge = [x for x in plan.mods if x.source == "curseforge" and x.key not in plan.pack_keys and not x.datapack]
     if curseforge:
         modrinth = m.providers.get("modrinth") or ModrinthProvider(m.http)
-        for key, p in on_modrinth(modrinth, curseforge, plan.projects).items():
-            if p.server_side == "unsupported":
-                away[key] = f"{by_key[key].name} only runs on players' computers (Modrinth says so)"
-                for_players.add(key)  # (on players' computers, where it runs: added by itself too, #144)
+        unanswered: set[str] = set()
+        only = [key for key, p in on_modrinth(modrinth, curseforge, plan.projects, unanswered).items() if p.server_side == "unsupported"]
+        # (no answer now: what it said before still counts, #724)
+        only += [x.key for x in curseforge if x.key in unanswered and m.lock.skipped.get(x.key, "").endswith(MODRINTH_SAYS_SO)]
+        for key in only:
+            away[key] = f"{by_key[key].name} only runs on players' computers (Modrinth says so)"
+            for_players.add(key)  # (on players' computers, where it runs: added by itself too, #144)
     files = _Files(m) if m.loader.name in modcheck.LOADERS else None
     own: list | None = None
     changed = True

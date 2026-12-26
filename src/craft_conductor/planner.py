@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections import deque
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field, replace
 
 from .config import Config, ModSpec
@@ -247,7 +247,7 @@ def lowest(server: str, mod: str | None) -> str:
 class Planner:
     def __init__(self, config: Config, lock: Lock, mojang: Mojang, loader: Loader,
                  providers: dict[str, ModProvider], unmanaged: list[str] | None = None,
-                 leaving: tuple[str, frozenset[str]] | None = None):
+                 leaving: tuple[str, frozenset[str]] | None = None, trim: Callable[[Plan], None] | None = None):
         self.config = config
         self.lock = lock
         self.mojang = mojang
@@ -255,6 +255,7 @@ class Planner:
         self.providers = providers
         self.unmanaged = unmanaged or []
         self.leaving = leaving  # (Manager.leaving)
+        self.trim = trim or (lambda plan: None)  # (Manager.trim: what a plan is, and whether it failed before, is known only then, #724)
         self._same: dict[tuple[str, str], Project | None] = {}  # (project key, site) -> the same mod there
 
     @property
@@ -502,12 +503,16 @@ class Planner:
         policy = self.policy
         if target:
             plan = self.plan_for(target)
+            if plan.complete:
+                self.trim(plan)
             return Decision(plan=plan if plan.complete else None, blocked=[] if plan.complete else [plan],
                             latest=latest, policy=policy)
         blocked = []
         skip_failed = self.lock.installed and not retry_failed
         for version in self._candidates():
             plan = self.plan_for(version)
+            if plan.complete:
+                self.trim(plan)
             if skip_failed and plan.complete and plan.fingerprint in self.lock.failed_plans:
                 log.info("not retrying Minecraft %s automatically: the same update failed before", version)
                 plan.blockers.append(Blocker(FAILED_BEFORE, "an earlier attempt",

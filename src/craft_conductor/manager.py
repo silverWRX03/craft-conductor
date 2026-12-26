@@ -561,13 +561,12 @@ class Manager:
     # ------------------------------------------------------------- planning
     def planner(self) -> Planner:
         return Planner(self.config, self.lock, self.mojang, self.loader, self.providers, self.unverified_jars(),
-                       self.leaving)
+                       self.leaving, self.trim)
 
     def check(self, target: str | None = None, retry_failed: bool = False) -> tuple[Decision, Changes | None]:
         if hasattr(self.http, "clear_cache"):
             self.http.clear_cache()  # always look at fresh release data
         decision = self.planner().decide(target, retry_failed=retry_failed)
-        self.trim(decision.plan)
         plans = [p for p in (decision.plan, *decision.blocked) if p is not None]
         self._found = {x.listed_as: x.key for p in plans for x in p.mods if x.listed_as} \
             | {b.config: b.key for p in plans for b in (*p.blockers, *p.dropped) if b.config and b.key in p.projects}

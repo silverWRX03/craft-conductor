@@ -9,6 +9,7 @@ import pytest
 from craft_conductor import config as configmod, explain, sides
 from craft_conductor.clientpack import PackBuilder
 from craft_conductor.config import ModSpec
+from craft_conductor.http import HttpError
 from craft_conductor.manager import Manager
 from craft_conductor.mods import providers_for
 from craft_conductor.mods.base import ModFile, Project
@@ -240,3 +241,53 @@ def test_manage_mods_shows_a_mod_left_off_by_its_slug_once(hub_env):
     [row] = [x for x in r["configured"] if x["source"] == "curseforge"]
     assert (row["key"], row["name"], row["version"]) == ("curseforge:394468", "Sodium", "")
     assert [x["key"] for x in r["skipped"]] == ["curseforge:394468"] and r["skipped"][0]["client_only"]
+
+
+def test_a_mod_modrinth_said_only_players_run_stays_off_while_it_doesnt_answer(make_config, http, modrinth):
+    """Only what Modrinth said counts then: not a mod it never heard of, nor one that was moved to Players and back (#724)."""
+    names = {"1": "Sodium", "2": "New Mod", "3": "Moved Mod"}
+    plan = Plan("1.21.1", "fabric", "loader-1.21.1", mods=[
+        ModFile(key=f"curseforge:{pid}", source="curseforge", project_id=pid, name=name, version_id="1", version_number="1",
+                filename=f"{pid}.jar", url="", sha1=pid * 40) for pid, name in names.items()])
+    m = manager(make_config(), http, ["1.21.1"])
+    m.lock.skipped = {"curseforge:1": "Sodium only runs on players' computers (Modrinth says so)",
+                      "curseforge:3": "Moved Mod is in players' mods only (moved off the server)"}
+    m.lock.client_only = {"curseforge:1": "Sodium", "curseforge:3": "Moved Mod"}
+    http.posts[f"{MODRINTH}/version_files"] = lambda body: (_ for _ in ()).throw(HttpError(MODRINTH, 503, "HTTP 503"))
+    m.trim(plan)
+    assert [x.name for x in plan.mods] == ["New Mod", "Moved Mod"] and [x.name for x in plan.players] == ["Sodium"]
+    assert [(b.key, b.client_only) for b in plan.dropped] == [("curseforge:1", True)]
+
+
+def test_a_lookup_by_name_that_got_no_answer_is_asked_again(make_config, http, modrinth, monkeypatch):
+    f = ModFile(key="curseforge:1", source="curseforge", project_id="1", name="Sodium", version_id="1", version_number="1",
+                filename="1.jar", url="", sha1="1" * 40)
+    projects = {f.key: Project("curseforge", "1", "sodium", "Sodium")}
+    site = providers_for(make_config(), http)["modrinth"]
+    http.posts[f"{MODRINTH}/version_files"] = {}
+    unanswered = set()
+    with monkeypatch.context() as now:
+        now.setattr(site, "projects", lambda ids: (_ for _ in ()).throw(HttpError(MODRINTH, 503, "HTTP 503")) if ids else {})
+        assert sides.on_modrinth(site, [f], projects, unanswered) == {} and unanswered == {f.key}
+    monkeypatch.setattr(site, "projects", lambda ids: {"SODM": {"id": "SODM", "slug": "sodium", "title": "Sodium", "server_side": "unsupported"}})
+    assert sides.on_modrinth(site, [f], projects)[f.key].server_side == "unsupported"
+
+
+def test_whether_an_update_failed_before_goes_by_what_goes_on_the_server(make_config, http, modrinth, monkeypatch):
+    """The one with a players' mod on the server failed: the same without it wasn't tried yet (#724). One that failed isn't
+    tried again each hour because it had such a mod to leave off."""
+    for pid, name in (("GOOD", "Good Mod"), ("MAPP", "Map Mod")):
+        modrinth.project(pid, name.lower().replace(" ", ""), name)
+        modrinth.version(pid, "1.0", ["1.21.1"])
+    m = manager(make_config([ModSpec("modrinth", "GOOD")]), http, ["1.21.1"])
+    assert update(m).ok
+    configmod.append_mod(m.config.path, ModSpec("modrinth", "MAPP"))
+    modrinth.version("GOOD", "2.0", ["1.21.1"])
+    m.reload_config()
+    m.lock.failed_plans = {m.check()[0].plan.fingerprint: "it stopped"}
+    assert m.check()[0].plan is None
+    monkeypatch.setattr(sides, "trim", lambda m, plan: setattr(plan, "mods", [x for x in plan.mods if x.name != "Map Mod"]))
+    without = m.check()[0].plan
+    assert [(x.name, x.version_number) for x in without.mods] == [("Good Mod", "2.0")]
+    m.lock.failed_plans[without.fingerprint] = "it stopped too"
+    assert m.check()[0].plan is None and m.check(retry_failed=True)[0].plan is not None
