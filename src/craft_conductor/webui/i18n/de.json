@@ -3432,6 +3432,8 @@
   "left out as before: {names}": "wie zuvor weggelassen: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "dein Server ist bereit (Minecraft {minecraft}); drücke Starten, um zu spielen",
   "There was a world in the server's folder already: it's kept as {world}.": "Im Ordner des Servers war schon eine Welt: Sie liegt jetzt als {world} daneben.",
+  "There were files in the server's folder that the modpack has too: they're kept as {files}.": "Im Ordner des Servers waren Dateien, die das Modpack auch hat: Sie liegen jetzt als {files} daneben.",
+  "A world was copied into the server's folder while the modpack's was going in. Yours is kept; press Create my server to try again.": "Eine Welt wurde in den Ordner des Servers kopiert, während die des Modpacks hineinkam. Deine ist noch da; drücke Meinen Server erstellen, um es erneut zu versuchen.",
   "your server is ready: Minecraft {minecraft}": "dein Server ist bereit: Minecraft {minecraft}",
   "downloaded {file} from {place}": "{file} von {place} heruntergeladen",
   "{file} is fine: {detail}": "{file} ist in Ordnung: {detail}",

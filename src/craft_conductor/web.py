@@ -4125,7 +4125,9 @@ class Api:
                 self.web.hub.take_staged(spec.manual_files, self.m.config.manual_dir)  # mods downloaded by hand
             try:
                 return "\n".join([self.d.run_setup(spec), *(f"There was a world in the server's folder already: it's kept as {name}."
-                                                            for name in spec.kept_worlds)])
+                                                            for name in spec.kept_worlds),
+                                  *(f"There were files in the server's folder that the modpack has too: they're kept as {files}."
+                                    for files in [spec.kept_files] if files)])
             except Exception:
                 try:
                     setupmod.world_back(root, server_dir, spec)

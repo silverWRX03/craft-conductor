@@ -3432,6 +3432,8 @@
   "left out as before: {names}": "مستبعدة كما من قبل: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "خادمك جاهز (Minecraft {minecraft})؛ اضغط تشغيل لتلعب",
   "There was a world in the server's folder already: it's kept as {world}.": "كان في مجلد الخادم عالم من قبل: وهو محفوظ باسم {world}.",
+  "There were files in the server's folder that the modpack has too: they're kept as {files}.": "كان في مجلد الخادم ملفات لها أسماء ملفات في الحزمة: وهي محفوظة باسم {files}.",
+  "A world was copied into the server's folder while the modpack's was going in. Yours is kept; press Create my server to try again.": "نُسخ عالم إلى مجلد الخادم بينما كان عالم الحزمة يوضع فيه. عالمك محفوظ؛ اضغط أنشئ خادمي للمحاولة مرة أخرى.",
   "your server is ready: Minecraft {minecraft}": "خادمك جاهز: Minecraft {minecraft}",
   "downloaded {file} from {place}": "تم تنزيل {file} من {place}",
   "{file} is fine: {detail}": "{file} سليم: {detail}",
