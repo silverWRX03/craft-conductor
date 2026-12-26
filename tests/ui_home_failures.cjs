@@ -22,7 +22,8 @@ const assert = require('node:assert/strict');
     assert.equal((await page.request.post(base + '/api/auth/change', { data: { mode: 'pin', secret: '2468' }, headers: H })).status(), 200);
     await page.goto(base + '/#servers');
   }
-  const why = 'port 25565 is already used by Beta, which is running; stop it first, or give this server another port in its Settings';
+  // (someone invited for this server only isn't told the other one's name)
+  const why = `port 25565 is already used by ${phone ? 'another server here' : 'Beta'}, which is running; stop it first, or give this server another port in its Settings`;
   const start = page.getByRole('button', { name: 'Start Alpha', exact: true });
   const told = page.locator('.toast.bad');
   const looks = async (n = 2) => { for (let i = 0; i < n; i++) await page.waitForResponse((r) => /\/api\/hub(\?|$)/.test(r.url())); };
