@@ -205,7 +205,13 @@ def same_name(files: list[str]) -> str:
 
 
 def added_since(files: list[str]) -> str:
-    return f"Added since the update began, so kept but switched off: {names(files)}"
+    """What's said of what snapshots.undo_update kept: mod files, and worlds and .zip files (a line each)."""
+    said = []
+    if mods := [x for x in files if x.endswith(".jar")]:
+        said.append(f"Added since the update began, so kept but switched off: {names(mods)}")
+    if others := [x for x in files if x not in mods]:
+        said.append(f"Added since the update began, so kept in the server's folder: {names(others)}")
+    return "\n".join(said)
 
 
 def expect(m, files: dict[str, str]) -> None:

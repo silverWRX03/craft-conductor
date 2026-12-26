@@ -1695,6 +1695,35 @@ def test_what_the_test_start_writes_in_the_modpacks_files_isnt_the_persons(setup
         assert not [*setup.server.rglob("*.old*")] and not [x for x in activity(setup) if "they're kept as" in x]
 
 
+@pytest.mark.parametrize("modpack", [False, True])
+def test_a_world_put_there_during_the_test_start_stays(setup, http, modrinth, monkeypatch, modpack):
+    """The start fails and the folder is put back as it was before it: a world by a name of its own, and a .zip, went with it (#689)."""
+    modrinth.project("BADMOD", "badmod", "Bad mod")
+    modrinth.version("BADMOD", "1.0", ["1.21.1"], filename="crash-1.0.jar")
+    sent, start, starts = pack(http, modrinth, **OTHERS) if modpack else {}, Manager.start_server, []
+
+    def meanwhile(self, *a, **k):
+        if not starts:
+            for name in ("Our Castle", "Our Castle_nether", "world"):
+                (self.server_dir / name / "region").mkdir(parents=True)
+                (self.server_dir / name / "level.dat").write_bytes(b"by the start" if name == "world" else b"by hand")
+                (self.server_dir / name / "region" / "r.9.9.mca").write_bytes(b"by hand")
+            (self.server_dir / "Old.zip").write_bytes(b"mine")
+        starts.append(1)
+        return start(self, *a, **k)
+    monkeypatch.setattr(Manager, "start_server", meanwhile)
+    setup.first_try(False, **sent, mods=["badmod"])
+    said = "Added since the update began, so kept in the server's folder: Old.zip, Our Castle, Our Castle_nether"
+    assert said in setup.wait()["message"].splitlines(), setup.wait()["message"]
+    assert setup.worlds() == ["Our Castle", "Our Castle_nether"] and the_rest(setup) == (OTHERS if modpack else {})
+    assert setup.again(**sent)[0] == 200   # (the next try leaves it alone, and has nothing to say about it)
+    job = setup.wait()
+    assert job["ok"] and "\n" not in job["message"], job["message"]
+    for name in ("Our Castle", "Our Castle_nether"):
+        assert everything_in(setup.server / name) == {"level.dat": b"by hand", "region/r.9.9.mca": b"by hand"}
+    assert (setup.server / "Old.zip").read_bytes() == b"mine"
+
+
 def test_they_are_never_lost_wherever_a_try_is_ended(setup, http, modrinth, monkeypatch, tmp_path):
     setup.first_try("late", port=25599)
     mine = {"config/a.toml": b"mine", "mods/packed-1.0.jar": b"PK mine"}

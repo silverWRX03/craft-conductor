@@ -3,6 +3,7 @@ off or couldn't be undone (#595). A roll back kept such a file, switched off, an
 
 import hashlib
 import io
+import itertools
 import json
 import os
 import shutil
@@ -1314,3 +1315,171 @@ def test_a_mod_file_that_is_in_use(hub_env, monkeypatch, running):
     monkeypatch.setattr(d, "proc", None)
     assert all(ask()[0] == 200 for ask in (tries["Mine.jar"][3], tries["Off.jar"][0], tries["Friends.jar"][1]))  # (let go: it works)
     assert everything() == {"Mine.jar": jar("mine"), "Off.jar": jar("mine"), "Friends.jar": jar("mine")}
+
+
+# ------------------------------------------------- a world put in the server's folder while an update is tried (#689)
+STAYS = "\nAdded since the update began, so kept in the server's folder: "
+CASTLE = {"Our Castle/level.dat": b"by hand", "Our Castle/region/r.7.7.mca": b"built for a year"}
+
+
+def put(server_dir: Path, files: dict[str, bytes]) -> None:
+    for rel, data in files.items():
+        (server_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+        (server_dir / rel).write_bytes(data)
+
+
+def files_of(server_dir: Path) -> dict[str, bytes]:
+    return {p.relative_to(server_dir).as_posix(): p.read_bytes() for p in server_dir.rglob("*") if p.is_file() and "logs" not in p.parts}
+
+
+def while_it_starts(m, act) -> None:
+    """``act()`` as an update's start goes on, which has made the server's own worlds by then. The start fails."""
+    start = m.start_server
+
+    def meanwhile(lock=None):
+        if lock is not None:
+            put(m.server_dir, {f"world{side}/{x}": b"by the start" for side in ("", "_nether", "_the_end") for x in ("level.dat", "level.dat_old")})
+            act()
+        return start(lock)
+    m.start_server = meanwhile
+
+
+def nothing_beside(m) -> bool:
+    return not [p.name for p in m.server_dir.parent.iterdir() if p.name.startswith(m.server_dir.name + ".")]
+
+
+@pytest.mark.parametrize("what, stays", [
+    (CASTLE, "Our Castle"), ({"Castle/Castle/level.dat": b"x"}, "Castle"), ({"saves/Castle/level.dat": b"x", "saves/b.txt": b"x"}, "saves"),
+    ({".minecraft/saves/Castle/level.dat": b"x"}, ".minecraft"), ({"Castle/level.dat_old": b"x"}, "Castle"),
+    ({"Castle.zip": b"x", "B.ZIP": b"x", **CASTLE}, "B.ZIP, Castle.zip, Our Castle"),
+    ({}, ""), ({"notes.txt": b"x", "new-mods-folder/data/a.zip": b"x", "a/b/c/d/level.dat": b"x", "plugins/a/level.dat": b"x"}, "")],
+    ids=["a world", "a folder in a folder", "among saves", "a game's whole folder", "only level.dat_old", "zips and a world", "nothing", "anything else"])
+def test_a_world_put_there_while_an_update_starts_stays(server, what, stays):
+    m, _ = server
+    before = files_of(m.server_dir)
+    while_it_starts(m, lambda: put(m.server_dir, what))
+    result = update(m)
+    assert not result.ok and nothing_beside(m) and not m.journal_path.exists()
+    assert files_of(m.server_dir) == {**before, **(what if stays else {})}
+    assert result.text.endswith(STAYS + stays) if stays else "Added since" not in result.text, result.text
+
+
+def test_its_moved_not_copied_and_a_mod_file_is_said_too(server):
+    m, _ = server
+    there = {}
+
+    def act():
+        put(m.server_dir, {**CASTLE, "mods/Late.jar": jar("late")})
+        there.update({rel: os.stat(m.server_dir / rel).st_ino for rel in CASTLE})
+    while_it_starts(m, act)
+    text = update(m).text
+    assert {rel: os.stat(m.server_dir / rel).st_ino for rel in CASTLE} == there
+    assert text.endswith(SINCE + "Late.jar" + STAYS + "Our Castle"), text
+
+
+def test_the_servers_own_world_by_another_name_isnt_kept(server):
+    m, _ = server
+    put(m.server_dir, {"server.properties": b"level-name=Home\n"})
+    before = files_of(m.server_dir)
+    while_it_starts(m, lambda: put(m.server_dir, {f"Home{x}/level.dat": b"by the start" for x in ("", "_nether", "_the_end")}))
+    text = update(m).text
+    assert text.endswith(STAYS + "world, world_nether, world_the_end"), text  # (this server's start doesn't make those)
+    assert {k: v for k, v in files_of(m.server_dir).items() if not k.startswith("world")} == before
+
+
+def test_what_a_modpacks_new_version_brought_goes_with_it(make_config, http, modrinth):
+    good, crash = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), build(http, modrinth, "CRASHMOD", "CRASHV01", "crash")
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [good], {})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKV001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    before = files_of(m.server_dir)
+    publish(http, "PACKV002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [good, crash],
+            {"overrides/extras.zip": "the pack's", "overrides/saves/Lobby/level.dat": "the pack's"})
+    came = []
+    while_it_starts(m, lambda: (came.extend(sorted(files_of(m.server_dir))), put(m.server_dir, CASTLE)))
+    with pytest.raises(modpack.ModpackError, match="rolled back") as e:
+        packupdate.run(daemon_of(m), "PACKV002")
+    assert {"extras.zip", "saves/Lobby/level.dat"} <= set(came)
+    assert files_of(m.server_dir) == {**before, **CASTLE} and (STAYS + "Our Castle") in str(e.value), str(e.value)
+
+
+@pytest.mark.parametrize("after", [False, True], ids=["before the step", "after the step"])
+def test_its_never_lost_wherever_putting_back_is_cut_off(server, http, monkeypatch, after):
+    """The power goes at each step of putting the backup back, one after the other. The next start finds the world, and says so."""
+    m, _ = server
+    before, steps, two = files_of(m.server_dir), [], {**CASTLE, "Castle.zip": b"mine"}
+    for n in itertools.count():
+        m, count, ended = fresh(m, http), itertools.count(), []
+        m.lock.failed_plans.clear()  # (the same update once more)
+        while_it_starts(m, lambda: put(m.server_dir, two))
+
+        def step(name, real):
+            def one(*a, **k):
+                if ended:
+                    raise Off
+                if (here := next(count)) == n and not after:
+                    ended.append(name)
+                    raise Off
+                out = real(*a, **k)
+                if here == n:
+                    ended.append(name)
+                    raise Off
+                return out
+            return one
+        with monkeypatch.context() as mp:
+            for name in ("_note_kept", "_drop_staging", "rmtree"):
+                mp.setattr(backup, name, step(name, getattr(backup, name)))
+            mp.setattr(backup.removal, "rename", step("rename", backup.removal.rename))
+            try:
+                assert not update(m).ok
+            except Off:
+                steps += ended
+        if not ended:
+            break
+        now = fresh(m, http)
+        now.recover()
+        found = files_of(now.server_dir)
+        assert found == {**before, **two} and nothing_beside(now), (n, ended, sorted(found))
+        assert STAYS + "Castle.zip, Our Castle" in now.recovered["message"], (n, ended, now.recovered)
+        for name in ("Our Castle", "Castle.zip"):
+            shutil.rmtree(now.server_dir / name) if name == "Our Castle" else (now.server_dir / name).unlink()
+        shutil.rmtree(now.server_dir / "world", ignore_errors=True)
+    assert steps == ["_note_kept", "_note_kept", "rename", "rename", "rename", "rename", "rmtree", "rmtree"]
+
+
+def test_one_that_cant_be_moved_stays_where_it_is(server, http, monkeypatch):
+    """Nothing is put back then, and nothing is deleted. It goes on once it can be."""
+    m, _ = server
+    before, two, real = files_of(m.server_dir), {**CASTLE, "Castle.zip": b"mine"}, backup.removal.rename
+    while_it_starts(m, lambda: put(m.server_dir, two))
+
+    def in_use(src, dst, wait=60.0):
+        if Path(src).name == "Our Castle":
+            raise PermissionError(13, "The process cannot access the file", str(src))
+        return real(src, dst, wait)
+    with monkeypatch.context() as mp:
+        mp.setattr(backup.removal, "rename", in_use)
+        text = update(m).text
+    assert "Our Castle in the server's folder is open in another program" in text and "putting the backup" in text.lower(), text
+    assert two.items() <= files_of(m.server_dir).items() and nothing_beside(m) and m.journal_path.exists()
+    now = fresh(m, http)
+    now.recover()
+    message = now.recovered["message"]
+    assert files_of(now.server_dir) == {**before, **two} and message.endswith(STAYS + "Castle.zip, Our Castle"), message
+    assert "The world had changed since: as it was, it's in the backup" in message
+
+
+def test_the_unpacked_copy_isnt_deleted_while_something_is_in_it(server, monkeypatch):
+    m, first = server
+    staging = m.server_dir.with_name(m.server_dir.name + ".restoring")
+    put(staging / "server", CASTLE)
+    backup._note_kept(staging, ["Our Castle"])
+    with monkeypatch.context() as mp:
+        mp.setattr(backup.os, "replace", lambda *a: (_ for _ in ()).throw(PermissionError(13, "in use")))
+        with pytest.raises(backup.RestoreError, match="couldn't be put back: they're in .*restoring. The server was left as it was"):
+            backup.restore(first, m.server_dir)
+    assert files_of(staging / "server") == CASTLE
+    backup.restore(first, m.server_dir)   # (one that's picked by hand: what isn't in it goes, as before)
+    assert nothing_beside(m) and not (m.server_dir / "Our Castle").exists()
