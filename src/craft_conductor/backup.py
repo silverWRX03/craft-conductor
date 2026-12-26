@@ -43,6 +43,77 @@ class RestoreError(ValueError):
     """A backup that can't be restored. The server is left exactly as it was."""
 
 
+class Links:
+    """The links (symbolic ones, Windows junctions) in a server's folder, for a copy of it (a backup, an export, the
+    copy an update is tried on): what one leads to is copied, as an ordinary folder or file, so a world that's kept on
+    another disk is in the copy and the copy never writes to the real one (#700, #701). Not one that leads round in a
+    circle or to a folder above it, nor into ``never`` (where the copy itself goes)."""
+
+    def __init__(self, base: Path, never: Iterable[Path] = ()):
+        self.base = os.path.realpath(base)
+        self.never = {os.path.normcase(os.path.realpath(p)) for p in never}
+
+    @staticmethod
+    def _within(path: str, folder: str) -> bool:
+        return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+    def stays(self, path: Path, rel: str) -> bool:
+        """Whether the link ``rel`` can stay a link: it leads to the same place inside the server's folder wherever
+        that folder is, so the copy's leads to the copy's own."""
+        try:
+            to = os.path.normpath(os.path.join(os.path.dirname(rel), os.readlink(path)))
+        except OSError:
+            return False
+        if os.path.splitdrive(to)[0] or to.startswith(("/", os.sep)) or to.split(os.sep)[0] == os.pardir:
+            return False
+        return os.path.normcase(os.path.realpath(os.path.join(self.base, to))) == os.path.normcase(os.path.realpath(path))
+
+    def follow(self, path: Path, through: tuple[str, ...]) -> tuple[Path, tuple[str, ...]] | None:
+        """What a link leads to, and ``through`` for what's in it (the folders of the links followed to get there);
+        None for one that isn't followed. FileNotFoundError when nothing is there (its disk isn't plugged in, say)."""
+        to, here = os.path.realpath(path), os.path.normcase(os.path.realpath(path.parent))
+        if not os.path.exists(to):
+            raise FileNotFoundError(f"{path.name} is a link to a folder that isn't there (is its disk plugged in?)")
+        there = os.path.normcase(to)
+        if any(self._within(x, there) for x in (*through, here)) or any(self._within(there, x) for x in self.never):
+            log.warning("the link %s leads to a folder that it's in, or to where copies are kept: it's left out", path)
+            return None
+        return Path(to), (*through, here)
+
+    def skips(self, path: Path, through: tuple[str, ...]) -> bool:
+        """Whether a folder reached by way of a link is one of ``never``."""
+        return bool(through) and os.path.normcase(path) in self.never
+
+    def walk(self, skip: Iterable[str] = (), gone: Callable[[str, OSError], None] = lambda rel, e: None,
+             inner: bool = True):
+        """Each file there: (where to read it, its name in the folder). ``skip``: folders at the top that are left out.
+        ``gone`` is told of a link that leads nowhere. ``inner``: also what the links that can stay links lead to."""
+        def folder(at: Path, prefix: str, through: tuple[str, ...]):
+            try:
+                names = sorted(os.listdir(at))
+            except OSError:
+                return
+            for name in names:
+                path, rel, on = at / name, prefix + name, through
+                if safearchive.is_link(path):
+                    if not prefix and name in skip or not inner and self.stays(path, rel):
+                        continue
+                    try:
+                        found = self.follow(path, through)
+                    except FileNotFoundError as e:
+                        gone(rel, e)
+                        continue
+                    if found is None:
+                        continue
+                    path, on = found
+                if path.is_dir():
+                    if not (not prefix and name in skip or self.skips(path, on)):
+                        yield from folder(path, rel + "/", on)
+                elif path.is_file():
+                    yield path, rel
+        yield from folder(Path(self.base), "", ())
+
+
 def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
            holds: Iterable[str] | None = None, left_out: list[str] | None = None) -> Path:
     """A backup of ``server_dir``. ``holds``: the parts it holds (parts.CHOICES, and "logs" and
@@ -55,6 +126,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
     is left out and added to ``left_out`` (restoring keeps the server's own copy of it, too). Unless it's the
     world's: a backup without part of the world is none, so that raises (#572)."""
     left_out = left_out if left_out is not None else []
+    links = Links(server_dir, [backups_dir])
     holds = set(parts.COMPLETE if holds is None else holds)
     backups_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -109,7 +181,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
                 raise e
             left_out.append(name)
             log.warning("the backup is made without %s: it couldn't be read (%s)", name, e.strerror or e)
-        sensitive = bool(holds & set(parts.LOCKED)) and _gather(server_dir, inner, locked, unreadable)
+        sensitive = bool(holds & set(parts.LOCKED)) and _gather(server_dir, inner, locked, unreadable, links)
         if sensitive:  # (a backup with a locked part is this account's only, too)
             os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
             private.protect(tmp)
@@ -119,7 +191,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         # Region files are already compressed, so a fast compression level is plenty.
         with tarfile.open(tmp, "w:gz", compresslevel=1) as tar:
             _add_bytes(tar, ABOUT, json.dumps(about_it, indent=1).encode(), time.time())  # (first: read quickly)
-            _add_tree(tar, server_dir, "server", plain, unreadable)
+            _add_tree(tar, server_dir, "server", plain, unreadable, links)
             if props_text is not None:  # (its passwords only ever in the locked part)
                 _add_bytes(tar, "server/server.properties",
                            parts.properties_without_secrets(props_text)[0].encode("latin-1"), props.stat().st_mtime)
@@ -154,16 +226,26 @@ def _has_entries(path: Path) -> bool:
         return path.is_file()  # (unreadable: treated as holding something)
 
 
-def _add_tree(tar: tarfile.TarFile, path: Path, name: str, keep, unreadable) -> None:
+def _add_tree(tar: tarfile.TarFile, path: Path, name: str, keep, unreadable, links: Links, through: tuple[str, ...] = ()) -> None:
     """``tar.add`` for the folder of a server that may be running (livefiles.py): what's gone when it's its turn is
-    passed over, and ``unreadable(name in the server folder, error)`` is told of what can't be read."""
+    passed over, and ``unreadable(name in the server folder, error)`` is told of what can't be read. A link goes in as
+    what it leads to (Links), unless it can stay one: restoring refuses any other."""
     rel = name.split("/", 1)[1] if "/" in name else ""
     names: list[str] = []
-    f = None
+    f, nowhere = None, False
     try:
         info = tar.gettarinfo(path, name)
         info = keep(info) if info is not None else None  # (None: a socket or a pipe)
-        if info is None:
+        if (info is not None and rel and (info.issym() or os.name == "nt" and info.isdir() and safearchive.is_link(path))
+                and not links.stays(path, rel)):
+            nowhere = True
+            found = links.follow(path, through)
+            nowhere, info = False, None
+            if found is not None:
+                path, through = found
+                info = tar.gettarinfo(path, name)
+                info = keep(info) if info is not None and (info.isdir() or info.isreg() or info.islnk()) else None
+        if info is None or info.isdir() and links.skips(path, through):
             _forget(tar, name)
             return
         if info.isreg():
@@ -174,7 +256,7 @@ def _add_tree(tar: tarfile.TarFile, path: Path, name: str, keep, unreadable) -> 
         _forget(tar, name)
         if not rel:
             raise
-        if isinstance(e, PermissionError):
+        if nowhere or isinstance(e, PermissionError):  # (``nowhere``: a link to a disk that isn't there now)
             unreadable(rel, e)
         return
     # (From here an error stops the backup: half a file in it would spoil everything after it.)
@@ -185,7 +267,7 @@ def _add_tree(tar: tarfile.TarFile, path: Path, name: str, keep, unreadable) -> 
             info.size = f.size
             tar.addfile(info, f)
     for n in names:
-        _add_tree(tar, path / n, f"{name}/{n}", keep, unreadable)
+        _add_tree(tar, path / n, f"{name}/{n}", keep, unreadable, links, through)
 
 
 def _forget(tar: tarfile.TarFile, name: str) -> None:
@@ -201,7 +283,7 @@ def _in_a_world(server_dir: Path, rel: str, level: str) -> bool:
     return any((server_dir / p / "level.dat").exists() for p in PurePosixPath(rel).parents if str(p) != ".")
 
 
-def _gather(server_dir: Path, dest: Path, keep, unreadable) -> bool:
+def _gather(server_dir: Path, dest: Path, keep, unreadable, links: Links) -> bool:
     """The files ``keep`` passes, in a .tar.gz at ``dest`` (this account's only); False if there
     are none."""
     os.close(os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
@@ -215,7 +297,7 @@ def _gather(server_dir: Path, dest: Path, keep, unreadable) -> bool:
             found = True
         return info
     with tarfile.open(dest, "w:gz", compresslevel=1) as tar:
-        _add_tree(tar, server_dir, "server", note, unreadable)
+        _add_tree(tar, server_dir, "server", note, unreadable, links)
     return found
 
 
@@ -629,10 +711,19 @@ def _complete(staging: Path, server_dir: Path, info: dict, skipped) -> dict:
             text, theirs = parts.properties_without_secrets(restored)
             private.write_bytes(new / "server.properties",
                                 parts.properties_with_secrets(text, {**mine, **theirs}).encode("latin-1"))
-    _note_kept(staging, kept)
+    # (what's in a folder that's a link is copied: it may be on another disk, and that folder stays as it is)
+    linked = {rel for rel in kept if any(safearchive.is_link(server_dir / p) for p in PurePosixPath(rel).parents if str(p) != ".")}
+    _note_kept(staging, [rel for rel in kept if rel not in linked])
     for rel in kept:
         (new / rel).parent.mkdir(parents=True, exist_ok=True)
-        os.replace(server_dir / rel, new / rel)
+        if rel not in linked:
+            os.replace(server_dir / rel, new / rel)
+        elif (server_dir / rel).is_dir():
+            for path, name in Links(server_dir / rel).walk():
+                (new / rel / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, new / rel / name)
+        else:
+            shutil.copy2(server_dir / rel, new / rel)
     if locked - opened:
         log.warning("restoring: the backup's %s couldn't be opened (%s); the server's own were kept",
                     " and ".join(sorted(locked - opened)), why)

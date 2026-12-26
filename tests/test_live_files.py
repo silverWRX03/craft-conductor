@@ -81,7 +81,7 @@ def test_an_export_of_a_running_server(hub_env, tmp_path, monkeypatch):
     d = hub_env[0].get("alpha")
     db, data = luckperms(d.m.server_dir)
     walk = transfer._walk
-    monkeypatch.setattr(transfer, "_walk", lambda folder: [*walk(folder), (folder / "mods" / "gone.tmp", "mods/gone.tmp")])
+    monkeypatch.setattr(transfer, "_walk", lambda folder, *a: [*walk(folder, *a), (folder / "mods" / "gone.tmp", "mods/gone.tmp")])
     dest = tmp_path / "out" / "x.craft-conductor.zip"
     if os.name == "nt":
         with locked(db):

@@ -20,7 +20,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import config as configmod, livefiles, ownfiles, perf
+from . import backup, config as configmod, livefiles, ownfiles, perf, safearchive
 from .properties import write_properties
 from .removal import rmtree
 from .snapshots import PACK_STATE
@@ -46,16 +46,53 @@ class RehearsalError(Exception):
     pass
 
 
-def folder_size(path: Path) -> int:
+def folder_size(path: Path, never=()) -> int:
+    """How much the copy of a server's folder takes: with what its links lead to, as they're copied."""
     total = 0
-    for dirpath, dirnames, filenames in os.walk(path):
-        dirnames[:] = [d for d in dirnames if d not in SKIP]
-        for name in filenames:
-            try:
-                total += os.lstat(os.path.join(dirpath, name)).st_size
-            except OSError:
-                pass
+    for file, _ in backup.Links(path, never).walk(SKIP, inner=False):
+        try:
+            total += file.stat().st_size
+        except OSError:
+            pass
     return total
+
+
+def _copy_server(src: Path, dst: Path, never=()) -> None:
+    """The server's folder without what isn't needed to run. A link's own copy is of what it leads to: with the link in
+    it, the copy's Minecraft would open the real world (#700)."""
+    links = backup.Links(src, never)
+
+    def copy(src: Path, dst: Path, prefix: str, through: tuple[str, ...]) -> None:
+        linked = []
+
+        def leave(folder: str, names: list[str]) -> list[str]:
+            out = []
+            for name in names:
+                path = Path(folder) / name
+                rel = prefix + path.relative_to(src).as_posix()
+                # (each world's session.lock is locked while the server runs, and Windows won't let it be read: the copy
+                # makes its own as it starts)
+                if name == "session.lock" or rel in SKIP:
+                    out.append(name)
+                elif safearchive.is_link(path):
+                    if not links.stays(path, rel):
+                        out.append(name)
+                        linked.append((path, rel, dst / path.relative_to(src)))
+                elif links.skips(path, through):
+                    out.append(name)
+            return out
+        shutil.copytree(src, dst, symlinks=True, copy_function=_copy_live, ignore=leave)
+        for path, rel, to in linked:
+            try:
+                found = links.follow(path, through)
+            except FileNotFoundError as e:
+                log.warning("the copy is made without %s: %s", rel, e)
+                continue
+            if found is not None and found[0].is_dir():
+                copy(found[0], to, rel + "/", found[1])
+            elif found is not None and found[0].is_file():
+                _copy_live(str(found[0]), str(to))
+    copy(src, dst, "", ())
 
 
 def _copy_live(src: str, dst: str) -> None:
@@ -220,7 +257,8 @@ class Rehearsal:
     def _copy(self) -> None:
         m = self.d.m
         cfg = m.config
-        size = folder_size(m.server_dir)
+        never = [cfg.backups.dir, cfg.state_dir]
+        size = folder_size(m.server_dir, never)
         free = shutil.disk_usage(cfg.state_dir if cfg.state_dir.exists() else cfg.root).free
         if free < size * 1.2 + 1_000_000_000:
             raise RehearsalError(f"not enough free disk space for a copy of the server ({size / 1e9:.1f} GB "
@@ -231,11 +269,7 @@ class Rehearsal:
         try:
             if proc:  # save everything, and keep the world files still while they're copied
                 proc.pause_saving()
-            # (each world's session.lock is locked while the server runs, and Windows won't let it be
-            # read: the copy makes its own as it starts)
-            shutil.copytree(m.server_dir, self.root / "server", symlinks=True, copy_function=_copy_live,
-                            ignore=lambda d, names: [n for n in names if n == "session.lock"
-                                                     or (n in SKIP and Path(d) == m.server_dir)])
+            _copy_server(m.server_dir, self.root / "server", never)
         finally:
             if proc:
                 proc.resume_saving()

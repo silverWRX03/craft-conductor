@@ -5389,5 +5389,6 @@
   "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "이 모드들이 문제인 것 같습니다: {mods}(파일이 손상되었습니다: \"{file}\")",
   "{mod}: its file is damaged.": "{mod}: 파일이 손상되었습니다.",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}(플레이어 핑을 위한 Craft Conductor 자체 도우미): 파일이 손상되었습니다.",
-  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path}을(를) 확인하지 못했습니다({why}). 그 안의 링크가 여기로 이어질 수 있어 모두 그대로 둡니다. 원하지 않으면 직접 삭제하세요"
+  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path}을(를) 확인하지 못했습니다({why}). 그 안의 링크가 여기로 이어질 수 있어 모두 그대로 둡니다. 원하지 않으면 직접 삭제하세요",
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder}은(는) 없는 폴더로 연결되는 링크입니다(그 디스크가 연결되어 있나요?)"
 }

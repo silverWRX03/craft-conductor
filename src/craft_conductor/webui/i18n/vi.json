@@ -5389,5 +5389,6 @@
   "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "Có vẻ các mod này gây ra sự cố: {mods} (tệp của nó bị hỏng: \"{file}\")",
   "{mod}: its file is damaged.": "{mod}: tệp của nó bị hỏng.",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (công cụ hỗ trợ của chính Craft Conductor cho ping của người chơi): tệp của nó bị hỏng.",
-  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "không xem được {path} ({why}), và một liên kết trong đó có thể dẫn tới đây, nên tất cả những thứ này ở lại; hãy tự xóa nếu bạn không muốn giữ"
+  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "không xem được {path} ({why}), và một liên kết trong đó có thể dẫn tới đây, nên tất cả những thứ này ở lại; hãy tự xóa nếu bạn không muốn giữ",
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} là liên kết đến một thư mục không có ở đó (ổ đĩa của nó đã được cắm chưa?)"
 }
