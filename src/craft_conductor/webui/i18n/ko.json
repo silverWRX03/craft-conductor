@@ -3789,6 +3789,7 @@
   "{mod} has a name Craft Conductor can't list": "{mod}의 이름은 Craft Conductor가 목록에 넣을 수 없습니다",
   "{mod} only runs on players' computers: it stays with Players": "{mod}은(는) 플레이어 컴퓨터에서만 실행됩니다. 플레이어에 그대로 둡니다",
   "{mod} is already listed": "{mod}은(는) 이미 목록에 있습니다",
+  "{mod} is already listed, from {site}": "{mod}은(는) 이미 {site}에서 추가되어 목록에 있습니다",
   "couldn't check {mod}'s required mods: {reason}": "{mod}에 필요한 모드를 확인하지 못했습니다: {reason}",
   "can't add {mod}: {reason}": "{mod}을(를) 추가할 수 없습니다: {reason}",
   "can't add {mod}: no compatible build": "{mod}을(를) 추가할 수 없습니다: 호환되는 빌드가 없습니다",

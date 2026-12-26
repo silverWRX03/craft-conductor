@@ -3789,6 +3789,7 @@
   "{mod} has a name Craft Conductor can't list": "اسم {mod} لا يستطيع Craft Conductor إدراجه في القائمة",
   "{mod} only runs on players' computers: it stays with Players": "لا يعمل {mod} إلا على أجهزة اللاعبين: يبقى ضمن اللاعبون",
   "{mod} is already listed": "{mod} موجود في القائمة بالفعل",
+  "{mod} is already listed, from {site}": "{mod} موجود في القائمة بالفعل، من {site}",
   "couldn't check {mod}'s required mods: {reason}": "تعذّر فحص الإضافات التي يحتاجها {mod}: {reason}",
   "can't add {mod}: {reason}": "لا يمكن إضافة {mod}: {reason}",
   "can't add {mod}: no compatible build": "لا يمكن إضافة {mod}: لا يوجد إصدار متوافق",

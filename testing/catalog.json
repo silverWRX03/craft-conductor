@@ -11594,5 +11594,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1356,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server, add Just Enough Items from Modrinth in the mod browser, then switch the source to CurseForge and add it there too. The second time nothing is added, and the message says that it's already listed, from Modrinth. After the update there's one JEI file in the mods folder. (#717)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
