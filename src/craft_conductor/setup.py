@@ -64,12 +64,13 @@ OTHERS = {"server-ip": "", "enable-query": "false", "query.port": "25565", "acce
           "broadcast-console-to-ops": "true", "broadcast-rcon-to-ops": "true", "chat-spam-threshold-seconds": "10",
           "command-spam-threshold-seconds": "10", "enable-code-of-conduct": "false", "enable-jmx-monitoring": "false",
           "enable-legacy-status": "true", "key-rotation-period-seconds": "60",
-          "function-permission-level": "2", "generator-settings": "{}", "initial-disabled-packs": "", "initial-enabled-packs": "vanilla",
+          "function-permission-level": "2", "generator-settings": "{}",
           "log-ips": "true", "max-chained-neighbor-updates": "1000000", "pause-when-empty-seconds": "60",
           "prevent-proxy-connections": "false", "previews-chat": "false", "rate-limit": "0", "region-file-compression": "deflate",
           "resource-pack-id": "", "resource-pack-prompt": "", "status-heartbeat-interval": "0", "text-filtering-config": "",
           "text-filtering-version": "0", "use-native-transport": "true", "max-build-height": "256", "snooper-enabled": "true",
           "announce-player-achievements": "true"}
+WORLDS_PACKS = ("initial-enabled-packs", "initial-disabled-packs")
 MOST_OTHERS = 50  # settings of a modpack's that are named and that no page has
 _NOT_TEXT = re.compile("[\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")  # (controls, and what turns the direction of a line around)
 # Everyone invited can read Activity: these are named there without their values. A seed tells a player where everything in
@@ -820,8 +821,6 @@ def _plain(key: str, value: str) -> str:
         return "true" if value == "true" else "false"
     if names := {"difficulty": DIFFICULTIES, "gamemode": GAMEMODES}.get(key):
         return names[int(value)] if value in ("0", "1", "2", "3") else value
-    if key == "initial-enabled-packs":  # (Fabric adds its own by itself: vanilla,fabric,fabric-convention-tags-v2)
-        return ",".join(x for x in map(str.strip, value.split(",")) if x != "fabric" and not x.startswith("fabric-"))
     if key == "level-type":
         return {"default": "normal", "largebiomes": "large_biomes"}.get(value, value)
     return str(int(value)) if re.fullmatch(r"-?\d{1,10}", value) else value
@@ -838,8 +837,9 @@ def _shown(key: str, value: str) -> str:
 
 def other_settings(now: dict[str, str], before: dict[str, str]) -> list[str]:
     """The settings from a modpack (``now``) that no page has and that aren't as usual, nor as they were: Minecraft's own, and
-    any a mod reads there (#731). Not what a server keeps as its own: that never comes from a modpack."""
-    return [k for k, v in now.items() if k not in SETTINGS and not servers_own(k) and v.strip()
+    any a mod reads there (#731). Not what a server keeps as its own: that never comes from a modpack. Nor the data packs of
+    a new world: the loader writes the names of all the mods' own there."""
+    return [k for k, v in now.items() if k not in SETTINGS and k not in WORLDS_PACKS and not servers_own(k) and v.strip()
             and not _same(k, v, before.get(k, OTHERS.get(k, "")))
             and (k != "query.port" or _same("enable-query", now.get("enable-query", ""), "true"))][:MOST_OTHERS]  # (off: it does nothing)
 
