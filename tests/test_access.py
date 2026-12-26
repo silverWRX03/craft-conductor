@@ -646,11 +646,23 @@ def test_a_new_server_starts_without_an_earlier_ones_rights(hub_env):
     hub, c = hub_env
     owner_ready(hub, c)
     person, pid = invite(hub, c, "Sam", {"alpha": ["status.view", "server.power"], "main": ["status.view"]})
+    hub.add_join_request("alpha", "Newbie", "198.51.100.4")
     without_folder(hub, "alpha")
     status, made, _ = c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Alpha", "accept_eula": True})
     assert status == 200 and made["id"] == "alpha", made
     assert person.get("/api/servers/alpha/status")[0] == 404
     assert set(hub.ui.users.subject(pid).grants) == {"main"}
+    assert c.get("/api/servers/alpha/join-requests")[1]["requests"] == []
+
+
+def test_a_new_server_has_no_requests_of_a_deleted_one(hub_env):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    assert hub.add_join_request("alpha", "Newbie", "198.51.100.4") == "asked"
+    assert c.post("/api/hub/delete", {"id": "alpha", "delete_files": True})[0] == 200
+    status, made, _ = c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Alpha", "accept_eula": True})
+    assert status == 200 and made["id"] == "alpha", made
+    assert c.get("/api/servers/alpha/join-requests")[1]["requests"] == []
 
 
 def test_a_folder_that_was_away_keeps_its_rights(hub_env):
