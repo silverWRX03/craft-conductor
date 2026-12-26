@@ -16,6 +16,7 @@ import re
 import shutil
 import sys
 import tomllib
+import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -116,7 +117,8 @@ def noted(root: Path) -> dict:
     w = data.get("world") if isinstance(data.get("world"), dict) else {}
     chosen_world = {"world": text(w, "world", WORLD_CHOICE), "name": text(w, "name"), "version": text(w, "version") or None,
                     "mods": texts(w, "mods"), "older_ok": w.get("older_ok") is True,
-                    "folder": f if safearchive.plain_name(f := text(w, "folder")) else ""}
+                    "folder": f if safearchive.plain_name(f := text(w, "folder")) else "",
+                    "own": texts(w, "own") if isinstance(w.get("own"), list) else None}
 
     def settings(d: object) -> dict[str, str]:
         ok = isinstance(d, dict) and all(isinstance(v, str) and re.fullmatch(r"[\w.-]+", k, re.ASCII) and not servers_own(k) for k, v in d.items())
@@ -175,7 +177,8 @@ def _is_upload(spec: SetupSpec) -> bool:
 
 
 def _chosen_world(spec: SetupSpec) -> dict:
-    """The world to bring in, as it's noted. ``folder``: the one it was put in, in the server's (_world_in_its_place)."""
+    """The world to bring in, as it's noted. ``folder``: the one it was put in, in the server's (_world_in_its_place), and
+    ``own``: which of the modpack's files for it it has itself (None: that modpack isn't in yet)."""
     from . import world
     source, upload = spec.world_source, _is_upload(spec)
     try:
@@ -183,7 +186,7 @@ def _chosen_world(spec: SetupSpec) -> dict:
     except (OSError, world.WorldError):
         info = {}  # (said when it's brought in)
     return {"world": spec.world, "name": source.stem if upload else info.get("name") or source.name,
-            "version": info.get("version"), "mods": info.get("mods") or [], "older_ok": spec.world_older_ok, "folder": ""}
+            "version": info.get("version"), "mods": info.get("mods") or [], "older_ok": spec.world_older_ok, "folder": "", "own": None}
 
 
 def _choices(spec: SetupSpec, chosen_world: dict | None) -> dict:
@@ -197,10 +200,10 @@ def _note(root: Path, server_dir: Path, spec: SetupSpec) -> None:
     """Note what this try is asked for, before anything is made of it: a try that can't be noted stops here."""
     before, source = noted(root).get("world"), spec.world_source
     if source is None:  # (none, or the one of the try before, which is in the server already)
-        chosen_world = before and {**before, "older_ok": before["older_ok"] or spec.world_older_ok}
+        chosen_world = before and {**before, "older_ok": before["older_ok"] or spec.world_older_ok, "own": None}
     elif source == kept_world(root):
         # (still to be brought in: what's in the folder the try before had for it may be the modpack's own world)
-        chosen_world = {**before, "older_ok": before["older_ok"] or spec.world_older_ok, "folder": ""}
+        chosen_world = {**before, "older_ok": before["older_ok"] or spec.world_older_ok, "folder": "", "own": None}
     else:
         chosen_world = _chosen_world(spec)
     if before and chosen_world["world"] != before["world"]:
@@ -259,6 +262,16 @@ def _clear_away(server_dir: Path) -> None:
                 rmtree(p, ignore_errors=True)
 
 
+def _put_by(level: Path) -> Path:
+    """Keep the world at ``level`` under another name (the answer)."""
+    n, kept = 2, level.with_name(level.name + "-old")
+    while _sides(kept) or kept.exists():
+        n, kept = n + 1, level.with_name(f"{level.name}-old{n}")
+    for folder in _sides(level):
+        os.rename(folder, kept.with_name(kept.name + folder.name[len(level.name):]))
+    return kept
+
+
 def _make_way(level: Path, packs: dict) -> None:
     """The chosen world is about to come to ``level``. A modpack's own world gives way to it, and leaves what it brings
     for any world. A world setup doesn't know (the first try's test start made it, or it was put there by hand) is
@@ -272,11 +285,7 @@ def _make_way(level: Path, packs: dict) -> None:
     known = {p.split("/")[0] for p in theirs}
     if not any(world.of_a_world(p.name) and (folder != level or p.name not in known) for folder in _sides(level) for p in folder.iterdir()):
         return
-    n, kept = 2, level.with_name(level.name + "-old")
-    while _sides(kept) or kept.exists():
-        n, kept = n + 1, level.with_name(f"{level.name}-old{n}")
-    for folder in _sides(level):
-        os.rename(folder, kept.with_name(kept.name + folder.name[len(level.name):]))
+    kept = _put_by(level)
     for p in theirs:
         if not world.of_a_world(p.split("/")[0]) and (kept / p).is_file():
             (level / p).parent.mkdir(parents=True, exist_ok=True)
@@ -290,6 +299,7 @@ def world_back(root: Path, server_dir: Path) -> None:
     from . import packupdate
     place = brought_in(root, server_dir)
     if place == _aside(root):
+        _packs_world_out(root, server_dir)
         place = server_dir / (noted(root)["world"]["folder"] or "world")
         _make_way(place, packupdate.load_state(root)["files"])
         _remove_world(place)
@@ -366,6 +376,100 @@ def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
     return out
 
 
+def _still_the_packs(path: Path, below: Path, new: bool, sha1: str) -> bool:
+    """Whether a file is as the modpack put it there (or was putting it there), where there was none before."""
+    from .http import sha1_file
+    if not new or any(safearchive.is_link(p) for p in (path, *path.parents) if p.is_relative_to(below)) or not path.is_file():
+        return False
+    return not sha1 or sha1_file(path) == sha1
+
+
+def _of_the_world(server_dir: Path, there: Path) -> list[str]:
+    """The files of the world at ``there``, without what a modpack can bring for any world, as paths in the server's folder."""
+    from . import world
+    out = []
+    for top in _sides(there):
+        for folder, dirs, files in os.walk(top):
+            here = Path(folder)
+            its = [n for n in dirs + files if here != top or world.of_a_world(n)]
+            dirs[:] = [d for d in dirs if d in its and not safearchive.is_link(here / d)]
+            out += [(here / n).relative_to(server_dir).as_posix() for n in its if n not in dirs]
+    return out
+
+
+def _same_folder(a: Path, b: Path) -> bool:
+    """...also by a name in other capitals, on a disk where that's the same one."""
+    try:
+        return a == b or str(a).lower() == str(b).lower() and os.path.samefile(a, b)
+    except OSError:  # (one isn't there)
+        return False
+
+
+def _take_out(files: list[Path], below: Path) -> None:
+    """Delete files, and the folders that are empty then."""
+    for path in sorted(files, key=lambda p: p.name != "level.dat"):  # (first: what's left when this is cut off is no world)
+        private.unlink(path)
+        for folder in path.parents:
+            try:
+                if folder == below:
+                    break
+                folder.rmdir()
+            except OSError:  # (there's something in it)
+                break
+
+
+def _packs_world_out(root: Path, server_dir: Path) -> None:
+    """The next try starts without what the last one's modpack put in the world's folder (#653). Only files that are still
+    as it put them there go, and its own world only when all of it is. One that was changed since is kept under another
+    name; one that setup doesn't know stays, and so does anything a version before this list put there."""
+    from . import world
+    if not (files := _packs_files(root)):
+        return
+    chosen, mine = noted(root).get("world") or {}, brought_in(root, server_dir)
+    level = read_properties(server_dir / "server.properties").get("level-name") or "world"
+    tops = {p.split("/")[0] for p in files}
+    names = {level, *(p.split("/")[0] for p in files if p.count("/") == 1 and p.endswith("/level.dat"))}
+    for name in names - {n + side for n in names for side in _SIDES if side}:
+        there = server_dir / name
+        tops_here = {t: side for t in tops for side in _SIDES if _same_folder(server_dir / t, server_dir / (name + side))}
+        theirs = {p: x for p, x in files.items() if p.split("/")[0] in tops_here}
+        # What it brought for its own world, and for any: by their place in the world's folder.
+        its_world, extras = {}, {}
+        for p, x in theirs.items():
+            top, inside = p.split("/", 1)
+            if not tops_here[top]:
+                (its_world if world.of_a_world(inside.split("/")[0]) else extras)[inside] = p
+        if theirs and mine and chosen["own"] is not None and _same_folder(there, server_dir / chosen["folder"]):
+            # The person's own (set aside, it may have the modpack's files in it already): it stays, without them.
+            _take_out([mine / x for x, p in extras.items()
+                       if x not in chosen["own"] and theirs[p][1] and _still_the_packs(mine / x, mine, *theirs[p])], mine)
+        if not theirs or mine and _same_folder(there, mine):
+            continue
+        same = {p for p, x in theirs.items() if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *x)}
+        if {p.lower() for p in _of_the_world(server_dir, there)} <= {p.lower() for p in same}:
+            _take_out([server_dir / p for p in same], server_dir)
+        # Opened by Minecraft: all of its files are there, and some have changed. Else it may have been put there by hand.
+        elif any(p in same and theirs[p][1] for p in its_world.values()) and all(
+                theirs[p][0] and (server_dir / p).exists() for x, p in its_world.items() if x != "session.lock"):
+            log.info("the last modpack's world was changed since it was put there: it's kept as %s", _put_by(there).name)
+    private.unlink(_packs_list(root))  # (last: cut off before, all of this is done again)
+
+
+def _its_own(source: Path, paths: list[str]) -> list[str]:
+    """Which of these files, that a modpack brings for any world, the person's world (a folder or a .zip) has itself."""
+    from . import world
+    if source.is_dir():
+        return [p for p in paths if os.path.lexists(source / p)]
+    try:
+        with zipfile.ZipFile(source) as z:
+            names = [n.replace("\\", "/") for n in z.namelist()]
+        prefix = world._world_prefix(names)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return paths  # (said when it's brought in)
+    have = {n[len(prefix):].casefold() for n in names if n.startswith(prefix)}
+    return [p for p in paths if p.casefold() in have]
+
+
 def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
     """After the modpack: the server's settings now say which folder its world is in. The chosen one goes there, or
     (spec.world_source) is about to be brought in there."""
@@ -379,7 +483,9 @@ def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
         if spec.world_source is None:  # (never a new world instead)
             raise ConfigError("the uploaded world isn't here any more; upload it again")
     _make_way(level, packupdate.load_state(root)["files"])
-    _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name}})
+    packs = [p[len(level.name) + 1:] for p in _packs_files(root) if p.lower().startswith(level.name.lower() + "/")]
+    own = _its_own(there or spec.world_source, [p for p in packs if not world.of_a_world(p.split("/")[0])])
+    _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name, "own": own}})
     if there:
         spec.world_source = None
         _move_world(there, level, back=True)
@@ -533,7 +639,7 @@ def as_chosen(cfg: configmod.Config) -> dict:
         pins={k: {"version": p.version, "minecraft": p.minecraft} for k, p in cfg.pins.items() if held.get(k) != p.version},
         # (downloaded by hand and loaded: they needn't be again)
         manual=sorted(p.name for p in cfg.manual_dir.glob("*.jar")) if cfg.manual_dir and cfg.manual_dir.is_dir() else [],
-        world={k: v for k, v in note["world"].items() if k != "folder"} if note.get("world") else None)
+        world={k: v for k, v in note["world"].items() if k not in ("folder", "own")} if note.get("world") else None)
     return out
 
 
@@ -823,6 +929,7 @@ def configure(root: Path, spec: SetupSpec) -> configmod.Config:
     if is_pending(root):  # (not a mod check's or a trial's copy, or the terminal wizard)
         spec.unfinished = root
         server_dir = configmod.load(root).server.dir if (root / configmod.CONFIG_NAME).exists() else root / "server"
+        _packs_world_out(root, server_dir)  # (first: the settings still say which folder that modpack's world is in)
         _settings_back(root, server_dir)
         _note(root, server_dir, spec)
         world_back(root, server_dir)

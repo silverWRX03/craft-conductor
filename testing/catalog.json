@@ -11124,6 +11124,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1293,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server from a modpack that brings a world of its own (one that you make for this with Make a modpack… and a world folder added under overrides will do), and let setup fail after the modpack is in: pick a mod with it that stops Minecraft. On the setup page, take the modpack and that mod off, leave New world selected with a seed, and press Create my server: the server has a new world with that seed (/seed in the console), and nothing of the modpack's world is left in its folder. Do it again with a modpack that only brings data packs and a world of your own, which has a data pack with the same name as one of them: without the modpack, your world has its own data pack and not the modpack's others. (#653)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1294,
     "section": "0.31.5 candidate fixes",
     "step": "Stop a Fabric server that has a mod with a settings file. Copy that mod's .jar in the mods folder under another name, and damage the copy: write 4 other bytes over the middle of the packed fabric.mod.json (with a hex editor, or ask Claude), so that the file still opens as a .zip but that one file in it doesn't unpack. Press Start: Craft Conductor doesn't stop with \"Error -3 while decompressing data\". Either the server starts, or the Dashboard shows under What went wrong what Minecraft said. Remove the copy: the server starts, and the mod's settings are still named after it. (#655)",
