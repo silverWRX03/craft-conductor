@@ -525,6 +525,8 @@ Nothing changes until you press **Save settings**. It stays at the bottom of the
 - **CPU cores it may use:** **All** (the default), or a number: the server then only uses that many of the computer's cores, leaving the others for other servers and everything else. Not on Macs (macOS doesn't allow it).
 - **Lower priority:** the computer serves this server after everything else when it's busy. Good for a server friends use now and then, next to your main one.
 
+**PvP, monsters, the Nether and command blocks** (under **Advanced server settings**): from Minecraft 1.21.9 on, the world keeps these as game rules, and `server.properties` no longer decides them. The switches show what the running game uses, and a change works at once, without a restart. While the server is off they're greyed out: start it to see and change them. **Spawn animals** and **Spawn villagers** do nothing any more from Minecraft 1.21.2 on, so they're greyed out there.
+
 **Schedule:** the server's hours, scheduled restart and backups have their own page now (see **Schedule**).
 
 **Server icon:** the picture players see next to the server in Minecraft's server list (`server-icon.png`). **Choose a picture…** takes any picture and makes it 64 × 64 (the middle of one that isn't square); **Remove** goes back to Minecraft's own. Minecraft shows a new icon from the next restart. The server's card on **Your servers** shows it too, and friends get it with their setup. People you invited can change it if they may change everyday settings.

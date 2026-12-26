@@ -6553,10 +6553,25 @@ class Api:
             **self._schedule_info(),
             "tunnel_address": c.tunnel_address,
             "port": number(read_properties(self.m.server_dir / "server.properties"), "server-port", 25565),
-            "properties": serverprops.current(read_properties(self.m.server_dir / "server.properties")),
+            **self._properties(),
             "properties_schema": serverprops.schema(),
             "choices": {"strategy": configmod.STRATEGIES, "mod_channel": configmod.CHANNELS},
         }
+
+    def _game_settings(self, max_age: float = 30) -> dict[str, str]:
+        """The settings that this Minecraft has as game rules, as the running game says ({}: it's off, or doesn't answer)."""
+        from . import worldtools
+        if not (self.d.proc and self.d.state == "running"):
+            return {}
+        return worldtools.read_settings(self.d.proc, self.m.lock.minecraft, max_age)
+
+    def _properties(self) -> dict:
+        """The advanced settings. The ones that this Minecraft has as game rules are what the game uses, and left out
+        when that isn't known: what server.properties says of them does nothing there (#725)."""
+        from . import worldtools
+        props, rules = serverprops.current(read_properties(self.m.server_dir / "server.properties")), worldtools.setting_rules(self.m.lock.minecraft)
+        return {"properties": {k: v for k, v in props.items() if k not in rules} | (self._game_settings() if rules else {}),
+                "game_rules": list(rules), "gone_settings": worldtools.gone_settings(self.m.lock.minecraft)}
 
     def _schedule_info(self) -> dict:
         import datetime as dt
@@ -6603,9 +6618,21 @@ class Api:
             reach.write_state(self.m.config.state_dir, opted_out=True)
 
     def save_settings(self, q, b) -> dict:
+        from . import worldtools
         b = dict(b)
         advanced = serverprops.validate(b.pop("properties", None))
         whitelist_off_ok = b.pop("whitelist_off_ok", None) is True
+        # Those that are game rules in this version go to the game, not into the file (#725). Compared with the same answer
+        # as access.body_needs had just before, so nothing is set here that it didn't look at.
+        rules = {k: advanced.pop(k) for k in worldtools.setting_rules(self.m.lock.minecraft) if k in advanced}
+        if rules:
+            now = self._game_settings(max_age=60)
+            rules = {k: v for k, v in rules.items() if now.get(k) != v}
+            if rules and not now:
+                raise ApiError(409, "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs")
+        # (what's in the file of a setting that does nothing any more stays as it is, #740)
+        for key in worldtools.gone_settings(self.m.lock.minecraft):
+            advanced.pop(key, None)
         before = read_properties(self.m.server_dir / "server.properties").get("white-list", "false")
         warned = advanced.get("white-list") == "false" and before == "true" and self._whitelist_off(whitelist_off_ok)
         port = b.pop("port", None)
@@ -6666,5 +6693,6 @@ class Api:
             if "white-list" in changed:
                 self._whitelist_changed(changed["white-list"] == "true", warned)
         self.web.hub.whitelist_when_reachable()  # (a playit.gg address saved: it can be reached now)
+        missed = worldtools.change_settings(self.d.proc, self.m.lock.minecraft, rules) if rules else []
         log.info("settings saved")
-        return {"ok": True}
+        return {"ok": True, "not_set": missed}

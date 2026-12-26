@@ -947,16 +947,19 @@ function browserPanel(params, host) {
 // ------------------------------------------------------------ advanced settings
 // Every other server.properties setting, grouped; edits `values` (key -> string) in place.
 const WORLD_CARD_PROPS = ["level-seed", "level-type", "generate-structures", "hardcore"];
-function propsEditor(schema, values) {
+// `off`: the ones that can't be changed now, each with why (key -> text): greyed out, and saying so.
+function propsEditor(schema, values, off = {}) {
   const pretty = (c) => c.replace(/^minecraft:/, "").replace(/_/g, " ").replace(/^./, (x) => x.toUpperCase());
   const choice = (c) => (WORLD_TYPES.find(([v]) => v === c) || [c, pretty(c)])[1];  // (a world type by its name, as on New server)
   const field = (p) => {
     const set = (v) => { values[p.key] = String(v); };
-    const hint = p.help ? h("span", { class: "muted small" }, p.help) : null;
+    const why = off[p.key], help = why || p.help;
+    const hint = help ? h("span", { class: "muted small" }, help) : null;
     if (p.kind === "bool") {
-      return h("label", { class: "row prop-bool" },
-        h("input", { type: "checkbox", checked: values[p.key] === "true", onchange: (e) => set(e.target.checked) }),
-        h("span", {}, p.label, hint ? h("br") : null, hint));
+      const box = h("input", { type: "checkbox", checked: values[p.key] === "true", disabled: !!why, onchange: (e) => set(e.target.checked) });
+      box.indeterminate = !!why && values[p.key] === undefined;  // (not known: neither on nor off)
+      return h("label", { class: "row prop-bool" }, box,
+        h("span", {}, why ? h("span", { class: "not-yours" }, p.label) : p.label, hint ? h("br") : null, hint));
     }
     let input;
     if (p.kind === "int") input = h("input", { type: "number", min: p.min, max: p.max, value: values[p.key], oninput: (e) => set(e.target.value) });
@@ -969,6 +972,15 @@ function propsEditor(schema, values) {
   const groups = [...new Set(schema.map((p) => p.group))];
   return h("div", { class: "props" }, groups.map((g) => h("fieldset", {},
     h("legend", {}, g), h("div", { class: "grid" }, schema.filter((p) => p.group === g).map(field)))));
+}
+const GONE_SETTING = "Does nothing any more in this Minecraft version.";
+const goneSettings = (minecraft) => minecraftSince(minecraft, [1, 21, 2]) ? { "spawn-animals": GONE_SETTING, "spawn-npcs": GONE_SETTING } : {};
+// Whether a Minecraft version (as on New server: "latest" too) is this release or newer.
+function minecraftSince(version, release) {
+  const m = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(version || "");
+  if (!m) return version === "latest";
+  const v = [m[1], m[2], m[3] || 0].map(Number), i = v.findIndex((x, n) => x !== release[n]);
+  return i < 0 || v[i] > release[i];
 }
 // Only the settings that differ from `base`, so untouched ones keep Minecraft's own defaults.
 function changedProps(values, base) {

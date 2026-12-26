@@ -5420,5 +5420,9 @@
   "Changing this is the owner's (or someone they gave it to)": "Changer ceci revient au propriétaire (ou à qui il l'a confié)",
   "What's greyed out here is the owner's to change (or someone they gave it to).": "Ce qui est grisé ici revient au propriétaire (ou à qui il l'a confié).",
   "This server has no invite links yet: they're made when the owner opens this page.": "Ce serveur n'a pas encore de liens d'invitation : ils sont créés quand le propriétaire ouvre cette page.",
-  "No mod has config files here yet.": "Aucun mod n'a encore de fichiers de configuration ici."
+  "No mod has config files here yet.": "Aucun mod n'a encore de fichiers de configuration ici.",
+  "Does nothing any more in this Minecraft version.": "N'a plus aucun effet dans cette version de Minecraft.",
+  "Start the server to see and change this: this Minecraft version keeps it in the world.": "Démarrez le serveur pour voir et modifier ceci : cette version de Minecraft le garde dans le monde.",
+  "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "Non modifié, car le jeu ne l'a pas confirmé : {settings}. Tout le reste est enregistré.",
+  "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "démarrez d'abord le serveur : le PvP, les monstres, le Nether et les blocs de commande ne peuvent être modifiés que pendant qu'il tourne"
 }

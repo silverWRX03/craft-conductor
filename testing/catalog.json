@@ -11690,5 +11690,29 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1381,
+    "section": "0.31.5 candidate fixes",
+    "step": "Take a throwaway server on Minecraft 1.21.9 or newer that runs, and write pvp=false in its server.properties by hand. In its Settings, under Advanced server settings, Players can hurt each other (PvP) is on: that's what the game uses. Change only the view distance and save: typing gamerule pvp in the console still says true. Turn PvP off and save: the console says false at once, without a restart, and server.properties isn't changed for it. Restart: it's still off. Stop the server: PvP, monsters, the Nether and command blocks are greyed out and say to start the server. On a server with Minecraft 1.21.8 or older all four work as before. (#725)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1382,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new throwaway server on the newest Minecraft, and under Advanced settings turn off PvP and Spawn monsters. Once it's up, its Settings page shows both off, and so does typing gamerule pvp and gamerule spawn_monsters in the console. Turn PvP on in Settings, then stop and start the server: it stays on. (#725)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1383,
+    "section": "0.31.5 candidate fixes",
+    "step": "In the Settings of a throwaway server on Minecraft 1.21.2 or newer, under Advanced server settings, Spawn animals and Spawn villagers are greyed out and say that they do nothing any more. The same goes for New server with such a version picked; pick 1.21.1 there, and both can be used. (#740)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

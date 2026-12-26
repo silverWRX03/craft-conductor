@@ -1,0 +1,206 @@
+"""Settings that Minecraft 1.21.9 made game rules (#725), and the two that do nothing any more since 1.21.2 (#740)."""
+
+import json
+import textwrap
+import time
+
+import pytest
+
+from craft_conductor import access, lock as lockmod, setup as setupmod, worldtools
+from craft_conductor.properties import read_properties, write_properties
+
+from test_access import owner_ready
+from test_hub import login
+from test_remote import invite
+from test_web import wait_for
+
+RULES = {"pvp": "true", "spawn_monsters": "true", "allow_entering_nether_using_portals": "true", "command_blocks_work": "true"}
+# As Minecraft 26.3 answers (commands.gamerule.* in its own language file). refuse.txt: rules it says nothing about.
+SERVER = textwrap.dedent("""\
+    import sys, pathlib, json
+    path = pathlib.Path("rules.json")
+    rules = json.loads(path.read_text()) if path.exists() else %r
+    say = lambda x: print("[12:00:00] [Server thread/INFO]: " + x, flush=True)
+    say('Done (0.1s)! For help, type "help"')
+    for line in sys.stdin:
+        cmd = line.split()
+        if cmd[:1] == ["stop"]:
+            break
+        if cmd[:1] != ["gamerule"]:
+            continue
+        with open("asked.txt", "a") as f:
+            f.write(line)
+        quiet = pathlib.Path("quiet.txt")
+        if quiet.exists() and quiet.read_text() in ("all", cmd[1]):
+            continue
+        if cmd[1] not in rules:
+            say("Incorrect argument for command at position 9: gamerule <--[HERE]")
+        elif len(cmd) == 2:
+            say(f"Game rule {cmd[1]} is currently set to {rules[cmd[1]]}")
+        else:
+            say(f"Game rule {cmd[1]} is {'already' if rules[cmd[1]] == cmd[2] else 'now'} set to {cmd[2]}")
+            rules[cmd[1]] = cmd[2]
+            path.write_text(json.dumps(rules))
+""" % RULES)
+BASE = "/api/servers/alpha"
+
+
+@pytest.fixture
+def new_minecraft(hub_env):
+    """A server of Minecraft 26.3 that runs, with old values in its server.properties."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    folder = d.m.server_dir
+    (folder / "fake_server.py").write_text(SERVER)
+    write_properties(folder / "server.properties", {"pvp": "false", "spawn-animals": "false"})
+    assert c.post(BASE + "/server/start")[0] == 200
+    wait_for(lambda: d.state == "running")
+    d.m.lock.minecraft = "26.3"
+    lockmod.save(d.m.config.root, d.m.lock)
+    return d, c, folder
+
+
+def rules_in(folder):
+    path = folder / "rules.json"
+    return {**RULES, **(json.loads(path.read_text()) if path.exists() else {})}
+
+
+def asked(folder):
+    path = folder / "asked.txt"
+    return path.read_text().splitlines() if path.exists() else []
+
+
+def test_which_version_has_what():
+    names = worldtools.setting_rules
+    assert names("1.21.8") == names("1.21.1") == names("1.20") == names("25w34b") == names(None) == {}
+    assert names("1.21.9") == names("1.21.10") == names("25w37a") == {
+        "allow-nether": "allowEnteringNetherUsingPortals", "pvp": "pvp", "spawn-monsters": "spawnMonsters", "enable-command-block": "commandBlocksEnabled"}
+    for version in ("1.21.11", "26.1", "26.3", "26.4-pre-3", "25w44a"):
+        assert names(version) == {"allow-nether": "allow_entering_nether_using_portals", "pvp": "pvp",
+                                  "spawn-monsters": "spawn_monsters", "enable-command-block": "command_blocks_work"}, version
+    assert worldtools.gone_settings("1.21.2") == worldtools.gone_settings("26.3") == ["spawn-animals", "spawn-npcs"]
+    assert worldtools.gone_settings("1.21.1") == worldtools.gone_settings(None) == []
+
+
+def test_the_settings_page_has_what_the_game_uses(new_minecraft):
+    d, c, folder = new_minecraft
+    s = c.get(BASE + "/settings")[1]
+    assert s["properties"]["pvp"] == "true" and s["properties"]["enable-command-block"] == "true"   # (the file says pvp=false)
+    assert s["gone_settings"] == ["spawn-animals", "spawn-npcs"] and len(s["game_rules"]) == 4
+    for _ in range(3):
+        c.get(BASE + "/settings")
+    assert len(asked(folder)) == 4          # (each is a line on the console: not asked at every look)
+    assert rules_in(folder) == RULES        # nothing in the world changed by looking
+
+
+def test_only_what_was_flipped_is_set(new_minecraft):
+    d, c, folder = new_minecraft
+    r = c.post(BASE + "/settings", {"warn_minutes": [5], "properties": {"view-distance": "8"}})
+    assert r[0] == 200 and rules_in(folder) == RULES and not any(len(x.split()) == 3 for x in asked(folder))
+    r = c.post(BASE + "/settings", {"properties": {"spawn-monsters": "false", "pvp": "true", "spawn-animals": "true"}})
+    assert r[0] == 200 and r[1]["not_set"] == []
+    assert rules_in(folder) == {**RULES, "spawn_monsters": "false"}
+    assert [x for x in asked(folder) if len(x.split()) == 3] == ["gamerule spawn_monsters false"]
+    props = read_properties(folder / "server.properties")
+    assert props["pvp"] == "false" and props["spawn-animals"] == "false" and "spawn-monsters" not in props  # (the file: as it was)
+    assert c.get(BASE + "/settings")[1]["properties"]["spawn-monsters"] == "false"
+
+
+def test_a_flip_the_game_does_not_confirm_is_said(new_minecraft):
+    d, c, folder = new_minecraft
+    assert c.get(BASE + "/settings")[1]["properties"]["pvp"] == "true"
+    (folder / "quiet.txt").write_text("spawn_monsters")
+    r = c.post(BASE + "/settings", {"properties": {"spawn-monsters": "false", "pvp": "false", "view-distance": "9"}})
+    assert r[0] == 200 and r[1]["not_set"] == ["spawn-monsters"]
+    assert rules_in(folder) == {**RULES, "pvp": "false"} and read_properties(folder / "server.properties")["view-distance"] == "9"
+
+
+def test_command_blocks_need_their_permission_here_too(new_minecraft, hub_env):
+    d, c, folder = new_minecraft
+    owner_ready(hub_env[0], c)
+    m, _ = invite(hub_env[0], c, "Robin", {"alpha": sorted(access.PRESETS["manager"])})
+    assert "players.op" not in access.PRESETS["manager"]
+    assert m.post(BASE + "/settings", {"properties": {"enable-command-block": "false"}})[0] == 403
+    assert m.post(BASE + "/settings", {"properties": {"enable-command-block": "true", "pvp": "false"}})[0] == 200   # (that one as it is)
+    assert rules_in(folder) == {**RULES, "pvp": "false"}
+    (folder / "quiet.txt").write_text("all")
+    d.proc.setting_rules = (None, {})        # (what it is isn't known: not a way around it)
+    for value in ("true", "false"):
+        assert m.post(BASE + "/settings", {"properties": {"enable-command-block": value}})[0] == 403
+
+
+def test_a_game_that_does_not_answer_or_is_off(new_minecraft):
+    d, c, folder = new_minecraft
+    (folder / "quiet.txt").write_text("all")
+    began = time.monotonic()
+    s = c.get(BASE + "/settings")[1]
+    assert not set(s["game_rules"]) & set(s["properties"]) and "view-distance" in s["properties"]   # not known, and not the file's
+    c.get(BASE + "/settings")
+    assert len(asked(folder)) == 1 and time.monotonic() - began < 30
+    assert c.post(BASE + "/server/stop")[0] == 200
+    wait_for(lambda: d.state == "stopped")
+    assert "pvp" not in c.get(BASE + "/settings")[1]["properties"]
+    status, r = c.post(BASE + "/settings", {"memory": "3G", "properties": {"pvp": "false"}})[:2]
+    assert status == 409 and "start the server first" in r["error"]
+    assert c.get(BASE + "/settings")[1]["memory"] != "3G"      # all of it or nothing
+    assert c.post(BASE + "/settings", {"properties": {"view-distance": "7"}})[0] == 200
+
+
+def test_an_older_minecraft_is_as_it_was(hub_env):
+    hub, c = hub_env
+    login(c)
+    s = c.get(BASE + "/settings")[1]
+    assert s["game_rules"] == s["gone_settings"] == [] and s["properties"]["pvp"] == "true"
+    assert c.post(BASE + "/settings", {"properties": {"pvp": "false", "spawn-animals": "false"}})[0] == 200
+    props = read_properties(hub.get("alpha").m.server_dir / "server.properties")
+    assert props["pvp"] == "false" and props["spawn-animals"] == "false"
+
+
+def test_a_new_server_gets_what_was_chosen_for_it_once(new_minecraft):
+    d, c, folder = new_minecraft
+    state = d.m.config.state_dir
+    worldtools.note_first(state, {"pvp": "false", "spawn-monsters": "true", "enable-command-block": "false", "view-distance": "4"})
+    assert json.loads((state / worldtools.FIRST_RULES).read_text()) == {"pvp": "false"}     # (not what's as usual)
+    assert c.post(BASE + "/server/stop")[0] == 200
+    wait_for(lambda: d.state == "stopped")
+    worldtools.first_rules(d.proc, d.m, wait=0.1)
+    assert worldtools.first_waiting(state)                     # that start failed: it's for the next
+    assert c.post(BASE + "/server/start")[0] == 200
+    wait_for(lambda: d.state == "running" and not worldtools.first_waiting(state))
+    assert rules_in(folder) == {**RULES, "pvp": "false"}
+    worldtools.first_rules(d.proc, d.m, wait=0.1)              # (nothing left to do)
+    assert sum(x == "gamerule pvp false" for x in asked(folder)) == 1
+
+
+def test_somebodys_newer_choice_wins(new_minecraft):
+    d, c, folder = new_minecraft
+    state = d.m.config.state_dir
+    d.proc.ask("gamerule pvp false", worldtools._confirmed("pvp"), timeout=10)
+    d.proc.ask("gamerule pvp true", worldtools._confirmed("pvp"), timeout=10)
+    worldtools.note_first(state, {"pvp": "false"})
+    worldtools.first_rules(d.proc, d.m, wait=0.1)
+    assert rules_in(folder)["pvp"] == "true" and not worldtools.first_waiting(state)
+
+
+def test_setup_notes_the_persons_and_the_packs_choices(hub_env, monkeypatch):
+    hub, c = hub_env
+    d = hub.get("alpha")
+    noted = lambda: json.loads((d.m.config.state_dir / worldtools.FIRST_RULES).read_text()) if worldtools.first_waiting(d.m.config.state_dir) else {}
+    monkeypatch.setattr(setupmod, "configure", lambda root, spec: write_properties(d.m.server_dir / "server.properties", {"pvp": "true", **spec.properties}))
+    monkeypatch.setattr(setupmod, "bring_in", lambda server_dir, spec: None)
+    # The modpack's file goes in after what was chosen, and turns the Nether off:
+    monkeypatch.setattr(setupmod, "whitelist_as_chosen", lambda server_dir, spec: write_properties(server_dir / "server.properties", {"allow-nether": "false"}))
+    monkeypatch.setattr(d, "check_only", lambda: (_ for _ in ()).throw(RuntimeError("far enough")))
+    spec = setupmod.SetupSpec(properties={"pvp": "false"})
+    with pytest.raises(RuntimeError, match="far enough"):
+        d._run_setup(spec)
+    assert noted() == {"pvp": "false", "allow-nether": "false"}
+    spec.world_source = "a world of one's own"
+    with pytest.raises(RuntimeError, match="far enough"):
+        d._run_setup(spec)
+    assert noted() == {"pvp": "false"}                          # only what the person picked
+    spec.properties = {}
+    with pytest.raises(RuntimeError, match="far enough"):
+        d._run_setup(spec)
+    assert noted() == {}
