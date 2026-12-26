@@ -11,6 +11,7 @@ temporary folder too, and a runner that only records (nothing on this computer i
 from __future__ import annotations
 
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -173,6 +174,38 @@ def test_a_tick_doesnt_look_through_the_games_again(uhub, tmp_path, monkeypatch)
     for ticks, times in (("", 0), ("?servers=1", 1), ("?servers=1&backups=1", 1), ("", 1)):
         assert c.get(PLAN + ticks)[0] == 200
         assert seen.count(deep) == times, ticks
+
+
+def test_a_folder_that_can_be_looked_at_again_counts_at_the_next_tick(uhub, tmp_path, monkeypatch):
+    """The list went on saying for 30 seconds that all stays, and nothing was asked, while Uninstall would have deleted the worlds."""
+    hub, c, runner, env, _ = uhub
+    login(c)
+    prism, world = tmp_path / "PrismLauncher", hub.get("alpha").m.server_dir / "world"
+    shut, other = prism / "instances" / "Mine" / ".minecraft" / "config", prism / "instances" / "Other" / ".minecraft" / "config"
+    for d in (shut, other, world):
+        d.mkdir(parents=True, exist_ok=True)
+    (world / "level.dat").write_bytes(b"mine")
+    monkeypatch.setattr(launchers, "prism_dirs", lambda *a, **k: [prism])
+    real, is_shut, seen = os.scandir, [True], []
+
+    def scandir(path="."):
+        seen.append(Path(path))
+        if is_shut[0] and Path(path) == shut:
+            raise PermissionError(13, "Access is denied", str(path))
+        return real(path)
+    monkeypatch.setattr(os, "scandir", scandir)
+
+    def shown():
+        plan = c.get(f"{PLAN}?servers=1")[1]
+        return "couldn't be looked at" in str(plan["parts"]), plan["servers"], plan["worlds"]
+    assert shown() == (True, 0, 0) == shown()
+    is_shut[0] = False
+    assert shown() == (False, 2, 1)
+    assert seen.count(other) == 1  # (the game that nothing was wrong with isn't looked through again)
+    status, started, _ = c.post(PLAN, {"password": "PASSWORD", "servers": True})
+    assert status == 200, started
+    _finish(c, started["id"])
+    assert runner.gone(world)  # (as the list says)
 
 
 def test_a_link_made_since_the_list_counts_when_uninstall_is_pressed(uhub, tmp_path, monkeypatch):
