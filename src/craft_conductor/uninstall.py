@@ -1932,9 +1932,7 @@ def _minecraft_part(inv: Inventory, mc: Path) -> Part | None:
                 out.removed.append(about(label, phrase("took the installations {names} out of {file}", names=_names(gone), file=f.name)))
         # (what belongs to an installation still in the launcher stays: its folder, its version, the backups)
         hold = [p for k in left for p in found.held.get(k, [])]
-        paths = found.paths
-        if hold:
-            paths = [p for p in _carve(paths, hold, inv.user_home) if not any(locations.inside(p, k) for k in hold)]
+        paths = _carve(found.paths, [], hold, inv.user_home, _Real())
         out.add(delete_paths(dataclasses.replace(part, paths=paths), runner))
         return out
     part.remove = remove
