@@ -60,9 +60,10 @@ views.setup = () => {
 
   // A choice redraws the form: keyboard focus stays where it was (the same field, or the server type that was
   // picked, as after a Quick start card), not back at the top of the page.
-  let earlyError;  // (a failed setup's message that came before the page's choices had loaded, #396)
-  const renderForm = (error) => {
-    if (!opts) { earlyError = error; return; }  // (drawn once they're loaded)
+  let failed;  // (why the last try didn't finish: said until the next one, whatever redraws the form, #683)
+  const renderForm = (error = failed) => {
+    failed = error;
+    if (!opts) return;  // (drawn once the page's choices are loaded, #396)
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
     drawForm(error);
@@ -132,11 +133,13 @@ views.setup = () => {
       disabled: !!st.modpack && st.loader !== l.name,
       onclick: () => { st.loader = l.name; st.presetName = null; st.setupTab = "custom"; if (!l.mods) { st.mods.clear(); st.localMods = []; } else setupRecheckMods(true); renderForm(); },
     }, h("strong", {}, l.label), h("span", { class: "small muted" }, t(l.description)))));
+    const fix = h("div");
+    const renderFix = () => fill(fix, playersOnlyFix(error) || h("div", { class: "small mt-s" }, "Change your choices below and try again."));
+    if (error) renderFix();
     const intro = [
       h("h1", { class: "view-title" }, isNew ? "Create a new server" : "Set up your server"),
       setupTabs,
-      error ? h("div", { class: "notice bad" }, h("strong", {}, "Setup didn't finish: "), failureText(error, server),
-        playersOnlyFix(error) || h("div", { class: "small mt-s" }, "Change your choices below and try again.")) : null,
+      error ? h("div", { class: "notice bad" }, h("strong", {}, "Setup didn't finish: "), failureText(error, server), fix) : null,
     ];
     if (tab === "headless" && !opts.network_option) {
       fill(main, intro, sshInstallCard());
@@ -254,7 +257,8 @@ views.setup = () => {
           fileCheckNotice(st.fileCheck, "server", "The server wouldn't start with these mods:"),
           st.fileCheck && st.fileCheck.result && fileCheckBad(st.fileCheck, "client") ? fileCheckNotice(st.fileCheck, "client", "Players' Minecraft wouldn't start with these mods:") : null,
           handSection()],
-        onChange: () => { renderSelected(); renderPackSummary(); setupScheduleCheck(); },  // (a removed or restored pack mod: check again, #471)
+        // (a removed or restored pack mod: check again, #471; and the mod that stopped the last try may be that one)
+        onChange: () => { renderSelected(); renderPackSummary(); if (error) renderFix(); setupScheduleCheck(); },
       });
       // A file dropped beside the list mustn't make the browser open it instead of this page.
       const backdrop = modManagerOpen && modManagerOpen.backdrop;
@@ -652,6 +656,7 @@ views.setup = () => {
   };
 
   const renderProgress = () => {
+    failed = undefined;  // (a new try)
     const way = (opts && opts.reach) || (st.filesSent ? st.reach : "");
     const events = h("div", { class: "events" });
     let seq = 0;
@@ -778,7 +783,7 @@ views.setup = () => {
     if (st.network_access === null) st.network_access = opts.network_access;
     if (opts.versions_error) toast(opts.versions_error, true);
     const s = status || (server ? await api("/api/status").catch(() => ({})) : {});
-    if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(earlyError); }
+    if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(); }
   })();
 
   $("#main").replaceChildren(main);

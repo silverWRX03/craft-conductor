@@ -39,3 +39,8 @@ def test_a_mod_thats_in_the_pack_and_picked_too_is_moved_with_one_press(hub_env,
     sent = look(hub_env, modrinth, http, "both")
     assert sent["modpack_exclude"] == ["mods/voicechat.jar"] and "voicechat" in sent["client_mods"], sent
     assert not sent["mods"] + sent["optional_mods"], sent
+
+
+@pytest.mark.parametrize("what", ["opened again", "a choice"])
+def test_the_box_stays(hub_env, modrinth, http, what):
+    look(hub_env, modrinth, http, what)
