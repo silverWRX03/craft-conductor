@@ -133,7 +133,7 @@ def test_one_that_is_refused_changes_nothing(pack, monkeypatch, off, why):
         def refuse(*a):
             if why == "stage":
                 raise OSError("timed out")
-            return [SimpleNamespace(text="A Mod needs B Mod")] if why == "mod_problems" else "there isn't room for the backup before it"
+            return [SimpleNamespace(text="A Mod needs B Mod", needs="bmod")] if why == "mod_problems" else "there isn't room for the backup before it"
         mp.setattr(s.d.m, why, refuse)
         now = update(s)
     assert now["last_job"]["ok"] == goes_in and s.before() == (there and not goes_in), now["last_job"]

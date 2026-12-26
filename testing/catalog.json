@@ -11746,5 +11746,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1338,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with Auto-update off, remove a mod that nothing else needs (Manage Mods), and add a mod file or mod whose own file asks for a mod that can't be found, so that the update is refused (\"the mods wouldn't start together\"). Press Update now: the message names the mod that's missing something, and says nothing of the removed one. Remove the mod that was refused and press Update now again: the removed mod is gone from the mods folder. Then the other way round: have a mod that stops the server, with Auto-update on; press Remove for it on the Dashboard, add the mod that's refused, and press Start once. The server starts without the mod that stopped it. (#735)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

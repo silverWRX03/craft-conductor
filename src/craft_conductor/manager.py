@@ -303,10 +303,11 @@ class Manager:
 
     def _forget_undone(self) -> None:
         """A mod of an update that was undone isn't on the list any more: added again, it's one waiting for its
-        first update, as any other. And one that Remove took off may be on it again (_surely_off)."""
+        first update, as any other. And one that Remove took off may be on it again. (Not forgotten over a name that isn't
+        known yet: once a check knows that it's another mod's, the one that was taken off may go, #735. See _surely_off.)"""
         with self._noting:  # (a page's change, and Craft Conductor's own look at the changed file, come at the same moment)
             listed = {s.label for s in self.config.mods}
-            left, off = {k: v for k, v in self.lock.undone.items() if k in listed}, self._surely_off()
+            left, off = {k: v for k, v in self.lock.undone.items() if k in listed}, self._off_list()
             off = [k for k in self.lock.taken_off if k in off]
             if (left, off) == (self.lock.undone, self.lock.taken_off) or self.journal_path.exists():
                 return  # (while an update runs: when it's done, by _journal_end)
@@ -1034,6 +1035,22 @@ class Manager:
                                     and not (left_out and p.kind == "missing"))]
         return problems
 
+    def _asked_for(self, plan: Plan, problems: list) -> list[str]:
+        """Of the mods that ``plan`` takes off because the owner did, the ones that these problems come of: a file that stays
+        asks for that mod, or for one that it needed. The others weren't in the way: they go with the next update (#735)."""
+        from . import modcheck
+        stay, wanted, needed = {x.key for x in plan.mods}, {p.needs for p in problems}, set()
+        for mod in self.lock.mods:
+            if mod.key in stay or mod.datapack:
+                continue
+            try:
+                ids = {x for info in modcheck.read_file(self.mod_path(mod), self.loader.name) for x in (info.id, *info.provides)}
+            except OSError:  # (gone, or damaged: it's no use to any)
+                continue
+            if wanted & ids:
+                needed |= {mod.key, *self.asking_for(mod.key)}
+        return [key for key in self.off_in(plan) if key in needed]
+
     def _swap(self, staged: Staged, plan: Plan) -> Lock:
         server = self.server_dir
         mods_dir = self.mods_dir
@@ -1139,7 +1156,7 @@ class Manager:
         problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
-            off = [k for k in self.off_in(plan) if k not in self.lock.needed]
+            off = [k for k in self._asked_for(plan, problems) if k not in self.lock.needed]
             self._note(needed=list(dict.fromkeys([*self.lock.needed, *off])))  # (as when it's tried and undone, #610)
             reason = "\nalso: ".join(p.text for p in problems[:3])  # (a line each, which the page translates)
             more = f"\n(and {len(problems) - 3} more)" if len(problems) > 3 else ""
