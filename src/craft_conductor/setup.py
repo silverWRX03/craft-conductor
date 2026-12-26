@@ -349,8 +349,10 @@ def forget_world(root: Path, server_dir: Path) -> None:
     setup didn't put there is kept, under another name (#670), and so are those that made way for the one before."""
     from . import world
     from .http import sha1_file
+    if brought_in(root, server_dir) == _aside(root):
+        world_back(root, server_dir)  # (a try was cut off while it was set aside: what it is, is seen in its place)
     if there := brought_in(root, server_dir):
-        if there != _aside(root) and noted(root)["world"]["level"] not in ("", sha1_file(there / "level.dat")):
+        if noted(root)["world"]["level"] != sha1_file(there / "level.dat"):  # ("": not known, so it may be the person's)
             _put_by(there, root)
         else:
             _remove_world(there)
@@ -526,8 +528,8 @@ def _its_own(source: Path, paths: list[str]) -> list[str]:
 
 
 def _level_sum(source: Path) -> str:
-    """The checksum of the level.dat of the person's world (a folder or a .zip); "" when it can't be read (that's said when
-    it's brought in)."""
+    """The checksum of the level.dat of the person's world (a folder or a .zip); "" (not known) when it can't be read:
+    what's wrong with it is said when it's brought in."""
     from . import world
     from .http import sha1_file
     try:
@@ -537,7 +539,7 @@ def _level_sum(source: Path) -> str:
             names = {n.replace("\\", "/"): n for n in z.namelist()}
             level = z.getinfo(names[world._world_prefix(list(names)) + "level.dat"])
             return hashlib.sha1(z.read(level)).hexdigest() if level.file_size <= 16 << 20 else ""
-    except (OSError, ValueError, zipfile.BadZipFile):
+    except Exception:  # (damaged: each way of packing has an error of its own for that)
         return ""
 
 

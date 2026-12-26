@@ -1321,6 +1321,72 @@ def test_it_is_kept_over_more_tries_too(setup, http, modrinth):
     assert is_by_hand(setup, "world-old") and setup.level() == OTHER
 
 
+def test_it_is_kept_when_a_try_was_cut_off_while_it_was_set_aside(setup, http, modrinth, monkeypatch, tmp_path):
+    """It took the place of the one brought in, so the second try set it aside for the modpack, and the computer went off.
+    Then another world was picked."""
+    setup.first_try("late", port=25599, world=setup.upload())
+    put_by_hand(setup)
+    setup.is_down, copy, real = "late", tmp_path / "then", packupdate.copy_member
+
+    def step(*a, **k):
+        if not copy.exists():
+            shutil.copytree(setup.root, copy, ignore=shutil.ignore_patterns("*.tmp", "logs"))
+        return real(*a, **k)
+    with monkeypatch.context() as m:
+        m.setattr(packupdate, "copy_member", step)
+        assert setup.again(**pack(http, modrinth, **OWN_WORLD))[0] == 200 and not setup.wait()["ok"]
+    setup.hub.delete(setup.sid, delete_files=True)
+    setup.is_down, setup.sid = False, "copy"
+    shutil.copytree(copy, root := setup.hub.home / "servers" / "copy")
+    setup.hub._attach("copy", root)
+    assert setupmod.brought_in(root, setup.server) == setupmod._aside(root)
+    assert setup.again(port=25599, world=setup.other(), replace_world=True)[0] == 200 and setup.wait()["ok"]
+    assert is_by_hand(setup, "world-old") and setup.level() == OTHER and setup.worlds() == ["world", "world-old"]
+
+
+def damaged_world(how):
+    """A world's .zip whose level.dat is damaged inside. Python opens it, and has another error for each when it's read."""
+    packed, name = io.BytesIO(), "Castle/level.dat"
+    with zipfile.ZipFile(packed, "w", {"bzip2": zipfile.ZIP_BZIP2, "lzma": zipfile.ZIP_LZMA}.get(how, zipfile.ZIP_DEFLATED)) as z:
+        z.writestr(name, WORLD)
+        info = z.getinfo(name)
+    data = bytearray(packed.getvalue())
+    start, listed = info.header_offset + 30 + len(name), data.index(b"PK\1\2")
+    if how == "unknown packing":
+        data[listed + 10] = 99
+    elif how == "a password":
+        data[listed + 8] |= 1
+    else:   # (lzma: after what says how it's packed)
+        data[start + 9 * (how == "lzma"):start + info.compress_size] = b"\xff" * (info.compress_size - 9 * (how == "lzma"))
+    return bytes(data)
+
+
+@pytest.mark.parametrize("how", ["deflated", "bzip2", "lzma", "unknown packing", "a password"])
+def test_a_damaged_world_has_no_checksum(tmp_path, how):
+    (tmp_path / "w.zip").write_bytes(damaged_world(how))
+    assert setupmod._level_sum(tmp_path / "w.zip") == ""
+
+
+def test_it_is_kept_when_the_one_brought_in_has_no_checksum(setup, monkeypatch):
+    """The upload was damaged on the disk after it came in, so it couldn't be brought in; then one was put there by hand, and another
+    was picked. A world setup can't tell from its own is kept."""
+    real = setupmod._world_in_its_place
+
+    def damaged_by_now(server_dir, spec):
+        spec.world_source.write_bytes(damaged_world("deflated"))
+        real(server_dir, spec)
+    with monkeypatch.context() as m:
+        m.setattr(setupmod, "_world_in_its_place", damaged_by_now)
+        setup.first_try(False, port=25599, world=setup.upload())
+    note = setupmod.noted(setup.root)["world"]
+    assert (note["folder"], note["level"]) == ("world", "")
+    put_by_hand(setup)
+    assert setup.again(port=25599, world=setup.other(), replace_world=True)[0] == 200
+    job = setup.wait()
+    assert job["ok"] and KEPT.format("world-old") in job["message"], job["message"]
+    assert is_by_hand(setup, "world-old") and setup.level() == OTHER
+
+
 def test_a_new_world_is_a_new_one_when_another_had_made_way(setup, http, modrinth):
     """It had made way for the modpack and the world that was picked with it. It doesn't come back when the page says New world."""
     setup.first_try("late", port=25599)
