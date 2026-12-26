@@ -11538,5 +11538,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1349,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone to two throwaway servers. Make a typo in the first one's craft-conductor.toml and open Craft Conductor again. Under People, press Edit for that person, give them another role on the second server and save: it's saved. Take the typo out: they still see the first server. Now move the first server's folder away, open Craft Conductor again, and change the second one's role once more: Edit lists the first one by its folder's name, still ticked. Save, put the folder back and open Craft Conductor: they still see it. (#713)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

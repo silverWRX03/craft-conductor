@@ -120,13 +120,15 @@ function editPerson(r, person, done) {
   if ($("#person")) return;
   const catalog = r.catalog;
   const name = h("input", { value: person ? person.name : "", maxlength: 40, "aria-label": "Their name" });
-  const rows = r.servers.map((s) => ({ s, row: grantRow(catalog, s, new Set(person ? person.grants[s.id] || [] : r.servers.length === 1 ? catalog.presets.find((p) => p.id === catalog.default).caps : []), () => {}) }));
+  // (theirs that aren't on the list now, their folder being away: by their id, so that they can be taken away here, #713)
+  const away = person ? Object.keys(person.grants).filter((id) => !r.servers.some((s) => s.id === id)).map((id) => ({ id, name: id })) : [];
+  const rows = [...r.servers, ...away].map((s) => ({ s, row: grantRow(catalog, s, new Set(person ? person.grants[s.id] || [] : r.servers.length === 1 ? catalog.presets.find((p) => p.id === catalog.default).caps : []), () => {}) }));
   const addr = r.addresses.length ? h("select", { "aria-label": "The address in the link" },
     r.addresses.map((a) => h("option", { value: a.host, "data-kind": a.kind }, a.label || a.host))) : null;
   const close = () => $("#person").remove();
   const save = h("button", { class: "btn primary", onclick: async () => {
     const grants = {};
-    for (const { s, row } of rows) { const v = row.value(); if (v) grants[s.id] = v; }
+    for (const { s, row } of rows) { const v = row.value(); if (v || away.includes(s)) grants[s.id] = v || []; }
     if (!Object.keys(grants).length && !person) { toast("Pick at least one server for them.", true); return; }
     const risks = [...new Set(Object.values(grants).flatMap((caps) => risky(catalog, new Set(caps)).map((c) => t(c.label))))];
     if (risks.length && !(await ask(t("Give {name} these risky permissions? {list}").replace("{name}", name.value.trim() || t("them")).replace("{list}", risks.join("; ")),

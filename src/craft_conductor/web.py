@@ -2922,13 +2922,16 @@ class HubApi:
         return {"ok": True, "devices": self.web.devices.list()}
 
     # --------------------------------------------------------- people (invited to the control panel)
-    def _grants(self, raw) -> dict[str, frozenset[str]]:
-        """Grants from the invite and edit forms: {server id: [permission, ...]}, servers that exist."""
+    def _grants(self, raw, had=None) -> dict[str, frozenset[str]]:
+        """Grants from the invite and edit forms: {server id: [permission, ...]}, servers on the list (one that can't be
+        read is there too). ``had``: what they may do now. A server of theirs that isn't on the list just now (its folder
+        is away) stays as it is, unless the form names it (#713)."""
         if not isinstance(raw, dict):
             raise ApiError(400, "grants must be an object")
-        out = {}
+        had, listed = had or {}, {s["id"] for s in self.hub.summary()}
+        out = {sid: frozenset(caps) for sid, caps in had.items() if sid not in listed}
         for sid, caps in raw.items():
-            if self.hub.get(str(sid)) is None:
+            if str(sid) not in listed and str(sid) not in had:
                 raise ApiError(400, f"there's no server {sid!r}")
             try:
                 out[str(sid)] = access.normalize(access.valid_caps(caps))
@@ -2968,7 +2971,8 @@ class HubApi:
         return {"ok": True, "person": person["id"], **self._invite_link(host, token), "people": self.web.users.list(time.time())}
 
     def update_person(self, q, b) -> dict:
-        grants = self._grants(b["grants"]) if "grants" in b else None
+        had = next((p["grants"] for p in self.web.users.list(time.time()) if p["id"] == b.get("id")), None)
+        grants = self._grants(b["grants"], had) if "grants" in b else None
         try:
             person = self.web.users.update(str(b.get("id", "")), name=b.get("name"), grants=grants)
         except usersmod.UserError as e:
