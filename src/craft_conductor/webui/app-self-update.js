@@ -456,6 +456,7 @@ async function refreshStatus() {
     return;
   }
   const want = server;
+  const asked = performance.now();
   let s;
   try { s = await api("/api/status"); } catch (e) {
     if (e instanceof Unauthorized) return;
@@ -495,7 +496,7 @@ async function refreshStatus() {
   if (s.setup_pending && currentName !== "setup") { location.hash = link("setup"); return; }
   if (!s.setup_pending && currentName === "setup" && !s.job) { setupFinished(); return; }
   if (opened && !s.setup_pending) tellPacksSettings(true);  // (who left the setup page before it was made)
-  if (current && current.onStatus) current.onStatus(s);
+  if (current && current.onStatus) current.onStatus(s, asked);
 }
 
 // Before starting a server: does it fit in this computer's memory next to the running ones?

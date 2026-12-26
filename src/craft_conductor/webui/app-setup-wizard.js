@@ -139,7 +139,8 @@ views.setup = () => {
     const intro = [
       h("h1", { class: "view-title" }, isNew ? "Create a new server" : "Set up your server"),
       setupTabs,
-      error ? h("div", { class: "notice bad" }, h("strong", {}, "Setup didn't finish: "), failureText(error, server), fix) : null,
+      error !== undefined ? h("div", { class: "notice bad" }, h("strong", {}, "Setup didn't finish: "),
+        failureText(error, server) || "Change your choices below and try again.", fix) : null,
     ];
     if (tab === "headless" && !opts.network_option) {
       fill(main, intro, sshInstallCard());
@@ -658,10 +659,12 @@ views.setup = () => {
 
   let first = {};  // (how the server was when the page opened)
   let before;  // (when the last job before this try ended: an answer that comes in late can still have that one, #690)
+  let since;   // (when its progress was drawn: how the server is, asked for after that, tells whether this try is over)
   const settingUp = (s) => !!(s && s.job && s.job.name === "set up server");
   const renderProgress = () => {
     failed = undefined;  // (a new try)
     before = ((status || first).last_job || {}).finished;
+    since = performance.now();
     const way = (opts && opts.reach) || (st.filesSent ? st.reach : "");
     const events = h("div", { class: "events" });
     let seq = 0;
@@ -739,6 +742,7 @@ views.setup = () => {
   (async () => {
     if (formless) {
       const s = status || await api("/api/status").catch(() => ({}));
+      if (main.childElementCount) return;  // (drawn meanwhile: this answer is an older one)
       first = s;
       if (settingUp(s)) { st.submitted = true; renderProgress(); } else { st.submitted = false; waitForOwner(); }
       return;
@@ -789,23 +793,40 @@ views.setup = () => {
     if (st.network_access === null) st.network_access = opts.network_access;
     if (opts.versions_error) toast(opts.versions_error, true);
     const s = status || (server ? await api("/api/status").catch(() => ({})) : {});
+    if (main.childElementCount) return;  // (as above)
     first = s;
     if (settingUp(s)) { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(); }
   })();
+
+  // It failed: the form again, with why ("": that isn't known, e.g. Craft Conductor was closed meanwhile).
+  const ended = (message) => {
+    st.submitted = false;
+    if (modManagerOpen && modManagerOpen.owner === "manual-downloads") closeModManager(true);
+    clearTimers();
+    every(2000, refreshStatus);
+    if (formless) { waitForOwner(message); return; }
+    st.playersOnlyDone = null;
+    renderForm(message);
+  };
 
   $("#main").replaceChildren(main);
   return {
     refresh: () => { if (opts && !st.submitted) renderForm(); },
     // (setup was started in another window while this page was open: show its progress; what's chosen here stays in the form)
-    onStatus: (s) => { if ((formless || opts) && !st.submitted && !st.creating && settingUp(s)) { st.submitted = true; renderProgress(); } },
+    onStatus: (s, asked) => {
+      if (!(formless || opts)) return;
+      if (!st.submitted) { if (!st.creating && settingUp(s)) { st.submitted = true; renderProgress(); } return; }
+      // This try is over, and onJobDone didn't say so: its end was known before the progress was drawn, another job ended
+      // after it, or Craft Conductor was closed meanwhile. (Setup is one job from the press to the end, waits included.)
+      if (s.setup_pending && !settingUp(s) && asked > since) ended(s.last_job && s.last_job.name === "set up server" ? s.last_job.message : "");
+    },
     onJobDone: () => {
       const last = status && status.last_job;
       if (!last || last.name !== "set up server") return;
       if (settingUp(status) || (st.submitted && last.finished === before)) return;  // (an earlier try's end, not this one's: #690)
+      if (!last.ok) { ended(last.message); return; }
       if (modManagerOpen && modManagerOpen.owner === "manual-downloads") closeModManager(true);
-      if (last.ok) setupFinished();
-      else if (formless) { st.submitted = false; clearTimers(); every(2000, refreshStatus); waitForOwner(last.message); }
-      else { st.submitted = false; st.playersOnlyDone = null; clearTimers(); every(2000, refreshStatus); renderForm(last.message); }
+      setupFinished();
     },
   };
 };
