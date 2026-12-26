@@ -483,6 +483,9 @@ def _names(m, keys: list[str]) -> dict[str, str]:
     return names
 
 
+_VERSION = re.compile(r"(?<![^\W_])(?:v|mc)?\d+(?:\.\d+)*[a-z]?(?![^\W_])")  # (in a file's name: 1.0, v2, mc1.21.1, 0.5a)
+
+
 def _is_jar(rel: str) -> bool:
     """A mod file right in the mods folder: only those can be switched off (and never one outside it, whatever the record says)."""
     return re.fullmatch(r"mods/[^/\\]+\.jar", rel) is not None
@@ -501,8 +504,9 @@ def _not_on(m, coming: dict[str, str]) -> dict[str, tuple[str, bool]]:
     def by_name(rels) -> dict[str, list[str]]:
         found: dict[str, list[str]] = {}
         for rel in rels:
-            if _is_jar(rel):  # (core-1.0.jar, core-1.1.jar: "core")
-                found.setdefault(re.split(r"[-_+ .]+(?:v|mc)?\d", rel.lower(), maxsplit=1)[0], []).append(rel)
+            name = _VERSION.sub("#", rel.lower().removeprefix("mods/").removesuffix(".jar"))
+            if _is_jar(rel) and any(c.isalpha() for c in name):  # ("[1.21] core-1.0.jar", "[1.21.1] core-1.1.jar": "[#] core-#")
+                found.setdefault(name, []).append(rel)
         return found
     out: dict[str, tuple[str, bool]] = {}
     new = by_name(rel for rel in coming if rel not in had)
