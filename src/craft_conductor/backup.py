@@ -36,6 +36,7 @@ ABOUT = "craft-conductor/backup.json"   # in a backup, beside server/: what it h
 LOCKED = "craft-conductor/locked.bin"   # ...and its locked part (lockbox.py)
 LEFT_OUT = "craft-conductor/left-out.json"  # ...and the files that couldn't be read (see create), when there are any
 KEPT = "craft-conductor/kept.json"      # restoring: the server's own files moved into the new folder
+DOWNLOADED = ".downloaded.json"         # in a backups folder: which ones came back from the cloud, and when
 DONE_WITH = '{"done with": true}'      # the note of a backup nobody needs that couldn't be deleted yet (discard)
 
 
@@ -398,6 +399,33 @@ def discard(archive: Path) -> bool:
     return False
 
 
+def _downloaded(backups_dir: Path) -> dict[str, str]:
+    """The backups that were brought back from the cloud: name -> when, as a backup's name says it."""
+    try:
+        found = private.read_json(backups_dir / DOWNLOADED)
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in found.items() if isinstance(v, str)} if isinstance(found, dict) else {}
+
+
+def note_downloaded(archive: Path) -> None:
+    """``archive`` is being brought back: its name says when it was made, and the next clean-up went by that (#711)."""
+    known = {k: v for k, v in _downloaded(archive.parent).items() if (archive.parent / k).exists()}
+    try:
+        private.write_text(archive.parent / DOWNLOADED,
+                           json.dumps({**known, archive.name: datetime.now().strftime("%Y%m%d-%H%M%S")}, indent=1))
+    except OSError as e:
+        log.warning("couldn't note that %s was downloaded (%s): the next clean-up may delete it", archive.name, e)
+
+
+def _old(backups: list[Path], keep: int, downloaded: dict[str, str]) -> list[Path]:
+    """All but the newest ``keep``. A downloaded one takes nobody's place, and is as old as its download."""
+    made = [p for p in backups if p.name not in downloaded]
+    stays = made[-keep:]
+    return [p for p in backups if p not in stays
+            and (p.name not in downloaded or sum(x.name[:15] >= downloaded[p.name] for x in made) >= keep)]
+
+
 def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
     """Delete the old backups, all but the newest ``keep``, and say which went. It comes after something that worked
     (a setup, an update, a new backup), which one that can't be deleted now doesn't turn into a failure: that's
@@ -414,7 +442,7 @@ def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
             raise
         log.warning("couldn't look for old backups in %s (%s): the next clean-up tries again", backups_dir, e)
         return []
-    for path in backups[:-keep] if keep > 0 else []:
+    for path in _old(backups, keep, {} if asked else _downloaded(backups_dir)) if keep > 0 else []:
         try:
             _delete(path)
             removed.append(path)

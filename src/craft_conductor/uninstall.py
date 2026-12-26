@@ -677,7 +677,7 @@ def _backup_files(folder: Path) -> list[Path]:
         except OSError:
             continue
         if not is_dir and (n.endswith((backup.SUFFIX, backup.SUFFIX + ".json", ".part"))
-                           or n in (areas.CHECKS, areas.CHECKS + ".tmp")):
+                           or n in (areas.CHECKS, areas.CHECKS + ".tmp", backup.DOWNLOADED, backup.DOWNLOADED + ".tmp")):
             out.append(e)
     return out
 
