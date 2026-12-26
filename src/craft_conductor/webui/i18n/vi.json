@@ -4338,6 +4338,7 @@
   "the file is empty or too large": "tệp trống hoặc quá lớn",
   "couldn't find your public address ({error}); check the internet connection, or type it in under Craft Conductor settings → Sharing": "không tìm thấy địa chỉ công khai của bạn ({error}); hãy kiểm tra kết nối internet, hoặc nhập nó trong Cài đặt Craft Conductor → Chia sẻ với bạn bè",
   "couldn't find your public address (no answer); check the internet connection, or type it in under Craft Conductor settings → Sharing": "không tìm thấy địa chỉ công khai của bạn (không có phản hồi); hãy kiểm tra kết nối internet, hoặc nhập nó trong Cài đặt Craft Conductor → Chia sẻ với bạn bè",
+  "couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; type the IPv4 address in under Craft Conductor settings → Sharing": "không tìm thấy địa chỉ IPv4 của bạn, chỉ có một địa chỉ IPv6 mà bạn bè không dùng được ở đây; hãy nhập địa chỉ IPv4 trong Cài đặt Craft Conductor → Chia sẻ với bạn bè",
   "this Craft Conductor runs a single server (`craft-conductor run`); use `craft-conductor start` for several": "Craft Conductor này chỉ chạy một máy chủ (`craft-conductor run`); hãy dùng `craft-conductor start` cho nhiều máy chủ",
   "the new server is busy; try again": "máy chủ mới đang bận; hãy thử lại",
   "Craft Conductor is moving its files to another folder; try again when it's done": "Craft Conductor đang chuyển tệp của nó sang thư mục khác; hãy thử lại khi xong",

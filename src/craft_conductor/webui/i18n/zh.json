@@ -4338,6 +4338,7 @@
   "the file is empty or too large": "文件为空或太大",
   "couldn't find your public address ({error}); check the internet connection, or type it in under Craft Conductor settings → Sharing": "找不到你的公网地址（{error}）；请检查互联网连接，或在 Craft Conductor 设置 → 与好友分享 中输入它",
   "couldn't find your public address (no answer); check the internet connection, or type it in under Craft Conductor settings → Sharing": "找不到你的公网地址（没有响应）；请检查互联网连接，或在 Craft Conductor 设置 → 与好友分享 中输入它",
+  "couldn't find your IPv4 address, only an IPv6 one, which friends can't use here; type the IPv4 address in under Craft Conductor settings → Sharing": "找不到你的 IPv4 地址，只找到一个 IPv6 地址，而好友在这里无法使用它；请在 Craft Conductor 设置 → 与好友分享 中输入 IPv4 地址",
   "this Craft Conductor runs a single server (`craft-conductor run`); use `craft-conductor start` for several": "此 Craft Conductor 只运行一个服务器（`craft-conductor run`）；要运行多个，请使用 `craft-conductor start`",
   "the new server is busy; try again": "新服务器正忙；请重试",
   "Craft Conductor is moving its files to another folder; try again when it's done": "Craft Conductor 正在把文件移到另一个文件夹；请在完成后重试",
