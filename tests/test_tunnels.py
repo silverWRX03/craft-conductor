@@ -30,6 +30,7 @@ from test_web import Client, wait_for
 
 TS_NAME = "pc.example-tailnet.ts.net"
 CF_NAME = "brave-otter-lake-moon.trycloudflare.com"
+WORKS = "2026-10-16T00:05:00Z INF Registered tunnel connection connIndex=0 connection=0000 event=0 ip=192.0.2.1 location=fra03 protocol=quic"
 REAL_STATUS = tailscale.status  # (conftest puts a stand-in there for every test; its program is one here)
 
 # What `tailscale serve` passed on (a visitor's own X-Forwarded-For was replaced, its own
@@ -796,3 +797,25 @@ def test_funnel_only_when_its_rule_is_off(hub_env, monkeypatch):
     assert c.post("/api/hub/risks", {"name": "tailscale-funnel", "on": True})[0] == 200
     assert c.post("/api/hub/phone/tailscale", {"on": True, "funnel": True})[1]["ok"]
     assert served == [(hub.ui.doors.port("tailscale"), True)]
+
+
+@pytest.mark.parametrize("lines,reason", [
+    ([WORKS], ""),
+    ([WORKS, "2026-10-16T00:06:00Z WRN Your version is outdated"], ""),
+    (["2026-10-16T00:04:00Z ERR Failed to dial a quic connection error=\"timeout\"", WORKS], ""),  # (it worked after that)
+    ([WORKS, "2026-10-16T00:06:00Z ERR Initiating shutdown error=\"lost\"", "2026-10-16T00:06:01Z INF Metrics server stopped"],
+     "Initiating shutdown error=\"lost\""),
+    ([WORKS, "panic: out of memory"], "panic: out of memory")])
+def test_a_cloudflare_tunnel_that_ends_by_itself_gives_a_reason_only_when_there_is_one(cloudflare_door, monkeypatch, lines, reason):
+    """The last line of cloudflared's log was given as the reason, whatever it said (#733)."""
+    hub, c = cloudflare_door
+    said = []
+    monkeypatch.setattr(type(hub.push), "notify", lambda self, title, body, **kw: said.append(body))
+    assert c.post("/api/hub/cloudflare/start", {})[0] == 200
+    f = FakeCloudflared.instances[-1]
+    f._w.write("".join(x + "\n" for x in lines))
+    f._w.flush()
+    f.terminate()
+    wait_for(lambda: said)
+    assert said == [f"The Cloudflare tunnel stopped: {reason}" if reason else "The Cloudflare tunnel stopped."]
+    assert c.get("/api/hub/cloudflare")[1]["error"] == (reason or said[0])

@@ -11490,5 +11490,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1372,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open the control panel to the internet with the Cloudflare quick tunnel (Remote access & phones), and wait until the page shows its address. In the Task Manager, end the program cloudflared. The page, the bell and the phone's notification say The Cloudflare tunnel stopped, with nothing after it. Open the tunnel again: it works, and the message is gone from the page. Stop it with its button at the end: no message comes. (#733)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

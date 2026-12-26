@@ -276,15 +276,16 @@ class Doors:
     def _quick_ended(self, q, why: str) -> None:
         if q is not self.quick:
             return
-        if why == "failed" and q.error:
-            self.quick_error = q.error
+        stopped = f"The Cloudflare tunnel stopped: {q.error}" if q.error else "The Cloudflare tunnel stopped."
+        if why == "failed" and (q.error or not self.quick_error):  # (start_quick may have said why)
+            self.quick_error = q.error or stopped
         self.close("cloudflare")
         self._pid(None)
         if why in ("time", "failed"):
             if why == "time":
                 self.quick_closed = time.time()
             message = (f"The control panel is off the internet again: the Cloudflare tunnel closed after {cloudflare.HOURS} hours"
-                       if why == "time" else f"The Cloudflare tunnel stopped: {q.error}")
+                       if why == "time" else stopped)
             log.warning("%s", message)
             # Not only in the log: the owner's bell, and their phones (often where the tunnel was used from, #323).
             hub = getattr(self.ui, "hub", None)

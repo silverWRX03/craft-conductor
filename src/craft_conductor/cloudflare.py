@@ -166,6 +166,9 @@ def child_env() -> dict[str, str]:
     return {k: v for k, v in base().items() if not k.upper().startswith(("TUNNEL", "CLOUDFLARED"))}
 
 
+LEVEL = re.compile(r"\S+\s+(TRC|DBG|INF|WRN|ERR|FTL|PNC)\s+")  # (after the time, in a line of cloudflared's log)
+
+
 class QuickTunnel:
     """One running quick tunnel to ``http://127.0.0.1:<port>``: its address once Cloudflare gives
     one, and when it stops by itself."""
@@ -193,19 +196,23 @@ class QuickTunnel:
         self._timer.start()
 
     def _read(self) -> None:
-        last = ""
+        reason = ""
         for line in self.proc.stdout:
             line = line.rstrip()
             if line:
-                last = line
                 log.debug("cloudflared: %s", line)
+                level = LEVEL.match(line)
+                if level is None or level.group(1) in ("ERR", "FTL", "PNC"):
+                    reason = line[level.end() if level else 0:]
+                elif "Registered tunnel connection" in line:  # (it works: what went wrong before is over)
+                    reason = ""
             if not self.address and (m := URL.search(line)) and "api.trycloudflare.com" not in m.group(0):
                 self.address = m.group(0)
                 self._ready.set()
         code = self.proc.wait()
         if not self._stopped:
-            self.error = (re.sub(r"^\S+\s+(ERR|INF|WRN)\s+", "", last)[:300] or f"cloudflared stopped (code {code})")
-            log.warning("the Cloudflare tunnel stopped by itself: %s", self.error)
+            self.error = reason[:300]  # ("" when it didn't give one: an ordinary line of its log isn't, #733)
+            log.warning("the Cloudflare tunnel stopped by itself (code %s): %s", code, self.error or "no reason given")
         self._ready.set()
         self._timer.cancel()
         if not self._stopped:
