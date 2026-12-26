@@ -61,7 +61,9 @@ SETTINGS = {"server-port": "25565", "motd": "A Minecraft server", "max-players":
 BASICS = {"server-port": "Port", "motd": "Server name", "max-players": "Max players", "difficulty": "Difficulty", "gamemode": "Game mode"}
 # Minecraft's other settings, as they usually are: neither the setup page nor the Settings page has them, a modpack may (#731).
 OTHERS = {"server-ip": "", "enable-query": "false", "query.port": "25565", "accepts-transfers": "false", "bug-report-link": "",
-          "broadcast-console-to-ops": "true", "enable-code-of-conduct": "false", "enable-jmx-monitoring": "false",
+          "broadcast-console-to-ops": "true", "broadcast-rcon-to-ops": "true", "chat-spam-threshold-seconds": "10",
+          "command-spam-threshold-seconds": "10", "enable-code-of-conduct": "false", "enable-jmx-monitoring": "false",
+          "enable-legacy-status": "true", "key-rotation-period-seconds": "60",
           "function-permission-level": "2", "generator-settings": "{}", "initial-disabled-packs": "", "initial-enabled-packs": "vanilla",
           "log-ips": "true", "max-chained-neighbor-updates": "1000000", "pause-when-empty-seconds": "60",
           "prevent-proxy-connections": "false", "previews-chat": "false", "rate-limit": "0", "region-file-compression": "deflate",
@@ -818,6 +820,8 @@ def _plain(key: str, value: str) -> str:
         return "true" if value == "true" else "false"
     if names := {"difficulty": DIFFICULTIES, "gamemode": GAMEMODES}.get(key):
         return names[int(value)] if value in ("0", "1", "2", "3") else value
+    if key == "initial-enabled-packs":  # (Fabric adds its own by itself: vanilla,fabric,fabric-convention-tags-v2)
+        return ",".join(x for x in map(str.strip, value.split(",")) if x != "fabric" and not x.startswith("fabric-"))
     if key == "level-type":
         return {"default": "normal", "largebiomes": "large_biomes"}.get(value, value)
     return str(int(value)) if re.fullmatch(r"-?\d{1,10}", value) else value

@@ -705,6 +705,16 @@ def test_a_modpacks_settings_that_no_page_has_are_said_too(setup, http, modrinth
     assert page == [("difficulty", "normal", "hard"), *zip(names, [""] * 5, ["10.9.8.7", "true", "25590", "", ""])]
 
 
+@pytest.mark.parametrize("file", sorted(Path(__file__).with_name("server_properties").glob("*.properties")), ids=lambda f: f.stem)
+def test_a_modpack_with_the_settings_of_a_new_server_has_none_of_its_own(tmp_path, file):
+    """server.properties as Minecraft wrote it for a new server (without what a server keeps as its own)."""
+    from craft_conductor.properties import read_properties
+    theirs = read_properties(file)
+    assert len(theirs) > 50 and setupmod.other_settings(theirs, {}) == []
+    theirs["initial-enabled-packs"] += ",trade_rebalance"
+    assert setupmod.other_settings({**theirs, "broadcast-rcon-to-ops": "false"}, {}) == ["broadcast-rcon-to-ops", "initial-enabled-packs"]
+
+
 @pytest.mark.parametrize("missing, status", [("the pack's loader", 404), ("the pack's loader", 400), ("the pack's loader", 503), ("something else", 404)])
 def test_a_modpack_whose_loader_was_taken_down(setup, http, modrinth, monkeypatch, missing, status):
     """It gave only a web address (#734)."""
