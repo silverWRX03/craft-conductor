@@ -20,7 +20,9 @@ pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="needs Node
 OTHER = "java.lang.IllegalStateException: config/it.json: unexpected end of file"
 # Its name, its id, its page's address on the mod site: the short name comes first, as in the issue.
 MODS = [("Create", "create", "create"), ("Create Deco", "createdeco", "create-deco"), ("机械 动力", "zhmod", "machine-power"),
-        ("机械", "zh2", "machine"), ("Decorations (for Create)", "cdeco", "decorations-for-create")]
+        ("机械", "zh2", "machine"), ("Decorations (for Create)", "cdeco", "decorations-for-create"), ("[Let's Do] Vinery", "vinery", "lets-do-vinery"),
+        ("Better Combat [NeoForge]", "bettercombat", "better-combat")]
+NAMES = {mod_id: name for name, mod_id, _ in MODS}
 LONGER = (0, 4, 13, 17, 25)  # (lines added to each error: by then its first words are too old for the message)
 LOADERS = {"fabric": (fabric, SCREEN), "neoforge": (neoforge, REFUSES), "forge": (forge, REFUSES)}
 
@@ -96,7 +98,7 @@ def each_failed(*failed):
     return "\n".join([f"[12:00:03] [modloading-worker-0/ERROR] [ne.ne.fm.ja.FMLModContainer/LOADING]: Failed to create mod instance. ModID: {mod}, class com.{mod}.Main\n{error}\n\tat com.{mod}.Main.a(M.java:4)"
                       for mod, error in failed]
                      + ["[12:00:04] [main/ERROR] [minecraft/Main]: Failed to start the minecraft server\nnet.neoforged.fml.ModLoadingException: Loading errors encountered:"]
-                     + [f"\t- {mod.title()} ({mod}) has failed to load correctly\n\t  {error}" for mod, error in failed]
+                     + [f"\t- {NAMES[mod]} ({mod}) has failed to load correctly\n\t  {error}" for mod, error in failed]
                      + ["\tat net.neoforged.fml.ModLoader.waitForFuture(ModLoader.java:253)", "[12:00:04] [main/INFO] [ne.ne.fm.lo.FMLLoader/]: Closing FML Loader 70573fa",
                         "net.neoforged.fml.startup.FatalStartupException: Couldn't find Minecraft server thread. Startup likely failed.\n\tat net.neoforged.fml.startup.Server.main(Server.java:23)"])
 
@@ -123,7 +125,7 @@ def cases():
                 out[f"{loader}, {mod} over something else after {other} got over players' parts"] = got_over(other, error) + says(mod, OTHER)
                 out[f"{loader}, {mod} over players' parts after {other} got over them"] = got_over(other, error) + says(mod, error)
         out[f"{loader}, went on after it"] = got_over("createdeco", error) + "[12:00:05] [main/INFO]: Preparing spawn area: 12%"
-    for a, b in (("create", "createdeco"), ("createdeco", "create"), ("cdeco", "create"), ("create", "cdeco"), ("zhmod", "createdeco")):
+    for a, b in (("create", "createdeco"), ("createdeco", "create"), ("cdeco", "create"), ("create", "cdeco"), ("zhmod", "createdeco"), ("vinery", "create"), ("create", "bettercombat")):
         out[f"{a} over players' parts and {b} over something else"] = each_failed((a, REFUSES), (b, OTHER))
         out[f"{b} over something else and {a} over players' parts"] = each_failed((b, OTHER), (a, REFUSES))
         out[f"{a} and {b} over players' parts"] = each_failed((a, REFUSES), (b, REFUSES))
@@ -152,6 +154,14 @@ def test_another_mods_error_is_no_reason(starts):
     said = "server did not finish starting. {} stopped the server:\n" + text
     assert on_the_page([said.format(x) for x in ("Create", "Decorations (for Create)", "Create Deco", "Something Else")]) == [("Create", False), None, None, None]
     assert on_the_page([f"server did not finish starting{x}:\n{text}" for x in ("", ". These mods look to blame: Create, Decorations (for Create)")]) == [None, None]
+
+
+def test_a_log_line_isnt_taken_for_the_loaders_list(starts):
+    """A mod's name can begin with a bracket too, but this one was printed by a mod, and the server went on after it."""
+    for head in ("[12:00:00] [main/ERROR]: ", "[02Jan2026 12:00:00.123] [main/ERROR] [x/]: ", "[main/ERROR]: "):
+        text = f"{head}[Let's Do] Vinery (vinery) has failed to load correctly\n{REFUSES}\n\tat com.vinery.Main.a(M.java:4)\n" + neoforge("vinery", OTHER)
+        message, problem = starts(text)
+        assert on_the_page([message]) == [as_the_dashboard(problem)] == [None], head
 
 
 def test_two_mods_of_one_name(starts):

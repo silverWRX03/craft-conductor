@@ -428,7 +428,7 @@ const saysPlayersOnly = (text, names) => new RegExp(`${BEFORE_ITS_NAME.source}(?
 // words that the start failed (NeoForge and Forge name each mod that did, and list them at the end), what's printed on the way out.
 const MESSAGE_BEGINS = /^(?:\[(?=[^\]\n]*(?:\d\d:\d\d:\d\d|\/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))|Exception in thread )/;
 const OF_AN_ERROR = /^(?:\s+at |\s*\.\.\. \d+ |\s*(?:Caused by|Suppressed): |\s*$)/;
-const LISTED_AS_FAILED = /^\s*(?:- )?[^[\n]*\([\w.-]+\) has failed to load correctly/;
+const LISTED_AS_FAILED = /^(?!\[[^\]\n]*(?:\d\d:\d\d:\d\d|\/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))[^\n]*\([\w.-]+\) has failed to load correctly/;  // (not a log line; a mod's name can have brackets: "[Let's Do] Vinery")
 const A_MOD_FAILED = /(?:^\s*|\]: )Failed to create mod instance\. ModID: /;
 const THE_START_FAILED = /(?:^|\]: )(?:Failed to start the minecraft server|Encountered an unexpected exception)\s*(?:\n|$)|^Exception in thread "main" |Could not execute entrypoint stage '(?:main|server|preLaunch|init|server_init|pre_launch)' due to errors, provided by /;
 const ON_THE_WAY_OUT = /^[^\n]*(?:crash report|Stopping (?:the )?server|Saving (?:players|worlds|chunks)|(?:chunks|dimensions) are saved|Closing FML Loader|Clearing ModLoader)/i;
