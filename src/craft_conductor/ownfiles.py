@@ -5,7 +5,10 @@ That last kind is noted in ``.craft-conductor/update-files.json`` before it's pu
 of listed mods, {"pack": {path in the server folder: sha1}} for a modpack's own (its settings files too). The note outlives
 the update's own (``Manager.journal_path``): an update whose backup is damaged or gone leaves its files there, and neither
 the lock file nor the pack's record ever had them. The next update takes such a mod's file out; a file of the pack's own
-only goes with an update of the pack (#644)."""
+only goes with an update of the pack (#644).
+
+{"maybe": {name: [sha1, key of a mod]}} in it are other builds of a mod, which a restore put back: they count as the
+owner's own files, and are switched off when an update puts that mod in (#702)."""
 
 from __future__ import annotations
 
@@ -63,7 +66,7 @@ def _noted(m) -> tuple[dict[str, str], dict[str, str]]:
         return {str(k): str(v) for k, v in files.items()} if isinstance(files, dict) else {}
     try:
         note = json.loads(private.read_text(_note(m)))
-        if isinstance(note, dict) and not note.keys() <= {"mods", "pack"}:
+        if isinstance(note, dict) and not note.keys() <= {"mods", "pack", "maybe"}:
             # (An earlier build's, name -> sha1: with a modpack it can't tell which are the pack's own, so none is taken for a mod's.)
             note = {"mods": note} if m.config.modpack is None else {"pack": {_folder(m) + k: v for k, v in note.items()}}
         return (read(note.get("mods")), read(note.get("pack"))) if isinstance(note, dict) else ({}, {})
@@ -75,6 +78,15 @@ def _noted(m) -> tuple[dict[str, str], dict[str, str]]:
         return {p.name: sha1_file(p) for p in (m.staging_dir / "mods").glob("*.jar")} if m.journal_path.exists() else {}, {}
     except OSError:
         return {}, {}
+
+
+def maybe_yours(m) -> dict[str, tuple[str, str]]:
+    """The mod files that a restore put back and that may be the owner's: name -> its sha1 and the mod (key) it's a build of."""
+    try:
+        found = json.loads(private.read_text(_note(m))).get("maybe") or {}
+        return {str(name): (str(sha1), str(key)) for name, (sha1, key) in found.items()}
+    except (OSError, ValueError, TypeError, AttributeError):
+        return {}
 
 
 def _folder(m) -> str:
@@ -93,12 +105,12 @@ def _put(m) -> dict[str, str]:
     return {**listed, **_in_mods(m, pack)}
 
 
-def _write(m, listed: dict[str, str], pack: dict[str, str]) -> None:
+def _write(m, listed: dict[str, str], pack: dict[str, str], maybe: dict[str, tuple[str, str]]) -> None:
     path = _note(m)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(NOTE + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"mods": listed, "pack": pack}, f)
+        json.dump({"mods": listed, "pack": pack, **({"maybe": maybe} if maybe else {})}, f)
         f.flush()
         os.fsync(f.fileno())  # (as Manager's note: it's for when the power goes)
     private.replace(tmp, path)
@@ -182,11 +194,22 @@ def in_place_of_a_mods(m) -> list[Path]:
     return [path for path in (m.server_dir / rel for rel in own_files(m, undoing=True)) if path.name in managed]
 
 
-def put_aside(path: Path) -> Path:
-    """Give an owner's own mod file another name, switched off: an update's file gets the name it had."""
-    dest = backup.free_name(path)
+def other_builds(m, plan) -> list[Path]:
+    """The files there that may be the owner's (``maybe_yours``) and are another build of a mod that ``plan`` has: with
+    both, the server wouldn't start. Not one of the modpack's own."""
+    maybe, packs = maybe_yours(m), _packs(m)
+    keys = {key for x in plan.mods for key in (x.key, x.listed_as)} if maybe else set()
+    return [m.mods_dir / name for name in (m.unmanaged_jars() if keys else ()) if name in maybe and name not in packs
+            and maybe[name][1] in keys and _same(m.mods_dir / name, maybe[name][0])]
+
+
+def put_aside(path: Path, taken: bool = True) -> Path:
+    """Switch an owner's own mod file off, under another name if an update's file gets the one it had (``taken``)."""
+    dest = path.with_name(path.name + backup.OFF)
+    if taken or dest.exists():
+        dest = backup.free_name(path)
     removal.rename(path, dest, wait=5)
-    log.info("your own %s is %s now: an update has a file of that name", path.name, dest.name)
+    log.info("your own %s is %s now: an update has a file of that name, or that mod", path.name, dest.name)
     return dest
 
 
@@ -202,6 +225,10 @@ def names(files: list[str]) -> str:
 
 def same_name(files: list[str]) -> str:
     return f"Same file name as the update's, so kept but switched off: {names(files)}"
+
+
+def another_build(files: list[str]) -> str:
+    return f"Maybe a file of your own, so kept but switched off: {names(files)}"
 
 
 def added_since(files: list[str]) -> str:
@@ -221,7 +248,7 @@ def expect(m, files: dict[str, str]) -> None:
     new = {name: sha1.lower() for name, sha1 in files.items() if managed.get(name) != sha1.lower()
            and not any(_same(m.mods_dir / x, sha1.lower()) for x in (name, name + backup.OFF))}
     listed, pack = _noted(m)
-    _write(m, {**listed, **new}, pack)
+    _write(m, {**listed, **new}, pack, maybe_yours(m))
 
 
 def expect_the_packs(m, files: dict[str, str]) -> None:
@@ -231,14 +258,15 @@ def expect_the_packs(m, files: dict[str, str]) -> None:
     new = {rel: sha1.lower() for rel, sha1 in files.items() if before.get(rel) != sha1.lower() and (
         rel.removeprefix(_folder(m)) in put or not any(_same(m.server_dir / (rel + x), sha1.lower()) for x in ("", backup.OFF)))}
     if new:
-        _write(m, listed, {**pack, **new})
+        _write(m, listed, {**pack, **new}, maybe_yours(m))
 
 
 def keep_listed(m) -> None:
     """Before the mod list and the pack's record are put back and the mods folder isn't: what's in it now by them."""
     listed, pack = _noted(m)
     replace(m, {**listed, **{name: sha1 or sha1_file(m.mods_dir / name) for name, sha1 in _managed(m).items()
-                             if (m.mods_dir / name).is_file()}}, {**pack, **{_folder(m) + name: sha1 for name, sha1 in _packs(m).items()}})
+                             if (m.mods_dir / name).is_file()}}, {**pack, **{_folder(m) + name: sha1 for name, sha1 in _packs(m).items()}},
+            maybe_yours(m))
 
 
 def keep_note(m) -> None:
@@ -263,14 +291,15 @@ def settle(m, whole: bool = False) -> None:
     put = _in_mods(m, pack)
     replace(m, {name: sha1 for name, sha1 in listed.items() if stays(name, listed)},
             {rel: sha1 for rel, sha1 in pack.items() if (stays(rel[len(folder):], put) if rel.startswith(folder) else
-                                                         before.get(rel) != sha1 and _same(m.server_dir / rel, sha1))})
+                                                         before.get(rel) != sha1 and _same(m.server_dir / rel, sha1))},
+            {name: x for name, x in maybe_yours(m).items() if managed.get(name) != x[0]})  # (on the list by now: Craft Conductor's)
 
 
-def replace(m, listed: dict[str, str], pack: dict[str, str] | None = None) -> None:
-    """Note these files (``listed``: as ``expect``, ``pack``: as ``expect_the_packs``), and no others."""
+def replace(m, listed: dict[str, str], pack: dict[str, str] | None = None, maybe: dict[str, tuple[str, str]] | None = None) -> None:
+    """Note these files (``listed``: as ``expect``, ``pack``: as ``expect_the_packs``, ``maybe``: as ``maybe_yours``), and no others."""
     try:
-        if listed or pack:
-            _write(m, listed, pack or {})
+        if listed or pack or maybe:
+            _write(m, listed, pack or {}, maybe or {})
         else:
             _note(m).unlink(missing_ok=True)
     except OSError as e:
