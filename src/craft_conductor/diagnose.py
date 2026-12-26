@@ -8,6 +8,8 @@ patterns and maps what it finds (mod ids, jar names) to the installed mods:
   "Could not execute entrypoint stage 'main' due to errors, provided by 'x'"
 * NeoForge/Forge: "Missing or unsupported mandatory dependencies", "Mod ID: 'x'",
   "Failed to create mod instance. ModID: x", "... has failed to load correctly"
+* a file that can't be read: "Error reading fabric.mod.json file for mod at .../x.jar", "Error analyzing [.../x.jar]" (Fabric),
+  "File .../x.jar is not a valid mod file", "Failed to open file system from path .../x.jar" (NeoForge)
 * Mixins: "Mixin [x.mixins.json:... from mod x]" (or "...] from mod x") / "Mixin apply for mod x failed"
 * Paper plugins: "Could not load 'plugins/x.jar'", "Error occurred while enabling X"
 * crash reports: "Suspected Mod(s):", "Mod File: .../x.jar"
@@ -24,6 +26,14 @@ from . import pinghelper
 
 # Each rule: a pattern and which group holds a mod id or name ("id") or a jar file ("jar").
 RULES: list[tuple[re.Pattern, str, str]] = [
+    # (#672: "damaged" when Java's error about a zip is in the same message, right there or further down. The path goes by
+    # its folders, and the message isn't read on for ever: a long line or console mustn't take long here)
+    (re.compile(r"\b(?:Error reading [\w.-]+ file for mod at |Error analyzing \[|Failed to open file system from path |"
+                r"File (?=[^\n]*\.jar is not a valid mod file))(?:[^/\\\n]*[/\\])*?([^/\\\n]+?\.jar)(?=[\]:\s])"
+                r"(?=(?:[^\n]*\n(?!\[|[^\n]*\.jar is not a valid mod file)){0,200}?[^\n]*\bjava\.util\.zip\.ZipException)"),
+     "jar", "its file is damaged"),
+    (re.compile(r"\bFile (?=[^\n]*\.jar is not a valid mod file)(?:[^/\\\n]*[/\\])*?([^/\\\n]+?\.jar) is not a valid mod file"),
+     "jar", "it failed to load"),
     (re.compile(r"Mod '([^']+)' \(([\w.-]+)\)[^\n]*?(requires|is incompatible|breaks|conflicts)", re.I), "id2",
      "its requirements aren't met or it conflicts with another mod"),
     (re.compile(r"[Rr]eplace mod '([^']+)' \(([\w.-]+)\)"), "id2", "the loader says to replace it"),

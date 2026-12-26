@@ -5379,5 +5379,9 @@
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "Modpack mang theo danh sách riêng về quản trị viên hoặc người chơi được phép; danh sách đó không được dùng.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} không bị xóa, vì {link} được giữ lại và dẫn tới đó (một liên kết hoặc junction)",
   "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} dẫn tới {target} (một liên kết hoặc junction), và không có gì khác ở đó bị xóa",
-  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "không xem được {path} ({why}), và một liên kết trong đó có thể dẫn tới các trò chơi này, nên chúng ở lại; hãy tự xóa nếu bạn không muốn giữ"
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "không xem được {path} ({why}), và một liên kết trong đó có thể dẫn tới các trò chơi này, nên chúng ở lại; hãy tự xóa nếu bạn không muốn giữ",
+  "It looks like this mod is the problem: {mods} (its file is damaged: \"{file}\")": "Có vẻ mod này gây ra sự cố: {mods} (tệp của nó bị hỏng: \"{file}\")",
+  "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "Có vẻ các mod này gây ra sự cố: {mods} (tệp của nó bị hỏng: \"{file}\")",
+  "{mod}: its file is damaged.": "{mod}: tệp của nó bị hỏng.",
+  "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (công cụ hỗ trợ của chính Craft Conductor cho ping của người chơi): tệp của nó bị hỏng."
 }
