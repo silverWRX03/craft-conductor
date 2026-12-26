@@ -119,7 +119,7 @@ class CurseForgeProvider(ModProvider):
         project = self.project(spec.id)
         pin = self.held(project, minecraft)
         if pin is not None:
-            return self._file(project, self._pinned(project, pin, minecraft, loaders), spec)
+            return self._file(project, self._pinned(project, pin, minecraft, loaders), spec, loaders)
         for loader in loaders:
             if loader not in LOADER_TYPES:
                 continue
@@ -127,7 +127,7 @@ class CurseForgeProvider(ModProvider):
                      if minecraft in f.get("gameVersions", []) and self._acceptable(f, channel) and self._for_loader(f, loader)]
             if not files:
                 continue
-            return self._file(project, max(files, key=lambda f: f.get("fileDate", "")), spec)
+            return self._file(project, max(files, key=lambda f: f.get("fileDate", "")), spec, loaders)
         raise Unavailable(f"{project.name} has no {'/'.join(loaders)} build for {minecraft}")
 
     def _pinned(self, project: Project, pin, minecraft: str, loaders: tuple[str, ...]) -> dict:
@@ -160,7 +160,24 @@ class CurseForgeProvider(ModProvider):
                             "loaders": [v.lower() for v in f.get("gameVersions", []) if v.lower() in LOADER_TYPES]})
         return sorted(out, key=lambda v: v["date"], reverse=True)
 
-    def _file(self, project: Project, f: dict, spec: ModSpec) -> ModFile:
+    def _for_others(self, project_id: str, loaders: tuple[str, ...]) -> bool:
+        """Whether a mod has files for other loaders and none at all for ``loaders``, whatever the Minecraft: a file
+        for several loaders lists what it needs on each of them (#716, as for Modrinth: #664)."""
+        names = {number: name for name, number in LOADER_TYPES.items()}
+        try:
+            newest = self._get(f"/mods/{project_id}").get("latestFilesIndexes")
+            if newest:  # (the newest file for each loader and Minecraft)
+                made_for = {names.get(x.get("modLoader")) for x in newest}
+            else:
+                files = self._get(f"/mods/{project_id}/files", {"pageSize": 50, "index": 0})
+                made_for = {x for f in files for x in ({str(v).lower() for v in f.get("gameVersions", [])} & set(LOADER_TYPES) or {None})}
+                if len(files) >= 50:  # (there are older ones)
+                    made_for.add(None)
+        except HttpError:
+            return False  # (can't tell: it's needed, and looking it up says what's wrong)
+        return bool(made_for) and None not in made_for and not made_for & set(loaders)
+
+    def _file(self, project: Project, f: dict, spec: ModSpec, loaders: tuple[str, ...]) -> ModFile:
         if not safe_file_name(str(f.get("fileName", ""))):
             raise Unavailable(f"{project.name} {f.get('displayName', '')}: its file has a name that isn't safe to save")
         # Authors can opt out of third-party downloads; then a person has to fetch
@@ -169,6 +186,8 @@ class CurseForgeProvider(ModProvider):
         sha1 = next((h["value"] for h in f.get("hashes", []) if h.get("algo") == 1), None)
         deps = [str(d["modId"]) for d in f.get("dependencies", [])
                 if d.get("relationType") == REQUIRED_DEPENDENCY]
+        if not spec.pack:  # (a pack brings what its mods need: not looked up)
+            deps = [d for d in deps if not self._for_others(d, loaders)]
         return ModFile(
             key=project.key, source=self.source, project_id=project.id, name=project.name,
             version_id=str(f["id"]), version_number=f.get("displayName", f["fileName"]),
