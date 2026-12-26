@@ -818,7 +818,7 @@ Moderator and Operator are separate: a moderator can't restart the server, and a
 
 **Some things need two permissions**, and the words under Customize permissions say so: scheduled restarts and running hours need everyday settings and **Start, stop and restart the server**, and scheduled backups need everyday settings and **See, make and check backups**. Manager has all three.
 
-Some always stay yours, whatever you tick: the setup check (**Check my setup**) and its report, **Open folder** buttons, a server's ports, the Discord webhook, where backups are copied and what they keep of passwords and keys, replacing the world (**Replace the world…**), the test boot of **Test these mods**, posting the invite to Discord, and the address friends are given.
+Some always stay yours, whatever you tick: the setup check (**Check my setup**) and its report, **Open folder** buttons, a server's ports, the Discord webhook, where backups are copied and what they keep of passwords and keys, replacing the world (**Replace the world…**), picking a world or uploading files while a server is set up, the test boot of **Test these mods**, posting the invite to Discord, and the address friends are given.
 
 **The list** shows each person with their username (or **invite not used yet** and when the link stops working), what they may do on each server, a warning when they have risky permissions, and their paired phones:
 

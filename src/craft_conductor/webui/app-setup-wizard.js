@@ -290,7 +290,7 @@ views.setup = () => {
       refreshModManager("setup-server-mods");
     });
     const sources = h("div", { class: "source-buttons" },
-      h("button", { type: "button", class: "btn", onclick: () => picker.click() }, ccText("📁 Local files", "folder", { head: true }),
+      h("button", { type: "button", class: "btn", ...ownersPick(), onclick: () => picker.click() }, ccText("📁 Local files", "folder", { head: true }),
         h("span", { class: "small muted" }, ".jar files on this computer")),
       h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "mod", target: "setup", loader: st.loader, version: setupModVersion() }) },
         ccText(plugins ? "🔎 Download plugins" : "🔎 Download mods", "search", { head: true }), h("span", { class: "small muted" }, plugins ? "Browse Modrinth and Hangar" : "Browse Modrinth and CurseForge")),
@@ -372,11 +372,12 @@ views.setup = () => {
     const flag = (key, text) => h("label", { class: "row" }, h("input", { type: "checkbox", checked: P[key] === "true",
       onchange: (e) => { P[key] = String(e.target.checked); } }), h("span", {}, text));
     const hasMods = !!(st.loader && opts.loaders.find((l) => l.name === st.loader).mods);
+    const pickOther = (label) => isOwner() ? h("button", { type: "button", class: "btn small", onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) }, label) : null;
     const worldCard = card(hasMods ? "4. World" : "3. World",
       h("div", { class: "choices two" },
         h("button", { type: "button", class: "choice" + (st.world ? "" : " selected"), onclick: () => { st.world = null; renderForm(); } },
           h("strong", {}, "New world"), h("span", { class: "small muted" }, "Minecraft makes a fresh world the first time the server starts.")),
-        h("button", { type: "button", class: "choice" + (st.world ? " selected" : ""), onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) },
+        h("button", { type: "button", class: "choice" + (st.world ? " selected" : ""), ...ownersPick(), onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) },
           h("strong", {}, "Import a world"), h("span", { class: "small muted" }, "Bring a singleplayer world or a world .zip, from any version of Minecraft Java."))),
       st.world ? h("div", { class: "notice mt-s" }, h("strong", { translate: "no" }, st.world.name),
         st.world.version ? h("span", { class: "muted" }, tf(" · last played on Minecraft {version}", { version: st.world.version })) : null,
@@ -392,7 +393,7 @@ views.setup = () => {
             st.world.olderOk ? h("div", { class: "small mt-s" }, "✓ You chose to import it anyway.") :
               h("div", { class: "row mt-s wrap" },
                 canUse ? h("button", { type: "button", class: "btn small", onclick: () => { st.minecraft = newer; setupRecheckMods(); renderForm(); } }, tf("Use Minecraft {v}", { v: newer })) : null,
-                h("button", { type: "button", class: "btn small", onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) }, "Choose another world"),
+                pickOther("Choose another world"),
                 h("button", { type: "button", class: "btn small danger", onclick: () => { st.world.olderOk = true; renderForm(); } }, "Import anyway")));
         })(),
         (() => {  // (played with mods this server won't have: their blocks and items are lost, #234)
@@ -404,10 +405,10 @@ views.setup = () => {
             "Their blocks and items are lost on a server without them. Add them on the Mods card (where they're for this server type and version), or choose another world.",
             st.world.modsOk ? h("div", { class: "small mt-s" }, "✓ You chose to use it anyway.") :
               h("div", { class: "row mt-s wrap" },
-                h("button", { type: "button", class: "btn small", onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) }, "Choose another world"),
+                pickOther("Choose another world"),
                 h("button", { type: "button", class: "btn small", onclick: () => { st.world.modsOk = true; renderForm(); } }, "Use it anyway")));
         })(),
-        h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn small", onclick: () => pickWorld((w) => { st.world = w; renderForm(); }) }, "Choose another"),
+        h("div", { class: "row mt-s" }, pickOther("Choose another"),
           h("button", { type: "button", class: "btn small ghost", onclick: () => { st.world = null; renderForm(); } }, "Use a new world instead")))
       : h("div", { class: "mt-s" },
         h("div", { class: "grid" }, field("Seed", seed, "A number or any text. The same seed makes the same world.")),

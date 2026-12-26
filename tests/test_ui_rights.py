@@ -16,6 +16,7 @@ import pytest
 from craft_conductor import access
 from test_access import owner_ready
 from test_remote import PERSON_PASSWORD, STRONG, invite
+from test_rights import WORLD, _setting_up, setup  # noqa: F401 (a fixture)
 from test_web import wait_for
 
 pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")),
@@ -118,3 +119,17 @@ def test_mods_files_and_friends_offer_only_what_they_may_do(hub_env):
     sharer = out["friends:sharer"]
     assert not any("public IP" in b or "Discord" in b for b in sharer["buttons"]) and "New links" in sharer["buttons"]
     assert any("Links work for" in x for x in sharer["greyed"]) and any("Memory for friends" in x for x in sharer["greyed"])
+
+
+def test_the_owners_setup_offers_someone_else_no_worlds_or_uploads(setup):
+    """... and they finish it on that page, with the world the owner chose."""
+    _setting_up(setup, world=setup.upload())
+    r = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_rights.cjs")), setup.c.base, setup.sid, PERSON_PASSWORD, STRONG],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=110,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    out = json.loads(r.stdout)
+    assert out["owner"] == {"world": ["open"], "files": ["open"], "other": ["open"], "fresh": ["open"], "chosen": 1}
+    why = ["Only the owner can pick a world or upload files here"]
+    assert out["Robin"] == {"world": why, "files": why, "other": [], "fresh": ["open"], "chosen": 1, "status": 200}
+    assert setup.wait()["ok"] and setup.level() == WORLD

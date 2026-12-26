@@ -5429,5 +5429,6 @@
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "Starte den Server, um das zu sehen und zu ändern: Diese Minecraft-Version speichert es in der Welt.",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "Nicht geändert, weil das Spiel es nicht bestätigt hat: {settings}. Alles andere ist gespeichert.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "starte zuerst den Server: PvP, Monster, der Nether und Befehlsblöcke lassen sich nur ändern, während er läuft",
-  "The server didn't say in time what this is. Open this page again in a moment.": "Der Server hat nicht rechtzeitig geantwortet, wie das eingestellt ist. Öffne diese Seite gleich noch einmal."
+  "The server didn't say in time what this is. Open this page again in a moment.": "Der Server hat nicht rechtzeitig geantwortet, wie das eingestellt ist. Öffne diese Seite gleich noch einmal.",
+  "Only the owner can pick a world or upload files here": "Nur der Besitzer kann hier eine Welt auswählen oder Dateien hochladen"
 }

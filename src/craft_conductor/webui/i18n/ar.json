@@ -5429,5 +5429,6 @@
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "شغّل الخادم لرؤية هذا وتغييره: إصدار Minecraft هذا يحفظه في العالم.",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "لم يتغيّر لأن اللعبة لم تؤكده: {settings}. تم حفظ كل ما عداه.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "شغّل الخادم أولاً: لا يمكن تغيير PvP والوحوش والعالم السفلي وكتل الأوامر إلا أثناء عمله",
-  "The server didn't say in time what this is. Open this page again in a moment.": "لم يذكر الخادم قيمة هذا في الوقت المناسب. افتح هذه الصفحة مرة أخرى بعد لحظات."
+  "The server didn't say in time what this is. Open this page again in a moment.": "لم يذكر الخادم قيمة هذا في الوقت المناسب. افتح هذه الصفحة مرة أخرى بعد لحظات.",
+  "Only the owner can pick a world or upload files here": "يمكن للمالك فقط اختيار عالم أو رفع ملفات هنا"
 }
