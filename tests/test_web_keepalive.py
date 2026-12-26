@@ -16,10 +16,11 @@ from craft_conductor import web
 
 
 def _ended(sock) -> bool:
-    """The connection is over: it was closed (b""), or, with a request still unread in it, reset (macOS, #545)."""
+    """The connection is over: it was closed (b""), or, with a request still unread in it, reset (macOS, #545)
+    or aborted (Windows, error 10053)."""
     try:
         return sock.recv(100) == b""
-    except ConnectionResetError:
+    except (ConnectionResetError, ConnectionAbortedError):
         return True
 
 
