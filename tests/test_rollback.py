@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import rollback, selfupdate
+from craft_conductor import rollback, selfupdate, service
 from craft_conductor.selfupdate import Updater
 
 
@@ -375,3 +375,98 @@ def test_a_failed_rollback_keeps_the_copy_it_points_to(tmp_path, monkeypatch):
     monkeypatch.undo()
     u._put_back(backup, RuntimeError("the new version didn't start"))
     assert u._reverted and not backup.exists()
+
+
+# ---------------------------------------------- as a systemd service (#712)
+class Systemd:
+    """systemctl and systemd-run: what was asked, for a service whose main process is ``main``."""
+    def __init__(self, main, runs_apart=True):
+        self.main, self.runs_apart, self.asked = main, runs_apart, []
+
+    def __call__(self, argv, **kw):
+        self.asked.append(argv)
+        ok = argv[0] == "systemctl" or self.runs_apart
+        return subprocess.CompletedProcess(argv, 0 if ok else 1, f"MainPID={self.main}\n" if "show" in argv else "", "")
+
+
+def proc_of(tmp_path, monkeypatch, line, parents=()):
+    """A stand-in for /proc: this process's control group, and the programs it came from [(pid, exe)...]."""
+    proc = tmp_path / "proc"
+    (proc / "self").mkdir(parents=True)
+    (proc / "self" / "cgroup").write_text(line + "\n")
+    exes, pid = {}, os.getpid()
+    for parent, exe in parents:
+        (proc / str(pid)).mkdir()
+        (proc / str(pid) / "stat").write_text(f"{pid} (a (b) c) S {parent} 1 1 0")
+        exes[str(proc / str(parent) / "exe")] = exe
+        pid = parent
+    monkeypatch.setattr(service, "supported", lambda: True)
+    real = os.readlink
+    monkeypatch.setattr(service.os, "readlink", lambda p, *a, **k: exes[str(p)] if str(p) in exes else real(p, *a, **k))
+    return proc
+
+
+SYSTEM = "0::/system.slice/craft_conductor.service"
+USER = "0::/user.slice/user-1000.slice/user@1000.service/app.slice/craft_conductor.service"
+
+
+def test_a_service_knows_itself_and_nothing_else_does(tmp_path, monkeypatch):
+    me = os.getpid()
+    for n, (line, main, want) in enumerate([
+            (SYSTEM, me, "system:craft_conductor.service"), (USER, me, "user:craft_conductor.service"),
+            ("4:memory:/x\n1:name=systemd:/system.slice/craft-conductor-a.service", me, "system:craft-conductor-a.service"),
+            (SYSTEM, me + 1, None),  # (another service's main process: started from a terminal in it)
+            ("0::/user.slice/user-1000.slice/session-3.scope", me, None), ("0::/", me, None)]):
+        with monkeypatch.context() as mp:
+            assert service.running_as(Systemd(main), proc_of(tmp_path / str(n), mp, line)) == want, line
+    assert service.running_as(Systemd(me), tmp_path / "none") is None
+
+
+def test_the_one_file_program_is_the_service_through_its_own_processes_only(tmp_path, monkeypatch):
+    """It's two processes, and one more after an update without a new start of the service."""
+    monkeypatch.setattr(selfupdate, "frozen", lambda: True)
+    monkeypatch.setattr(sys, "executable", "/opt/cc/craft-conductor")
+    ours = [(70002, "/opt/cc/craft-conductor"), (70001, "/opt/cc/craft-conductor (deleted)")]
+    with monkeypatch.context() as mp:
+        assert service.running_as(Systemd(70001), proc_of(tmp_path / "a", mp, SYSTEM, ours)) == "system:craft_conductor.service"
+    with monkeypatch.context() as mp:
+        shell = [(70002, "/opt/cc/craft-conductor"), (70001, "/usr/bin/bash"), (70000, "/opt/cc/craft-conductor")]
+        assert service.running_as(Systemd(70000), proc_of(tmp_path / "b", mp, SYSTEM, shell)) is None
+
+
+@pytest.mark.parametrize("said, whose", [("system:craft_conductor.service", []), ("user:craft_conductor.service", ["--user"])])
+def test_a_services_guard_gets_a_unit_of_its_own(tmp_path, monkeypatch, said, whose):
+    """systemd ended it with the service, so nobody put the old version back."""
+    state, exe = tmp_path / "state", tmp_path / "craft-conductor"
+    exe.write_bytes(b"old program")
+    rollback.keep_previous(rollback.backup_dir(state), True, exe, "0.24.0")
+    asked, popened = Systemd(0), []
+    monkeypatch.setattr(service, "running_as", lambda: said)
+    apart = service.run_apart
+    monkeypatch.setattr(service, "run_apart", lambda *a: apart(*a, runner=asked))
+    monkeypatch.setenv("CRAFT_CONDUCTOR_TEST_SECRET", "not-to-be-seen")
+    rollback.spawn_guard(state, rollback.backup_dir(state), popen=lambda argv, **kw: popened.append(argv))
+    argv = asked.asked[0]
+    program = str(rollback.backup_dir(state) / "previous" / "craft-conductor")
+    assert argv[:1 + len(whose)] == ["systemd-run", *whose] and argv[argv.index("--") + 1:] == [program.replace("$", "$$")]
+    assert f"--setenv={rollback.GUARD_ENV}={state}" in argv and f"--setenv={rollback.SERVICE_ENV}={said}" in argv
+    assert popened == [] and not any("not-to-be-seen" in a for a in argv)  # (others on the computer can see a command)
+    asked.runs_apart = False  # (systemd won't: as before)
+    rollback.spawn_guard(state, rollback.backup_dir(state), popen=lambda argv, **kw: popened.append(argv))
+    assert popened == [[program]]
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_a_services_guard_has_systemd_stop_and_start_it(tmp_path, monkeypatch, kept):
+    state, exe, clock, stopped, started = guarded(tmp_path, monkeypatch, restart_at=1000.0 - 5)
+    rollback.note_new_copy(state, 2 ** 22 + 23456)  # (it crashed)
+    if not kept:
+        rollback.forget(rollback.backup_dir(state))
+    verbs = []
+    monkeypatch.setenv(rollback.SERVICE_ENV, "user:craft_conductor.service")
+    monkeypatch.setattr(service, "control", lambda said, verb, **kw: verbs.append((said, verb, exe.read_bytes()))
+                        or subprocess.CompletedProcess([], 0, "", ""))
+    assert run_guard(state, clock, started) == ("reverted" if kept else "abandoned")
+    assert started == []  # (systemd starts it: one more beside the service would hold its port)
+    assert verbs == [("user:craft_conductor.service", "stop", b"new program"),
+                     ("user:craft_conductor.service", "start", b"old program" if kept else b"new program")]

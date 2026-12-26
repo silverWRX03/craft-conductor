@@ -133,6 +133,7 @@ its fix will say which version it's in.
 - One file with a date from before 1980 (or a name in an old encoding, on Linux) stopped the whole export of a server. The file goes along now (#709).
 - A backup you had just downloaded from the cloud was deleted again by the next backup, when there were enough newer ones on the computer. It stays now until as many new backups as are kept have been made (#711).
 - The file name of an export lost the vowel signs of Hindi, Thai and other languages (#738).
+- On Linux, when Craft Conductor runs as a service and an update stopped or hung right after it was installed, the version from before wasn't put back: the control panel and the servers stayed off. It's put back now and runs as the service again. The service needs no new install; it works for updates from this version on (#712).
 
 ## 0.31.4 (2026-12-19)
 
