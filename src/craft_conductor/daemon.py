@@ -42,6 +42,7 @@ STOP_WARNING = 60        # seconds players are given when a stop request asks fo
 STOP_REQUEST = "stop-requested"
 PID_FILE = "daemon.pid"
 STILL_RUNNING = "still running"  # Daemon.state: its Minecraft was left running by an earlier Craft Conductor (leftover.py)
+AFTER_CRASH = "restart after crash"  # (the job that waits a little, then starts it again)
 
 
 # Which server the current thread is working for, so that with several servers in one
@@ -833,6 +834,9 @@ class Daemon:
             self.gave_up = False  # (one that wouldn't run stays off too: an update doesn't start it now)
             if running:
                 self._hours_stop_owed = stamp
+            elif self.want_running and (idle or (self.job or {}).get("name") == AFTER_CRASH):
+                self.want_running = False  # (nor one whose Start failed, or that waits to be restarted after a crash, #676)
+                log.info("server hours are over: the server isn't started again until they begin, or you press Start")
         if self._hours_stop_owed is None or not idle:
             return
         if not running:
@@ -1185,7 +1189,7 @@ class Daemon:
                 if self.proc:
                     self.proc.stopping = False  # let crash handling try again
                 raise
-        self.submit("restart after crash", restart)
+        self.submit(AFTER_CRASH, restart)
 
     @staticmethod
     def _why_it_crashed(problem: dict) -> str:

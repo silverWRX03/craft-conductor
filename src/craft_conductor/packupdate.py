@@ -1092,7 +1092,7 @@ def _update(d, change: Change) -> str:
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
         else:
             result = m.apply(decision.plan, server=before, restart=restart, prepare=change.write)
-            if result.process:
+            if result.process and result.process is not before:  # (one that was refused gives back what was there, ended or not)
                 d.proc = result.process
                 d.want_running, d.gave_up = True, False
             if was_running or told:
@@ -1112,7 +1112,8 @@ def _update(d, change: Change) -> str:
             raise ModpackError("\n".join([e.friendly if isinstance(e, HttpError) else str(e), *said])) from e
         raise
     change.done()
-    d._forget_gone()  # (what the Dashboard said of the version before)
+    if not (was_running and d.proc is before):  # (what waits for the next start is still to come)
+        d._forget_gone()  # (what the Dashboard said of the version before)
     packfiles.note_soon(m)
     try:
         from .daemon import decision_to_dict
