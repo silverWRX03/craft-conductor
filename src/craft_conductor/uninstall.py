@@ -24,8 +24,8 @@ doesn't hold) the person's home folder, a drive root or a system folder, and is 
 part's known places (``safe_to_delete``), and nothing is deleted through a link or junction between
 that place and the path, the place included (the part lists such a link for the person instead; for a
 server's own backups the servers place and the server's folder count too). A link inside a folder that
-goes is only unlinked, and the plan and the report say where it led; so is one right in the settings folder,
-when that's deleted one entry at a time (#674).
+goes is only unlinked, and the plan and the report say where it led; so is one in the settings folder,
+when that's deleted one entry at a time (#674). (The settings folder itself, when it's one, stays, as any place does.)
 ``run`` checks every path again right before deleting it; a path refused then is a failure in the
 report, never a crash.
 
@@ -167,12 +167,13 @@ class Choices:
 @dataclass
 class Outcome:
     """What doing one part came to, as plain-language lines. ``tried``: the real places of what was deleted, or
-    couldn't be; ``leads``: a line of ``manual`` that says nothing was deleted at a place, and that place."""
+    couldn't be; ``leads``: a line of ``manual`` that says nothing was deleted at a place, that place, and the line for
+    when something in it was."""
     removed: list[str] = field(default_factory=list)
     failed: list[str] = field(default_factory=list)
     manual: list[str] = field(default_factory=list)
     tried: list[Path] = field(default_factory=list)
-    leads: dict[str, Path] = field(default_factory=dict)
+    leads: dict[str, tuple[Path, str]] = field(default_factory=dict)
 
     def add(self, other: Outcome) -> None:
         for mine, theirs in ((self.removed, other.removed), (self.failed, other.failed), (self.manual, other.manual), (self.tried, other.tried)):
@@ -233,7 +234,8 @@ class Part:
     from elsewhere: never deleted whole); ``system_ok``: paths exempt from the system-folder rule (only
     this account's Java folder in ProgramData: see ``refusal``); ``above``: a folder, and the one above
     it (or itself) from where no link may be on the way to what's in it; ``keep`` and ``whole``: what
-    stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already."""
+    stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already; ``links``: the ones among ``paths``
+    that go, and only they."""
     key: str
     label: str
     present: bool
@@ -251,6 +253,7 @@ class Part:
     keep: list[Path] = field(default_factory=list, repr=False)
     whole: list[Path] = field(default_factory=list, repr=False)
     leads: list[Path] = field(default_factory=list)
+    links: list[Path] = field(default_factory=list)
 
 
 @dataclass
@@ -428,13 +431,13 @@ def _leads_to(link: str) -> Path | None:
     return None
 
 
-def _leads_elsewhere(top: Path, real: _Real | None = None) -> list[tuple[Path, Path]]:
-    """The links and junctions to folders in the folder ``top``, each with where it leads when that's
-    outside ``top``: deleting ``top`` takes only the link (a world kept on another drive, say, also one
-    that isn't plugged in now)."""
+def _leads_elsewhere(top: Path, real: _Real | None = None, files: bool = False) -> list[tuple[Path, Path]]:
+    """The links and junctions to folders (``files``: and to files) in the folder ``top``, each with where it
+    leads when that's outside ``top``: deleting ``top`` takes only the link (a world kept on another drive,
+    say, also one that isn't plugged in now)."""
     here = _plain(os.path.realpath(top))
     return sorted((Path(link), target) for _, links, _ in (real or _Real()).tree(top) for link in links
-                  if (target := _leads_to(link)) and not os.path.isfile(target) and not _lex_inside(target, here))
+                  if (target := _leads_to(link)) and (files or not os.path.isfile(target)) and not _lex_inside(target, here))
 
 
 def _led_to(tops: Iterable[Path], real: _Real, homes: list[Path], skip: Iterable[str] = ()) -> list[tuple[Path, Path]]:
@@ -458,7 +461,11 @@ def _led_to(tops: Iterable[Path], real: _Real, homes: list[Path], skip: Iterable
     return list(out.values())
 
 
-def _lead(link: Path, target: Path) -> Phrase:
+def _lead(link: Path, target: Path, some: bool = False) -> Phrase:
+    """``some``: something in ``target`` goes by way of its own. (Of the person's home folder and the Craft Conductor folder,
+    or what holds them, that isn't said: it says nothing about what's left there.)"""
+    if some:
+        return phrase("{link} leads to {target} (a link or junction), and nothing else was deleted there", link=link, target=target)
     return phrase("{link} leads to {target} (a link or junction), and nothing was deleted there; "
                   "delete it yourself if you don't want it any more", link=link, target=target)
 
@@ -1134,9 +1141,9 @@ def _state_part(inv: Inventory) -> Part:
     state = inv.state_dir
     present = os.path.lexists(state)
     extras = []
-    if (state / "java").is_dir():
+    if _plain_dir(state / "java"):  # (behind a link they stay, and where that leads is said: ``plan``)
         extras.append(phrase("the shared Java"))
-    if any((state / "tools" / n).exists() for n in ("cloudflared", "cloudflared.exe")):
+    if not _is_link(state / "tools") and any((state / "tools" / n).exists() for n in ("cloudflared", "cloudflared.exe")):
         extras.append(phrase("the downloaded cloudflared"))
     what = together(", ", [phrase("Craft Conductor's settings (hub.json), passwords and sessions, phones, passkeys, people, logs "
                                   "and caches"), *extras])
@@ -2131,19 +2138,22 @@ def plan(home: Path, choices: Choices, *, env: Mapping[str, str] | None = None, 
             if part.key not in PLACES:   # (those have it done already)
                 part.paths, held = inv.without_kept(part.key, part.paths)
                 part.action, part.manual = _not_all(part.action) if held else part.action, _with(part.label, part.manual, held)
-            going += [p for p in part.paths if not _is_link(p)]   # (of a link only the link goes)
+            going += [p for p in part.paths if not _is_link(p) and not link_on_the_way(p, part.known)]   # (of a link only the link goes)
     said_already: set[str] = set()
     for part in parts:
         if part.present and not part.kept:
-            # (what stays in the settings folder has it opened up: a link right in it goes, and only the link, #674)
-            links = [p for p in part.paths if _is_link(p)] if part.key not in PLACES and part.remove is None else []
+            if part.key == "state":  # (what stays in it has it opened up: a link in it goes, and only the link, #674)
+                part.links = [p for p in part.paths if _is_link(p) and _strictly_inside(p, inv.state_dir)]
             leads = [(link, target) for p in part.paths
-                     for link, target in ([(p, _leads_to(str(p)) or p)] if p in links else _leads_elsewhere(p, inv.real) if _plain_dir(p) else [])
+                     for link, target in ([(p, _leads_to(str(p)) or p)] if p in part.links else
+                                          _leads_elsewhere(p, inv.real, part.key == "state") if _plain_dir(p) else [])
                      if _lex(link) not in said_already
-                     and not any(inv.real.inside(target, x) or inv.real.inside(x, target) for x in going)]
+                     and not any(inv.real.inside(target, x) or   # (all of that goes too)
+                                 inv.real.inside(x, target) and any(inv.real.inside(h, target) for h in (inv.user_home, inv.home)) for x in going)]
             said_already |= {_lex(link) for link, _ in leads}
-            part.leads = [*links, *(link for link, _ in leads if link not in links)]
-            part.manual = _with(part.label, part.manual, [_lead(link, target) for link, target in leads])
+            part.leads = [link for link, _ in leads]
+            part.manual = _with(part.label, part.manual, [_lead(link, target, any(inv.real.inside(x, target) for x in going))
+                                                          for link, target in leads])
     return parts
 
 
@@ -2170,7 +2180,7 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
             lead(path, real.real(path))  # (in a folder that's opened up only now: the link stays too)
             return
         # (a link that was one when the plan was made, and said to go: only the link does)
-        link = folders.link_stat(st) and path in part.leads and path in part.paths and link_on_the_way(path, part.known) == path
+        link = folders.link_stat(st) and path in part.links and link_on_the_way(path, part.known) == path
         no = None if link else refusal(path, home, part.known, part.system_ok, _looked_from(part, path))
         if no:
             out.failed.append(about(part.label, phrase("{path} wasn't deleted ({why})", path=path, why=no)))
@@ -2182,7 +2192,7 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
             return
         folder = stat.S_ISDIR(st.st_mode) and not link
         out.tried += [] if link else [real.real(path)]
-        for inner, target in _leads_elsewhere(path) if folder else []:
+        for inner, target in _leads_elsewhere(path, files=part.key == "state") if folder else [(path, _leads_to(str(path)) or path)] if link else []:
             lead(inner, target)
         try:
             if folder:
@@ -2199,7 +2209,7 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
         if not any(_lex(link) == _lex(x) for x in part.leads):
             line = about(part.label, _lead(link, target))
             out.manual.append(line)
-            out.leads[line] = target
+            out.leads[line] = target, about(part.label, _lead(link, target, True))
     for path in part.paths:
         delete(path)
     remove_empty = getattr(runner, "remove_empty_folder", None)
@@ -2239,8 +2249,9 @@ def _hold_running(parts: list[Part], running: list[Path], everyone: bool) -> lis
     held: list[dict[Path, tuple[list[Path], list[Path]]]] = []   # (each part's: a server's folder -> its own there, where links lead)
     for part in todo:
         every = everyone or any(not any(real.same(root, r) for root in part.per_server) for r in running)
-        held.append({root: (pieces, [target for _, target in _led_to(pieces, real, [part.user_home or Path.home(), *home])
-                                     if not real.inside(root, target) and not any(real.inside(target, x) for x in pieces)
+        # (one to the whole Craft Conductor folder keeps nothing by that, but what links in there lead to is looked at)
+        held.append({root: (pieces, [target for _, target in _led_to(pieces, real, [part.user_home or Path.home()])
+                                     if not any(real.inside(x, target) for x in (root, *home)) and not any(real.inside(target, x) for x in pieces)
                                      and any(real.inside(target, x) or real.inside(x, target) for x in going)])
                      for root, pieces in part.per_server.items() if pieces and (every or any(real.same(root, r) for r in running))})
     kept = [p for h in held for own, _ in h.values() for p in own]
@@ -2297,9 +2308,19 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
         report.manual += out.manual + ([part.manual] if part.manual else [])
         done.add(out)
         tell(part.key, part.label, _status(Outcome(out.removed, out.failed, out.manual + ([part.manual] if part.manual else []))))
-    # ("nothing was deleted there", where something was: a link into another server's folder that went too)
-    report.manual = [x for x in report.manual if x not in done.leads or not any(
-        _lex_inside(p, done.leads[x]) or _lex_inside(done.leads[x], p) for p in done.tried)]
+
+    homes = {os.path.realpath(h) for part in parts
+             for h in (part.user_home or Path.home(), *(k.parent for k in part.known if part.key == "state"))}
+
+    def still_so(line: str) -> str:
+        """"Nothing was deleted there", where all of it was, or some: a link into another server's folder that went too."""
+        if line not in done.leads:
+            return line
+        target, some = done.leads[line]
+        if any(_lex_inside(target, p) for p in done.tried):
+            return ""
+        return line if not any(_lex_inside(p, target) for p in done.tried) else "" if any(_lex_inside(h, target) for h in homes) else some
+    report.manual = [x for x in map(still_so, report.manual) if x]
     return report
 
 

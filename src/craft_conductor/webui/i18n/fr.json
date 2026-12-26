@@ -5377,5 +5377,6 @@
   "Port: the modpack wants {now}, which is already used here, so the server gets a free one: {port}.": "Port : le modpack veut {now}, déjà utilisé ici, le serveur en prend donc un libre : {port}.",
   "The modpack wanted remote control of the server on; it stays off.": "Le modpack voulait activer le contrôle à distance du serveur ; il reste désactivé.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "Le modpack avait sa propre liste d'opérateurs ou de joueurs autorisés ; elle n'a pas été utilisée.",
-  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} n'a pas été supprimé, car {link} est gardé et y mène (un lien ou une jonction)"
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} n'a pas été supprimé, car {link} est gardé et y mène (un lien ou une jonction)",
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} mène à {target} (un lien ou une jonction), et rien d'autre n'y a été supprimé"
 }

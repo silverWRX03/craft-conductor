@@ -1079,6 +1079,78 @@ def test_a_link_to_a_file_in_the_settings_folder_goes_too(world, tmp_path):
     assert there.read_text(encoding="utf-8") == "{}" and [p.name for p in world["state"].iterdir()] == ["backup.key"]
 
 
+ALL = ("exports", "backups", "servers", "lockbox", "state")
+
+
+@pytest.mark.parametrize("key", [True, False], ids=["the key stays", "the key goes"])
+def test_the_settings_folder_itself_as_a_link_isnt_deleted_and_thats_said(world, tmp_path, key):
+    """Only the link would go, with all of the settings still where it leads, and the key not where the report says (#674)."""
+    there = _moved_behind_a_link(world["state"], tmp_path / "other-drive" / "settings", _any_link_kind())
+    _link(world["alpha"] / "server" / "linked", there.parent, _any_link_kind())
+    parts, report = _uninstalled(world, keys=ALL, servers=True, keep_lockbox_key=key)
+    assert f"leads to {there.parent} (a link or junction), and nothing {'' if key else 'else '}was deleted there" in parts["servers"].manual   # (the key)
+    assert not parts["state"].links and (there / "hub.json").exists() and (world["state"] / "backup.key").exists() is key
+    assert any(f"{world['state']} wasn't deleted (it's a link or junction" in x for x in report.failed)
+    assert not any("Craft Conductor's settings" in x or str(world["state"]) in x for x in report.removed if "backup.key" not in x)
+
+
+@pytest.mark.parametrize("at", ["settings, opened up", "settings", "a server"])
+def test_a_link_to_a_folder_where_something_else_goes_is_still_said(world, tmp_path, at):
+    """Beta's backups are there too, and go by way of their own: nothing said that the rest stays there (#674)."""
+    there = tmp_path / "other-drive"
+    _dirs(world["beta"], dir=there / "saves")
+    _backup(there / "saves")
+    (there / "21").mkdir()
+    link = world["alpha"] / "server" / "linked" if at == "a server" else world["state"] / "linked"
+    _link(link, there, _any_link_kind())
+    parts, report = _uninstalled(world, keys=ALL, servers=True, backups=True, keep_lockbox_key="opened" in at)
+    assert not report.failed and not os.path.lexists(link) and [p.name for p in there.rglob("*")] in (["21"], ["21", "saves"], ["saves", "21"])
+    said = f"{link} leads to {there} (a link or junction), and nothing else was deleted there"
+    assert parts["servers" if at == "a server" else "state"].manual.count(said) == 1 and " ".join(report.manual).count(said) == 1
+
+
+def test_a_link_to_what_goes_too_isnt_said(world):
+    link = world["state"] / "linked"
+    _link(link, world["beta"] / "server", _any_link_kind())
+    parts, report = _uninstalled(world, keys=ALL, servers=True, keep_lockbox_key=True)
+    assert not report.failed and not world["beta"].exists() and not os.path.lexists(link)
+    assert not any(str(link) in str(x) for x in (parts["state"].manual, *report.manual))
+
+
+def test_a_link_in_the_settings_to_a_server_that_stays_after_all_is_said(world):
+    """Beta should have gone as well, and didn't stop."""
+    link = world["state"] / "linked"
+    _link(link, world["beta"] / "server", _any_link_kind())
+    parts = _parts(world, servers=True, keep_lockbox_key=True)
+    report = uninstall.run([parts[k] for k in ("servers", "state")], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["beta"]])
+    assert (world["beta"] / "server").exists() and not os.path.lexists(link)
+    assert " ".join(report.manual).count(f"{link} leads to {world['beta'] / 'server'} (a link or junction), and nothing was deleted there") == 1
+
+
+@pytest.mark.parametrize("name, words", [("java", "the shared Java"), ("tools", "cloudflared")])
+def test_what_stays_behind_a_link_isnt_among_what_is_deleted(world, tmp_path, name, words):
+    assert words in _parts(world)["state"].action
+    _moved_behind_a_link(world["state"] / name, tmp_path / "other-drive" / name, _any_link_kind())
+    parts, report = _uninstalled(world, keys=ALL)
+    assert words not in parts["state"].action and str(tmp_path / "other-drive" / name) in " ".join(report.manual)
+
+
+def test_a_settings_file_that_is_a_link_is_said_with_the_whole_folder_too(world, tmp_path):
+    """Its passwords and the like are still there: only the link went."""
+    there = tmp_path / "dotfiles" / "hub.json"
+    there.parent.mkdir()
+    there.write_text("{}", encoding="utf-8")
+    (world["state"] / "hub.json").unlink()
+    try:
+        (world["state"] / "hub.json").symlink_to(there)
+    except OSError:
+        pytest.skip("symbolic links can't be made here")
+    parts, report = _uninstalled(world, keys=ALL)
+    said = f"{world['state'] / 'hub.json'} leads to {there} (a link or junction), and nothing was deleted there"
+    assert there.exists() and not world["state"].exists()
+    assert parts["state"].manual.count(said) == 1 and " ".join(report.manual).count(said) == 1
+
+
 def test_a_folder_that_became_a_link_after_the_plan_is_refused(world, tmp_path):
     parts = _parts(world, keep_lockbox_key=True)
     there = _moved_behind_a_link(world["state"] / "java", tmp_path / "other-drive" / "java", _any_link_kind())
@@ -1117,6 +1189,16 @@ def test_a_server_that_didnt_stop_with_a_link_to_what_holds_everything_keeps_onl
     parts = _parts(world, servers=True)
     uninstall.run([parts[k] for k in ("backups", "servers", "state")], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["alpha"]])
     assert (world["alpha"] / "craft-conductor.toml").exists() and not world["beta"].exists() and not (world["state"] / "hub.json").exists()
+
+
+def test_what_a_link_in_the_craft_conductor_folder_leads_to_stays_with_a_running_server_that_links_there(world):
+    """Alpha's link is to the whole folder, which keeps nothing by itself; one in there leads on to Beta's world (#674)."""
+    _link(world["alpha"] / "server" / "linked", world["home"], _any_link_kind())
+    there = world["beta"] / "server" / "world"
+    _link(world["home"] / "shared", there, _any_link_kind())
+    parts = _parts(world, servers=True)
+    uninstall.run([parts[k] for k in ("backups", "servers", "state")], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["alpha"]])
+    assert (there / "level.dat").exists() and not (world["beta"] / "craft-conductor.toml").exists() and not (world["state"] / "hub.json").exists()
 
 
 @pytest.mark.parametrize("backups", [False, True])

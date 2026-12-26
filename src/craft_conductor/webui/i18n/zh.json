@@ -5377,5 +5377,6 @@
   "Port: the modpack wants {now}, which is already used here, so the server gets a free one: {port}.": "端口：整合包想用 {now}，但这里已经在使用它，所以服务器改用空闲端口：{port}。",
   "The modpack wanted remote control of the server on; it stays off.": "整合包想开启服务器的远程控制；它保持关闭。",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "整合包自带管理员或允许加入的玩家名单；该名单未被使用。",
-  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "未删除 {path}，因为 {link} 会保留并指向它（链接或目录联接）"
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "未删除 {path}，因为 {link} 会保留并指向它（链接或目录联接）",
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} 指向 {target}（链接或目录联接），那里没有删除其他任何内容"
 }

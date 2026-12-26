@@ -5377,5 +5377,6 @@
   "Port: the modpack wants {now}, which is already used here, so the server gets a free one: {port}.": "المنفذ: تريد حزمة الإضافات {now}، وهو مستخدم هنا بالفعل، لذلك يحصل الخادم على منفذ متاح: {port}.",
   "The modpack wanted remote control of the server on; it stays off.": "أرادت حزمة الإضافات تشغيل التحكم عن بُعد في الخادم؛ يبقى متوقفًا.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "جلبت حزمة الإضافات قائمتها الخاصة بالمشرفين أو اللاعبين المسموح لهم؛ لم تُستخدم.",
-  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "لم يُحذف {path}، لأن {link} يبقى ويؤدي إليه (رابط أو وصلة)"
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "لم يُحذف {path}، لأن {link} يبقى ويؤدي إليه (رابط أو وصلة)",
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} يؤدي إلى {target} (رابط أو وصلة)، ولم يُحذف شيء آخر هناك"
 }
