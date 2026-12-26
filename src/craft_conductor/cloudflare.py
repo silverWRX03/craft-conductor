@@ -167,6 +167,7 @@ def child_env() -> dict[str, str]:
 
 
 LEVEL = re.compile(r"\S+\s+(TRC|DBG|INF|WRN|ERR|FTL|PNC)\s+")  # (after the time, in a line of cloudflared's log)
+ONE_REQUEST = re.compile(r"Request failed|failed to serve incoming request|\boriginService=", re.I)  # (a visitor who left, say)
 
 
 class QuickTunnel:
@@ -202,7 +203,7 @@ class QuickTunnel:
             if line:
                 log.debug("cloudflared: %s", line)
                 level = LEVEL.match(line)
-                if level is None or level.group(1) in ("ERR", "FTL", "PNC"):
+                if level is None or level.group(1) in ("ERR", "FTL", "PNC") and not ONE_REQUEST.search(line):
                     reason = line[level.end() if level else 0:]
                 elif "Registered tunnel connection" in line:  # (it works: what went wrong before is over)
                     reason = ""
