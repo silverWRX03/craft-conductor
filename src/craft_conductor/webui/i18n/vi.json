@@ -3432,6 +3432,8 @@
   "left out as before: {names}": "vẫn bỏ ra như trước: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "máy chủ của bạn đã sẵn sàng (Minecraft {minecraft}); nhấn Khởi động để chơi",
   "There was a world in the server's folder already: it's kept as {world}.": "Trong thư mục của máy chủ đã có sẵn một thế giới: nó được giữ với tên {world}.",
+  "There were files in the server's folder that the modpack has too: they're kept as {files}.": "Trong thư mục của máy chủ có những tệp mà modpack cũng có: chúng được giữ với tên {files}.",
+  "A world was copied into the server's folder while the modpack's was going in. Yours is kept; press Create my server to try again.": "Một thế giới đã được sao chép vào thư mục của máy chủ trong lúc thế giới của modpack đang được đưa vào. Thế giới của bạn vẫn được giữ; nhấn Tạo máy chủ của tôi để thử lại.",
   "your server is ready: Minecraft {minecraft}": "máy chủ của bạn đã sẵn sàng: Minecraft {minecraft}",
   "downloaded {file} from {place}": "đã tải {file} từ {place}",
   "{file} is fine: {detail}": "{file} không có vấn đề: {detail}",

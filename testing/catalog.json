@@ -11322,5 +11322,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1313,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server from the modpack of test 1297 (a mod packed in it stops Minecraft), with a world of yours to import. Setup fails. In the server's folder, change one of the modpack's settings files in config, and put a data pack in world/datapacks. Press Create my server again: it fails again. The modpack's own settings file is back, yours is beside it with .old behind its name, and Activity says so. Now take the modpack off, choose another world and press Create my server: the server is ready, and your settings file has its own name again. The message says that there was a world already, kept as world-old: that's the first one, with your data pack in it. (#687)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

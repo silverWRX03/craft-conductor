@@ -979,11 +979,12 @@ def test_a_modpacks_files_are_listed_as_they_go_in(setup, http, modrinth, monkey
     assert setupmod._packs_files(setup.root) == listed
     def puts(*parts, data=b"the pack's"):
         return lambda folder: (folder.joinpath(*parts[:-1]).mkdir(parents=True, exist_ok=True), folder.joinpath(*parts).write_bytes(data)) and None
-    # Twice in one modpack: the second one counts. Over one of the person's: it's not the modpack's to take out.
+    # Twice in one modpack: the second one counts. One of the person's by that name makes way, and has its name back later (#687).
     setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), puts("world", "level.dat"))
     (setup.server / "world" / "mine.txt").write_bytes(b"mine")
     setupmod.put_packs_file(setup.root, setup.server, ("world", "mine.txt"), puts("world", "mine.txt"))
-    assert setupmod._packs_files(setup.root) == {**listed, "world/level.dat": (True, hashlib.sha1(b"the pack's").hexdigest()), "world/mine.txt": (False, "")}
+    assert setupmod._packs_files(setup.root) == {**listed, "world/level.dat": (True, hashlib.sha1(b"the pack's").hexdigest()), "world/mine.txt": (True, hashlib.sha1(b"the pack's").hexdigest())}
+    assert (setup.server / "world" / "mine.txt.old").read_bytes() == b"mine" and setupmod.noted(setup.root)["kept_files"] == {"world/mine.txt": "world/mine.txt.old"}
     # A server that's done has no such list, and gets none.
     setupmod.clear_pending(setup.root)
     setupmod.put_packs_file(setup.root, setup.server, ("world", "level.dat"), puts("world", "level.dat"))
@@ -1061,12 +1062,12 @@ FOR_ANY = {"world/datapacks/p.zip": "pack", "world/datapacks/both.zip": "pack", 
 WITH_THEIRS = {**MY_WORLD, **{k[6:]: v.encode() for k, v in FOR_ANY.items() if k[6:] not in MY_WORLD}}
 
 
-def of_the_person(setup, tmp_path, monkeypatch, which):
+def of_the_person(setup, tmp_path, monkeypatch, which, files=MY_WORLD):
     """Their own world, uploaded or one of this computer's."""
     if which == "upload":
-        return setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in MY_WORLD.items()}))
+        return setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in files.items()}))
     save = tmp_path / "saves" / "My Castle"
-    for k, v in MY_WORLD.items():
+    for k, v in files.items():
         (save / k).parent.mkdir(parents=True, exist_ok=True)
         (save / k).write_bytes(v)
     monkeypatch.setattr("craft_conductor.world.find_save", lambda sid, sources=None: save)
@@ -1473,6 +1474,13 @@ def test_its_said_too_when_the_modpack_stops_halfway(setup, http, modrinth, monk
     assert is_by_hand(setup, "world") and setup.worlds() == ["world"]
 
 
+def test_only_paths_in_the_servers_folder_are_taken_from_the_note(tmp_path):
+    for files, read in (("x", {}), (["a"], {}), ({"a/b": "a/b.old", "../x": "y", "a": "../../x", "b": 5, "c": "", "/d": "d", "e": "C:/x", "f/": "f"}, {"a/b": "a/b.old"})):
+        setupmod.pending_path(tmp_path).parent.mkdir(exist_ok=True)
+        setupmod.pending_path(tmp_path).write_text(json.dumps({"kept_files": files}), encoding="utf-8")
+        assert setupmod.noted(tmp_path)["kept_files"] == read
+
+
 def test_only_names_of_folders_are_taken_from_the_note(tmp_path):
     setupmod.mark_pending(tmp_path)
     assert "by_hand" not in setupmod.noted(tmp_path)
@@ -1587,8 +1595,147 @@ def test_what_the_person_changed_or_had_there_stays(setup, http, modrinth):
     (setup.server / "config" / "deep" / "mine.txt").write_bytes(b"mine")
     setup.is_down = False
     assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
-    # (what the modpack had written over is there with the modpack's text, as nothing knows what it was before)
-    assert the_rest(setup) == {"config/a.toml": "changed", "config/deep/mine.txt": "mine", "config/before.txt": "the pack's", "mods/mine-1.0.jar": "PK the pack's"}
+    assert the_rest(setup) == {"config/a.toml": "changed", "config/deep/mine.txt": "mine", "config/before.txt": "mine", "mods/mine-1.0.jar": "PK mine"}
+
+
+# ------------------------------------------------------------------ what the person puts there by hand has to make way (#687)
+KEPT_FILES = "There were files in the server's folder that the modpack has too: they're kept as {}."
+
+
+def test_ones_own_files_with_the_names_of_the_modpacks_are_kept(setup, http, modrinth):
+    """The next try's modpack was written over them. One that's the same is nobody's but theirs; a try later they aren't kept twice."""
+    setup.first_try("late", port=25599)
+    mine = {"config/a.toml": "mine", "mods/packed-1.0.jar": "PK mine", "readme.txt": "mine", "resourcepacks/r.zip": "the pack's"}
+    for k, v in mine.items():
+        (setup.server / k).parent.mkdir(exist_ok=True)
+        (setup.server / k).write_text(v)
+    sent = pack(http, modrinth, **OTHERS)
+    kept = {"config/a.toml.old": "mine", "mods/packed-1.0 (2).jar.disabled": "PK mine", "readme.txt.old": "mine"}
+
+    def there():
+        return {k: v for k, v in {**the_rest(setup), **{k: (setup.server / k).read_text() for k in kept if (setup.server / k).exists()}}.items() if "good" not in k.lower()}
+    for n in (1, 2, 3):
+        if n == 3:   # (a mod wrote its settings file anew at the test start: each of them is kept once)
+            (setup.server / "config" / "deep" / "er" / "b.txt").write_text("by the mod")
+            kept["config/deep/er/b.txt.old"] = "by the mod"
+        setup.is_down = "late" if n < 3 else False
+        assert setup.restart().again(**sent)[0] == 200
+        job = setup.wait()
+        assert job["ok"] is (n == 3), job["message"]
+        assert there() == {**OTHERS, **kept}
+        assert len([x for x in activity(setup) if "they're kept as config/a.toml.old" in x]) == 1
+        if n < 3:
+            assert setup.current()["local"] == ["packed-1.0.jar"]   # (theirs comes back when the modpack goes)
+    assert job["message"].splitlines()[1:] == [KEPT_FILES.format(", ".join(sorted(kept)))]
+
+
+@pytest.mark.parametrize("same", [False, True])
+def test_they_have_their_names_back_without_the_modpack(setup, http, modrinth, same):
+    """...unless there's something else by then. What was changed by hand since goes along."""
+    setup.first_try("late", port=25599)
+    names = ("config/a.toml", "config/deep/er/b.txt", "readme.txt")
+    for k in names:
+        (setup.server / k).parent.mkdir(parents=True, exist_ok=True)
+        (setup.server / k).write_text("mine")
+    sent = pack(http, modrinth, **OTHERS)
+    setup.is_down = "late"
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    (setup.server / "config" / "a.toml.old").write_text("mine, changed")
+    (setup.server / "readme.txt").write_text("another of mine")
+    if same:   # (a mod that writes the same file anew each time)
+        (setup.server / "readme.txt").write_text("mine")
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+        assert sorted(p.name for p in setup.server.glob("readme*")) == ["readme.txt", "readme.txt.old"]
+    setup.is_down = False
+    assert setup.again(**without(sent))[0] == 200
+    job = setup.wait()
+    assert job["ok"] and "\n" not in job["message"], job["message"]
+    expected = {"config/a.toml": "mine, changed", "config/deep/er/b.txt": "mine"}
+    assert the_rest(setup) == {**expected, **({} if same else {"readme.txt": "another of mine"})}
+    assert (setup.server / "readme.txt.old").read_text() == "mine"
+
+
+def test_they_are_never_lost_wherever_a_try_is_ended(setup, http, modrinth, monkeypatch, tmp_path):
+    setup.first_try("late", port=25599)
+    mine = {"config/a.toml": b"mine", "mods/packed-1.0.jar": b"PK mine"}
+    for k, v in mine.items():
+        (setup.server / k).parent.mkdir(exist_ok=True)
+        (setup.server / k).write_bytes(v)
+    sent, moments, root = pack(http, modrinth, **OTHERS), [], setup.root
+
+    def ended_at(module, name):
+        real = getattr(module, name)
+
+        def step(*a, **k):
+            moments.append(tmp_path / f"{len(moments)}-{name}")
+            shutil.copytree(root, moments[-1], ignore=shutil.ignore_patterns("*.tmp", "*.part", "logs"))
+            return real(*a, **k)
+        return step
+    with monkeypatch.context() as m:
+        for module, name in ((setupmod, "_write_note"), (setupmod, "rename"), (packupdate, "copy_member"), (private, "replace")):
+            m.setattr(module, name, ended_at(module, name))
+        setup.is_down = "late"
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert sum("rename" in p.name for p in moments) == 2
+    for copy in moments:
+        setupmod.packs_files_out(copy, copy / "server")   # (what the next try begins with)
+        found = {k: v for k, v in everything_in(copy / "server").items() if k.split("/")[0] in ("config", "mods") and "good" not in k.lower()}
+        assert found == mine and not setupmod.noted(copy)["kept_files"], copy.name
+
+
+@pytest.mark.parametrize("when", ["before its files go in", "after the first ones"])
+@pytest.mark.parametrize("theirs", [OWN_WORLD, dict(reversed(OWN_WORLD.items())), DATA_PACKS], ids=["a world", "its data packs first", "only data packs"])
+@pytest.mark.parametrize("chosen", [False, True], ids=["a new world", "a world chosen"])
+def test_a_world_copied_there_during_a_try_makes_way_too(setup, http, modrinth, monkeypatch, theirs, when, chosen):
+    """Only the ones that were there as the try began did: the modpack's world was written over it."""
+    sent, real, n = pack(http, modrinth, **theirs), packupdate.copy_member, []
+    setup.first_try("late", port=25599, **({"world": setup.upload()} if chosen else {}))
+
+    def meanwhile(z, member, folder, parts):
+        n.append(parts)
+        if len(n) == (1 if "before" in when else 2):
+            put_by_hand(setup, instead=False)
+        return real(z, member, folder, parts)
+    monkeypatch.setattr(packupdate, "copy_member", meanwhile)
+    setup.is_down = "late"
+    assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    over_it = not chosen and "after" in when and next(iter(theirs)) == "world/level.dat"
+    at = "world-old" if chosen or theirs is not DATA_PACKS else "world"
+    if over_it:   # (its level.dat was gone by then)
+        assert "copied into the server's folder" in setup.wait()["message"] and "Yours is kept" in setup.wait()["message"]
+        at = next(p.parent.name for p in setup.server.glob("*/level.dat"))
+    here = everything_in(setup.server / at)
+    assert {k: here.get(k) for k in BY_HAND} == BY_HAND and (setup.server / f"{at}_nether" / "DIM-1" / "region" / "r.0.0.mca").read_bytes() == b"by hand"
+    if at == "world-old":
+        assert len([x for x in activity(setup) if "it's kept as world-old" in x]) == 1
+        assert over_it or setup.level() == (WORLD if chosen else b"the pack's") and (is_by_hand(setup, at) or theirs is DATA_PACKS)
+    monkeypatch.setattr(packupdate, "copy_member", real)
+    if over_it:
+        setup.is_down = False
+        assert setup.again(**sent)[0] == 200 and setup.wait()["ok"] and packs_own(setup, theirs) and is_by_hand(setup, "world-old")
+        return
+    setup.is_down = False
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    here = everything_in(setup.server / ("world-old" if chosen else "world"))
+    assert {k: here.get(k) for k in BY_HAND} == BY_HAND
+
+
+@pytest.mark.parametrize("added", ["datapacks/hers.zip", "notes.txt", None])
+@pytest.mark.parametrize("which", ["upload", "own"])
+def test_what_was_put_in_the_world_of_the_first_try_stays_with_it(setup, http, modrinth, tmp_path, monkeypatch, which, added):
+    """Another world is chosen: the one before went, with the data pack that the person had put in it since."""
+    was = {"level.dat": WORLD, "datapacks/came.zip": b"came", "datapacks/folder/pack.mcmeta": b"came", "region/r.0.0.mca": b"came"}
+    sent = pack(http, modrinth, **DATA_PACKS)   # (what the modpack put in it isn't the person's)
+    setup.first_try("late", **sent, world=of_the_person(setup, tmp_path, monkeypatch, which, was))
+    if added:
+        (setup.server / "world" / added).write_bytes(b"mine")
+    assert setup.again(port=25599, world=setup.other(), replace_world=True)[0] == 200
+    job = setup.wait()
+    assert job["ok"] and setup.level() == OTHER, job["message"]
+    if added:
+        assert everything_in(setup.server / "world-old") == {**was, added: b"mine"} and job["message"].splitlines()[1:] == [KEPT.format("world-old")]
+    else:
+        assert setup.worlds() == ["world"] and "\n" not in job["message"]
 
 
 def test_a_mod_file_of_ones_own_thats_the_same_as_the_modpacks_stays(setup, http, modrinth):
