@@ -147,6 +147,7 @@ its fix will say which version it's in.
 - When you had deleted a server's folder by hand, a new server with its name let in the people you had invited to the old one. A new server starts with nobody now. The folder of a server that's only away for a while keeps its people.
 - A new server with the name of one you had deleted showed that one's requests to join, until Craft Conductor was opened again (#721).
 - While one of a person's servers couldn't be read (a typo in its settings file) or its folder was away, saving what they may do on another server was refused, or took away their rights on the first one without a word. The change is saved now, and the rest stays (#713).
+- Prism Launcher showed no name, or only a part, for a server with a comma, a semicolon or quotes in its name; with quotes, the server's address and the memory setting were lost too. Your friends' next **Update** puts a game that's there already right (#719).
 
 ## 0.31.4 (2026-12-19)
 

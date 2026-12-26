@@ -11546,5 +11546,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1350,
+    "section": "0.31.5 candidate fixes",
+    "step": "Name a throwaway server Fun; creative, and the 12\" club. With its invite link, install it into Prism Launcher on a friend's computer. Prism shows the whole name, and under Edit → Settings the server's address and the memory are there. Launch joins the server. Press Update on the friend's page: there's still one instance, with the same name. (#719)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
