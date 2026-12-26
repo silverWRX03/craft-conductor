@@ -159,9 +159,9 @@ class Browser:
                 files = self._cf(f"/mods/{mod_id}/files", {"gameVersion": version, "modLoaderType": cf.LOADER_TYPES[loader],
                                                           "pageSize": 50})
             except HttpError:
-                return "release"
+                return "unknown"
             kinds = {cf.RELEASE_TYPES.get(f.get("releaseType"), "alpha") for f in files
-                     if version in f.get("gameVersions", [])}
+                     if version in f.get("gameVersions", []) and cf.CurseForgeProvider._for_loader(f, loader)}
             return min(kinds, key=lambda k: CHANNEL_RANK[k]) if kinds else None
         with ThreadPoolExecutor(max_workers=min(6, len(ids))) as pool:
             return dict(zip(ids, pool.map(one, ids)))

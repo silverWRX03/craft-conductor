@@ -11570,5 +11570,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1353,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server on the newest Minecraft, look on CurseForge's site for a mod that has a file for it but needs a library that hasn't yet. Tick it in the mod browser, with CurseForge as the source, and press Add: it isn't added, and the message names the library. Add another one that fits: it's added, with what it needs. The update check has nothing to say about the first one. (#728)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
