@@ -32,10 +32,15 @@ def _sha1(data: bytes) -> list[dict]:
 
 @pytest.fixture(autouse=True)
 def fresh_cache():
+    """The look-up of a pack's file goes on in the background (packfiles.note_soon): it's over before the caches are
+    emptied, or it writes this test's pack into the next one's."""
+    import threading
     from craft_conductor import handdownload, sides
     for cache in (curseforgepack._previews, handdownload._resolved, handdownload._wanted, sides._known):
         cache.clear()
     yield
+    for thread in [t for t in threading.enumerate() if t.name == "pack-file"]:
+        thread.join(30)
     for cache in (curseforgepack._previews, handdownload._resolved, handdownload._wanted, sides._known):
         cache.clear()
 
