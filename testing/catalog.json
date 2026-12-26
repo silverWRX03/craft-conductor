@@ -11244,6 +11244,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1302,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server made from an older version of a modpack, add a mod of your own that makes it crash at the start (its test start fails), and let it crash or fail until Craft Conductor says it's not restarting any more. Press Remove for that mod on the Dashboard, then Updates, Look for a new version of the pack, choose the newer version and press Update the pack. The server starts with the new version and the message on the Dashboard is gone. Do the same again, but press Stop before Update the pack: the pack is updated and the server stays off. Also with a version that only changes the pack's settings files, if there is one: it's started then too. (#676)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1303,
     "section": "0.31.5 candidate fixes",
     "step": "Have two servers, one of them made from a modpack. Give the modpack's server a port of its own under Settings, and press Back up now on its Backups page. Stop it and delete server.properties in its folder. Press Update the pack with a newer version of the pack that brings a server.properties with the other server's port (or set the other server's port to the one in the pack). The result (whole in the bell) and Activity say: Port: the modpack wants ..., which is already used here, so yours stays: ... Settings shows the port from before, and both servers run at the same time. Do it again with such a server that has no backup: it says that the server gets a free one, and names it. With a port that nobody uses here, it's the modpack's: Port: the modpack sets ... (#677)",
