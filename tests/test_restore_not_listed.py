@@ -11,6 +11,7 @@ from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
 
 from test_manager import manager, update
+from test_own_files import busy_pack  # noqa: F401 (the fixture)
 from test_pack_update import build, daemon_of, publish
 from test_restore_what_is_there import BOTH, mod, newer, restore, server  # noqa: F401 (the fixture)
 
@@ -345,3 +346,22 @@ def test_a_modpacks_mod_that_was_removed_since_stays(make_config, http, modrinth
     assert "left out as before: Bee Mod" in packupdate.run(daemon_of(m), "PACKN002")
     start(m)
     assert jars(m) == sorted([*there, "NewMod-NEWV0001.jar"]) and (m.mods_dir / "core.jar").read_text() == "core 2"
+
+
+@pytest.mark.parametrize("how, details", [("an older backup is put back", "with details"), ("an older backup is put back", "alone"),
+                                          ("an older backup is put back on the page", "alone")])
+def test_a_pack_update_that_was_cut_off_and_a_backup_with_other_mods(busy_pack, how, details):  # noqa: F811
+    """It counted as finished, since the list of what's installed was another one by then; and the mods were judged by the
+    new version's settings, which don't hold."""
+    m, go = busy_pack
+    older = backup.list_backups(m.config.backups.dir)[-1]
+    if details == "with details":
+        snapshots.record(older, m)
+    configmod.append_mod(m.config.path, ModSpec("modrinth", "other"))
+    m.reload_config()
+    assert update(m).ok and "OTHERMOD-1.0.jar" in jars(m)
+    was, record = configmod.read_text(m.config.path), packupdate.load_state(m.config.root)
+    said = go(how, lambda m: None)
+    assert "Craft Conductor was stopped while it updated the modpack to Test Pack 1.2: update the pack again" in said
+    assert SAID not in said and configmod.read_text(m.config.path) == was and packupdate.load_state(m.config.root) == record
+    assert "OTHERMOD-1.0.jar" not in jars(m)

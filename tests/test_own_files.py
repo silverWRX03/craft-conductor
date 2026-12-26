@@ -666,8 +666,10 @@ def busy_pack(make_config, http, modrinth, monkeypatch):
         if how == "it was cut off":
             now.recover()
             return now.recovered["message"]
-        snapshots.restore_files(older, now)  # (as \"craft-conductor restore\" does)
-        return now.forget_interrupted_update()
+        if how == "an older backup is put back on the page":
+            return snapshots.roll_back(older, now)
+        _, said = snapshots.restore_files(older, now)  # (as \"craft-conductor restore\" does)
+        return "\n".join(filter(None, [said, now.forget_interrupted_update()]))
     return m, go
 
 
