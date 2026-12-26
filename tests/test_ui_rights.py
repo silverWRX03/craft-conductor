@@ -129,7 +129,7 @@ def test_the_owners_setup_offers_someone_else_no_worlds_or_uploads(setup):
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     out = json.loads(r.stdout)
-    assert out["owner"] == {"world": ["open"], "files": ["open"], "other": ["open"], "fresh": ["open"], "chosen": 1}
+    assert out["owner"] == {"world": ["open"], "files": ["open"], "other": ["open"], "fresh": ["open"], "chosen": 1, "folder": 1}
     why = ["Only the owner can pick a world or upload files here"]
-    assert out["Robin"] == {"world": why, "files": why, "other": [], "fresh": ["open"], "chosen": 1, "status": 200}
+    assert out["Robin"] == {"world": why, "files": why, "other": [], "fresh": ["open"], "chosen": 1, "folder": 0, "status": 200}
     assert setup.wait()["ok"] and setup.level() == WORLD

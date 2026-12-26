@@ -18,6 +18,7 @@ const SHOTS = process.env.CRAFT_UI_RIGHTS_SHOTS;
     await page.getByRole('button', { name: /Import a world/ }).waitFor();
     const state = async (name) => page.getByRole('button', { name }).evaluateAll((bs) => bs.map((b) => b.disabled ? b.title : 'open'));
     const o = out[who] = { world: await state(/Import a world/), files: await state(/Local files/), other: await state(/^Choose another/), fresh: await state(/^New world/),
+      folder: await page.getByRole('button', { name: 'Open the folder' }).count(),   // (it opens on the owner's computer)
       chosen: await page.locator('.notice strong', { hasText: 'Castle' }).count() };
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/setup-${who}.png`, fullPage: true });
     if (!owner) {
