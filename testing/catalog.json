@@ -11514,5 +11514,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1346,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone as a Manager of a throwaway server that has a playit.gg address and a Discord webhook set. On their device, change the time between update checks and a game rule (Keep your items): both are saved, and your address and webhook are as before. Under Advanced server settings they turn Enable command blocks on: that's refused. Give them Make players operators (OP) as well: now it works.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -337,7 +337,8 @@ HUB_SERVER_IN_BODY = {("POST", "/api/hub/delete")}
 # Server routes that start a mod check in the background (followed with GET /api/hub/mods/check).
 STARTS_A_CHECK = {("POST", "/api/mods/check"), ("POST", "/api/mods/filecheck"), ("POST", "/api/client/check")}
 # Server routes whose request decides what they need (body_needs).
-BODY_CHECKED = {("POST", "/api/players/action"), ("POST", "/api/problem/fix"), ("POST", "/api/settings")}
+BODY_CHECKED = {("POST", "/api/players/action"), ("POST", "/api/problem/fix"), ("POST", "/api/settings"),
+                ("POST", "/api/world/rule")}
 
 
 def allows(caps: frozenset[str] | set[str], method: str, path: str, body: dict | None = None) -> bool:
@@ -398,6 +399,10 @@ PROPERTY_NEEDS: dict[str, tuple[str, ...]] = {
     "op-permission-level": ("settings.safe", "players.op"), "enable-command-block": ("settings.safe", "players.op"),
     "level-name": ("settings.safe", "backups.restore"),               # a different world
 }
+# Game rules that are one of those settings under another name (newer Minecraft; without _ and in small letters).
+RULE_NEEDS: dict[str, tuple[str, ...]] = {
+    **dict.fromkeys(("commandblocksenabled", "enablecommandblocks", "commandblockswork"), PROPERTY_NEEDS["enable-command-block"]),
+}
 PROBLEM_NEEDS: dict[str, str] = {
     "dismiss": "server.power", "memory-up": "runtime.configure", "java-auto": "runtime.configure",
     "add-mod": "mods.manage", "remove-mod": "mods.manage", "disable-jar": "mods.manage", "players-only": "mods.manage", "jar-to-players": "mods.manage",
@@ -408,12 +413,16 @@ PROBLEM_NEEDS: dict[str, str] = {
 
 def body_needs(path: str, body: dict, current: Mapping | None = None) -> list[str]:
     """What else this request needs, from what it asks for. ``current``: for settings, what they
-    are now (a setting sent unchanged needs nothing: the Settings page sends the whole form)."""
+    are now (a setting sent unchanged needs nothing: the Settings page sends the whole form; the
+    owner's are for the owner only)."""
     if path == "/api/players/action":
         action = str(body.get("action", ""))
         return ["players.op"] if action in OP_ACTIONS else ["players.moderate"] if action in MODERATE_ACTIONS else [OWNER]
     if path == "/api/problem/fix":
         return [PROBLEM_NEEDS.get(str(body.get("kind", "")), OWNER)]
+    if path == "/api/world/rule":
+        rule = str(body.get("rule", "")).rpartition(":")[2]
+        return list(RULE_NEEDS.get(rule.replace("_", "").strip().lower(), ()))
     if path == "/api/settings":
         current = current or {}
         out: list[str] = []
@@ -424,17 +433,19 @@ def body_needs(path: str, body: dict, current: Mapping | None = None) -> list[st
                     if _same(v, now.get(prop)):
                         continue
                     out += PROPERTY_NEEDS.get(prop, ("settings.safe",))
-            elif not _same(value, current.get(key)):
-                out += SETTING_NEEDS.get(key, (OWNER,))
+            elif OWNER in (need := SETTING_NEEDS.get(key, (OWNER,))) or not _same(value, current.get(key)):
+                out += need
         return out
     return []
 
 
-def _same(a, b) -> bool:
-    norm = lambda v: str(v).lower() if isinstance(v, bool) else str(v).strip() if v is not None else ""  # noqa: E731
-    if isinstance(a, list) or isinstance(b, list):
-        return [norm(x) for x in a or []] == [norm(x) for x in b or []]
-    return norm(a) == norm(b)
+def _same(sent, now) -> bool:
+    if sent is None or now is None:  # (null is no setting's value)
+        return False
+    if isinstance(sent, list) or isinstance(now, list):
+        return isinstance(sent, list) and isinstance(now, list) and len(sent) == len(now) and all(map(_same, sent, now))
+    norm = lambda v: str(v).lower() if isinstance(v, bool) else str(v)  # noqa: E731
+    return norm(sent) == norm(now)
 
 
 # ------------------------------------------------------------------ what's in the answer
