@@ -459,10 +459,11 @@ def _copy_dir(folder: Path, root: Path) -> Path:
 to_cloud = None
 
 
-def send_copies(archive: Path, cfg, root: Path) -> Path | None:
+def send_copies(archive: Path, cfg, root: Path, not_copied: list[str] | None = None) -> Path | None:
     """A new backup worth keeping, copied where ``cfg`` ([backups]) says: the copy folder (now; its
-    path is returned) and the cloud (queued: it's copied in the background)."""
-    copied = copy_out(archive, cfg.copy_to, root, cfg.copy_keep)
+    path is returned) and the cloud (queued: it's copied in the background). ``not_copied`` gets why
+    the first couldn't be made (copy_out)."""
+    copied = copy_out(archive, cfg.copy_to, root, cfg.copy_keep, not_copied)
     if getattr(cfg, "cloud", False) and to_cloud is not None:
         try:
             to_cloud(root, archive, cfg.cloud_keep)
@@ -471,27 +472,43 @@ def send_copies(archive: Path, cfg, root: Path) -> Path | None:
     return copied
 
 
-def copy_out(archive: Path, folder: Path | None, root: Path, keep: int = 10) -> Path | None:
+def copy_out(archive: Path, folder: Path | None, root: Path, keep: int = 10,
+             not_copied: list[str] | None = None) -> Path | None:
     """Copy a backup to another place too (a USB drive, a OneDrive/Dropbox/Google Drive folder),
     in a folder of the server's own (``root``: the server's folder), keeping the newest ``keep``
-    there. A copy that can't be made (the drive is unplugged) is logged, never an error: the
-    backup itself is made."""
+    there. Its details (snapshots.py) go along, so that one restored from there is as whole (#702).
+    A copy that can't be made (the drive is unplugged) is logged, never an error: the backup itself
+    is made. ``not_copied`` gets why, without the folder's name: people you've invited see it too."""
     if folder is None:
         return None
-    dest_dir = folder / root.name
+    dest_dir, there, parts_made = folder / root.name, True, []
     try:
-        if not folder.exists():
+        if not (there := folder.exists()):
             raise OSError(f"{folder} isn't there (is the drive plugged in?)")
         dest_dir = _copy_dir(folder, root)
-        tmp = dest_dir / (archive.name + ".part")
-        shutil.copyfile(archive, tmp)
-        dest = dest_dir / archive.name
-        tmp.replace(dest)
+        _remove_stale_parts(dest_dir)
+        dest, note = dest_dir / archive.name, _note(archive)
+        if note.is_file():
+            from . import snapshots
+            snapshots.secure_notes_once(archive.parent)  # (an older note's passwords locked before it leaves)
+        for source in (archive, note) if note.is_file() else (archive,):
+            parts_made.append(dest_dir / (source.name + ".part"))
+            shutil.copyfile(source, parts_made[-1])
+        for part in reversed(parts_made):  # (the details first: a backup that's listed has them)
+            part.replace(part.with_suffix(""))
         prune(dest_dir, keep)
         log.info("copied the backup to %s", dest)
         return dest
     except OSError as e:
+        for part in parts_made:  # (half a copy: a full drive would stay full, #708)
+            try:
+                part.unlink(missing_ok=True)
+            except OSError:
+                pass  # (_remove_stale_parts tries again)
         log.warning("couldn't copy the backup to %s: %s", dest_dir, e)
+        if not_copied is not None:
+            not_copied.append("the folder isn't there (is the drive plugged in?)" if not there else
+                              "the drive is full" if e.errno == errno.ENOSPC else e.strerror or "Activity says why")
         return None
 
 

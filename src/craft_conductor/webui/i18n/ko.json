@@ -5390,5 +5390,11 @@
   "{mod}: its file is damaged.": "{mod}: 파일이 손상되었습니다.",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}(플레이어 핑을 위한 Craft Conductor 자체 도우미): 파일이 손상되었습니다.",
   "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path}을(를) 확인하지 못했습니다({why}). 그 안의 링크가 여기로 이어질 수 있어 모두 그대로 둡니다. 원하지 않으면 직접 삭제하세요",
-  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder}은(는) 없는 폴더로 연결되는 링크입니다(그 디스크가 연결되어 있나요?)"
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder}은(는) 없는 폴더로 연결되는 링크입니다(그 디스크가 연결되어 있나요?)",
+  "couldn't be copied to its second folder: {why}": "두 번째 폴더에 복사하지 못했습니다: {why}",
+  "The backup {file} couldn't be copied to its second folder: {why}": "백업 {file}을(를) 두 번째 폴더에 복사하지 못했습니다: {why}",
+  "the drive is full": "드라이브가 가득 찼습니다",
+  "the folder isn't there (is the drive plugged in?)": "폴더가 없습니다(드라이브가 연결되어 있나요?)",
+  "Craft Conductor couldn't read its own settings just now": "Craft Conductor가 지금 자체 설정을 읽지 못했습니다",
+  "Activity says why": "활동에 이유가 나와 있습니다"
 }

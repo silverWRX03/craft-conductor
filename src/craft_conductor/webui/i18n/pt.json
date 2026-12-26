@@ -5390,5 +5390,11 @@
   "{mod}: its file is damaged.": "{mod}: o arquivo dele está danificado.",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (o ajudante do próprio Craft Conductor para o ping dos jogadores): o arquivo dele está danificado.",
   "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "não foi possível olhar {path} ({why}), e um link dentro dele pode levar até aqui, então tudo isto fica; exclua você mesmo se não quiser",
-  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} é um link para uma pasta que não está lá (o disco dela está conectado?)"
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} é um link para uma pasta que não está lá (o disco dela está conectado?)",
+  "couldn't be copied to its second folder: {why}": "não foi possível copiar para a segunda pasta: {why}",
+  "The backup {file} couldn't be copied to its second folder: {why}": "Não foi possível copiar o backup {file} para a segunda pasta: {why}",
+  "the drive is full": "a unidade está cheia",
+  "the folder isn't there (is the drive plugged in?)": "a pasta não está lá (a unidade está conectada?)",
+  "Craft Conductor couldn't read its own settings just now": "O Craft Conductor não conseguiu ler as próprias configurações agora",
+  "Activity says why": "A Atividade diz por quê"
 }

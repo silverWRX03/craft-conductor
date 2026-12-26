@@ -725,9 +725,15 @@ class Daemon:
         if not checked["ok"]:
             log.error("the new backup %s doesn't look right: %s", path.name, checked["detail"])
             self.m.notifier.send(f"The backup {path.name} doesn't look right: {checked['detail']}")
-        copied = backup.send_copies(path, cfg.backups, cfg.root)
+        not_copied: list[str] = []
+        copied = backup.send_copies(path, cfg.backups, cfg.root, not_copied)
+        if not_copied and not getattr(self, "_copy_told", False):
+            # (nobody sees a scheduled backup's own message; told once, until one is copied again)
+            self.m.notifier.send(f"The backup {path.name} couldn't be copied to its second folder: {not_copied[0]}")
+        self._copy_told = bool(not_copied)
         return f"created {path.name}" + (" (checked)" if checked["ok"] else " (but it doesn't look right: " + checked["detail"] + ")") + \
-            (f" (copied to {copied.parent})" if copied else "") + \
+            (f" (copied to {copied.parent})" if copied else
+             f"\ncouldn't be copied to its second folder: {not_copied[0]}" if not_copied else "") + \
             (f"\nleft out (couldn't be read): {', '.join(left_out)}" if left_out else "")
 
     # --------------------------------------------------- playit.gg tunnel
