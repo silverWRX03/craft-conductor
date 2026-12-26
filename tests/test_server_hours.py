@@ -178,6 +178,25 @@ def test_the_page_saves_the_hours_and_start_asks_how_long(hub_env, monkeypatch):
     assert asked[0] == "2h"
 
 
+@pytest.mark.parametrize("why, starts", [("an update tries it", True), ("Stop was pressed", False), ("stop was typed", False),
+                                         ("a start is under way", False)])
+def test_the_hours_begin_while_a_job_has_it_running(tmp_path, monkeypatch, why, starts):
+    """An update that tries a server that's off stops it again after: it's started then, as its hours have begun (#697)."""
+    d, clock, jobs = _daemon(tmp_path, monkeypatch)
+    look(d, clock, MON)
+    d.proc = SimpleNamespace(running=True, stopping=False, typed_stop=SimpleNamespace(by="" if "typed" in why else None))
+    if "pressed" in why:
+        d._stay_off()
+    d.want_running = "start" in why
+    look(d, clock, MON.replace(hour=18), idle=False)
+    d.proc.stopping = True  # (its world is being saved)
+    look(d, clock, MON.replace(hour=18, second=2), idle=False)
+    d.proc.running = False
+    look(d, clock, MON.replace(hour=18, second=4))
+    look(d, clock, MON.replace(hour=18, second=6))
+    assert jobs[:1] == (["scheduled start"] if starts else [])
+
+
 class FakeRegistry:
     """winreg's calls autostart uses, on a dict."""
     HKEY_CURRENT_USER, REG_SZ = "HKCU", 1

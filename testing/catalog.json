@@ -11370,5 +11370,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1318,
+    "section": "0.31.5 candidate fixes",
+    "step": "A server with an older build of a mod, that's off. On its Schedule page, switch its hours on, with hours that begin at the next half hour. About a minute before they begin, press Update on the Updates page, so that the hours begin while Craft Conductor starts the server to try the update (the console shows Minecraft starting). When the update is done, the server is stopped and then started by itself, and it stays on. Once more, but press Stop on a running server a few seconds before the hours begin: it stays off. (#697)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
