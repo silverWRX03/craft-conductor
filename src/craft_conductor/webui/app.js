@@ -193,12 +193,13 @@ function openLinkPage() {
   if (invite !== null) { showInvite(invite); return true; }
   return false;
 }
-// The page's first question, whose answer opens it. It can get lost (a gap in the Wi-Fi, a phone that just woke up): it's asked
-// again until there's an answer, one at a time, and after a while the page says so (#678). True: hubInfo has the answer. False:
-// it's not for this start() any more (signed out, a link's page was opened, or a later start() took over).
-const ASK_AGAIN = 3000;
-let starts = 0, hubAsked = null;
+// The page's first question, whose answer opens it. It can get lost (a gap in the Wi-Fi, a phone that just woke up) or never get
+// an answer: it's asked again until there's one, two at once at most, and after a while the page says so (#678). True: hubInfo
+// has the answer. False: it's not for this start() any more (signed out, a link's page was opened, or a later start() took over).
+let starts = 0, stopAsking = () => {};
 async function firstAnswer(turn) {
+  const asked = [], stop = () => asked.forEach((x) => x.abort());
+  stopAsking = stop;
   let waiting = null, why = "Craft Conductor didn't answer. Check this device's connection, then try again.";
   const mine = () => turn === starts && linkCode("pair") === null && linkCode("invite") === null && (!$("#pairing") || $("#pairing") === waiting);
   const late = setTimeout(() => {
@@ -207,29 +208,31 @@ async function firstAnswer(turn) {
     waiting = $("#pairing");
     window.addEventListener("hashchange", openLinkPage);  // (the page's own only does it without a card)
   }, ANSWER_WAIT);
-  try {
-    while (mine()) {
-      if (hubAsked) { await hubAsked.catch(() => {}); continue; }  // (an earlier start()'s: maybe asked before signing in)
-      hubAsked = api("/api/hub").finally(() => { hubAsked = null; });
-      try {
-        const hb = await hubAsked;
-        if (!mine()) return false;
-        hubInfo = hb;
-        return true;
-      } catch (e) {
-        if (e instanceof Unauthorized) return false;
-        why = e.message;
-      }
-      await new Promise((then) => setTimeout(then, ASK_AGAIN));
+  const ask = async (cache) => {
+    if (!mine()) return null;
+    const one = new AbortController();
+    asked.push(one);
+    try { return await api("/api/hub", { cache, stop: one }); }
+    catch (e) {
+      if (e instanceof Unauthorized) return null;
+      why = e.message;
+      throw e;
     }
-    return false;
+  };
+  try {
+    const hb = await askAgain(ask, { tries: Infinity, pause: 3000 });
+    if (!hb || !mine()) return false;
+    hubInfo = hb;
+    return true;
   } finally {
     clearTimeout(late);
+    stop();
     if (waiting) { waiting.remove(); window.removeEventListener("hashchange", openLinkPage); }
   }
 }
 async function start() {
   const turn = ++starts;
+  stopAsking();  // (an earlier start()'s question: maybe asked before signing in)
   await loadLanguage("/");  // (i18n.js: the chosen language's words, before anything is drawn)
   setupBell();
   setupHelpButton();

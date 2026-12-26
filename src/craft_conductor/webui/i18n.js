@@ -307,19 +307,35 @@ function translateTree(root) {
   });
 }
 
-// What a page needs before it's drawn: one more try when the request gets lost, or isn't answered in a while.
-async function askTwice(url) {
-  for (let more = 1; ; more--) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
-    try {
-      const r = await fetch(url, { credentials: "same-origin", signal: stop.signal });
-      clearTimeout(timer);  // (answered: what comes may take its time on a slow connection)
+// Something the page needs before it's drawn: asked for again when the request gets lost, and beside it when it isn't answered in
+// a while (it may only be slow, or never get an answer), two at once at most. Whichever answers first; an error once all are lost.
+// `ask(cache, answered)`: a promise of the answer. `answered()` says that it's coming in, which may take its time; `cache` is for
+// fetch(): the browser lets a second request for an address wait for the first, to answer it from its cache, unless it's told not to.
+function askAgain(ask, { tries = 2, pause = 1000 } = {}) {
+  return new Promise((done, fail) => {
+    let asked = 0, open = 0, over = false, timer = null;
+    const next = () => {
+      if (over || asked === tries || open === 2) return;
+      open++;
+      timer = setTimeout(next, 7000);
+      ask(asked++ ? "no-store" : "default", () => clearTimeout(timer)).then((x) => { over = true; done(x); }, (e) => {
+        clearTimeout(timer);
+        if (--open || asked < tries) timer = setTimeout(next, pause);
+        else fail(e);
+      });
+    };
+    next();
+  });
+}
+async function getAgain(url) {
+  const stop = new AbortController();
+  try {
+    return await askAgain(async (cache, answered) => {
+      const r = await fetch(url, { credentials: "same-origin", cache, signal: stop.signal });
+      answered();
       return { ok: r.ok, data: await r.json() };
-    } catch (e) {
-      if (!more) throw e;
-    } finally { clearTimeout(timer); }
-    await new Promise((then) => setTimeout(then, 1000));
-  }
+    });
+  } finally { stop.abort(); }  // (the other one, still under way)
 }
 
 // The page waits for its words a few seconds at most. When they come later, what's drawn by then is translated.
@@ -333,7 +349,7 @@ async function loadLanguage(base = "") {
     I18N_PATTERNS = null; I18N_FILLED.clear();
     translateTree(document.body);
   };
-  const words = askTwice(`${base}i18n/${LANG}.json`).then((r) => use(r.ok ? r.data : I18N), () => use(I18N));  // (without: English)
+  const words = getAgain(`${base}i18n/${LANG}.json`).then((r) => use(r.ok ? r.data : I18N), () => use(I18N));  // (without: English)
   await Promise.race([words, new Promise((then) => setTimeout(then, 4000))]);
 }
 
