@@ -11226,5 +11226,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1304,
+    "section": "0.31.5 candidate fixes",
+    "step": "Sign in to the control panel in Chrome or Edge. Open the developer tools (F12), and under Network block the address /api/hub (right-click that request, Block request URL). Reload the page. After about 7 seconds it says that Craft Conductor didn't answer, with reconnecting under it. Take the block away: within a few seconds the control panel opens by itself, with no reload. Do it again and take the block away right after the reload: the page opens without that message. Sign out, block it again and sign in: the same message, then the control panel. Signed out and not blocked, a reload shows the sign-in page as always. (#678)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
