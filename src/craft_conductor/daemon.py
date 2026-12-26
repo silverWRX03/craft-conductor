@@ -1306,7 +1306,8 @@ class Daemon:
         self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
         if result.process:
             self.proc = result.process
-            self.want_running, self.gave_up = True, False
+            if self.proc is not before:  # (this update started it: a refused one gives back what it was given, which may be off)
+                self.want_running, self.gave_up = True, False
         elif not result.ok and self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False

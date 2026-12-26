@@ -5,6 +5,7 @@ import io
 import json
 import textwrap
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -861,6 +862,62 @@ def test_an_update_starts_a_server_that_gave_up(server, modrinth, monkeypatch, t
     assert now["state"] == ("running" if runs else "stopped"), now
     assert "good-1.2.jar" in s.jars() and ("badmod-1.0.jar" in s.jars()) == ("only an update" in then)
     assert (now["problem"] is None) == ("only an update" not in then), now  # (a crash's stays, unless its mod is gone)
+
+
+def none_go_in(s, http, modrinth, monkeypatch) -> None:
+    """Press Update for a newer Good Mod, three times: its file can't be downloaded, there's no room for the backup, the mods
+    don't fit together. Each is refused before the server's files are touched."""
+    modrinth.version("GOODGOOD", "1.2", ["1.21.1"], filename="good-1.2.jar")
+    url = next(x for x in http.files if x.endswith("good-1.2.jar"))
+    for refuse in (lambda mp: mp.delitem(http.files, url),
+                   lambda mp: mp.setattr(s.d.m, "_no_room_for_backup", lambda: "no room"),
+                   lambda mp: mp.setattr(s.d.m, "mod_problems", lambda *a: [SimpleNamespace(text="Good Mod needs Other Mod")])):
+        with monkeypatch.context() as mp:
+            refuse(mp)
+            now = update(s)
+        assert not now["last_job"]["ok"] and "good-1.2.jar" not in s.jars(), now["last_job"]
+        assert now["state"] == "stopped" and not now["want_running"], now
+
+
+@pytest.mark.parametrize("off, then", [("Stop", "Update"), ("Stop", "look"), ("stop typed", "Update"), ("hours over", "Update")])
+def test_a_server_that_was_stopped_stays_off_after_an_update_that_did_not_go_in(server, http, modrinth, monkeypatch, off, then):
+    """It was taken for one that runs: the next update started it, also Craft Conductor's own hourly look (``look``)."""
+    import datetime
+    s, d = server, server.d
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    assert s.start()["state"] == "running"
+    if off == "Stop":
+        d.stop_server()
+    elif off == "stop typed":
+        d.proc.send("stop")
+    else:
+        monkeypatch.setattr(d, "_run_schedules", lambda idle: None)  # (by this computer's clock)
+        d.m.config.schedule.hours_on, d.m.config.schedule.hours, d._hours_was_on = True, ["tue 10:00-11:00"], True
+        d._run_hours(datetime.datetime(2026, 12, 22, 12, 0), True)
+    wait_for(lambda: d.state == "stopped" and not d.want_running and d.job is None, timeout=60)
+    none_go_in(s, http, modrinth, monkeypatch)
+    s.blame(f"good-1.2.jar|{BUG}")  # (tried, and put back)
+    now = update(s)
+    assert "rolled back" in now["last_job"]["message"] and now["state"] == "stopped" and not now["want_running"], now
+    modrinth.version("GOODGOOD", "1.3", ["1.21.1"], filename="good-1.3.jar")
+    now = update(s, then)
+    assert now["last_job"]["ok"] and "good-1.3.jar" in s.jars(), now["last_job"]
+    assert now["state"] == "stopped" and not now["want_running"], now
+
+
+def test_a_server_that_gave_up_is_still_one_after_an_update_that_did_not_go_in(server, http, modrinth, monkeypatch):
+    """Craft Conductor's own look doesn't start it over an ordinary update, and Update does, as before (#660)."""
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    give_up(s, monkeypatch)
+    none_go_in(s, http, modrinth, monkeypatch)
+    assert s.d.gave_up
+    s.blame()
+    now = update(s, "look")
+    assert now["last_job"]["ok"] and "good-1.2.jar" in s.jars() and now["state"] == "stopped" and s.d.gave_up, now
+    modrinth.version("GOODGOOD", "1.3", ["1.21.1"], filename="good-1.3.jar")
+    now = update(s)
+    assert "good-1.3.jar" in s.jars() and now["state"] == "running" and now["want_running"] and not s.d.gave_up, now
 
 
 @AUTO
