@@ -841,6 +841,8 @@ def test_the_servers_settings_and_lists_after_a_pack_update_that_isnt_done(make_
     after.recover()
     said = after.recovered["message"] if ends == "is cut off" else str(e.value)
     assert "replaced" not in said and not any(x in said for x in own), said
+    # (the settings that came in stayed, see below: that's said, #658)
+    assert ("World folder name: the modpack sets theirs." in said.split("\n")) == (not there and same_mods and ends == "is cut off"), said
     assert not the_packs(after) and now(lists) == {x: own[x] for x in lists if there}
     if there or ends == "fails" or not same_mods:  # (put back from its backup. Otherwise the settings that came in are the server's now)
         assert now() == (own if there else {})

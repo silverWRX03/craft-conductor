@@ -11132,6 +11132,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1292,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server with a modpack that brings its own server.properties (its download has overrides/server.properties), and choose another difficulty and port than the modpack's. Press Create my server, then go back to the server list while it's being set up. When it's done, open the server: the message The modpack has its own server settings comes there, with each setting that's different. Press Got it, go back to the list and open the server again, and reload the page: it doesn't come again. Open the server on your phone: it doesn't come there either. Do it once more with the setup page left open: the message comes when it's done, and not again when you open the server later. Then stop that server, delete server.properties in its folder, and press Update the pack with a newer version of the pack that has one too: the result (whole in the bell) and Activity say the modpack has its own server settings, and name each that isn't as usual, such as Difficulty: the modpack sets Hard. The whitelist, the account check (online mode) and the world's seed are named without their values. (#658)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1293,
     "section": "0.31.5 candidate fixes",
     "step": "Make a new server from a modpack that brings a world of its own (one that you make for this with Make a modpack… and a world folder added under overrides will do), and let setup fail after the modpack is in: pick a mod with it that stops Minecraft. On the setup page, take the modpack and that mod off, leave New world selected with a seed, and press Create my server: the server has a new world with that seed (/seed in the console), and nothing of the modpack's world is left in its folder. Do it again with a modpack that only brings data packs and a world of your own, which has a data pack with the same name as one of them: without the modpack, your world has its own data pack and not the modpack's others. (#653)",

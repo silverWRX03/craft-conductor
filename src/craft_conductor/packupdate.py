@@ -424,6 +424,7 @@ class Change:
         self.replaced: dict[str, list[str]] = {}
         self.beside: dict[str, str] = {}
         self.backup = ""                           # the backup made just before (its file's name)
+        self.brought: dict[str, str] = {}          # the settings the pack brought, for a server that had none (_brought)
         self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
@@ -442,7 +443,7 @@ class Change:
 
     def _so_far(self) -> dict:
         return {"name": self.p.new.name, "before": self.before, "after": self.after, "replaced": self.replaced, "beside": self.beside,
-                "backup": self.backup, "names": {x.key: x.name for x in self.p.add + self.p.friends_add}}
+                "settings": self.brought, "backup": self.backup, "names": {x.key: x.name for x in self.p.add + self.p.friends_add}}
 
     def settings(self) -> None:
         try:
@@ -590,6 +591,9 @@ class Change:
                     private.replace(server_dir / self.beside.pop(rel), target)
                 continue
             self.written += 1
+            if not there and is_settings(server_dir, parts):
+                self.brought = _brought(server_dir)
+                self._note()  # (it's said also when the power goes)
             if moved is not None:
                 self.aside.append(moved.name)
         # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
@@ -624,6 +628,39 @@ class Change:
     def done(self) -> None:
         self.m.settings_before = None
         _finish(self.m, self._record())
+
+
+def _brought(server_dir: Path) -> dict[str, str]:
+    """Which settings the server has from a pack's server.properties, when it had none: the ones that aren't as usual, and
+    always whether there's a whitelist, each with its value in words ("": it's not for everyone who reads Activity)."""
+    from .serverprops import BY_KEY
+    from .setup import NOT_IN_ACTIVITY, SETTINGS, _same, _shown
+    now, out = read_properties(server_dir / SERVER_SETTINGS), {}
+    for key, usual in SETTINGS.items():
+        if key not in now or key != "white-list" and _same(key, usual, now[key]):
+            continue
+        value = _shown(key, now[key])
+        if key == "motd" and value.lower() == usual.lower():
+            continue  # (Minecraft's own usual name: "A Minecraft Server")
+        if key in BY_KEY and BY_KEY[key].kind == "bool":
+            value = "On" if value == "true" else "Off"
+        elif key in ("difficulty", "gamemode", "level-type"):
+            value = value.replace("_", " ").capitalize()
+        out[key] = "" if key in NOT_IN_ACTIVITY else value
+    return out
+
+
+def _settings_said(brought: dict[str, str]) -> list[str]:
+    """What to say of them (``_brought``), as setup does of a new server's (#658)."""
+    from .serverprops import BY_KEY
+    from .setup import BASICS
+    details = []
+    if brought:
+        details.append("the modpack has its own server settings; you can change them on the server's Settings page")
+    for key, value in brought.items():
+        label = BY_KEY[key].label if key in BY_KEY else BASICS.get(key, key)
+        details.append(f"{label}: the modpack sets {value}." if value else f"{label}: the modpack has its own.")
+    return details
 
 
 def _finish(m, new: dict) -> None:
@@ -684,8 +721,11 @@ def recover(m, went_in: str) -> str:
     if went_in:
         _finish(m, note["record"])
         beside = note.get("beside", {})
+        details += _settings_said(note.get("settings", {}))
         details += _replaced([x for x in note.get("replaced", {}) if x not in beside], list(beside.values()), _backup_there(m, note))
         return "\n".join(details)
+    if (brought := note.get("settings")) and _brought(m.server_dir) == brought:  # (they stayed: nothing was put back from a backup)
+        details += _settings_said(brought)
     details += _yours_back(m, note) + _settings_back(m, note)
     m.reload_config()
     name = note.get("name")
@@ -916,7 +956,7 @@ def run(d, version: str) -> str:
         change = Change(m, p)
         change.fetch(Path(tmp))
         message = _update(d, change)
-    details = []
+    details, settings = [], _settings_said(change.brought)
     if p.add or p.dropped or p.move:
         details.append(f"{len(p.add)} mod(s) added, {len(p.dropped)} removed, {len(p.move)} moved to the pack's new file")
     if change.kept:
@@ -932,8 +972,10 @@ def run(d, version: str) -> str:
     if change.lost:
         details.append(f"left out, gone from Modrinth: {', '.join(change.lost[:5])}")
     log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
+    for line in settings:
+        log.info("%s", line)
     # (each detail on a line of its own: the page translates a message line by line, #542)
-    return "\n".join([message, *details])
+    return "\n".join([message, *settings, *details])
 
 
 def _update(d, change: Change) -> str:

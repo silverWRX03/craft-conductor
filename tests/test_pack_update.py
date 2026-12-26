@@ -568,6 +568,53 @@ def test_an_update_leaves_the_servers_settings_alone(make_config, http, modrinth
     assert "not-a-real-one" not in caplog.text + message
 
 
+def brings(http, modrinth, make_config, settings: str, mods: int = 1, there: str | None = None):
+    """A server whose server.properties was deleted (``there``: it's still this), and its pack's update that brings one; ``mods``:
+    2, its mod changes too. The answer of the update, and what Activity says."""
+    mod = lambda n: build(http, modrinth, "PMODAAAA", f"PV00000{n}", "A Mod")
+    publish(http, "PACKP001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [mod(1)], {"overrides/config/a.txt": "one"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKP001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    path = m.server_dir / "server.properties"
+    path.unlink(missing_ok=True) if there is None else path.write_text(there)
+    publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [mod(mods)], {"overrides/config/a.txt": "two", "overrides/server.properties": settings})
+    return packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002").split("\n"), m
+
+
+OWN_SETTINGS = "the modpack has its own server settings; you can change them on the server's Settings page"
+
+
+@pytest.mark.parametrize("mods", [1, 2], ids=["only its own files", "its mods too"])
+def test_the_settings_a_pack_brings_are_said(make_config, http, modrinth, caplog, mods):
+    """To a server that has no server.properties: they went in without a word (#658). As in setup, what isn't for everyone who
+    can read Activity is named without its value, and the ones that are as usual aren't."""
+    with caplog.at_level("INFO"):
+        said, m = brings(http, modrinth, make_config, mods=mods, settings=THEIRS + (
+            "difficulty=3\ngamemode=adventure\nmotd=\\u00a7cThe <b>Pack</b>\\nof {now}\nlevel-seed=424242\nhardcore=true\npvp=true\nmax-players=20\n"
+            "spawn-protection=0\nresource-pack=https://example.com/a.zip\n"))
+    settings = [OWN_SETTINGS, "Port: the modpack sets 25777.", "Server name: the modpack sets The <b>Pack</b> of {now}.", "Difficulty: the modpack sets Hard.",
+                "Game mode: the modpack sets Adventure.", "World seed: the modpack has its own.", "World folder name: the modpack sets theirs.",
+                "Hardcore (one life; the world is locked to hard): the modpack sets On.", "Spawn protection radius (blocks): the modpack sets 0.",
+                "Whitelist: only listed players can join: the modpack has its own.", "Check accounts with Mojang (online mode): the modpack has its own.",
+                "Resource pack download URL: the modpack has its own."]
+    assert said[0].startswith("Updated the pack to Test Pack 1.0.1") and said[1:len(settings) + 1] == settings, said
+    activity = [r.getMessage() for r in caplog.records if r.levelname == "INFO"]
+    assert [x for x in activity if x in settings] == settings
+    assert not [x for x in [*said, *activity] if any(y in x for y in ("424242", "example.com", "rcon", "not-a-real-one"))]
+    assert read_properties(m.server_dir / "server.properties")["online-mode"] == "false"
+
+
+@pytest.mark.parametrize("settings, there", [
+    ("server-port=25565\nmotd=A Minecraft Server\ndifficulty=2\nonline-mode=true\nenforce-whitelist=false\n", None),
+    ("enable-rcon=true\nrcon.password=not-a-real-one\nquery.port=25599\n", None), (THEIRS, "server-port=25601\n")], ids=["as usual", "none of these", "the server has its own"])
+def test_no_settings_are_said_when_none_came_that_matter(make_config, http, modrinth, caplog, settings, there):
+    with caplog.at_level("INFO"):
+        said, _ = brings(http, modrinth, make_config, settings, there=there)
+    assert not [x for x in [*said, *(r.getMessage() for r in caplog.records)] if "the modpack sets" in x or "has its own" in x], said
+
+
 @pytest.mark.parametrize("there", [True, False])
 def test_the_servers_settings_are_named_once(make_config, http, modrinth, there):
     """Whatever ways the pack spells the file's name, and only when the server had it."""

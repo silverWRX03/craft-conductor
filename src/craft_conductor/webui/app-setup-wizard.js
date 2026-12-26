@@ -526,6 +526,7 @@ views.setup = () => {
           if (guideOn() && !hubInfo.guide.made) guideAct("made");  // (the guide goes on with the Friends page's hints)
           setupState.friendsFor = body.friends || body.client_mods.length || body.client_local.length ? r.id : null;
           saveSetupFollowup({ id: r.id, friends: !!setupState.friendsFor, remote: !!st.remoteAfterCreate, phase: "creating" });
+          packsSettingsNote(r.id, st.modpack ? "due" : null);
           // The choices stay with the new server's setup page: if its first start fails, the form still
           // has the modpack, name, port and the rest for trying again (it was rebuilt from
           // craft-conductor.toml, which doesn't have them). The files sent are in the server already.
@@ -540,6 +541,7 @@ views.setup = () => {
       }));
       if (r) {
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
+        packsSettingsNote(server, st.modpack ? "due" : null);
         st.submitted = true;
         st.sent = nowSent;
         st.propsSent = propsSent;
