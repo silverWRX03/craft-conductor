@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 import tomllib
-from types import SimpleNamespace
 
 import pytest
 
@@ -13,7 +12,7 @@ from craft_conductor.clientpack import PackBuilder, client_dir
 from craft_conductor.mods.modrinth import API as MODRINTH
 
 from test_manager import manager, update
-from test_pack_update import build, publish
+from test_pack_update import build, daemon_of, publish
 
 HUB = "https://github.com/someone/hubmod/releases/download/{0}/hubmod-{0}.jar"
 
@@ -50,7 +49,7 @@ def server(http, make_config, files: list[dict], vid: str = "PACKV001"):
 
 def move_to(m, http, vid: str, files: list[dict], date: str = "2026-02-01T00:00:00Z") -> str:
     publish(http, vid, f"Test Pack {vid}", date, files, {"overrides/config/a.txt": vid})
-    return packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), vid)
+    return packupdate.run(daemon_of(m), vid)
 
 
 def friends(m) -> dict:

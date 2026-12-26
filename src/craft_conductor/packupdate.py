@@ -995,7 +995,10 @@ def _update(d, change: Change) -> str:
         if missing:
             raise ModpackError(f"{p.new.name} has {len(missing)} mod(s) to download by hand first: "
                                + ", ".join(x.name for x in missing[:5]) + ". Download them (Mods page), then update the pack again.")
-        if (changes is None or changes.empty) and not (d.proc and d.proc.running and change.changes_mods()):
+        was_running, before = bool(d.proc and d.proc.running), d.proc
+        told = before is not None and before.told_to_stop  # (as in Daemon.check_for_updates)
+        restart = (was_running or d.want_running or d.gave_up) and not told  # (one that wouldn't run gets a try with it, #676)
+        if (changes is None or changes.empty) and not (change.changes_mods() if was_running else restart):
             # (only its own files changed: backed up first all the same)
             cfg = m.config
             proc = d.proc if d.proc and d.proc.running else None
@@ -1025,11 +1028,10 @@ def _update(d, change: Change) -> str:
             running = bool(d.proc and d.proc.running)
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
         else:
-            was_running, before = bool(d.proc and d.proc.running), d.proc
-            told = before is not None and before.told_to_stop  # (as in Daemon.check_for_updates)
-            result = m.apply(decision.plan, server=before, restart=(was_running or d.want_running) and not told, prepare=change.write)
+            result = m.apply(decision.plan, server=before, restart=restart, prepare=change.write)
             if result.process:
                 d.proc = result.process
+                d.want_running, d.gave_up = True, False
             if was_running or told:
                 d.stays_off(before)
             if not result.ok:
@@ -1047,6 +1049,7 @@ def _update(d, change: Change) -> str:
             raise ModpackError("\n".join([e.friendly if isinstance(e, HttpError) else str(e), *said])) from e
         raise
     change.done()
+    d._forget_gone()  # (what the Dashboard said of the version before)
     packfiles.note_soon(m)
     try:
         from .daemon import decision_to_dict

@@ -11194,5 +11194,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1302,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server made from an older version of a modpack, add a mod of your own that makes it crash at the start (its test start fails), and let it crash or fail until Craft Conductor says it's not restarting any more. Press Remove for that mod on the Dashboard, then Updates, Look for a new version of the pack, choose the newer version and press Update the pack. The server starts with the new version and the message on the Dashboard is gone. Do the same again, but press Stop before Update the pack: the pack is updated and the server stays off. Also with a version that only changes the pack's settings files, if there is one: it's started then too. (#676)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

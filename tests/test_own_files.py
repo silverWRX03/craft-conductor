@@ -22,7 +22,7 @@ from craft_conductor.manager import UpgradeError
 
 from test_hub import login
 from test_manager import manager, update
-from test_pack_update import build, publish
+from test_pack_update import build, daemon_of, publish
 
 
 def jar(text: str) -> bytes:
@@ -221,7 +221,7 @@ def test_a_pack_update_that_couldnt_be_put_back(make_config, http, modrinth, mon
     crash = [build(http, modrinth, "CRASHMOD", "CRASHV01", "crash")] if with_mods else []
     publish(http, "PACKO002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [one, *crash],
             {"overrides/mods/Packs-2.jar": "pack 2", "overrides/config/z.txt": "z"})
-    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    d = daemon_of(m)
     real = packupdate.Change.write
 
     def write(self):
@@ -506,7 +506,7 @@ def test_your_own_file_and_a_pack_update(make_config, http, modrinth, monkeypatc
     before = mods(m)
     more = [build(http, modrinth, "BMODBBBB", "BV000001", "B Mod")] if with_mods else []
     publish(http, "PACKO002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [one, *more], {"overrides/mods/Packs-2.jar": "pack 2"})
-    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    d = daemon_of(m)
     real = packupdate.Change.write
 
     def write(self):
@@ -594,7 +594,7 @@ def test_a_pack_update_that_was_cut_off(make_config, http, modrinth, monkeypatch
         mp.setattr(what, off)
         mp.setattr("craft_conductor.manager.rmtree", lambda *a, **k: None)
         with pytest.raises(Off):
-            packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKO002")
+            packupdate.run(daemon_of(m), "PACKO002")
     if at.endswith("gone"):
         for archive in backup.list_backups(m.config.backups.dir):
             if archive not in there:
@@ -608,7 +608,7 @@ def test_a_pack_update_that_was_cut_off(make_config, http, modrinth, monkeypatch
     left = {"Extra-1.jar", "Packs-2.jar"} & mods(now).keys()
     assert bool(left) == (same or done or at.endswith("gone"))
     assert update(now).ok and left <= mods(now).keys()  # (an ordinary update: it takes no file of the pack's own)
-    message = packupdate.run(SimpleNamespace(m=now, proc=None, want_running=False, last_check=None), f"PACKO00{then}")
+    message = packupdate.run(daemon_of(now), f"PACKO00{then}")
     assert message.startswith(f"Updated the pack to Test Pack 1.{then}") and "kept" not in message, message
     now = fresh(m, http)
     assert mods(now) == {**as_the_pack_has_it(then, same), "Mine.jar": jar("mine")}
@@ -621,7 +621,7 @@ def test_a_pack_update_that_was_cut_off(make_config, http, modrinth, monkeypatch
 
 # ------------------------------------------------- what's set while an update of the pack isn't put right yet (#644)
 def the_daemon(m, proc=None):
-    return SimpleNamespace(m=m, proc=proc, want_running=False, last_check=None, stop_server=None, stays_off=lambda proc: False)
+    return daemon_of(m, proc=proc, stop_server=None, stays_off=lambda proc: False)
 
 
 @pytest.fixture
@@ -1027,7 +1027,7 @@ def test_a_pack_update_of_only_its_own_files_while_the_server_runs(make_config, 
         "a mod that crashes": {"overrides/mods/Packs-1.jar": "pack 1", "overrides/mods/Packs-2.jar": "pack 2",
                                "overrides/mods/crash.jar": "x"}}[changes])
     first = m.start_server()
-    d = SimpleNamespace(m=m, proc=first, want_running=True, last_check=None, stays_off=lambda proc: False)
+    d = daemon_of(m, proc=first, want_running=True, stays_off=lambda proc: False)
     real, up = packupdate.Change.write, []
 
     def write(self):

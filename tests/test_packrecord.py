@@ -12,7 +12,7 @@ from craft_conductor.mods.modrinth import API as MODRINTH
 
 from test_manager import manager, update
 from test_pack_friends import HUB, by_hand, elsewhere, files, leaves_modrinth, move_to, on_server, players_only, server
-from test_pack_update import build, publish
+from test_pack_update import build, daemon_of, publish
 from test_transfer import pack_server
 
 
@@ -35,7 +35,7 @@ def pack(make_config, http, modrinth):
     good2, new = build(http, modrinth, "GOODMODA", "GOODV002", "Good Mod"), build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")
     publish(http, "PACKV002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [good2, new, cut],
             {"overrides/config/a.txt": "two", "overrides/config/mine.txt": "pack 2"})
-    return SimpleNamespace(m=m, before=before, root=cfg.root, d=SimpleNamespace(m=m, proc=None, want_running=False, last_check=None))
+    return SimpleNamespace(m=m, before=before, root=cfg.root, d=daemon_of(m))
 
 
 def test_the_record_is_as_it_was(pack, http):
@@ -151,7 +151,7 @@ def test_a_server_from_an_older_export(tmp_path, make_config, http, modrinth):
     m = from_an_old_export(pack_server(make_config, http, modrinth), http, tmp_path)
     told = packupdate.preview(m, "PACKV002")
     assert told["added"] == ["New Mod"] and told["removed"] == ["Old Mod"] and told["kept_removed"] == ["Cut Mod"], told
-    message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKV002")
+    message = packupdate.run(daemon_of(m), "PACKV002")
     assert {x.name: x.version_id for x in m.lock.mods} == {"Good Mod": "GOODV002", "New Mod": "NEWV0001"}
     assert (m.server_dir / "config" / "mine.txt").read_text() == "mine" and "config/mine.txt" in message
 
@@ -161,7 +161,7 @@ def test_a_server_from_an_older_export_stays_as_it_is_when_the_packs_version_is_
     del http.json[f"{MODRINTH}/version/PACKV001"]
     settings, mods = m.config.path.read_bytes(), sorted(p.name for p in m.mods_dir.iterdir())
     for go in (lambda: packupdate.preview(m, "PACKV002"),
-               lambda: packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKV002")):
+               lambda: packupdate.run(daemon_of(m), "PACKV002")):
         with pytest.raises(modpack.ModpackError, match="^nothing was changed: "):
             go()
     assert m.config.path.read_bytes() == settings and sorted(p.name for p in m.mods_dir.iterdir()) == mods

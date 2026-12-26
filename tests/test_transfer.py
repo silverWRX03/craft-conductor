@@ -214,15 +214,14 @@ def pack_server(make_config, http, modrinth):
 def test_a_modpacks_server_is_updated_after_a_move_as_before(tmp_path, make_config, http, modrinth):
     """The export left out what the pack had put where, so on the new computer a pack update kept the mods the pack
     had dropped, brought back the one left out, and wrote over the owner's config without a word (#589)."""
-    from types import SimpleNamespace
-
     from test_manager import manager
+    from test_pack_update import daemon_of
     here = pack_server(make_config, http, modrinth)
     archive = transfer.export(here, tmp_path / "exports" / "alpha.craft-conductor.zip")
     transfer.import_into(archive, tmp_path / "there")
     assert packupdate.load_state(tmp_path / "there") == packupdate.load_state(here.config.root)
     m = manager(configmod.load(tmp_path / "there"), http, ["1.21.1"])
-    message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKV002")
+    message = packupdate.run(daemon_of(m), "PACKV002")
     assert {x.name: x.version_id for x in m.lock.mods} == {"Good Mod": "GOODV002", "New Mod": "NEWV0001"}
     assert (m.server_dir / "config" / "mine.txt").read_text() == "mine" and "config/mine.txt" in message
     assert (m.server_dir / "config" / "a.txt").read_text() == "two"
