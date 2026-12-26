@@ -101,6 +101,7 @@ class Result:
     backup: Path | None = None
     # The owner's own mod files that were kept, switched off: with the name of one of the update's, or not in the backup.
     aside: list[str] = field(default_factory=list)
+    maybe: list[str] = field(default_factory=list)  # (switched off as well: maybe the owner's, ownfiles.other_builds)
     added: list[str] = field(default_factory=list)
     stays: list[str] = field(default_factory=list)  # the mods that were taken off and are still there (still_there)
 
@@ -112,6 +113,8 @@ class Result:
             kept.append(still_there(self.stays))
         if self.aside:
             kept.append(ownfiles.same_name(self.aside))
+        if self.maybe:
+            kept.append(ownfiles.another_build(self.maybe))
         if self.added:
             kept.append(ownfiles.added_since(self.added))
         return "\n".join([self.message, *kept])
@@ -982,7 +985,7 @@ class Manager:
         ready = [p for m in plan.mods if not m.datapack and (p := self.mod_path(m)).is_file()] if staged.only_off else \
             sorted((staged.dir / "mods").glob("*.jar"))
         # (your own file by the name of one of these is switched off, and what an earlier update left goes: apply)
-        coming = {p.name for p in [*ready, *ownfiles.left_behind(self)]}
+        coming = {p.name for p in [*ready, *ownfiles.left_behind(self), *ownfiles.other_builds(self, plan)]}
         files = ready + [self.mods_dir / n for n in self.unmanaged_jars() if n not in coming]
         mods, complete = [], True
         for path in files:
@@ -1084,7 +1087,7 @@ class Manager:
                 return Result(False, str(e), server)
         changes = plan.changes(self.lock)
         if changes.minecraft and self.lock.installed and plan.minecraft != self.lock.minecraft:
-            left = {p.name for p in ownfiles.left_behind(self)}
+            left = {p.name for p in [*ownfiles.left_behind(self), *ownfiles.other_builds(self, plan)]}
             local = [x for x in self.unmanaged_jars() if x not in left]
             if local:
                 return Result(False, "Minecraft compatibility is unverified for local files: " + ", ".join(local)
@@ -1151,8 +1154,11 @@ class Manager:
                     backup.send_copies(archive, self.config.backups, self.config.root)
             left = ownfiles.left_behind(self)
             going = {m.filename for m in (changes.removed if staged.only_off else self.lock.mods)}
-            in_the_way = ownfiles.in_the_way(self, self._coming(plan)) + [
+            coming = self._coming(plan)
+            in_the_way = ownfiles.in_the_way(self, coming) + [
                 p for p in ownfiles.in_place_of_a_mods(self) if p.name in going]
+            maybe = [p for p in ownfiles.other_builds(self, plan) if p not in in_the_way  # (nor the very file that comes)
+                     and sha1_file(p) != coming.get(p.name, "").lower()]
             if make_backup:
                 self._journal_begin(title, archive, plan, worlds)
         except Exception as e:
@@ -1178,6 +1184,7 @@ class Manager:
             for path in left:
                 path.unlink(missing_ok=True)
             aside = [ownfiles.put_aside(path).name for path in in_the_way]
+            maybe = [ownfiles.put_aside(path, taken=False).name for path in maybe]
             if prepare is not None:
                 prepare()
             new_lock = self._swap(staged, plan)
@@ -1222,8 +1229,10 @@ class Manager:
             kept.append(still_there(stays))
         if aside:
             kept.append(ownfiles.same_name(aside))
+        if maybe:
+            kept.append(ownfiles.another_build(maybe))
         self.notifier.send("\n".join([said, *kept]))
-        return Result(True, f"updated: {title}", proc, archive, aside=aside, stays=stays)
+        return Result(True, f"updated: {title}", proc, archive, aside=aside, maybe=maybe, stays=stays)
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool) -> Result:

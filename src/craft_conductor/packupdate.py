@@ -467,6 +467,7 @@ class Change:
         self.aside: list[str] = []                 # your own mod files with the name of one of its files: switched off
         self.managed: list | None = None           # the server's installed mods, when write() changed them
         self.only_files = False                    # no mod from a mod site changes: write() is all there's to do
+        self.maybe: list[str] = []                 # files that may be yours, another build of one of its mods: switched off
 
     def _note(self, **more) -> None:
         """What to put right if Craft Conductor is stopped before this is done: the settings (``recover``), or only the
@@ -1032,6 +1033,8 @@ def run(d, version: str) -> str:
         details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
     if change.aside:
         details.append(ownfiles.same_name(change.aside))
+    if change.maybe:
+        details.append(ownfiles.another_build(change.maybe))
     if change.lost:
         details.append(f"left out, gone from Modrinth: {', '.join(change.lost[:5])}")
     log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
@@ -1108,6 +1111,7 @@ def _update(d, change: Change) -> str:
             d._forget_gone()  # (as after any other update)
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside
+            change.maybe += result.maybe
     except Exception as e:
         said = change.undo()
         if stopped and not d.stays_off(d.proc):
