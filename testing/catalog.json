@@ -11220,6 +11220,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1301,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with two small mods, with Auto-update off, start it once and stop it. Take one of the mods off with Remove on the Mods page. Start another server of yours on the same port, outside Craft Conductor, or let another program take that port. Press Start: it fails and says that another program is using the port. Close the other program and press Start again: the server runs, and the removed mod's file is gone from the mods folder. The same with Auto-update on. (#675)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1303,
     "section": "0.31.5 candidate fixes",
     "step": "Have two servers, one of them made from a modpack. Give the modpack's server a port of its own under Settings, and press Back up now on its Backups page. Stop it and delete server.properties in its folder. Press Update the pack with a newer version of the pack that brings a server.properties with the other server's port (or set the other server's port to the one in the pack). The result (whole in the bell) and Activity say: Port: the modpack wants ..., which is already used here, so yours stays: ... Settings shows the port from before, and both servers run at the same time. Do it again with such a server that has no backup: it says that the server gets a free one, and names it. With a port that nobody uses here, it's the modpack's: Port: the modpack sets ... (#677)",

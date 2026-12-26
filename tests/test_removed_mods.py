@@ -772,11 +772,29 @@ def test_a_mod_that_is_added_and_removed_again_is_tried_again(server):
     assert s.start()["state"] == "running" and s.jars() == REST
 
 
-@pytest.mark.parametrize("why", ["**** FAILED TO BIND TO PORT!", "There is not enough space on the disk"])
-def test_a_try_that_met_something_else_does_not_keep_the_mod(server, why):
-    """A taken port says nothing about the mod: the next update takes it off."""
+@AUTO
+@pytest.mark.parametrize("why", ["**** FAILED TO BIND TO PORT!", "java.lang.OutOfMemoryError: Java heap space",
+                                 "There is insufficient memory for the Java Runtime Environment to continue.",
+                                 "You need to agree to the EULA in order to run the server."], ids=["port", "memory", "no memory for Java", "EULA"])
+def test_a_try_that_met_something_else_is_done_again(server, why, auto):
+    """That says nothing about the removed mod: the next start takes it off (#675). Until then, not each hourly look tries it."""
     s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
     s.blame("|" + why)
+    remove(s, "badmod")
+    now = s.start()
+    assert now["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
+    assert NEEDED not in now["last_job"]["message"]
+    backups = len(list(m.config.backups.dir.iterdir()))
+    assert update(s, "look")["state"] == "stopped" and len(list(m.config.backups.dir.iterdir())) == backups
+    s.blame()
+    assert s.start()["state"] == "running" and not {"badmod-1.0.jar", "itslib-1.0.jar"} & s.jars()
+
+
+def test_a_try_that_met_a_full_disk_does_not_keep_the_mod(server):
+    """The next update takes it off."""
+    s, m = server, server.d.m
+    s.blame("|There is not enough space on the disk")
     remove(s, "badmod")
     assert s.start()["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
     s.blame()

@@ -121,8 +121,8 @@ def still_there(names: list[str]) -> str:
 
 
 # What Java and Windows or Linux say when there's no memory or no room (explain.py knows the other causes that are no mod's).
-_NO_ROOM = re.compile(r"insufficient memory for the Java Runtime|Could not reserve enough space|No space left on device|"
-                      r"not enough space on the disk", re.I)
+_NO_MEMORY = re.compile(r"insufficient memory for the Java Runtime|Could not reserve enough space", re.I)
+_DISK_FULL = re.compile(r"No space left on device|not enough space on the disk", re.I)
 _WORST_LINE = re.compile(r"error|exception|fatal|could not|cannot|failed|crash", re.I)
 
 
@@ -171,7 +171,7 @@ class Manager:
         self.config = config
         self.config_stamp = config_stamp(config)
         self.last_diagnosis = None  # why the last boot failed (diagnose.Diagnosis), if it did
-        self._forget_last_start()
+        self.forget_last_start()
         self.http = http or HttpClient()
         self.mojang = mojang or Mojang(self.http)
         self.loader = loader or get_loader(config.server.loader, self.http, self.mojang)
@@ -188,6 +188,8 @@ class Manager:
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
         self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
+        #: plans that only take mods off, whose try met something else (_rollback): for the next start, not for each hourly look
+        self.put_off: set[str] = set()
         self._found: dict[str, str] = {}  # what the last check found the listed mods to be: "source:id" as listed -> key
         self._launching, self.closing = threading.Lock(), False  # (no_more_starts)
         #: called with every line of server output (the web UI's console uses this)
@@ -784,15 +786,19 @@ class Manager:
         with self._launching:
             self.closing = True
 
-    def _forget_last_start(self) -> None:
+    def forget_last_start(self) -> None:
         """What a start that failed leaves for the Dashboard to explain: never the one before's (#625)."""
         self.last_start_lines: list[str] = []   # what Minecraft said
         self.last_start_since = float("inf")    # crash reports written after this are its own (diagnose.last_report)
         self.last_start_ended = False           # Minecraft ended by itself before it was up (#620)
         self.last_start_cause = ""              # what was wrong, as the Dashboard has it (explain.py)
 
+    def met_something_else(self) -> bool:
+        """Whether the last start failed over what no mod has a part in: a taken port, too little memory, the EULA (#675)."""
+        return self.last_start_cause in ("port", "server-ip", "memory", "eula") or any(map(_NO_MEMORY.search, self.last_start_lines))
+
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
-        self._forget_last_start()
+        self.forget_last_start()
         if not self.eula_accepted():
             raise UpgradeError(f"the Minecraft EULA has not been accepted ({self.server_dir / 'eula.txt'}); "
                                "run `craft-conductor init --accept-eula` or set eula=true yourself")
@@ -1133,6 +1139,7 @@ class Manager:
                     self.ended(proc)
                     proc = None
             new_lock.failed_plans.pop(plan.fingerprint, None)
+            self.put_off.discard(plan.fingerprint)
             here = {x.key for x in new_lock.mods}
             new_lock.undone = {k: v for k, v in new_lock.undone.items() if v[0] not in here}
             lockmod.save(self.config.root, new_lock)
@@ -1170,9 +1177,9 @@ class Manager:
                   restart: bool) -> Result:
         reason, own, kept = failure_reason(error), [], []
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
-        # (a taken port, or no memory, says nothing about the mods that were taken off: they aren't kept for it)
-        others = self.last_start_cause in ("port", "server-ip", "memory", "eula") or any(map(_NO_ROOM.search, self.last_start_lines))
-        off = self.off_in(plan) if tried and not others else []
+        # (a taken port, no memory or a full disk says nothing about the mods that were taken off: they aren't kept for it)
+        met_something_else = self.met_something_else()
+        off = self.off_in(plan) if tried and not met_something_else and not any(map(_DISK_FULL.search, self.last_start_lines)) else []
         if isinstance(error, PermissionError):
             error = UpgradeError(reason)
         if archive:
@@ -1199,7 +1206,9 @@ class Manager:
             return result
         # Remember this exact combination so it is not retried until something changes.
         # (none: it's what's installed, with other files of the modpack's own. A mod that's taken off goes once its file can.)
-        if not changes.empty and (tried or not changes.only_off):
+        if changes.only_off and met_something_else:
+            self.put_off.add(plan.fingerprint)  # (the next start tries it again, #675)
+        elif not changes.empty and (tried or not changes.only_off):
             self.lock.failed_plans[plan.fingerprint] = reason
         self._note_undone(self._new_in(plan), off)
         lockmod.save(self.config.root, self.lock, touch=False)
