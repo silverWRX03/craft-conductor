@@ -70,12 +70,42 @@ def _walk(base: Path, never=(), gone=lambda rel, e: None):
             yield path, rel
 
 
+def _zip_info(path: Path, name: str) -> zipfile.ZipInfo:
+    """``ZipInfo.from_file``, for a file of any date: a .zip holds 1980 to 2107, so another gets the nearest (#709)."""
+    st = path.stat()
+    try:
+        date = time.localtime(st.st_mtime)[:6]
+    except (OSError, OverflowError, ValueError):  # (Windows has no local time for one before 1970)
+        date = (1980, 1, 1, 0, 0, 0) if st.st_mtime < 0 else (2107, 12, 31, 23, 59, 59)
+    info = zipfile.ZipInfo(name, min(max(date, (1980, 1, 1, 0, 0, 0)), (2107, 12, 31, 23, 59, 59)))
+    info.external_attr = (st.st_mode & 0xFFFF) << 16
+    return info
+
+
+def _zip_name(name: str) -> str:
+    """A file's name as a .zip can hold it: on Linux one can be in an old encoding, which Python shows as half
+    letters. Those are read as Western European, the likeliest (#709)."""
+    def readable(part: str) -> str:
+        try:
+            part.encode("utf-8")
+            return part
+        except UnicodeEncodeError:
+            pass
+        try:
+            return part.encode("utf-8", "surrogateescape").decode("cp1252", "replace")
+        except UnicodeEncodeError:
+            return re.sub("[\ud800-\udfff]", "\ufffd", part)
+    return "/".join(map(readable, name.split("/")))
+
+
 def export_name(name: str) -> str:
     """The export's file name: the server's name with its letters in any language ("Rückkehr Café", #300),
     without what a file name can't hold (slashes, colons, control and direction characters)."""
     import unicodedata
     name = unicodedata.normalize("NFC", name)  # (é as one letter, not e and an accent that would be dropped)
-    safe = re.sub(r"[^\w '.()-]+", "", name).strip(" .")[:50].strip(" .") or "server"
+    # (the signs that join a letter count too, as Hindi's and Thai's vowels: \w doesn't know them, #738)
+    name = "".join(c for c in name if re.match(r"[\w '.()-]", c) or unicodedata.category(c)[0] == "M")
+    safe = name.strip(" .")[:50].strip(" .") or "server"
     return f"{safe} {datetime.now().strftime('%Y-%m-%d %H%M')}.craft-conductor.zip"
 
 
@@ -176,18 +206,21 @@ def export(manager, dest: Path, include_backups: bool = False, say: Callable[[st
                 **({"friends_id": fid} if (fid := clientpack.read_friends_id(cfg)) else {})}, indent=2))
             z.writestr(configmod.CONFIG_NAME, settings)
             if (cfg.root / lockmod.LOCK_NAME).exists():
-                z.write(cfg.root / lockmod.LOCK_NAME, lockmod.LOCK_NAME)
+                z.writestr(lockmod.LOCK_NAME, (cfg.root / lockmod.LOCK_NAME).read_bytes())
             if cfg.modpack is not None and (record := packupdate.state_path(cfg.root)).is_file():
-                z.write(record, PACK_RECORD)
+                z.writestr(PACK_RECORD, record.read_bytes())
             if locked:
                 z.writestr(LOCKED_ZIP, secretzip.encrypt(locked_files, password))
             last = time.monotonic()
 
             def add(path: Path, name: str) -> None:
                 nonlocal files, last
+                if (known := _zip_name(name)) != name:
+                    say(f"exporting: a file's name isn't in an encoding a .zip knows, so it's in the export as {known}")
+                    name = known
                 try:  # (the server may be running: livefiles.py)
                     with LiveFile(path) as f:
-                        info = zipfile.ZipInfo.from_file(path, name)
+                        info = _zip_info(path, name)
                         info.compress_type, info.file_size = z.compression, f.size
                         info._compresslevel = z.compresslevel  # (as ZipFile.write does)
                         with z.open(info, "w") as out:
@@ -346,6 +379,7 @@ def import_into(archive: Path, root: Path, say: Callable[[str], None] = log.info
         # The export's folders, wherever they were on the old computer, are now inside root.
         configmod.set_value(path, "server", "dir", '"server"')
         configmod.set_value(path, "backups", "dir", '"backups"')
+        configmod.unset_value(path, "backups", "copy_to")  # (a folder of the old computer's)
         if opened is not None:
             _apply_locked(root, opened)
         _new_rcon_password(root / "server" / "server.properties")

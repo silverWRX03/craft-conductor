@@ -3,6 +3,7 @@
 import io
 import json
 import logging
+import os
 import re
 import zipfile
 
@@ -365,3 +366,55 @@ def test_new_server_ids_keep_accented_letters():
 def test_an_export_keeps_the_servers_name_in_any_language(server, expected):
     name = transfer.export_name(server)
     assert name.startswith(expected + " ") and name.endswith(".craft-conductor.zip"), name
+
+
+def test_an_import_leaves_out_the_other_computers_second_backup_folder(tmp_path):
+    """#705: a path of the other system's was refused, and the whole import with it."""
+    for i, folder in enumerate(("/media/usb/backups", "D:\\\\backups")):
+        archive = tmp_path / f"{i}.zip"
+        archive.write_bytes(zip_with({"craft-conductor-export.json": json.dumps({"format": 1, "name": "X"}), "craft-conductor.toml":
+                                      f'[server]\nloader = "vanilla"\n[backups]\ncopy_to = "{folder}"\ncopy_keep = 7\n'}))
+        transfer.import_into(archive, tmp_path / str(i))
+        cfg = configmod.load(tmp_path / str(i))
+        assert cfg.backups.copy_to is None and cfg.backups.copy_keep == 7
+
+
+@pytest.mark.parametrize("when, held", [(86400 * 2, 1980), (-86400 * 400, 1980), (4417200000, 2107), (1700000000, 2023)])
+def test_a_file_of_any_date_is_exported(tmp_path, make_config, http, modrinth, when, held):
+    """#709: one file from before 1980 stopped the whole export."""
+    from test_rehearsal import installed
+    cfg, m = installed(make_config, http, modrinth)
+    odd = [cfg.server.dir / "odd.txt", cfg.root / lockmod.LOCK_NAME]
+    odd[0].write_text("hi")
+    for path in odd:
+        try:
+            os.utime(path, (when, when))
+        except OSError:
+            pytest.skip("this system has no such dates")
+    with zipfile.ZipFile(transfer.export(m, tmp_path / "x.zip")) as z:
+        assert z.read("server/odd.txt") == b"hi" and z.testzip() is None
+        assert z.getinfo("server/odd.txt").date_time[0] == held
+
+
+def test_a_name_in_an_old_encoding_is_exported(tmp_path, make_config, http, modrinth):
+    """#709: on Linux a file's name can be in an old encoding, which no .zip can hold: it's in there as it should read."""
+    assert transfer._zip_name("server/Rückkehr/caf\udce9/x.txt") == "server/Rückkehr/café/x.txt"
+    assert transfer._zip_name("server/a\ud800b.txt") == "server/a\ufffdb.txt"
+    from test_rehearsal import installed
+    cfg, m = installed(make_config, http, modrinth)
+    try:
+        (cfg.server.dir / "caf\udce9.txt").write_text("hi")
+    except (OSError, UnicodeError):
+        pytest.skip("this system has no such names")
+    said = []
+    out = transfer.export(m, tmp_path / "x.zip", say=said.append)
+    assert zipfile.ZipFile(out).read("server/café.txt") == b"hi" and any("server/café.txt" in x for x in said)
+    transfer.import_into(out, tmp_path / "new")
+    assert (tmp_path / "new" / "server" / "café.txt").read_text() == "hi"
+
+
+@pytest.mark.parametrize("name", ["मेरा सर्वर", "เซิร์ฟเวอร์ของฉัน", "خادم مُحَمَّد", "என் சேவையகம்"])
+def test_an_exports_file_name_keeps_the_signs_that_join_a_letter(name):
+    """#738: Hindi's and Thai's vowel signs were left out of it, as accents once were (#300)."""
+    assert transfer.export_name(name).startswith(name + " 20")
+    assert transfer.export_name("a\u202eb/c\x07").startswith("abc 20")
