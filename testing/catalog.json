@@ -11340,6 +11340,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1315,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server with the internet off, so that its setup fails, and turn the internet on again. Open its setup page in two windows. In the first one change the server name and press nothing; in the second one press Create my server. Both show \"Creating your server…\" within a few seconds. Reload the second one while it runs: the progress stays, and the form with the old message doesn't come back. When it's done, both go on to the server. Once more with the internet off: both windows say what went wrong, and the first one still has the changed name. (#690)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1316,
     "section": "0.31.5 candidate fixes",
     "step": "With a throwaway server that's off and has a world, make what a restore that was cut off leaves. Close Craft Conductor. Beside the server's folder (server), make the folder server.restoring with two folders in it, server and craft-conductor. Move the world folder from server into server.restoring\\server, and write the file server.restoring\\craft-conductor\\kept.json with just [\"world\"] in it. Hold the world's level.dat open: in PowerShell, $f = [IO.File]::Open('<its full path>', 'Open', 'Read', 'None'). Open Craft Conductor and press Start: the server doesn't start, and the message names the folder the world is in and says to close the program that has a file open. In PowerShell, $f.Close(), then press Start again: the server starts with its own world, and the message says that the server folder was put back. (#691)",
