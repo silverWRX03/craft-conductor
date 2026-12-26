@@ -314,3 +314,34 @@ def test_a_damaged_mark_is_no_mark(server):  # noqa: F811
     for maybe in ([], {"a.jar": 1}, {"a.jar": ["x"]}, "x", None):
         note.write_text(json.dumps({"mods": {}, "pack": {}, "maybe": maybe}), encoding="utf-8")
         assert ownfiles.maybe_yours(m) == {} and ownfiles.other_builds(m, SimpleNamespace(mods=m.lock.mods)) == []
+
+
+@pytest.mark.parametrize("how, details", WAYS)
+def test_a_modpacks_mod_that_was_removed_since_stays(make_config, http, modrinth, monkeypatch, how, details, capsys):
+    """Also with the pack's next version, which leaves it out as before."""
+    mods = [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), build(http, modrinth, "BEEMODAA", "BEEV0001", "Bee Mod")]
+    publish(http, "PACKN001", "Test Pack 1.0", "2026-01-01T00:00:00Z", mods, {"overrides/mods/core.jar": "core"})
+    cfg = make_config()
+    modpack.apply(cfg.root, "PACKN001", http)
+    m = manager(configmod.load(cfg.root), http, ["1.21.1"])
+    assert update(m).ok
+    monkeypatch.setattr(cli, "running_pid", lambda m: None)
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)
+    monkeypatch.setattr(cli, "_manager", lambda args: m)
+    archive, there = make(m, details), jars(m)
+    assert configmod.remove_mod(m.config.path, "modrinth", "BEEMODAA")
+    m.reload_config()
+    start(m)
+    assert jars(m) == there[1:]
+    if details == "alone":
+        only(m, archive)
+    assert (SAID + there[0] in restore(m, archive, how, capsys).splitlines()) == (details != "alone")
+    start(m)
+    Daemon(m, autostart=False).check_for_updates(force=True)
+    start(m)
+    assert jars(m) == there
+    more = build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")
+    publish(http, "PACKN002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [*mods, more], {"overrides/mods/core.jar": "core 2"})
+    assert "left out as before: Bee Mod" in packupdate.run(daemon_of(m), "PACKN002")
+    start(m)
+    assert jars(m) == sorted([*there, "NewMod-NEWV0001.jar"]) and (m.mods_dir / "core.jar").read_text() == "core 2"
