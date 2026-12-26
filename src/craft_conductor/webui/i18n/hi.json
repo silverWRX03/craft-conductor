@@ -5390,5 +5390,11 @@
   "{mod}: its file is damaged.": "{mod}: इसकी फ़ाइल खराब है।",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (खिलाड़ियों के पिंग के लिए Craft Conductor का अपना सहायक): इसकी फ़ाइल खराब है।",
   "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path} को देखा नहीं जा सका ({why}), और उसके अंदर का कोई लिंक यहाँ तक ले जा सकता है, इसलिए यह सब रहता है; अगर यह नहीं चाहिए तो इसे खुद मिटाएँ",
-  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} एक ऐसे फ़ोल्डर का लिंक है जो वहाँ नहीं है (क्या उसकी डिस्क लगी है?)"
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} एक ऐसे फ़ोल्डर का लिंक है जो वहाँ नहीं है (क्या उसकी डिस्क लगी है?)",
+  "couldn't be copied to its second folder: {why}": "इसके दूसरे फ़ोल्डर में कॉपी नहीं हो सका: {why}",
+  "The backup {file} couldn't be copied to its second folder: {why}": "बैकअप {file} इसके दूसरे फ़ोल्डर में कॉपी नहीं हो सका: {why}",
+  "the drive is full": "ड्राइव भर गई है",
+  "the folder isn't there (is the drive plugged in?)": "फ़ोल्डर वहाँ नहीं है (क्या ड्राइव लगी है?)",
+  "Craft Conductor couldn't read its own settings just now": "Craft Conductor अभी अपनी सेटिंग्स नहीं पढ़ सका",
+  "Activity says why": "गतिविधि में कारण है"
 }

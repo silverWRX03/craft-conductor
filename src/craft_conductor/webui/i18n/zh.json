@@ -5390,5 +5390,11 @@
   "{mod}: its file is damaged.": "{mod}：它的文件已损坏。",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod}（Craft Conductor 自带的玩家延迟助手）：它的文件已损坏。",
   "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "无法查看 {path}（{why}），其中的链接可能指向这里，所以这些都会保留；如果不想要，请自行删除",
-  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} 是一个链接，它指向的文件夹不存在（那个磁盘接上了吗？）"
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} 是一个链接，它指向的文件夹不存在（那个磁盘接上了吗？）",
+  "couldn't be copied to its second folder: {why}": "无法复制到第二个文件夹：{why}",
+  "The backup {file} couldn't be copied to its second folder: {why}": "备份 {file} 无法复制到第二个文件夹：{why}",
+  "the drive is full": "驱动器已满",
+  "the folder isn't there (is the drive plugged in?)": "文件夹不存在（驱动器插好了吗？）",
+  "Craft Conductor couldn't read its own settings just now": "Craft Conductor 暂时无法读取自己的设置",
+  "Activity says why": "“活动”中有原因"
 }
