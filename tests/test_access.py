@@ -621,3 +621,44 @@ def test_command_blocks_need_the_same_right_as_a_game_rule(hub_env):
     assert change("keep_inventory")[0] == 409   # (allowed: only, the server isn't running)
     assert access.body_needs("/api/world/rule", {"rule": "command_blocks_work"}) == \
         access.body_needs("/api/settings", {"properties": {"enable-command-block": True}})
+
+
+# ------------------------------------------------------------------ a new server with an earlier one's name
+def without_folder(hub, sid):
+    """The server's folder is gone when Craft Conductor is opened again; where it is now."""
+    root = hub.get(sid).m.config.root
+    hub.get(sid).stop_requested.set()
+    hub._threads.pop(sid).join(20)
+    away = hub.home / f"{sid}-away"
+    for _ in range(50):
+        try:
+            root.rename(away)
+            break
+        except OSError:
+            time.sleep(0.1)
+    hub.daemons.pop(sid)
+    hub.scan()
+    assert hub.get(sid) is None
+    return root, away
+
+
+def test_a_new_server_starts_without_an_earlier_ones_rights(hub_env):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    person, pid = invite(hub, c, "Sam", {"alpha": ["status.view", "server.power"], "main": ["status.view"]})
+    without_folder(hub, "alpha")
+    status, made, _ = c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Alpha", "accept_eula": True})
+    assert status == 200 and made["id"] == "alpha", made
+    assert person.get("/api/servers/alpha/status")[0] == 404
+    assert set(hub.ui.users.subject(pid).grants) == {"main"}
+
+
+def test_a_folder_that_was_away_keeps_its_rights(hub_env):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    person, _ = invite(hub, c, "Sam", {"alpha": ["status.view", "server.power"]})
+    root, away = without_folder(hub, "alpha")
+    assert person.get("/api/servers/alpha/status")[0] == 404
+    away.rename(root)
+    hub.scan()
+    assert person.get("/api/servers/alpha/status")[0] == 200

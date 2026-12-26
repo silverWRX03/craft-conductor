@@ -1195,6 +1195,14 @@ class Hub:
             sid, n = f"{base}-{n}", n + 1
         return sid
 
+    def _starts_clean(self, sid: str) -> None:
+        """A new server gets this id: nothing of an earlier one with it carries over (one whose folder was deleted by
+        hand, say): what people may do there."""
+        from .users import Users
+        users = self.ui.users if self.ui is not None else Users(self.state_dir)
+        if users.forget_server(sid):
+            log.info("nobody has a grant for the earlier %s any more", sid)
+
     def create(self, spec: setupmod.SetupSpec) -> str:
         """Make a new server folder from the setup page and start installing it (not running it)."""
         if self.is_single:
@@ -1223,6 +1231,7 @@ class Hub:
             spec.network_access = False  # the hub's own setting decides who can open the panel
             spec.world_source = self.world_source(spec.world)  # before any files are written
             setupmod.world_not_newer(spec)
+            self._starts_clean(sid)
             try:
                 setupmod.mark_pending(root, spec)  # (first: cut short after this, its Setup page knows what was chosen)
             except ConfigError:
@@ -1722,6 +1731,7 @@ class Hub:
                 prepare(root)
             # (the name it's listed with: the export's own may be missing or damaged, #287)
             shown_as = server_name(read_properties(props_path), sid)
+            self._starts_clean(sid)
             self._attach(sid, root)
         log.info("imported %s into %s", shown_as, root)
         return sid, manifest
