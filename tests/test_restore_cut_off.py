@@ -95,7 +95,8 @@ def test_an_ordinary_one_is_as_it_was(server, http, monkeypatch):
     cut_off(m, without, monkeypatch)
     now = fresh(m, http)
     assert now.recover() == backup.PUT_BACK and world(m.server_dir) == REAL
-    assert snapshots.roll_back(without, now).count("\n") == 0 and world(m.server_dir) == REAL and not beside(m)
+    assert snapshots.roll_back(without, now).splitlines()[1:] == ["The world isn't in this backup: it stays as it is."]  # (#704)
+    assert world(m.server_dir) == REAL and not beside(m)
 
 
 def test_the_server_doesnt_start_without_its_world(server, http, monkeypatch):

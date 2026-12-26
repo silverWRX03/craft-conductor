@@ -439,5 +439,87 @@ def test_rolling_back_from_the_page(hub_env):
     wait_for(lambda: any("one" in x["name"] for x in c.get("/api/servers/alpha/backups")[1]["backups"]), timeout=30)
     b = next(x for x in c.get("/api/servers/alpha/backups")[1]["backups"] if "one" in x["name"])
     assert b["snapshot"] and b["minecraft"] == "1.21.1"
-    assert c.get(f"/api/servers/alpha/backups/changes?name={b['name']}")[1] == {"snapshot": True, "undo": []}
+    assert c.get(f"/api/servers/alpha/backups/changes?name={b['name']}")[1] == {"snapshot": True, "undo": [], "stays": []}
     assert c.get("/api/servers/alpha/backups/changes?name=../x")[0] == 404
+
+
+WORLD_STAYS = ("The world isn't in this backup: it stays as Minecraft 1.21.4 saved it, and the server gets Minecraft 1.21.1. "
+               "Opening it in an older version can lose what 1.21.4 added (blocks, items, whole chunks).")
+MODS_STAY = ("The mods aren't in this backup: they stay the ones for Minecraft 1.21.4, and the server gets Minecraft 1.21.1, "
+             "so it may not start.")
+
+
+@pytest.fixture
+def without_a_part(make_config, http, modrinth):
+    """(manager, its backup without ``part``, made on 1.21.1; ``upgrade``: brings the server to 1.21.4, and its world)"""
+    def make(part):
+        modrinth.project("AAA", "goodmod", "Good Mod")
+        modrinth.version("AAA", "1.0", ["1.21.1"])
+        modrinth.version("AAA", "2.0", ["1.21.4"])
+        cfg = make_config([ModSpec("modrinth", "goodmod")])
+        m = manager(cfg, http, ["1.21.1"])
+        assert update(m).ok
+        world = cfg.server.dir / "world"
+        world.mkdir()
+        (world / "level.dat").write_bytes(b"then")
+        cfg.backups.include = [x for x in cfg.backups.include if x != part]
+        assert "created" in Daemon(m, autostart=False).backup_now("then")
+
+        def upgrade():
+            m.mojang.set_releases(["1.21.1", "1.21.4"])
+            assert update(m).ok and m.lock.minecraft == "1.21.4"
+            (world / "region").mkdir()
+            (world / "region" / "r.0.0.mca").write_bytes(bytes(6_000_000))
+        return m, backup.list_backups(cfg.backups.dir)[-1], upgrade
+    return make
+
+
+@pytest.mark.parametrize("without,said", [("nothing", []), ("world", [WORLD_STAYS]), ("mods", [MODS_STAY])])
+def test_what_a_backup_doesnt_hold_is_said(without_a_part, monkeypatch, capsys, without, said):
+    """A backup without the world put an older Minecraft under the world that a newer one saved, and neither the question
+    nor the result said so (#704)."""
+    from types import SimpleNamespace
+
+    from craft_conductor import cli
+    m, archive, upgrade = without_a_part(without)
+    upgrade()
+    monkeypatch.setattr(cli, "_manager", lambda args: m)
+    monkeypatch.setattr(cli, "running_pid", lambda m: None)
+    monkeypatch.setattr(cli, "_server_port_open", lambda m: False)
+    monkeypatch.setattr(cli, "interactive", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda text: print(text) or "n")
+    assert cli.cmd_restore(SimpleNamespace(archive=archive.name, yes=False)) == 1
+    asked = capsys.readouterr().out.splitlines()
+    assert asked[:-1] == said and asked[-1].startswith("replace")  # (before the question)
+    assert snapshots.roll_back(archive, m).splitlines()[1:] == said and m.lock.minecraft == "1.21.1"
+
+
+@pytest.mark.parametrize("without", ["nothing", "world", "mods"])
+def test_what_a_roll_back_undoes_isnt_what_the_backup_doesnt_hold(without_a_part, without):
+    m, archive, upgrade = without_a_part(without)
+    assert snapshots.left_as_is(archive, m) == {  # (the same Minecraft: nothing to warn of)
+        "nothing": [], "world": ["The world isn't in this backup: it stays as it is."],
+        "mods": ["The mods aren't in this backup: they stay as they are."]}[without]
+    upgrade()
+    undone = snapshots.undone_by(archive, m)
+    assert "Minecraft 1.21.1 \u2192 1.21.4" in undone
+    assert any("The world grew" in x for x in undone) == (without != "world")
+    assert any("Good Mod" in x for x in undone) == (without != "mods")
+
+
+def test_the_world_is_said_to_be_as_the_minecraft_that_saved_it_left_it(without_a_part):
+    """Updated and not started since: the world is still the older one's, and nothing can be lost."""
+    from test_world import level_dat
+    m, archive, upgrade = without_a_part("world")
+    level = m.server_dir / "world" / "level.dat"
+    level.write_bytes(level_dat(version="1.21.1"))
+    upgrade()
+    assert snapshots.left_as_is(archive, m) == ["The world isn't in this backup: it stays as it is."]
+    level.write_bytes(level_dat(version="1.21.4"))
+    assert snapshots.left_as_is(archive, m) == [WORLD_STAYS]
+    level.write_bytes(level_dat(version="1.21.4\n\nPress this"))  # (a world can come from anyone: only a version is shown)
+    assert snapshots.left_as_is(archive, m) == [WORLD_STAYS]
+    level.unlink()
+    level.with_name("region").rename(m.server_dir / "elsewhere")
+    level.parent.rmdir()
+    assert snapshots.left_as_is(archive, m) == ["The world isn't in this backup: it stays as it is."]

@@ -11474,5 +11474,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1322,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server with an older Minecraft and one mod: under Backups, Backup settings, untick World, save, and make a backup labelled noworld. Tick World again, untick Mods and plugins, and make one labelled nomods. Tick it again and make one labelled whole. Update the server to a newer Minecraft, start it, and stop it. Press Restore… on noworld and choose to roll back the whole server: the question says that the world isn't in this backup, that it stays as the newer Minecraft saved it, that the server gets the older one, and what that can lose; it doesn't say that the world's changes are lost. Cancel. On nomods it says that the mods stay the ones for the newer Minecraft and that the server may not start. Cancel. On whole it says neither, and that the world's changes since then are lost too. Roll back to noworld: the message after says the same as the question did. Look at one question in another language too. (#704)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

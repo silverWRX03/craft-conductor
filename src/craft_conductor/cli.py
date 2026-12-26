@@ -983,6 +983,8 @@ def cmd_restore(args) -> int:
     if not args.yes and not interactive():  # (no one to answer: a script, a pipe or a service, #384)
         print(f"restoring replaces {m.server_dir} with {archive.name}: add -y to do it without asking")
         return 1
+    for text in snapshots.left_as_is(archive, m):
+        print(text)
     if not args.yes and input(f"replace {m.server_dir} with {archive.name}? [y/N] ").strip().lower() != "y":
         return 1
     try:
