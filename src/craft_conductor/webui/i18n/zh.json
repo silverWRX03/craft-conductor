@@ -1509,6 +1509,7 @@
   "This is Craft Conductor in your browser, not the app yet.": "这是浏览器中的 Craft Conductor，还不是应用。",
   "This makes your Minecraft server reachable from the whole internet, not just your friends. Anyone can try to connect, and a weakness in Minecraft or in a mod could put this computer at risk. Only the game ports and the friends' download port are opened; the control panel stays private. Keep the whitelist on, and switch this off when you don't need it.": "这会让你的 Minecraft 服务器可以从整个互联网访问，而不只是你的朋友。任何人都能尝试连接，Minecraft 或某个模组的漏洞可能让这台电脑面临风险。只开放游戏端口和朋友的下载端口；控制面板保持私密。请保持白名单开启，不需要时关闭此功能。",
   "This modpack marks it client-only, so Craft Conductor already leaves it off the server.": "该整合包将其标记为仅客户端，因此 Craft Conductor 已将其排除在服务端之外。",
+  "It's gone from CurseForge, so the server and your friends go without it.": "它已从 CurseForge 下架，因此服务器和你的朋友将不使用它。",
   "Fingerprint and face sign-in need a secure address. Open Craft Conductor at localhost on this computer, or at its secure address (Craft Conductor settings → Connections → Phone app).": "指纹或面容登录需要安全地址。请在本机的 localhost，或在安全地址（Craft Conductor 设置 → 连接 → 手机应用）打开 Craft Conductor。",
   "This server can be reached from the internet. With the whitelist off, anyone who finds it can join: bots look for Minecraft servers all day, and strangers can grief your world.": "这个服务器可以从互联网访问。关闭白名单时，任何找到它的人都能加入：机器人整天在找 Minecraft 服务器，陌生人可能破坏你的世界。",
   "This server has {n} mod and allows {players} players at once.": "这个服务器有 {n} 个模组，最多同时容纳 {players} 名玩家。",
