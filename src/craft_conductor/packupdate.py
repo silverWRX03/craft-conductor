@@ -13,8 +13,8 @@ each file it copied in (configs, scripts...). Updating the pack:
 * copies its new files in, except the server's settings (server.properties), the ones you changed since
   the pack put them there (they're kept, and the result says which) and, once there's a world, the pack's
   own files for it: only its data packs and its mods' settings come in (#649). A mod file the pack had in
-  its own files and no longer has goes, unless you changed it. The server's lists of players are its own
-  (players_lists);
+  its own files and no longer has goes, unless you changed it; one you switched off or removed stays so
+  (_not_on, #736). The server's lists of players are its own (players_lists);
 * moves the server to the pack's Minecraft version when the new version has another one, and
   its loader to the new version's build.
 
@@ -39,10 +39,11 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from . import config as configmod, lock as lockmod, ownfiles, packfiles, private, safearchive
-from .backup import list_backups
+from .backup import OFF, list_backups
 from .config import ModSpec, Pin
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
+from .mods.base import ModError
 from .parts import IP_FILES, LOG_FOLDERS, OLD_PLAYER_FILES, PLAYER_FILES
 from .planner import installed
 from .properties import as_minecraft_reads, number, read_properties, remotely_controlled, take_over, write_properties
@@ -387,8 +388,9 @@ class Plan:
 
     @property
     def dropped(self) -> list[str]:
-        """The mods it takes off the server (not one that's gone from Modrinth: that stays, as the pack's own file)."""
-        return [k for k in self.remove if k not in self.new.gone]
+        """The mods it takes off the server (not one that's gone from Modrinth: that stays, as the pack's own file; nor one
+        that you moved to Players: that's said of friends' mods)."""
+        return [k for k in self.remove if k not in self.new.gone and k not in self.friends_remove]
 
     @property
     def gone(self) -> set[str]:
@@ -400,7 +402,7 @@ class Plan:
         return {"name": self.new.name, "version": self.new.version, "minecraft": self.minecraft,
                 "loader": self.new.loader, "loader_version": self.loader_version,
                 "added": [x.name for x in self.add], "removed": [n(k) for k in self.dropped], "updated": len(self.move),
-                "kept_removed": [x.name for x in self.kept_removed], "kept_held": [x.name for x in self.kept_held],
+                "kept_removed": [x.name for x in self.kept_removed], "kept_held": [x.name for x in self.kept_held], "kept_off": [],
                 "friends_added": [x.name for x in self.friends_add], "friends_removed": [n(k) for k in self.friends_remove],
                 "friends_updated": len(self.friends_move)}
 
@@ -445,6 +447,8 @@ def plan(m, new: Pack) -> Plan:
         elif old_friends[key] == mod.version and _held_before(cfg.pins.get(key), mod, new):
             p.same.append(mod)
     p.friends_remove = [k for k in old_friends if k not in new.friends and _listed_as(k) in mine]
+    p.friends_remove += [k for k in old if k in cfg.client.only and _listed_as(k) in mine  # (you moved it to Players, #737)
+                         and not any(k in x for x in (new.server, new.friends, new.gone, old_friends))]
     return p
 
 
@@ -457,8 +461,55 @@ def _held_before(pin: Pin | None, mod: Mod, new: Pack) -> bool:
 def preview(m, version: str) -> dict:
     """What updating the pack to ``version`` would change, for the page to ask first."""
     p = plan(m, open_version(m, version))
-    names = {x.key: x.name for x in m.lock.mods}
-    return p.to_dict(names)
+    out = p.to_dict(_names(m, p.dropped + p.friends_remove))
+    if any(_is_jar(rel) and not (m.server_dir / rel).is_file() for rel in load_state(m.config.root)["files"]):
+        with tempfile.TemporaryDirectory() as tmp:  # (what it has now only the pack's file says)
+            stay = _not_on(m, {rel: sha1 for rel, sha1, *_ in _files(m, p.new, _download_pack(m, p.new, Path(tmp)), p.gone)})
+        for rel, (_, off) in stay.items():
+            out["kept_off" if off else "kept_removed"].append(rel.rpartition("/")[2])
+    return out
+
+
+def _names(m, keys: list[str]) -> dict[str, str]:
+    """What these mods are called. The server knows its own; their site knows friends' (#737), if it answers."""
+    names = {x.key: x.name for x in m.lock.players + m.lock.mods}
+    ask = [k for k in keys if k not in names]
+    if ids := [_listed_as(k) for k in ask if k.startswith("modrinth:")]:
+        with contextlib.suppress(ModError, HttpError):
+            names.update({f"modrinth:{pid}": x.get("title") for pid, x in m.providers["modrinth"].projects(ids).items()})
+    if any(k.startswith("curseforge:") for k in ask):
+        from . import curseforgepack
+        names.update(curseforgepack.names(m.http, _key(m), ask))
+    return names
+
+
+def _is_jar(rel: str) -> bool:
+    """A mod file right in the mods folder: only those can be switched off (and never one outside it, whatever the record says)."""
+    return re.fullmatch(r"mods/[^/\\]+\.jar", rel) is not None
+
+
+def _not_on(m, coming: dict[str, str]) -> dict[str, tuple[str, bool]]:
+    """Which of the mod files that a version of the pack has among its own (``coming``: path -> sha1) the server had and has no
+    more: you switched them off, or removed them, so they stay so (#736). Each with the one the server had, by the same name or
+    with another version in it, and whether that one is there, switched off."""
+    # (with the ones an update that was cut off left there: the one it put another in place of wasn't removed by you)
+    had, server_dir = {**load_state(m.config.root)["files"], **ownfiles.the_packs_left(m)}, m.server_dir
+
+    def there(rel: str) -> bool:
+        return (server_dir / rel).is_file()
+
+    def by_name(rels) -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for rel in rels:
+            if _is_jar(rel):  # (core-1.0.jar, core-1.1.jar: "core")
+                found.setdefault(re.split(r"[-_+ .]+(?:v|mc)?\d", rel.lower(), maxsplit=1)[0], []).append(rel)
+        return found
+    out: dict[str, tuple[str, bool]] = {}
+    new = by_name(rel for rel in coming if rel not in had)
+    for name, rels in by_name(rel for rel in had if rel not in coming).items():
+        if len(rels) == len(new.get(name, ())) == 1 and not there(rels[0]) and not there(new[name][0]) and not there(new[name][0] + OFF):
+            out[new[name][0]] = rels[0], there(rels[0] + OFF)
+    return out | {rel: (rel, there(rel + OFF)) for rel in coming if rel in had and _is_jar(rel) and not there(rel)}
 
 
 # --------------------------------------------------------------- doing it
@@ -484,6 +535,8 @@ class Change:
         self.players: dict[str, dict] = {}         # its mods for players that aren't on Modrinth
         self.lost: list[str] = []                  # its files gone from Modrinth that couldn't be downloaded
         self.aside: list[str] = []                 # your own mod files with the name of one of its files: switched off
+        self.off: list[str] = []                   # its own mod files that you had switched off, and the ones you had
+        self.out: list[str] = []                   # removed: they stay so (_not_on)
         self.managed: list | None = None           # the server's installed mods, when write() changed them
         self.only_files = False                    # no mod from a mod site changes: write() is all there's to do
         self.maybe: list[str] = []                 # files that may be yours, another build of one of its mods: switched off
@@ -538,6 +591,9 @@ class Change:
             text = configmod.with_pin(text, mod.key, Pin(mod.version, new.minecraft))
         if mods != friends:
             text = configmod.with_value(text, "client", "mods", json.dumps(mods))
+        only = now.get("client", {}).get("only", [])
+        if left := [x for x in only if x in p.friends_remove]:
+            text = configmod.with_value(text, "client", "only", json.dumps([x for x in only if x not in left]))
         # (its loader held at the new version's build)
         for table, key, value in (("server", "minecraft", p.minecraft), ("server", "loader_version", new.loader_version),
                                   ("modpack", "version", new.version), ("modpack", "name", new.name[:200])):
@@ -592,6 +648,8 @@ class Change:
                   if p.relative_to(server_dir).as_posix() not in left}
         coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)
                   and not is_settings(server_dir, PurePosixPath(rel).parts)}
+        stay = _not_on(self.m, coming)
+        coming = {rel: sha1 for rel, sha1 in coming.items() if rel not in stay or stay[rel][1]}
         # Your own mod files by the name of one that comes (asked before those are noted).
         jars = {t.name: sha1 for rel, sha1 in coming.items()
                 if rel not in old and (t := server_dir / rel).parent == self.m.mods_dir and t.suffix == ".jar"}
@@ -614,6 +672,14 @@ class Change:
                         _packs_settings(server_dir, parts, put)
                 continue
             self.files[rel] = sha1
+            was, off = stay.get(rel, (rel, False))
+            if rel in stay:
+                (self.off if off else self.out).append(target.name)
+                if not off or sha1_file(server_dir / (was + OFF)) == sha1 and was == rel:
+                    continue
+                if was == rel and sha1_file(server_dir / (rel + OFF)) != old[rel]:
+                    self.kept.append(rel)
+                    continue
             # (a mod's file: yours is switched off, below, and any other was one of the server's mods)
             replaces = target.is_file() and rel not in old and not (rel.startswith("mods/") and rel.endswith(".jar"))
             if target.is_file():
@@ -646,6 +712,10 @@ class Change:
                 if self.replaced.pop(rel, None) and rel in self.beside:
                     private.replace(server_dir / self.beside.pop(rel), target)
                 continue
+            if off:
+                private.replace(target, server_dir / (rel + OFF))
+                if was != rel and sha1_file(server_dir / (was + OFF)) == old[was]:
+                    private.unlink(server_dir / (was + OFF))
             self.written += 1
             if not there and is_settings(server_dir, parts):
                 self.port = _keep_port(self.d, self.m)
@@ -756,8 +826,12 @@ def _players_copies(m, before: dict, now: dict) -> None:
     """A pack's own mod you also added to your files for players, so friends got it (#590): the old version's
     file goes from there too when the pack has another now, or friends would get that one beside the new one."""
     from .clientpack import local_jars
+    # (one that stays off the server, as you moved it to them: theirs is the only one they get, #736)
+    only = {was for was, _ in _not_on(m, now).values()}
     for jar in local_jars(m.config):
         sha1 = before.get(f"mods/{jar.name}")
+        if f"mods/{jar.name}" in only:
+            continue
         if sha1 and sha1 != now.get(f"mods/{jar.name}") and sha1_file(jar) == sha1:
             jar.unlink()
             log.info("%s was the pack's old file: taken out of your own files for players", jar.name)
@@ -926,6 +1000,10 @@ def _taken_back(before: str, after: str, now: str, slugs) -> tuple[str, list[str
     friends += [x for x in friends_now if x not in friends_wrote and x not in friends]
     if friends != friends_now:
         now = configmod.with_value(now, "client", "mods", json.dumps(friends))
+    # (one it took from friends that you had moved to Players)
+    only_was, only_wrote, only_now = (x.get("client", {}).get("only", []) for x in (was, wrote, have))
+    if left := [x for x in only_was if x not in only_wrote and x not in only_now and x not in again]:
+        now = configmod.with_value(now, "client", "only", json.dumps([*only_now, *left]))
     friends_came = [x if ":" in x else f"modrinth:{x}" for x in friends_wrote if x not in friends_was]
 
     pins_was, pins_wrote, pins_now = (x.get("pins", {}) for x in (was, wrote, have))
@@ -1048,8 +1126,10 @@ def run(d, version: str) -> str:
     details += _replaced([x for x in change.replaced if x not in change.beside], list(change.beside.values()))
     if change.world:
         details.append("the world stays as you play it: the pack's own files for it weren't used")
-    if p.kept_removed:
-        details.append(f"left out as before: {', '.join(x.name for x in p.kept_removed[:5])}")
+    if out := [*(x.name for x in p.kept_removed), *change.out]:
+        details.append(f"left out as before: {', '.join(out[:5])}")
+    if change.off:
+        details.append(f"switched off as before: {', '.join(change.off[:5])}")
     if change.aside:
         details.append(ownfiles.same_name(change.aside))
     if change.maybe:

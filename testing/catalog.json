@@ -11754,5 +11754,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1339,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project), each version with two mod files of its own in overrides/mods: core-1.0.jar and extra-1.0.jar, then core-1.1.jar and extra-1.1.jar. Make a server from 1.0. On its Mods page, switch core-1.0.jar off and remove extra-1.0.jar. On the Updates page press Look for a new version of the pack and See what changes: it says that core-1.1.jar stays switched off and extra-1.1.jar stays left out, as you chose. Update the pack: the mods folder has core-1.1.jar.disabled, and neither extra-1.1.jar nor core-1.0.jar.disabled; the message says both. Switch core-1.1.jar on and start the server: it's used. (#736)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1340,
+    "section": "0.31.5 candidate fixes",
+    "step": "Take a modpack whose next version drops a mod for players only, and one of the server's mods (or make one). Make a server from the older version and let it start. In Manage Mods, move that second mod to Players. On the Updates page, See what changes for the newer version names both mods by their names under the friends' download, and no codes. Update the pack: neither mod is in the friends' download any more, and the Friends page doesn't list them. (#737)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
