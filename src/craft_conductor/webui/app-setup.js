@@ -941,10 +941,25 @@ function saveSetupFollowup(value) {
 const PLAY_WORDS = { peaceful: "Peaceful", easy: "Easy", normal: "Normal", hard: "Hard",
   survival: "Survival", creative: "Creative", adventure: "Adventure", spectator: "Spectator" };
 const SETTING_NAMES = { "server-port": "Port", motd: "Server name", "max-players": "Max players", difficulty: "Difficulty", gamemode: "Game mode" };
-async function tellPacksSettings() {
-  const settings = link("settings");
+// It's said once: by the setup page, or when the server is next opened by whoever pressed Create my server and left that
+// page (#658). This browser keeps, for each server, that it's still to be said ("due"), or that it was ("said": a setup page
+// that's open in another tab doesn't say it again).
+function packsSettingsNote(sid, value) {
+  const key = `craft-conductor-packs-settings:${sid}`;
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    if (value) localStorage.setItem(key, value); else localStorage.removeItem(key);
+  } catch (_) { /* private mode: only the setup page says it */ }
+  return null;
+}
+async function tellPacksSettings(opened = false) {
+  const sid = server, settings = link("settings"), note = packsSettingsNote(sid);
+  if (note === "said" || (opened && !(note === "due" && can("runtime.configure")))) return;
   const r = await api("/api/setup").catch(() => null);  // (not for everyone who may see the page)
-  if (!r || !(r.replaced || []).length) return;
+  if (!r || packsSettingsNote(sid) === "said" || (opened && server !== sid)) return;
+  const any = (r.replaced || []).length > 0;
+  packsSettingsNote(sid, any ? "said" : null);
+  if (!any) return;
   const line = ({ key, chosen, now, used_by: server }) => {
     if (server === true) return tf("Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.", { now, chosen });  // (not said to them whose)
     if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });

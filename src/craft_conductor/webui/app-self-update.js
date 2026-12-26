@@ -479,6 +479,7 @@ async function refreshStatus() {
   const dot = $("#nav-update-dot");
   if (dot) dot.classList.toggle("hidden", !(s.update && !s.update.up_to_date && s.update.target));
 
+  const opened = lastJobSeen === null;
   if (s.last_job && s.last_job.finished !== lastJobSeen) {
     // (just opened: only what ended since the Home page's last look, which hasn't been said)
     if (lastJobSeen !== null || s.last_job.finished > (jobsSeen.get(want) ?? Infinity)) toast(`${jobName(s.last_job.name)}: ${t(s.last_job.message)}`, !s.last_job.ok);
@@ -493,6 +494,7 @@ async function refreshStatus() {
   document.body.classList.toggle("setup-mode", !!s.setup_pending);
   if (s.setup_pending && currentName !== "setup") { location.hash = link("setup"); return; }
   if (!s.setup_pending && currentName === "setup" && !s.job) { setupFinished(); return; }
+  if (opened && !s.setup_pending) tellPacksSettings(true);  // (who left the setup page before it was made)
   if (current && current.onStatus) current.onStatus(s);
 }
 

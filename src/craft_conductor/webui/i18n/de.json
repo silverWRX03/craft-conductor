@@ -5368,6 +5368,8 @@
   "Creative": "Kreativ",
   "Spectator": "Zuschauer",
   "{setting}: the modpack has its own.": "{setting}: Das Modpack hat eine eigene Einstellung.",
+  "{setting}: the modpack sets {now}.": "{setting}: Das Modpack setzt {now}.",
+  "the modpack has its own server settings; you can change them on the server's Settings page": "das Modpack hat eigene Servereinstellungen; du kannst sie auf der Seite Einstellungen des Servers ändern",
   "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Port: Das Modpack will {now}, der hier schon benutzt wird, deshalb bleibt deiner: {chosen}.",
   "The modpack wanted remote control of the server on; it stays off.": "Das Modpack wollte die Fernsteuerung des Servers einschalten; sie bleibt aus.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "Das Modpack brachte eine eigene Liste mit Operatoren oder zugelassenen Spielern mit; sie wurde nicht verwendet.",
