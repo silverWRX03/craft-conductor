@@ -239,38 +239,50 @@ def _write_first(state_dir: Path, note: dict[str, str]) -> None:
     path.write_text(json.dumps(note), encoding="utf-8")
 
 
+def _first_note(state_dir: Path) -> dict[str, str]:
+    try:
+        note = json.loads((state_dir / FIRST_RULES).read_text(encoding="utf-8"))
+        return {k: v for k, v in note.items() if k in SETTING_RULES and v in ("true", "false")}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def first_waiting(state_dir: Path) -> bool:
     return (state_dir / FIRST_RULES).exists()
 
 
 def first_rules(proc, manager, wait: float = 2) -> None:
     """A new server is up for the first time: set what was chosen for it (note_first). Each goes from the note once the
-    game confirmed it, or when somebody set that rule themselves meanwhile; what's left waits for the next start."""
+    game confirmed it, or when somebody set that rule themselves meanwhile: at once, so that no later start sets it
+    again. What's left waits for the next start."""
     state_dir = manager.config.state_dir
-    try:
-        note = json.loads((state_dir / FIRST_RULES).read_text(encoding="utf-8"))
-        note = {k: v for k, v in note.items() if k in SETTING_RULES and v in ("true", "false")}
-    except (OSError, ValueError, AttributeError):
-        return
+    note = _first_note(state_dir)
     if not note:
         return
     rules: dict[str, str] = {}
+
+    def drop(key: str) -> None:  # (only ever taken off what's there now: the server may have been started again since)
+        del note[key]
+        _write_first(state_dir, {k: v for k, v in _first_note(state_dir).items() if k != key})
 
     def done(key: str) -> bool:  # (set in this run already: by somebody, or by us and only the answer came late)
         return any((m := _NOW_SET.search(x)) and _is(m[1], rules[key]) for x in proc.tail(500))
     for _ in range(10):
         minecraft = manager.lock.minecraft  # (written down only once the server passed its first start)
         rules = setting_rules(minecraft)
-        if minecraft and not rules:
-            note = {}  # (an older Minecraft: it reads them in server.properties)
-        if rules and proc.running:
-            missed = change_settings(proc, minecraft, {k: v for k, v in note.items() if not done(k)})
-            note = {k: note[k] for k in missed}
+        for key in list(note):
+            if minecraft and not rules:  # (an older Minecraft: it reads them in server.properties)
+                drop(key)
+            elif rules and (done(key) or proc.running and not change_settings(proc, minecraft, {key: note[key]})):
+                drop(key)
+        until = time.monotonic() + wait
+        while note and proc.running and (left := until - time.monotonic()) > 0:
+            time.sleep(min(1, left))
+            for key in [k for k in note if rules and done(k)]:
+                drop(key)
         if not note or not proc.running:
             break
-        time.sleep(wait)
         wait = min(60, wait * 2)
-    _write_first(state_dir, {k: v for k, v in note.items() if not (rules and done(k))})
 
 
 def border_size(proc) -> float | None:

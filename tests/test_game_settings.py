@@ -2,6 +2,7 @@
 
 import json
 import textwrap
+import threading
 import time
 
 import pytest
@@ -253,6 +254,41 @@ def test_somebodys_newer_choice_wins(new_minecraft):
     worldtools.note_first(state, {"pvp": "false"})
     worldtools.first_rules(d.proc, d.m, wait=0.1)
     assert rules_in(folder)["pvp"] == "true" and not worldtools.first_waiting(state)
+
+
+def test_what_was_set_is_off_the_note_at_once(new_minecraft):
+    """One of the choices stays unconfirmed: the next start doesn't set the others again, changed since or not."""
+    d, c, folder = new_minecraft
+    state = d.m.config.state_dir
+    left = lambda: json.loads((state / worldtools.FIRST_RULES).read_text() or "{}")  # noqa: E731
+    assert c.post(BASE + "/server/stop")[0] == 200
+    wait_for(lambda: d.state == "stopped")
+    worldtools.note_first(state, {"pvp": "false", "spawn-monsters": "false"})
+    (folder / "quiet.txt").write_text("spawn_monsters")
+    assert c.post(BASE + "/server/start")[0] == 200
+    wait_for(lambda: d.state == "running" and left() == {"spawn-monsters": "false"})
+    d.proc.ask("Robin gamerule pvp true", worldtools._confirmed("pvp"), timeout=10)
+    assert c.post(BASE + "/server/stop")[0] == 200
+    wait_for(lambda: d.state == "stopped")
+    (folder / "quiet.txt").unlink()
+    assert c.post(BASE + "/server/start")[0] == 200
+    wait_for(lambda: d.state == "running" and not worldtools.first_waiting(state))
+    assert rules_in(folder) == {**RULES, "spawn_monsters": "false"}
+
+
+def test_what_somebody_set_meanwhile_is_off_the_note_at_once(new_minecraft):
+    d, c, folder = new_minecraft
+    state = d.m.config.state_dir
+    (folder / "quiet.txt").write_text("pvp")
+    worldtools._write_first(state, {"pvp": "false"})
+    threading.Thread(target=worldtools.first_rules, args=(d.proc, d.m, 60), daemon=True).start()
+    wait_for(lambda: "gamerule pvp false" in asked(folder))
+    time.sleep(4)                                               # (not confirmed: it waits a minute now)
+    assert worldtools.first_waiting(state)
+    (folder / "quiet.txt").unlink()
+    d.proc.ask("Robin gamerule pvp true", worldtools._confirmed("pvp"), timeout=10)
+    wait_for(lambda: not worldtools.first_waiting(state), timeout=10)
+    assert rules_in(folder)["pvp"] == "true"
 
 
 def test_setup_notes_the_persons_and_the_packs_choices(hub_env, monkeypatch):
