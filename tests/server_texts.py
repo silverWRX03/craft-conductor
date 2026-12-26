@@ -128,7 +128,7 @@ SHOWN = {
     "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations", "update_share"),
     "join.py": ("run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
     "joinui.py": ("setup", "check_extras"),
-    "packfiles.py": ("_not_now", "sync", "add_to_zip"),
+    "packfiles.py": ("_not_now", "sync", "add_to_zip", "_get_listed"),
     "packupdate.py": ("recover", "_replaced", "_settings_back", "_settings_said"),  # (an update of the pack that was undone or cut off)
     "launchers.py": ("detect", "fetch_mods", "install_prism", "install_modrinth", "install_curseforge"),
     "friendextras.py": ("changes_for", "apply_changes"),

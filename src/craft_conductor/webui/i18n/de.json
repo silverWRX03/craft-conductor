@@ -5057,6 +5057,8 @@
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "es wurde nichts geändert: Craft Conductor kann nicht erkennen, welche Mods und Dateien aus dem Modpack stammen, weil es {pack} nicht erneut laden konnte: {why}",
   "the modpack's file doesn't match its checksum": "die Datei des Modpacks passt nicht zu ihrer Prüfsumme",
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "die eigenen Einstellungen und Skripte des Modpacks konnten gerade nicht geholt werden: Nichts davon wurde geändert. Drücke später noch einmal auf Aktualisieren",
+  "download {file} yourself and put it in {folder}: {url}": "lade {file} selbst herunter und lege sie in {folder}: {url}",
+  "{file} is gone from its site: you get the rest without it": "{file} gibt es auf ihrer Seite nicht mehr: du bekommst den Rest ohne sie",
   "downloading {name}'s settings and scripts": "Einstellungen und Skripte von {name} werden heruntergeladen",
   "{range} or {ranges}": "{range} oder {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "{mod} braucht {other} ({ranges}), das fehlt.",

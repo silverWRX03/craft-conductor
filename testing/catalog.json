@@ -11586,5 +11586,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1355,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from a Modrinth modpack that lists a resource pack or a shader among its files, and a throwaway one from a CurseForge modpack that has resource packs. Set each up as a friend with the invite link, in a throwaway Minecraft folder: the files are in resourcepacks and shaderpacks there. Press Update again: nothing is downloaded a second time. (#715)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

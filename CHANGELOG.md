@@ -152,6 +152,7 @@ its fix will say which version it's in.
 - A mod from CurseForge with one file for several loaders couldn't be installed when it needs another loader's library there, and no other update went in while it was on the list: Zoomify on a NeoForge server, for example. What's only for other loaders is left out now, as for mods from Modrinth (#716).
 - **Add** in the mod browser took mods from CurseForge that can't be installed (they need a mod that has no version for your Minecraft, or are for another loader), and after that no update went in. It says why now, as for mods from Modrinth, and asks when there are only early builds. The browser no longer lists mods whose files are for another loader (#728).
 - A CurseForge modpack with a mod that's gone from CurseForge couldn't be set up, or gave your friends a mod that they couldn't get. It's set up without that mod now, and the setup page and the activity log say so. An update of the pack leaves such a mod alone when your server has it already (#727).
+- Resource packs and shaders that a modpack lists as downloads didn't reach your friends, and nothing said so. Friends get them now, on a server you have already too: with their next **Update**. One that can't be downloaded for them is named, with its link (#715).
 
 ## 0.31.4 (2026-12-19)
 

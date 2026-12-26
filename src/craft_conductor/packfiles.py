@@ -13,6 +13,9 @@ client-overrides/. The friend's own settings files (options.txt...) are only put
 What was unpacked is remembered, so the next version of the pack replaces it and what it no longer
 has is removed.
 
+A pack also lists files to download that aren't mods: resource packs and shaders. The server names those too
+(``listed``: only the server can ask CurseForge where they are), and friends get them from the same sites (#715).
+
 While the pack's site can't be reached, the server names the file it found last (kept on disk). When
 there's none, it says so (``UNKNOWN``) and friends' files stay as they are: naming nothing means the
 server isn't on a pack any more, and their copies of its files go (#618).
@@ -32,9 +35,10 @@ import time
 import zipfile
 from pathlib import Path
 from typing import Callable
+from urllib.parse import quote
 
 from . import private, safearchive
-from .http import HttpError
+from .http import HttpError, sha1_file
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +51,8 @@ CACHE_SECONDS = 3600
 UNKNOWN = {"kind": "unknown"}
 KEPT = "pack-files.json"  # (in the server's state folder: what describe() found, by the pack's version)
 KEPT_VERSIONS = 10
+FOLDERS = ("resourcepacks", "shaderpacks")  # where a ``listed`` file may go in a friend's game folder
+MAX_LISTED = 200
 _SHA1 = re.compile(r"[0-9a-f]{40}")
 _known: dict[tuple[str, str], tuple[float, dict | None]] = {}
 _lock = threading.Lock()
@@ -74,6 +80,13 @@ def describe(m) -> dict | None:
             log.warning("couldn't look up the modpack's file for friends (%s): they get what was found last", why)
             kept = _kept(m, rec)
             return kept[rec.version] if rec.version in kept else next(reversed(kept.values()), None) or dict(UNKNOWN)
+        if found is not None:
+            listed = (_kept(m, rec).get(rec.version) or {}).get("listed")
+            if listed is None:  # (a version's never change: looked up once)
+                listed = _listed(m, rec)
+            if listed is not None:
+                # (CurseForge's addresses can have spaces and other letters in them)
+                found = checked({**found, "listed": [{**f, "url": quote(f["url"], safe="%/:?&=+,;@!$'()*~#[]")} for f in listed]})
         with _lock:
             if len(_known) > 200:
                 _known.clear()
@@ -86,7 +99,10 @@ def note_soon(m) -> None:
     """In the background: look up the file of the pack ``m`` is on now, when what it is isn't kept yet. So there's
     something to name when its site can't be reached on the day a friend updates (#618)."""
     rec = m.config.modpack
-    if rec is not None and rec.source in KINDS and rec.version not in _kept(m, rec):
+    if rec is None or rec.source not in KINDS:
+        return
+    kept = _kept(m, rec)
+    if rec.version not in kept or "listed" not in (kept[rec.version] or {"listed": []}):
         threading.Thread(target=describe, args=(m,), daemon=True, name="pack-file").start()
 
 
@@ -143,6 +159,24 @@ def _modrinth(m, rec) -> dict | None:
     return _entry("modrinth", rec.name, f.get("url"), (f.get("hashes") or {}).get("sha1"), f.get("size")) or UNKNOWN
 
 
+def _listed(m, rec) -> list[dict] | None:
+    """The resource packs and shaders this version of the pack lists; None when that can't be looked up now."""
+    from . import curseforgepack, modpack
+    try:
+        if rec.source == "curseforge":
+            key = getattr(m.providers.get("curseforge"), "api_key", "")
+            return curseforgepack.preview(m.http, key, f"curseforge:{rec.version}")["listed"]
+        info = modpack.version_info(m.http, rec.version)
+        with tempfile.TemporaryDirectory() as tmp:
+            index, z = modpack.read_index(m.http.download(info["url"], Path(tmp) / "pack.mrpack", sha1=info["sha1"],
+                                                          sha512=info["sha512"], max_bytes=modpack.MAX_PACK))
+            z.close()
+            return modpack.players_packs(index)
+    except Exception as e:  # (asked again later; friends get the rest meanwhile)
+        log.info("couldn't look up the modpack's resource packs and shaders for friends: %s", e)
+        return None
+
+
 def _entry(kind: str, name, url, sha1, size) -> dict | None:
     from .clientpack import allowed_url
     if not isinstance(url, str) or not allowed_url(url) or not isinstance(sha1, str) or not _SHA1.fullmatch(sha1.lower()):
@@ -164,8 +198,51 @@ def checked(info: object) -> dict | None:
         raise ValueError("the modpack's file isn't one Craft Conductor downloads")
     name = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", str(info.get("name") or "")).split())[:100] or "the modpack"
     size = info.get("size")
-    return {"kind": info["kind"], "name": name, "url": info["url"], "sha1": info["sha1"],
-            "size": size if isinstance(size, int) and size >= 0 else 0}
+    out = {"kind": info["kind"], "name": name, "url": info["url"], "sha1": info["sha1"],
+           "size": size if isinstance(size, int) and size >= 0 else 0}
+    if isinstance(info.get("listed"), list):  # (not from an older server, or while it can't be looked up)
+        out["listed"] = [x for f in info["listed"][:MAX_LISTED] if (x := _checked_file(f))]
+    return out
+
+
+def _checked_file(f: object) -> dict | None:
+    """One of ``listed``, or None: a plain file name in one of FOLDERS. One that can't be downloaded from the mod sites
+    (another site, no checksum, or its author wants it from the page) only has its page's address, for the friend to open."""
+    from .clientpack import allowed_url
+    from .mods.base import safe_file_name
+    if not isinstance(f, dict) or not all(isinstance(f.get(k), str) for k in ("path", "url", "sha1")):
+        return None
+    folder, _, name = f["path"].partition("/")
+    if folder not in FOLDERS or not safe_file_name(name) or not re.fullmatch(r"https://[!-~]{1,500}", f["url"]):
+        return None
+    return {"path": f["path"], "url": f["url"], "sha1": f["sha1"] if allowed_url(f["url"]) and _SHA1.fullmatch(f["sha1"]) else ""}
+
+
+def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None]) -> list[str]:
+    """Download the pack's ``listed`` files into ``folder`` (the ones already there stay). Returns their paths; the ones
+    that can't be had are said."""
+    from .modpack import MAX_PACK, _safe_target
+    got = []
+    for f in info.get("listed") or []:
+        where, _, name = f["path"].partition("/")
+        if not f["sha1"]:
+            say(f"  download {name} yourself and put it in {where}: {f['url']}")
+            continue
+        try:
+            target = _safe_target(folder, f["path"])
+            if not (target.is_file() and sha1_file(target) == f["sha1"]):
+                say(f"  downloading {name}")
+                http.download(f["url"], target, sha1=f["sha1"], max_bytes=MAX_PACK)
+        except safearchive.UnsafeName as e:
+            log.warning("left out the modpack's %s: %s", safearchive.printable(f["path"]), e)
+            continue
+        except HttpError as e:
+            if e.status not in (404, 410):
+                raise
+            say(f"  {name} is gone from its site: you get the rest without it")
+            continue
+        got.append(f["path"])
+    return got
 
 
 def _not_now(say: Callable[[str], None]) -> None:
@@ -217,7 +294,12 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
         return 0
     if info == UNKNOWN:  # (it is on one: what's here stays, and stays noted)
         return _not_now(say)
+    asked = [f["path"] for f in info.get("listed") or []]
     if before.get("sha1") == info["sha1"] and all(_inside(game_dir, p) and _inside(game_dir, p).is_file() for p in placed_before):
+        if "listed" in info and before.get("listed") != asked:  # (not looked up when the rest was put here, or by an older version)
+            got = _get_listed(http, info, game_dir, say)
+            state["pack_files"] = {"sha1": info["sha1"], "files": sorted(placed_before | set(got)), "listed": asked}
+            return len(set(got) - placed_before)
         return 0
     say(f"  downloading {info['name']}'s settings and scripts")
     placed: set[str] = set()
@@ -235,8 +317,9 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
                     continue
                 if _copy(z, member, game_dir, parts, copy_member):
                     placed.add(rel)
+    placed.update(_get_listed(http, info, game_dir, say))
     _remove(game_dir, placed_before - placed)
-    state["pack_files"] = {"sha1": info["sha1"], "files": sorted(placed)}
+    state["pack_files"] = {"sha1": info["sha1"], "files": sorted(placed), **({"listed": asked} if "listed" in info else {})}
     return len(placed)
 
 
@@ -292,6 +375,11 @@ def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str
                     continue
                 with open_member(z, member) as src, out.open(name, "w") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
+                taken.add(name)
+                added += 1
+        for rel in _get_listed(http, info, Path(tmp) / "listed", say):
+            if (name := f"overrides/{rel}") not in taken:
+                out.write(Path(tmp) / "listed" / rel, name)
                 taken.add(name)
                 added += 1
     return added

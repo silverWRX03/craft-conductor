@@ -5057,6 +5057,8 @@
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "कुछ नहीं बदला गया: Craft Conductor यह नहीं बता सकता कि कौन-से मॉड और फ़ाइलें मॉडपैक से आई थीं, क्योंकि वह {pack} को दोबारा नहीं पा सका: {why}",
   "the modpack's file doesn't match its checksum": "मॉडपैक की फ़ाइल अपने चेकसम से मेल नहीं खाती",
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "मॉडपैक की अपनी सेटिंग्स और स्क्रिप्ट अभी नहीं मिल सकीं: इनमें से कुछ भी नहीं बदला गया। बाद में फिर से अपडेट करें दबाएँ",
+  "download {file} yourself and put it in {folder}: {url}": "{file} खुद डाउनलोड करें और इसे {folder} में रखें: {url}",
+  "{file} is gone from its site: you get the rest without it": "{file} अब अपनी साइट पर नहीं है: बाकी सब आपको इसके बिना मिलेगा",
   "downloading {name}'s settings and scripts": "{name} की सेटिंग्स और स्क्रिप्ट डाउनलोड हो रही हैं",
   "{range} or {ranges}": "{range} या {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "{mod} को {other} ({ranges}) चाहिए, जो मौजूद नहीं है।",
