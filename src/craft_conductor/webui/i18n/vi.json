@@ -4010,6 +4010,8 @@
   "{name} is on this server already": "{name} đã có trên máy chủ này",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "đã được thay bằng tệp của gói: {files} (tệp của bạn nằm trong bản sao lưu được tạo ngay trước đó)",
   "{name} is off the list already: it's gone at the next start": "{name} đã không còn trong danh sách: nó sẽ biến mất ở lần khởi động tới",
+  "{name} is still installed, though it's off the mod list: the server didn't start without it.": "{name} vẫn còn được cài đặt, dù không còn trong danh sách mod: máy chủ đã không khởi động được khi thiếu nó.",
+  "{names} are still installed, though they're off the mod list: the server didn't start without them.": "{names} vẫn còn được cài đặt, dù không còn trong danh sách mod: máy chủ đã không khởi động được khi thiếu chúng.",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor đã bị dừng khi đang cập nhật modpack lên {name}: hãy cập nhật lại modpack",
   "the server is using {file}: stop the server first": "máy chủ đang dùng {file}: hãy dừng máy chủ trước",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} đang mở trong một chương trình khác (hoặc Windows không cho Craft Conductor thay đổi nó): hãy đóng nó rồi thử lại",

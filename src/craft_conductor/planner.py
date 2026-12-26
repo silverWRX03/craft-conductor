@@ -444,7 +444,28 @@ class Planner:
                 plan.dropped.remove(b)
                 b.waiting = True
                 plan.blockers.append(b)
+        if self.lock.installed and (minecraft, self.loader.name) == (self.lock.minecraft, self.lock.loader):
+            self._keep_needed(plan, set(listed) - only)
         return plan
+
+    def _keep_needed(self, plan: Plan, listed: set[str]) -> None:
+        """A mod that was taken off the list and put back, as the server didn't start without it, stays as it is, with what
+        it needs: every update would fail over it otherwise (#657). (On another Minecraft its file is of no use.)"""
+        have, there = {m.key: m for m in self.lock.mods}, {m.key for m in plan.mods}
+        same = {x for m in plan.mods for x in (m.filename, m.name.lower())}  # (the same mod, picked on another site since)
+        todo, kept = [k for k in self.lock.needed if k not in listed], set()
+        while todo:
+            m = have.get(todo.pop())
+            if m is None or m.key in there or {m.filename, m.name.lower()} & same:
+                continue
+            there.add(m.key)
+            kept.add(m.key)
+            plan.mods.append(m)
+            plan.needs[m.key] = [x.key for x in self.lock.mods
+                                 if x.dependency_of == m.key or x.key in {f"{m.source}:{d}" for d in m.dependencies}]
+            todo += plan.needs[m.key]
+        plan.mods.sort(key=lambda m: m.name.lower())
+        plan.dropped = [b for b in plan.dropped if b.key not in kept]
 
     def current_version(self) -> str:
         if self.lock.minecraft:

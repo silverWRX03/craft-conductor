@@ -4010,6 +4010,8 @@
   "{name} is on this server already": "{name} ist schon auf diesem Server",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "durch die Dateien des Packs ersetzt: {files} (deine sind in der Sicherung, die direkt davor gemacht wurde)",
   "{name} is off the list already: it's gone at the next start": "{name} steht schon nicht mehr auf der Liste: Mit dem nächsten Start ist es weg",
+  "{name} is still installed, though it's off the mod list: the server didn't start without it.": "{name} ist noch installiert, obwohl es nicht mehr auf der Modliste steht: Der Server ist ohne es nicht gestartet.",
+  "{names} are still installed, though they're off the mod list: the server didn't start without them.": "{names} sind noch installiert, obwohl sie nicht mehr auf der Modliste stehen: Der Server ist ohne sie nicht gestartet.",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "Craft Conductor wurde beendet, während es das Modpack auf {name} aktualisiert hat: Aktualisiere das Modpack noch einmal",
   "the server is using {file}: stop the server first": "der Server benutzt {file} gerade: Stoppe zuerst den Server",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} ist in einem anderen Programm geöffnet (oder Windows lässt Craft Conductor die Datei nicht ändern): Schließ es und versuch es noch einmal",

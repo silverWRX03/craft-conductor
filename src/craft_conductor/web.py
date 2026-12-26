@@ -5618,18 +5618,22 @@ class Api:
             mf = next((m for m in self.m.lock.mods if m.filename == action["filename"]), None)
             if mf is None:
                 raise ApiError(409, "it's not installed any more")
-            # the mod itself, and the picked mods that need it: those only once the person knows it (#622)
+            # the mod itself, and the picked mods that need it: those only once the person knows it (#622), and the ones that
+            # are off the list already and still there, as the server didn't start without them (#661)
             going = [e for e in self._configured_with_deps() if e["key"] == mf.key or any(dep["key"] == mf.key for dep in e.get("deps", []))]
-            needers = [e["name"] for e in going if e["key"] != mf.key]
+            asking = self.m.asking_for(mf.key) - {e["key"] for e in going}
+            unlisted = [m for m in self.m.unlisted_mods() if m.key in asking]
+            needers = [*(e["name"] for e in going if e["key"] != mf.key), *(m.name for m in unlisted)]
             if needers and b.get("with_needers") is not True:
                 names = ", ".join(needers)
                 raise ApiError(409, f"{mf.name} is needed by {names}, so removing it removes that mod too. Continue?" if len(needers) == 1 else
                                f"{mf.name} is needed by {names}, so removing it removes those mods too. Continue?", confirm="needed-by")
             removed = [e["id"] for e in going if configmod.remove_mod(self.m.config.path, e["source"], e["id"])]
             self.m.reload_config()
-            for e in going:
-                self.m.took_off(e["key"])
-            if not removed and not self.m.take_off_again(mf.key):
+            if going:
+                self.m.took_off(*(e["key"] for e in going))
+            again = self.m.take_off_again(mf.key) if unlisted or not removed else False
+            if not removed and not again:
                 raise ApiError(409, f"{mf.name} isn't in the mod list: remove it on the Mods page")
             message = f"{mf.name} is off the list already: it's gone at the next start" if not removed else \
                 f"Removed {', '.join(removed)}: it's gone at the next update check or start"

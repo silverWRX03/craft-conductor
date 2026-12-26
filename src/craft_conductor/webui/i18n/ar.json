@@ -4010,6 +4010,8 @@
   "{name} is on this server already": "{name} موجود على هذا الخادم بالفعل",
   "replaced by the pack's: {files} (yours are in the backup made just before)": "استُبدلت بملفات الحزمة: {files} (ملفاتك موجودة في النسخة الاحتياطية التي أُنشئت قبل ذلك مباشرة)",
   "{name} is off the list already: it's gone at the next start": "{name} ليس في القائمة بالفعل: سيختفي عند التشغيل التالي",
+  "{name} is still installed, though it's off the mod list: the server didn't start without it.": "{name} لا يزال مثبتًا مع أنه لم يعد في قائمة الإضافات: لم يبدأ الخادم بدونه.",
+  "{names} are still installed, though they're off the mod list: the server didn't start without them.": "{names} لا تزال مثبتة مع أنها لم تعد في قائمة الإضافات: لم يبدأ الخادم بدونها.",
   "Craft Conductor was stopped while it updated the modpack to {name}: update the pack again": "أُوقف Craft Conductor أثناء تحديث الحزمة إلى {name}: حدّث الحزمة مجددًا",
   "the server is using {file}: stop the server first": "الخادم يستخدم {file}: أوقف الخادم أولًا",
   "{file} is open in another program (or Windows won't let Craft Conductor change it): close it and try again": "{file} مفتوح في برنامج آخر (أو أن Windows لا يسمح لـ Craft Conductor بتغييره): أغلقه وحاول مرة أخرى",

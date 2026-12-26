@@ -76,6 +76,10 @@ MOD_FAILED = re.compile(r"(?:^\s*|\]: )Failed to create mod instance\. ModID: ")
 MODS_FAILED = re.compile(r"Loading errors encountered|ModLoadingException|LoadingFailedException")  # ... and once at the end)
 SERVER_FAILED = re.compile(r"(?:^|\]: )Encountered an unexpected exception\s*(?:\n|$)")  # (later on: the world, the server itself)
 AN_ERROR = re.compile(r"(?:\[[^\]\n]*\] ?)*\[[^\]\n]*\b(?:ERROR|FATAL)\]|(?!\[)(?:[\w.$]+(?:Exception|Error)\b|[^\n]*\n(?:[^\n]*\n)*?\s+at )")
+# Two mods that don't go together (Fabric names both), and its advice: what it says to install or replace isn't to blame.
+CONFLICT = re.compile(r"Mod '[^'\n]+' \([\w.-]+\)[^\n]*? (?:is incompatible|breaks|conflicts) ", re.I)
+A_MOD = re.compile(r"[Mm]od '([^'\n]+)' \(([\w.-]+)\)")
+ADVICE = re.compile(r"^\W*(?:Install|Replace) ")
 # What's printed on the way out.
 CLOSING = re.compile(r"crash report|Stopping (?:the )?server|Saving (?:players|worlds|chunks)|(?:chunks|dimensions) are saved|"
                      r"Closing FML Loader|Clearing ModLoader", re.I)
@@ -271,6 +275,24 @@ def over_a_mod(lines: list[str], server_dir, mods, since: float, java_auto: bool
     cause = (explain(lines, server_dir, mods, since=since, kind="start", java_auto=java_auto) or {}).get("cause")
     return cause == "missing" or cause in ("mod", "players-only") and any(
         MODS_FAILED.search(x) or NEWER_CLASS.search(x) or _named(x, server_dir, mods) for x in _ended_by("\n".join(lines)))
+
+
+def over_which_mods(lines: list[str], server_dir, mods) -> set[str]:
+    """The files of the mods that a start failed over, when it surely did over a mod (over_a_mod): every one that what
+    ended Minecraft names, both of two that don't go together, and the ones that ask for a mod that's missing, never that
+    one. One that's only in the error's stack trace counts when it's the only one there (#659)."""
+    text = "\n".join(lines)
+    ended = _ended_by(text)
+    said = [x for x in "\n".join([*(_line(text, m.start()) for p in MISSING for m in p.finditer(text)), *ended]).split("\n")
+            if not ADVICE.search(x)]
+    said += [f"Remove mod '{name}' ({mod_id})" for x in said if CONFLICT.search(x) for name, mod_id in A_MOD.findall(x)]
+    named = _named("\n".join(x for x in said if not FRAME.match(x)), server_dir, mods)
+    if any(map(NEWER_CLASS.search, ended)) and (newer := _needs_newer_java(ended, server_dir, mods)):
+        named.append(newer)
+    if not named:
+        traced = _named("\n".join(said), server_dir, mods)
+        named = traced if len(traced) == 1 else []
+    return {s.filename for s in named if s.filename}
 
 
 def explain(lines: list[str], server_dir=None, mods=(), since: float = float("inf"), kind: str = "crash",
