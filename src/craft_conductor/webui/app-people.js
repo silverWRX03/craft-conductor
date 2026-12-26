@@ -395,6 +395,7 @@ function openTester(opts) {
   if ($("#tester")) { $("#tester").classList.remove("hidden"); return; }
   const body = h("div", {});
   let poll = null, running = null, quickResult = null;
+  const boots = opts.trial && isOwner();  // (a test boot is the owner's; the quick check is for whoever sees the mods)
   const clock = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
   // What it's doing right now: in the dialog, and in a toast that stays while the dialog is hidden.
   const stepText = h("span", { class: "grow" }, "Starting…");
@@ -544,13 +545,13 @@ function openTester(opts) {
         : h("div", { class: "notice ok" }, h("strong", {}, "✓ No known problems. "),
           r.minecraft ? tf("{n} mod(s) have builds for Minecraft {version}, and none say they conflict with another.", { n: r.mods.length, version: r.minecraft })
           : tf("{n} mod(s) have builds for this Minecraft, and none say they conflict with another.", { n: r.mods.length })),
-      opts.trial ? [
+      boots ? [
         h("p", { class: "mt" }, "To be sure, Craft Conductor can start a throwaway server with these mods and see if Minecraft loads. It takes a few minutes; your servers aren't touched."),
         h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => runTrial(false) }, "Start a test boot"))]
-        : h("p", { class: "muted small mt" }, "These mods run on players' computers, and a game can't be started here to try them, so this checks versions and known conflicts. " +
+        : opts.trial ? null : h("p", { class: "muted small mt" }, "These mods run on players' computers, and a game can't be started here to try them, so this checks versions and known conflicts. " +
           "The server's own mods can be test-booted on its Mods page."));
     const summary = found.length ? tf("Found {n} problem(s).", { n: found.length }) : t("✓ No known problems.");
-    if (opts.trial) setStep(summary + " " + t("Next: a test boot, which takes a few minutes."), 1);  // the toast stays till you're done
+    if (boots) setStep(summary + " " + t("Next: a test boot, which takes a few minutes."), 1);  // the toast stays till you're done
     else finished(summary);
   })();
 }
@@ -643,6 +644,7 @@ function openConfigEditor(title, files, first) {
   let current = null;   // { path, text, modified, format }
   let editor = null;
   let dirty = false;
+  const writes = can("files.write");  // (else: to read only)
   const list = h("ul", { class: "cfg-files" });
   const pane = h("div", { class: "cfg-pane" }, h("p", { class: "empty" }, "Pick a file."));
   const status = h("span", { class: "muted small grow" });
@@ -680,6 +682,7 @@ function openConfigEditor(title, files, first) {
     if (!f) return;
     current = f;
     editor = codeEditor(f.text, f.format, () => { setDirty(editor.value !== current.text); showPos(); });
+    editor.input.readOnly = !writes;
     editor.input.addEventListener("keyup", showPos);
     editor.input.addEventListener("click", showPos);
     fill(pane, editor.el);
@@ -706,7 +709,7 @@ function openConfigEditor(title, files, first) {
     h("div", { class: "row" }, h("h2", { id: "config-editor-title", class: "grow" }, title), folderBtn("config", "Config folder"),
       h("button", { class: "btn ghost small", onclick: close }, "Close")),
     h("div", { class: "cfg-body" + (files.length > 1 ? "" : " single") }, files.length > 1 ? list : null, pane),
-    h("div", { class: "row mt-s" }, status, revertBtn, saveBtn));
+    h("div", { class: "row mt-s" }, status, writes ? [revertBtn, saveBtn] : null));
   document.body.append(h("div", { class: "modal-backdrop", id: "config-editor", role: "dialog", "aria-modal": "true", "aria-labelledby": "config-editor-title" }, box));
   guardLeave(box, () => dirty);
   document.addEventListener("keydown", keys);

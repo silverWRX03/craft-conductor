@@ -168,6 +168,8 @@ main { padding: 24px; overflow: auto; flex: 1; }
   padding: 7px 14px; font: inherit; cursor: pointer; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--hover-border); background: var(--hover-bg); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
+.not-yours:not(.btn) { opacity: .55; }
+.not-yours :disabled, .not-yours:disabled { cursor: not-allowed; }
 .btn.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
 .btn.primary:hover:not(:disabled) { background: var(--accent); }
 .btn.danger { color: var(--bad-fg); }

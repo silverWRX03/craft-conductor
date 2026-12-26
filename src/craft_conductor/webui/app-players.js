@@ -44,7 +44,7 @@ views.players = () => {
       return h("div", { class: "row wrap player-actions", id, role: "group", "aria-label": t("Actions for {name}").replace("{name}", n),
         onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); expanded = null; renderLists(); const b = body.querySelector(`[data-fkey="toggle:${where}:${k}"]`); if (b) b.focus(); } } },
         r.running && r.online.includes(n) ? btn("Kick", "kick", n, "", where) : null,
-        ops.has(k) ? btn("De-op", "deop", n, "", where) : btn("Op", "op", n, "", where),
+        !can("players.op") ? null : ops.has(k) ? btn("De-op", "deop", n, "", where) : btn("Op", "op", n, "", where),
         r.whitelist_enabled || wl.has(k) ? (wl.has(k) ? btn("Un-whitelist", "whitelist-remove", n, "", where) : btn("Whitelist", "whitelist-add", n, "", where)) : null,
         banned.has(k) ? btn("Pardon", "pardon", n, "", where) : btn("Ban", "ban", n, "danger", where),
         r.running && r.online.includes(n) ? btn("Ban IP", "ban-ip", n, "danger", where) : null);
@@ -98,7 +98,7 @@ views.players = () => {
         r.left ? card(tf("Online now ({count})", { count: "—" }), h("p", { class: "empty" }, "Players may still be on it, but they can't be seen here."))
           : card(tf("Online now ({count})", { count: countLabel(online.length, r.online.length) }), playerList(online, r.running ? "Nobody online" : "Server is stopped", "online")),
         card(tf("Operators ({count})", { count: countLabel(opList.length, r.ops.length) }), opList.length ? h("ul", { class: "list" }, opList.map((o) => h("li", {},
-          h("div", { class: "grow" }, h("strong", { translate: "no" }, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), btn("De-op", "deop", o.name, "", "ops"))))
+          h("div", { class: "grow" }, h("strong", { translate: "no" }, o.name), h("span", { class: "tag" }, tf("level {level}", { level: o.level }))), can("players.op") ? btn("De-op", "deop", o.name, "", "ops") : null)))
           : h("p", { class: "empty" }, term ? "No matching players" : "No operators"))),
       h("div", { class: "grid mt" },
         card("Whitelist",
@@ -142,6 +142,7 @@ views.players = () => {
         h("div", { class: "row" }, name, reason),
         h("div", { class: "row mt-s" },
           ...[["Op", "op"], ["De-op", "deop"], ["Whitelist", "whitelist-add"], ["Un-whitelist", "whitelist-remove"], ["Kick", "kick"], ["Pardon", "pardon"]]
+            .filter(([, action]) => can("players.op") || !["op", "deop"].includes(action))
             .map(([label, action]) => h("button", { class: "btn", onclick: () => byName(action) }, label)),
           h("button", { class: "btn danger", onclick: () => byName("ban") }, "Ban"),
           h("button", { class: "btn danger", title: "Enter an IP address, or the name of an online player",

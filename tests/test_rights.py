@@ -1,0 +1,63 @@
+"""What each right is for (access.py), and what the pages offer someone who has it (#729, #730)."""
+
+import json
+import re
+
+from craft_conductor import access, world
+from test_access import owner_ready
+from test_remote import invite
+from test_world import level_dat, singleplayer, zip_bytes
+
+
+def test_no_invited_person_can_pick_another_world(hub_env, tmp_path, monkeypatch):
+    """"Replace the world" takes a world from this computer's single-player games or an upload, and both
+    lists are the owner's. So the card is only on the owner's page, and no right promises it (#730)."""
+    hub, c = hub_env
+    owner_ready(hub, c)
+    monkeypatch.setattr(world, "_launcher_saves", lambda: singleplayer(tmp_path))
+    everything = sorted(c for c in access.CAPS if c != access.OWNER)
+    person, _ = invite(hub, c, "Robin", {"alpha": everything})
+    replace = "/api/servers/alpha/world/replace"
+    sd = hub.get("alpha").m.server_dir
+    for name in ("world", "other"):
+        (sd / name).mkdir(exist_ok=True)
+        (sd / name / "level.dat").write_bytes(level_dat(name=name))
+    before = (sd / "world" / "level.dat").read_bytes()
+    # A single-player world, an upload: they can't see the one, nor send the other.
+    assert person.get("/api/hub/saves")[0] == 403
+    up = zip_bytes({"New/level.dat": level_dat(name="New")})
+    assert person.call("POST", "/api/hub/stage?filename=new.zip", raw=up)[0] == 403
+    # A world in the server's own folder, in its backups, or anywhere else: no such way, for anyone.
+    for choice in ("other", "world", "../other", str(sd / "other"), "save:other", "backup:x", "x.zip", ""):
+        assert person.post(replace, {"world": choice})[0] == 400, choice
+    assert person.post(replace, {"world": "0" * 16})[0] in (400, 404)
+    assert person.post(replace, {"world": "save:" + "0" * 16})[0] in (400, 404)
+    assert (sd / "world" / "level.dat").read_bytes() == before
+
+
+def _js_map(name):
+    """A map of needs in app-sign-in.js (written as JSON, so that it can be read here)."""
+    from webui_sources import WEBUI
+    text = (WEBUI / "app-sign-in.js").read_text(encoding="utf-8")
+    return json.loads("{" + re.search(rf"const {name} = {{(.*?)\n}};", text, re.S)[1] + "}")
+
+
+def test_the_pages_know_what_each_setting_and_fix_needs():
+    """What the pages grey out or leave out is what the server would refuse (#729)."""
+    as_lists = lambda needs: {k: list(v) if isinstance(v, tuple) else v for k, v in needs.items()}  # noqa: E731
+    settings = {k: v for k, v in as_lists(access.SETTING_NEEDS).items() if access.OWNER not in v and v}
+    assert _js_map("SETTING_NEEDS") == settings   # (one that isn't there is the owner's, for the page)
+    assert _js_map("PROPERTY_NEEDS") == as_lists(access.PROPERTY_NEEDS)
+    assert _js_map("PROBLEM_NEEDS") == access.PROBLEM_NEEDS
+
+
+def test_a_rights_words_say_what_else_it_needs():
+    """A schedule and some server.properties settings need two rights: each one's words say so (#730)."""
+    label = lambda cap: access.CAPS[cap][1]  # noqa: E731
+    for key, needs in access.SETTING_NEEDS.items():
+        if len(needs) == 2 and needs[1] == "server.power":
+            assert "with everyday settings, also schedule" in label("server.power"), key
+    assert "with making backups" in label("settings.safe")
+    for cap in ("players.op", "backups.restore"):
+        assert "with everyday settings" in label(cap)
+    assert "replace the world" not in label("backups.restore").lower()

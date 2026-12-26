@@ -8,8 +8,9 @@
 // Floodgate so they don't need a Java account. Both are mods (or plugins on Paper) from Modrinth.
 function bedrockCard() {
   const box = h("div");
+  const manages = can("mods.manage");
   const load = async () => {
-    const r = await api("/api/bedrock").catch(() => null);
+    const r = can("mods.view") ? await api("/api/bedrock").catch(() => null) : null;
     if (!r) return;
     if (!r.supported) {
       fill(box, card("Bedrock players (phones, tablets, consoles)",
@@ -25,7 +26,7 @@ function bedrockCard() {
         for (const mod of missing) {
           await api("/api/mods/add", { method: "POST", body: { ...mod, required: true } });
         }
-        if (await ask(t("Geyser and Floodgate are added. Install them now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first). Otherwise they're installed with the next update.", { minecraft: r.minecraft }), { ok: "Install now" })) {
+        if (can("updates.apply") && await ask(t("Geyser and Floodgate are added. Install them now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first). Otherwise they're installed with the next update.", { minecraft: r.minecraft }), { ok: "Install now" })) {
           await act(() => api("/api/updates/apply", { method: "POST", body: { target: r.minecraft } }), "Installing Geyser and Floodgate…");
         } else toast("Added: they're installed with the next update.");
       } catch (e) { if (!(e instanceof Unauthorized)) toast(e.message, true); }
@@ -33,6 +34,7 @@ function bedrockCard() {
       load();
     } }, "Let Bedrock players join");
     const on = r.geyser && r.floodgate;
+    if (!on && !manages) { fill(box); return; }  // (there'd be only a button they can't use)
     fill(box, card(["Bedrock players (phones, tablets, consoles)", infoTip("Friends playing Minecraft on a phone, tablet, Windows (the Microsoft Store version) or a console can join too, through ",
         h("a", { href: "https://geysermc.org", target: "_blank", rel: "noopener noreferrer" }, "Geyser ↗"),
         ". They sign in with their own Microsoft account; they don't need Java Edition. Xbox, PlayStation and Switch can't add servers by themselves; GeyserMC's guide shows the workarounds.")],
@@ -60,10 +62,12 @@ function linkLifetime(d, done) {
     if (r) done(r); else sel.value = String(d.link_days);
   } }, (d.link_day_choices || [1, 3, 7]).map((n) => h("option", { value: String(n) }, label(n))));
   sel.value = String(d.link_days);
-  return h("div", { class: "mt-s" },
+  const el = h("div", { class: "mt-s" },
     h("label", { class: "row" }, h("span", {}, "Links work for", infoTip("Anyone with a link can use it until it stops, so a link posted in a Discord channel works for everyone there. " +
         "A link works for a week at most: while no link works, the download port is closed. " +
         "Changing this starts the time again from now; it also applies to new links. Friends who already set up keep playing after a link stops, but need a new link to update their game.")), sel));
+  if (!can("mods.manage")) notYours(sel);
+  return el;
 }
 
 views.friends = () => {
@@ -77,7 +81,7 @@ views.friends = () => {
   };
   // Switched off: if nothing shares the download any more, the Windows Firewall rule Craft Conductor made for its port can go.
   const offerStaleShareRule = async () => {
-    if (!(hubInfo && hubInfo.local)) return;
+    if (!(isOwner() && hubInfo && hubInfo.local)) return;
     const rules = await api("/api/hub/firewall-rules?share=1").then((x) => x.rules || []).catch(() => []);
     if (rules.length) offerRemoveFirewallRules("friends' downloads", rules);
   };
@@ -87,7 +91,7 @@ views.friends = () => {
   let playersCheck = null, playersFor = "";
   const checkPlayers = async () => {
     const d = data || {};
-    if (!d.enabled || !d.pack) return;
+    if (!d.enabled || !d.pack || !can("mods.view")) return;
     const sig = JSON.stringify([d.mods, d.held, (d.pack.mods || []).map((m) => m.project + "@" + m.version), d.local_mods]);
     if (sig === playersFor) return;  // (each set of mods is checked once: again after a change)
     playersFor = sig;
@@ -128,6 +132,10 @@ views.friends = () => {
     }
     // The friends' download is always on: a server added since (imported, or made with `craft-conductor create`) is
     // switched on the first time its Friends page opens.
+    if (!d.enabled && !can("mods.manage")) {
+      fill(body, card(null, h("p", {}, "This server has no invite links yet: they're made when the owner opens this page.")));
+      return;
+    }
     if (!d.enabled) { fill(body, h("p", { class: "muted" }, "Making friends' invite links…")); save({ enabled: true }, null); return; }
     const s = d.share || {};
     const links = d.links || {};
@@ -147,6 +155,10 @@ views.friends = () => {
     } }, links.internet ? "Refresh public IP" : ccText("🌐 Use my public IP", "globe"));
     const pack = d.pack;
     const undone = ((pack && pack.skipped) || []).filter((x) => x.undone), left = ((pack && pack.skipped) || []).filter((x) => !x.undone);
+    // How much memory friends' Minecraft gets.
+    const memory = h("select", { onchange: (e) => save({ memory_gb: Number(e.target.value) }, "Saved") },
+      [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32].map((g) => h("option", { value: String(g) }, `${g} GB`)));
+    memory.value = String(d.memory_gb);
     fill(body,
       guideHint("help", "Help for this page", "Press Help at the top, or F1, to read about the page you're on. It opens beside the page."),
       card(["Invite links", infoTip("Send your friends a link by Discord, text, or email. They click it, press ", h("strong", {}, "Download"), " and run the file: Craft Conductor adds a ",
@@ -156,20 +168,20 @@ views.friends = () => {
         playersBlocked() ? h("div", { class: "notice bad", role: "alert" },
           h("strong", {}, "Invite links paused: "),
           "players' Minecraft won't start with these mods yet. Fix the mods to resume links automatically.",
-          h("div", { class: "row mt-s" }, h("a", { class: "btn attention", href: `#s/${server}/mods` }, "Fix on the Mods page"))) :
+          !can("mods.manage") ? null : h("div", { class: "row mt-s" }, h("a", { class: "btn attention", href: `#s/${server}/mods` }, "Fix on the Mods page"))) :
         d.expired ? h("div", { class: "notice warn" }, h("strong", {}, "These links expired"),
           d.expires ? ` (${fmtTime(d.expires)}). ` : ". ",
           "Existing players can still connect; make new links for new installs or updates.") : [
           guideHint("invite", "Send to friends", "Copy a link and send it by Discord, text or email. It sets up their Minecraft with the right mods and adds your server."),
           links.local ? linkRow("Local link", tf("Same Wi-Fi or local network ({ip})", { ip: s.lan_ip }), links.local) : null,
           links.internet ? linkRow("Internet link", tf("Outside your network ({address})", { address: s.address }), links.internet)
-            : h("div", { class: "invite" }, h("strong", {}, "Internet link"),
+            : !isOwner() ? null : h("div", { class: "invite" }, h("strong", {}, "Internet link"),
               h("div", { class: "muted small" }, "Click Use my public IP below for friends outside your network.")),
           h("p", { class: "small" }, d.expires ? ccLabel("🔒", "lock", tf("Expires {time}", { time: fmtTime(d.expires) }))
             : "Active until replaced or stopped.")],
         linkLifetime(d, (r) => { data = r; render(); }),
-        playersBlocked() ? null : h("div", { class: "row mt-s" }, d.expired ? null : findIp,
-          !d.expired && (links.internet || links.local) ? h("button", { class: "btn", onclick: () => openDiscord(links) }, ccText("💬 Post to Discord", "chat")) : null,
+        playersBlocked() ? null : h("div", { class: "row mt-s" }, d.expired || !isOwner() ? null : findIp,  // (this computer's address, and Discord's bot: the owner's)
+          isOwner() && !d.expired && (links.internet || links.local) ? h("button", { class: "btn", onclick: () => openDiscord(links) }, ccText("💬 Post to Discord", "chat")) : null,
           h("button", { class: d.expired ? "btn primary" : "btn ghost", onclick: async () => {
             if (d.expired || await ask("Make new links? The old ones stop working (friends who already set up keep playing, but can't update until they get a new link).", { ok: "Make new links", danger: true })) {
               act(() => api("/api/client/new-link", { method: "POST", body: {} }), "New links made").then((r) => { if (r) { data = r; render(); } });
@@ -208,7 +220,7 @@ views.friends = () => {
                return h("div", { class: "row wrap mt-s" },
                  h("span", { class: "grow" }, `${all.length} ${t("mods")}: ${both} ${t("Both")}, ${all.length - both} ${t("Players")}`,
                    infoTip("Both: the server's mods that players need too. Players: mods only friends' Minecraft gets (a minimap, shaders). Change either on the Mods page.")),
-                 h("a", { class: "btn ghost small", href: `#s/${server}/mods` }, "Edit on Mods page →"));
+                 can("mods.manage") ? h("a", { class: "btn ghost small", href: `#s/${server}/mods` }, "Edit on Mods page →") : null);
              })(),
              friendProblems(pack, "mt-s"),
              pack.manual.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) require a manual download. Open Manage Mods on the Mods page for details.", { n: pack.manual.length }),
@@ -219,10 +231,9 @@ views.friends = () => {
              left.length ? h("div", { class: "notice warn mt-s" }, tf("{n} mod(s) are currently left out. Open Manage Mods on the Mods page for details.", { n: left.length })) : null,
              // (picked for the server and friends at once, and the server didn't start with them: #594)
              undone.length ? h("div", { class: "notice warn mt-s" }, tf("Friends don't get these for now, because the update they came with was undone: {names}. They get them once the server runs them.", { names: undone.map((x) => x.name).join(", ") })) : null],
-        h("label", { class: "mt" }, "Memory for friends' Minecraft",
-          (() => { const sel = h("select", { onchange: (e) => save({ memory_gb: Number(e.target.value) }, "Saved") },
-            [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32].map((g) => h("option", { value: String(g) }, `${g} GB`))); sel.value = String(d.memory_gb); return sel; })()))),
+        h("label", { class: "mt" }, "Memory for friends' Minecraft", memory))),
     );
+    if (!can("mods.manage")) notYours(memory);
     announceCompanions(d);
     checkPlayers();
   };

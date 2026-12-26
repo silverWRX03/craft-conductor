@@ -32,12 +32,15 @@ CAPS: dict[str, tuple[str, str, str | None]] = {
     "status.view": ("Status", "See the server's status, who's online, its activity and performance", None),
     "players.moderate": ("Players", "Manage players: kick, ban and unban, the whitelist and join requests; "
                                     "message everyone", None),
-    "players.op": ("Players", "Make players operators (OP), and change what operators and command blocks can do",
+    "players.op": ("Players", "Make players operators (OP); with everyday settings, also change what operators "
+                              "and command blocks can do",
                    "Operators can run almost any command in the game, including commands mods add that can "
                    "reach files on this computer."),
-    "server.power": ("Power", "Start, stop and restart the server (and schedule restarts)", None),
+    "server.power": ("Power", "Start, stop and restart the server; with everyday settings, also schedule restarts "
+                              "and running hours", None),
     "backups.make": ("Backups", "See, make and check backups", None),
-    "backups.restore": ("Backups", "Restore backups and replace the world",
+    "backups.restore": ("Backups", "Restore backups: the whole server or an area of its world; with everyday "
+                                   "settings, also switch to another world folder",
                         "Overwrites the world: what's there now is lost unless it was backed up."),
     "backups.delete": ("Backups", "Change how many backups are kept",
                        "Keeping fewer deletes the oldest backups."),
@@ -51,14 +54,14 @@ CAPS: dict[str, tuple[str, str, str | None]] = {
                         "A console command can do anything an operator can, and some mods add commands that "
                         "reach files on this computer."),
     "settings.safe": ("Settings", "Change everyday settings: game rules, the world border, server.properties, "
-                                  "when updates and backups happen", None),
+                                  "when updates happen; with making backups, also when backups happen", None),
     "mods.view": ("Mods", "See the mods and plugins, and check them", None),
     "mods.manage": ("Mods", "Add, remove and upload mods and plugins; change what friends download",
                     "Mods and plugins are programs: they run on this computer with Craft Conductor's access, "
                     "and friends' games run the ones they download."),
     "friends.share": ("Mods", "See and share the friends' invite link",
                       "Anyone with the link can download the server's mods and find its address."),
-    "runtime.configure": ("Launch", "Change Java, memory and launch settings, and the Minecraft version",
+    "runtime.configure": ("Launch", "Change Java, memory and launch settings, and finish setting up a new server",
                           "Launch settings decide which programs run on this computer."),
     "files.read": ("Files", "Open the configuration files",
                    "Configuration files can hold passwords and keys."),

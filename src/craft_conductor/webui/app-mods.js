@@ -5,6 +5,7 @@
 views.mods = () => {
   const me = hubInfo && hubInfo.servers ? hubInfo.servers.find((x) => x.id === server) : null;
   const plugins = !!me && runsPlugins(me.loader);
+  const sees = can("mods.view"), manages = can("mods.manage");  // (without the first: only the config files, files.read)
   const configured = h("div");
   const installed = h("div");
   const sets = modSetsCard(() => load());
@@ -43,7 +44,7 @@ views.mods = () => {
     renderServerOverview(); refreshModManager("server-mods");
   };
   const held = (key) => (info.held || {})[key] || null;
-  const versionsFor = (key, source) => (source === "modrinth" || source === "curseforge") && key ? {
+  const versionsFor = (key, source) => (source === "modrinth" || source === "curseforge") && key && manages ? {
     key, held: held(key) ? held(key).version : null,
     load: () => api(`/api/mods/versions?key=${encodeURIComponent(key)}`),
     apply: async (version, label) => {
@@ -144,13 +145,13 @@ views.mods = () => {
         detail: inst ? (inst.datapack ? "In the world's datapacks folder." : "")
           : skipped.has(spec.key) ? "Not installed." : "Added; installed with the next update.",
         controls: () => h("div", { class: "row wrap" },
-          h("label", { class: "row small", title: "Required mods hold back Minecraft upgrades until they support the new version." },
+          !manages ? null : h("label", { class: "row small", title: "Required mods hold back Minecraft upgrades until they support the new version." },
             h("input", { type: "checkbox", checked: spec.required, onchange: async (e) => {
               await act(() => api("/api/mods/required", { method: "POST", body: { source: spec.source, id: spec.id, required: e.target.checked } }));
               await load();
             } }), "required"),
           serverConfigButton(spec.key)),
-        remove: async () => {
+        remove: !manages ? null : async () => {
           const shared = depsOf(spec).map((d) => [d, needersOf(d.key).filter((c) => c.key !== spec.key)]).filter(([, others]) => others.length);
           const going = depsOf(spec).filter((d) => !shared.some(([x]) => x.key === d.key));
           if (!(await ask(tf("Remove {name}?", { name: spec.name }) +
@@ -182,7 +183,7 @@ views.mods = () => {
         versions: versionsFor(key, dep.source || (inst || {}).source || "modrinth"), held: heldLabel(key),
         problems: problemsFor(modCheck && modCheck.result, key),
         controls: () => serverConfigButton(key),
-        remove: async () => {
+        remove: !manages ? null : async () => {
           const needers = needersOf(key);
           if (!(await ask(tf(needers.length === 1 ? "{name} is needed by {names}, so removing it removes that mod too. Continue?"
             : "{name} is needed by {names}, so removing it removes those mods too. Continue?", { name: dep.name, names: needers.map((c) => c.name).join(", ") }),
@@ -218,11 +219,11 @@ views.mods = () => {
           toast(res.message); await load();
         } : null } : null,
         detail: "Not updated by Craft Conductor.", problems: on ? problemsFor(modCheck && modCheck.result, `local:${name}`, "server") : [],
-        controls: () => h("button", { class: "btn small", onclick: async () => {
+        controls: !manages ? null : () => h("button", { class: "btn small", onclick: async () => {
           const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, off: !on, action: on ? "disable" : "enable" } }));
           if (res) { toast(res.message); await load(); }
         } }, on ? "Switch off" : "Switch on"),
-        remove: async () => {
+        remove: !manages ? null : async () => {
           if (!(await ask(tf("Remove {name}? The file is deleted.", { name }), { ok: "Remove", danger: true }))) return false;
           const res = await act(() => api("/api/mods/jar", { method: "POST", body: { name, off: !on, action: "remove" } }));
           if (!res) return false;
@@ -336,10 +337,10 @@ views.mods = () => {
         hubInfo && hubInfo.local ? folderBtn("config", "Config folder") : null));
   };
   const load = async () => {
-    const [r, cfg, fr] = await Promise.all([api("/api/mods").catch(() => null), can("files.read") ? api("/api/configs").catch(() => null) : null,
+    const [r, cfg, fr] = await Promise.all([sees ? api("/api/mods").catch(() => null) : null, can("files.read") ? api("/api/configs").catch(() => null) : null,
       !plugins && hubInfo && !hubInfo.single && can("friends.share") ? api("/api/client").catch(() => null) : null]);
-    if (!r) return;
-    info = r;
+    if (!r && sees) return;
+    info = r || {};
     friendInfo = fr && fr.available ? fr : null;
     cfgInfo = cfg;
     // Config files, matched to mods by the ids inside their jars.
@@ -354,7 +355,8 @@ views.mods = () => {
         cfg.other.length ? h("li", {}, h("div", { class: "grow" }, h("strong", {}, "Other config files"),
           h("div", { class: "small muted" }, tf("{n} file(s) not matched to an installed mod", { n: cfg.other.length }))),
           h("button", { class: "btn small", onclick: () => openConfigEditor("Other config files", cfg.other) }, "⚙ Open")) : null))
-      : null);
+      : sees ? null : h("p", { class: "empty" }, "No mod has config files here yet."));
+    if (!r) return;
     // Each mod you added, with the mods installed because it needs them: they go together.
     const removeMods = async (specs, what) => {
       for (const x of specs) await removeOne(x);
@@ -437,26 +439,28 @@ views.mods = () => {
       h("span", { class: "small muted" }, ".jar files on this computer")),
     h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "mod", target: server, loader: info.loader || "", version: info.minecraft || "" }) },
       ccText(plugins ? "🔎 Download plugins" : "🔎 Download mods", "search", { head: true }), h("span", { class: "small muted" }, plugins ? "Browse Modrinth and Hangar" : "Browse Modrinth and CurseForge")),
-    hubInfo && hubInfo.single ? null : h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "modpack", target: "setup" }) },
+    (hubInfo && hubInfo.single) || !isOwner() ? null : h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "modpack", target: "setup" }) },
       ccText("📦 Modpacks", "box", { head: true }), h("span", { class: "small muted" }, "Start a new server from a pack")),
     picker);
 
   fill($("#main"), 
     h("h1", { class: "view-title" }, plugins ? "Plugins" : "Mods"),
-    card(plugins ? "Add plugins" : "Add mods", sources,
+    !manages ? null : card(plugins ? "Add plugins" : "Add mods", sources,
       plugins ? h("p", { class: "muted small mt-s" }, "Paper and Purpur run Paper, Spigot and Bukkit plugins from their plugins folder. Players don't need them.") : null),
     h("div", { class: "mt" }, configsCard),
-    h("div", { class: "mt" }, card(plugins ? "Plugins on this server" : "Mods on this server", overview)),
-    h("div", { class: "mt" }, sets.el),
+    !sees ? null : h("div", { class: "mt" }, card(plugins ? "Plugins on this server" : "Mods on this server", overview)),
+    !sees ? null : h("div", { class: "mt" }, sets.el),
   );
+  const loadSets = () => { if (sees) sets.load(); };
   load();
-  sets.load();
-  return { onJobDone: () => { load(); sets.load(); }, refresh: load };
+  loadSets();
+  return { onJobDone: () => { load(); loadSets(); }, refresh: load };
 };
 
 // Saved mod lists: keep the mods under a name, switch lists, and go back ("Before …" is saved
 // by itself on every switch). Power users can download a list and load it on another server.
 function modSetsCard(after) {
+  const manages = can("mods.manage");  // (else: the lists, and each as a file)
   const list = h("div");
   const name = h("input", { placeholder: "e.g. Survival with tech mods", maxlength: 60, "aria-label": t("Name of the saved mod list") });
   const file = h("input", { type: "file", accept: ".json,application/json", class: "hidden" });
@@ -467,18 +471,18 @@ function modSetsCard(after) {
       h("div", { class: "grow" }, h("strong", { translate: "no" }, x.name),
         h("div", { class: "muted small" }, tf(x.mods.length === 1 ? "{n} mod" : "{n} mods", { n: x.mods.length }) + (x.minecraft ? ` · Minecraft ${x.minecraft}` : "") +
           (x.saved ? " · " + tf("saved {when}", { when: ago(x.saved) }) : ""), x.mods.length ? h("span", { title: x.mods.join(", ") }, " ⓘ") : null)),
-      h("button", { class: "btn small", onclick: async () => {
+      !manages ? null : h("button", { class: "btn small", onclick: async () => {
         if (!(await ask(tf("Switch to \"{name}\"?", { name: x.name }) + "\n\n" + tf("The mods you have now are saved first as \"Before {name}\", so you can switch back. The new list is installed with the next update.", { name: x.name }), { ok: "Switch" }))) return;
         const res = await act(() => api("/api/modsets/restore", { method: "POST", body: { name: x.name } }));
         if (!res) return;
         toast(res.message);
         const mc = status && status.minecraft;
-        if (mc && await ask(tf("Install the mods from \"{name}\" now?", { name: x.name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: mc }), { ok: "Install now" }))
+        if (mc && can("updates.apply") && await ask(tf("Install the mods from \"{name}\" now?", { name: x.name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: mc }), { ok: "Install now" }))
           await act(() => api("/api/updates/apply", { method: "POST", body: { target: mc } }), "Installing…");
         load(); after();
       } }, "Switch to it"),
       h("a", { class: "btn small ghost", href: scoped(`/api/modsets/export?name=${encodeURIComponent(x.name)}`), download: "", title: "Download as a file" }, "⬇"),
-      h("button", { class: "btn small ghost", title: "Delete", onclick: async () => (await ask(tf("Delete the saved list \"{name}\"? The server's mods don't change.", { name: x.name }), { ok: "Delete", danger: true })) &&
+      !manages ? null : h("button", { class: "btn small ghost", title: "Delete", onclick: async () => (await ask(tf("Delete the saved list \"{name}\"? The server's mods don't change.", { name: x.name }), { ok: "Delete", danger: true })) &&
         act(() => api("/api/modsets/delete", { method: "POST", body: { name: x.name } }), "Deleted").then(load) }, "✕"))))
       : h("p", { class: "muted small" }, "No saved lists yet."));
   };
@@ -493,13 +497,13 @@ function modSetsCard(after) {
   });
   const el = card(["Saved mod lists",
     infoTip("Save the mods you have now under a name, switch to another list, and switch back. Switching saves the current mods first.")],
-    h("div", { class: "row" }, name, h("button", { class: "btn", onclick: async () => {
+    !manages ? null : h("div", { class: "row" }, name, h("button", { class: "btn", onclick: async () => {
       if (!name.value.trim()) { toast("Give the list a name.", true); return; }
       const r = await act(() => api("/api/modsets/save", { method: "POST", body: { name: name.value.trim() } }));
       if (r) { toast(r.message); name.value = ""; load(); }
     } }, "Save the current mods")),
     list,
-    h("div", { class: "row mt-s small" }, h("button", { class: "btn small ghost", onclick: () => file.click() }, "Load a list from a file…"), file));
+    !manages ? null : h("div", { class: "row mt-s small" }, h("button", { class: "btn small ghost", onclick: () => file.click() }, "Load a list from a file…"), file));
   return { el, load };
 }
 
