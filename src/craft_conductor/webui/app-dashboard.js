@@ -327,6 +327,7 @@ function modpackCard() {
         x.removed.length ? tf("Takes off {names}.", { names: names(x.removed) }) : null,
         x.updated ? tf("{n} mod(s) move to the pack's new files.", { n: x.updated }) : null,
         x.kept_removed.length ? tf(x.kept_removed.length === 1 ? "{names} stays left out, as you chose." : "{names} stay left out, as you chose.", { names: names(x.kept_removed) }) : null,
+        x.kept_off?.length ? tf(x.kept_off.length === 1 ? "{names} stays switched off, as you chose." : "{names} stay switched off, as you chose.", { names: names(x.kept_off) }) : null,
         x.kept_held.length ? tf(x.kept_held.length === 1 ? "{names} stays at the version you picked." : "{names} stay at the version you picked.", { names: names(x.kept_held) }) : null,
         x.friends_added.length ? tf("Friends' download: adds {names}.", { names: names(x.friends_added) }) : null,
         x.friends_removed.length ? tf("Friends' download: takes off {names}.", { names: names(x.friends_removed) }) : null,
