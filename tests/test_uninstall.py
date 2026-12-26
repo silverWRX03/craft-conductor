@@ -1050,6 +1050,75 @@ def test_folders_are_only_listed_once_each(world, monkeypatch):
         assert len(maps) == len(set(maps))
 
 
+@pytest.mark.parametrize("kind", ["junction", "symlink"])
+@pytest.mark.parametrize("why", ["nothing stays", "the key stays", "older backups stay"])
+def test_a_link_right_in_the_settings_folder_goes_and_what_it_leads_to_stays(world, tmp_path, kind, why):
+    """The plan said that it goes, and the report called it a failure, when something in the settings folder was kept (#674)."""
+    link, there = world["state"] / "java", tmp_path / "other-drive" / "java"
+    (link / "21" / "java.exe").write_bytes(b"java")
+    _moved_behind_a_link(link, there, kind)
+    if why == "older backups stay":
+        _backup(world["state"] / "saves")
+    parts, report = _as_planned(world, keep_lockbox_key=why == "the key stays")
+    assert not os.path.lexists(link) and (there / "21" / "java.exe").exists() and not (world["state"] / "hub.json").exists()
+    assert (world["state"] / "backup.key").exists() is (why == "the key stays") and (world["state"] / "saves").exists() is ("older" in why)
+    said = f"{link} leads to {there} (a link or junction), and nothing was deleted there"
+    assert parts["state"].manual.count(said) == 1 and " ".join(report.manual).count(said) == 1
+
+
+def test_a_link_to_a_file_in_the_settings_folder_goes_too(world, tmp_path):
+    there = tmp_path / "dotfiles" / "hub.json"
+    there.parent.mkdir()
+    there.write_text("{}", encoding="utf-8")
+    (world["state"] / "hub.json").unlink()
+    try:
+        (world["state"] / "hub.json").symlink_to(there)
+    except OSError:
+        pytest.skip("symbolic links can't be made here")
+    _as_planned(world, keep_lockbox_key=True)
+    assert there.read_text(encoding="utf-8") == "{}" and [p.name for p in world["state"].iterdir()] == ["backup.key"]
+
+
+def test_a_folder_that_became_a_link_after_the_plan_is_refused(world, tmp_path):
+    parts = _parts(world, keep_lockbox_key=True)
+    there = _moved_behind_a_link(world["state"] / "java", tmp_path / "other-drive" / "java", _any_link_kind())
+    report = uninstall.run([parts["state"]], runner=uninstall.SystemRunner())
+    assert there.is_dir() and (world["state"] / "java").exists() and "it's a link or junction" in " ".join(report.failed)
+
+
+def test_the_java_behind_a_link_stays_with_a_server_that_didnt_stop(world, tmp_path):
+    """It may be running on it by way of that link: only the link would go, but that's enough to break it."""
+    link = world["state"] / "java"
+    _moved_behind_a_link(link, tmp_path / "other-drive" / "java", _any_link_kind())
+    report = uninstall.run([_parts(world)["state"]], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["alpha"]])
+    assert os.path.lexists(link) and not (world["state"] / "hub.json").exists() and not report.failed[1:]
+    assert any(str(link) in x and "may still be running" in x for x in report.kept)
+
+
+@pytest.mark.parametrize("ticks", [{"servers": True}, {"backups": True}, {"servers": True, "backups": True}], ids=["servers", "backups", "both"])
+@pytest.mark.parametrize("to", ["beta", "beta/server", "beta/backups"])
+def test_what_a_server_that_didnt_stop_links_to_in_another_server_stays(world, ticks, to):
+    """A link to the whole of Beta's folder: it was deleted while Alpha still ran with it (#674)."""
+    _backup(world["beta"] / "backups")
+    there = world["home"] / "servers" / to
+    _link(world["alpha"] / "server" / "linked", there, _any_link_kind())
+    held = {p: sorted(p.rglob("*")) for p in (world["alpha"], there)}
+    parts = _parts(world, **ticks)
+    report = uninstall.run([parts[k] for k in ("backups", "servers", "state")], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["alpha"]])
+    assert {p: sorted(p.rglob("*")) for p in held} == held and not (world["state"] / "hub.json").exists()
+    if "servers" in ticks:
+        assert any(str(there) in x and "may still be running" in x for x in report.kept) or to == "beta/backups" and "backups" not in ticks
+        assert to == "beta" or not (world["beta"] / "craft-conductor.toml").exists()
+
+
+def test_a_server_that_didnt_stop_with_a_link_to_what_holds_everything_keeps_only_its_own(world, tmp_path):
+    for name, target in {"home": world["user"], "cc": world["home"], "up": tmp_path}.items():
+        _link(world["alpha"] / "server" / name, target, _any_link_kind())
+    parts = _parts(world, servers=True)
+    uninstall.run([parts[k] for k in ("backups", "servers", "state")], runner=uninstall.SystemRunner(), stop_servers=lambda: [world["alpha"]])
+    assert (world["alpha"] / "craft-conductor.toml").exists() and not world["beta"].exists() and not (world["state"] / "hub.json").exists()
+
+
 @pytest.mark.parametrize("backups", [False, True])
 def test_backups_behind_a_link_stay_in_another_servers_folder(world, backups):
     """"Nothing was deleted through it", and they went with the server they're in (#643)."""
