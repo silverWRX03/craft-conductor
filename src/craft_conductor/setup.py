@@ -92,6 +92,7 @@ def mark_pending(root: Path, spec: SetupSpec | None = None) -> None:
 
 
 def clear_pending(root: Path) -> None:
+    _GOING_IN.pop(root, None)
     pending_path(root).unlink(missing_ok=True)
     with contextlib.suppress(OSError):  # (left behind, it does nothing)
         private.unlink(_packs_list(root))
@@ -295,8 +296,9 @@ def _put_by(level: Path, root: Path, back: bool = False) -> Path:
 def _by_hand_away(root: Path, server_dir: Path) -> None:
     """A modpack is about to go in, and the chosen world is set aside. Any other world makes way too (#670): whether the
     modpack brings one, and where, is only known once all of it is in."""
-    worlds = {p.parent.name for p in server_dir.glob("*/level.dat")} - noted(root)["by_hand"].keys()
-    for name in sorted(worlds - {n + side for n in worlds for side in _SIDES if side}):
+    worlds, same = {p.parent.name for p in server_dir.glob("*/level.dat")} - noted(root)["by_hand"].keys(), _Listed(root).same
+    sides = {same(n + side) for n in worlds for side in _SIDES if side}
+    for name in sorted(n for n in worlds if same(n) not in sides):
         if safearchive.plain_name(name) and not safearchive.is_link(server_dir / name):
             _put_by(server_dir / name, root, back=True)
 
@@ -329,13 +331,13 @@ def _make_way(level: Path, root: Path) -> None:
     kept, under another name."""
     from . import world
     files = _packs_files(root)
-    theirs = [p[len(level.name) + 1:] for p in files if p.lower().startswith(level.name.lower() + "/")]
-    if any(p.lower() == f"{level.name}/level.dat".lower() and _still_the_packs(level / "level.dat", level, *x) for p, x in files.items()):
+    theirs = [p[len(level.name) + 1:] for p in files if files.same(p).startswith(files.same(level.name) + "/")]
+    if _still_the_packs(level / "level.dat", level, *files.of(f"{level.name}/level.dat")):
         for folder in _sides(level):
             (folder / "level.dat").unlink(missing_ok=True) if folder == level else rmtree(folder)
         return
-    known = {p.split("/")[0] for p in theirs}
-    if not any(world.of_a_world(p.name) and (folder != level or p.name not in known) for folder in _sides(level) for p in folder.iterdir()):
+    known = {files.same(p.split("/")[0]) for p in theirs}
+    if not any(world.of_a_world(p.name) and (folder != level or files.same(p.name) not in known) for folder in _sides(level) for p in folder.iterdir()):
         return
     kept = _put_by(level, root)
     for p in theirs:
@@ -352,8 +354,7 @@ def world_back(root: Path, server_dir: Path, spec: SetupSpec | None = None) -> N
     if place == _aside(root):
         packs_files_out(root, server_dir)
         place = server_dir / (noted(root)["world"]["folder"] or "world")
-        _make_way(place, root)
-        _remove_world(place)
+        _make_way(place, root)  # (what's still there then may be the person's: it goes in with the world, world.put)
     if place:
         _move_world(_aside(root), place, back=True)
     kept = _by_hand_back(root, server_dir)
@@ -418,7 +419,13 @@ def put_packs_file(root: Path, server_dir: Path, parts: tuple[str, ...], put):
 
     def note(*what: str) -> None:  # (a new line first: one that was cut off doesn't spoil the next)
         with open(_packs_list(root), "ab", buffering=0) as f:
+            known = _GOING_IN.pop(root, None)
+            size = f.tell()
             f.write(b"".join(b"\n" + json.dumps([path, x]).encode() for x in what))
+            if known and known[0] == size:
+                for x in what:
+                    known[1].add(path, x)
+                _GOING_IN[root] = f.tell(), known[1]
     above = [server_dir.joinpath(*parts[:n]) for n in range(1, len(parts))]
     refused = safearchive.is_link(target) or target.is_dir() or any(safearchive.is_link(p) or p.exists() and not p.is_dir() for p in above)
     if refused or server_dir.stat().st_dev != root.stat().st_dev:  # (``put`` says why; or it can't be moved: another drive)
@@ -450,17 +457,17 @@ def _make_room(root: Path, server_dir: Path, path: str, sha1: str) -> bool:
     from . import backup, ownfiles, world
     from .http import sha1_file
     target, (top, _, inside) = server_dir / path, path.partition("/")
-    if not (os.path.lexists(target) or inside == "level.dat"):
+    names = (top[:len(top) - len(side)] for side in _SIDES if top.lower().endswith(side)) if inside else ()
+    level = next((server_dir / n for n in names if n and (server_dir / n / "level.dat").is_file()), None)
+    if not (level or os.path.lexists(target)):
         return True
-    files = _packs_files(root)
-    names = (top.removesuffix(side) for side in _SIDES if top.endswith(side))
-    level = next((server_dir / n for n in names if n and (server_dir / n / "level.dat").is_file()), None) if inside else None
-    if level and not _still_the_packs(level / "level.dat", level, *files.get(f"{level.name}/level.dat", (False, ""))):
+    files = _so_far(root)
+    if level and not _still_the_packs(level / "level.dat", level, *files.of(f"{level.name}/level.dat")):
         kept, whole = _put_by(level, root, back=True), True
+        sides = {files.same(level.name + side): kept.with_name(kept.name + side) for side in _SIDES}
         for p, x in files.items():  # (what the modpack has there already is the modpack's)
             of, _, rest = p.partition("/")
-            there = kept.with_name(kept.name + of[len(level.name):])
-            if of not in [level.name + side for side in _SIDES]:
+            if (there := sides.get(files.same(of))) is None:
                 continue
             if _still_the_packs(there / rest, there, *x):
                 (server_dir / p).parent.mkdir(parents=True, exist_ok=True)
@@ -470,11 +477,11 @@ def _make_room(root: Path, server_dir: Path, path: str, sha1: str) -> bool:
         if not whole and not noted(root).get("world"):  # (copied over the modpack's world, which this server would get)
             raise ConfigError("A world was copied into the server's folder while the modpack's was going in. "
                               "Yours is kept; press Create my server to try again.")
-    if not os.path.lexists(target) or path == "eula.txt" or _still_the_packs(target, server_dir, *files.get(path, (False, ""))):
+    if not os.path.lexists(target) or files.same(path) == "eula.txt" or _still_the_packs(target, server_dir, *files.of(path)):
         return True
     if (here := sha1_file(target)) == sha1:
         return False
-    is_mod = top == "mods" and path.endswith(".jar")
+    is_mod = files.same(top) == "mods" and files.same(path).endswith(".jar")
     names = glob.escape(target.stem if is_mod else target.name) + ("*" + target.suffix + backup.OFF if is_mod else ".old*")
     if any(p.is_file() and sha1_file(p) == here for p in target.parent.glob(names)):
         return True  # (kept already, at a try before)
@@ -497,10 +504,31 @@ def _files_back(root: Path, server_dir: Path) -> None:
     _write_note(root, {**note, "kept_files": {}})
 
 
-def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
-    """What the last try's modpack put in, or was putting in when it was cut off: path -> whether nothing was there before,
-    and its checksum ("": it's written over something, or not moved there whole)."""
-    out: dict[str, tuple[bool, str]] = {}
+class _Listed(dict[str, tuple[bool, str]]):
+    """What the last try's modpack put in, or was putting in when it was cut off: path -> whether nothing else was there, and
+    its checksum ("": it's written over something, or not moved there whole). A file is in it once, by the first of its names:
+    where "A.toml" and "a.toml" are one file (Windows' disks and most of macOS'), a modpack can have it by both (#687)."""
+
+    def __init__(self, root: Path) -> None:
+        super().__init__()
+        here = pending_path(root).parent
+        self.same: Callable[[str], str] = str.lower if here.with_name(here.name.upper()).exists() else str
+        self._names: dict[str, str] = {}   # (``same`` of a path -> the path it's in here by)
+
+    def of(self, path: str) -> tuple[bool, str]:
+        return self.get(self._names.get(self.same(path), path), (False, ""))
+
+    def add(self, path: str, what: object) -> None:
+        path = self._names.setdefault(self.same(path), path)
+        if what in ("new", "over"):
+            self[path] = (what == "new", "")
+        elif path in self and isinstance(what, str) and re.fullmatch(r"[0-9a-f]{40}", what):
+            self[path] = (self[path][0], what)
+
+
+def _packs_files(root: Path) -> _Listed:
+    """The list, as it's on the disk."""
+    out = _Listed(root)
     try:
         lines = private.read_bytes(_packs_list(root)).split(b"\n")
     except OSError:
@@ -510,13 +538,20 @@ def _packs_files(root: Path) -> dict[str, tuple[bool, str]]:
             path, what = json.loads(line)
         except (ValueError, TypeError, RecursionError):  # (cut off, or damaged)
             continue
-        if not _a_path(path):
-            continue
-        if what in ("new", "over"):
-            out[path] = (out[path][0] if path in out else what == "new", "")
-        elif path in out and isinstance(what, str) and re.fullmatch(r"[0-9a-f]{40}", what):
-            out[path] = (out[path][0], what)
+        if _a_path(path):
+            out.add(path, what)
     return out
+
+
+_GOING_IN: dict[Path, tuple[int, _Listed]] = {}   # (a server's folder -> how long its list is, and what's in it)
+
+
+def _so_far(root: Path) -> _Listed:
+    """_packs_files while they go in, when it's asked for one after the other: read once, and put_packs_file keeps up with it."""
+    size = path.stat().st_size if (path := _packs_list(root)).exists() else 0
+    if _GOING_IN.get(root, (-1,))[0] != size:
+        _GOING_IN[root] = size, _packs_files(root)
+    return _GOING_IN[root][1]
 
 
 def _still_the_packs(path: Path, below: Path, new: bool, sha1: str) -> bool:
@@ -571,13 +606,16 @@ def _sum_then(path: Path, size: int, mtime_ns: int) -> str:
 def packs_own(root: Path, folder: Path) -> set[str]:
     """The files in ``folder`` (the server's mods) that go when the last try's modpack isn't chosen any more (packs_files_out),
     for the setup page. It asks each time it's opened, so a file is only read again once it has changed."""
-    out, theirs = set(), noted(root).get("kept_files", {})  # (one of theirs by that name comes back then)
-    for path, (new, sha1) in _packs_files(root).items():
-        if new and path.rpartition("/")[0] == folder.name and path not in theirs:
-            with contextlib.suppress(OSError):
-                there = (file := folder.parent / path).stat()
-                if sha1 and _sum_then(file, there.st_size, there.st_mtime_ns) == sha1:
-                    out.add(file.name)
+    out, files = set(), _packs_files(root)
+    theirs = {files.same(p) for p in noted(root).get("kept_files", {})}  # (one of theirs by that name comes back then)
+    with contextlib.suppress(OSError):
+        for file in folder.iterdir() if files else ():
+            new, sha1 = files.of(path := f"{folder.name}/{file.name}")
+            if new and sha1 and files.same(path) not in theirs:
+                with contextlib.suppress(OSError):
+                    there = file.stat()
+                    if _sum_then(file, there.st_size, there.st_mtime_ns) == sha1:
+                        out.add(file.name)
     return out
 
 
@@ -586,6 +624,7 @@ def packs_files_out(root: Path, server_dir: Path) -> None:
     still as it put them there go, and its own world only when all of it is: else the person may have put theirs over it.
     What a version before this list put there stays."""
     from . import world
+    _GOING_IN.pop(root, None)
     if not (files := _packs_files(root)):
         _files_back(root, server_dir)
         return
@@ -606,23 +645,23 @@ def packs_files_out(root: Path, server_dir: Path) -> None:
         if not theirs or mine and _same_folder(there, mine):
             continue
         same = {p for p, x in theirs.items() if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *x)}
-        if {p.lower() for p in _of_the_world(server_dir, there)} <= {p.lower() for p in same}:
+        if {files.same(p) for p in _of_the_world(server_dir, there)} <= {files.same(p) for p in same}:
             _take_out([server_dir / p for p in same], server_dir)
     _take_out([server_dir / p for p in others if _still_the_packs(server_dir / p, server_dir / p.split("/")[0], *files[p])], server_dir)
     private.unlink(_packs_list(root))  # (last: cut off before, all of this is done again)
     _files_back(root, server_dir)
 
 
-def _names_in(source: Path) -> list[str] | None:
-    """The files of the person's world in a .zip; None when it can't be read (said when it's brought in)."""
+def _names_in(source: Path) -> dict[str, int] | None:
+    """The files of the person's world in a .zip, and how big each is; None when it can't be read (said when it's brought in)."""
     from . import world
     try:
         with zipfile.ZipFile(source) as z:
-            names = [n.replace("\\", "/") for n in z.namelist()]
-        prefix = world._world_prefix(names)
+            names = {n.replace("\\", "/"): z.getinfo(n).file_size for n in z.namelist()}
+        prefix = world._world_prefix(list(names))
     except (OSError, ValueError, zipfile.BadZipFile):
         return None
-    return [n[len(prefix):] for n in names if n.startswith(prefix)]
+    return {n[len(prefix):]: size for n, size in names.items() if n.startswith(prefix)}
 
 
 def _its_own(source: Path, paths: list[str]) -> list[str]:
@@ -636,11 +675,17 @@ def _its_own(source: Path, paths: list[str]) -> list[str]:
 
 
 def _beside_the_world(source: Path) -> list[str]:
-    """What lies in a world (a folder or a .zip) that isn't of the world itself: each data pack, and any other file."""
+    """What lies in a world (a folder or a .zip) that isn't of the world itself: each data pack, and any other file, with how
+    big it is (one of the same name may be another one)."""
     from . import world
-    names = [(Path(folder) / n).relative_to(source).as_posix() for folder, _, files in os.walk(source) for n in files] if source.is_dir() \
-        else _names_in(source) or []
-    return sorted({"/".join(n.split("/")[:2]).casefold() for n in names if n and not n.endswith("/") and not world.of_a_world(n.split("/")[0])})
+    names = {(p := Path(folder) / n).relative_to(source).as_posix(): p.lstat().st_size for folder, _, files in os.walk(source) for n in files} \
+        if source.is_dir() else _names_in(source) or {}
+    out: dict[str, int] = {}
+    for n, size in names.items():
+        if n and not n.endswith("/") and not world.of_a_world(n.split("/")[0]):
+            top = "/".join(n.split("/")[:2]).casefold()
+            out[top] = out.get(top, 0) + size
+    return sorted(f"{top}:{size}" for top, size in out.items())
 
 
 def _level_sum(source: Path) -> str:
@@ -672,7 +717,8 @@ def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
         if spec.world_source is None:  # (never a new world instead)
             raise ConfigError("the uploaded world isn't here any more; upload it again")
     _make_way(level, root)
-    packs = [p[len(level.name) + 1:] for p in _packs_files(root) if p.lower().startswith(level.name.lower() + "/")]
+    files = _packs_files(root)
+    packs = [p[len(level.name) + 1:] for p in files if files.same(p).startswith(files.same(level.name) + "/")]
     own = _its_own(there or spec.world_source, [p for p in packs if not world.of_a_world(p.split("/")[0])])
     came = {} if there else {"level": _level_sum(spec.world_source), "came": _beside_the_world(spec.world_source)}
     _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name, "own": own, **came}})
