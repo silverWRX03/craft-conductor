@@ -376,6 +376,7 @@ class Plan:
     add: list[Mod] = field(default_factory=list)
     remove: list[str] = field(default_factory=list)       # keys of pack mods it no longer has
     move: list[Mod] = field(default_factory=list)         # pack mods held at another file now
+    same: list[Mod] = field(default_factory=list)         # held at the same file, for another Minecraft than the new version's (#723)
     kept_removed: list[Mod] = field(default_factory=list)  # pack mods you removed: they stay removed
     kept_held: list[Mod] = field(default_factory=list)     # pack mods you held at another build: they stay there
     friends_add: list[Mod] = field(default_factory=list)
@@ -430,6 +431,8 @@ def plan(m, new: Pack) -> Plan:
         elif old[key] != mod.version:
             unchanged = cfg.pins.get(key) is not None and cfg.pins[key].version == old[key]
             (p.move if unchanged else p.kept_held).append(mod)  # (held at another build, or Newest: as you chose)
+        elif _held_before(cfg.pins.get(key), mod, new):
+            p.same.append(mod)
     p.kept_removed += [mod for key, mod in new.gone.items() if key in gone]
     p.remove = [k for k in old if k not in new.server and k in listed and listed[k].pack]
     mine = set(cfg.client.mods)
@@ -439,8 +442,16 @@ def plan(m, new: Pack) -> Plan:
                 p.friends_add.append(mod)
         elif mod.listed & mine and cfg.pins.get(key) is not None and cfg.pins[key].version == old_friends[key] != mod.version:
             p.friends_move.append(mod)
+        elif old_friends[key] == mod.version and _held_before(cfg.pins.get(key), mod, new):
+            p.same.append(mod)
     p.friends_remove = [k for k in old_friends if k not in new.friends and _listed_as(k) in mine]
     return p
+
+
+def _held_before(pin: Pin | None, mod: Mod, new: Pack) -> bool:
+    """Whether a mod is held at the file that the pack still has, but for an earlier version's Minecraft: its site may not
+    list that file for the new one (the pack does)."""
+    return pin is not None and pin.version == mod.version and pin.minecraft != new.minecraft
 
 
 def preview(m, version: str) -> dict:
@@ -510,7 +521,7 @@ class Change:
             if mod.key not in listed:
                 block = configmod.mod_block(ModSpec(*mod.key.split(":", 1), required=mod.required, channel=mod.channel, pack=True))
                 text = configmod.with_pin(configmod.with_mod(text, block), mod.key, Pin(mod.version, new.minecraft))
-        for mod in p.move:
+        for mod in p.move + p.same:
             text = configmod.with_pin(text, mod.key, Pin(mod.version, new.minecraft))
         for key in p.remove:
             text = configmod.with_pin(configmod.without_mod(text, *key.split(":", 1)), key, None)

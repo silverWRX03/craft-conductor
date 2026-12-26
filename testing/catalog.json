@@ -11722,5 +11722,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1335,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project): 1.0 for an older Minecraft and 1.1 for a newer one, each with a mod file of its own in overrides/mods (core-1.0.jar, then core-1.1.jar). Make a server from 1.0 and let it start. On its Updates page, press Look for a new version of the pack, See what changes, and update to 1.1. The server moves to the newer Minecraft, with core-1.1.jar in its mods folder and no core-1.0.jar. Do it again on a new server from 1.0, with a mod file of yours added to the mods folder first: now the update isn't done, and the message names your file, not the pack's. (#722)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1336,
+    "section": "0.31.5 candidate fixes",
+    "step": "Find a modpack with a version for a newer Minecraft in which some mods still have the file they had before, listed by its site for the older Minecraft only (or make one: two versions with the same file of such a mod, and of a mod for players only). Make a server from the older version, then update the pack on the Updates page. The update goes in. It doesn't say that a mod is held at a build that isn't made for the new Minecraft, and the friends' download still has the players' mod. (#723)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
