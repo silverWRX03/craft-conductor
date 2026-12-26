@@ -126,6 +126,13 @@ its fix will say which version it's in.
 - When one of the first requests of the control panel got lost (a gap in the Wi-Fi), the page stayed in English until a reload, or blank when there was no answer at all; and the sign-in page asked for a password instead of a PIN, without **Sign in with fingerprint or face** and **Pair with a code**. Each is now tried once more, and the page waits a few seconds at most for the words of its language and fills them in when they come later (#686).
 - On Linux and Mac, a world folder (or any other folder in the server's) that's a link to another disk wasn't in backups and exports, though they said they held the world. Such a backup couldn't be restored either, and after an update that failed the server couldn't start any more. What a link leads to goes along now, as with Windows' own folder links, and restoring puts it back as an ordinary folder in the server's folder. When the other disk isn't there, the backup or the export says so (#701).
 - On Linux and Mac, **Test it on a copy first** opened and changed the real world when the server's world folder is a link to another disk. The copy has a world of its own now, and the free space it needs counts it (#700).
+- A server exported on another computer couldn't be imported when **Also copy every backup to** was set to a folder this kind of computer doesn't know (a Windows drive on Linux, say). The import leaves that folder out now; choose one again in Backup settings (#705).
+- The copies of backups in the folder of **Also copy every backup to** didn't have the backup's details (settings and mod list), so one brought back from there restored the files only. The details go along now (#702).
+- After you moved the servers folder, a server didn't know its own copies of backups any more: they weren't listed, new ones went into a second folder in the cloud and in the copy folder, and the old ones were never cleaned up. They stay its own now (#707).
+- When the drive of **Also copy every backup to** was full, each backup left an unfinished file there, so it stayed full, and only Activity said that there was no copy. The unfinished file is removed now, and the message and a notice say that the copy wasn't made, and why (#708).
+- One file with a date from before 1980 (or a name in an old encoding, on Linux) stopped the whole export of a server. The file goes along now (#709).
+- A backup you had just downloaded from the cloud was deleted again by the next backup, when there were enough newer ones on the computer. It stays now until as many new backups as are kept have been made (#711).
+- The file name of an export lost the vowel signs of Hindi, Thai and other languages (#738).
 
 ## 0.31.4 (2026-12-19)
 

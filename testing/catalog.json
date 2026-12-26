@@ -11394,5 +11394,45 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1327,
+    "section": "0.31.5 candidate fixes",
+    "step": "Set Also copy every backup to on a throwaway server on Windows to a folder on this computer, and export the server. Import the export with Craft Conductor on Linux (Ubuntu), then export it there with that setting on a folder such as /home/you/copies, and import that one on Windows. Both imports work, the server starts, and Backup settings has no second folder on the imported one. (#705)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1328,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a throwaway server with Also copy every backup to on a folder of its own and, if you have a test cloud, Also copy to that cloud. Press Back up now twice: the folder has a .tar.gz and a .tar.gz.json for each. Move the servers: Craft Conductor settings → Folders → Servers → Change…, to a new folder. The Backups page still lists both copies in the cloud. Press Back up now: the new copy goes to the same folder in both places, and no second folder (the name with -2) is made. Copy the server's folder to another place, add that copy as a server of its own and back it up: it gets a folder with -2. Move the servers back: the first server still uses its own folder. (#707, #702)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1329,
+    "section": "0.31.5 candidate fixes",
+    "step": "Set Also copy every backup to on a throwaway server to a small drive (a USB stick or a small virtual disk) that has less room left than one backup takes. Press Back up now: the backup is made, the message says that it couldn't be copied to its second folder because the drive is full, and the drive has no .part file. With Discord or notifications set up, one notice says the same; a second backup sends no other one. Make room and press Back up now: it's copied. Take the drive out and back up again: the message says that the folder isn't there. (#708)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1330,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a throwaway server's folder (server) make a file and give it a date from before 1980: in PowerShell, (Get-Item old.txt).LastWriteTime = '1975-01-01'. Name the server मेरा सर्वर (its message in the server list). Press Export server… and Export. The export is made, its file name has the whole name of the server, and old.txt is in it. Import it as another server: it has old.txt. (#709, #738)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1331,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a test cloud and Also copy to it on, on a throwaway server that keeps 3 backups: make 4 backups, so that the oldest is Cloud only. Press Download at it: it's in the list. Press Back up now: the downloaded one is still in the list, and Restore… works on it. Make two more backups: after the third new one it's gone from the list, and still in the cloud. (#711)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
