@@ -11602,5 +11602,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1357,
+    "section": "0.31.5 candidate fixes",
+    "step": "In the mod browser of a throwaway server, tick five mods that run on both sides. Press Add, and pull the network plug (or switch Wi-Fi off) right after. The message says how many were added and names the ones that were skipped, with the reason. Those stay ticked. The added ones are on the Mods page, tagged Both. With the network back, Add takes the rest. (#718)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
