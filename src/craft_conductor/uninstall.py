@@ -387,13 +387,13 @@ def _look_in(folder: Path | str, failed: dict[str, OSError] | None = None) -> tu
 
 class Looked:
     """What was found in the folders of the games (``_played_through``): they may hold ten thousands of folders, and the list,
-    the question's count and the next tick all need it. Only the links are kept, with the folders that couldn't be looked in,
-    and they're used again for ``KEEP`` seconds. Whoever shows the list has one of these. It's never used for the deleting:
-    right before each part everything is looked at anew (``delete_paths``)."""
+    the question's count and the next tick all need it. Only the links are kept, and they're used again for ``KEEP`` seconds;
+    not when a folder couldn't be looked in, as it may be all right the next time. Whoever shows the list has one of these. It's
+    never used for the deleting: right before each part everything is looked at anew (``delete_paths``)."""
     KEEP = 30.0
 
     def __init__(self) -> None:
-        self._found: dict[tuple[str, bool], tuple[float, list[str], dict[str, OSError]]] = {}
+        self._found: dict[tuple[str, bool], tuple[float, list[str]]] = {}
         self._one = threading.Lock()   # (two lists asked for at once: the second one waits for what the first one finds)
 
     def links(self, top: str, deep: bool, skip: Iterable[str], failed: dict[str, OSError]) -> list[str]:
@@ -401,14 +401,17 @@ class Looked:
         couldn't be looked at goes in ``failed``."""
         with self._one:
             self._found = {k: v for k, v in self._found.items() if time.monotonic() - v[0] < self.KEEP}
-            if (top, deep) not in self._found:
-                links, wrong, todo = [], {}, [top]
+            wrong: dict[str, OSError] = {}
+            if (top, deep) in self._found:
+                links = self._found[top, deep][1]
+            else:
+                links, todo = [], [top]
                 while todo:
                     inside, found, _ = _look_in(todo.pop(), wrong)
                     links += found
                     todo += inside if deep else []
-                self._found[top, deep] = time.monotonic(), links, wrong
-            _, links, wrong = self._found[top, deep]
+                if not wrong:
+                    self._found[top, deep] = time.monotonic(), links
         within = os.path.join(os.path.normcase(top), "")
         out = tuple(os.path.join(x, "") for x in skip if x.startswith(within))
         # (what's gone since then is no reason to keep anything)
