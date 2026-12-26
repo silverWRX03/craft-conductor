@@ -11290,5 +11290,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1311,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, on a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers, Alpha and Sky, press Play on this computer on each with the Minecraft Launcher, and make a single-player world in Alpha's installation. In the launcher, make an installation of your own with a new, empty folder as its game folder, and close the launcher. In a Command Prompt, make its saves folder a link to Alpha's: mklink /J \"<your installation's folder>\\saves\" \"%APPDATA%\\.minecraft\\craft-conductor\\alpha\\saves\". Open Uninstall Craft Conductor?, and tick Delete the games it set up in launchers: under For you to do it says that Alpha's saves folder wasn't deleted, because the saves folder of your installation is kept and leads to it, and the world isn't in the number of worlds that go. Press Uninstall: Alpha and Sky are gone from the launcher, Sky's folder is gone, of Alpha's folder only saves is left, the report says the same as the list, and your own installation still opens the world (#684).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

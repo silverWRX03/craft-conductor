@@ -1038,7 +1038,7 @@ def test_folders_are_only_listed_once_each(world, monkeypatch):
     for n in range(20):
         (world["alpha"] / "server" / "world" / "maps" / str(n)).mkdir(parents=True)
     seen, real = [], uninstall._look_in
-    monkeypatch.setattr(uninstall, "_look_in", lambda folder: seen.append(str(folder)) or real(folder))
+    monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(str(folder)) or real(folder, *rest))
     for choices in ({}, {"servers": True}, {"backups": True}, {"servers": True, "backups": True}):
         seen.clear()
         _parts(world, **choices)
@@ -2429,16 +2429,19 @@ def test_what_stays_and_goes_when_an_installation_changed_meanwhile(games):
     assert not report.failed and str(games["alpha_game"]) in " ".join(report.removed) and '"Sky" changed' in " ".join(report.manual)
 
 
+class Closed(uninstall.SystemRunner):
+    """The real deleting, with every launcher closed."""
+
+    def launcher_running(self, key):
+        return False
+
+
 def _changed(games, change) -> uninstall.Report:
     """A real uninstall of the games, with the launcher's installations changed by ``change`` after the plan."""
     parts = _games_parts(games, games=True)
     data = _profiles(games)
     change(data["profiles"])
     (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
-
-    class Closed(uninstall.SystemRunner):
-        def launcher_running(self, key):
-            return False
     return uninstall.run(parts, runner=Closed())
 
 
@@ -2481,6 +2484,166 @@ def test_the_folder_around_the_games_stays_when_an_installation_plays_in_it_now(
     report = _changed(games, change)
     assert not report.failed and (ours / "saves" / "New World" / "level.dat").read_bytes() == b"world" and games["sky_game"].is_dir()
     assert f'{ours} is also the game folder of the installation "Sky", so it stays with its worlds' in " ".join(report.manual)
+
+
+def _files(folder: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(folder)): p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+PLAYED = {   # (whose folder has a link in it -> the link, what in Alpha's folder it leads to, how many of the three worlds go)
+    "your own": ("user/mine/saves", "saves", 1),
+    "your own, one world": ("user/mine/saves/Shared", "saves/Survival", 2),
+    "your own, all of it": ("user/mine/old/alpha", ".", 1),
+    "your own, only the mods": ("user/mine/mods", "mods", 3),
+    "your own, a file": ("user/mine/options.txt", "options.txt", 3),
+    "Sky, changed": ("sky_game/saves/Shared", "saves/Survival", 1),
+    "in the launcher's own folder": ("mc/saves", "saves", 1),
+    "in the launcher's own folder, one world": ("mc/saves/Shared", "saves/Survival", 2),
+    "one of Prism's": ("instances/My Pack/.minecraft/saves", "saves", 1),
+    "one in a folder of yours in Craft Conductor's": ("ours/half-done/saves", "saves", 1),
+    "one in the home folder": ("user/saves/Shared", "saves/Survival", 2),
+}
+
+
+@pytest.mark.parametrize("further", [False, True], ids=["straight", "by way of another link"])
+@pytest.mark.parametrize("when", ["there already", "made meanwhile"])
+@pytest.mark.parametrize("who", PLAYED)
+def test_what_another_game_leads_to_with_a_link_stays(games, tmp_path, who, when, further):
+    """The worlds went, though the person's own installation plays them (#684); the list says that they stay."""
+    where, inside, worlds = PLAYED[who]
+    top, _, rest = where.partition("/")
+    link, target = games[top] / rest, games["alpha_game"] / inside
+    (games["alpha_game"] / "options.txt").write_text("fov:90", encoding="utf-8")
+    if "Sky" in who or "home" in who:
+        data = json.loads(games["profiles_text"])
+        data["profiles"]["craft-conductor-sky" if "Sky" in who else "4f1c0e0a2b"]["gameDir"] = str(games["user"] / "my-sky" if "Sky" in who else games["user"])
+        (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data), encoding="utf-8")
+    link.parent.mkdir(parents=True, exist_ok=True)
+
+    def make():
+        if "a file" in who:
+            if further:
+                pytest.skip("the same as a folder")
+            try:
+                link.symlink_to(target)
+            except OSError:
+                pytest.skip("this computer doesn't let the tests make links")
+        elif further:
+            _link(link, tmp_path / "other-drive" / "games", _any_link_kind())
+            _link(tmp_path / "other-drive" / "games" / "on", target, _any_link_kind())
+        else:
+            _link(link, target, _any_link_kind())
+    by = tmp_path / "other-drive" / "games" / "on" if further else link
+    line = f"{target} wasn't deleted, because {by} is kept and leads to it"
+    if when == "there already":
+        make()
+    parts = _games_parts(games, games=True)
+    launcher = next(p for p in parts if "Launcher games" in p.label and "Minecraft" in p.label)
+    if when == "there already":
+        assert launcher.manual.count(line) == 1 and "see what's left for you to do" in launcher.action, launcher
+        assert f"with the {worlds} world" in launcher.action, launcher.action
+        assert not any(_under(target, p) or _under(p, target) for p in launcher.paths)
+    else:
+        make()
+    before = _files(target) if target.is_dir() else target.read_bytes()
+    report = uninstall.run(parts, runner=Closed())
+    assert (_files(target) if target.is_dir() else target.read_bytes()) == before and before and os.path.lexists(link)
+    assert not report.failed and " ".join(report.manual).count(line) == 1, report
+    # (the rest goes, the installation too)
+    assert "craft-conductor-alpha" not in _profiles(games)["profiles"] and not (games["ours"] / "servers.json").exists()
+    assert games["sky_game"].exists() is ("Sky" in who) and not games["p_alpha"].exists()
+    assert inside in (".", "mods") or not (games["alpha_game"] / "mods").exists()
+
+
+@pytest.mark.parametrize("when", ["there already", "made meanwhile"])
+def test_a_prism_game_that_your_own_installation_leads_to_stays(games, when):
+    link, target = games["user"] / "mine" / "saves", games["p_alpha"] / ".minecraft" / "saves"
+    line = f"{target} wasn't deleted, because {link} is kept and leads to it"
+    if when == "there already":
+        _link(link, target, _any_link_kind())
+    part = next(p for p in _games_parts(games, games=True) if "Prism" in p.label)
+    if when == "there already":
+        assert line in part.manual and part.action.startswith('deleted: the instance "Alpha"; your other instances stay')
+    else:
+        _link(link, target, _any_link_kind())
+    report = uninstall.run([part], runner=Closed())
+    assert (target / "World" / "level.dat").read_bytes() == b"level" and not (games["p_alpha"] / "instance.cfg").exists()
+    assert " ".join(report.manual).count(line) == 1 and not report.failed
+
+
+def test_an_open_launcher_isnt_told_to_delete_what_stays(games):
+    """The report names the folders to delete by hand then: not the one with the worlds that your own installation plays."""
+    for link, game in (("saves", games["alpha_game"]), ("mods", games["p_alpha"] / ".minecraft")):
+        _link(games["user"] / "mine" / link, game / link, _any_link_kind())
+    report = uninstall.run(_games_parts(games, games=True), runner=GameRunner(games["user"], running=("minecraft", "prism")))
+    told = [line for line in report.manual if "is open" in line]
+    assert len(told) == 2 and str(games["sky_game"]) in told[0] and str(games["p_alpha"] / "instance.cfg") in told[1]
+    for line, held in zip(told, (games["alpha_game"] / "saves", games["p_alpha"] / ".minecraft" / "mods")):
+        folders = line.split("folders: ")[1].split(", ")
+        assert not any(_under(held, f) or _under(f, held) for f in folders), folders
+
+
+def test_a_link_around_the_games_keeps_nothing(games):
+    """One to .minecraft, or to what holds that, isn't one to a game."""
+    for name, target in (("launcher", games["mc"]), ("roaming", games["mc"].parent), ("home", games["user"])):
+        _link(games["user"] / "mine" / name, target, _any_link_kind())
+    parts = _games_parts(games, games=True)
+    assert "with the 3 worlds in them" in " ".join(p.action for p in parts) and not any("is kept and leads to it" in (p.manual or "") for p in parts)
+    report = uninstall.run(parts, runner=Closed())
+    assert not games["ours"].exists() and not games["p_alpha"].exists() and "is kept and leads to it" not in " ".join(report.manual)
+
+
+def test_a_link_in_a_game_that_goes_keeps_nothing(games):
+    """Alpha's to Sky's worlds, when both go: also when your own installation is the folder they're in."""
+    _link(games["alpha_game"] / "saves" / "Linked", games["sky_game"] / "saves", _any_link_kind())
+    data = json.loads(games["profiles_text"])
+    data["profiles"]["4f1c0e0a2b"]["gameDir"] = str(games["ours"])
+    (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data), encoding="utf-8")
+    parts = _games_parts(games, games=True)
+    assert not any("is kept and leads to it" in (p.manual or "") for p in parts)
+
+
+def test_a_big_minecraft_folder_isnt_looked_through(games, monkeypatch):
+    deep = games["mc"] / "saves" / "Old" / "region"
+    deep.mkdir(parents=True)
+    (games["user"] / "Documents" / "all").mkdir(parents=True)
+    data = json.loads(games["profiles_text"])
+    data["profiles"]["4f1c0e0a2b"]["gameDir"] = str(games["user"])   # (one that plays in the home folder)
+    (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data), encoding="utf-8")
+    seen, real = [], uninstall._look_in
+    monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(Path(folder)) or real(folder, *rest))
+    _games_parts(games, games=True)
+    assert games["mc"] / "saves" in seen and deep.parent not in seen and games["user"] / "Documents" not in seen
+    seen.clear()
+    _games_parts(games)   # (nothing goes: nothing to look for)
+    assert games["mc"] not in seen
+
+
+@pytest.mark.parametrize("when", ["there already", "since the list"])
+@pytest.mark.parametrize("where", ["mine", "mine/config/deep", "AppData/Roaming/.minecraft/saves"])
+def test_the_games_stay_when_a_folder_cant_be_looked_at(games, monkeypatch, where, when):
+    """A link in it may lead to them."""
+    locked, real = games["user"] / where, os.scandir
+    locked.mkdir(parents=True, exist_ok=True)
+
+    def scandir(path="."):
+        if os.path.normcase(str(path)) == os.path.normcase(str(locked)):
+            raise PermissionError(13, "Access is denied", str(path))
+        return real(path)
+    before = {name: _files(games[name]) for name in ("ours", "versions", "p_alpha")}
+    if when == "there already":
+        monkeypatch.setattr(os, "scandir", scandir)
+    parts = _games_parts(games, games=True)
+    monkeypatch.setattr(os, "scandir", scandir)
+    line = f"{locked} couldn't be looked at (Access is denied), and a link in it may lead to these games, so they stay"
+    if when == "there already":
+        for p in parts[:2]:
+            assert p.paths == [] and p.action.startswith("listed for you: the inst") and p.manual is None
+        assert "with the 3 worlds in them" in parts[0].action
+    report = uninstall.run(parts, runner=Closed())
+    monkeypatch.setattr(os, "scandir", real)
+    assert {name: _files(games[name]) for name in before} == before and " ".join(report.manual).count(line) == 2 and not report.failed
+    assert ("craft-conductor-alpha" in _profiles(games)["profiles"]) is (when == "there already")
 
 
 def test_a_version_that_another_installation_uses_now_stays_with_its_loader(games):

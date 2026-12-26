@@ -5378,5 +5378,6 @@
   "The modpack wanted remote control of the server on; it stays off.": "Das Modpack wollte die Fernsteuerung des Servers einschalten; sie bleibt aus.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "Das Modpack brachte eine eigene Liste mit Operatoren oder zugelassenen Spielern mit; sie wurde nicht verwendet.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} wurde nicht gelöscht, weil {link} bleibt und dorthin führt (ein Link oder eine Junction)",
-  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} führt zu {target} (ein Link oder eine Junction), und sonst wurde dort nichts gelöscht"
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} führt zu {target} (ein Link oder eine Junction), und sonst wurde dort nichts gelöscht",
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "{path} ließ sich nicht ansehen ({why}), und ein Link darin könnte zu diesen Spielen führen, deshalb bleiben sie; lösche sie selbst, wenn du sie nicht willst"
 }
