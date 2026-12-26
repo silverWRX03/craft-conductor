@@ -11378,5 +11378,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1325,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Linux, with a throwaway server that's off: move its world folder to a folder elsewhere (another disk, if there is one) and put a symbolic link to it in its place (ln -s /path/to/world server/world). Start the server, build something, stop it. Press Back up now, then Export server… with the world ticked. Build something else, then restore that backup (Roll back the whole server) and start: the world is as it was at the backup, server/world is an ordinary folder now, and the folder elsewhere still has what you built last. Import the export as another server and start it: its world is there too. Then make the link again to a folder that isn't there: Back up now fails and names world. (#701)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1326,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Linux, with a throwaway server on an older Minecraft whose world folder is a symbolic link to a folder elsewhere: stop it and note the date and time of that folder's level.dat. On Updates, press Test it on a copy first for a newer Minecraft and let it finish. The report says that it worked, and the real level.dat still has the same date and time. Start the server: it runs on the older Minecraft with its world as it was. (#700)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

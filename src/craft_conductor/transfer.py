@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from . import (__version__, clientpack, config as configmod, lock as lockmod, modpack, packupdate, parts, private,
+from . import (__version__, backup, clientpack, config as configmod, lock as lockmod, modpack, packupdate, parts, private,
                safearchive, secretzip)
 from .properties import SECRET_KEYS
 from .config import ConfigError
@@ -62,16 +62,12 @@ class NeedsPassword(TransferError):
         self.locked = locked
 
 
-def _walk(base: Path):
-    for dirpath, dirnames, filenames in os.walk(base):
-        rel = Path(dirpath).relative_to(base)
-        if rel == Path("."):
-            dirnames[:] = [d for d in dirnames if d not in SKIP_IN_SERVER]
-        dirnames[:] = [d for d in dirnames if not (Path(dirpath) / d).is_symlink()]
-        for f in filenames:
-            p = Path(dirpath) / f
-            if f not in SKIP_NAMES and not p.is_symlink() and p.is_file():
-                yield p, (rel / f).as_posix()
+def _walk(base: Path, never=(), gone=lambda rel, e: None):
+    """The files of a folder that go in an export, by their name in it. A link's are those it leads to (a .zip holds
+    no links); ``gone`` is told of one that leads nowhere."""
+    for path, rel in backup.Links(base, never).walk(SKIP_IN_SERVER, gone):
+        if rel.rsplit("/", 1)[-1] not in SKIP_NAMES:
+            yield path, rel
 
 
 def export_name(name: str) -> str:
@@ -202,8 +198,13 @@ def export(manager, dest: Path, include_backups: bool = False, say: Callable[[st
                 if time.monotonic() - last > 5:
                     say(f"exporting: {files} files so far")
                     last = time.monotonic()
+
+            def gone(rel: str, e: OSError) -> None:
+                if "world" in holds and parts.part_of(rel, level) == "world":  # (an export without it says it has one)
+                    raise e
+                log.warning("the export is made without %s: %s", rel, e)
             if server_dir.is_dir():
-                for path, rel in _walk(server_dir):
+                for path, rel in _walk(server_dir, [cfg.backups.dir], gone):
                     if path.is_relative_to(cfg.backups.dir):
                         continue
                     if not keep_secrets:

@@ -69,7 +69,9 @@ def part_of(rel: str, level: str = "world") -> str | None:
 
 def split(server_dir, level: str = "world"):
     """(path, part) for what's in a server folder: each top-level file and folder, and inside the
-    folders that hold several parts (MIXED), what's in them."""
+    folders that hold several parts (MIXED), what's in them, also when one is a link (but not a link to a
+    folder above it: that one is itself)."""
+    top = server_dir.resolve()
     def walk(folder, prefix: str):
         try:
             entries = sorted(folder.iterdir(), key=lambda p: p.name)
@@ -77,7 +79,7 @@ def split(server_dir, level: str = "world"):
             return
         for entry in entries:
             rel = f"{prefix}{entry.name}"
-            if rel in MIXED and entry.is_dir() and not entry.is_symlink():
+            if rel in MIXED and entry.is_dir() and entry.resolve() not in (top, *top.parents):
                 yield from walk(entry, rel + "/")
             else:
                 yield rel, part_of(rel, level)

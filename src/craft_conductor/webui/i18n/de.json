@@ -5389,5 +5389,6 @@
   "It looks like these mods are the problem: {mods} (its file is damaged: \"{file}\")": "Anscheinend sind diese Mods das Problem: {mods} (ihre Datei ist beschädigt: „{file}“)",
   "{mod}: its file is damaged.": "{mod}: ihre Datei ist beschädigt.",
   "{mod} (Craft Conductor's own helper for players' ping): its file is damaged.": "{mod} (Craft Conductors eigener Helfer für den Ping der Spieler): ihre Datei ist beschädigt.",
-  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path} ließ sich nicht ansehen ({why}), und ein Link darin könnte hierher führen, deshalb bleibt das alles; lösche es selbst, wenn du es nicht willst"
+  "{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it yourself if you don't want it": "{path} ließ sich nicht ansehen ({why}), und ein Link darin könnte hierher führen, deshalb bleibt das alles; lösche es selbst, wenn du es nicht willst",
+  "{folder} is a link to a folder that isn't there (is its disk plugged in?)": "{folder} ist ein Link zu einem Ordner, der nicht da ist (ist sein Laufwerk angeschlossen?)"
 }
