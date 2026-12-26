@@ -1655,6 +1655,169 @@ def test_they_have_their_names_back_without_the_modpack(setup, http, modrinth, s
     assert (setup.server / "readme.txt.old").read_text() == "mine"
 
 
+@pytest.fixture
+def as_here(tmp_path):
+    """A path as this computer's disk takes it: on Windows and most Macs "A.toml" and "a.toml" are one file, on Linux two."""
+    (tmp_path / "capitals").touch()
+    return str.lower if (tmp_path / "CAPITALS").exists() else str
+
+
+TWO_NAMES = {   # (what a modpack has by two names, in this order; and its other version)
+    "its files": ({"config/A.toml": "1", "config/a.toml": "2", "Kubejs/b.js": "1", "kubejs/b.js": "2", "Kubejs/c.js": "1", "scripts/Deep/D.zs": "1", "Scripts/deep/d.zs": "2",
+                   "mods/Own-1.0.jar": "PK 1", "mods/own-1.0.jar": "PK 2", "Mods/other-1.0.jar": "PK 1"},
+                  {"config/a.toml": "3", "config/A.toml": "4", "KUBEJS/b.js": "3", "Scripts/Deep/d.zs": "3", "scripts/deep/D.zs": "4", "mods/OWN-1.0.jar": "PK 3"}),
+    "its world": ({"World/level.dat": "1", "World/region/r.0.0.mca": "1", "world/level.dat": "2", "world/region/r.1.1.mca": "2"},
+                  {"world/level.dat": "3", "WORLD/region/r.0.0.mca": "4"}),
+    "its world's land": ({"World/level.dat": "1", "World/region/r.0.0.mca": "1", "world/region/r.0.0.mca": "2", "world/datapacks/p.zip": "2"},
+                         {"World/level.dat": "3", "world/region/r.0.0.mca": "4"}),
+    "its world with the Nether beside it": ({"World/level.dat": "1", "World_Nether/level.dat": "1", "world_nether/level.dat": "2", "world_nether/DIM-1/region/r.0.0.mca": "2"},
+                                            {"WORLD/level.dat": "3", "world_nether/level.dat": "3"}),
+}
+
+
+@pytest.mark.parametrize("then", ["the same one", "its other version", "no modpack"])
+@pytest.mark.parametrize("what", TWO_NAMES)
+def test_a_modpack_with_a_file_by_two_names(setup, http, modrinth, as_here, what, then):
+    """The names differ in capitals only: the first of the two was taken for one of the person's, and kept as such."""
+    one, other = TWO_NAMES[what]
+
+    def there():
+        return {as_here(k): v.decode() for k, v in everything_in(setup.server).items() if v[-1:].isdigit() and len(v) < 5}
+    setup.first_try("late", **(sent := pack(http, modrinth, **one)))
+    assert there() == {as_here(k): v for k, v in one.items()}
+    if then != "the same one":
+        sent, one = (without(sent), {}) if then == "no modpack" else (pack(http, modrinth, **other), other)
+    for last in (False, True):
+        setup.is_down = False if last else "late"
+        assert setup.restart().again(**sent)[0] == 200
+        job = setup.wait()
+        assert job["ok"] is last and "kept as" not in job["message"] + "\n".join(activity(setup)), job["message"]
+        assert there() == {as_here(k): v for k, v in one.items()}
+        assert not [p for p in setup.server.rglob("*") if ".old" in p.name or "-old" in p.name or p.name.endswith(".disabled")]
+
+
+@pytest.mark.parametrize("name, kept", [("Config/A.toml", "config/a.toml.old"), ("Mods/PACKED-1.0.jar", "mods/packed-1.0 (2).jar.disabled")])
+def test_ones_own_file_by_its_name_in_other_capitals(setup, http, modrinth, as_here, name, kept):
+    """...makes way once for the two of the modpack's, and comes back without it. (On Linux it's in nobody's way.)"""
+    setup.first_try("late", port=25599)
+    (setup.server / name).parent.mkdir(exist_ok=True)
+    (setup.server / name).write_text("PK mine")
+    at = as_here(kept if as_here(name) != name else name)
+    files = {"config/a.toml": "1", "config/A.toml": "2", "mods/packed-1.0.jar": "PK 1", "mods/Packed-1.0.jar": "PK 2"}
+
+    def mine():
+        return [as_here(k) for k, v in everything_in(setup.server).items() if v == b"PK mine"]
+    for last in (False, True):
+        setup.is_down = False if last else "late"
+        assert setup.restart().again(**(sent := pack(http, modrinth, **files)))[0] == 200 and setup.wait()["ok"] is last
+        assert mine() == [at]
+    assert (setup.wait()["message"].splitlines()[1:] == [KEPT_FILES.format(kept)]) is (at != name)
+
+
+@pytest.mark.parametrize("last", [False, True])
+def test_ones_own_file_in_other_capitals_comes_back(setup, http, modrinth, as_here, last):
+    """``last``: it's the same as the first of the modpack's two, so it only makes way for the second one."""
+    setup.first_try("late", port=25599)
+    (setup.server / "config").mkdir(exist_ok=True)
+    (setup.server / "config" / "A.TOML").write_text("1" if last else "mine")
+    setup.is_down = "late"
+    sent = pack(http, modrinth, **{"config/a.toml": "1", "config/A.toml": "2"})
+    for _ in range(2):
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    setup.is_down = False
+    assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
+    assert {as_here(k): v for k, v in the_rest(setup).items()} == {as_here("config/A.TOML"): "1" if last else "mine"}
+
+
+@pytest.mark.parametrize("during", [False, True])
+def test_ones_own_world_by_its_name_in_other_capitals(setup, http, modrinth, as_here, during):
+    """It makes way as a whole, with its Nether, for a modpack that has its own by two names; also one that's put there while that goes in."""
+    setup.first_try("late", port=25599)
+    real, yours = packupdate.copy_member, {"level.dat": OTHER, "region/r.0.0.mca": b"mine", "datapacks/hers.zip": b"mine"}
+
+    def put_it_there():
+        for k, v in {**{f"world/{k}": v for k, v in yours.items()}, "WORLD_NETHER/level.dat": OTHER}.items():
+            (setup.server / k).parent.mkdir(parents=True, exist_ok=True)
+            (setup.server / k).write_bytes(v)
+
+    def copy(z, member, folder, parts):
+        if during and parts == ("world", "region", "r.1.1.mca"):
+            put_it_there()
+        return real(z, member, folder, parts)
+    sent = pack(http, modrinth, **TWO_NAMES["its world"][0])
+    if not during:
+        put_it_there()
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(packupdate, "copy_member", copy)
+        setup.is_down = "late"
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    setup.is_down = False
+    assert setup.again(**sent)[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    assert everything_in(setup.server / "world-old") == yours and KEPT.format("world-old") in job["message"].splitlines()
+    assert sorted(as_here(p.name) for p in setup.server.glob("*_*") if (p / "level.dat").exists()) == [as_here("WORLD_NETHER") if as_here is str else "world-old_nether"]
+    assert setup.level() == b"2" and (setup.server / "world" / "region" / "r.1.1.mca").read_bytes() == b"2"
+
+
+def test_the_list_of_a_modpacks_files_is_read_once(setup, http, modrinth, monkeypatch):
+    """...when a file is in the way of each of them (all of the modpack unzipped there by hand): it was read for each one."""
+    files = {f"config/{n}.toml": f"the pack's {n}" for n in range(40)}
+    setup.first_try("late", port=25599)
+    (setup.server / "config").mkdir(exist_ok=True)
+    for k in files:
+        (setup.server / k).write_text("mine" if k.endswith("7.toml") else files[k])
+    read, real = [], setupmod._packs_files
+    monkeypatch.setattr(setupmod, "_packs_files", lambda root: (read.append(1), real(root))[1])
+    assert setup.again(**pack(http, modrinth, **files))[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    assert len(read) < 10
+    assert the_rest(setup).items() >= {**files, **{f"config/{n}.toml.old": "mine" for n in (7, 17, 27, 37)}}.items()
+
+
+def test_the_list_thats_kept_up_with_is_the_one_on_the_disk(tmp_path):
+    """Also after it's gone, or was changed by something else."""
+    (server := tmp_path / "server").mkdir()
+    (tmp_path / ".craft-conductor").mkdir()
+    setupmod.mark_pending(tmp_path)
+
+    def put(name, data):
+        setupmod.put_packs_file(tmp_path, server, ("config", name), lambda folder: ((folder / "config").mkdir(exist_ok=True), (folder / "config" / name).write_bytes(data)) and None)
+        assert dict(setupmod._so_far(tmp_path)) == dict(setupmod._packs_files(tmp_path))
+    for name, data in (("a", b"1"), ("b", b"1"), ("a", b"2"), ("c", b"1")):
+        put(name, data)
+    setupmod.packs_files_out(tmp_path, server)
+    assert setupmod._so_far(tmp_path) == {} and not (server / "config").exists()
+    put("a", b"1")
+    path = setupmod._packs_list(tmp_path)
+    path.write_bytes(path.read_bytes() + b'\n["config/z", "new"]\n["config/z')
+    put("b", b"1")
+    assert set(setupmod._so_far(tmp_path)) == {"config/a", "config/b", "config/z"}
+
+
+@pytest.mark.parametrize("then", ["the same choices", "no modpack", "another world"])
+def test_what_was_put_in_the_worlds_place_while_it_was_set_aside_stays(setup, http, modrinth, then):
+    """Craft Conductor was closed while a modpack went in: only the modpack's data packs are in the world's folder then."""
+    sent = pack(http, modrinth, **DATA_PACKS)
+    setup.first_try("late", **sent, world=setup.upload())
+    aside, there = setupmod._aside(setup.root), setup.server / "world"
+    aside.parent.mkdir(parents=True, exist_ok=True)
+    there.rename(aside)
+    setupmod.put_packs_file(setup.root, setup.server, ("world", "datapacks", "p.zip"),
+                            lambda folder: ((folder / "world" / "datapacks").mkdir(parents=True, exist_ok=True), (folder / "world" / "datapacks" / "p.zip").write_bytes(b"pack")) and None)
+    (there / "datapacks" / "hers.zip").write_bytes(b"mine")
+    if then == "no modpack":
+        sent = without(sent)
+    assert setup.restart().again(**sent, **({"world": setup.other(), "replace_world": True} if then == "another world" else {}))[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    at = setup.server / ("world-old" if then == "another world" else "world")
+    assert (at / "level.dat").read_bytes() == WORLD and (at / "datapacks" / "hers.zip").read_bytes() == b"mine"
+    assert setup.level() == (OTHER if then == "another world" else WORLD)
+    assert (there / "datapacks" / "p.zip").exists() is (then != "no modpack")
+
+
 @pytest.mark.parametrize("cut_off", [False, True])
 @pytest.mark.parametrize("then", ["the same modpack", "no modpack", "one was changed after the try"])
 def test_what_the_test_start_writes_in_the_modpacks_files_isnt_the_persons(setup, http, modrinth, monkeypatch, then, cut_off):
@@ -1789,20 +1952,21 @@ def test_a_world_copied_there_during_a_try_makes_way_too(setup, http, modrinth, 
     assert {k: here.get(k) for k in BY_HAND} == BY_HAND
 
 
-@pytest.mark.parametrize("added", ["datapacks/hers.zip", "notes.txt", None])
+@pytest.mark.parametrize("added", ["datapacks/hers.zip", "notes.txt", "datapacks/came.zip", "datapacks/folder/pack.mcmeta", None])
 @pytest.mark.parametrize("which", ["upload", "own"])
 def test_what_was_put_in_the_world_of_the_first_try_stays_with_it(setup, http, modrinth, tmp_path, monkeypatch, which, added):
-    """Another world is chosen: the one before went, with the data pack that the person had put in it since."""
+    """Another world is chosen: the one before went, with the data pack that the person had put in it since, also in the place
+    of the one that came with it."""
     was = {"level.dat": WORLD, "datapacks/came.zip": b"came", "datapacks/folder/pack.mcmeta": b"came", "region/r.0.0.mca": b"came"}
     sent = pack(http, modrinth, **DATA_PACKS)   # (what the modpack put in it isn't the person's)
     setup.first_try("late", **sent, world=of_the_person(setup, tmp_path, monkeypatch, which, was))
     if added:
-        (setup.server / "world" / added).write_bytes(b"mine")
+        (setup.server / "world" / added).write_bytes(b"one of mine")
     assert setup.again(port=25599, world=setup.other(), replace_world=True)[0] == 200
     job = setup.wait()
     assert job["ok"] and setup.level() == OTHER, job["message"]
     if added:
-        assert everything_in(setup.server / "world-old") == {**was, added: b"mine"} and job["message"].splitlines()[1:] == [KEPT.format("world-old")]
+        assert everything_in(setup.server / "world-old") == {**was, added: b"one of mine"} and job["message"].splitlines()[1:] == [KEPT.format("world-old")]
     else:
         assert setup.worlds() == ["world"] and "\n" not in job["message"]
 
