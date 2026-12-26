@@ -586,15 +586,23 @@ def another_pack_version(note: dict, m) -> bool:
     return isinstance(then, dict) and now is not None and (then.get("project"), then.get("version")) != (now.project, now.version)
 
 
+def _pack_put_right(m) -> str:
+    """An update of the modpack that was cut off, put right once the server's files are back: before the list of what's
+    installed changes, which tells whether it had finished, and before the mods are judged by the settings."""
+    from . import packupdate
+    return packupdate.recover(m, packupdate.went_in(m))
+
+
 def restore_files(archive: Path, m) -> tuple[dict, str]:
     """Put the server's files back, and the list of what's installed with them (the command line's restore; its settings
     stay as they are now): backup.restore's answer, and what to say about the owner's own mod files, treated as in
-    roll_back, and about mods that aren't in the settings any more (a line each; "": nothing)."""
+    roll_back, about mods that aren't in the settings any more, and about an update of the modpack that was cut off
+    (a line each; "": nothing)."""
     note = load(archive) or {}
     then = _lock_then(note)
     before = _before(m) if then is None else {}
     result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
-    own, gone, said = _own_names(result["own"]), [], ""
+    own, gone, said, pack = _own_names(result["own"]), [], "", _pack_put_right(m)
     if then is not None:
         def stays(x) -> bool:
             return _stays(archive, "world" if x.datapack else "mods")
@@ -614,7 +622,7 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
         log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
     if then is None:
         said = _found(archive, m, before)
-    return result, "\n".join(filter(None, [_kept(own) if own else "", said]))
+    return result, "\n".join(filter(None, [_kept(own) if own else "", said, pack]))
 
 
 def roll_back(archive: Path, m) -> str:
@@ -637,7 +645,7 @@ def roll_back(archive: Path, m) -> str:
     own, also = _own_names(result["own"]), [*left, *result["said"]]  # (``also``: each on a line of its own, as the page translates a message)
     forget = getattr(m, "forget_interrupted_update", lambda *a: "")  # (this backup was chosen: an interrupted
     if note is None:                                                 # update mustn't put another one back)
-        also += [x for x in [_found(archive, m, before), forget()] if x]
+        also += [x for x in [_pack_put_right(m), _found(archive, m, before), forget()] if x]
         if own:
             also.append(_kept(own))
         return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
