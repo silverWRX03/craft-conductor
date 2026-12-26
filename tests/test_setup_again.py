@@ -1961,7 +1961,7 @@ def test_every_choice_comes_back(setup):
     # A field added to the form later has to be looked at here too. (Not in the form when a setup is opened again:
     # the control panel's own network switch, and what only says that a warning was seen.)
     looked_at = {*CHOSEN, *staged, "world", "network_access", "whitelist_off_ok", "world_older_ok",
-                 "port_chosen", "world_source", "reachable", "unfinished", "settings_before", "kept_worlds", "port_used_by"}   # (these seven aren't the person's)
+                 "port_chosen", "world_source", "reachable", "unfinished", "settings_before", "kept_worlds", "kept_files", "port_used_by"}   # (these eight aren't the person's)
     assert {f.name for f in dataclasses.fields(setupmod.SetupSpec)} == looked_at
 
 
