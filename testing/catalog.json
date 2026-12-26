@@ -11778,5 +11778,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1342,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make an .mrpack whose modrinth.index.json asks for a build of the loader that doesn't exist (fabric-loader 0.15.99, or neoforge 21.1.999), and make a server from it. The setup stops with \"Fabric 0.15.99 isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml\" (or NeoForge's), not with only a web address. Still on the setup page, choose another modpack (or none) and press Create my server: the server is made. (#734)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

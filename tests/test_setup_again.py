@@ -705,6 +705,25 @@ def test_a_modpacks_settings_that_no_page_has_are_said_too(setup, http, modrinth
     assert page == [("difficulty", "normal", "hard"), *zip(names, [""] * 5, ["10.9.8.7", "true", "25590", "", ""])]
 
 
+@pytest.mark.parametrize("missing, status", [("the pack's loader", 404), ("the pack's loader", 400), ("the pack's loader", 503), ("something else", 404)])
+def test_a_modpack_whose_loader_was_taken_down(setup, http, modrinth, monkeypatch, missing, status):
+    """It gave only a web address (#734)."""
+    from conftest import FakeLoader
+    from craft_conductor.http import HttpError
+
+    def gone(self, minecraft, version, dest, java):
+        file = version if missing == "the pack's loader" else "installer"
+        raise HttpError(f"https://example.com/{file}/server.jar", status, f"HTTP {status}")
+    monkeypatch.setattr(FakeLoader, "install", gone)
+    r = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, "port": 25599,
+                                         **pack(http, modrinth)})[1]
+    setup.sid = r["id"]
+    done = setup.wait()
+    says = "Fabric 0.16.0 isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml"
+    assert not done["ok"] and (says in done["message"]) == (missing == "the pack's loader" and status != 503), done
+    assert (f"HTTP {status}" in done["message"]) != (says in done["message"]), done
+
+
 def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
     root, spec, cfg = curseforge_try(tmp_path, http, THEIRS)
     curseforgepack.apply(root, spec.modpack_version, http, "key")

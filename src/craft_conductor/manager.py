@@ -33,14 +33,14 @@ from typing import Callable, Collection
 
 from . import backup, leftover, lock as lockmod, ownfiles, pinghelper, private
 from .config import Config
-from .http import HttpClient, sha1_file
+from .http import HttpClient, HttpError, sha1_file
 from .java import JavaManager
 from .loaders import Loader, Runtime, get_loader
 from .lock import Lock
 from .minecraft import Mojang
 from .mods import ModFile, ModProvider, hold, providers_for
 from .notify import Notifier
-from .planner import Blocker, Changes, Decision, Plan, Planner, installed, now_players
+from .planner import LOADER_NAMES, Blocker, Changes, Decision, Plan, Planner, installed, now_players
 from .process import CONSOLE_UTF8, ServerProcess
 from .removal import rmtree
 
@@ -999,7 +999,15 @@ class Manager:
             rt_dir.mkdir()
             log.info("installing %s %s for Minecraft %s", self.loader.name, plan.loader_version, plan.minecraft)
             self._report("runtime")
-            runtime = self.loader.install(plan.minecraft, plan.loader_version, rt_dir, java)
+            try:
+                runtime = self.loader.install(plan.minecraft, plan.loader_version, rt_dir, java)
+            except HttpError as e:
+                held = self.config.server.loader_version
+                if e.status not in (400, 404) or not held or held != plan.loader_version or held not in e.url:
+                    raise
+                name = LOADER_NAMES.get(self.loader.name, self.loader.name)  # (a modpack's build that was taken down, #734; Fabric's site says 400)
+                raise UpgradeError(f"{name} {held} isn't available any more: choose another version of the modpack, or change "
+                                   "loader_version in craft-conductor.toml") from e
         return Staged(self.staging_dir, java, info.java_major, runtime)
 
     def mod_problems(self, staged: Staged, plan: Plan) -> list:

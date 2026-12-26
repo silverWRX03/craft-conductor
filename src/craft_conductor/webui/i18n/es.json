@@ -4001,6 +4001,7 @@
   "that pairing code has expired or was already used; make a new one": "ese código de emparejamiento ha caducado o ya se usó; crea uno nuevo",
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "Craft Conductor se detuvo a mitad de una actualización ({title}), y no se pudo restaurar la copia de seguridad {backup}: {error}",
   "changing the loader of an installed server isn't supported": "no se puede cambiar el cargador de un servidor ya instalado",
+  "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "{loader} {version} ya no está disponible: elige otra versión del modpack o cambia loader_version en craft-conductor.toml",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} lo gestiona Craft Conductor: quítalo de la lista en su lugar",
   "there's no {file} in the {folder} folder": "no hay ningún {file} en la carpeta {folder}",
   "a mod's file couldn't be put back: {why}": "no se pudo volver a poner el archivo de un mod: {why}",
