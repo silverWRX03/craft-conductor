@@ -1226,6 +1226,7 @@ class Daemon:
 
     # ---------------------------------------------------------- updates
     def check_only(self, target: str | None = None) -> str:
+        self.m.leaving = None  # (a fresh look: with every mod on the list)
         decision, changes = self.m.check(target, retry_failed=True)
         self.last_check = decision_to_dict(self.m, decision, changes)
         from . import reminders
@@ -1315,6 +1316,7 @@ class Daemon:
         restart = (was_running or self.want_running or self.gave_up and (force or self.m.off_in(decision.plan))) and not told
         first = None if was_running else self._take_off(self.m.without_broken())  # (an update would fail over it too)
         result = self.m.apply(decision.plan, server=before, restart=restart)
+        self.m.leaving = None  # (the mods it was to go without are off the list now, or stay)
         if first and result.ok and result.message == "already up to date":
             result = first
         self._stays = f"\n{still_there(result.stays)}" if result.stays else self._stays
@@ -1403,7 +1405,13 @@ class Daemon:
         jobs: crash restarts and backups carry on meanwhile). When it's done the update check runs
         again, so an automatic update waiting for it goes ahead (or is held back) straight away."""
         from . import rehearsal
-        r = rehearsal.Rehearsal(self, self.make_manager(), target=target, minutes=minutes or rehearsal.WATCH_DEFAULT)
+        make, leaving = self.make_manager(), self.m.leaving
+
+        def copys(cfg):  # (an update that goes without some mods is tried that way too)
+            m = make(cfg)
+            m.leaving = leaving
+            return m
+        r = rehearsal.Rehearsal(self, copys, target=target, minutes=minutes or rehearsal.WATCH_DEFAULT)
         r.for_fingerprint = fingerprint
         self.rehearsal = r
 
@@ -1444,14 +1452,16 @@ class Daemon:
         return f"trying the update to Minecraft {plan.minecraft} on a copy of the server first"
 
     def remove_and_upgrade(self, version: str, mods: list[str]) -> str:
-        """The admin's answer to a reminder: drop the mods that haven't caught up, then update."""
-        from . import config as configmod
-        for item in mods:
-            source, _, mod_id = item.partition(":")
-            if configmod.remove_mod(self.m.config.path, source, mod_id):
-                log.info("removed %s from craft-conductor.toml so the server can move to Minecraft %s", mod_id, version)
-        self.m.reload_config()
-        return self.check_for_updates(force=True, target=version)
+        """The admin's answer to a reminder: update without the mods that haven't caught up. They go from the mod list once
+        the update is in: when it isn't done, the server keeps them (#703)."""
+        self._check_left_running()
+        self.m.leaving, said = (version, frozenset(mods)), ""
+        try:
+            said = self.check_for_updates(force=True, target=version)
+        finally:
+            if not said.startswith("waiting for "):  # (mods to download by hand first: Update now goes on with this)
+                self.m.leaving = None
+        return said
 
     # ------------------------------------------------------------ setup
     def wait_for_manual_downloads(self, limit: float = MANUAL_WAIT) -> None:
