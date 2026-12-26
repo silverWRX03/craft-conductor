@@ -2254,6 +2254,28 @@ def test_a_change_made_after_the_plan_is_kept(games):
     assert not any(_under(games["sky_game"], d) or _under(d, games["sky_game"]) for d in deleted)
     assert games["versions"] / "craft-conductor-sky" not in deleted
     assert "Sky" in " ".join(report.manual)
+    # (the rest goes, #673: it stayed, with "_carve() missing 2 required positional arguments" in the report)
+    ours = games["ours"]
+    assert not report.failed and set(deleted) == {
+        games["alpha_game"], ours / "servers.json", ours / "invites.json", ours / "extras", ours / ".craft-conductor",
+        games["versions"] / "craft-conductor-alpha", games["p_alpha"]}
+
+
+def test_what_stays_and_goes_when_an_installation_changed_meanwhile(games):
+    """The same with the real deleting (#673): Sky's folder and version are whole, Alpha's are gone, and the report names both."""
+    parts = _games_parts(games, games=True)
+    data = json.loads(games["profiles_text"])
+    data["profiles"]["craft-conductor-sky"]["gameDir"] = str(games["user"] / "my-sky")
+    (games["mc"] / "launcher_profiles.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+    sky = sorted(games["sky_game"].rglob("*"))
+
+    class Closed(uninstall.SystemRunner):
+        def launcher_running(self, key):
+            return False
+    report = uninstall.run(parts, runner=Closed())
+    assert sorted(games["sky_game"].rglob("*")) == sky and sky and (games["versions"] / "craft-conductor-sky").is_dir()
+    assert [p.name for p in games["ours"].iterdir()] == ["sky"] and not (games["versions"] / "craft-conductor-alpha").exists()
+    assert not report.failed and str(games["alpha_game"]) in " ".join(report.removed) and '"Sky" changed' in " ".join(report.manual)
 
 
 def test_an_unreadable_launchers_file_is_never_rewritten(games):

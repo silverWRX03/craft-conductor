@@ -11186,5 +11186,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1299,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a computer with the Minecraft Launcher, in a Craft Conductor folder made for this test: make two servers and press Play on this computer on each with the Minecraft Launcher, so the launcher has an installation for each. Close the launcher. Open Uninstall Craft Conductor…, tick Delete the games it set up in launchers and leave the window open. Open the Minecraft Launcher, edit one of the two installations and give it another game folder, save, and close the launcher again. Now press Uninstall. The other installation and its folder are gone; the changed one is still in the launcher, and its old game folder, with its worlds, is still in .minecraft/craft-conductor. The report says that the changed installation stays, and no step has a red mark (#673).",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
