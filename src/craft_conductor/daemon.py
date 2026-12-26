@@ -1556,9 +1556,8 @@ class Daemon:
             except (PlayerError, HttpError, OSError, RuntimeError) as e:
                 log.warning("couldn't put %s on the whitelist (%s): add yourself on the Players page", spec.owner_name, e)
         if spec.world_source is not None:
-            from . import world
             log.info("bringing in your world")
-            world.install(spec.world_source, world.level_dir(self.m.server_dir))
+            setupmod.bring_in(self.m.server_dir, spec)
         log.info("setting up a %s server (Minecraft %s, %d mod(s))", self.m.config.server.loader,
                  self.m.config.server.minecraft, len(self.m.config.mods))
         self._progress("plan")

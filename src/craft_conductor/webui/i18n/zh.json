@@ -3432,7 +3432,7 @@
   "left out as before: {names}": "与之前一样未包含：{names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "你的服务器已就绪（Minecraft {minecraft}）；按“启动”开始游戏",
   "There was a world in the server's folder already: it's kept as {world}.": "服务器文件夹中原本已有一个世界：它保留为 {world}。",
-  "There were files in the server's folder that the modpack has too: they're kept as {files}.": "服务器文件夹中有整合包也有的文件：它们保留为 {files}。",
+  "There were files in the server's folder that the modpack or the world has too: they're kept as {files}.": "服务器文件夹中有整合包或世界也有的文件：它们保留为 {files}。",
   "A world was copied into the server's folder while the modpack's was going in. Yours is kept; press Create my server to try again.": "在放入整合包的世界时，有一个世界被复制到了服务器文件夹中。你的世界已保留；点“创建我的服务器”重试。",
   "your server is ready: Minecraft {minecraft}": "你的服务器已就绪：Minecraft {minecraft}",
   "downloaded {file} from {place}": "已从 {place} 下载 {file}",

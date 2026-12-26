@@ -11354,5 +11354,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1317,
+    "section": "0.31.5 candidate fixes",
+    "step": "Zip a world of yours that has a data pack in its datapacks folder (Castle.zip, with datapacks/mine.zip in it, say). Make a new server with the internet off, as a new world, so that its setup fails. In the server's folder, make world/datapacks by hand and put two other data packs in it: one with the name of the world's own (mine.zip), and one with another name. Turn the internet on, open the server's setup page, import Castle.zip and press Create my server. The server is ready, and the message says that yours is kept as world/datapacks/mine.zip.old. In world/datapacks are the world's own mine.zip, yours as mine.zip.old, and the other one, whole. (#693)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
