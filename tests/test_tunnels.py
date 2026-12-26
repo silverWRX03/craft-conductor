@@ -15,6 +15,7 @@ import re
 import socket
 import threading
 import time
+import types
 import urllib.request
 from pathlib import Path
 
@@ -29,6 +30,8 @@ from test_web import Client, wait_for
 
 TS_NAME = "pc.example-tailnet.ts.net"
 CF_NAME = "brave-otter-lake-moon.trycloudflare.com"
+REAL_STATUS = tailscale.status  # (conftest puts a stand-in there for every test; its program is one here)
+
 # What `tailscale serve` passed on (a visitor's own X-Forwarded-For was replaced, its own
 # Tailscale-User-Login removed), and what Cloudflare's quick tunnel did (its X-Forwarded-For keeps
 # what the visitor sent in front; a visitor's own Cf-Connecting-Ip is refused at Cloudflare).
@@ -330,6 +333,84 @@ def test_tailscales_door_waits_a_moment_for_its_port_and_stays(hub_env):
     hub.ui.doors.resume(lambda port: {}, serve)
     assert hub.ui.doors.port("tailscale") == door and calls == []
     assert at(c, door, TAILSCALE).get("/api/auth")[0] == 200
+
+
+NEW_NAME = "newpc.tail1234.ts.net"
+
+
+@pytest.fixture
+def renamed(monkeypatch):
+    """Tailscale's own answers after the computer was renamed there: what's served is still kept under the old name.
+    ``serve`` puts it under the one it has now, like the real one."""
+    now = {"name": NEW_NAME, "web": {}, "funnel": {}}
+
+    def run(args, timeout=8):
+        out = {"BackendState": "Running", "Self": {"DNSName": now["name"] + "."}} if args[0] == "status" else {
+            "TCP": {"443": {"HTTPS": True}}, "Web": now["web"], "AllowFunnel": now["funnel"]}
+        return types.SimpleNamespace(returncode=0, stdout=json.dumps(out), stderr="")
+
+    def serve(port, funnel=False):
+        now["web"][now["name"] + ":443"] = {"Handlers": {"/": {"Proxy": f"http://127.0.0.1:{port}"}}}
+        if funnel:
+            now["funnel"][now["name"] + ":443"] = True
+        return {"ok": True, "message": "", "enable_url": None}
+    monkeypatch.setattr(tailscale, "_run", run)
+    monkeypatch.setattr(tailscale, "exe", lambda: "tailscale")
+    monkeypatch.setattr(tailscale, "serve", serve)
+    monkeypatch.setattr(tailscale, "status", REAL_STATUS)
+    return now
+
+
+def test_the_secure_address_after_the_computer_is_renamed_in_tailscale(hub_env, renamed):
+    """The page said Ready with the new name, and nothing answered there (#732)."""
+    hub, c = hub_env
+    login(c)
+    assert c.post("/api/auth/change", {"mode": "password", "secret": STRONG})[0] == 200
+    renamed["name"] = TS_NAME
+    assert c.post("/api/hub/phone/tailscale", {"on": True})[1]["url"] == f"https://{TS_NAME}/"
+    door = hub.ui.doors.port("tailscale")
+    info = c.get("/api/hub/phone?tailscale=1")[1]
+    assert info["secure_url"] == f"https://{TS_NAME}/" and info["tailscale"]["serving"]
+    renamed["name"] = NEW_NAME
+    info = c.get("/api/hub/phone?tailscale=1")[1]
+    assert info["secure_url"] is None and not info["tailscale"]["serving"]  # (the page offers to turn it on)
+    assert c.post("/api/hub/phone/tailscale", {"on": True})[1]["url"] == f"https://{NEW_NAME}/"
+    assert c.get("/api/hub/phone?tailscale=1")[1]["secure_url"] == f"https://{NEW_NAME}/"
+    assert hub.ui.doors.port("tailscale") == door and hub.ui.doors.saved_tailscale()["name"] == NEW_NAME
+    assert at(c, door, {**TAILSCALE, "Host": NEW_NAME}).get("/api/auth")[0] == 200
+    assert at(c, door, TAILSCALE).get("/api/auth")[0] != 200  # (only its own address, as before)
+
+
+@pytest.mark.parametrize("funnel", [False, True])
+def test_the_next_start_follows_the_computers_new_name(hub_env, renamed, funnel):
+    hub, c = hub_env
+    doors = hub.ui.doors
+    renamed["name"] = TS_NAME
+    doors.tailscale_on(TS_NAME, funnel, tailscale.serve)
+    door = doors.port("tailscale")
+    doors.close("tailscale")
+    renamed["name"] = NEW_NAME
+    st = tailscale.status(door)
+    assert not st["serving"] and not st["funnel"]  # (not on the internet under this name)
+    doors.resume(tailscale.status, tailscale.serve)
+    door = doors.port("tailscale")
+    assert doors.saved_tailscale() == {"port": door, "name": NEW_NAME, "funnel": funnel}
+    st = tailscale.status(door)
+    assert st["serving"] and st["funnel"] is funnel
+    assert at(c, door, {**TAILSCALE, "Host": NEW_NAME}).get("/api/auth")[0] == 200
+
+
+def test_a_start_before_tailscale_is_connected_keeps_the_name(hub_env, renamed):
+    hub, c = hub_env
+    doors = hub.ui.doors
+    doors.tailscale_on(TS_NAME, False, tailscale.serve)
+    doors.close("tailscale")
+    saved, calls = doors.saved_tailscale(), []
+    renamed["name"] = ""
+    doors.resume(tailscale.status, lambda *a: calls.append(a) or {"ok": True})
+    assert doors.hosts["tailscale"] == TS_NAME
+    if doors.port("tailscale") == saved["port"]:  # (Windows can keep the port taken for a while: it moves then)
+        assert calls == [] and doors.saved_tailscale() == saved
 
 
 def test_tailscale_serve_and_funnel_commands(monkeypatch):

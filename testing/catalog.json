@@ -11482,5 +11482,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1371,
+    "section": "0.31.5 candidate fixes",
+    "step": "With Tailscale signed in on this computer: under Remote access & phones, press Use Tailscale, and open the address it shows on a phone with Tailscale on. Rename the computer in Tailscale's admin console (Machines) and wait a minute. Open Remote access & phones again: it doesn't say Ready with an address that doesn't open, but offers Use Tailscale, with the new name. Close Craft Conductor and open it again: after a minute the page says Ready with the new name, and that address opens on the phone. Rename the computer once more and press Use Tailscale this time: the newest address opens right away. Give the computer its old name back at the end. (#732)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

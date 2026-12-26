@@ -45,7 +45,8 @@ def _run(args: list[str], timeout: float = 8) -> subprocess.CompletedProcess | N
 
 def status(port: int) -> dict:
     """{"installed", "running", "name" (this computer's ts.net name), "serving" (the control panel,
-    on ``port``), "funnel" (on the internet too)}."""
+    on ``port``, under that name: what's served stays under the old one when the computer is renamed, and nothing opens
+    there then, #732), "funnel" (on the internet too)}."""
     out = {"installed": exe() is not None, "running": False, "name": "", "serving": False, "funnel": False}
     r = _run(["status", "--json"])
     if r is None or r.returncode != 0:
@@ -63,11 +64,13 @@ def status(port: int) -> dict:
             config = json.loads(s.stdout)
         except ValueError:
             config = {}
-        proxies = [h.get("Proxy", "") for web in (config.get("Web") or {}).values()
+        def ours(host: str) -> bool:
+            return bool(out["name"]) and host.rpartition(":")[0].lower() == out["name"]
+        proxies = [h.get("Proxy", "") for host, web in (config.get("Web") or {}).items() if ours(host)
                    for h in ((web or {}).get("Handlers") or {}).values()]
         out["serving"] = any(p.rstrip("/").endswith(f"127.0.0.1:{port}") or p.rstrip("/").endswith(f"localhost:{port}")
                              for p in proxies)
-        out["funnel"] = out["serving"] and any((config.get("AllowFunnel") or {}).values())
+        out["funnel"] = out["serving"] and any(on for host, on in (config.get("AllowFunnel") or {}).items() if ours(host))
     return out
 
 
