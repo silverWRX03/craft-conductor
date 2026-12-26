@@ -142,6 +142,23 @@ const assert = require('node:assert/strict');
       await v.page.keyboard.type('34');
       assert.equal(await v.password.inputValue(), '1234');
     },
+    async signInSlowerInvited() {  // (the username typed, the cursor in the still empty password)
+      const v = await visit(auth, after(22)), name = v.page.locator('#login-username');
+      await v.page.getByText(friend).click({ timeout: 20000 });
+      await v.page.keyboard.type('riley');
+      await v.password.click();
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.keyboard.type('12');
+      assert.deepEqual([await name.inputValue(), await v.password.inputValue()], ['riley', '12']);
+    },
+    async signInSlowerByKeyboard() {  // (on the button that's drawn again: it's still the one that Enter presses)
+      const v = await visit(auth, after(22));
+      await v.page.getByText(friend).focus({ timeout: 20000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.keyboard.press('Enter');
+      await v.page.keyboard.type('riley');
+      assert.equal(await v.page.locator('#login-username').inputValue(), 'riley');
+    },
     async signInNever() {
       const v = await visit(auth, () => 'never');
       await v.page.getByText(friend).waitFor({ timeout: 30000 });

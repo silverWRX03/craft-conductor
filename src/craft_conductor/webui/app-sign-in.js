@@ -125,10 +125,11 @@ async function showLogin() {
   const asked = getAgain("/api/auth").then((r) => r.data, () => null);  // (null: offline)
   const soon = await Promise.race([asked, new Promise((then) => setTimeout(then, 15000))]);
   drawLogin(soon);
-  if (soon === undefined && await asked) drawLogin(await asked);  // (later than that: what it adds)
+  if (soon === undefined && await asked) drawLogin(await asked, true);  // (later than that: what it adds)
 }
 // The sign-in page, with what Craft Conductor said about it (/api/auth), or nothing.
-function drawLogin(a) {
+// (`again`: it's there already, and someone may be in the middle of it: the cursor stays where it is)
+function drawLogin(a, again = false) {
   if (a) noteServer(a.version, a.last_update);
   const input = $("#login-password");
   const pin = a && a.mode === "pin";
@@ -176,10 +177,12 @@ function drawLogin(a) {
   };
   const toggleName = h("button", { type: "button", class: "link-btn" });
   toggleName.addEventListener("click", () => showNamed(!named));
+  const onToggle = again && box.contains(document.activeElement);
   fill(box, a && a.passkeys && passkeysWork() ? h("button", { type: "button", class: "btn", onclick: signInWithPasskey }, "Sign in with fingerprint or face") : null,
     toggleName,
     a && !a.local ? h("button", { type: "button", class: "btn ghost", onclick: () => showPairing("") }, "Pair with a code") : null);
-  showNamed(named, !(document.activeElement === input && input.value));  // (not away from a password that's being typed)
+  showNamed(named, !again && !(document.activeElement === input && input.value));  // (not away from a password that's being typed)
+  if (onToggle) toggleName.focus();
 }
 
 // ------------------------------------------------------ fingerprint and face sign-in (passkeys.py)
