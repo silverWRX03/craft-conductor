@@ -457,10 +457,29 @@ def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
 COPY_OWNER = ".craft-conductor-server"  # in each copy folder: the server whose backups these are (its path, hashed)
 
 
-def copy_owner(root: Path) -> str:
-    """What a copy folder's COPY_OWNER mark says for the server in ``root`` (also read by uninstall.py)."""
+#: Set by the hub: the servers whose folder Craft Conductor moved (hub.json "copy_owners": path_mark of where one is
+#: now -> its mark, which stays what it was).
+moved_owners: Callable[[], dict[str, str]] = dict
+
+
+def path_mark(root: Path, nth: int = 1) -> str:
     # (hashed: a folder OneDrive or Google Drive syncs needn't learn where the server is, or the account name)
-    return hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf-8")).hexdigest()[:32]
+    path = os.path.normcase(str(root.resolve())) + (f"\n{nth}" if nth > 1 else "")
+    return hashlib.sha256(path.encode("utf-8")).hexdigest()[:32]
+
+
+def copy_owner(root: Path, moved: dict[str, str] | None = None) -> str:
+    """What a copy folder's COPY_OWNER mark says for the server in ``root`` (also read by uninstall.py): by where it is,
+    or where it was before its folder was moved (#707). A server made since in that old place gets a mark of its own.
+    ``moved``: hub.json's "copy_owners", when there's no hub to ask."""
+    moved = moved_owners() if moved is None else moved
+    mark, n = path_mark(root), 1
+    if mark in moved:
+        return moved[mark]
+    while mark in moved.values():
+        n += 1
+        mark = path_mark(root, n)
+    return mark
 
 
 def _copy_dir(folder: Path, root: Path) -> Path:

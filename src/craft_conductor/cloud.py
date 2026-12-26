@@ -800,7 +800,11 @@ class Cloud:
         key = str(root)
         if key in self._folders:
             return self._folders[key]
-        me, base = copy_owner(root), self._root()
+        try:
+            me, base = copy_owner(root), self._root()
+        except OSError as e:  # (hub.json: without it, whose folder is whose can't be told)
+            log.warning("couldn't read which servers were moved: %s", e)
+            raise CloudError("Craft Conductor couldn't read its own settings just now") from None
         safe = safe_name(root.name)
         for n in range(1, 100):
             name = safe if n == 1 else f"{safe}-{n}"
@@ -817,6 +821,21 @@ class Cloud:
                 self._folders[key] = name
                 return name
         raise CloudError(f"too many servers named {safe} copy their backups to the cloud")
+
+    def servers_moved(self, moved: list[tuple[Path, Path]]) -> None:
+        """The servers' folders are in another place now (was, is): the copies still waiting are of the same servers,
+        and which folder there is whose is looked up again."""
+        def now(path: Path) -> Path:
+            return next((new / path.relative_to(was) for was, new in moved if path.is_relative_to(was)), path)
+        with self._queue.mutex:
+            waiting = [(now(root), now(archive), keep) for root, archive, keep in self._queue.queue]
+            self._queue.queue.clear()
+            self._queue.queue.extend(waiting)
+        for root, name in list(self.status):
+            if (new := str(now(Path(root)))) != root:
+                self.status[(new, name)] = self.status.pop((root, name))
+        self._folders.clear()
+        self._lists.clear()
 
     # ---------------------------------------------------------- copies
     def queue(self, root: Path, archive: Path, keep: int) -> None:

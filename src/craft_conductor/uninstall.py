@@ -915,10 +915,11 @@ class Inventory:
         except OSError:
             entries = []
         root, out = self.servers[sid], []
-        mine = {backup.copy_owner(root)}
+        moved = self.hub.get("copy_owners") or {}
+        mine = {backup.copy_owner(root, moved)}
         if before:
             was = {os.path.normcase(p.resolve() / root.relative_to(p)) for p in root.parents}
-            mine = {hashlib.sha256(x.encode("utf-8")).hexdigest()[:32] for x in was} - mine
+            mine = {hashlib.sha256(x.encode("utf-8")).hexdigest()[:32] for x in was} - mine - set(moved.values())
         for entry in entries:
             try:
                 if entry.is_dir() and (entry / backup.COPY_OWNER).read_text(encoding="utf-8").strip() in mine:

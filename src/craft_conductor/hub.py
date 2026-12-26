@@ -43,7 +43,7 @@ HOME_ID = "main"           # the server kept directly in the home folder (craft-
 START_AFTER_UPDATE = "start_after_update"  # hub.json: the servers to start again after Craft Conductor updates
 # What each part of hub.json is (Hub._hub_file).
 HUB_FILE_KINDS = {"extra": list, "hidden": list, "hand_folders": list, "share": dict, "upnp": dict, "discord": dict,
-                  "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict}
+                  "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict, "copy_owners": dict}
 SCAN_EVERY = 5.0
 LEFT_RUNNING_HERE = ("Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves "
                      "its world and ends it.")
@@ -144,6 +144,8 @@ def read_hub_file(state_dir: Path, strict: bool = False) -> dict:
     for key, kind in HUB_FILE_KINDS.items():
         if key in data and not isinstance(data[key], kind):
             del data[key]
+    if "copy_owners" in data:
+        data["copy_owners"] = {k: v for k, v in data["copy_owners"].items() if isinstance(v, str)}
     return data
 
 
@@ -255,6 +257,7 @@ class Hub:
         self._cloud = None  # backups in the cloud (cloud.Cloud): see the cloud property
         from . import backup
         backup.to_cloud = lambda root, archive, keep: self.cloud.queue(root, archive, keep)
+        backup.moved_owners = lambda: read_hub_file(self.state_dir, strict=True).get("copy_owners", {})
         self._health = None      # warnings about this computer (health.Health): see the health property
         self._health_lock = threading.Lock()
         self._request_times: dict[str, float] = {}
@@ -1515,7 +1518,7 @@ class Hub:
     def _move_one(self, plan) -> list[str]:
         """Move one kind of files (servers, backups or exports), holding the servers concerned: the
         old files that couldn't be deleted (in use)."""
-        from . import locations as locmod
+        from . import backup, locations as locmod
         servers_move = plan.kind == "servers"
         if servers_move:
             ds = self._servers_plan(plan.old, plan.new)[1]
@@ -1524,7 +1527,11 @@ class Hub:
         else:
             ds = {}  # (exports: a new export waits for the move instead: Api.export)
         tomls = {str(d.m.config.path): self._backups_literal(d.m.config) for d in ds.values()} if plan.kind == "backups" else {}
-        mover = self._mover = locmod.Mover(plan, self.state_dir, {"tomls": tomls})
+        extra: dict = {"tomls": tomls}
+        if servers_move:  # (whose its copies of backups are, in the cloud and the copy folder, stays: #707)
+            owners = [(backup.path_mark(i.src), i.dst, backup.copy_owner(i.src)) for i in plan.items]
+            extra["copy_owners"] = backup.moved_owners()
+        mover = self._mover = locmod.Mover(plan, self.state_dir, extra)
         held = self._hold(ds)
         stopped: dict = {}
         try:
@@ -1555,9 +1562,20 @@ class Hub:
                     def move_hidden(data: dict) -> None:  # (servers taken off the list moved too)
                         data["hidden"] = [str(plan.new / Path(x).name) if Path(x).parent == plan.old else x
                                           for x in data.get("hidden", []) if isinstance(x, str)]
+                        moved = data.setdefault("copy_owners", {})
+                        for was, _, _ in owners:
+                            moved.pop(was, None)
+                        moved.update({backup.path_mark(dst): owner for _, dst, owner in owners})
                     self._update_hub_file(move_hidden)
                 self._save_locations(places)
-            left = mover.run(switch)
+                if servers_move and self._cloud is not None:
+                    self._cloud.servers_moved([(i.src, i.dst) for i in plan.items])
+            try:
+                left = mover.run(switch)
+            except BaseException:
+                if servers_move and not any(i.dst.exists() for i in plan.items):  # (all of it was put back)
+                    self._put_copy_owners(extra)
+                raise
         finally:
             self._release(held)
             if servers_move:
@@ -1582,10 +1600,18 @@ class Hub:
                 pass
         return [str(x) for x in left]
 
+    def _put_copy_owners(self, extra: dict) -> None:
+        """Put back what hub.json said of moved servers' copies (a move undone)."""
+        if isinstance(owners := extra.get("copy_owners"), dict):
+            self._update_hub_file(lambda data: data.update(copy_owners=owners))
+
     def recover_move(self) -> str | None:
         """A move cut off last time (the computer turned off): everything put back (locations.recover)."""
         from . import locations as locmod
-        message = locmod.recover(self.state_dir, lambda extra: put_tomls(extra.get("tomls") or {}))
+        def put_back(extra: dict) -> None:
+            put_tomls(extra.get("tomls") or {})
+            self._put_copy_owners(extra)
+        message = locmod.recover(self.state_dir, put_back)
         self._forget_locations()
         if message:
             log.warning(message)
