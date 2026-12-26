@@ -123,7 +123,7 @@ async function showLogin() {
   $("#app").classList.add("hidden");
   $("#login").classList.remove("hidden");
   let a = null;
-  try { a = await (await fetch("/api/auth", { credentials: "same-origin" })).json(); } catch (_) { /* offline */ }
+  try { a = (await askTwice("/api/auth")).data; } catch (_) { /* offline */ }
   if (a) noteServer(a.version, a.last_update);
   const input = $("#login-password");
   const pin = a && a.mode === "pin";
@@ -161,20 +161,20 @@ async function showLogin() {
   // Someone the owner invited signs in with their username; the owner without one.
   let named = false;
   try { named = localStorage.getItem(USERNAME_KEY) === "1"; } catch (_) {}
-  const showNamed = (on) => {
+  const showNamed = (on, look = true) => {
     named = on;
     try { if (on) localStorage.setItem(USERNAME_KEY, "1"); else localStorage.removeItem(USERNAME_KEY); } catch (_) {}
     $("#login-user-row").classList.toggle("hidden", !on);
     $("#login-label").textContent = t(on ? "Password" : pin ? "PIN" : "Password");
     toggleName.textContent = t(on ? "I'm the owner (no username)" : "Invited? Sign in with your username");
-    (on ? $("#login-username") : input).focus();
+    if (look) (on ? $("#login-username") : input).focus();
   };
   const toggleName = h("button", { type: "button", class: "link-btn" });
   toggleName.addEventListener("click", () => showNamed(!named));
   fill(box, a && a.passkeys && passkeysWork() ? h("button", { type: "button", class: "btn", onclick: signInWithPasskey }, "Sign in with fingerprint or face") : null,
     toggleName,
     a && !a.local ? h("button", { type: "button", class: "btn ghost", onclick: () => showPairing("") }, "Pair with a code") : null);
-  showNamed(named);
+  showNamed(named, !(document.activeElement === input && input.value));  // (not away from a password that's being typed)
 }
 
 // ------------------------------------------------------ fingerprint and face sign-in (passkeys.py)
