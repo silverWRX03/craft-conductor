@@ -5063,6 +5063,8 @@
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "지금은 모드팩 자체의 설정과 스크립트를 가져오지 못했습니다. 바뀐 것은 없습니다. 나중에 업데이트를 다시 누르세요",
   "download {file} yourself and put it in {folder}: {url}": "{file}을(를) 직접 다운로드해 {folder}에 넣으세요: {url}",
   "{file} is gone from its site: you get the rest without it": "{file}이(가) 해당 사이트에서 사라졌습니다: 나머지는 이 파일 없이 받습니다",
+  "{file} in {folder} was there already: it's left as it is": "{file}이(가) 이미 {folder}에 있었습니다: 그대로 둡니다",
+  "couldn't get {file} just now: you get the rest, and the next update tries it again": "지금은 {file}을(를) 받을 수 없습니다: 나머지는 받으며, 다음 업데이트 때 다시 시도합니다",
   "downloading {name}'s settings and scripts": "{name}의 설정과 스크립트 다운로드 중",
   "{range} or {ranges}": "{range} 또는 {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "{mod}에는 {other}({ranges})이(가) 필요하지만 없습니다.",

@@ -570,7 +570,7 @@ For friends outside your home, first choose how they get in, at the top of the p
 
 - The Minecraft version, the server type and every mod that runs on players' computers (mods only the server runs are left out).
 - The mods tagged **Players** on the Mods page, and the memory you choose for their Minecraft.
-- For a server made from a modpack: the pack's own files too (configs, scripts, resource packs, shaders). A friend's own `options.txt` is kept. A resource pack or shader that Craft Conductor can't download for them (its author wants it downloaded from the page, or it's on another site) is named while their game is set up, with its link.
+- For a server made from a modpack: the pack's own files too (configs, scripts, resource packs, shaders). A friend's own `options.txt` is kept. A resource pack or shader that Craft Conductor can't download for them (its author wants it downloaded from the page, or it's on another site) is named while their game is set up, with its link. One of their own with the same name stays as it is.
 - A link to each mod they have to download themselves: a CurseForge mod whose author wants that, or a modpack's mod from GitHub or GitLab. **What friends get** names them.
 - Mods that the server's mods need on players' computers are added by themselves (a message says which and why).
 - One copy of each mod. When the server has a mod from CurseForge, friends get that one, also when another mod or a shader they add asks for it on Modrinth.

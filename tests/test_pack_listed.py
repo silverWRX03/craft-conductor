@@ -7,7 +7,7 @@ import zipfile
 import pytest
 
 from craft_conductor import config as configmod, curseforgepack, join, launchers, packfiles
-from craft_conductor.http import HashMismatch, HttpError
+from craft_conductor.http import HttpError
 from craft_conductor.mods import curseforge as cf
 from craft_conductor.mods.curseforge import CurseForgeProvider
 
@@ -116,10 +116,89 @@ def test_one_thats_gone_doesnt_stop_the_rest(http, tmp_path):
     game.mkdir()
     packfiles.sync(http, info, game, {}, said.append)
     assert there(game) == {"resourcepacks/x.zip"} and "  lost.zip is gone from its site: you get the rest without it" in said
-    http.files[f["downloads"][0]] = b"something else"
-    (game / "resourcepacks" / "x.zip").unlink()
-    with pytest.raises((HashMismatch, HttpError)):
-        packfiles.sync(http, info, game, {}, said.append)
+
+
+@pytest.mark.parametrize("why", ["500", "403", "time-out", "wrong bytes", "disk"])
+def test_one_that_cant_be_had_now_doesnt_stop_the_setup(make_config, http, modrinth, tmp_path, monkeypatch, why):
+    """The friend got nothing at all. It's asked for again with the next update."""
+    a, b = line(http, "resourcepacks/a.zip"), line(http, "shaderpacks/b.zip")
+    pack = friends(server(http, make_config, [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), a, b]))
+    url, right, download = a["downloads"][0], http.files[a["downloads"][0]], http.download
+    if why == "wrong bytes":
+        http.files[url] = b"zzz"
+
+    def fails(u, *args, **kw):
+        if u == url and why != "wrong bytes":
+            raise OSError("no room") if why == "disk" else HttpError(u, int(why) if why.isdigit() else None, "timed out")
+        return download(u, *args, **kw)
+    monkeypatch.setattr(http, "download", fails)
+    told = "  couldn't get a.zip just now: you get the rest, and the next update tries it again"
+    for _ in range(2):
+        got, said = get(http, tmp_path, pack)
+        assert got == {"shaderpacks/b.zip"} and said.count(told) == 1 and (tmp_path / "game" / "mods").is_dir()
+    monkeypatch.setattr(http, "download", download)
+    http.files[url] = right
+    assert get(http, tmp_path, pack)[0] == {"resourcepacks/a.zip", "shaderpacks/b.zip"}
+    assert get(http, tmp_path, pack)[1] == []
+
+
+@pytest.mark.parametrize("same", [False, True], ids=["another file", "the same file"])
+def test_a_friends_own_file_of_that_name_stays_theirs(make_config, http, modrinth, tmp_path, same):
+    good, f = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), line(http, "resourcepacks/Shiny.zip")
+    m = server(http, make_config, [good, f, line(http, "shaderpacks/b.zip")])
+    mine = tmp_path / "game" / "resourcepacks" / "Shiny.zip"
+    mine.parent.mkdir(parents=True)
+    data = http.files[f["downloads"][0]] if same else b"my own"
+    mine.write_bytes(data)
+    told = "  Shiny.zip in resourcepacks was there already: it's left as it is"
+    assert told in get(http, tmp_path, friends(m))[1] and mine.read_bytes() == data
+    assert get(http, tmp_path, friends(m))[1] == []
+    move_to(m, http, "PACKV002", [good, f])           # (another version of the pack: not said again)
+    got, said = get(http, tmp_path, friends(m))
+    assert got == {"resourcepacks/Shiny.zip"} and told not in said and mine.read_bytes() == data
+    mine.unlink()                                      # (they took theirs away: now they get the pack's)
+    assert get(http, tmp_path, friends(m))[0] == {"resourcepacks/Shiny.zip"}
+    mine.unlink()
+    mine.write_bytes(data)
+    move_to(m, http, "PACKV003", [good])
+    assert get(http, tmp_path, friends(m))[0] == set()  # (the pack's by then: it goes with the pack)
+
+
+def test_a_friends_own_file_stays_when_the_pack_drops_it(make_config, http, modrinth, tmp_path):
+    good, f = build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), line(http, "resourcepacks/Shiny.zip")
+    m = server(http, make_config, [good, f])
+    mine = tmp_path / "game" / "resourcepacks" / "Shiny.zip"
+    mine.parent.mkdir(parents=True)
+    mine.write_bytes(http.files[f["downloads"][0]])
+    get(http, tmp_path, friends(m))
+    move_to(m, http, "PACKV002", [good])
+    assert get(http, tmp_path, friends(m))[0] == {"resourcepacks/Shiny.zip"}
+
+
+def test_the_ones_from_before_stay_while_the_new_ones_cant_be_had(http, tmp_path):
+    def version(n: int, listed: bool = True) -> dict:
+        data = _zip({"modrinth.index.json": "{}", "overrides/config/a.txt": str(n)})
+        f = line(http, "resourcepacks/x.zip")
+        f["hashes"]["sha1"] = hashlib.sha1(http.files.setdefault(f"https://cdn.modrinth.com/{n}/x.zip", b"%d" % n)).hexdigest()
+        more = {"listed": [{"path": f["path"], "url": f"https://cdn.modrinth.com/{n}/x.zip", "sha1": f["hashes"]["sha1"]}]} if listed else {}
+        return packfiles.checked({**info_for(http, data, kind="modrinth"), **more})
+    game, state = tmp_path / "game", {}
+    game.mkdir()
+    x = game / "resourcepacks" / "x.zip"
+    sync = lambda info: packfiles.sync(http, info, game, state, lambda s: None)  # noqa: E731
+    sync(version(1))
+    sync(version(2, listed=False))  # (the server can't look them up just now)
+    assert x.read_bytes() == b"1"
+    third = version(3)
+    del http.files["https://cdn.modrinth.com/3/x.zip"]
+    http.files["https://cdn.modrinth.com/3/x.zip"] = b"damaged"
+    sync(third)
+    assert x.read_bytes() == b"1"
+    http.files["https://cdn.modrinth.com/3/x.zip"] = b"3"
+    sync(third)
+    assert x.read_bytes() == b"3"
+    sync(None)
+    assert not x.exists()
 
 
 @pytest.mark.parametrize("path", ["mods/x.jar", "../x.zip", "resourcepacks/../../x.zip", "resourcepacks/..", "resourcepacks/a/b.zip",

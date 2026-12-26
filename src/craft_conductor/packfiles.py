@@ -38,7 +38,7 @@ from typing import Callable
 from urllib.parse import quote
 
 from . import private, safearchive
-from .http import HttpError, sha1_file
+from .http import HashMismatch, HttpError, sha1_file
 
 log = logging.getLogger(__name__)
 
@@ -218,11 +218,15 @@ def _checked_file(f: object) -> dict | None:
     return {"path": f["path"], "url": f["url"], "sha1": f["sha1"] if allowed_url(f["url"]) and _SHA1.fullmatch(f["sha1"]) else ""}
 
 
-def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None]) -> list[str]:
-    """Download the pack's ``listed`` files into ``folder`` (the ones already there stay). Returns their paths; the ones
-    that can't be had are said."""
+def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None], ours: set[str] = frozenset(),
+                theirs: set[str] = frozenset()) -> tuple[set[str], set[str], set[str]]:
+    """Download the pack's ``listed`` files into ``folder``, where ``ours`` were put for the pack before. Any other file of
+    that name is the friend's own and stays (``theirs``: said before). Returns the paths that are there for the pack, the
+    friend's own, and the ones to ask for again next time: they're extras, so one that can't be had is only said."""
     from .modpack import MAX_PACK, _safe_target
-    got = []
+    got: set[str] = set()
+    own: set[str] = set()
+    again: set[str] = set()
     for f in info.get("listed") or []:
         where, _, name = f["path"].partition("/")
         if not f["sha1"]:
@@ -230,19 +234,28 @@ def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None]) -> l
             continue
         try:
             target = _safe_target(folder, f["path"])
+            if os.path.lexists(target) and f["path"] not in ours and f["path"] not in got:
+                own.add(f["path"])
+                if f["path"] not in theirs:
+                    say(f"  {name} in {where} was there already: it's left as it is")
+                continue
             if not (target.is_file() and sha1_file(target) == f["sha1"]):
                 say(f"  downloading {name}")
                 http.download(f["url"], target, sha1=f["sha1"], max_bytes=MAX_PACK)
         except safearchive.UnsafeName as e:
             log.warning("left out the modpack's %s: %s", safearchive.printable(f["path"]), e)
             continue
-        except HttpError as e:
-            if e.status not in (404, 410):
-                raise
-            say(f"  {name} is gone from its site: you get the rest without it")
-            continue
-        got.append(f["path"])
-    return got
+        except (HttpError, HashMismatch, OSError) as e:
+            if isinstance(e, HttpError) and e.status in (404, 410):
+                say(f"  {name} is gone from its site: you get the rest without it")
+                continue
+            log.warning("couldn't get the modpack's %s: %s", safearchive.printable(f["path"]), e)
+            say(f"  couldn't get {name} just now: you get the rest, and the next update tries it again")
+            again.add(f["path"])
+            if f["path"] not in ours or not ((at := _inside(folder, f["path"])) and at.is_file()):  # (else: the one from before stays meanwhile)
+                continue
+        got.add(f["path"])
+    return got, own, again
 
 
 def _not_now(say: Callable[[str], None]) -> None:
@@ -295,11 +308,17 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
     if info == UNKNOWN:  # (it is on one: what's here stays, and stays noted)
         return _not_now(say)
     asked = [f["path"] for f in info.get("listed") or []]
+    theirs = {p for p in before.get("theirs") or [] if isinstance(p, str)}  # (the friend's own files of those names)
+
+    def note(files: set[str], own: set[str], again: set[str]) -> None:
+        state["pack_files"] = {"sha1": info["sha1"], "files": sorted(files), **({"theirs": sorted(own)} if own else {}),
+                               **({"listed": [p for p in asked if p not in again]} if "listed" in info else {})}
     if before.get("sha1") == info["sha1"] and all(_inside(game_dir, p) and _inside(game_dir, p).is_file() for p in placed_before):
-        if "listed" in info and before.get("listed") != asked:  # (not looked up when the rest was put here, or by an older version)
-            got = _get_listed(http, info, game_dir, say)
-            state["pack_files"] = {"sha1": info["sha1"], "files": sorted(placed_before | set(got)), "listed": asked}
-            return len(set(got) - placed_before)
+        # (not looked up when the rest was put here, or by an older version; one couldn't be had; or their own is gone)
+        if "listed" in info and (before.get("listed") != asked or not all((at := _inside(game_dir, p)) and at.exists() for p in theirs)):
+            got, own, again = _get_listed(http, info, game_dir, say, placed_before, theirs)
+            note(placed_before | got, own, again)
+            return len(got - placed_before)
         return 0
     say(f"  downloading {info['name']}'s settings and scripts")
     placed: set[str] = set()
@@ -317,9 +336,14 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
                     continue
                 if _copy(z, member, game_dir, parts, copy_member):
                     placed.add(rel)
-    placed.update(_get_listed(http, info, game_dir, say))
+    if "listed" in info:
+        got, own, again = _get_listed(http, info, game_dir, say, placed_before | placed, theirs)
+    else:  # (the server can't look them up now: what's here stays till it can)
+        listed = {p for p in before.get("listed") or [] if isinstance(p, str)}
+        got, own, again = {p for p in placed_before & listed if (at := _inside(game_dir, p)) and at.is_file()}, theirs, set()
+    placed |= got
     _remove(game_dir, placed_before - placed)
-    state["pack_files"] = {"sha1": info["sha1"], "files": sorted(placed), **({"listed": asked} if "listed" in info else {})}
+    note(placed, own, again)
     return len(placed)
 
 
@@ -377,7 +401,7 @@ def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str
                     shutil.copyfileobj(src, dst, 1 << 20)
                 taken.add(name)
                 added += 1
-        for rel in _get_listed(http, info, Path(tmp) / "listed", say):
+        for rel in sorted(_get_listed(http, info, Path(tmp) / "listed", say)[0]):
             if (name := f"overrides/{rel}") not in taken:
                 out.write(Path(tmp) / "listed" / rel, name)
                 taken.add(name)

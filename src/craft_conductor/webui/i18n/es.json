@@ -5063,6 +5063,8 @@
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "no se pudieron obtener ahora los ajustes y scripts propios del modpack: no se cambió ninguno. Pulsa Actualizar de nuevo más tarde",
   "download {file} yourself and put it in {folder}: {url}": "descarga {file} tú mismo y ponlo en {folder}: {url}",
   "{file} is gone from its site: you get the rest without it": "{file} ya no está en su sitio: recibes el resto sin él",
+  "{file} in {folder} was there already: it's left as it is": "{file} ya estaba en {folder}: se queda como está",
+  "couldn't get {file} just now: you get the rest, and the next update tries it again": "no se pudo obtener {file} ahora mismo: recibes el resto, y la próxima actualización lo intenta de nuevo",
   "downloading {name}'s settings and scripts": "descargando los ajustes y scripts de {name}",
   "{range} or {ranges}": "{range} o {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "{mod} necesita {other} ({ranges}), que falta.",
