@@ -57,6 +57,7 @@ function notYours(...controls) {
     (el.closest("label") || el).classList.add("not-yours");
   }
 }
+const ownersPick = () => isOwner() ? {} : { disabled: true, title: t("Only the owner can pick a world or upload files here") };  // (on a server's setup page)
 const greyNote = () => h("p", { class: "muted small" }, "What's greyed out here is the owner's to change (or someone they gave it to).");
 const USERNAME_KEY = "craft-conductor-sign-in-with-username";
 let lastJobSeen = null;

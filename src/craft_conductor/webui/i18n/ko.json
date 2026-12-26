@@ -5429,5 +5429,6 @@
   "Start the server to see and change this: this Minecraft version keeps it in the world.": "보고 바꾸려면 서버를 시작하세요. 이 Minecraft 버전은 이 설정을 월드에 저장합니다.",
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "게임이 확인해 주지 않아 바뀌지 않았습니다: {settings}. 나머지는 모두 저장되었습니다.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "먼저 서버를 시작하세요. PvP, 몬스터, 네더, 명령 블록은 서버가 실행 중일 때만 바꿀 수 있습니다",
-  "The server didn't say in time what this is. Open this page again in a moment.": "서버가 이 값을 제때 알려 주지 않았습니다. 잠시 후 이 페이지를 다시 여세요."
+  "The server didn't say in time what this is. Open this page again in a moment.": "서버가 이 값을 제때 알려 주지 않았습니다. 잠시 후 이 페이지를 다시 여세요.",
+  "Only the owner can pick a world or upload files here": "여기서 월드를 고르거나 파일을 올리는 것은 소유자만 할 수 있습니다"
 }

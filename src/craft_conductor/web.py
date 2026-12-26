@@ -1291,7 +1291,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             if (method, path) in access.STARTS_A_CHECK:
                 body = {**body, "__who": subject.key}   # (who started it: from the session, not the page)
             if not subject.is_owner and (method, path) in access.BODY_CHECKED:
-                current = api.settings({}, {}) if path == "/api/settings" else None
+                current = api.settings({}, {}) if path == "/api/settings" else \
+                    setupmod.noted(api.m.config.root).get("world") if path == "/api/setup" else None
                 for need in access.body_needs(path, body, current):
                     if not subject.can(sid, need):
                         self._refuse(subject, method, path, sid)

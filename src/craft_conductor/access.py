@@ -341,7 +341,7 @@ HUB_SERVER_IN_BODY = {("POST", "/api/hub/delete")}
 STARTS_A_CHECK = {("POST", "/api/mods/check"), ("POST", "/api/mods/filecheck"), ("POST", "/api/client/check")}
 # Server routes whose request decides what they need (body_needs).
 BODY_CHECKED = {("POST", "/api/players/action"), ("POST", "/api/problem/fix"), ("POST", "/api/settings"),
-                ("POST", "/api/world/rule")}
+                ("POST", "/api/world/rule"), ("POST", "/api/setup")}
 
 
 def allows(caps: frozenset[str] | set[str], method: str, path: str, body: dict | None = None) -> bool:
@@ -417,7 +417,7 @@ PROBLEM_NEEDS: dict[str, str] = {
 def body_needs(path: str, body: dict, current: Mapping | None = None) -> list[str]:
     """What else this request needs, from what it asks for. ``current``: for settings, what they
     are now (a setting sent unchanged needs nothing: the Settings page sends the whole form; the
-    owner's are for the owner only)."""
+    owner's are for the owner only); for a setup tried again, the world chosen for it before."""
     if path == "/api/players/action":
         action = str(body.get("action", ""))
         return ["players.op"] if action in OP_ACTIONS else ["players.moderate"] if action in MODERATE_ACTIONS else [OWNER]
@@ -426,6 +426,10 @@ def body_needs(path: str, body: dict, current: Mapping | None = None) -> list[st
     if path == "/api/world/rule":
         rule = str(body.get("rule", "")).rpartition(":")[2]
         return list(RULE_NEEDS.get(rule.replace("_", "").strip().lower(), ()))
+    if path == "/api/setup":  # (worlds and uploads to pick from are the owner's; what the owner chose can be finished)
+        world = str(body.get("world") or "")
+        same = world == (current or {}).get("world") and body.get("replace_world") is not True
+        return [OWNER] if world and not same or any(body.get(k) for k in ("local_mods", "client_local", "manual_files")) else []
     if path == "/api/settings":
         current = current or {}
         out: list[str] = []
