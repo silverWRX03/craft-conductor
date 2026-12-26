@@ -509,8 +509,8 @@ class Daemon:
         """What goes in on the way up: an update (a server started by hand after sitting stopped), and what the
         Dashboard's Add promised (#582); and what comes off: a mod that was removed or moved to Players (#610).
         Returns why it didn't, if it didn't: the server starts as it is."""
-        why = gone = ""
-        self._stays = ""
+        why = gone = self._stays = ""
+        self.m.forget_last_start()
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
         update = not self.autostart and self.m.config.updates.auto_upgrade and not (added and self.m.lock.needed)
@@ -543,7 +543,7 @@ class Daemon:
                 log.warning("update before starting failed (%s); starting the current version", e)
                 why = str(e)
                 self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
-                if step != look:
+                if step != look or self.m.met_something_else():  # (the port is still taken: it would only fail again)
                     break
             else:
                 why = why if said is None or added and not said else said
@@ -1257,6 +1257,8 @@ class Daemon:
             if not asked and decision.plan.fingerprint in self.m.lock.failed_plans:
                 log.info("the server didn't start without the mods that were taken off, so they stay for now")
                 return "up to date"
+        if decision.plan.fingerprint in self.m.put_off and not (force or allow_stopped):
+            return "up to date"  # (taking the removed mods off waits for the next start, #675)
         if self.left_running():
             if force:
                 raise LeftRunning()
