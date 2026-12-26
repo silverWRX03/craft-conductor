@@ -5377,5 +5377,6 @@
   "Port: the modpack wants {now}, which is already used here, so the server gets a free one: {port}.": "पोर्ट: मॉडपैक {now} चाहता है, जो यहाँ पहले से इस्तेमाल में है, इसलिए सर्वर को एक खाली पोर्ट मिलता है: {port}।",
   "The modpack wanted remote control of the server on; it stays off.": "मॉडपैक सर्वर का रिमोट कंट्रोल चालू करना चाहता था; वह बंद ही रहता है।",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "मॉडपैक अपनी ऑपरेटरों या अनुमति वाले खिलाड़ियों की सूची लाया था; उसका उपयोग नहीं किया गया।",
-  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} नहीं मिटाया गया, क्योंकि {link} रखा जाता है और वहाँ तक ले जाता है (लिंक या जंक्शन)"
+  "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} नहीं मिटाया गया, क्योंकि {link} रखा जाता है और वहाँ तक ले जाता है (लिंक या जंक्शन)",
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ और कुछ नहीं मिटाया गया"
 }
