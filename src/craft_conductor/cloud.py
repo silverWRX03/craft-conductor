@@ -943,6 +943,7 @@ class Cloud:
         if name not in listed:
             raise CloudError("that backup isn't in the cloud any more")
         import shutil
+        from . import backup
         backups_dir.mkdir(parents=True, exist_ok=True)
         if shutil.disk_usage(backups_dir).free < listed[name]["size"] + (256 << 20):
             raise CloudError("there isn't enough free disk space for it")
@@ -963,6 +964,7 @@ class Cloud:
             if part.stat().st_size != listed[name]["size"]:
                 raise CloudError("the download was cut short")
             self._fetch_note(rc, folder, name, dest)
+            backup.note_downloaded(dest)
             os.replace(part, dest)
         except BaseException:
             part.unlink(missing_ok=True)
