@@ -5378,5 +5378,6 @@
   "The modpack wanted remote control of the server on; it stays off.": "मॉडपैक सर्वर का रिमोट कंट्रोल चालू करना चाहता था; वह बंद ही रहता है।",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "मॉडपैक अपनी ऑपरेटरों या अनुमति वाले खिलाड़ियों की सूची लाया था; उसका उपयोग नहीं किया गया।",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} नहीं मिटाया गया, क्योंकि {link} रखा जाता है और वहाँ तक ले जाता है (लिंक या जंक्शन)",
-  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ और कुछ नहीं मिटाया गया"
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} {target} तक ले जाता है (लिंक या जंक्शन), और वहाँ और कुछ नहीं मिटाया गया",
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "{path} को देखा नहीं जा सका ({why}), और उसके अंदर का कोई लिंक इन गेम तक ले जा सकता है, इसलिए ये रहते हैं; अगर ये नहीं चाहिए तो इन्हें खुद मिटाएँ"
 }

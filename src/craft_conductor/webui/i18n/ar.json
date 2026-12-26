@@ -5378,5 +5378,6 @@
   "The modpack wanted remote control of the server on; it stays off.": "أرادت حزمة الإضافات تشغيل التحكم عن بُعد في الخادم؛ يبقى متوقفًا.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "جلبت حزمة الإضافات قائمتها الخاصة بالمشرفين أو اللاعبين المسموح لهم؛ لم تُستخدم.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "لم يُحذف {path}، لأن {link} يبقى ويؤدي إليه (رابط أو وصلة)",
-  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} يؤدي إلى {target} (رابط أو وصلة)، ولم يُحذف شيء آخر هناك"
+  "{link} leads to {target} (a link or junction), and nothing else was deleted there": "{link} يؤدي إلى {target} (رابط أو وصلة)، ولم يُحذف شيء آخر هناك",
+  "{path} couldn't be looked at ({why}), and a link in it may lead to these games, so they stay; delete them yourself if you don't want them": "تعذّر الاطّلاع على {path} ({why})، وقد يؤدي رابط بداخله إلى هذه الألعاب، لذلك تبقى؛ احذفها بنفسك إن كنت لا تريدها"
 }
