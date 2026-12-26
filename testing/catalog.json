@@ -11242,5 +11242,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1308,
+    "section": "0.31.5 candidate fixes",
+    "step": "Let the setup of a server with a modpack fail over a mod that only players run. Reload the page: Setup didn't finish is there, and once the pack's mods are loaded it still is, with the buttons Move ... to players' mods and Leave ... out. Choose another world type, or a world to import: the box stays. Remove that mod under Manage Mods: the buttons go, Undo brings them back. Press one: it says what was done and has no buttons any more. Create my server: the box is gone while it's being made, and when that try works it doesn't come back. (#683)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
