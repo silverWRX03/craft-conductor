@@ -11714,5 +11714,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1334,
+    "section": "0.31.5 candidate fixes",
+    "step": "Have a server on an older Minecraft with a mod that isn't ready for the newest one, and another mod that is. On the Updates page, press Remove it and update, and turn the internet off right after the question, so that a download fails. The update isn't done. Manage Mods still lists the mod, and its file is still in the mods folder. Turn the internet on, stop the server and press Start, with Auto-update on and with it off: the server starts on the Minecraft it had, with the mod. Press Remove it and update again with the internet on: the server moves to the new Minecraft, and only now the mod is off the list. (#703)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

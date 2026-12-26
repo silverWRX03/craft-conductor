@@ -197,6 +197,8 @@ class Manager:
         self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
         #: plans that only take mods off, whose try met something else (_rollback): for the next start, not for each hourly look
         self.put_off: set[str] = set()
+        #: the mods ("source:id") that an update to this Minecraft was asked to go without: they stay on the list until it's in (#703)
+        self.leaving: tuple[str, frozenset[str]] | None = None
         self._found: dict[str, str] = {}  # what the last check found the listed mods to be: "source:id" as listed -> key
         self._launching, self.closing = threading.Lock(), False  # (no_more_starts)
         #: called with every line of server output (the web UI's console uses this)
@@ -270,7 +272,7 @@ class Manager:
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
-                                 "undone": self._new_in(plan), "started": time.time(), "worlds": worlds})
+                                 "undone": self._new_in(plan), "started": time.time(), "worlds": worlds, "unlist": plan.unlist})
 
     def off_in(self, plan: Plan) -> list[str]:
         """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if the server doesn't start."""
@@ -314,6 +316,19 @@ class Manager:
                 self.lock.undone, self.lock.taken_off = left, off  # (once it's saved)
             except OSError as e:  # (tried again the next time)
                 log.warning("couldn't note that a mod of an undone update was taken off the list: %s", e)
+
+    def _off_the_list(self, mods: list[str]) -> None:
+        """An update that was asked to go without these mods ("source:id") is in: only now they go from craft-conductor.toml,
+        so that one that isn't done leaves them there (#703)."""
+        from . import config as configmod
+        try:
+            for source, _, mod_id in (str(x).partition(":") for x in mods):
+                if configmod.remove_mod(self.config.path, source, mod_id):
+                    log.info("removed %s from craft-conductor.toml, as the server moved to Minecraft %s", mod_id, self.lock.minecraft)
+            if mods:
+                self.reload_config()
+        except Exception as e:  # (the update is in all the same)
+            log.warning("couldn't take the mods the server was updated without off the mod list: %s", e)
 
     def _journal_end(self) -> None:
         ownfiles.settle(self)
@@ -399,6 +414,7 @@ class Manager:
         rmtree(self.staging_dir, ignore_errors=True)  # (its downloads, no longer needed either way)
         if journal.get("lock") != self._lock_stamp():
             # The new craft-conductor.lock.json was saved: the update had finished, only the note was left.
+            self._off_the_list(journal.get("unlist") or [])
             self._journal_end()
             return f"the update ({title}) had finished"
         if archive is None:  # (a first install into an empty folder: there was nothing to keep)
@@ -544,7 +560,8 @@ class Manager:
 
     # ------------------------------------------------------------- planning
     def planner(self) -> Planner:
-        return Planner(self.config, self.lock, self.mojang, self.loader, self.providers, self.unmanaged_jars())
+        return Planner(self.config, self.lock, self.mojang, self.loader, self.providers, self.unmanaged_jars(),
+                       self.leaving)
 
     def check(self, target: str | None = None, retry_failed: bool = False) -> tuple[Decision, Changes | None]:
         if hasattr(self.http, "clear_cache"):
@@ -1212,6 +1229,7 @@ class Manager:
             return self._rollback(plan, title, e, archive, (restart or was_running) and make_backup)
         finally:
             rmtree(self.staging_dir, ignore_errors=True)
+        self._off_the_list(plan.unlist)
         self._journal_end()  # (the new lock file is saved: the update is done)
 
         if archive is not None and not worth_keeping:
