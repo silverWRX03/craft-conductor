@@ -81,7 +81,6 @@ WITHOUT_THE_WAIT = {
     "http._replace": "has its own, longer wait",
     "backup.copy_out": "a whole backup, under a name of its own",
     "backup._complete": "moved into a folder that was just unpacked",
-    "backup._put_back_kept": "moved back to where there's none",
     "cloud.download": "a program",
     "cloudflare.download": "a program",
     "rollback.restore": "a program",

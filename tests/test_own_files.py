@@ -1477,8 +1477,8 @@ def test_the_unpacked_copy_isnt_deleted_while_something_is_in_it(server, monkeyp
     put(staging / "server", CASTLE)
     backup._note_kept(staging, ["Our Castle"])
     with monkeypatch.context() as mp:
-        mp.setattr(backup.os, "replace", lambda *a: (_ for _ in ()).throw(PermissionError(13, "in use")))
-        with pytest.raises(backup.RestoreError, match="couldn't be put back: they're in .*restoring. The server was left as it was"):
+        mp.setattr(backup.removal, "rename", lambda *a, **k: (_ for _ in ()).throw(PermissionError(13, "in use")))
+        with pytest.raises(backup.RestoreError, match="couldn't be put back: they're in .*restoring. If another program"):
             backup.restore(first, m.server_dir)
     assert files_of(staging / "server") == CASTLE
     backup.restore(first, m.server_dir)   # (one that's picked by hand: what isn't in it goes, as before)
