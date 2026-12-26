@@ -134,26 +134,20 @@ def test_a_restore_that_cant_put_the_world_back_keeps_it_for_the_next_start(tmp_
     sd = a_server(tmp_path)
     archive = backup.create(sd, tmp_path / "backups", "manual", [], ["mods", "configs", "players"])
     staging = sd.with_name(sd.name + ".restoring")
-    real_rename, real_replace = backup.removal.rename, os.replace
+    real_rename = backup.removal.rename
 
     def rename(src, dst, wait=60.0):
-        if Path(src) == staging / "server":
+        if Path(src).is_relative_to(staging / "server"):  # (the swap, and putting back)
             raise PermissionError(13, "in use", str(src))
         real_rename(src, dst, wait=0)
 
-    def replace(src, dst):
-        if Path(src).is_relative_to(staging / "server") and Path(dst).is_relative_to(sd):  # (putting back)
-            raise PermissionError(13, "in use", str(src))
-        real_replace(src, dst)
-
     monkeypatch.setattr(backup.removal, "rename", rename)
-    monkeypatch.setattr(os, "replace", replace)
     with pytest.raises(OSError):
         backup.restore(archive, sd)
     assert (staging / "server" / "world" / "level.dat").read_bytes() == b"level v1"
     assert (staging / backup.KEPT).is_file()
 
-    monkeypatch.setattr(os, "replace", real_replace)
+    monkeypatch.setattr(backup.removal, "rename", real_rename)
     assert backup.recover(sd)
     assert (sd / "world" / "level.dat").read_bytes() == b"level v1"
 

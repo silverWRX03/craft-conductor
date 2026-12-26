@@ -685,6 +685,8 @@ def _put_back_kept(staging: Path, server_dir: Path) -> str:
             else:
                 (server_dir / rel).parent.mkdir(parents=True, exist_ok=True)
                 removal.rename(new / rel, server_dir / rel, wait=0 if error else 5)
+        except (FileExistsError, NotADirectoryError):  # (a file is where its folder was)
+            keep = True
         except OSError as e:
             log.error("couldn't put %s back into %s: it's in %s (%s)", rel, server_dir, new, e)
             error = e
