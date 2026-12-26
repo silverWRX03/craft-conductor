@@ -2732,8 +2732,8 @@ def test_a_server_that_didnt_stop_keeps_the_game_it_leads_to(games):
 
 def test_the_games_are_only_looked_through_when_something_of_theirs_can_go(games, monkeypatch):
     """Every tick asks for the list again, and for the question's count: each folder is looked in once for both, not again
-    for the next tick, and not at all when nothing with worlds is ticked (#688). Right before deleting it's looked at anew,
-    once for everything that goes."""
+    for the next tick, and not at all when nothing with worlds is ticked (#688). Right before each part is deleted it's
+    looked at anew."""
     deep = games["modrinth"] / "profiles" / "Sky" / "saves" / "Big" / "region"
     deep.mkdir(parents=True)
     seen, real, now = [], uninstall._look_in, [1000.0]
@@ -2752,8 +2752,10 @@ def test_the_games_are_only_looked_through_when_something_of_theirs_can_go(games
         uninstall.what_goes(games["home"], games["env"], choices, looked)
         assert seen.count(deep) == times, (choices, later)
     seen.clear()
-    report = uninstall.run([p for p in parts if p.key in ("games", *uninstall.PLACES)], runner=Closed())
-    assert seen.count(deep) == 1 and not report.failed and not games["beta"].exists() and not games["ours"].exists()
+    parts = [p for p in parts if p.key in ("games", *uninstall.PLACES)]
+    report = uninstall.run(parts, runner=Closed())
+    assert seen.count(deep) == sum(bool(p.paths) for p in parts) > 1 and not report.failed
+    assert not games["beta"].exists() and not games["ours"].exists()
 
 
 def test_what_the_list_found_isnt_used_for_the_deleting(games):
@@ -2773,10 +2775,29 @@ def test_what_the_list_found_isnt_used_for_the_deleting(games):
         assert " ".join(report.manual).count(f"{target} wasn't deleted, because {link} is kept and leads to it") == 1, report
 
 
+@pytest.mark.parametrize("who", ["your own installation", "an instance in Prism", "a profile in the Modrinth App"])
+def test_a_link_made_while_another_part_is_deleted_counts(games, who):
+    """The games were gone and the servers' turn came: a world went that a game that stays had been linked to meanwhile."""
+    target, link = games["alpha"] / "server" / "world", _at(games, PLAYERS[who]) / "Linked"
+    before, made = _files(target), []
+
+    class Meanwhile(Closed):
+        def delete_tree(self, path):
+            super().delete_tree(path)
+            if not made:
+                made.append(path)
+                _link(link, target, _any_link_kind())
+    parts = [p for p in uninstall.plan(games["home"], Choices(servers=True, games=True), env=games["env"]) if p.key in ("games", "servers")]
+    report = uninstall.run(parts, runner=Meanwhile())
+    assert _under(made[0], games["mc"]) and _files(target) == before and before   # (made while the games went)
+    assert not report.failed and not games["beta"].exists() and not games["ours"].exists()
+    assert " ".join(report.manual).count(f"{target} wasn't deleted, because {link} is kept and leads to it") == 1, report
+
+
 @pytest.mark.parametrize("opened", [(), ("minecraft", "prism")], ids=["closed", "open"])
 def test_a_game_that_stayed_after_all_keeps_what_it_leads_to(games, opened):
     """The games and the servers are ticked, and a game plays a server's world: with its launcher open the game stays, so the
-    world does, though one look is for all of it."""
+    world does."""
     for game, server in ((games["alpha_game"], games["alpha"]), (games["p_alpha"] / ".minecraft", games["beta"])):
         _link(game / "saves" / "Shared", server / "server" / "world", _any_link_kind())
     parts = [p for p in uninstall.plan(games["home"], Choices(servers=True, games=True), env=games["env"]) if p.key in ("games", "servers")]

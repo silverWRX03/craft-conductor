@@ -239,8 +239,7 @@ class Part:
     this account's Java folder in ProgramData: see ``refusal``); ``above``: a folder, and the one above
     it (or itself) from where no link may be on the way to what's in it; ``keep`` and ``whole``: what
     stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already; ``links``: the ones among ``paths``
-    that go, and only they; ``look``: what the games that stay lead to, looked at right before deleting (``_played_through``), and
-    ``looked``: what the parts before this one found then."""
+    that go, and only they; ``look``: what the games that stay lead to, looked at right before deleting (``_played_through``)."""
     key: str
     label: str
     present: bool
@@ -251,8 +250,7 @@ class Part:
     known: list[Path] = field(default_factory=list)
     user_home: Path | None = None
     remove: Callable[[Runner], Outcome] | None = field(default=None, repr=False, compare=False)
-    look: Callable[[list[Path], Looked], tuple[list[tuple[Path, Path]], Phrase | None]] | None = field(default=None, repr=False, compare=False)
-    looked: Looked | None = field(default=None, repr=False, compare=False)
+    look: Callable[[list[Path]], tuple[list[tuple[Path, Path]], Phrase | None]] | None = field(default=None, repr=False, compare=False)
     per_server: dict[Path, list[Path]] = field(default_factory=dict)
     emptied: list[Path] = field(default_factory=list)
     system_ok: list[Path] = field(default_factory=list)
@@ -390,8 +388,8 @@ def _look_in(folder: Path | str, failed: dict[str, OSError] | None = None) -> tu
 class Looked:
     """What was found in the folders of the games (``_played_through``): they may hold ten thousands of folders, and the list,
     the question's count and the next tick all need it. Only the links are kept, with the folders that couldn't be looked in,
-    and they're used again for ``KEEP`` seconds. Whoever shows the list has one of these; right before deleting everything is
-    looked at anew (``run``)."""
+    and they're used again for ``KEEP`` seconds. Whoever shows the list has one of these. It's never used for the deleting:
+    right before each part everything is looked at anew (``delete_paths``)."""
     KEEP = 30.0
 
     def __init__(self) -> None:
@@ -1058,7 +1056,7 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
     if not choices.games:
         inv.stay([*minecraft.keep, *prism.keep])
     if through and (choices.servers or choices.backups or choices.exports or choices.games and (minecraft.paths or prism.paths)):
-        led, inv.unseen = _played_through(inv, [*minecraft.paths, *minecraft.keep, *prism.paths], looked or Looked())
+        led, inv.unseen = _played_through(inv, [*minecraft.paths, *minecraft.keep, *prism.paths], looked)
         inv.led += led
     return inv
 
@@ -2027,7 +2025,7 @@ def _launchers(inv: Inventory) -> _Launchers:
     return _Launchers(mc, prism, others, _minecraft_games(mc), _prism_games(prism))
 
 
-def _played_through(inv: Inventory, going: list[Path], looked: Looked) -> tuple[list[tuple[Path, Path]], Phrase | None]:
+def _played_through(inv: Inventory, going: list[Path], looked: Looked | None = None) -> tuple[list[tuple[Path, Path]], Phrase | None]:
     """The links in the folders of the games that stay, with where each leads (#684, #688): of every installation in the launcher, every
     instance in Prism and every profile in the Modrinth App and CurseForge, and of what else is in Craft Conductor's folder,
     besides what's ``going``. And what to say when a folder can't be looked at, as a link in it may lead to anything.
@@ -2113,7 +2111,7 @@ def _minecraft_part(inv: Inventory) -> Part | None:
     if found.listed and (found.names or found.paths) and not found.stays:
         action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
-                user_home=inv.user_home, look=lambda going, looked: _played_through(inv, [*going, *inv.launchers.in_prism.paths], looked))
+                user_home=inv.user_home, look=lambda going: _played_through(inv, [*going, *inv.launchers.in_prism.paths]))
 
     def remove(runner: Runner) -> Outcome:
         out = Outcome(manual=[about(label, x) for x in found.listed])
@@ -2374,8 +2372,8 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
     out = Outcome()
     home, real, whole = part.user_home or Path.home(), _Real(), part.whole
     if part.look is not None and (going := _carve(part.paths, part.keep, whole, home, real)):
-        # (what a game that stays leads to now: a link may have been made since the list was)
-        led, unseen = part.look(part.paths, part.looked or Looked())
+        # (what a game that stays leads to now: a link may have been made since the list was, or since the part before this one)
+        led, unseen = part.look(part.paths)
         if unseen:
             out.manual.append(about(part.label, unseen))
             return out
@@ -2507,9 +2505,6 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
             report.failed.append(about(stopping, phrase("the server in {root} is still running, so it's kept with its own backups",
                                                         root=root)))
         tell("stop", stopping, "failed" if everyone or running else "done")
-    looked = Looked()   # (one look for all the parts: a game that an earlier one deleted leads nowhere any more)
-    for part in parts:
-        part.looked = looked
     for part, held in _hold_running(parts, running, everyone) if everyone or running else [(part, []) for part in parts]:
         report.kept += held
         if part.kept:
