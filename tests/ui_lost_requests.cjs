@@ -1,0 +1,130 @@
+// The words of the page's language, or what the sign-in page asks Craft Conductor first, get lost or aren't answered
+// (#686, see test_ui_lost_requests.py): one more try, and the page never waits for them for long.
+const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
+const assert = require('node:assert/strict');
+(async () => {
+  const channel = process.env.CRAFT_UI_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
+  const browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
+  const base = process.argv[2], errors = [];
+  // As from another device, on a server with a PIN and a passkey.
+  const signIn = { ...(await (await fetch(base + '/api/auth')).json()), mode: 'pin', passkeys: true, local: false, default: false };
+  const words = /\/i18n\/es\.json$/, auth = /\/api\/auth$/;
+
+  // A page in Spanish whose request for `what` goes as `how(n)` says: 'lost', 'never' (answered), else it's answered.
+  const visit = async (what, how, { signedIn = false, at = '/', invited = false } = {}) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    if (signedIn) {
+      const r = await context.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } });
+      assert.equal(r.status(), 200);
+    }
+    await context.addInitScript((name) => {
+      localStorage.setItem('craft-conductor-sounds', 'off');
+      localStorage.setItem('craft-conductor-lang', 'es');
+      if (name) localStorage.setItem('craft-conductor-sign-in-with-username', '1');
+    }, invited);
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(e.message));
+    const v = { page, asked: 0, app: page.locator('#app'), password: page.locator('#login-password'), said: () => page.locator('body').innerText() };
+    for (const url of [words, auth]) {
+      await page.route(url, async (route) => {
+        const now = url === what ? await how(++v.asked) : '';
+        if (now === 'lost') return route.abort('connectionreset');
+        if (now === 'never') return undefined;
+        if (url === words) return route.continue();
+        return route.fulfill({ json: signIn });
+      });
+    }
+    await page.goto(base + at, { waitUntil: 'commit' });
+    v.waysIn = async () => ({ label: await page.locator('#login-label').innerText(), under: await page.locator('#login-passkey button').allInnerTexts() });
+    return v;
+  };
+  const first = (how) => (n) => (n === 1 ? how : '');
+  // The first request is never answered, the next one once `let_go` is called.
+  const held = () => { let let_go; const p = new Promise((ok) => { let_go = () => ok(''); }); return [(n) => (n === 1 ? 'never' : p), let_go]; };
+  const asked = async (v, n) => { for (let i = 0; i < 500 && v.asked < n; i++) await v.page.waitForTimeout(50); assert.equal(v.asked, n); };
+  const friend = '¿Te han invitado? Inicia sesión con tu nombre de usuario';
+  const all = { label: 'PIN', under: ['Entrar con huella o rostro', friend, 'Emparejar con un código'] };
+
+  const parts = {
+    async wordsLost() {  // (they're there before anything is drawn)
+      const v = await visit(words, first('lost'), { signedIn: true });
+      await v.app.waitFor({ timeout: 20000 });
+      assert.doesNotMatch(await v.said(), /Your servers/);
+      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 20000 });
+      assert.equal(v.asked, 2);
+    },
+    async wordsLate() {  // (what was typed and picked meanwhile stays)
+      const [how, let_go] = held();
+      const v = await visit(words, how, { signedIn: true, at: '/#s/main/setup' });
+      await v.page.getByRole('button', { name: 'Create my server', exact: true }).waitFor({ timeout: 25000 });
+      const typed = v.page.locator('#main input[type=text], #main input:not([type])').first();
+      await typed.fill('A Minecraft server');
+      const fields = () => v.page.evaluate(() => [...document.querySelectorAll('#main input, #main select, #main textarea')].map((x) => [x.type, x.value, !!x.checked]));
+      const picked = await v.page.evaluate(() => {
+        const s = [...document.querySelectorAll('#main select')].find((x) => x.offsetParent && !x.disabled && x.options.length > 1);
+        s.selectedIndex = s.options.length - 1;  // (only the field: what it changes on the page would draw it again)
+        return s.value;
+      });
+      await typed.focus();
+      const before = await fields();
+      assert.ok(picked && before.some((x) => x[1] === picked) && before.some((x) => x[1] === 'A Minecraft server'));
+      await asked(v, 2);
+      let_go();
+      await v.page.getByRole('button', { name: 'Crear mi servidor', exact: true }).waitFor({ timeout: 20000 });
+      assert.deepEqual(await fields(), before);
+      assert.equal(await typed.evaluate((x) => x === document.activeElement), true);
+      assert.doesNotMatch(await v.said(), /Skip to main content/);
+    },
+    async wordsLateOnTheSignInPage() {
+      const [how, let_go] = held();
+      const v = await visit(words, how);
+      await v.page.getByText('Pair with a code').waitFor({ timeout: 20000 });
+      await v.password.pressSequentially('12');
+      await asked(v, 2);
+      let_go();
+      await v.page.getByText(friend).waitFor({ timeout: 20000 });
+      await v.page.keyboard.type('34');
+      assert.deepEqual(await v.waysIn(), all);
+      assert.equal(await v.password.inputValue(), '1234');
+    },
+    async noWordsAtAll() {
+      const v = await visit(words, () => 'never', { signedIn: true });
+      await v.app.waitFor({ timeout: 20000 });
+      await v.page.waitForTimeout(18000);
+      assert.match(await v.said(), /Your servers/);
+      assert.equal(v.asked, 2);
+    },
+    async signInLost() {
+      const v = await visit(auth, first('lost'));
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 20000 });
+      assert.deepEqual(await v.waysIn(), all);
+      assert.notEqual(await v.page.locator('#login-hint').innerText(), '');
+      assert.equal(v.asked, 2);
+    },
+    async signInLate() {  // (someone with a username: the cursor doesn't go there from the password they're typing)
+      const [how, let_go] = held();
+      const v = await visit(auth, how, { invited: true });
+      await v.password.waitFor({ timeout: 20000 });
+      await v.password.pressSequentially('12');
+      await asked(v, 2);
+      let_go();
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 20000 });
+      await v.page.keyboard.type('34');
+      assert.equal(await v.password.inputValue(), '1234');
+      assert.equal(await v.page.locator('#login-username').isVisible(), true);
+      assert.equal(await v.page.locator('#login-username').inputValue(), '');
+    },
+    async signInNever() {
+      const v = await visit(auth, () => 'never');
+      await v.page.getByText(friend).waitFor({ timeout: 30000 });
+      assert.deepEqual(await v.waysIn(), { label: 'Contraseña', under: [friend] });
+      assert.ok(v.asked === 2 || v.asked === 3, v.asked);  // (the page looks at the version there too, every 15 seconds)
+    },
+  };
+  const only = process.env.CRAFT_UI_PART, failed = [];
+  await Promise.all(Object.entries(parts).filter(([name]) => !only || name === only)
+    .map(([name, part]) => part().catch((e) => failed.push(`${name}: ${e.message}`))));
+  await browser.close();
+  assert.deepEqual(failed, []);
+  assert.deepEqual(errors, []);
+})().catch((e) => { console.error(e); process.exit(1); });

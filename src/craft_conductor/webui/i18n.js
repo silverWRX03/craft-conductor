@@ -307,17 +307,34 @@ function translateTree(root) {
   });
 }
 
+// What a page needs before it's drawn: one more try when the request gets lost, or isn't answered in a while.
+async function askTwice(url) {
+  for (let more = 1; ; more--) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 7000);
+    try {
+      const r = await fetch(url, { credentials: "same-origin", signal: stop.signal });
+      clearTimeout(timer);  // (answered: what comes may take its time on a slow connection)
+      return { ok: r.ok, data: await r.json() };
+    } catch (e) {
+      if (!more) throw e;
+    } finally { clearTimeout(timer); }
+    await new Promise((then) => setTimeout(then, 1000));
+  }
+}
+
+// The page waits for its words a few seconds at most. When they come later, what's drawn by then is translated.
 async function loadLanguage(base = "") {
   document.documentElement.lang = LANG;
   document.documentElement.dir = RTL.has(LANG) ? "rtl" : "ltr";
   if (LANG === "en") return;
-  try {
-    const r = await fetch(`${base}i18n/${LANG}.json`, { credentials: "same-origin" });
-    if (r.ok) I18N = await r.json();
-  } catch (_) { /* stays in English */ }
-  Object.assign(I18N, REVIEWED_I18N[LANG] || {});
-  I18N_PATTERNS = null; I18N_FILLED.clear();
-  translateTree(document.body);
+  const use = (words) => {
+    I18N = words;
+    Object.assign(I18N, REVIEWED_I18N[LANG] || {});
+    I18N_PATTERNS = null; I18N_FILLED.clear();
+    translateTree(document.body);
+  };
+  const words = askTwice(`${base}i18n/${LANG}.json`).then((r) => use(r.ok ? r.data : I18N), () => use(I18N));  // (without: English)
+  await Promise.race([words, new Promise((then) => setTimeout(then, 4000))]);
 }
 
 function setLanguage(code) {
