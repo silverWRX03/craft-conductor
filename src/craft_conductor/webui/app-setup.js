@@ -417,34 +417,66 @@ async function setupLoadHand(files = null) {
   if (st.onHand) st.onHand();
 }
 // Choose another modpack (or none): the old one's mods for players leave the friends' download.
-// As in explain.py: a mod that reached for parts of Minecraft only players' computers have (CLIENT_ONLY), what says
-// nothing about a mod (HARMLESS), and a mod's own "Good Mod is a client-side only mod" (SAYS_CLIENT_ONLY, by its name).
+// As in explain.py: a mod that reached for parts of Minecraft only players' computers have (CLIENT_ONLY), and a mod's own
+// "Good Mod is a client-side only mod" (SAYS_CLIENT_ONLY, by its name).
 const CLIENT_ONLY_CRASH = /invalid dist DEDICATED_SERVER|in environment type SERVER|(?:NoClassDefFoundError|ClassNotFoundException|Attempted to load class)[^\n]*net[/.]minecraft[/.]client[/.]/i;
-const HARMLESS_LINES = /^.*\bError loading class: .*$/gm;
 const BEFORE_ITS_NAME = /^(?:(?:\[[^\]\n]*\]|\([^)\n]*\)|:) *)*(?:the )?(?:mod )?["'`]?/;
 const AFTER_ITS_NAME = /["'`]?(?: \([\w.-]+\))?(?: v?\d[\w.+-]*)? (?:is an? client[- ]?(?:side[- ]?)?only mod\b|only (?:works|runs) on (?:the )?client(?:[- ]?side)?\s*(?:[.,;:!(]|$))/;
 const saysPlayersOnly = (text, names) => new RegExp(`${BEFORE_ITS_NAME.source}(?:${
   names.filter(Boolean).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})${AFTER_ITS_NAME.source}`, "im").test(text);
-// Setup's test start failed on a mod that may be one only players run: the mod on this page it names (one of the
-// modpack's, or one you picked), so it can be moved to players' mods or left out. ``says``: it says so itself.
+// ... and what the start failed over (_messages and _ended_by there): where a message begins, what belongs to an error, the
+// words that the start failed (NeoForge and Forge name each mod that did, and list them at the end), what's printed on the way out.
+const MESSAGE_BEGINS = /^(?:\[(?=[^\]\n]*(?:\d\d:\d\d:\d\d|\/(?:INFO|WARN|ERROR|FATAL|DEBUG|TRACE)\b))|Exception in thread )/;
+const OF_AN_ERROR = /^(?:\s+at |\s*\.\.\. \d+ |\s*(?:Caused by|Suppressed): |\s*$)/;
+const LISTED_AS_FAILED = /^\s*(?:- )?[^[\n]*\([\w.-]+\) has failed to load correctly/;
+const A_MOD_FAILED = /(?:^\s*|\]: )Failed to create mod instance\. ModID: /;
+const THE_START_FAILED = /(?:^|\]: )(?:Failed to start the minecraft server|Encountered an unexpected exception)\s*(?:\n|$)|^Exception in thread "main" |Could not execute entrypoint stage '(?:main|server|preLaunch|init|server_init|pre_launch)' due to errors, provided by /;
+const ON_THE_WAY_OUT = /^[^\n]*(?:crash report|Stopping (?:the )?server|Saving (?:players|worlds|chunks)|(?:chunks|dimensions) are saved|Closing FML Loader|Clearing ModLoader)/i;
+const ALONG_WITH_IT = /\n[ \t]+Suppressed: [^\n]*(?:\n[ \t]+[^\n]*)*/g;  // (Fabric: another mod's error, without its name)
+const WHOSE_MESSAGE = /ModID: ([\w.-]+)|provided by '([\w.-]+)'|\(([\w.-]+)\) has failed to load|from mod ([\w.-]+)|apply for mod ([\w.-]+) failed/gi;
+const TOLD_LINES = 20;  // (Minecraft's last ones, in start_server's message; the line it's about comes before them when it's older)
+function setupStartFailedOver(lines) {
+  const said = [];
+  let fresh = true, trace = false;
+  lines.forEach((line, i) => {
+    if (/\bError loading class: /.test(line)) { fresh = true; return; }  // (HARMLESS)
+    if (fresh || (i === 1 && lines.length > TOLD_LINES) || MESSAGE_BEGINS.test(line) || LISTED_AS_FAILED.test(line) || (trace && !OF_AN_ERROR.test(line))) {
+      said.push(line);
+      fresh = trace = false;
+    } else said[said.length - 1] += `\n${line}`;
+    trace = trace || /^\s+at /.test(line);
+  });
+  const each = (x) => A_MOD_FAILED.test(x) || LISTED_AS_FAILED.test(x), own = said.filter((x) => each(x) || THE_START_FAILED.test(x));
+  if (own.length) return { said, over: each(own[own.length - 1]) ? own.filter(each) : own.slice(-1) };
+  const out = said.findIndex((x) => ON_THE_WAY_OUT.test(x));  // (its first words can be older than what's here)
+  return { said, over: (out < 0 ? said : said.slice(0, out)).slice(-1) };
+}
+// Setup's test start failed on a mod that may be one only players run: the mod on this page that the message names (one of
+// the modpack's, or one you picked), so it can be moved to players' mods or left out. ``says``: it says so itself.
+// None when the Dashboard wouldn't say that of it: another mod's error, or one that a mod got over, is no reason (#654).
 function setupPlayersOnlyMod(message) {
-  const st = setupState, text = String(message || "").replace(HARMLESS_LINES, "");
-  const reached = CLIENT_ONLY_CRASH.test(text);
-  const found = (mod, slug) => { const says = saysPlayersOnly(text, [mod.name, slug]); return says || reached ? { ...mod, says } : null; };
-  const named = (/did not finish starting\. ([^\n]+?) stopped the server:/.exec(text) || [])[1] || "";  // (manager.py's start_server)
-  const ids = [...text.matchAll(/ModID: ([\w.-]+)|\(([\w.-]+)\) has failed to load/gi)].map((m) => (m[1] || m[2]).toLowerCase());
+  const st = setupState;
+  const [, named, text] = /did not finish starting\. ([^\n]+) stopped the server:\n([^]*)/.exec(String(message || "").split("\nThe details are in ")[0]) || [];  // (manager.py's start_server)
+  if (!named) return null;
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  const fits = (name, slug) => (!!slug && ids.includes(String(slug).toLowerCase()))
-    || (norm(name).length >= 3 && norm(named).startsWith(norm(name)));
-  if (st.modpack && Array.isArray(st.modpack.mods)) {
-    const m = st.modpack.mods.find((x) => x.included_on_server !== false && fits(x.name, x.slug));
-    if (m) return found({ name: m.name, pack: m, key: m.source === "curseforge" ? `curseforge:${m.project_id}` : (m.slug || m.project_id) }, m.slug);
-  }
-  for (const [key, m] of st.mods) {
-    const slug = key.replace(/^(modrinth|curseforge):/, "");
-    if (m.explicit && fits(m.name, slug)) return found({ name: m.name || key, key }, slug);
-  }
-  return null;
+  const removed = st.modpack && st.modpack.removed instanceof Set ? st.modpack.removed : new Set();
+  const all = [...((st.modpack && Array.isArray(st.modpack.mods) && st.modpack.mods) || []).filter((m) => m.included_on_server !== false && !removed.has(m.path))
+    .map((m) => ({ name: m.name, slug: m.slug || "", pack: m, key: m.source === "curseforge" ? `curseforge:${m.project_id}` : (m.slug || m.project_id) })),
+  ...[...st.mods].map(([key, m]) => ({ name: m.name || key, slug: key.replace(/^(modrinth|curseforge):/, ""), key, needed: !m.explicit }))];
+  // (its whole name; its short one while the page doesn't know the name yet)
+  const mine = all.filter((m) => m.name === named || (m.name === m.slug && norm(m.slug) && norm(m.slug) === norm(named)));
+  const mod = mine.find((m) => !m.needed);
+  if (!mod || mine.some((m) => m.key !== mod.key)) return null;  // (two of that name: it could be either)
+  const is = (id, m) => id === m.slug.toLowerCase() || (!!norm(id) && norm(id) === norm(m.name));
+  const anothers = (id) => !is(id, mod) && all.some((m) => is(id, m));
+  const ids = (x) => [...x.matchAll(WHOSE_MESSAGE)].map((m) => m.slice(1).find(Boolean).toLowerCase());
+  const lines = text.split("\n"), { said, over } = setupStartFailedOver(lines);
+  // (whose error it was, as far as that's said: no name's in it when its first words are too old, or when this mod is blamed for another message)
+  const reached = (lines.length > TOLD_LINES && CLIENT_ONLY_CRASH.test(lines[0])) || over.some((x) => CLIENT_ONLY_CRASH.test(x.replace(ALONG_WITH_IT, ""))
+    && (ids(x).length ? !ids(x).some(anothers) : !said.some((y) => ids(y).length && !ids(y).some(anothers))));
+  const says = saysPlayersOnly(text, [mod.name, mod.slug]);
+  const { slug, needed, ...found } = mod;
+  return says || reached ? { ...found, says } : null;
 }
 function setupChoosePack(pack) {
   const st = setupState;
