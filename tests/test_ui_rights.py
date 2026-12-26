@@ -53,7 +53,7 @@ def test_the_dashboard_and_players_offer_only_what_they_may_do(hub_env):
     viewer, moderator, ops, modder, owner = (out["dashboard:" + w] for w in ("viewer", "moderator", "makesops", "modder", "owner"))
     assert viewer["problem"] == [] and viewer["player"] == [] and not viewer["lag"]
     assert moderator["problem"] == [] and moderator["player"] == ["Kick", "Ban", "More…"] and not moderator["lag"]
-    assert ops["player"] == ["Make op"] and ops["made_op"], ops   # (its place: the players who are on, #730)
+    assert ops["player"] == ["Make op"] and "Steve" in ops["made_op"], ops["made_op"]   # (its place: the players who are on, #730)
     assert modder["problem"] == ["Switch off good.jar"]
     assert owner["problem"] == ["Switch off good.jar", "Dismiss"] and owner["player"] == ["Kick", "Message", "Make op", "Ban", "More…"] and owner["lag"]
     on_players = out["players:moderator"]["buttons"]
@@ -76,7 +76,8 @@ def test_settings_backups_and_schedule_offer_only_what_they_may_do(hub_env):
     assert {"Memory (e.g. 6G)", "Auto-update", "Minecraft version", "Use Aikar's flags"} <= set(manager["greyed"]), manager
     assert "Check accounts with Mojang (online mode)" in " ".join(manager["greyed"]) and "Players can hurt each other (PvP)" not in manager["greyed"]
     assert manager["why"] == ["Changing this is the owner's (or someone they gave it to)"]
-    assert "World" not in manager["cards"] and "World tools" in manager["cards"] and "Web map" in manager["cards"]
+    assert "World" not in manager["cards"] and "World tools" in manager["cards"]
+    assert "Web map" not in manager["cards"]   # (none is added, and adding one is the owner's: nothing to see)
     assert manager["saved"] and c.get(base + "/settings")[1]["properties"]["pvp"] != before["properties"]["pvp"]
     assert c.get(base + "/settings")[1]["memory"] == before["memory"]
     assert out["settings:exporter"]["cards"] == ["Move to another computer"]
