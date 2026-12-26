@@ -256,13 +256,14 @@ class Manager:
         ready = self.staging_dir / "mods"
         return {x.filename: x.sha1 or sha1_file(ready / x.filename) for x in plan.mods if not x.datapack and (ready / x.filename).exists()}
 
-    def _journal_begin(self, title: str, archive: Path | None, plan: Plan) -> None:
-        """Note, before the first server file changes, what to put back if this run is cut off."""
+    def _journal_begin(self, title: str, archive: Path | None, plan: Plan, worlds: str) -> None:
+        """Note, before the first server file changes, what to put back if this run is cut off. ``worlds``: as they were
+        when ``archive`` was begun (_worlds)."""
         ownfiles.expect(self, self._coming(plan))
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
-                                 "undone": self._new_in(plan), "started": time.time()})
+                                 "undone": self._new_in(plan), "started": time.time(), "worlds": worlds})
 
     def off_in(self, plan: Plan) -> list[str]:
         """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if the server doesn't start."""
@@ -426,17 +427,19 @@ class Manager:
 
     def _keep_played(self, journal: dict, title: str, archive: Path) -> Path | None:
         """Before the backup made before an interrupted update is put back: a backup of the world as it is now, if
-        it has been written to since. A Minecraft the update had started, left running when Craft Conductor was
-        ended by force, may have been played on for hours (#609). None when the world is as it was then. Made
-        once: when putting the backup back then fails, the next go finds it noted."""
+        it isn't as the update left it. A Minecraft the update had started, left running when Craft Conductor was
+        ended by force, may have been played on for hours (#609), or someone put a world of their own there (#680).
+        None when the world is as it was then. Made once: when putting the backup back then fails, the next go finds
+        it noted."""
         try:
             since, made = float(journal.get("started") or 0), float(journal.get("kept_at") or 0)
         except (TypeError, ValueError):
             since = made = 0.0
         before = self.config.backups.dir / Path(str(journal.get("kept") or "-")).name
-        if not self._world_changed(max(since, made)):
+        at, (worlds, newest) = time.time(), self._worlds()
+        # (a note by an earlier version says only when it began)
+        if not worlds or (worlds == journal["worlds"] if "worlds" in journal else newest <= max(since, made)):
             return before if made and before.is_file() else None
-        at = time.time()
         from . import snapshots
         cfg = self.config.backups
         try:
@@ -446,29 +449,41 @@ class Manager:
                                f"played on since. It couldn't be backed up, so the backup {archive.name} wasn't put "
                                f"back: {e}") from e
         snapshots.record(kept, self, ["world"])
-        self._journal_write({**journal, "kept": kept.name, "kept_at": at})
-        log.warning("the world was written to since that update: as it is now, it's in the backup %s", kept.name)
+        self._journal_write({**journal, "kept": kept.name, "kept_at": at, "worlds": worlds})
+        log.warning("the world has changed since that update: as it is now, it's in the backup %s", kept.name)
         return kept
 
-    def _world_changed(self, since: float) -> bool:
-        """Whether Minecraft wrote to the world after ``since`` (its datapacks aren't Minecraft's: an update puts
-        those there)."""
+    def _worlds(self) -> tuple[str, float]:
+        """The worlds in the server's folder, whatever their names: what tells whether they're the same ones later, and
+        when a file of theirs was last changed. ("", 0) when there's none. By each file's name, size and date (a world
+        that's copied in keeps its dates, #680): none is read, so a big world takes no time. Their datapacks aren't
+        looked at: an update puts those there."""
         from . import world
         try:
-            level = world.level_dir(self.server_dir)
+            level = world.level_dir(self.server_dir).name
         except world.WorldError:
-            return False
-        for folder in (level, *(level.with_name(level.name + x) for x in ("_nether", "_the_end"))):  # (Paper's three)
-            for here, folders, files in os.walk(folder):
-                if Path(here) == level and "datapacks" in folders:
-                    folders.remove("datapacks")
+            level = "world"
+        its_own = (level, f"{level}_nether", f"{level}_the_end")  # (Paper's three)
+        try:
+            folders = sorted(p for p in self.server_dir.iterdir() if p.name not in self.config.backups.exclude
+                             and (p.name in its_own or (p / "level.dat").is_file()))
+        except OSError:
+            folders = []
+        seen, newest, start = [], 0.0, len(str(self.server_dir))
+        for folder in folders:
+            for here, inside, files in os.walk(folder):
+                if Path(here) == folder and "datapacks" in inside:
+                    inside.remove("datapacks")
                 for name in files:
+                    path = os.path.join(here, name)
                     try:
-                        if os.stat(os.path.join(here, name)).st_mtime > since:
-                            return True
+                        st = os.stat(path)
                     except OSError:
                         continue
-        return False
+                    seen.append(f"{path[start:]}|{st.st_size}|{st.st_mtime_ns}")
+                    newest = max(newest, st.st_mtime)
+        seen.sort()
+        return hashlib.sha1("\n".join(seen).encode("utf-8", "surrogatepass")).hexdigest() if seen else "", newest
 
     def reload_config(self) -> None:
         """Re-read craft-conductor.toml (after it was edited, e.g. from the web UI)."""
@@ -1091,6 +1106,7 @@ class Manager:
         # putting them back if the install fails, and goes once it worked (not listed as a backup).
         worth_keeping = self.lock.installed or any(self.server_dir.glob("*/level.dat"))
         try:
+            worlds = self._worlds()[0] if make_backup else ""  # (before the backup: that can take minutes)
             if make_backup and self.server_dir.exists() and any(self.server_dir.iterdir()):
                 label = (f"before-install-{plan.minecraft}" if not old_mc else f"before-mod-updates-{plan.minecraft}"
                          if old_mc == plan.minecraft else f"before-{old_mc}-to-{plan.minecraft}")
@@ -1104,7 +1120,7 @@ class Manager:
             in_the_way = ownfiles.in_the_way(self, self._coming(plan)) + [
                 p for p in ownfiles.in_place_of_a_mods(self) if p.name in going]
             if make_backup:
-                self._journal_begin(title, archive, plan)
+                self._journal_begin(title, archive, plan, worlds)
         except Exception as e:
             # Nothing in the server folder has changed: start the old version again.
             rmtree(self.staging_dir, ignore_errors=True)
@@ -1184,6 +1200,7 @@ class Manager:
             error = UpgradeError(reason)
         if archive:
             from . import snapshots
+            worlds = self._worlds()[0]  # (as the update leaves them)
             try:
                 own = snapshots.undo_update(archive, self)
             except Exception as e:
@@ -1193,7 +1210,8 @@ class Manager:
                            "Craft Conductor puts the backup back first.")
                 log.error("%s", message)
                 try:  # (the reason goes into the lock file once the backup is back)
-                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off})
+                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off,
+                                         "worlds": worlds})
                 except (OSError, ValueError, TypeError):
                     pass
                 self.notifier.send(message)
