@@ -72,6 +72,26 @@ def test_a_full_drive_keeps_no_half_copies_and_the_owner_is_told(usb, make_confi
     assert d.backup_now("e").endswith("the folder isn't there (is the drive plugged in?)")
 
 
+@pytest.mark.parametrize("there", [False, True])
+def test_details_without_their_backup_dont_stay(tmp_path, monkeypatch, there):
+    """Only the copy's last step fails. A copy of that backup that's there already keeps its details."""
+    folder, archive = tmp_path / "usb", a_backup(tmp_path / "b")
+    folder.mkdir()
+    backup._note(archive).write_text("{}", encoding="utf-8")
+    if there:
+        assert backup.copy_out(archive, folder, tmp_path / "alpha") is not None
+    real = type(archive).replace
+
+    def replace(self, target):
+        if str(target).endswith(".tar.gz"):
+            raise PermissionError(13, "in use")
+        return real(self, target)
+    monkeypatch.setattr(type(archive), "replace", replace)
+    assert backup.copy_out(archive, folder, tmp_path / "alpha") is None
+    want = [f"alpha/{archive.name}", f"alpha/{archive.name}.json"] if there else []
+    assert names(folder, "*.tar.gz*") == want
+
+
 def test_half_copies_an_earlier_version_left_are_removed(tmp_path):
     folder, archive = tmp_path / "usb", a_backup(tmp_path / "b")
     (folder / "alpha").mkdir(parents=True)

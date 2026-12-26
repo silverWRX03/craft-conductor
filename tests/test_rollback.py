@@ -380,13 +380,14 @@ def test_a_failed_rollback_keeps_the_copy_it_points_to(tmp_path, monkeypatch):
 # ---------------------------------------------- as a systemd service (#712)
 class Systemd:
     """systemctl and systemd-run: what was asked, for a service whose main process is ``main``."""
-    def __init__(self, main, runs_apart=True):
-        self.main, self.runs_apart, self.asked = main, runs_apart, []
+    def __init__(self, main, runs_apart=True, transient="no", file="/etc/systemd/system/craft_conductor.service"):
+        self.main, self.runs_apart, self.asked, self.transient, self.file = main, runs_apart, [], transient, file
 
     def __call__(self, argv, **kw):
         self.asked.append(argv)
         ok = argv[0] == "systemctl" or self.runs_apart
-        return subprocess.CompletedProcess(argv, 0 if ok else 1, f"MainPID={self.main}\n" if "show" in argv else "", "")
+        return subprocess.CompletedProcess(argv, 0 if ok else 1, f"MainPID={self.main}\nTransient={self.transient}\nFragmentPath={self.file}\n"
+                                           if "show" in argv else "", "")
 
 
 def proc_of(tmp_path, monkeypatch, line, parents=()):
@@ -420,6 +421,22 @@ def test_a_service_knows_itself_and_nothing_else_does(tmp_path, monkeypatch):
         with monkeypatch.context() as mp:
             assert service.running_as(Systemd(main), proc_of(tmp_path / str(n), mp, line)) == want, line
     assert service.running_as(Systemd(me), tmp_path / "none") is None
+
+
+@pytest.mark.parametrize("unit", [
+    {"transient": "yes", "file": "/run/user/1000/systemd/transient/app-craft.service"}, {"transient": "yes"}, {"file": ""},
+    {"file": "/run/user/1000/systemd/generator.late/app-craft@autostart.service"}])
+def test_a_unit_made_for_one_start_isnt_a_service(tmp_path, monkeypatch, unit):
+    """A Linux desktop can start a menu entry as one: once stopped, systemd couldn't start it again."""
+    proc = proc_of(tmp_path, monkeypatch, USER)
+    assert service.running_as(Systemd(os.getpid(), file="/home/a/.config/systemd/user/craft_conductor.service"), proc)
+    assert service.running_as(Systemd(os.getpid(), **unit), proc) is None
+
+
+def test_windows_has_no_such_service(tmp_path, monkeypatch):
+    monkeypatch.setattr(service.sys, "platform", "win32")
+    asked = Systemd(os.getpid())
+    assert service.running_as(asked, tmp_path) is None and asked.asked == []
 
 
 def test_the_one_file_program_is_the_service_through_its_own_processes_only(tmp_path, monkeypatch):

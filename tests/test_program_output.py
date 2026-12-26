@@ -107,6 +107,7 @@ SHELL = {"os.system", "os.popen"}  # (these always open one)
 WITHOUT_NO_WINDOW = sorted([
     # Never on Windows
     "clipboard.py:read_text", "java.py:_rosetta", "java.py:process_mark", "peer.py:_mac", "service.py:_run",
+    "service.py:control", "service.py:run_apart",
     "setup.py:total_ram_gb", "stats.py:_ps", "tunnel.py:agent_running", "uninstall.py:_process_names", "urlhandler.py:_linux",
     "remoteinstall.py:launch", "remoteinstall.py:launch",  # (a Mac's Terminal, and Linux's)
     # A window is what was asked for: the launcher, the folder, the installer, the command prompt to sign in to a server

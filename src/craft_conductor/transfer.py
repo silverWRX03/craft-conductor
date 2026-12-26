@@ -103,9 +103,15 @@ def export_name(name: str) -> str:
     without what a file name can't hold (slashes, colons, control and direction characters)."""
     import unicodedata
     name = unicodedata.normalize("NFC", name)  # (é as one letter, not e and an accent that would be dropped)
-    # (the signs that join a letter count too, as Hindi's and Thai's vowels: \w doesn't know them, #738)
-    name = "".join(c for c in name if re.match(r"[\w '.()-]", c) or unicodedata.category(c)[0] == "M")
-    safe = name.strip(" .")[:50].strip(" .") or "server"
+    safe, letter = "", False
+    for c in name:
+        # (the signs that join a letter count too, as Hindi's and Thai's vowels: \w doesn't know them, #738. Only on a
+        # letter that stays: an emoji has some of its own, which can't be seen)
+        kind = unicodedata.category(c)[0]
+        stays = letter if kind == "M" else bool(re.match(r"[\w '.()-]", c))
+        letter = stays and kind in "LM"
+        safe += c if stays else ""
+    safe = safe.strip(" .")[:50].strip(" .") or "server"
     return f"{safe} {datetime.now().strftime('%Y-%m-%d %H%M')}.craft-conductor.zip"
 
 
