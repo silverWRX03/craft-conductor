@@ -11618,5 +11618,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1359,
+    "section": "0.31.5 candidate fixes",
+    "step": "Rename a copy of a mod's file to 'Rückkehr мод & more #2.jar'. Add it on the Mods page with Local files, on the setup page of a new throwaway server, and as your own file for players. Each takes it, and the servers start with it. Set a friend's game up with the invite in a throwaway Minecraft folder: the file is in its mods folder, with that name. A file with an exe ending is still refused. (#739)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

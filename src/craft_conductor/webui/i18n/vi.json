@@ -3799,6 +3799,7 @@
   "only .jar files can be added as mods": "chỉ thêm được tệp .jar làm mod",
   "only .jar files can be added for players": "chỉ thêm được tệp .jar cho người chơi",
   "only .jar and .zip files can be added here": "ở đây chỉ thêm được tệp .jar và .zip",
+  "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first": "không dùng được tên tệp đó: tên quá dài, hoặc có ký hiệu mà tên tệp không được có. Hãy đổi tên tệp trước",
   "this server wasn't made from a modpack": "máy chủ này không được tạo từ modpack",
   "which version of the pack?": "phiên bản nào của gói?",
   "which mod?": "mod nào?",

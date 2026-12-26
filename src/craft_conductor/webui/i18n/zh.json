@@ -3799,6 +3799,7 @@
   "only .jar files can be added as mods": "只有 .jar 文件可以作为模组添加",
   "only .jar files can be added for players": "只能为玩家添加 .jar 文件",
   "only .jar and .zip files can be added here": "这里只能添加 .jar 和 .zip 文件",
+  "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first": "无法使用该文件的名称：它太长，或含有文件名中不允许的符号。请先重命名文件",
   "this server wasn't made from a modpack": "此服务器不是用整合包创建的",
   "which version of the pack?": "整合包的哪个版本？",
   "which mod?": "哪个模组？",

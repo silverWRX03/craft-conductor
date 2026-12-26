@@ -187,7 +187,7 @@ class ShareHandler(BaseHTTPRequestHandler):
         return self._send(200, json.dumps({"ok": result != "slow down", "result": result}).encode(), "application/json")
 
     def do_GET(self):
-        m = re.fullmatch(r"/join/([A-Za-z0-9_-]{16,64})(/pack\.json|/mods/([^/]{1,400}))?/?", self.path.split("?")[0])
+        m = re.fullmatch(r"/join/([A-Za-z0-9_-]{16,64})(/pack\.json|/mods/([^/]{1,600}))?/?", self.path.split("?")[0])
         if not m:
             return self._text(404, "Nothing here. Open Craft Conductor and paste the invite you were sent.")
         token = m.group(1)

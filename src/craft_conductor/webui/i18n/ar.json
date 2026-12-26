@@ -3799,6 +3799,7 @@
   "only .jar files can be added as mods": "لا يمكن إضافة سوى ملفات .jar كإضافات",
   "only .jar files can be added for players": "لا يمكن إضافة سوى ملفات .jar للاعبين",
   "only .jar and .zip files can be added here": "لا يمكن هنا إضافة سوى ملفات .jar و.zip",
+  "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first": "لا يمكن استخدام اسم هذا الملف: فهو طويل جدًا، أو فيه رمز لا يُسمح به في أسماء الملفات. أعد تسمية الملف أولًا",
   "this server wasn't made from a modpack": "لم يُنشأ هذا الخادم من حزمة تعديلات",
   "which version of the pack?": "أي إصدار من الحزمة؟",
   "which mod?": "أي إضافة؟",

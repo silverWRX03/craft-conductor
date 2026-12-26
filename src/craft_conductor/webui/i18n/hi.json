@@ -3799,6 +3799,7 @@
   "only .jar files can be added as mods": "मॉड के रूप में सिर्फ़ .jar फ़ाइलें जोड़ी जा सकती हैं",
   "only .jar files can be added for players": "खिलाड़ियों के लिए सिर्फ़ .jar फ़ाइलें जोड़ी जा सकती हैं",
   "only .jar and .zip files can be added here": "यहाँ सिर्फ़ .jar और .zip फ़ाइलें जोड़ी जा सकती हैं",
+  "that file's name can't be used: it's too long, or has a sign that file names can't have. Rename the file first": "उस फ़ाइल का नाम इस्तेमाल नहीं किया जा सकता: वह बहुत लंबा है, या उसमें ऐसा चिह्न है जो फ़ाइल नामों में नहीं हो सकता। पहले फ़ाइल का नाम बदलें",
   "this server wasn't made from a modpack": "यह सर्वर किसी मॉडपैक से नहीं बनाया गया",
   "which version of the pack?": "पैक का कौन सा संस्करण?",
   "which mod?": "कौन सा मॉड?",
