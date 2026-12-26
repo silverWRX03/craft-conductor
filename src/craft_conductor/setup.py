@@ -59,6 +59,16 @@ GAMEMODES = ("survival", "creative", "adventure", "spectator")
 SETTINGS = {"server-port": "25565", "motd": "A Minecraft server", "max-players": "20", "difficulty": "normal", "gamemode": "survival",
             **{p.key: p.default for p in serverprops.PROPS}}
 BASICS = {"server-port": "Port", "motd": "Server name", "max-players": "Max players", "difficulty": "Difficulty", "gamemode": "Game mode"}
+# Minecraft's other settings, as they usually are: neither the setup page nor the Settings page has them, a modpack may (#731).
+OTHERS = {"server-ip": "", "enable-query": "false", "query.port": "25565", "accepts-transfers": "false", "bug-report-link": "",
+          "broadcast-console-to-ops": "true", "enable-code-of-conduct": "false", "enable-jmx-monitoring": "false",
+          "function-permission-level": "2", "generator-settings": "{}", "initial-disabled-packs": "", "initial-enabled-packs": "vanilla",
+          "log-ips": "true", "max-chained-neighbor-updates": "1000000", "pause-when-empty-seconds": "60",
+          "prevent-proxy-connections": "false", "previews-chat": "false", "rate-limit": "0", "region-file-compression": "deflate",
+          "resource-pack-id": "", "resource-pack-prompt": "", "status-heartbeat-interval": "0", "text-filtering-config": "",
+          "text-filtering-version": "0", "use-native-transport": "true", "max-build-height": "256", "snooper-enabled": "true",
+          "announce-player-achievements": "true"}
+MOST_OTHERS = 50  # settings of a modpack's that are named and that no page has
 _NOT_TEXT = re.compile("[\x7f-\x9f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]")  # (controls, and what turns the direction of a line around)
 # Everyone invited can read Activity: these are named there without their values. A seed tells a player where everything in
 # the world is; the others say who can get in as whom and what operators may do, or are links of the person's own.
@@ -822,6 +832,14 @@ def _shown(key: str, value: str) -> str:
     return server_name({"motd": _NOT_TEXT.sub("", _plain(key, value))})[:100]
 
 
+def other_settings(now: dict[str, str], before: dict[str, str]) -> list[str]:
+    """The settings from a modpack (``now``) that no page has and that aren't as usual, nor as they were: Minecraft's own, and
+    any a mod reads there (#731). Not what a server keeps as its own: that never comes from a modpack."""
+    return [k for k, v in now.items() if k not in SETTINGS and not servers_own(k) and v.strip()
+            and not _same(k, v, before.get(k, OTHERS.get(k, "")))
+            and (k != "query.port" or _same("enable-query", now.get("enable-query", ""), "true"))][:MOST_OTHERS]  # (off: it does nothing)
+
+
 def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
     """Say what a modpack's own server.properties replaced of what the setup page had, chosen or usual: in Activity, and for
     the page once setup is done. What it says nothing about stays as it was; so does the port, when the modpack's is
@@ -845,6 +863,9 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
             if not 0 < port < 65536:
                 continue
         replaced.append({"key": key, "used_by": used_by, "chosen": _shown(key, mine), "now": _shown(key, now[key])})
+    for key in other_settings(now, chosen):  # (named; with its value when that's a number, a switch or an address: a mod's may be secret)
+        plain = key == "server-ip" or OTHERS.get(key, "") not in ("", "{}")
+        replaced.append({"key": key, "used_by": "", "chosen": "", "now": _shown(key, now[key]) if plain else ""})
     if back:
         write_properties(path, back)
     packupdate.note_settings(spec.unfinished, replaced)
@@ -857,7 +878,7 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
 def _said(key: str, chosen: str, now: str, used_by: str) -> str:
     """What became of a setting, for Activity, which everyone invited can read (the page says more: app-setup.js)."""
     p = serverprops.BY_KEY.get(key)
-    label = p.label if p else BASICS[key]
+    label = p.label if p else BASICS.get(key, key)
 
     def shown(value: str) -> str:
         if p and p.kind == "bool":
@@ -865,7 +886,7 @@ def _said(key: str, chosen: str, now: str, used_by: str) -> str:
         return value.replace("_", " ").capitalize() if key in ("difficulty", "gamemode", "level-type") else value
     if used_by:  # (not by whom: that may be a server the reader wasn't invited to)
         return f"Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}."
-    if key in NOT_IN_ACTIVITY:
+    if key in NOT_IN_ACTIVITY or key not in SETTINGS:
         return f"{label}: the modpack has its own."
     if not now:
         return f"{label}: the setup page had {shown(chosen)}, the modpack leaves it empty."

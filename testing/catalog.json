@@ -11770,5 +11770,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1341,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from a modpack (or an .mrpack of your own) whose server.properties has server-ip=10.9.8.7, enable-query=true, query.port=25590 and a line of a mod's own (a-mods.token=abc). When the setup is done, or its first start has failed over the address, the message about the modpack's server settings names server-ip, enable-query and query.port with their values, and a-mods.token without its value. Activity names all four without values. When the start failed: Clear the address on the Dashboard puts it right. (#731)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

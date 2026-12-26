@@ -26,7 +26,7 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
 def test_what_a_modpack_set_is_said_once(setup, http, modrinth, monkeypatch, tmp_path, what):  # noqa: F811
     owner_ready(setup.hub, setup.c)
     mine = {**MINE, "properties": {k: v for k, v in MINE["properties"].items() if k != "white-list"}}  # (off, it'd be asked about)
-    setup.first_try("late", **{**pack(http, modrinth, **{"server.properties": THEIRS}), **mine})
+    setup.first_try("late", **{**pack(http, modrinth, **{"server.properties": THEIRS + "server-ip=10.9.8.7\na-mods.token=not-a-real-one\n"}), **mine})
     viewer, _ = invite(setup.hub, setup.c, "Vivian", {setup.sid: sorted(access.PRESETS["viewer"])})
     go, check = tmp_path / "go", Daemon.check_only
 
@@ -39,4 +39,4 @@ def test_what_a_modpack_set_is_said_once(setup, http, modrinth, monkeypatch, tmp
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert json.loads(result.stdout.strip().splitlines()[-1]) == SAID
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == [*SAID, "server-ip: the modpack sets 10.9.8.7.", "a-mods.token: the modpack has its own."]  # (no page has these, #731)

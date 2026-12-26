@@ -168,6 +168,7 @@ its fix will say which version it's in.
 - When you removed a mod and also added another one that can't be used yet (a mod that it needs is missing), the refused update said that the removed mod "is still installed … the server didn't start without it", and kept it from then on. That's now only said, and done, for a removed mod that another one really asks for; any other goes with the next update or start. A removed mod that stops the server goes with the next start, also with Auto-update on (#735).
 - A mod file of a modpack's own (one that's on no mod site) that you switched off or removed on the Mods page came back, switched on, with the next version of the pack. Now it stays as you chose: switched off (as the pack's new file), or left out. **See what changes** says so before the update, and the message after it (#736).
 - **See what changes** for a new version of a modpack named some of your friends' mods by a number or a code instead of their name. And a mod of the pack that you had moved to **Players** stayed in your friends' download when the pack's new version no longer had it. Now it goes from there too, and the question names it (#737).
+- Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 
 ## 0.31.4 (2026-12-19)
 

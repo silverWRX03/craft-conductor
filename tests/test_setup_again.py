@@ -690,6 +690,21 @@ def curseforge_try(tmp_path, http, theirs, **more):
     return root, spec, setupmod.configure(root, spec)
 
 
+def test_a_modpacks_settings_that_no_page_has_are_said_too(setup, http, modrinth):
+    """One of them can keep the server from starting: an address this computer doesn't have (#731). A mod's own may be secret."""
+    theirs = ("difficulty=hard\nserver-ip=10.9.8.7\nenable-query=true\nquery.port=25590\nrate-limit=0\ngenerator-settings=\n"
+              "text-filtering-config=not-a-real-one\na-mods.token=not-a-real-one\nrcon.password=not-a-real-one\n")
+    status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, "port": 25599,
+                                                    **pack(http, modrinth, **{"server.properties": theirs})})
+    assert status == 200, r
+    setup.sid = r["id"]
+    assert setup.wait()["ok"] and props_of(setup)["server-ip"] == "10.9.8.7"
+    names = ["server-ip", "enable-query", "query.port", "text-filtering-config", "a-mods.token"]
+    activity, page = said(setup)
+    assert activity == ["Difficulty: the setup page had Normal, the modpack sets Hard.", *(f"{x}: the modpack has its own." for x in names)]
+    assert page == [("difficulty", "normal", "hard"), *zip(names, [""] * 5, ["10.9.8.7", "true", "25590", "", ""])]
+
+
 def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
     root, spec, cfg = curseforge_try(tmp_path, http, THEIRS)
     curseforgepack.apply(root, spec.modpack_version, http, "key")

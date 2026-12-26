@@ -985,6 +985,7 @@ async function tellPacksSettings(opened = false) {
     if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });
     if (key === "online-mode" && now === "false") return t("online-mode is off: anyone can join with any name.");  // (as Check my setup says it)
     const p = r.properties_schema.find((x) => x.key === key);
+    if (!p && !Object.hasOwn(SETTING_NAMES, key)) return tf(now ? "{setting}: the modpack sets {now}." : "{setting}: the modpack has its own.", { setting: key, now });  // (no page has it, #731)
     const shown = (v) => (p && p.kind === "bool" ? t(v === "true" ? "On" : "Off")
       : key === "difficulty" || key === "gamemode" ? t(PLAY_WORDS[v] || v)
         : key === "level-type" ? t((WORLD_TYPES.find(([w]) => w === `minecraft:${v}`) || [v, v])[1]) : v);
