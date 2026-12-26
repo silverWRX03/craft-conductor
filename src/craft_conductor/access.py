@@ -211,7 +211,7 @@ SERVER_ROUTES: dict[tuple[str, str], str | tuple[str, ...]] = {
     ("GET", "/api/backups/cloud"): "backups.make",
     ("POST", "/api/backups/cloud/copy"): "backups.make",
     ("POST", "/api/backups/cloud/fetch"): "backups.restore",
-    ("POST", "/api/world/replace"): "backups.restore",
+    ("POST", "/api/world/replace"): OWNER,   # (as the page has it: the worlds to pick from are the owner's)
     ("GET", "/api/export"): "server.export",
     ("GET", "/api/export/download"): "server.export",
     ("POST", "/api/export"): "server.export",
