@@ -3789,6 +3789,7 @@
   "{mod} has a name Craft Conductor can't list": "{mod} 的名称无法被 Craft Conductor 列入列表",
   "{mod} only runs on players' computers: it stays with Players": "{mod} 只在玩家的电脑上运行：它留在“玩家”中",
   "{mod} is already listed": "{mod} 已在列表中",
+  "{mod} is already listed, from {site}": "{mod} 已在列表中，来自 {site}",
   "couldn't check {mod}'s required mods: {reason}": "无法检查 {mod} 所需的模组：{reason}",
   "can't add {mod}: {reason}": "无法添加 {mod}：{reason}",
   "can't add {mod}: no compatible build": "无法添加 {mod}：没有兼容的版本",

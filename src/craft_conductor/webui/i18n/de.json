@@ -3789,6 +3789,7 @@
   "{mod} has a name Craft Conductor can't list": "{mod} hat einen Namen, den Craft Conductor nicht in die Liste aufnehmen kann",
   "{mod} only runs on players' computers: it stays with Players": "{mod} läuft nur auf den Computern der Spieler: Es bleibt bei „Spieler“",
   "{mod} is already listed": "{mod} steht schon in der Liste",
+  "{mod} is already listed, from {site}": "{mod} steht schon in der Liste, von {site}",
   "couldn't check {mod}'s required mods: {reason}": "die von {mod} benötigten Mods konnten nicht geprüft werden: {reason}",
   "can't add {mod}: {reason}": "{mod} kann nicht hinzugefügt werden: {reason}",
   "can't add {mod}: no compatible build": "{mod} kann nicht hinzugefügt werden: kein passender Build",

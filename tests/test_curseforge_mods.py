@@ -146,3 +146,29 @@ def test_the_mod_browser_shows_only_files_for_this_loader(shop):
     status, r, _ = c.get("/api/servers/alpha/browse/search?type=mod&q=mod&source=curseforge")
     assert status == 200 and {x["name"]: x["channel"] for x in r["results"]} == {"Fab Mod": "release", "Down Mod": None}, r
     assert r["hidden"] == 1
+
+
+@pytest.mark.parametrize("first", ["modrinth", "curseforge"])
+def test_the_same_mod_from_the_other_site_isnt_added_twice(shop, modrinth, first):
+    """Both files went in the mods folder (#717)."""
+    _, c, site, _ = shop
+    modrinth.project("JEIM", "jei", "Just Enough Items (JEI)")
+    modrinth.version("JEIM", "19.0", ["1.21.1"])
+    site.add(238222, "jei", "Just Enough Items (JEI)", ["1.21.1"], ["Fabric"])
+    site.add(711, "jeitweaks", "JEI Tweaks", ["1.21.1"], ["Fabric"])
+    picks = [{"source": "modrinth", "id": "jei"}, {"source": "curseforge", "id": "238222"}]
+    before = listed(shop)
+    _, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": picks if first == "modrinth" else picks[::-1]})
+    assert r["added"] == ["Just Enough Items (JEI)"] and len(listed(shop)) == len(before) + 1
+    assert [x["reason"] for x in r["skipped"]] == [f"Just Enough Items (JEI) is already listed, from {'Modrinth' if first == 'modrinth' else 'CurseForge'}"]
+    assert add(shop, "711")["added"] == ["JEI Tweaks"]  # (another mod is another mod)
+
+
+def test_a_mod_is_added_while_the_other_site_cant_be_asked(shop, modrinth):
+    hub, _, site, _ = shop
+    modrinth.project("JEIM", "jei", "Just Enough Items (JEI)")
+    modrinth.version("JEIM", "19.0", ["1.21.1"])
+    assert add(shop, "jei", source="modrinth")["added"] == ["Just Enough Items (JEI)"]
+    site.add(711, "tweaks", "Tweaks", ["1.21.1"], ["Fabric"])
+    hub.http.json[f"{MODRINTH}/search"] = HttpError("x", 503, "down")
+    assert add(shop, "711")["added"] == ["Tweaks"]

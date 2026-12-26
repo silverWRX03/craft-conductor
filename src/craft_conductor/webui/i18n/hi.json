@@ -3789,6 +3789,7 @@
   "{mod} has a name Craft Conductor can't list": "{mod} का नाम ऐसा है जिसे Craft Conductor सूची में नहीं डाल सकता",
   "{mod} only runs on players' computers: it stays with Players": "{mod} सिर्फ़ खिलाड़ियों के कंप्यूटर पर चलता है: यह खिलाड़ी में ही रहता है",
   "{mod} is already listed": "{mod} पहले से सूची में है",
+  "{mod} is already listed, from {site}": "{mod} पहले से सूची में है, {site} से",
   "couldn't check {mod}'s required mods: {reason}": "{mod} के लिए ज़रूरी मॉड्स जाँचे नहीं जा सके: {reason}",
   "can't add {mod}: {reason}": "{mod} नहीं जोड़ा जा सकता: {reason}",
   "can't add {mod}: no compatible build": "{mod} नहीं जोड़ा जा सकता: कोई मेल खाता बिल्ड नहीं",

@@ -4361,6 +4361,8 @@ class Api:
             return {"ok": True, "name": project.name, "deps": [], "side": "players", "key": project.key}
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
             raise ApiError(409, f"{project.name} is already listed")
+        if (site := self._listed_elsewhere(source, project)) is not None:
+            raise ApiError(409, f"{project.name} is already listed, from {site}")
         early = b.get("channel") if b.get("channel") in ("beta", "alpha") else None  # picked with only early builds
         c = self.m.config.client
         names = [f"curseforge:{project.id}"] if source == "curseforge" else [mod_id, project.slug, project.id]
@@ -4385,6 +4387,20 @@ class Api:
                 {"id": d["id"], "name": d["name"], "ids": [d["id"], d["slug"]], "channel": early}
                 for d in deps if d.get("source") == "modrinth" and d.get("environment") == "both" and d.get("id")]
         return out
+
+    def _listed_elsewhere(self, source: str, project) -> str | None:
+        """The other site's name, when the server has this mod from there: two copies would both go in the mods folder (#717)."""
+        from .mods.base import SOURCE_NAMES
+        other = {"modrinth": "curseforge", "curseforge": "modrinth"}.get(source)
+        theirs = {s.id for s in self.m.config.mods if s.source == other}
+        if not theirs:
+            return None
+        try:
+            same = self.m.providers[other].find_same(project)
+        except (ModError, HttpError) as e:  # (it can't be asked now: no reason to refuse the mod)
+            log.info("couldn't check whether %s is here from %s already: %s", project.name, SOURCE_NAMES[other], e)
+            return None
+        return SOURCE_NAMES[other] if same is not None and theirs & {same.id, same.slug} else None
 
     def _list_server_mod(self, source: str, project, required: bool, early: str | None = None) -> list[dict]:
         """Put a mod in craft-conductor.toml (it's installed with the next update); returns the mods it
