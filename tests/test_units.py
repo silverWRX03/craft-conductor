@@ -5,9 +5,11 @@ import pytest
 
 from craft_conductor import backup, config as configmod
 from craft_conductor.config import ConfigError, ModSpec, parse_duration
+from craft_conductor.http import HttpError
 from craft_conductor.java import JavaError
 from craft_conductor.java import JavaManager, parse_major
-from craft_conductor.loaders.base import version_key
+from craft_conductor.loaders import fabric
+from craft_conductor.loaders.base import LoaderError, version_key
 from craft_conductor.loaders.forge import NEOFORGE_VERSIONS, NeoForgeLoader, neoforge_prefix
 from craft_conductor.loaders.fabric import FABRIC_META, QUILT_META, FabricLoader, QuiltLoader
 from craft_conductor.process import PLAYERS, READY
@@ -320,6 +322,23 @@ def test_quilt_latest_version_is_the_highest_stable_one(http):
     assert loader.latest_version("26.1") == "0.30.1"
     assert loader.latest_version("1.21.1") is None
     assert loader.latest_version("9.9") is None  # 404 means unsupported
+
+
+@pytest.mark.parametrize("answer, says", [(None, "HTTP 404"), (HttpError("https://meta.quiltmc.org", 503, "HTTP 503"), "it didn't work"),
+                                          ({}, "it didn't work")], ids=["taken down", "no answer", "still there"])
+def test_a_quilt_version_that_was_taken_down_is_the_sites_to_say(http, monkeypatch, tmp_path, answer, says):
+    """Its installer only failed (#734)."""
+    http.json[f"{QUILT_META}/versions/installer"] = [{"version": "0.9.2"}]
+    http.files[f"{fabric.QUILT_MAVEN}/0.9.2/quilt-installer-0.9.2.jar"] = b"jar"
+    if answer is not None:
+        http.json[f"{QUILT_META}/versions/loader/1.21.1/0.27.99/server/json"] = answer
+
+    def fails(*a, **k):
+        raise LoaderError("it didn't work")
+    monkeypatch.setattr(fabric, "run_installer", fails)
+    with pytest.raises((LoaderError, HttpError), match=says) as e:
+        QuiltLoader(http, FakeMojang(http, ["1.21.1"])).install("1.21.1", "0.27.99", tmp_path, "java")
+    assert (getattr(e.value, "status", None) == 404 and "0.27.99" in e.value.url) == (says == "HTTP 404")
 
 
 def test_version_key_orders_prereleases_first():
