@@ -11554,5 +11554,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1351,
+    "section": "0.31.5 candidate fixes",
+    "step": "Give a throwaway server that has a working playit.gg address a name with colours: in server.properties, motd=§aWeekend §lServer. Start it. Check my setup and the Friends page say that friends can join through playit.gg. (#714)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

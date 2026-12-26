@@ -148,6 +148,7 @@ its fix will say which version it's in.
 - A new server with the name of one you had deleted showed that one's requests to join, until Craft Conductor was opened again (#721).
 - While one of a person's servers couldn't be read (a typo in its settings file) or its folder was away, saving what they may do on another server was refused, or took away their rights on the first one without a word. The change is saved now, and the rest stays (#713).
 - Prism Launcher showed no name, or only a part, for a server with a comma, a semicolon or quotes in its name; with quotes, the server's address and the memory setting were lost too. Your friends' next **Update** puts a game that's there already right (#719).
+- **Check my setup** and the Friends page said that a playit.gg address leads to another server when the server's name has colours, though it was the right one (#714).
 
 ## 0.31.4 (2026-12-19)
 

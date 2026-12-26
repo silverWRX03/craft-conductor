@@ -27,6 +27,9 @@ GUIDE = "https://playit.gg/support/"
 HOST = re.compile(r"(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*")
 
 
+COLOURS = re.compile(r"§.?", re.S)  # (Minecraft's colour and style codes in a name)
+
+
 class TunnelError(ValueError):
     pass
 
@@ -106,7 +109,7 @@ def ping(host: str, port: int, timeout: float = 6) -> dict:
         raise OSError("not a Minecraft server") from None
     desc = data.get("description", "")
     motd = desc if isinstance(desc, str) else _text(desc)
-    return {"motd": re.sub(r"§.", "", motd), "online": (data.get("players") or {}).get("online"),
+    return {"motd": COLOURS.sub("", motd), "online": (data.get("players") or {}).get("online"),
             "max": (data.get("players") or {}).get("max"), "version": (data.get("version") or {}).get("name")}
 
 
@@ -192,7 +195,7 @@ def check(address: str, motd: str, running: bool, pinger=ping) -> dict:
         return {"status": "down", "checked": now, "detail": str(e),
                 "words": "Friends can't reach the server through playit.gg right now. Check that the playit program is "
                          "running on this computer, and playit.gg's status page: an outage there is out of Craft Conductor's hands."}
-    if motd and motd.strip() and motd.strip() not in got["motd"]:
+    if COLOURS.sub("", motd or "").strip() not in got["motd"]:  # (the answer's is without its colours too, #714)
         return {"status": "wrong", "checked": now, "answer": got,
                 "words": f"The tunnel answers, but with another server (\"{got['motd'][:60]}\"): in playit.gg, point it at this server's port."}
     return {"status": "ok", "checked": now, "answer": got, "words": "Working: friends can join through playit.gg."}

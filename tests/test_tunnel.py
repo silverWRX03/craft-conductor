@@ -14,7 +14,7 @@ from craft_conductor.config import ConfigError, parse
 from test_hub import login
 
 
-def fake_minecraft(motd: str) -> int:
+def fake_minecraft(motd: str, extra=()) -> int:
     """A tiny server that answers a Minecraft status request, like a server behind a tunnel."""
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
@@ -24,7 +24,7 @@ def fake_minecraft(motd: str) -> int:
         conn, _ = srv.accept()
         with conn:
             conn.recv(1024)
-            body = json.dumps({"description": {"text": motd}, "players": {"online": 2, "max": 20},
+            body = json.dumps({"description": {"text": motd, "extra": list(extra)}, "players": {"online": 2, "max": 20},
                                "version": {"name": "1.21.1"}}).encode()
             payload = b"\x00" + tunnel._varint(len(body)) + body
             conn.sendall(tunnel._varint(len(payload)) + payload)
@@ -44,6 +44,14 @@ def test_addresses():
         tunnel.parse_address("name.gl.joinmc.link", default_port=0)
     with pytest.raises(ConfigError, match="tunnel.address"):
         parse(__import__("pathlib").Path("."), {"server": {"loader": "fabric"}, "tunnel": {"address": "not an address!"}})
+
+
+@pytest.mark.parametrize("answer", ["§aWeekend §lSurvival", [{"text": "Weekend ", "color": "green"}, {"text": "Survival", "bold": True}]])
+def test_a_name_with_colours_is_this_server(answer):
+    port = fake_minecraft(answer) if isinstance(answer, str) else fake_minecraft("", extra=answer)
+    assert tunnel.check(f"127.0.0.1:{port}", "§aWeekend §lSurvival", running=True)["status"] == "ok"
+    port = fake_minecraft("§aWeekend §lCreative")
+    assert tunnel.check(f"127.0.0.1:{port}", "§aWeekend §lSurvival", running=True)["status"] == "wrong"
 
 
 def test_the_check():
