@@ -25,6 +25,23 @@ const assert = require('node:assert/strict');
   for (let i = 0; i < await boxes.count(); i++) assert.equal(await boxes.nth(i).isChecked(), false);
   assert.match(await dialog.innerText(), /Servers and worlds/);
 
+  // Closed while a list was on its way: nothing is asked any more.
+  const list = /\/api\/hub\/uninstall\?/;
+  let held = [];
+  const asked = async (n) => { for (let i = 0; held.length < n; i++) { assert.ok(i < 500, 'the page asked for no list'); await page.waitForTimeout(20); } };
+  await page.route(list, (route) => { held.push(route); });
+  await dialog.getByRole('checkbox', { name: 'Delete my servers and worlds' }).click();
+  await asked(1);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  const unwanted = page.waitForResponse((r) => list.test(r.url()));
+  await held[0].continue();
+  await (await unwanted).finished();
+  await page.waitForTimeout(200);
+  assert.equal(await page.getByRole('alertdialog').count(), 0, 'asked about the servers after the window was closed');
+  await page.unroute(list);
+  await page.getByRole('button', { name: 'Uninstall Craft Conductor…' }).click();
+  await dialog.getByText('Settings and state').first().waitFor({ timeout: 20000 });
+
   // A refresh of the plan changes it in place: the Uninstall button and the password field stay the same
   // nodes (a click on a replaced button was lost, #477).
   const startButton = dialog.getByRole('button', { name: 'Uninstall', exact: true });
@@ -48,9 +65,30 @@ const assert = require('node:assert/strict');
   assert.equal(await servers.isChecked(), true);
 
   // What stays behind a link is said before anything is pressed, where the person looks for what's theirs to do (#643).
+  // Until the new list is there Uninstall is off, as the old one is still on the screen; and an answer that comes late
+  // doesn't take the place of a newer one.
   assert.doesNotMatch(await dialog.innerText(), /is a link or junction/);
+  assert.equal(await startButton.isDisabled(), false);
+  held = [];
+  await page.route(list, (route) => { held.push(route); });
+  const exportsBox = dialog.getByRole('checkbox', { name: 'Delete my exports' });
+  await exportsBox.click();
+  await asked(1);
+  assert.equal(await startButton.isDisabled(), true, 'Uninstall can be pressed with the old list on the screen');
   await dialog.getByRole('checkbox', { name: 'Delete my backups' }).click();
-  await dialog.getByRole('heading', { name: 'For you to do' }).locator('+ ul').getByText(/^Backups: .*backups is a link or junction, so nothing was deleted through it/).waitFor();
+  await asked(2);
+  const linked = dialog.getByRole('heading', { name: 'For you to do' }).locator('+ ul').getByText(/^Backups: .*backups is a link or junction, so nothing was deleted through it/);
+  await held[1].continue();
+  await linked.waitFor();
+  assert.equal(await startButton.isDisabled(), false);
+  const late = page.waitForResponse((r) => list.test(r.url()) && !r.url().includes('backups'));
+  await held[0].continue();
+  await (await late).finished();
+  await page.waitForTimeout(200);
+  assert.ok(await linked.isVisible(), 'an older list took the place of the new one');
+  await page.unroute(list);
+  await exportsBox.click();
+  await page.waitForFunction(() => !document.querySelector('#uninstall .btn.danger').disabled);
 
   assert.equal(await startButton.evaluate((b) => b.dataset.same), '1', 'the Uninstall button was replaced by the refresh');
   assert.equal(await passwordField.evaluate((b) => b.dataset.same + b.value), '19', 'the password field was replaced by the refresh');

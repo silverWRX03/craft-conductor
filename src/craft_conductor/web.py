@@ -1958,6 +1958,7 @@ class HubApi:
         self.uninstall_env: dict[str, str] | None = None       # (None: os.environ; tests: folders in a temporary one)
         self.uninstall_job: UninstallJob | None = None
         self._uninstall_lock = threading.Lock()
+        self._uninstall_looked = uninstall.Looked()  # (what the window's last list found in the games: for the next tick)
 
     def overview(self, q, b) -> dict:
         hub = self.hub
@@ -3149,8 +3150,9 @@ class HubApi:
     def _uninstall_runner(self) -> uninstall.Runner:
         return self.uninstall_runner if self.uninstall_runner is not None else uninstall.SystemRunner()
 
-    def _uninstall_parts(self, choices: uninstall.Choices, runner: uninstall.Runner) -> list[uninstall.Part]:
-        return uninstall.plan(self.hub.home, choices, env=self.uninstall_env, runner=runner)
+    def _uninstall_parts(self, choices: uninstall.Choices, runner: uninstall.Runner,
+                         looked: uninstall.Looked | None = None) -> list[uninstall.Part]:
+        return uninstall.plan(self.hub.home, choices, env=self.uninstall_env, runner=runner, looked=looked)
 
     def _running_servers(self) -> list[dict]:
         """The servers running now, and how many players are on each (asked about first). ``left``: its Minecraft was
@@ -3189,8 +3191,8 @@ class HubApi:
         if set(q) - set(self.UNINSTALL_TICKS):
             raise ApiError(400, "only the tick boxes can be sent")
         choices = self._uninstall_choices(q, query=True)
-        parts = self._uninstall_parts(choices, self._uninstall_runner())
-        servers, worlds = uninstall.what_goes(self.hub.home, self.uninstall_env, choices)
+        parts = self._uninstall_parts(choices, self._uninstall_runner(), self._uninstall_looked)
+        servers, worlds = uninstall.what_goes(self.hub.home, self.uninstall_env, choices, self._uninstall_looked)
         shown = self.UNINSTALL_SHOWN
         return {
             "choices": dataclasses.asdict(choices),

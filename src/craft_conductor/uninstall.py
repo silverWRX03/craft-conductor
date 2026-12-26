@@ -70,6 +70,8 @@ import re
 import stat
 import subprocess
 import sys
+import threading
+import time
 import tomllib
 import dataclasses
 from dataclasses import dataclass, field
@@ -237,7 +239,8 @@ class Part:
     this account's Java folder in ProgramData: see ``refusal``); ``above``: a folder, and the one above
     it (or itself) from where no link may be on the way to what's in it; ``keep`` and ``whole``: what
     stays, see ``_carve``; ``leads``: the links whose places ``manual`` names already; ``links``: the ones among ``paths``
-    that go, and only they; ``look``: what the games that stay lead to, looked at right before deleting (``_played_through``)."""
+    that go, and only they; ``look``: what the games that stay lead to, looked at right before deleting (``_played_through``), and
+    ``looked``: what the parts before this one found then."""
     key: str
     label: str
     present: bool
@@ -248,7 +251,8 @@ class Part:
     known: list[Path] = field(default_factory=list)
     user_home: Path | None = None
     remove: Callable[[Runner], Outcome] | None = field(default=None, repr=False, compare=False)
-    look: Callable[[list[Path]], tuple[list[tuple[Path, Path]], Phrase | None]] | None = field(default=None, repr=False, compare=False)
+    look: Callable[[list[Path], Looked], tuple[list[tuple[Path, Path]], Phrase | None]] | None = field(default=None, repr=False, compare=False)
+    looked: Looked | None = field(default=None, repr=False, compare=False)
     per_server: dict[Path, list[Path]] = field(default_factory=dict)
     emptied: list[Path] = field(default_factory=list)
     system_ok: list[Path] = field(default_factory=list)
@@ -383,6 +387,47 @@ def _look_in(folder: Path | str, failed: dict[str, OSError] | None = None) -> tu
     return inside, links, backups
 
 
+class Looked:
+    """What was found in the folders of the games (``_played_through``): they may hold ten thousands of folders, and the list,
+    the question's count and the next tick all need it. Only the links are kept, with the folders that couldn't be looked in,
+    and they're used again for ``KEEP`` seconds. Whoever shows the list has one of these; right before deleting everything is
+    looked at anew (``run``)."""
+    KEEP = 30.0
+
+    def __init__(self) -> None:
+        self._found: dict[tuple[str, bool], tuple[float, list[str], dict[str, OSError]]] = {}
+        self._one = threading.Lock()   # (two lists asked for at once: the second one waits for what the first one finds)
+
+    def links(self, top: str, deep: bool, skip: Iterable[str], failed: dict[str, OSError]) -> list[str]:
+        """The links right in ``top`` and (``deep``) in every folder in it, but not in the folders ``skip`` in there. What
+        couldn't be looked at goes in ``failed``."""
+        with self._one:
+            self._found = {k: v for k, v in self._found.items() if time.monotonic() - v[0] < self.KEEP}
+            if (top, deep) not in self._found:
+                links, wrong, todo = [], {}, [top]
+                while todo:
+                    inside, found, _ = _look_in(todo.pop(), wrong)
+                    links += found
+                    todo += inside if deep else []
+                self._found[top, deep] = time.monotonic(), links, wrong
+            _, links, wrong = self._found[top, deep]
+        within = os.path.join(os.path.normcase(top), "")
+        out = tuple(os.path.join(x, "") for x in skip if x.startswith(within))
+        # (what's gone since then is no reason to keep anything)
+        failed.update((x, e) for x, e in wrong.items() if not os.path.join(os.path.normcase(x), "").startswith(out) and not _gone(x))
+        return [x for x in links if not os.path.normcase(x).startswith(out)] if out else list(links)
+
+
+def _gone(path: str) -> bool:
+    try:
+        os.lstat(path)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
 # ------------------------------------------------------------------ the safety rules
 def _same(a: Path | str, b: Path | str) -> bool:
     return locations._norm(a) == locations._norm(b)
@@ -453,10 +498,12 @@ def _broad(path: Path, real: _Real, homes: list[Path]) -> bool:
     return _drive_top(path) or _holds_system(path) or any(real.inside(h, path) for h in homes)
 
 
-def _led_to(tops: Iterable[Path], real: _Real, homes: list[Path], skip: Iterable[str] = ()) -> list[tuple[Path, Path]]:
+def _led_to(tops: Iterable[Path], real: _Real, homes: list[Path], skip: Iterable[str] = (),
+            looked: Looked | None = None) -> list[tuple[Path, Path]]:
     """The links among ``tops`` and in them (not in the folders ``skip``) with where each leads, and those in there in turn:
     a server's own mods in another server's folder, say. One that leads to a folder with one of ``homes`` in it says nothing
-    about what else is there. Of a ``_broad`` one only what's right in it is looked at."""
+    about what else is there. Of a ``_broad`` one only what's right in it is looked at. ``looked``: what was found there
+    before."""
     out: dict[str, tuple[Path, Path]] = {}
     links = [str(p) for p in tops if _is_link(p)]
     todo = [(os.path.realpath(p), skip) for p in tops if str(p) not in links]
@@ -468,7 +515,9 @@ def _led_to(tops: Iterable[Path], real: _Real, homes: list[Path], skip: Iterable
                 todo.append((str(target), ()))
         links = []
         if todo and os.path.isdir((step := todo.pop(0))[0]):
-            links = [x for _, found, _ in real.tree(*step, deep=not _broad(real.real(step[0]), real, homes)) for x in found]
+            deep = not _broad(real.real(step[0]), real, homes)
+            links = (looked.links(step[0], deep, step[1], real.failed) if looked is not None else
+                     [x for _, found, _ in real.tree(*step, deep=deep) for x in found])
     return list(out.values())
 
 
@@ -976,7 +1025,9 @@ def game_dir(root: Path) -> Path:
     return _table_dir(root, _server_toml(root), "server", "server")
 
 
-def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Runner | None) -> Inventory:
+def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Runner | None, looked: Looked | None = None,
+               through: bool = True) -> Inventory:
+    """``through``: the games are looked through for links, if anything with worlds goes."""
     state_dir = home / configmod.STATE_DIR
     data, places, servers = _found(home)
     inv = Inventory(home=home, state_dir=state_dir, user_home=_user_home(env), choices=choices, env=env, runner=runner,
@@ -1006,8 +1057,8 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
     minecraft, prism = inv.launchers.minecraft, inv.launchers.in_prism
     if not choices.games:
         inv.stay([*minecraft.keep, *prism.keep])
-    if choices.servers or choices.backups or choices.exports or choices.games and (minecraft.paths or prism.paths):
-        led, inv.unseen = _played_through(inv, [*minecraft.paths, *minecraft.keep, *prism.paths])
+    if through and (choices.servers or choices.backups or choices.exports or choices.games and (minecraft.paths or prism.paths)):
+        led, inv.unseen = _played_through(inv, [*minecraft.paths, *minecraft.keep, *prism.paths], looked or Looked())
         inv.led += led
     return inv
 
@@ -1976,12 +2027,13 @@ def _launchers(inv: Inventory) -> _Launchers:
     return _Launchers(mc, prism, others, _minecraft_games(mc), _prism_games(prism))
 
 
-def _played_through(inv: Inventory, going: list[Path]) -> tuple[list[tuple[Path, Path]], Phrase | None]:
+def _played_through(inv: Inventory, going: list[Path], looked: Looked) -> tuple[list[tuple[Path, Path]], Phrase | None]:
     """The links in the folders of the games that stay, with where each leads (#684, #688): of every installation in the launcher, every
     instance in Prism and every profile in the Modrinth App and CurseForge, and of what else is in Craft Conductor's folder,
     besides what's ``going``. And what to say when a folder can't be looked at, as a link in it may lead to anything.
-    .minecraft may be big, and holds the games that go too: what's right in it, and right in the folders there, is looked at. Of
-    a game folder that holds more than a game (the home folder, a whole drive), its worlds are."""
+    .minecraft may be big, and holds the games that go too: what's right in it, right in the folders there, and right in each
+    world, is looked at. Of a game folder that holds more than a game (the home folder, a whole drive), its worlds are.
+    ``looked``: what was found in them before."""
     from . import launchers
     from .join import PROFILE_FILES
     mc, ours = inv.launchers.mc, inv.launchers.mc / "craft-conductor"
@@ -2005,8 +2057,13 @@ def _played_through(inv: Inventory, going: list[Path]) -> tuple[list[tuple[Path,
         except OSError as e:
             real.failed[str(top)] = e
     inside, links, _ = _look_in(mc, real.failed)
-    links += [link for folder in inside if _lex(folder) != _lex(ours) for link in _look_in(folder, real.failed)[1]]
-    led = _led_to([*tops, *(Path(x) for x in links if _lex(x) != _lex(ours))], real, homes, gone)
+    for folder in inside:
+        if _lex(folder) != _lex(ours):
+            worlds, here, _ = _look_in(folder, real.failed)
+            links += here
+            if _lex(folder) == _lex(mc / "saves"):   # (a world's data packs may be a server's)
+                links += [link for world in worlds for link in _look_in(world, real.failed)[1]]
+    led = _led_to([*tops, *(Path(x) for x in links if _lex(x) != _lex(ours))], real, homes, gone, looked)
     return led, next((phrase("{path} couldn't be looked at ({why}), and a link in it may lead here, so all of this stays; delete it "
                              "yourself if you don't want it", path=path, why=why(e)) for path, e in real.failed.items()), None)
 
@@ -2056,7 +2113,7 @@ def _minecraft_part(inv: Inventory) -> Part | None:
     if found.listed and (found.names or found.paths) and not found.stays:
         action = phrase("{action} (some are listed for you: see what's left to do)", action=action)
     part = Part(key="games", label=label, present=True, action=action, paths=list(found.paths), known=found.known,
-                user_home=inv.user_home, look=lambda going: _played_through(inv, [*going, *inv.launchers.in_prism.paths]))
+                user_home=inv.user_home, look=lambda going, looked: _played_through(inv, [*going, *inv.launchers.in_prism.paths], looked))
 
     def remove(runner: Runner) -> Outcome:
         out = Outcome(manual=[about(label, x) for x in found.listed])
@@ -2267,11 +2324,13 @@ BUILDERS: dict[str, Builder] = {
 }
 
 
-def plan(home: Path, choices: Choices, *, env: Mapping[str, str] | None = None, runner: Runner | None = None) -> list[Part]:
+def plan(home: Path, choices: Choices, *, env: Mapping[str, str] | None = None, runner: Runner | None = None,
+         looked: Looked | None = None) -> list[Part]:
     """Every part, in ``ORDER``: here or not, what will happen, the exact paths. Reads the home
     (hub.json, each server's craft-conductor.toml) without starting Craft Conductor; changes nothing.
-    ``runner``: for builders that ask the computer what's there (it changes nothing while planning)."""
-    inv = _inventory(Path(home), choices, os.environ if env is None else env, runner)
+    ``runner``: for builders that ask the computer what's there (it changes nothing while planning). ``looked``: what a list
+    before this one found in the games, for a short time."""
+    inv = _inventory(Path(home), choices, os.environ if env is None else env, runner, looked)
     parts: list[Part] = []
     for key in ORDER:
         builder = BUILDERS.get(key)
@@ -2315,7 +2374,8 @@ def delete_paths(part: Part, runner: Runner) -> Outcome:
     out = Outcome()
     home, real, whole = part.user_home or Path.home(), _Real(), part.whole
     if part.look is not None and (going := _carve(part.paths, part.keep, whole, home, real)):
-        led, unseen = part.look(part.paths)   # (what a game that stays leads to now: a link may have been made since the list was)
+        # (what a game that stays leads to now: a link may have been made since the list was)
+        led, unseen = part.look(part.paths, part.looked or Looked())
         if unseen:
             out.manual.append(about(part.label, unseen))
             return out
@@ -2447,6 +2507,9 @@ def run(parts: list[Part], *, runner: Runner | None = None, progress: Progress |
             report.failed.append(about(stopping, phrase("the server in {root} is still running, so it's kept with its own backups",
                                                         root=root)))
         tell("stop", stopping, "failed" if everyone or running else "done")
+    looked = Looked()   # (one look for all the parts: a game that an earlier one deleted leads nowhere any more)
+    for part in parts:
+        part.looked = looked
     for part, held in _hold_running(parts, running, everyone) if everyone or running else [(part, []) for part in parts]:
         report.kept += held
         if part.kept:
@@ -2588,10 +2651,14 @@ def run_elsewhere(root: Path, own_pid: int | None = None) -> bool:
     return bool(pid) and pid != own_pid
 
 
-def what_goes(home: Path, env: Mapping[str, str] | None = None, choices: Choices | None = None) -> tuple[list[str], int]:
+def what_goes(home: Path, env: Mapping[str, str] | None = None, choices: Choices | None = None,
+              looked: Looked | None = None) -> tuple[list[str], int]:
     """The servers (ids) that are deleted when they're ticked, and how many worlds: said in the second confirmation, on
-    the page and in the command. Told from the paths that go, so what stays isn't counted."""
-    inv = _inventory(Path(home), dataclasses.replace(choices or Choices(), servers=True), os.environ if env is None else env, None)
+    the page and in the command. Told from the paths that go, so what stays isn't counted. (What a game leads to only once
+    something is ticked: that has to be looked for in every game. ``looked`` as in ``plan``.)"""
+    choices = choices or Choices()
+    inv = _inventory(Path(home), dataclasses.replace(choices, servers=True), os.environ if env is None else env, None, looked,
+                     through=choices.servers or choices.backups or choices.exports or choices.games)
     paths = _servers_part(inv).paths
     return inv.servers_in(paths), inv.worlds_in(paths)
 

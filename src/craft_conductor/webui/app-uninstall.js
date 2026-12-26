@@ -16,32 +16,47 @@ function openUninstall() {
   if ($("#uninstall")) return;
   const ticks = Object.fromEntries(UNINSTALL_BOXES.map(([key]) => [key, false]));
   let plan = null, error = "", busy = false, stopPlayers = false;
+  let asked = 0, current = false, agreed = false;  // (current: the list on the screen is the one for these boxes)
   const pin = !!(hubInfo && hubInfo.auth && hubInfo.auth.mode === "pin");
   const box = h("div", { class: "modal uninstall" });
   const close = () => { const m = $("#uninstall"); if (m) m.remove(); };
   const password = h("input", { type: "password", id: "uninstall-password", autocomplete: "current-password", inputmode: pin ? "numeric" : null });
   password.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); start(); } });
   const load = async () => {
+    const mine = ++asked;
+    current = false;  // (Uninstall is off until the new list is there: it does what the boxes say, and that has to be read first)
+    render();
     const q = UNINSTALL_BOXES.filter(([key]) => ticks[key]).map(([key]) => `&${key}=1`).join("");
-    try { plan = await api(`/api/hub/uninstall?lang=${LANG}${q}`); error = ""; } catch (e) {
+    let next;
+    try { next = await api(`/api/hub/uninstall?lang=${LANG}${q}`); } catch (e) {
+      if (mine !== asked) return;
       if (e instanceof Unauthorized) { close(); return; }
       error = e.message;
+      render();
+      return;
     }
+    if (mine !== asked || !box.isConnected) return;  // (another box was ticked meanwhile: its list is on the way; or the window was closed)
+    if (ticks.servers && !agreed && next.servers) {  // (how many go is only known with the box ticked)
+      const yes = await ask(t("Delete {servers} and {worlds} for good?")
+        .replace("{servers}", howMany(next.servers, "1 server", "{n} servers")).replace("{worlds}", howMany(next.worlds, "1 world", "{n} worlds"))
+        + "\n\n" + t("That's {names}, with their worlds and everything Craft Conductor put in their folders. Their backups stay unless you tick Delete my backups too.").replace("{names}", next.server_ids.join(", ")),
+      { ok: "Delete them", cancel: "Keep them", danger: true, safe: true });
+      if (!yes) { ticks.servers = false; await load(); return; }
+      agreed = true;
+      if (mine !== asked) return;
+    }
+    plan = next;
+    error = "";
+    current = true;
     render();
   };
   const tick = async (key, input) => {
-    if (key === "servers" && input.checked && plan && plan.servers) {
-      const yes = await ask(t("Delete {servers} and {worlds} for good?")
-        .replace("{servers}", howMany(plan.servers, "1 server", "{n} servers")).replace("{worlds}", howMany(plan.worlds, "1 world", "{n} worlds"))
-        + "\n\n" + t("That's {names}, with their worlds and everything Craft Conductor put in their folders. Their backups stay unless you tick Delete my backups too.").replace("{names}", plan.server_ids.join(", ")),
-      { ok: "Delete them", cancel: "Keep them", danger: true, safe: true });
-      if (!yes) { input.checked = false; return; }
-    }
     ticks[key] = input.checked;
+    if (key === "servers") agreed = false;
     await load();
   };
   const start = async () => {
-    if (busy || !plan) return;
+    if (busy || !plan || !current) return;
     if (!password.value) { error = pin ? "Type your PIN again" : "Type your password again"; render(); password.focus(); return; }
     busy = true;
     render();
@@ -129,7 +144,7 @@ function openUninstall() {
     for (const x of tickBoxes) { if (x.input.checked !== ticks[x.key]) x.input.checked = ticks[x.key]; x.input.disabled = busy; }
     lockWarning.classList.toggle("hidden", !plan.lockbox_warning);
     refill(errorBox, error, error ? h("p", { class: "bad-text", role: "alert" }, error) : null);
-    startButton.disabled = busy;
+    startButton.disabled = busy || !current;
     startButton.textContent = t(busy ? "Uninstalling…" : "Uninstall");
     cancelButton.disabled = busy;
   };

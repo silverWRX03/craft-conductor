@@ -3,7 +3,7 @@
     CRAFT_UI_NODE=node CRAFT_UI_PLAYWRIGHT=<path to the playwright package> pytest tests/test_ui_uninstall.py
 
 The dialog lists the plan with every box off; ticking Delete my servers and worlds asks again, naming
-how many; what stays behind a link is listed; Uninstall (with the PIN typed again) shows the progress and then the report, which stays on
+how many; what stays behind a link is listed; Uninstall is off until the list for the boxes is there; Uninstall (with the PIN typed again) shows the progress and then the report, which stays on
 the page after Craft Conductor has closed. The test hub's runner only records: nothing is removed.
 """
 import os
