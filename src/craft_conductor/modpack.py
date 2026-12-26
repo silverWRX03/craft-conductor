@@ -93,18 +93,20 @@ def read_index(pack: Path) -> tuple[dict, zipfile.ZipFile]:
     safearchive.check_zip(pack, MAX_PACK_FILES, ModpackError)
     try:
         z = zipfile.ZipFile(pack)
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as e:
-        raise ModpackError("that file isn't a Modrinth modpack (.mrpack), or it's damaged") from e
+    except Exception as e:
+        raise ModpackError("that file isn't a Modrinth modpack (.mrpack), or it's damaged") from safearchive.damage(e)
     try:
         info = z.getinfo("modrinth.index.json")
         if info.file_size > MAX_INDEX:
             raise ModpackError("that modpack's list of files is too big")
         index = json.loads(z.read(info))
-    except (KeyError, ValueError, zipfile.BadZipFile, EOFError) as e:
+    except Exception as e:
         z.close()
         if isinstance(e, ModpackError):
             raise
-        raise ModpackError("that file isn't a Modrinth modpack (no modrinth.index.json)") from e
+        if isinstance(e, (KeyError, ValueError)):
+            raise ModpackError("that file isn't a Modrinth modpack (no modrinth.index.json)") from e
+        raise ModpackError("the modpack's file is damaged") from safearchive.damage(e)
     files, deps = index.get("files", []) if isinstance(index, dict) else None, \
         index.get("dependencies", {}) if isinstance(index, dict) else None
     if not isinstance(files, list) or not all(isinstance(f, dict) for f in files) or not isinstance(deps, dict):

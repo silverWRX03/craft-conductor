@@ -100,7 +100,7 @@ _seen_lock = threading.Lock()
 
 def read_file(path: Path, loader: str) -> list[ModInfo]:
     """The mods in one file (it and what it bundles). Not a mod file: none. Raises OSError when
-    it can't be read at all. A file that hasn't changed isn't read again."""
+    it can't be read, or is damaged inside. A file that hasn't changed isn't read again."""
     st = path.stat()
     key = (str(path), st.st_size, st.st_mtime_ns, loader)
     with _seen_lock:
@@ -108,7 +108,12 @@ def read_file(path: Path, loader: str) -> list[ModInfo]:
             return _seen[key]
     with open(path, "rb") as f:  # (only the parts that describe mods are read, not the whole file)
         out: list[ModInfo] = []
-        _read(f, loader, path.name, out, 0, [MAX_FILES])
+        try:
+            _read(f, loader, path.name, out, 0, [MAX_FILES])
+        except OSError:
+            raise
+        except Exception as e:  # (damaged: each way of packing has an error of its own, #672)
+            raise OSError(str(e)) from e
     with _seen_lock:
         if len(_seen) >= 4000:
             _seen.clear()
@@ -143,7 +148,7 @@ def _read(source, loader: str, name: str, out: list[ModInfo], depth: int, budget
                 nested = _fabric(z, name, out)
             else:
                 nested = _forge(z, name, loader, out)
-        except (ValueError, TypeError, AttributeError, zipfile.BadZipFile, RuntimeError, OSError) as e:
+        except (ValueError, TypeError, AttributeError, RecursionError) as e:
             log.debug("couldn't read the mod description in %s: %s", name, e)
             return
         if depth >= MAX_DEPTH:
@@ -154,10 +159,10 @@ def _read(source, loader: str, name: str, out: list[ModInfo], depth: int, budget
             budget[0] -= 1
             try:
                 blob = _entry(z, inner, MAX_NESTED)
-            except (zipfile.BadZipFile, RuntimeError, OSError):
-                blob = None
-            if blob is not None:
-                _read(io.BytesIO(blob), loader, f"{name}/{inner.rsplit('/', 1)[-1]}", out, depth + 1, budget)
+                if blob is not None:
+                    _read(io.BytesIO(blob), loader, f"{name}/{inner.rsplit('/', 1)[-1]}", out, depth + 1, budget)
+            except Exception as e:  # (damaged, as in read_file: only what's bundled there isn't known)
+                log.debug("couldn't read %s in %s: %s", inner, name, e)
 
 
 def _text(raw: bytes) -> str:

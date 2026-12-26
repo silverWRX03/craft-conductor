@@ -120,11 +120,15 @@ def _save_state(root: Path, state: dict) -> None:
 def copy_member(z: zipfile.ZipFile, member: zipfile.ZipInfo, server_dir: Path, parts: tuple[str, ...]) -> str:
     """Copy one of a pack's own files into the server folder (never through a link); its sha1."""
     digest = hashlib.sha1()
-    with safearchive.open_new(server_dir, parts) as out, z.open(member) as src:
+    with safearchive.open_new(server_dir, parts) as out, open_member(z, member) as src:
         while chunk := src.read(1 << 20):
             digest.update(chunk)
             out.write(chunk)
     return digest.hexdigest()
+
+
+def open_member(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> safearchive.Member:
+    return safearchive.Member(z, member, ModpackError("the modpack's file is damaged"))
 
 
 def put_file(server_dir: Path, parts: tuple[str, ...], put, root: Path | None = None):
@@ -959,7 +963,7 @@ def _in_a_world(rel: str, worlds: set[str]) -> bool:
 
 def _member_sha1(z: zipfile.ZipFile, member: zipfile.ZipInfo) -> str:
     digest = hashlib.sha1()
-    with z.open(member) as src:
+    with open_member(z, member) as src:
         while chunk := src.read(1 << 20):
             digest.update(chunk)
     return digest.hexdigest()

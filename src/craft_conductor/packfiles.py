@@ -195,8 +195,8 @@ def _members(path: Path, kind: str, base: Path) -> tuple[zipfile.ZipFile, list[t
         safearchive.check_zip(path, MAX_PACK_FILES, ModpackError)
         try:
             z = zipfile.ZipFile(path)
-        except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError) as e:
-            raise ModpackError("the modpack's file is damaged") from e
+        except Exception as e:
+            raise ModpackError("the modpack's file is damaged") from safearchive.damage(e)
         prefixes = ("overrides/", "client-overrides/")  # (the second for players: it wins)
     try:
         return z, _override_members(z, base, "the modpack's files", prefixes)
@@ -285,11 +285,12 @@ def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str
             return _not_now(say)
         z, members = _members(path, info["kind"], Path(tmp))
         with z:
+            from .packupdate import open_member
             for member, parts in members:
                 name = "overrides/" + "/".join(parts)
                 if name in taken or parts == ("servers.dat",):
                     continue
-                with z.open(member) as src, out.open(name, "w") as dst:
+                with open_member(z, member) as src, out.open(name, "w") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)
                 taken.add(name)
                 added += 1
