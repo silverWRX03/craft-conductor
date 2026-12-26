@@ -777,10 +777,10 @@ def _keep_port(d, m) -> dict[str, object]:
 
 def _brought(server_dir: Path, port: dict[str, object]) -> dict[str, str]:
     """Which settings the server has from a pack's server.properties, when it had none: the ones that aren't as usual, and
-    always whether there's a whitelist, each with its value in words ("": it's not for everyone who reads Activity). Its port
-    too when it isn't the pack's (``port``: _keep_port)."""
+    always whether there's a whitelist, each with its value in words ("": it's not for everyone who reads Activity, or no page
+    has the setting: setup.other_settings). Its port too when it isn't the pack's (``port``: _keep_port)."""
     from .serverprops import BY_KEY
-    from .setup import NOT_IN_ACTIVITY, SETTINGS, _same, _shown
+    from .setup import NOT_IN_ACTIVITY, SETTINGS, _same, _shown, other_settings
     now, out = read_properties(server_dir / SERVER_SETTINGS), {}
     for key, usual in SETTINGS.items():
         if key not in now or _same(key, usual, now[key]) and not (key == "white-list" or key == "server-port" and port):
@@ -793,7 +793,7 @@ def _brought(server_dir: Path, port: dict[str, object]) -> dict[str, str]:
         elif key in ("difficulty", "gamemode", "level-type"):
             value = value.replace("_", " ").capitalize()
         out[key] = "" if key in NOT_IN_ACTIVITY else value
-    return out
+    return out | dict.fromkeys(other_settings(now, {}), "")
 
 
 def _settings_said(brought: dict[str, str], port: dict[str, object]) -> list[str]:

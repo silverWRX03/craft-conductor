@@ -598,16 +598,18 @@ def test_the_settings_a_pack_brings_are_said(make_config, http, modrinth, caplog
     with caplog.at_level("INFO"):
         said, m = brings(http, modrinth, make_config, mods=mods, settings=THEIRS + (
             "difficulty=3\ngamemode=adventure\nmotd=\\u00a7cThe <b>Pack</b>\\nof {now}\nlevel-seed=424242\nhardcore=true\npvp=true\nmax-players=20\n"
-            "spawn-protection=0\nresource-pack=https://example.com/a.zip\n"))
+            "spawn-protection=0\nresource-pack=https://example.com/a.zip\n"
+            "server-ip=10.9.8.7\nenable-query=true\nquery.port=25590\nlog-ips=true\ngenerator-settings={}\na-mods.token=example.com\n"))
     settings = [OWN_SETTINGS, "Port: the modpack sets 25777.", "Server name: the modpack sets The <b>Pack</b> of {now}.", "Difficulty: the modpack sets Hard.",
                 "Game mode: the modpack sets Adventure.", "World seed: the modpack has its own.", "World folder name: the modpack sets theirs.",
                 "Hardcore (one life; the world is locked to hard): the modpack sets On.", "Spawn protection radius (blocks): the modpack sets 0.",
                 "Whitelist: only listed players can join: the modpack has its own.", "Check accounts with Mojang (online mode): the modpack has its own.",
-                "Resource pack download URL: the modpack has its own."]
+                "Resource pack download URL: the modpack has its own.",  # (and the ones that no page has, #731)
+                *(f"{x}: the modpack has its own." for x in ("server-ip", "enable-query", "query.port", "a-mods.token"))]
     assert said[0].startswith("Updated the pack to Test Pack 1.0.1") and said[1:len(settings) + 1] == settings, said
     activity = [r.getMessage() for r in caplog.records if r.levelname == "INFO"]
     assert [x for x in activity if x in settings] == settings
-    assert not [x for x in [*said, *activity] if any(y in x for y in ("424242", "example.com", "rcon", "not-a-real-one"))]
+    assert not [x for x in [*said, *activity] if any(y in x for y in ("424242", "example.com", "10.9.8.7", "rcon", "not-a-real-one"))]
     assert read_properties(m.server_dir / "server.properties")["online-mode"] == "false"
 
 
