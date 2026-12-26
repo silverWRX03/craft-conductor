@@ -189,17 +189,21 @@ class Doors:
     def resume(self, status, serve) -> None:
         """At start: open Tailscale's door again, and move a ``tailscale serve`` that still points at
         the control panel's usual port (set up by an earlier version) to it. When the computer was renamed in
-        Tailscale, it's served under its new name (#732). ``status(port)`` and ``serve(port, funnel)`` are tailscale.py's."""
+        Tailscale, it's served under its new name (#732); on the internet too (Funnel) only while the owner allows
+        that. ``status(port)`` and ``serve(port, funnel)`` are tailscale.py's."""
         saved = self.saved_tailscale()
         if saved.get("port"):
             port = self.open("tailscale", int(saved["port"]))
-            before = str(saved.get("name") or "")
-            name = str(status(port).get("name") or before)  # (none while Tailscale isn't connected)
+            self.hosts["tailscale"] = before = str(saved.get("name") or "")  # (Tailscale can take a while to answer)
+            name = str(status(port).get("name") or before)  # (none while it isn't connected)
+            if self.saved_tailscale() != saved:  # (switched off or on again meanwhile)
+                return
             self.hosts["tailscale"] = name
             if port != int(saved["port"]) or name != before:  # (its port was taken this time, or a new name)
                 log.info("Tailscale's door moved to port %s, for %s", port, name)
-                if serve(port, bool(saved.get("funnel"))).get("ok"):
-                    self._save_tailscale({**saved, "port": port, "name": name})
+                funnel = bool(saved.get("funnel")) and self.ui.risk("tailscale-funnel")
+                if serve(port, funnel).get("ok"):
+                    self._save_tailscale({**saved, "port": port, "name": name, "funnel": funnel})
             return
         st = status(self.panel_port())
         if st.get("serving") and st.get("name"):

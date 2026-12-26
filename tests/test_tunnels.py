@@ -352,6 +352,7 @@ def renamed(monkeypatch):
 
     def serve(port, funnel=False):
         now["web"][now["name"] + ":443"] = {"Handlers": {"/": {"Proxy": f"http://127.0.0.1:{port}"}}}
+        now["funnel"].pop(now["name"] + ":443", None)
         if funnel:
             now["funnel"][now["name"] + ":443"] = True
         return {"ok": True, "message": "", "enable_url": None}
@@ -382,12 +383,14 @@ def test_the_secure_address_after_the_computer_is_renamed_in_tailscale(hub_env, 
     assert at(c, door, TAILSCALE).get("/api/auth")[0] != 200  # (only its own address, as before)
 
 
-@pytest.mark.parametrize("funnel", [False, True])
-def test_the_next_start_follows_the_computers_new_name(hub_env, renamed, funnel):
+@pytest.mark.parametrize("saved,allowed", [(False, False), (False, True), (True, True), (True, False)])
+def test_the_next_start_follows_the_computers_new_name(hub_env, renamed, saved, allowed):
+    """On the internet too (Funnel) only while the owner allows that."""
     hub, c = hub_env
-    doors = hub.ui.doors
+    doors, funnel = hub.ui.doors, saved and allowed
+    hub.web.accept_risks = ["tailscale-funnel"] if allowed else []
     renamed["name"] = TS_NAME
-    doors.tailscale_on(TS_NAME, funnel, tailscale.serve)
+    doors.tailscale_on(TS_NAME, saved, tailscale.serve)
     door = doors.port("tailscale")
     doors.close("tailscale")
     renamed["name"] = NEW_NAME
@@ -399,6 +402,40 @@ def test_the_next_start_follows_the_computers_new_name(hub_env, renamed, funnel)
     st = tailscale.status(door)
     assert st["serving"] and st["funnel"] is funnel
     assert at(c, door, {**TAILSCALE, "Host": NEW_NAME}).get("/api/auth")[0] == 200
+
+
+@pytest.mark.parametrize("name", [TS_NAME, NEW_NAME])
+def test_the_secure_address_answers_before_tailscale_does_at_a_start(hub_env, renamed, name):
+    """It can take a while to say this computer's name: the address from before works until then."""
+    hub, c = hub_env
+    doors, seen = hub.ui.doors, []
+    renamed["name"] = TS_NAME
+    doors.tailscale_on(TS_NAME, False, tailscale.serve)
+    doors.close("tailscale")
+
+    def slow(port):
+        seen.append(at(c, port, TAILSCALE).get("/api/auth")[0])
+        renamed["name"] = name
+        return tailscale.status(port)
+    doors.resume(slow, tailscale.serve)
+    port = doors.port("tailscale")
+    assert seen == [200] and at(c, port, {**TAILSCALE, "Host": name}).get("/api/auth")[0] == 200
+    assert name == TS_NAME or at(c, port, TAILSCALE).get("/api/auth")[0] == 421
+
+
+def test_the_secure_address_switched_off_before_tailscale_answers_at_a_start(hub_env, renamed):
+    hub, c = hub_env
+    doors, calls = hub.ui.doors, []
+    renamed["name"] = TS_NAME
+    doors.tailscale_on(TS_NAME, False, tailscale.serve)
+    doors.close("tailscale")
+
+    def slow(port):
+        doors.tailscale_off(lambda funnel: None)
+        renamed["name"] = NEW_NAME
+        return tailscale.status(port)
+    doors.resume(slow, lambda *a: calls.append(a) or {"ok": True})
+    assert calls == [] and doors.saved_tailscale() == {} and doors.hosts == {} and doors.port("tailscale") is None
 
 
 def test_a_start_before_tailscale_is_connected_keeps_the_name(hub_env, renamed):
@@ -797,7 +834,6 @@ def test_funnel_only_when_its_rule_is_off(hub_env, monkeypatch):
     assert c.post("/api/hub/risks", {"name": "tailscale-funnel", "on": True})[0] == 200
     assert c.post("/api/hub/phone/tailscale", {"on": True, "funnel": True})[1]["ok"]
     assert served == [(hub.ui.doors.port("tailscale"), True)]
-
 
 @pytest.mark.parametrize("lines,reason", [
     ([WORKS], ""),
