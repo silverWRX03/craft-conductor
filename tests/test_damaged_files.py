@@ -8,7 +8,6 @@ import io
 import json
 import random
 import zipfile
-from types import SimpleNamespace
 
 import pytest
 
@@ -22,7 +21,7 @@ from test_friends import pack
 from test_manager import manager, update
 from test_modcheck import fabric
 from test_pack_files import cf_pack, info_for, joiner
-from test_pack_update import build, publish
+from test_pack_update import build, daemon_of, publish
 from test_world import level_dat, zip_bytes
 
 PACKED = {"deflated": zipfile.ZIP_DEFLATED, "bzip2": zipfile.ZIP_BZIP2, "lzma": zipfile.ZIP_LZMA}
@@ -174,7 +173,7 @@ def test_a_pack_update_that_is_damaged_changes_nothing(make_config, http, modrin
     http.files[url] = damaged(http.files[url], "overrides/config/b.txt", how)
     http.json["https://api.modrinth.com/v2/version/PACKV002"]["files"][0]["hashes"]["sha1"] = hashlib.sha1(http.files[url]).hexdigest()
     before, settings = tree(m.server_dir), configmod.read_text(m.config.path)
-    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    d = daemon_of(m)
     with pytest.raises(modpack.ModpackError, match="damaged"):
         packupdate.run(d, "PACKV002")
     assert tree(m.server_dir) == before and configmod.read_text(m.config.path) == settings
