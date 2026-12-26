@@ -266,16 +266,23 @@ def _move_world(there: Path, to: Path, back: Path | None = None) -> None:
 
 def _beside(root: Path, level: Path) -> Callable[[Path, Path], None]:
     """A world is about to come to ``level`` (world.put), and has a file (``its``) by the name of one that's there: the
-    modpack's gives way, the person's goes in under another name (noted, as in _make_room, #693)."""
+    modpack's gives way, the person's goes in under another name (noted, as in _make_room, #693). So does a folder of
+    theirs, with all of theirs in it, where the world has a file."""
     from . import ownfiles
+    names: dict[Path, Path] = {}  # (what's in the way in the world -> the name for theirs)
 
     def clash(there: Path, its: Path) -> None:
         path = f"{level.name}/{there.relative_to(level).as_posix()}"
-        same = (its, *its.parent.glob(glob.escape(its.name) + ".old*"))
+        top = next((p for p in its.parents if p.is_file()), its)
+        inside = its.relative_to(top)
+        same = (its, *(p / inside for p in top.parent.glob(glob.escape(top.name) + ".old*")))
         if _still_the_packs(there, level, *_so_far(root).of(path)) or any(p.is_file() and filecmp.cmp(there, p, shallow=False) for p in same):
             return
-        kept, note = ownfiles.free_beside(its), noted(root)
-        _write_note(root, {**note, "kept_files": {**note.get("kept_files", {}), path: path + kept.name[len(its.name):]}})
+        if top not in names:
+            names[top], note = ownfiles.free_beside(top), noted(root)
+            path = "/".join(path.split("/")[:path.count("/") + 1 - len(inside.parts)])
+            _write_note(root, {**note, "kept_files": {**note.get("kept_files", {}), path: path + names[top].name[len(top.name):]}})
+        (kept := names[top] / inside).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(there, kept)
     return clash
 
@@ -526,7 +533,7 @@ def _files_back(root: Path, server_dir: Path) -> None:
         return
     for path, kept in note["kept_files"].items():
         target, there = server_dir / path, server_dir / kept
-        if there.is_file() and not os.path.lexists(target) and not any(safearchive.is_link(p) for p in (there, *there.parents)[:kept.count("/") + 1]):
+        if there.exists() and not os.path.lexists(target) and not any(safearchive.is_link(p) for p in (there, *there.parents)[:kept.count("/") + 1]):
             private.replace(there, target)
     _write_note(root, {**note, "kept_files": {}})
 

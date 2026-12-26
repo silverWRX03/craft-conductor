@@ -218,8 +218,10 @@ def _bring_along(there: Path, new: Path, clash: Clash | None) -> None:
                 continue
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
-            except (FileExistsError, FileNotFoundError, NotADirectoryError):
-                continue  # (the world has a file where this one's folder would go)
+            except (FileExistsError, FileNotFoundError, NotADirectoryError):  # (it has a file where this one's folder would go)
+                if clash:
+                    clash(source, target)
+                continue
             shutil.copy2(source, target)
 
 

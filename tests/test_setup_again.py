@@ -1988,6 +1988,31 @@ def test_two_data_packs_by_one_name(setup, then):
         assert said_once(setup, "world/datapacks/both.zip.old")
 
 
+FOLDERS = {"datapacks/both.zip/pack.mcmeta": b"mine", "datapacks/both.zip/data/deep/a.json": b"mine", "notes/a.txt": b"mine", "datapacks/a pack": b"mine"}
+
+
+@pytest.mark.parametrize("modpack", [False, True])
+def test_a_folder_of_theirs_where_the_world_has_a_file(setup, http, modrinth, modpack):
+    """...is kept as a whole, without what the modpack has in it, and so is a file where the world has a folder. The folder was gone without a word."""
+    sent = pack(http, modrinth, **{"world/notes/p.txt": "the pack's", "world/datapacks/both.zip/p.json": "the pack's"}) if modpack else {"port": 25599}
+    setup.first_try("late", **sent)
+    put_there(setup.server / "world", FOLDERS)
+    picked = {**PICKED, "notes": b"the world's", "datapacks/a pack/pack.mcmeta": b"the world's"}
+    kept = {"datapacks/both.zip.old/pack.mcmeta": b"mine", "datapacks/both.zip.old/data/deep/a.json": b"mine", "notes.old/a.txt": b"mine", "datapacks/a pack.old": b"mine"}
+    setup.is_down = "late"
+    assert setup.again(**sent, world=setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in picked.items()})))[0] == 200 and not setup.wait()["ok"]
+    assert everything_in(setup.server / "world") == {**picked, **kept}
+    names = "world/datapacks/a pack.old, world/datapacks/both.zip.old, world/notes.old"
+    assert len([x for x in activity(setup) if f"kept as {names}" in x]) == 1
+    if not modpack:   # (it gets its own name back when that's free, like a file)
+        (setup.server / "world" / "notes").unlink()
+        picked["notes/a.txt"] = kept.pop("notes.old/a.txt")
+        del picked["notes"]
+    setup.is_down = False
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"], setup.wait()["message"]
+    assert everything_in(setup.server / "world") == {**picked, **kept}
+
+
 def test_a_world_that_cant_come_in_leaves_it_as_it_was(setup, monkeypatch):
     """...and nothing says that it's kept under another name."""
     from craft_conductor import world
