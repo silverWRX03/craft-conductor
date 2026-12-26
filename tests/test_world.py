@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from craft_conductor import backup, nbt, world
+from craft_conductor import backup, nbt, snapshots, world
 from craft_conductor.nbt import BYTE, Tagged
 
 from test_hub import login
@@ -134,7 +134,8 @@ def test_worlds_on_the_web(hub_env, tmp_path, monkeypatch):
     wait_for(lambda: alpha.last_job and alpha.last_job["name"] == "replace world", timeout=30)
     assert alpha.last_job["ok"], alpha.last_job
     assert world.level_info((alpha.m.server_dir / "world" / "level.dat").read_bytes())["name"] == "New"
-    assert any("before-new-world" in b.name for b in backup.list_backups(alpha.m.config.backups.dir))
+    kept = next(b for b in backup.list_backups(alpha.m.config.backups.dir) if "before-new-world" in b.name)
+    assert snapshots.load(kept)["minecraft"] == alpha.m.lock.minecraft  # (with its details, #702)
     assert c.post("/api/servers/alpha/world/replace", {"world": "nope"})[0] == 400
 
 
