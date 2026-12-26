@@ -3432,7 +3432,7 @@
   "left out as before: {names}": "पहले की तरह छोड़े गए: {names}",
   "your server is ready (Minecraft {minecraft}); press Start to play": "आपका सर्वर तैयार है (Minecraft {minecraft}); खेलने के लिए शुरू करें दबाएँ",
   "There was a world in the server's folder already: it's kept as {world}.": "सर्वर के फ़ोल्डर में पहले से एक दुनिया थी: वह {world} नाम से रखी गई है।",
-  "There were files in the server's folder that the modpack has too: they're kept as {files}.": "सर्वर के फ़ोल्डर में ऐसी फ़ाइलें थीं जो मॉडपैक में भी हैं: वे {files} नाम से रखी गई हैं।",
+  "There were files in the server's folder that the modpack or the world has too: they're kept as {files}.": "सर्वर के फ़ोल्डर में ऐसी फ़ाइलें थीं जो मॉडपैक या दुनिया में भी हैं: वे {files} नाम से रखी गई हैं।",
   "A world was copied into the server's folder while the modpack's was going in. Yours is kept; press Create my server to try again.": "जब मॉडपैक की दुनिया सर्वर के फ़ोल्डर में रखी जा रही थी, तब वहाँ एक दुनिया कॉपी की गई। आपकी दुनिया सुरक्षित रखी गई है; फिर से कोशिश करने के लिए मेरा सर्वर बनाएँ दबाएँ।",
   "your server is ready: Minecraft {minecraft}": "आपका सर्वर तैयार है: Minecraft {minecraft}",
   "downloaded {file} from {place}": "{file} को {place} से डाउनलोड किया",

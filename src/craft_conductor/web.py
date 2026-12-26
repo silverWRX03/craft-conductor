@@ -4128,7 +4128,7 @@ class Api:
             try:
                 return "\n".join([self.d.run_setup(spec), *(f"There was a world in the server's folder already: it's kept as {name}."
                                                             for name in spec.kept_worlds),
-                                  *(f"There were files in the server's folder that the modpack has too: they're kept as {files}."
+                                  *(f"There were files in the server's folder that the modpack or the world has too: they're kept as {files}."
                                     for files in [spec.kept_files] if files)])
             except Exception:
                 try:
@@ -4156,9 +4156,8 @@ class Api:
         """Trying a failed setup again (#235): the server folder already has what the first try put in it.
         Files of your own taken off the form since (``remove_local``, ``remove_client_local``: their names)
         are taken out, and with ``replace_world`` the world the first try brought in goes (a new world is
-        made, or the one now chosen is brought in)."""
+        made, or the one now chosen is brought in; what else is in its folder goes in with that one, #693)."""
         from .clientpack import local_jars
-        from . import world
 
         def names(key: str) -> list[str]:
             given = b.get(key)
@@ -4174,11 +4173,6 @@ class Api:
                 theirs[name].unlink(missing_ok=True)
         if b.get("replace_world") is True:
             setupmod.forget_world(self.m.config.root, self.m.server_dir)
-            level = world.level_dir(self.m.server_dir)  # (checked by setup_apply)
-            for folder in (level, level.with_name(level.name + "_nether"), level.with_name(level.name + "_the_end")):
-                if folder.is_dir() and not folder.is_symlink():
-                    rmtree(folder)
-                    log.info("removed the world %s from the first try: another was chosen on the setup page", folder.name)
 
     # ---------------------------------------------------------------- mods
     def mods(self, q, b) -> dict:

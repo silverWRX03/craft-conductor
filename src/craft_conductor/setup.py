@@ -8,6 +8,7 @@ nothing is downloaded or started until the person submits it.
 from __future__ import annotations
 
 import contextlib
+import filecmp
 import functools
 import glob
 import hashlib
@@ -253,13 +254,45 @@ def _sides(there: Path) -> list[Path]:
     return [f for side in _SIDES if (f := there.with_name(there.name + side)).is_dir() and not safearchive.is_link(f)]
 
 
-def _move_world(there: Path, to: Path, back: bool = False) -> None:
-    """``back``: from where it was set aside, the world itself first. Cut off halfway, either way, the world is in the
-    server and what's still set aside is the rest of it (world_back)."""
+def _move_world(there: Path, to: Path, back: Path | None = None) -> None:
+    """``back`` (the server's root): from where it was set aside, the world itself first. Cut off halfway, either way, the
+    world is in the server and what's still set aside is the rest of it (world_back)."""
     from . import world
     to.parent.mkdir(parents=True, exist_ok=True)
     for folder in _sides(there)[::-1 if back else 1]:
-        world.put(folder, to.with_name(to.name + folder.name[len(there.name):]))
+        dest = to.with_name(to.name + folder.name[len(there.name):])
+        world.put(folder, dest, _beside(back, dest) if back else None)
+
+
+def _beside(root: Path, level: Path) -> Callable[[Path, Path], None]:
+    """A world is about to come to ``level`` (world.put), and has a file (``its``) by the name of one that's there: the
+    modpack's gives way, the person's goes in under another name (noted, as in _make_room, #693). So does a folder of
+    theirs, with all of theirs in it, where the world has a file."""
+    from . import ownfiles
+    names: dict[Path, Path] = {}  # (what's in the way in the world -> the name for theirs)
+
+    def clash(there: Path, its: Path) -> None:
+        path = f"{level.name}/{there.relative_to(level).as_posix()}"
+        top = next((p for p in its.parents if p.is_file()), its)
+        inside = its.relative_to(top)
+        same = (its, *(p / inside for p in top.parent.glob(glob.escape(top.name) + ".old*")))
+        if _still_the_packs(there, level, *_so_far(root).of(path)) or any(p.is_file() and filecmp.cmp(there, p, shallow=False) for p in same):
+            return
+        if top not in names:
+            names[top], note = ownfiles.free_beside(top), noted(root)
+            path = "/".join(path.split("/")[:path.count("/") + 1 - len(inside.parts)])
+            _write_note(root, {**note, "kept_files": {**note.get("kept_files", {}), path: path + names[top].name[len(top.name):]}})
+        (kept := names[top] / inside).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(there, kept)
+    return clash
+
+
+def bring_in(server_dir: Path, spec: SetupSpec) -> None:
+    """The world chosen, when it isn't in the server yet (_world_in_its_place)."""
+    from . import world
+    level = world.level_dir(server_dir)
+    world.install(spec.world_source, level, _beside(spec.unfinished, level) if spec.unfinished else None)
+    _say_kept(server_dir, spec, [])
 
 
 def _remove_world(there: Path) -> None:
@@ -309,20 +342,21 @@ def _by_hand_back(root: Path, server_dir: Path, taken: str = "") -> list[str]:
     for name, was in noted(root).get("by_hand", {}).items():
         kept, to = server_dir / name, server_dir / was
         if was and was.lower() != taken.lower() and not ((kept / "level.dat").is_file() and _of_the_world(server_dir, to)):
-            _move_world(kept, to, back=True)
+            _move_world(kept, to, back=root)
             note = noted(root)
             _write_note(root, {**note, "by_hand": {k: v for k, v in note["by_hand"].items() if k != name}})
     return [name for name in noted(root).get("by_hand", {}) if (server_dir / name).is_dir()]
 
 
-def _say_kept(spec: SetupSpec, names: list[str]) -> None:
+def _say_kept(server_dir: Path, spec: SetupSpec, names: list[str]) -> None:
     for name in names:
         if name not in spec.kept_worlds:
             spec.kept_worlds.append(name)
             log.info("there was a world in the server's folder already: it's kept as %s", name)
-    if (files := sorted(noted(spec.unfinished).get("kept_files", {}).values()) if spec.unfinished else []) and not spec.kept_files:
-        spec.kept_files = ", ".join(files[:5]) + (", …" if len(files) > 5 else "")
-        log.info("there were files in the server's folder that the modpack has too: they're kept as %s", ", ".join(files[:50]))
+    files = sorted(f for f in noted(spec.unfinished).get("kept_files", {}).values() if (server_dir / f).exists()) if spec.unfinished else []
+    if files and (said := ", ".join(files[:5]) + (", …" if len(files) > 5 else "")) != spec.kept_files:
+        spec.kept_files = said
+        log.info("there were files in the server's folder that the modpack or the world has too: they're kept as %s", ", ".join(files[:50]))
 
 
 def _make_way(level: Path, root: Path) -> None:
@@ -356,10 +390,10 @@ def world_back(root: Path, server_dir: Path, spec: SetupSpec | None = None) -> N
         place = server_dir / (noted(root)["world"]["folder"] or "world")
         _make_way(place, root)  # (what's still there then may be the person's: it goes in with the world, world.put)
     if place:
-        _move_world(_aside(root), place, back=True)
+        _move_world(_aside(root), place, back=root)
     kept = _by_hand_back(root, server_dir)
     if spec is not None:
-        _say_kept(spec, kept)
+        _say_kept(server_dir, spec, kept)
 
 
 def forget_world(root: Path, server_dir: Path) -> None:
@@ -499,7 +533,7 @@ def _files_back(root: Path, server_dir: Path) -> None:
         return
     for path, kept in note["kept_files"].items():
         target, there = server_dir / path, server_dir / kept
-        if there.is_file() and not os.path.lexists(target) and not any(safearchive.is_link(p) for p in (there, *there.parents)[:kept.count("/") + 1]):
+        if there.exists() and not os.path.lexists(target) and not any(safearchive.is_link(p) for p in (there, *there.parents)[:kept.count("/") + 1]):
             private.replace(there, target)
     _write_note(root, {**note, "kept_files": {}})
 
@@ -724,7 +758,7 @@ def _world_in_its_place(server_dir: Path, spec: SetupSpec) -> None:
     _write_note(root, {**noted(root), "world": {**chosen, "folder": level.name, "own": own, **came}})
     if there:
         spec.world_source = None
-        _move_world(there, level, back=True)
+        _move_world(there, level, back=root)
 
 
 # A modpack's own server.properties counts over what was chosen (#632). The settings are noted before the modpack goes in
@@ -1139,7 +1173,7 @@ def whitelist_as_chosen(server_dir: Path, spec: SetupSpec) -> None:
     _world_in_its_place(server_dir, spec)
     if spec.unfinished:
         from . import world
-        _say_kept(spec, _by_hand_back(spec.unfinished, server_dir, world.level_dir(server_dir).name if spec.world_source else ""))
+        _say_kept(server_dir, spec, _by_hand_back(spec.unfinished, server_dir, world.level_dir(server_dir).name if spec.world_source else ""))
 
 
 def _kept_backups_dir(path: Path) -> str | None:
