@@ -132,7 +132,7 @@ def test_update_now_goes_on_with_it_once_the_files_are_downloaded_by_hand(server
     monkeypatch.setattr(rehearsal, "Rehearsal", lambda d, make, **k: made.append(make(m.config)) or rehearsal_stub())
     monkeypatch.setattr(d, "make_manager", lambda: lambda cfg: manager(cfg, m.http, ["1.21.1", "1.21.4"]))
     d.start_rehearsal("1.21.4")  # (tried on a copy, it goes without it as well)
-    assert made[0].check("1.21.4")[0].plan is not None
+    assert made[0].check("1.21.4")[0].plan is not None and made[0]._going == ["modrinth:slowmod"]
     d.check_for_updates(True, "1.21.4")
     assert m.lock.minecraft == "1.21.4" and listed(m) == ["goodmod"] and m.leaving is None
 
