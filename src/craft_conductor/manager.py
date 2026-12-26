@@ -21,6 +21,7 @@ import errno
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import shutil
@@ -47,6 +48,9 @@ log = logging.getLogger(__name__)
 
 JOURNAL = "update-in-progress.json"
 INTERRUPTED = "Craft Conductor stopped in the middle of this update"
+# What an update or a start writes in the server's folder itself, besides the parts that have a name (parts.py).
+ITS_OWN = frozenset({"libraries", "versions", ".fabric", ".quilt", ".cache", ".mixin.out", "plugins", "dynmap", "run.bat", "run.sh",
+                     "user_jvm_args.txt", "eula.txt", "server.properties"})
 
 
 class UpgradeError(Exception):
@@ -426,11 +430,11 @@ class Manager:
                 + (f". The world had changed since: as it was, it's in the backup {kept.name}" if kept else ""))
 
     def _keep_played(self, journal: dict, title: str, archive: Path) -> Path | None:
-        """Before the backup made before an interrupted update is put back: a backup of the world as it is now, if
-        it isn't as the update left it. A Minecraft the update had started, left running when Craft Conductor was
+        """Before the backup made before an interrupted update is put back: a backup of the world as it is now, if it
+        isn't as it was before the update. A Minecraft the update had started, left running when Craft Conductor was
         ended by force, may have been played on for hours (#609), or someone put a world of their own there (#680).
-        None when the world is as it was then. Made once: when putting the backup back then fails, the next go finds
-        it noted."""
+        None when it's all as it was then. When in doubt, it's made: one too many is no harm. Made once: when putting
+        the backup back then fails, the next go finds it noted."""
         try:
             since, made = float(journal.get("started") or 0), float(journal.get("kept_at") or 0)
         except (TypeError, ValueError):
@@ -438,8 +442,10 @@ class Manager:
         before = self.config.backups.dir / Path(str(journal.get("kept") or "-")).name
         at, (worlds, newest) = time.time(), self._worlds()
         # (a note by an earlier version says only when it began)
-        if not worlds or (worlds == journal["worlds"] if "worlds" in journal else newest <= max(since, made)):
-            return before if made and before.is_file() else None
+        same = worlds == journal["worlds"] if "worlds" in journal else newest <= max(since, made)
+        there = before if made and before.is_file() else None
+        if not worlds or same and (there or not made and newest < math.inf):  # (not when that one was deleted meanwhile)
+            return there
         from . import snapshots
         cfg = self.config.backups
         try:
@@ -454,34 +460,56 @@ class Manager:
         return kept
 
     def _worlds(self) -> tuple[str, float]:
-        """The worlds in the server's folder, whatever their names: what tells whether they're the same ones later, and
-        when a file of theirs was last changed. ("", 0) when there's none. By each file's name, size and date (a world
-        that's copied in keeps its dates, #680): none is read, so a big world takes no time. Their datapacks aren't
-        looked at: an update puts those there."""
-        from . import world
+        """The worlds in the server's folder, and whatever else is there that isn't Minecraft's own, a mod or a setting (a
+        world can be anywhere, whole or not, or in a zip: #680): what tells whether it's all the same later, and when a
+        file of it was last changed. ("", 0) when there's none. By each file's name, size and date (a world that's copied
+        in keeps its dates): none is read, so a big world takes no time. The world's datapacks aren't looked at: an update
+        puts those there. Something that can't be looked at counts as changed just now."""
+        from . import parts, world
         try:
             level = world.level_dir(self.server_dir).name
         except world.WorldError:
             level = "world"
-        its_own = (level, f"{level}_nether", f"{level}_the_end")  # (Paper's three)
-        try:
-            folders = sorted(p for p in self.server_dir.iterdir() if p.name not in self.config.backups.exclude
-                             and (p.name in its_own or (p / "level.dat").is_file()))
-        except OSError:
-            folders = []
         seen, newest, start = [], 0.0, len(str(self.server_dir))
-        for folder in folders:
-            for here, inside, files in os.walk(folder):
-                if Path(here) == folder and "datapacks" in inside:
-                    inside.remove("datapacks")
+
+        def unknown(e: OSError) -> None:
+            nonlocal newest
+            if not isinstance(e, FileNotFoundError):  # (gone meanwhile)
+                seen.append(f"{str(e.filename)[start:]}|?")
+                newest = math.inf
+
+        def note(path: str) -> None:
+            nonlocal newest
+            try:
+                st = os.stat(path)
+            except OSError as e:
+                return unknown(e)
+            seen.append(f"{path[start:]}|{st.st_size}|{st.st_mtime_ns}")
+            newest = max(newest, st.st_mtime)
+
+        def asked(name: str) -> bool:  # (what a backup of the world has, but for ITS_OWN)
+            part = parts.part_of(name, level)
+            return name not in self.config.backups.exclude and (
+                part == "world" or part is None and name.lower() not in ITS_OWN and not name.lower().endswith((".jar", ".log")))
+
+        cfg, datapacks = self.config, os.path.join(self.server_dir, level, "datapacks")
+        # (Craft Conductor's own can be in there as well)
+        ours = {datapacks, *map(str, (cfg.backups.dir, cfg.state_dir, cfg.path, cfg.root / lockmod.LOCK_NAME))}
+        try:
+            tops = [os.path.join(self.server_dir, x) for x in os.listdir(self.server_dir) if asked(x)]
+        except OSError as e:
+            unknown(e)
+            tops = []
+        for top in tops:
+            if top in ours:
+                continue
+            if not os.path.isdir(top):
+                note(top)
+                continue
+            for here, inside, files in os.walk(top, onerror=unknown):
+                inside[:] = [x for x in inside if os.path.join(here, x) not in ours]
                 for name in files:
-                    path = os.path.join(here, name)
-                    try:
-                        st = os.stat(path)
-                    except OSError:
-                        continue
-                    seen.append(f"{path[start:]}|{st.st_size}|{st.st_mtime_ns}")
-                    newest = max(newest, st.st_mtime)
+                    note(os.path.join(here, name))
         seen.sort()
         return hashlib.sha1("\n".join(seen).encode("utf-8", "surrogatepass")).hexdigest() if seen else "", newest
 
@@ -1206,7 +1234,6 @@ class Manager:
             error = UpgradeError(reason)
         if archive:
             from . import snapshots
-            worlds = self._worlds()[0]  # (as the update leaves them)
             try:
                 own = snapshots.undo_update(archive, self)
             except Exception as e:
@@ -1215,9 +1242,10 @@ class Manager:
                            "The server wasn't started. If the disk is full, free some space; then start the server: "
                            "Craft Conductor puts the backup back first.")
                 log.error("%s", message)
+                # (its "worlds" stays as it was before the update: what the update's start wrote counts as changed too)
                 try:  # (the reason goes into the lock file once the backup is back)
                     self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off,
-                                         "worlds": worlds, **({"plan": ""} if put_off else {})})
+                                         **({"plan": ""} if put_off else {})})
                 except (OSError, ValueError, TypeError):
                     pass
                 self.notifier.send(message)
