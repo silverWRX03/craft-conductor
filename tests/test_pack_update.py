@@ -23,6 +23,11 @@ def sha1(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
 
 
+def daemon_of(m, **also) -> SimpleNamespace:
+    """What a pack's update uses of a server's daemon: off, and stopped by someone."""
+    return SimpleNamespace(**{"m": m, "proc": None, "want_running": False, "gave_up": False, "last_check": None, "_forget_gone": lambda: None, **also})
+
+
 def build(http, modrinth, pid: str, vid: str, name: str) -> dict:
     """A mod's build on Modrinth (ids as a pack names them), and its line in a pack's index."""
     if f"{MODRINTH}/project/{pid}" not in http.json:
@@ -89,7 +94,7 @@ def test_a_modrinth_pack_moves_to_its_next_version(make_config, http, modrinth):
     assert (what["added"], what["removed"], what["updated"], what["kept_removed"]) == (["New Mod"], ["Old Mod"], 1, ["Cut Mod"])
     assert (what["loader"], what["loader_version"]) == ("fabric", "0.16.5")
 
-    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    d = daemon_of(m)
     message = packupdate.run(d, "PACKV002")
     assert message.startswith("Updated the pack to Test Pack 1.1") and "config/mine.txt" in message
     assert {(x.name, x.version_id) for x in m.lock.mods} == {("Good Mod", "GOODV002"), ("New Mod", "NEWV0001")}
@@ -272,7 +277,7 @@ def test_a_pack_version_for_an_older_minecraft_is_never_offered_or_used(make_con
     with pytest.raises(modpack.ModpackError, match="for Minecraft 1.20.1, older than this server's 1.21.1: opening the world"):
         packupdate.preview(m, "PACKOLD1")
     with pytest.raises(modpack.ModpackError, match="older than this server's"):
-        packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKOLD1")
+        packupdate.run(daemon_of(m), "PACKOLD1")
     assert m.lock.minecraft == "1.21.1" and m.config.modpack.version == "PACKV001"   # (nothing changed)
 
 
@@ -289,7 +294,7 @@ def test_rolling_back_to_before_a_pack_update_puts_the_packs_version_back(make_c
     before_state = packupdate.load_state(m.config.root)
     a2 = build(http, modrinth, "AMODAAAA", "AV000002", "A Mod")
     publish(http, "PACKR002", "Test Pack 1.1", "2026-02-01T00:00:00Z", [a2, b1], {"overrides/config/a.txt": "two"})
-    d = SimpleNamespace(m=m, proc=None, want_running=False, last_check=None)
+    d = daemon_of(m)
     assert packupdate.run(d, "PACKR002").startswith("Updated the pack to Test Pack 1.1")
     assert m.config.modpack.version == "PACKR002" and getattr(m, "settings_before", None) is None
     made_before = backup.list_backups(m.config.backups.dir)[-1]
@@ -326,11 +331,11 @@ def test_a_pack_update_backs_up_a_running_server_safely_and_stops_it_to_put_file
     said = []
 
     class Proc:
-        running = True
+        running, told_to_stop = True, False
         def pause_saving(self): said.append("save-off")
         def resume_saving(self): said.append("save-on")
 
-    d = SimpleNamespace(m=m, proc=Proc(), want_running=True, last_check=None)
+    d = daemon_of(m, proc=Proc(), want_running=True)
 
     def stop_server():
         said.append("stopped")
@@ -382,7 +387,7 @@ def world_pack(make_config, http, modrinth):
 
     def move(vid, own, mods=(good,), proc=None):
         publish(http, vid, f"Test {vid}", f"2026-02-{int(vid[-2:]):02}T00:00:00Z", list(mods), own)
-        return packupdate.run(SimpleNamespace(m=m, proc=proc, want_running=False, last_check=None), vid)
+        return packupdate.run(daemon_of(m, proc=proc), vid)
     return m, move
 
 
@@ -406,7 +411,7 @@ def test_a_pack_update_leaves_the_world_that_is_played(world_pack, http, modrint
     m, move = world_pack
     world, record = m.server_dir / "world", packupdate.load_state(m.config.root)["files"]
     play(world)
-    proc = SimpleNamespace(running=True, pause_saving=lambda: None, resume_saving=lambda: None) if "runs" in how else None
+    proc = SimpleNamespace(running=True, told_to_stop=False, pause_saving=lambda: None, resume_saving=lambda: None) if "runs" in how else None
     new = [build(http, modrinth, "NEWMODAA", "NEWV0001", "New Mod")] if "mods" in how else []
     said = move("PACKW002", NEXT, [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod"), *new], proc).split("\n")
     assert SAID in said and "kept your changes to world/serverconfig/mine.toml" in said
@@ -557,7 +562,7 @@ def test_an_update_leaves_the_servers_settings_alone(make_config, http, modrinth
     before = path.read_bytes() if path.exists() else None
     publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [a1], {"overrides/config/a.txt": "two", "overrides/server.properties": THEIRS})
     with caplog.at_level("INFO"):
-        message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002")
+        message = packupdate.run(daemon_of(m), "PACKP002")
     assert (m.server_dir / "config" / "a.txt").read_text() == "two"
     if before is not None:
         assert path.read_bytes() == before and "kept your changes to server.properties" in message
@@ -580,7 +585,7 @@ def brings(http, modrinth, make_config, settings: str, mods: int = 1, there: str
     path = m.server_dir / "server.properties"
     path.unlink(missing_ok=True) if there is None else path.write_text(there)
     publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [mod(mods)], {"overrides/config/a.txt": "two", "overrides/server.properties": settings})
-    return packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002").split("\n"), m
+    return packupdate.run(daemon_of(m), "PACKP002").split("\n"), m
 
 
 OWN_SETTINGS = "the modpack has its own server settings; you can change them on the server's Settings page"
@@ -628,7 +633,7 @@ def test_the_servers_settings_are_named_once(make_config, http, modrinth, there)
     path.write_text("server-port=25601\n") if there else path.unlink(missing_ok=True)
     publish(http, "PACKP002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", [a1],
             {"overrides/server.properties": "server-port=25777\n", "overrides/Server.Properties": "server-port=25778\n"})
-    said = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKP002")
+    said = packupdate.run(daemon_of(m), "PACKP002")
     assert read_properties(path)["server-port"] == ("25601" if there else "25777")
     assert said.lower().count("server.properties") == there and "replaced" not in said, said
 
@@ -657,7 +662,7 @@ def test_an_update_leaves_the_servers_lists_alone(make_config, http, modrinth, c
             theirs[f"overrides/{name}{inside}"] = "Theirs"
     publish(http, "PACKL002", "Test Pack 1.0.1", "2026-02-01T00:00:00Z", files, theirs)
     with caplog.at_level("INFO"):
-        message = packupdate.run(SimpleNamespace(m=m, proc=None, want_running=False, last_check=None), "PACKL002")
+        message = packupdate.run(daemon_of(m), "PACKL002")
     assert (m.server_dir / "config" / "a.txt").read_text() == "two"
     now = {p.name.lower(): p.read_text() for p in m.server_dir.iterdir() if p.name.lower() in {x.lower() for x in lists}}
     assert now == mine and "kept your changes" not in message
