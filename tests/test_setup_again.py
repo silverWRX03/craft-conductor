@@ -417,11 +417,11 @@ def test_a_paper_servers_three_folders_stay_one_world(setup, http, modrinth, mon
         (setup.server / name).write_bytes(data)
     sent, put, puts = pack(http, modrinth, **(OWN_WORLD if own_world else {})), world.put, []
 
-    def ended(new, dest):   # (three are set aside, then three go back)
+    def ended(new, dest, *more):   # (three are set aside, then three go back)
         puts.append(dest)
         if len(puts) >= nth:
             raise KeyError("ended")
-        return put(new, dest)
+        return put(new, dest, *more)
     with monkeypatch.context() as m:
         m.setattr(world, "put", ended)
         m.setattr(setupmod, "world_back", lambda *a: None)
@@ -1599,7 +1599,7 @@ def test_what_the_person_changed_or_had_there_stays(setup, http, modrinth):
 
 
 # ------------------------------------------------------------------ what the person puts there by hand has to make way (#687)
-KEPT_FILES = "There were files in the server's folder that the modpack has too: they're kept as {}."
+KEPT_FILES = "There were files in the server's folder that the modpack or the world has too: they're kept as {}."
 
 
 def test_ones_own_files_with_the_names_of_the_modpacks_are_kept(setup, http, modrinth):
@@ -1913,6 +1913,121 @@ def test_they_are_never_lost_wherever_a_try_is_ended(setup, http, modrinth, monk
         setupmod.packs_files_out(copy, copy / "server")   # (what the next try begins with)
         found = {k: v for k, v in everything_in(copy / "server").items() if k.split("/")[0] in ("config", "mods") and "good" not in k.lower()}
         assert found == mine and not setupmod.noted(copy)["kept_files"], copy.name
+
+
+# ------------------------------------------------------------------ a data pack put where there's no world yet (#693)
+PICKED = {"level.dat": WORLD, "datapacks/both.zip": b"the world's", "datapacks/same.zip": b"same"}
+PUT_THERE = {"datapacks/both.zip": b"mine", "datapacks/mine.zip": b"mine too", "datapacks/same.zip": b"same", "notes/a.txt": b"mine as well"}
+
+
+def put_there(folder, files=PUT_THERE):
+    for k, v in files.items():
+        (folder / k).parent.mkdir(parents=True, exist_ok=True)
+        (folder / k).write_bytes(v)
+
+
+def said_once(setup, name):
+    """At the end, and in Activity."""
+    told = setup.wait()["message"].splitlines()[1:]
+    return told == [KEPT_FILES.format(name)] and len([x for x in activity(setup) if f"kept as {name}" in x]) == 1
+
+
+@pytest.mark.parametrize("instead", [False, True])
+def test_a_data_pack_goes_into_the_world_picked_next(setup, instead):
+    """One by the name of the world's own was gone without a word; with replace_world, all of them were."""
+    setup.first_try("late", port=25599)
+    put_there(setup.server / "world")
+    put_there(setup.server / "world_nether", {"mine.txt": b"mine"})
+    picked = setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in PICKED.items()}))
+    assert setup.again(port=25599, world=picked, **({"replace_world": True} if instead else {}))[0] == 200
+    assert setup.wait()["ok"] and said_once(setup, "world/datapacks/both.zip.old"), setup.wait()["message"]
+    assert everything_in(setup.server / "world") == {**PUT_THERE, **PICKED, "datapacks/both.zip.old": b"mine"}
+    assert everything_in(setup.server / "world_nether") == {"mine.txt": b"mine"}
+    assert sorted(p.name for p in setup.server.iterdir() if "world" in p.name) == ["world", "world_nether"]
+
+
+def test_a_data_pack_stays_for_a_new_world(setup):
+    setup.first_try("late", port=25599)
+    put_there(setup.server / "world")
+    assert setup.again(port=25599, replace_world=True)[0] == 200
+    job = setup.wait()
+    assert job["ok"] and "\n" not in job["message"], job["message"]
+    assert everything_in(setup.server / "world") == PUT_THERE
+
+
+@pytest.mark.parametrize("mine", [False, True])
+def test_a_modpacks_data_pack_gives_way_to_the_worlds_without_a_word(setup, http, modrinth, mine):
+    """...unlike the person's own by that name, which made way for the modpack's before."""
+    sent = pack(http, modrinth, **{"world/datapacks/both.zip": "the pack's", "world/datapacks/p.zip": "the pack's"})
+    setup.first_try("late", **sent)
+    if mine:
+        put_there(setup.server / "world", {"datapacks/both.zip": b"mine"})
+    world_id = setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in PICKED.items()}))
+    for more in ({"world": world_id, "replace_world": True}, {}):
+        setup.is_down = bool(more) and "late"
+        assert setup.again(**sent, **more)[0] == 200 and setup.wait()["ok"] is not bool(more), setup.wait()["message"]
+        assert everything_in(setup.server / "world") == {**PICKED, "datapacks/p.zip": b"the pack's", **({"datapacks/both.zip.old": b"mine"} if mine else {})}
+    assert len([x for x in activity(setup) if "kept as world/datapacks/both.zip.old" in x]) == mine
+
+
+@pytest.mark.parametrize("then", ["the same world", "another one"])
+def test_two_data_packs_by_one_name(setup, then):
+    """One is in the world that was set aside as Craft Conductor was cut off, one was put in its place meanwhile: that one was gone."""
+    setup.first_try(port=25599, world=setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in PICKED.items()})))
+    aside = setupmod._aside(setup.root)
+    aside.parent.mkdir(parents=True)
+    (setup.server / "world").rename(aside)
+    put_there(setup.server / "world")
+    more = {"world": setup.other(), "replace_world": True} if then == "another one" else {}
+    assert setup.restart().again(port=25599, **more)[0] == 200
+    job, folder = setup.wait(), "world-old" if more else "world"
+    assert job["ok"] and everything_in(setup.server / folder) == {**PUT_THERE, **PICKED, "datapacks/both.zip.old": b"mine"}, job["message"]
+    if more:
+        assert setup.level() == OTHER and KEPT.format("world-old") in job["message"].splitlines()
+    else:
+        assert said_once(setup, "world/datapacks/both.zip.old")
+
+
+def test_a_world_that_cant_come_in_leaves_it_as_it_was(setup, monkeypatch):
+    """...and nothing says that it's kept under another name."""
+    from craft_conductor import world
+    setup.first_try("late", port=25599)
+    put_there(setup.server / "world")
+    sent = {"port": 25599, "world": setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in PICKED.items()}))}
+    with monkeypatch.context() as m:
+        real = world._bring_along
+        m.setattr(world, "_bring_along", lambda *a: (real(*a), disk_full()))
+        assert setup.again(**sent)[0] == 200 and not setup.wait()["ok"]
+    assert everything_in(setup.server / "world") == PUT_THERE and not [x for x in activity(setup) if "kept as" in x]
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"] and said_once(setup, "world/datapacks/both.zip.old")
+
+
+def test_a_data_pack_is_never_lost_wherever_its_ended(setup, monkeypatch, tmp_path):
+    from craft_conductor import world
+    setup.first_try("late", port=25599)
+    put_there(setup.server / "world")
+    moments, root = [], setup.root
+
+    def ended_at(module, name):
+        real = getattr(module, name)
+
+        def step(*a, **k):
+            moments.append(tmp_path / f"{len(moments)}-{name}")
+            shutil.copytree(root, moments[-1], ignore=shutil.ignore_patterns("*.tmp", "*.part", "logs"))
+            return real(*a, **k)
+        return step
+    picked = setup.upload(data=zip_bytes({f"Castle/{k}": v for k, v in PICKED.items()}))
+    with monkeypatch.context() as m:
+        for module, name in ((setupmod, "_write_note"), (setupmod, "world_back"), (world, "put"), (world, "_bring_along"), (world, "rmtree")):
+            m.setattr(module, name, ended_at(module, name))
+        assert setup.again(port=25599, world=picked, replace_world=True)[0] == 200 and setup.wait()["ok"]
+    assert any((copy / "server" / ".world.replaced").exists() for copy in moments)
+    for copy in moments:   # (what the next try begins with)
+        world.recover(copy / "server" / "world")
+        setupmod.packs_files_out(copy, copy / "server")
+        setupmod._clear_away(copy, copy / "server")
+        there = everything_in(copy / "server" / "world")
+        assert b"mine" in (there["datapacks/both.zip"], there.get("datapacks/both.zip.old")) and there["datapacks/mine.zip"] == b"mine too", copy.name
 
 
 @pytest.mark.parametrize("when", ["before its files go in", "after the first ones"])

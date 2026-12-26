@@ -21,6 +21,7 @@ import shutil
 import sys
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
 
 from . import nbt, safearchive
@@ -198,15 +199,22 @@ def of_a_world(name: str) -> bool:
     return bool(_OF_A_WORLD.fullmatch(name))
 
 
-def _bring_along(there: Path, new: Path) -> None:
+Clash = Callable[[Path, Path], None]  # (what's done with a file that the world has one of the same name as: that one)
+
+
+def _bring_along(there: Path, new: Path, clash: Clash | None) -> None:
     """Copy what's in a folder without a world of its own (a modpack's data packs for the server's world) into the
-    world that takes its place. Nothing the world has itself is replaced."""
+    world that takes its place. Nothing the world has itself is replaced (``clash`` is told)."""
     for folder, dirs, files in os.walk(there):
         here = Path(folder)
         dirs[:] = [d for d in dirs if not safearchive.is_link(here / d) and not (here == there and of_a_world(d))]
         for name in files:
             source, target = here / name, new / (here / name).relative_to(there)
-            if here == there and of_a_world(name) or safearchive.is_link(source) or target.exists():
+            if here == there and of_a_world(name) or safearchive.is_link(source):
+                continue
+            if target.exists():
+                if clash:
+                    clash(source, target)
                 continue
             try:
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -220,14 +228,14 @@ def _no_world_at(dest: Path) -> None:
         raise WorldError(f"{dest} already exists")
 
 
-def put(new: Path, dest: Path) -> None:
+def put(new: Path, dest: Path, clash: Clash | None = None) -> None:
     """Move a world's folder to ``dest``, all of it or nothing. No world may be there yet; what a modpack put there for
     the server's world goes in with this one."""
     _no_world_at(dest)
     if not dest.exists():
         os.replace(new, dest)
         return
-    _bring_along(dest, new)
+    _bring_along(dest, new, clash)
     old = dest.with_name(f".{dest.name}.replaced")  # (cut off here, ``recover`` puts it back)
     rmtree(old, ignore_errors=True)
     os.replace(dest, old)
@@ -239,7 +247,7 @@ def put(new: Path, dest: Path) -> None:
     rmtree(old, ignore_errors=True)
 
 
-def install(source: Path, dest: Path) -> dict:
+def install(source: Path, dest: Path, clash: Clash | None = None) -> dict:
     """Put a world (a .zip or a world folder) at ``dest``, where no world may be yet (``put``)."""
     _no_world_at(dest)
     tmp = dest.with_name(f".{dest.name}.importing")
@@ -268,7 +276,7 @@ def install(source: Path, dest: Path) -> dict:
                     if side and any(n.startswith(side) for n in names) and not (tmp / dim).exists():
                         _extract(z, side, tmp, skipped, dim)
             skipped.log()
-        put(tmp, dest)
+        put(tmp, dest, clash)
     except OSError as e:
         log.error("couldn't import the world into %s: %s%s", dest, e,
                   " (the disk is full; nothing was changed)" if getattr(e, "errno", None) == errno.ENOSPC else "")
