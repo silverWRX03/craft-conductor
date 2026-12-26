@@ -22,7 +22,7 @@ from craft_conductor import access, backup, config as configmod, curseforgepack,
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
 from craft_conductor.http import HttpError
-from craft_conductor.manager import Manager
+from craft_conductor.manager import LeftRunning, Manager
 from craft_conductor.players import MOJANG_PROFILE
 from craft_conductor.properties import read_properties, write_properties
 
@@ -1242,6 +1242,68 @@ def test_a_new_world_after_a_modpack_whose_test_start_failed(setup, http, modrin
     wait_for(lambda: not setup.hub.get(setup.sid).m.journal_path.exists(), SLOW)
     assert setup.again(**without(sent))[0] == 200 and setup.wait()["ok"]
     assert worlds_in(setup) == {} and not (setup.server / "world-old").exists()
+
+
+# ------------------------------------------------------------------ the first try couldn't be undone (#667)
+@pytest.fixture
+def disk(monkeypatch, modrinth):
+    """Bad Mod stops the test start. While the disk is ``full``, the files from before it can't be put back."""
+    modrinth.project("BADMOD", "badmod", "Bad Mod")
+    modrinth.version("BADMOD", "1.0", ["1.21.1"], filename="crash-1.0.jar")
+    disk, restore = types.SimpleNamespace(full=True), backup.restore
+    monkeypatch.setattr(backup, "restore", lambda *a, **k: disk_full() if disk.full else restore(*a, **k))
+    return disk
+
+
+@pytest.mark.parametrize("autostart", [False, True], ids=["started by hand", "starts with the computer"])
+@pytest.mark.parametrize("then", ["yours, not the modpack's", "a new one", "another one"])
+def test_the_next_try_has_its_own_world_when_the_first_couldnt_be_undone(setup, http, modrinth, disk, then, autostart):
+    """The first try's world came back over the one picked for the second (or instead of a new one), and the page said the
+    server was ready. A mod file of one's own that was added at the second try was switched off."""
+    if then == "yours, not the modpack's":
+        setup.first_try(False, **pack(http, modrinth, **OWN_WORLD), mods=["badmod"])
+        sent, expected = {"world": setup.upload()}, WORLD
+    else:
+        setup.first_try(False, port=25599, world=setup.upload(), mods=["badmod"])
+        sent, expected = {"replace_world": True, **({"world": setup.other()} if then == "another one" else {})}, OTHER if then == "another one" else None
+    m = setup.hub.get(setup.sid).m
+    assert setup.level() is not None and m.journal_path.exists()
+    disk.full, setup.hub.get(setup.sid).autostart = False, autostart
+    assert setup.again(port=25599, local_mods=[setup.upload("mine-1.0.jar", b"PK mine")], **sent)[0] == 200
+    job = setup.wait()
+    assert job["ok"], job["message"]
+    assert setup.level() == expected and setup.worlds() == (["world"] if expected else [])
+    assert [p.name for p in m.mods_dir.iterdir()] == ["mine-1.0.jar"]
+
+
+@pytest.mark.parametrize("why", ["the disk is still full", "its Minecraft still runs"])
+def test_nothing_changes_while_the_first_try_cant_be_undone(setup, http, modrinth, disk, monkeypatch, why):
+    """...and it's said. The world picked for the second try is still there for the third."""
+    setup.first_try(False, **pack(http, modrinth, **OWN_WORLD), mods=["badmod"])
+    was, sent = everything_in(setup.server), {"port": 25599, "world": setup.upload()}
+
+    def still_runs(m):
+        raise LeftRunning()
+    with monkeypatch.context() as m:
+        if why == "its Minecraft still runs":
+            disk.full = False
+            m.setattr(Manager, "check_left_running", still_runs)
+        assert setup.again(**sent)[0] == 200
+        job = setup.wait()
+    assert not job["ok"] and ("No space left" if disk.full else str(LeftRunning())) in job["message"], job
+    assert everything_in(setup.server) == was and setup.hub.get(setup.sid).setup_pending
+    disk.full = False
+    assert setup.again(**sent)[0] == 200 and setup.wait()["ok"] and setup.level() == WORLD and setup.worlds() == ["world"]
+
+
+@pytest.mark.parametrize("undone", [True, False])
+def test_the_same_world_goes_along_when_the_first_try_was_undone_or_not(setup, disk, undone):
+    disk.full = not undone
+    setup.first_try(False, port=25599, mods=["badmod"], world=setup.upload(data=zip_bytes({"Castle/level.dat": WORLD, "Castle/region/r.0.0.mca": b"r"})))
+    disk.full = False
+    assert setup.again(port=25599)[0] == 200 and setup.wait()["ok"]
+    assert worlds_in(setup) == {"world/level.dat": WORLD, "world/region/r.0.0.mca": b"r"}
+    assert (setup.hub.get(setup.sid).m.recovered is None) is undone
 
 
 # ------------------------------------------------------------------ the whole form
