@@ -775,30 +775,53 @@ def test_a_mod_that_is_added_and_removed_again_is_tried_again(server):
 @AUTO
 @pytest.mark.parametrize("why", ["**** FAILED TO BIND TO PORT!", "java.lang.OutOfMemoryError: Java heap space",
                                  "There is insufficient memory for the Java Runtime Environment to continue.",
-                                 "You need to agree to the EULA in order to run the server."], ids=["port", "memory", "no memory for Java", "EULA"])
-def test_a_try_that_met_something_else_is_done_again(server, why, auto):
-    """That says nothing about the removed mod: the next start takes it off (#675). Until then, not each hourly look tries it."""
+                                 "java.io.IOException: There is not enough space on the disk",
+                                 "You need to agree to the EULA in order to run the server."],
+                         ids=["port", "memory", "no memory for Java", "full disk", "EULA"])
+def test_a_try_that_met_something_else_is_done_again(server, tmp_path, monkeypatch, why, auto):
+    """That says nothing about the removed mod: the next start takes it off (#675). Until then, not each hourly look tries it,
+    and the starts that fail leave no backup behind, there or where they're copied to."""
     s, m = server, server.d.m
     assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    copies = tmp_path / "copies"
+    copies.mkdir()
+    configmod.set_value(m.config.path, "backups", "copy_to", json.dumps(str(copies)))
+    m.reload_config()
+
+    def backups():
+        return [sorted(p.name for p in folder.rglob("*.tar.gz*")) for folder in (m.config.backups.dir, copies)]
     s.blame("|" + why)
     remove(s, "badmod")
-    now = s.start()
-    assert now["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
-    assert NEEDED not in now["last_job"]["message"]
-    backups = len(list(m.config.backups.dir.iterdir()))
-    assert update(s, "look")["state"] == "stopped" and len(list(m.config.backups.dir.iterdir())) == backups
+    if auto:  # (Good Mod's update is tried with it, once: that one's backup stays, as any update's does)
+        assert s.start()["state"] == "stopped"
+    before = backups()
+    for _ in range(3):
+        now = s.start()
+        assert now["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
+        assert NEEDED not in now["last_job"]["message"] and backups() == before
+    with monkeypatch.context() as mp:
+        mp.setattr(m, "apply", lambda *a, **kw: pytest.fail("the hourly look tried it again"))
+        now = update(s, "look")
+    assert now["state"] == "stopped" and now["last_job"]["ok"], now["last_job"]
     s.blame()
     assert s.start()["state"] == "running" and not {"badmod-1.0.jar", "itslib-1.0.jar"} & s.jars()
+    assert [len(x) - len(y) for x, y in zip(backups(), before)] == [2, 1]  # (the backup with its note, and its copy)
 
 
-def test_a_try_that_met_a_full_disk_does_not_keep_the_mod(server):
-    """The next update takes it off."""
+def test_the_backup_stays_while_it_still_has_to_be_put_back(server, monkeypatch):
+    """The port was taken, and putting the backup back failed too: the next start needs that one, and takes the mod off."""
     s, m = server, server.d.m
-    s.blame("|There is not enough space on the disk")
+    there = set(m.config.backups.dir.glob("*.tar.gz"))
+    s.blame("|**** FAILED TO BIND TO PORT!")
     remove(s, "badmod")
-    assert s.start()["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
+    with monkeypatch.context() as mp:
+        mp.setattr(backup, "restore", lambda *a: (_ for _ in ()).throw(backup.RestoreError("in use")))
+        result = m.apply(m.without_unlisted(), restart=True)
+    assert not result.ok and m.journal_path.exists() and set(m.config.backups.dir.glob("*.tar.gz")) - there == {result.backup}
+    assert s.start()["state"] == "stopped" and not m.journal_path.exists()  # (put back now, and the port is still taken)
     s.blame()
-    assert update(s)["last_job"]["ok"] and "badmod-1.0.jar" not in s.jars()
+    assert s.start()["state"] == "running"
+    assert not {"badmod-1.0.jar", "itslib-1.0.jar"} & s.jars() and not m.lock.needed and not m.lock.failed_plans
 
 
 def give_up(s, monkeypatch) -> dict:

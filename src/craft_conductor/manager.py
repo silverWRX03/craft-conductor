@@ -121,8 +121,8 @@ def still_there(names: list[str]) -> str:
 
 
 # What Java and Windows or Linux say when there's no memory or no room (explain.py knows the other causes that are no mod's).
-_NO_MEMORY = re.compile(r"insufficient memory for the Java Runtime|Could not reserve enough space", re.I)
-_DISK_FULL = re.compile(r"No space left on device|not enough space on the disk", re.I)
+_NO_ROOM = re.compile(r"insufficient memory for the Java Runtime|Could not reserve enough space|No space left on device|"
+                      r"not enough space on the disk", re.I)
 _WORST_LINE = re.compile(r"error|exception|fatal|could not|cannot|failed|crash", re.I)
 
 
@@ -809,8 +809,9 @@ class Manager:
         self.last_start_cause = ""              # what was wrong, as the Dashboard has it (explain.py)
 
     def met_something_else(self) -> bool:
-        """Whether the last start failed over what no mod has a part in: a taken port, too little memory, the EULA (#675)."""
-        return self.last_start_cause in ("port", "server-ip", "memory", "eula") or any(map(_NO_MEMORY.search, self.last_start_lines))
+        """Whether the last start failed over what no mod has a part in: a taken port, too little memory, a full disk, the
+        EULA (#675)."""
+        return self.last_start_cause in ("port", "server-ip", "memory", "eula") or any(map(_NO_ROOM.search, self.last_start_lines))
 
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
         self.forget_last_start()
@@ -1113,7 +1114,7 @@ class Manager:
                 archive = backup.create(self.server_dir, self.config.backups.dir, label, self.config.backups.exclude)
                 from . import snapshots
                 snapshots.record(archive, self)
-                if worth_keeping:
+                if worth_keeping and not changes.only_off:  # (that one's: once it's known whether the backup stays, #675)
                     backup.send_copies(archive, self.config.backups, self.config.root)
             left = ownfiles.left_behind(self)
             going = {m.filename for m in (changes.removed if staged.only_off else self.lock.mods)}
@@ -1178,6 +1179,8 @@ class Manager:
                 log.info("the install worked, so the copy of the setup's files made before it (%s) was removed: "
                          "it was only there to put them back if the install failed", archive.name)
             archive = None
+        elif archive is not None and changes.only_off:
+            backup.send_copies(archive, self.config.backups, self.config.root)
         backup.prune(self.config.backups.dir, self.config.backups.keep)
         lines = "\n".join(changes.summary(minecraft=False))  # (the title says Minecraft's version: once, #555)
         said, kept = f"Updated: {title}\n{lines}" if lines else f"Updated: {title}", []
@@ -1195,7 +1198,10 @@ class Manager:
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
         # (a taken port, no memory or a full disk says nothing about the mods that were taken off: they aren't kept for it)
         met_something_else = self.met_something_else()
-        off = self.off_in(plan) if tried and not met_something_else and not any(map(_DISK_FULL.search, self.last_start_lines)) else []
+        off = self.off_in(plan) if tried and not met_something_else else []
+        put_off = changes.only_off and met_something_else
+        if put_off:
+            self.put_off.add(plan.fingerprint)  # (the next start tries it again, #675)
         if isinstance(error, PermissionError):
             error = UpgradeError(reason)
         if archive:
@@ -1211,7 +1217,7 @@ class Manager:
                 log.error("%s", message)
                 try:  # (the reason goes into the lock file once the backup is back)
                     self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off,
-                                         "worlds": worlds})
+                                         "worlds": worlds, **({"plan": ""} if put_off else {})})
                 except (OSError, ValueError, TypeError):
                     pass
                 self.notifier.send(message)
@@ -1224,13 +1230,17 @@ class Manager:
             return result
         # Remember this exact combination so it is not retried until something changes.
         # (none: it's what's installed, with other files of the modpack's own. A mod that's taken off goes once its file can.)
-        if changes.only_off and met_something_else:
-            self.put_off.add(plan.fingerprint)  # (the next start tries it again, #675)
-        elif not changes.empty and (tried or not changes.only_off):
+        if not (put_off or changes.empty) and (tried or not changes.only_off):
             self.lock.failed_plans[plan.fingerprint] = reason
         self._note_undone(self._new_in(plan), off)
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
+        if archive and changes.only_off:
+            if put_off and not self.journal_path.exists():  # (it's back in place: one more for each start with the port taken
+                backup.discard(archive)                     # would push older ones out)
+                archive = None
+            else:
+                backup.send_copies(archive, self.config.backups, self.config.root)
         message = f"Update failed and was rolled back ({title}): {error}"
         stays, proc = self._still_there(off), None
         if restart and self.lock.installed:

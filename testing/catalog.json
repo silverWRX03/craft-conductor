@@ -11238,7 +11238,7 @@
   {
     "id": 1301,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Fabric server with two small mods, with Auto-update off, start it once and stop it. Take one of the mods off with Remove on the Mods page. Start another server of yours on the same port, outside Craft Conductor, or let another program take that port. Press Start: it fails and says that another program is using the port. Close the other program and press Start again: the server runs, and the removed mod's file is gone from the mods folder. The same with Auto-update on. (#675)",
+    "step": "On a Fabric server with two small mods, with Auto-update off, start it once and stop it. Take one of the mods off with Remove on the Mods page. Start another server of yours on the same port, outside Craft Conductor, or let another program take that port. Press Start: it fails and says that another program is using the port. Close the other program and press Start again: the server runs, and the removed mod's file is gone from the mods folder. Press Start twice before you close the other program: the Backups page has no backup more for it. The same with Auto-update on. (#675)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
