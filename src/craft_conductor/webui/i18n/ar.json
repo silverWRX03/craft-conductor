@@ -5057,6 +5057,8 @@
   "nothing was changed: Craft Conductor can't tell which mods and files came from the modpack, because it couldn't get {pack} again: {why}": "لم يتغير شيء: لا يستطيع Craft Conductor معرفة الإضافات والملفات التي جاءت من الحزمة، لأنه لم يتمكن من الحصول على {pack} مجددًا: {why}",
   "the modpack's file doesn't match its checksum": "ملف الحزمة لا يطابق المجموع الاختباري الخاص به",
   "couldn't get the modpack's own settings and scripts just now: none of them were changed. Press Update again later": "تعذّر الآن الحصول على إعدادات الحزمة وبرامجها النصية: لم يتغيّر أي منها. اضغط على تحديث مرة أخرى لاحقًا",
+  "download {file} yourself and put it in {folder}: {url}": "نزّل {file} بنفسك وضعه في {folder}: {url}",
+  "{file} is gone from its site: you get the rest without it": "لم يعد {file} موجودًا على موقعه: تحصل على الباقي بدونه",
   "downloading {name}'s settings and scripts": "جارٍ تنزيل إعدادات {name} وبرامجه النصية",
   "{range} or {ranges}": "{range} أو {ranges}",
   "{mod} needs {other} ({ranges}), which is missing.": "تحتاج {mod} إلى {other} ({ranges})، وهو غير موجود.",

@@ -36,6 +36,7 @@ from .mods.base import safe_file_name
 log = logging.getLogger(__name__)
 
 MODPACKS_CLASS_ID = 4471
+PLAYERS_FOLDERS = {12: "resourcepacks", 6552: "shaderpacks"}  # what isn't a mod, by CurseForge's class: friends get these
 CF_ID = re.compile(r"curseforge:(\d{1,10})")  # a pack's file (setup) or a mod (friends), as Craft Conductor names them
 _MINECRAFT = re.compile(r"\d+(\.\d+){1,3}(-[A-Za-z0-9.]+)?")
 _FOLDER = re.compile(r"[A-Za-z0-9_. -]{1,64}")
@@ -270,7 +271,7 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
         files = api.files([x["fileID"] for x in entries])
         projects = api.mods(sorted({x["projectID"] for x in entries}))
         on_server = _server_jars(api, mod, f, Path(tmp))
-    mods, gone, other = [], [], 0
+    mods, gone, listed, other = [], [], [], 0
     for x in entries:
         if projects and x["projectID"] not in projects:  # (its maker took it off CurseForge: the pack goes on without it, #727)
             pid, f = str(x["projectID"]), files.get(x["fileID"]) or {}
@@ -282,6 +283,9 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
         p, mf = projects.get(x["projectID"]) or {}, files.get(x["fileID"]) or {}
         if p.get("classId", cf.MODS_CLASS_ID) != cf.MODS_CLASS_ID:
             other += 1  # (resource packs and shaders: players' things)
+            if (folder := PLAYERS_FOLDERS.get(p["classId"])) and mf.get("fileName"):
+                url = mf.get("downloadUrl") if p.get("allowModDistribution") is not False else None
+                listed.append({"path": f"{folder}/{mf['fileName']}", "url": url or _page(p), "sha1": _sha1(mf) or ""})
             continue
         name = str(mf.get("fileName") or f"{x['projectID']}-{x['fileID']}.jar")
         if not safe_file_name(name):
@@ -305,7 +309,7 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
             m["side_from"] = "modrinth"  # (no server pack: Modrinth says it only runs on players' computers)
     out = {"source": "curseforge", "name": f"{mod.get('name', 'Modpack')} {f.get('displayName') or ''}".strip(),
            "project": str(mod.get("id", "")),
-           "minecraft": minecraft, "loader": loader, "loader_version": build, "mods": mods + gone, "server_pack": on_server is not None,
+           "minecraft": minecraft, "loader": loader, "loader_version": build, "mods": mods + gone, "listed": listed, "server_pack": on_server is not None,
            "sides_from_modrinth": len(players),
            "count": sum(1 for m in mods if m["included_on_server"]),
            "client_only": sum(1 for m in mods if not m["included_on_server"]), "other": other,

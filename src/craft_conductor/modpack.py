@@ -187,6 +187,19 @@ def players_files(index: dict, gone: set[str], http: HttpClient) -> dict[str, di
     return out
 
 
+def players_packs(index: dict) -> list[dict]:
+    """The resource packs and shaders among a pack's downloads: {path, url, sha1} (see packfiles.py)."""
+    from .clientpack import allowed_url
+    out = []
+    for f in index.get("files", []):
+        urls = [u for u in f["downloads"] if pack_download(u)]
+        path = str(f.get("path", ""))
+        if path.startswith(("resourcepacks/", "shaderpacks/")) and f["env"].get("client") != "unsupported" and urls:
+            out.append({"path": path, "url": next((u for u in urls if allowed_url(u)), urls[0]),
+                        "sha1": str(f["hashes"].get("sha1") or "").lower()})
+    return out
+
+
 def _platform(index: dict) -> tuple[str, str, str]:
     """Minecraft, loader and the loader's build ("" if it doesn't say) declared by a Modrinth pack index."""
     deps = index.get("dependencies", {})
