@@ -50,7 +50,7 @@ const text = (s) => s.replace(/\s+/g, ' ').trim();
       o.problem = await page.locator('.problem button:visible').allInnerTexts();
       o.lag = await main.getByRole('button', { name: /Why am I lagging/ }).count();
       if (SHOTS && !owner) await page.screenshot({ path: `${SHOTS}/${view}-${who}.png`, fullPage: true });
-      if (who === 'makesops') { await press('Make op', 300); await press('Make operator'); o.made_op = /Steve/.test(await toasts()); }
+      if (who === 'makesops') { await press('Make op', 300); await press('Make operator', 100); await page.locator('.toast').first().waitFor(); o.made_op = await toasts(); }
     } else if (view === 'settings' && who === 'manager') {
       await page.locator('summary', { hasText: 'Advanced server settings' }).click();
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${view}-${who}.png`, fullPage: true });
@@ -62,7 +62,7 @@ const text = (s) => s.replace(/\s+/g, ' ').trim();
       o.open = await main.locator(':is(button:not(.info-tip), input, select) >> visible=true').evaluateAll((els) => els.filter((x) => !x.matches(':disabled') && !x.closest('[inert]')).map((x) => x.textContent || x.outerHTML));
       if (o.save === 'open') {
         await page.getByLabel('Scheduled backups').selectOption({ label: 'Every 6 hours' });
-        await press('Use a schedule', 300);
+        await page.getByRole('radio', { name: 'Use a schedule' }).click();
         await press('Save schedule');
         o.saved = /Schedule saved/.test(await toasts());
       }
