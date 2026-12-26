@@ -711,8 +711,9 @@ def test_a_modpack_with_the_settings_of_a_new_server_has_none_of_its_own(tmp_pat
     from craft_conductor.properties import read_properties
     theirs = read_properties(file)
     assert len(theirs) > 50 and setupmod.other_settings(theirs, {}) == []
-    theirs["initial-enabled-packs"] += ",trade_rebalance"
-    assert setupmod.other_settings({**theirs, "broadcast-rcon-to-ops": "false"}, {}) == ["broadcast-rcon-to-ops", "initial-enabled-packs"]
+    # With many mods the loader names the data packs that they bring
+    theirs.update({"initial-enabled-packs": "vanilla,adorable_eggs,balm,lootr", "initial-disabled-packs": r"lootr\:lootr_no_advancements"})
+    assert setupmod.other_settings({**theirs, "broadcast-rcon-to-ops": "false"}, {}) == ["broadcast-rcon-to-ops"]
 
 
 @pytest.mark.parametrize("missing, status", [("the pack's loader", 404), ("the pack's loader", 400), ("the pack's loader", 503), ("something else", 404)])
