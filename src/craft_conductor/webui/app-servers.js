@@ -113,8 +113,8 @@ views.servers = () => {
         .replace("{used}", m.running_gb).replace("{total}", m.total_gb) : ""; }).catch(() => null);
     }
     const label = (s) => s.state === "unavailable" ? "unavailable" : s.setup_pending ? "not set up" : s.state;
-    // (rebuilt only when something shown here changed: see refill)
-    refill(list, JSON.stringify([!!hb.single, !!hb.local, [...busy], hb.servers.map((s) => [s.id, s.name, s.state, s.setup_pending, s.problem,
+    // (rebuilt only when something shown here changed, or the language's words came late: see refill)
+    refill(list, JSON.stringify([!!hb.single, !!hb.local, !!I18N.Open, [...busy], hb.servers.map((s) => [s.id, s.name, s.state, s.setup_pending, s.problem,
       s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0, s.icon || null])]),
       hb.servers.map((s) => h("div", { class: "card server-card" },
         h("div", { class: "row" },

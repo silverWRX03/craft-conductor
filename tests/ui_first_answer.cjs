@@ -1,5 +1,5 @@
 // The page's first question to Craft Conductor gets lost (#678; see test_ui_first_answer.py): it's asked again until there's
-// an answer, one at a time, and the page opens by itself. When it takes longer, the page says so, in its language.
+// an answer, two at once at most, and the page opens by itself. When it takes longer, the page says so, in its language.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 (async () => {
@@ -67,7 +67,29 @@ const assert = require('node:assert/strict');
       const v = await visit(() => never);
       await v.card.waitFor({ timeout: 25000 });
       assert.equal(await v.card.locator('p').innerText(), said);
-      assert.equal(v.asked.length, 1);
+      await v.page.waitForTimeout(12000);
+      assert.equal(v.asked.length, 2);
+    },
+    async oneNeverAnswered() {  // (and everything else is)
+      const [never] = hold();
+      const v = await visit((n) => n > 1 || never);
+      await v.page.locator('#app').waitFor({ timeout: 20000 });
+      assert.equal(await v.card.count(), 0);
+      await v.page.waitForTimeout(9000);
+      assert.equal(v.asked.length, 2);
+      const { setupBell, ...ran } = await v.ran();
+      assert.deepEqual(ran, opened);
+    },
+    async slowAnswers() {  // (each takes 9 seconds: the first one's opens the page)
+      const v = await visit(() => new Promise((ok) => setTimeout(() => ok(true), 9000)));
+      await v.card.waitFor({ timeout: 25000 });
+      await v.page.locator('#app').waitFor({ timeout: 25000 });
+      assert.ok(Date.now() - v.asked[0] < 15000, 'the first answer was not the one');
+      assert.equal(await v.card.count(), 0);
+      await v.page.waitForTimeout(9000);
+      assert.equal(v.asked.length, 2);
+      const { setupBell, ...ran } = await v.ran();
+      assert.deepEqual(ran, opened);
     },
     async refused() {  // (it answers, but not with the page's: its own words)
       const v = await visit(() => ({ status: 500, contentType: 'application/json', body: '{"error": "the server didn\'t say why"}' }));
@@ -81,17 +103,15 @@ const assert = require('node:assert/strict');
       assert.equal(v.asked.length, 2, 'asked again while signed out');
       assert.equal(await v.card.count(), 0);
       assert.equal(await v.shows('#login'), true);
-      // Signing in, with the first question after it lost: twice Sign in, one page.
+      // Signing in, with the first question after it never answered: twice Sign in, one page, and the second one opens it.
       const from = v.asked.length;
-      const [first, let_go] = hold();
+      const [never] = hold();
       await v.page.unroute(/\/api\/hub(\?|$)/);
-      let asked = 0, now = 0, most = 0;
+      let asked = 0;
       await v.page.route(/\/api\/hub(\?|$)/, async (route) => {
         if (await v.page.locator('#app').isVisible()) return route.continue();
-        most = Math.max(most, ++now);
-        if (++asked === 1) await first;
-        now--;
-        return asked === 1 ? route.abort('connectionreset') : route.continue();
+        if (++asked === 1) await never;
+        return route.continue();
       });
       const before = await v.ran();
       for (let i = 0; i < 2; i++) {
@@ -101,12 +121,10 @@ const assert = require('node:assert/strict');
         assert.equal((await done).status(), 200);
         await v.page.waitForTimeout(500);
       }
-      assert.equal(asked, 1, 'two asked at once');
-      let_go();
-      await v.page.locator('#app').waitFor({ timeout: 20000 });
+      await v.page.locator('#app').waitFor({ timeout: 5000 });
       await v.page.waitForTimeout(4000);
       const after = await v.ran();
-      assert.equal(most, 1);
+      assert.equal(asked, 2);
       assert.equal(after.registerWorker - before.registerWorker, 1);
       assert.equal(after.pushSync - before.pushSync, 1);
       assert.equal(after.route - before.route, 1);

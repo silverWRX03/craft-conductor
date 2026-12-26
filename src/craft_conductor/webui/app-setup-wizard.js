@@ -20,9 +20,9 @@ views.setup = () => {
   // The test start blamed a mod that may be one only players run: what the Dashboard says (explain.py, #620) and
   // offers, here, where the choices can still change (the modpack's mod is left off the server).
   const playersOnlyFix = (error) => {
-    if (st.playersOnlyDone) return h("div", { class: "small mt-s ok-text" }, tf(st.playersOnlyDone.toPlayers ? "✓ {name} goes in players' mods instead of on the server. Press Create my server to try again."
-      : "✓ {name} is left out. Press Create my server to try again.", st.playersOnlyDone));
-    const c = setupPlayersOnlyMod(error);
+    const c = setupPlayersOnlyMod(error), done = st.playersOnlyDone;
+    if (!c && done && !st.mods.has(done.key)) return h("div", { class: "small mt-s ok-text" }, tf(done.toPlayers ? "✓ {name} goes in players' mods instead of on the server. Press Create my server to try again."
+      : "✓ {name} is left out. Press Create my server to try again.", done));  // (while it's off the server)
     if (!c) return null;
     const apply = async (toPlayers) => {
       const { channel } = st.mods.get(c.key) || c.pack || {};
@@ -41,7 +41,7 @@ views.setup = () => {
         st.clientMods.delete(c.key);
         st.clientMeta.delete(c.key);
       }
-      st.playersOnlyDone = { name: c.name, toPlayers };
+      st.playersOnlyDone = { name: c.name, key: c.key, toPlayers };
       setupChanged();
       renderForm(error);
     };

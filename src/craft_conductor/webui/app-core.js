@@ -237,12 +237,12 @@ function answers() {
   }
   return asking;
 }
-async function api(path, { method = "GET", body, raw } = {}) {
+// (`stop`: an AbortController of the caller's, to give the request up; `cache`: as fetch() has it)
+async function api(path, { method = "GET", body, raw, cache, stop = new AbortController() } = {}) {
   if (uninstalling) return new Promise(() => {});
   const headers = { "X-CRAFT-CONDUCTOR": "1" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (raw !== undefined) uploading++;  // (a file on its way: closing the tab would cut it off)
-  const stop = new AbortController();
   let res, data = {}, over = false, timer = null;
   const watch = () => { timer = setTimeout(async () => {
     const there = await answers();
@@ -252,7 +252,7 @@ async function api(path, { method = "GET", body, raw } = {}) {
   if (raw === undefined) watch();  // (not a file on its way: it can fill a slow connection by itself)
   try {
     res = await fetch(scoped(path), {
-      method, headers, credentials: "same-origin", signal: stop.signal,
+      method, headers, credentials: "same-origin", cache, signal: stop.signal,
       body: raw !== undefined ? raw : body !== undefined ? JSON.stringify(body) : undefined,
     });
     try { data = await res.json(); } catch (e) { if (stop.signal.aborted) throw e; /* (else: empty) */ }

@@ -122,8 +122,13 @@ async function showLogin() {
   closeHelpDrawer({ refocus: false });
   $("#app").classList.add("hidden");
   $("#login").classList.remove("hidden");
-  let a = null;
-  try { a = (await askTwice("/api/auth")).data; } catch (_) { /* offline */ }
+  const asked = getAgain("/api/auth").then((r) => r.data, () => null);  // (null: offline)
+  const soon = await Promise.race([asked, new Promise((then) => setTimeout(then, 15000))]);
+  drawLogin(soon);
+  if (soon === undefined && await asked) drawLogin(await asked);  // (later than that: what it adds)
+}
+// The sign-in page, with what Craft Conductor said about it (/api/auth), or nothing.
+function drawLogin(a) {
   if (a) noteServer(a.version, a.last_update);
   const input = $("#login-password");
   const pin = a && a.mode === "pin";

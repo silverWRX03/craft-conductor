@@ -71,9 +71,15 @@ const assert = require('node:assert/strict');
     await page.waitForFunction(() => setupState.modpack && Array.isArray(setupState.modpack.mods));
     await page.waitForTimeout(3000);
     assert.equal(await box.count(), 1, 'the box went by itself');
-    await move.waitFor();
-    // Taken off under Manage Mods instead: there's nothing left to press. Undo: there is.
+    // Moved, then put back under Manage Mods: it's on the server again, so the box doesn't say that it isn't.
+    await move.click();
+    const moved = page.getByText("✓ Simple Voice Chat goes in players' mods instead of on the server.");
+    await moved.waitFor();
     await page.getByRole('button', { name: 'Manage Mods', exact: true }).first().click();
+    await page.locator('.mod-manager-body').getByRole('button', { name: 'Restore', exact: true }).first().click();
+    await move.waitFor({ state: 'attached' });
+    assert.equal(await moved.count(), 0);
+    // Taken off there instead: there's nothing left to press. Undo: there is.
     await page.locator('.mod-manager-body').getByRole('button', { name: 'Remove', exact: true }).first().click();
     await move.waitFor({ state: 'detached' });
     assert.equal(await box.count(), 1);

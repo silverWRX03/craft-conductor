@@ -1,5 +1,5 @@
 // The words of the page's language, or what the sign-in page asks Craft Conductor first, get lost or aren't answered
-// (#686, see test_ui_lost_requests.py): one more try, and the page never waits for them for long.
+// (#686, see test_ui_lost_requests.py): one more try, beside a slow one, and the page never waits for them for long.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
 (async () => {
@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
   const words = /\/i18n\/es\.json$/, auth = /\/api\/auth$/;
 
   // A page in Spanish whose request for `what` goes as `how(n)` says: 'lost', 'never' (answered), else it's answered.
-  const visit = async (what, how, { signedIn = false, at = '/', invited = false } = {}) => {
+  const visit = async (what, how, { signedIn = false, at = '/', invited = false, server = '' } = {}) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     if (signedIn) {
       const r = await context.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } });
@@ -34,11 +34,17 @@ const assert = require('node:assert/strict');
         return route.fulfill({ json: signIn });
       });
     }
+    if (server) await page.route(/\/api\/hub(\?|$)/, async (route) => {  // (a server called that)
+      const r = await route.fetch(), hub = await r.json();
+      for (const s of hub.servers) if (!s.setup_pending) s.name = server;
+      return route.fulfill({ response: r, json: hub });
+    });
     await page.goto(base + at, { waitUntil: 'commit' });
     v.waysIn = async () => ({ label: await page.locator('#login-label').innerText(), under: await page.locator('#login-passkey button').allInnerTexts() });
     return v;
   };
   const first = (how) => (n) => (n === 1 ? how : '');
+  const after = (seconds) => () => new Promise((ok) => setTimeout(() => ok(''), seconds * 1000));
   // The first request is never answered, the next one once `let_go` is called.
   const held = () => { let let_go; const p = new Promise((ok) => { let_go = () => ok(''); }); return [(n) => (n === 1 ? 'never' : p), let_go]; };
   const asked = async (v, n) => { for (let i = 0; i < 500 && v.asked < n; i++) await v.page.waitForTimeout(50); assert.equal(v.asked, n); };
@@ -87,6 +93,13 @@ const assert = require('node:assert/strict');
       assert.deepEqual(await v.waysIn(), all);
       assert.equal(await v.password.inputValue(), '1234');
     },
+    async wordsSlow() {  // (each answer takes 9 seconds; a server keeps its name, also when that's one of the app's words)
+      const v = await visit(words, after(9), { signedIn: true, server: 'Backups' });
+      await v.page.locator('[aria-label="Open Backups"]').waitFor({ timeout: 20000 });
+      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 20000 });
+      await v.page.locator('[aria-label="Abrir Backups"]').waitFor({ timeout: 20000 });
+      assert.equal(v.asked, 2);
+    },
     async noWordsAtAll() {
       const v = await visit(words, () => 'never', { signedIn: true });
       await v.app.waitFor({ timeout: 20000 });
@@ -113,6 +126,21 @@ const assert = require('node:assert/strict');
       assert.equal(await v.password.inputValue(), '1234');
       assert.equal(await v.page.locator('#login-username').isVisible(), true);
       assert.equal(await v.page.locator('#login-username').inputValue(), '');
+    },
+    async signInSlow() {  // (each answer takes 9 seconds)
+      const v = await visit(auth, after(9));
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      assert.deepEqual(await v.waysIn(), all);
+    },
+    async signInSlower() {  // (it's there without the answer first)
+      const v = await visit(auth, after(22));
+      await v.page.getByText(friend).waitFor({ timeout: 20000 });
+      assert.deepEqual(await v.waysIn(), { label: 'Contraseña', under: [friend] });
+      await v.password.pressSequentially('12');
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      assert.deepEqual(await v.waysIn(), all);
+      await v.page.keyboard.type('34');
+      assert.equal(await v.password.inputValue(), '1234');
     },
     async signInNever() {
       const v = await visit(auth, () => 'never');
