@@ -136,14 +136,20 @@ def _ours_up(proc: Path) -> list[int]:
 
 def running_as(runner: Runner = subprocess.run, proc: Path = Path("/proc")) -> str | None:
     """The systemd service this Craft Conductor is, as "user:NAME" or "system:NAME". None when it isn't one: started by
-    hand, or from another service (a service's main process is what counts)."""
+    hand, or from another service (a service's main process is what counts), or by a desktop, whose menu entries can be
+    units made for that one start: systemd couldn't start such a one again."""
     try:
         found = _unit_from((proc / "self" / "cgroup").read_text(encoding="utf-8")) if supported() else None
         if found is None:
             return None
         said = ("user:" if found[0] else "system:") + found[1]
-        main = control(said, "show", "--property=MainPID", runner=runner, timeout=20).stdout.strip().rpartition("=")[2]
+        unit = dict(line.partition("=")[::2] for line in control(
+            said, "show", "--property=MainPID", "--property=Transient", "--property=FragmentPath",
+            runner=runner, timeout=20).stdout.splitlines())
     except (OSError, subprocess.SubprocessError):
+        return None
+    main, file = unit.get("MainPID", ""), unit.get("FragmentPath", "")
+    if unit.get("Transient") == "yes" or not file or file.startswith("/run/"):
         return None
     return said if main.isdigit() and int(main) in _ours_up(proc) else None
 

@@ -547,8 +547,11 @@ def copy_out(archive: Path, folder: Path | None, root: Path, keep: int = 10,
         log.info("copied the backup to %s", dest)
         return dest
     except OSError as e:
+        copied = dest_dir / archive.name
         for part in parts_made:  # (half a copy: a full drive would stay full, #708)
             try:
+                if part.name == _note(archive).name + ".part" and not part.exists() and not copied.exists():
+                    _note(copied).unlink(missing_ok=True)  # (the details were in place, their backup never was)
                 part.unlink(missing_ok=True)
             except OSError:
                 pass  # (_remove_stale_parts tries again)

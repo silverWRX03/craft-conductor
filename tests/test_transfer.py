@@ -418,3 +418,9 @@ def test_an_exports_file_name_keeps_the_signs_that_join_a_letter(name):
     """#738: Hindi's and Thai's vowel signs were left out of it, as accents once were (#300)."""
     assert transfer.export_name(name).startswith(name + " 20")
     assert transfer.export_name("a\u202eb/c\x07").startswith("abc 20")
+
+
+@pytest.mark.parametrize("name, file", [("❤️", "server"), ("Café ❤️ SMP", "Café  SMP"), ("a❤️", "a"), ("1️⃣", "1"), ("मेरा ❤️", "मेरा")])
+def test_an_exports_file_name_has_no_signs_of_letters_left_out(name, file):
+    """An emoji's own joining sign can't be seen: a server named only "❤️" got a file name that starts with it."""
+    assert re.sub(r" \d{4}-.*", "", transfer.export_name(name)) == file
