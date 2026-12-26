@@ -23,7 +23,9 @@ SERVER = textwrap.dedent("""\
     say = lambda x: print("[12:00:00] [Server thread/INFO]: " + x, flush=True)
     say('Done (0.1s)! For help, type "help"')
     for line in sys.stdin:
-        cmd = line.split()
+        cmd, tell = line.split(), say
+        if cmd[:1] == ["Robin"]:  # (an operator in the game: the console has it like this)
+            line, cmd, tell = line[6:], cmd[1:], lambda x: say(f"[Robin: {x}]")
         if cmd[:1] == ["stop"]:
             break
         if cmd[:1] != ["gamerule"]:
@@ -38,7 +40,7 @@ SERVER = textwrap.dedent("""\
         elif len(cmd) == 2:
             say(f"Game rule {cmd[1]} is currently set to {rules[cmd[1]]}")
         else:
-            say(f"Game rule {cmd[1]} is {'already' if rules[cmd[1]] == cmd[2] else 'now'} set to {cmd[2]}")
+            tell(f"Game rule {cmd[1]} is {'already' if rules[cmd[1]] == cmd[2] else 'now'} set to {cmd[2]}")
             rules[cmd[1]] = cmd[2]
             path.write_text(json.dumps(rules))
 """ % RULES)
@@ -100,6 +102,7 @@ def test_an_answer_about_another_rule_is_not_taken(new_minecraft):
 
     class Crossed:
         """The console with somebody else's answers on it, just before ours."""
+        line_count = 0
         def ask(self, command, parse, timeout=5):
             return parse(["[Server thread/INFO]: Game rule keep_inventory is currently set to false", "Incorrect argument for command at position 9",
                           *([] if command.startswith("gamerule keep") else [f"Game rule {command.split()[1]} is currently set to true"])])
@@ -125,6 +128,57 @@ def test_only_what_was_flipped_is_set(new_minecraft):
     assert c.get(BASE + "/settings")[1]["properties"]["spawn-monsters"] == "false"
 
 
+def test_a_rule_that_somebody_else_sets_is_seen_at_once(new_minecraft):
+    d, c, folder = new_minecraft
+    looks = lambda: sum(len(x.split()) == 2 for x in asked(folder))  # noqa: E731
+    now = lambda: c.get(BASE + "/settings")[1]["properties"]["pvp"]  # noqa: E731
+    assert now() == "true"
+    for who, value in (("", "false"), ("Robin ", "true"), ("Robin ", "false")):     # (on the Console page, and in the game)
+        d.proc.ask(f"{who}gamerule pvp {value}", worldtools._confirmed("pvp"), timeout=10)
+        assert now() == value
+    assert c.post(BASE + "/settings", {"properties": {"pvp": "true"}})[1]["not_set"] == [] and rules_in(folder)["pvp"] == "true"
+    before = looks()
+    assert now() == "true"
+    d.proc.ask("gamerule spawn_monsters true", worldtools._confirmed("spawn_monsters"), timeout=10)
+    assert now() == "true" and looks() == before        # (our own flip, and one that changes nothing: not asked again)
+
+
+def test_an_answer_from_before_somebody_set_the_rule_is_not_kept(new_minecraft, monkeypatch):
+    """World tools sets it at the moment that Settings is asking."""
+    d, c, folder = new_minecraft
+    ask = d.proc.ask
+
+    def crossed(command, parse, timeout=5):
+        got = ask(command, parse, timeout)
+        if command == "gamerule pvp":
+            monkeypatch.setattr(d.proc, "ask", ask)
+            worldtools.set_rule(d.proc, "pvp", "false")
+            wait_for(lambda: rules_in(folder)["pvp"] == "false" and any("now set to false" in x for x in d.proc.tail()))
+        return got
+    monkeypatch.setattr(d.proc, "ask", crossed)
+    c.get(BASE + "/settings")
+    assert c.get(BASE + "/settings")[1]["properties"]["pvp"] == "false"
+    assert c.post(BASE + "/settings", {"properties": {"pvp": "true"}})[1]["not_set"] == [] and rules_in(folder)["pvp"] == "true"
+
+
+def test_a_rule_set_between_the_rights_check_and_the_save(new_minecraft, hub_env, monkeypatch):
+    """A Manager sends command blocks as they are, and an operator turns them off just then: not turned on by the Manager."""
+    d, c, folder = new_minecraft
+    owner_ready(hub_env[0], c)
+    m, _ = invite(hub_env[0], c, "Robin", {"alpha": sorted(access.PRESETS["manager"])})
+    assert m.post(BASE + "/settings", {"properties": {}, "__seen": {}})[0] == 403      # (not the page's say-so)
+    needs = access.body_needs
+
+    def then_off(path, body, current=None):
+        out = needs(path, body, current)
+        d.proc.ask("Robin gamerule command_blocks_work false", worldtools._confirmed("command_blocks_work"), timeout=10)
+        return out
+    monkeypatch.setattr(access, "body_needs", then_off)
+    s, r = m.post(BASE + "/settings", {"properties": {"enable-command-block": "true", "pvp": "false"}})[:2]
+    assert s == 200 and r["not_set"] == ["enable-command-block"] and worldtools.NOT_KNOWN == (None, {}, 0)
+    assert rules_in(folder) == {**RULES, "command_blocks_work": "false", "pvp": "false"}
+
+
 def test_a_flip_the_game_does_not_confirm_is_said(new_minecraft):
     d, c, folder = new_minecraft
     assert c.get(BASE + "/settings")[1]["properties"]["pvp"] == "true"
@@ -143,7 +197,7 @@ def test_command_blocks_need_their_permission_here_too(new_minecraft, hub_env):
     assert m.post(BASE + "/settings", {"properties": {"enable-command-block": "true", "pvp": "false"}})[0] == 200   # (that one as it is)
     assert rules_in(folder) == {**RULES, "pvp": "false"}
     (folder / "quiet.txt").write_text("all")
-    d.proc.setting_rules = (None, {})        # (what it is isn't known: not a way around it)
+    d.proc.setting_rules = worldtools.NOT_KNOWN  # (what it is isn't known: not a way around it)
     for value in ("true", "false"):
         assert m.post(BASE + "/settings", {"properties": {"enable-command-block": value}})[0] == 403
 

@@ -129,7 +129,7 @@ def set_rule(proc, rule: str, value: str) -> str:
     if not RULE_NAME.fullmatch(rule) or not VALUE.fullmatch(value):
         raise ValueError("a game rule is a name and true, false or a number")
     proc.send(f"gamerule {rule} {value}")
-    proc.setting_rules = (None, {})  # (it may be one of SETTING_RULES: asked again at the next look)
+    proc.setting_rules = NOT_KNOWN  # (it may be one of SETTING_RULES: asked again at the next look)
     return f"game rule {rule} set to {value}"  # (words at its start: the page translates it with names in it, #549)
 
 
@@ -143,7 +143,8 @@ SETTING_RULES = {"allow-nether": ("allowEnteringNetherUsingPortals", "allow_ente
 # Taken out of it in 1.21.2 (snapshot 24w33a), with nothing in their place (#740).
 GONE_SETTINGS = ("spawn-animals", "spawn-npcs")
 FIRST_RULES = "first-game-rules.json"  # (in the server's state folder: what was chosen when it was made)
-_NOW_SET = re.compile(r"(?:Gamerule|Game rule)\s+(\S+)\s+is (?:now|already) set to:?\s*(\S+)", re.I)  # (already: 26.x)
+_NOW_SET = re.compile(r"(?:Gamerule|Game rule)\s+(\S+)\s+is (?:now|already) set to:?\s*([\w-]+)", re.I)  # (already: 26.x; "[Name: ...]" too)
+NOT_KNOWN = (None, {}, 0)  # (proc.setting_rules: when the game was asked, what it said, and proc.line_count just before)
 
 
 def _since(minecraft: str | None, release: tuple[int, int, int], week: tuple[int, int]) -> bool:
@@ -171,11 +172,11 @@ def gone_settings(minecraft: str | None) -> list[str]:
 def read_settings(proc, minecraft: str | None, max_age: float = 30) -> dict[str, str]:
     """What the game uses for setting_rules(), by their names in server.properties; {} when it doesn't say, within about
     two seconds for all of them. Each question is a line on the console, so an answer is good for ``max_age`` seconds,
-    however many pages are open (no answer: for five)."""
-    at, got = getattr(proc, "setting_rules", (None, {}))
-    if at is not None and time.monotonic() - at < (max_age if got else min(max_age, 5)):
+    however many pages are open (no answer: for five), or until the console says that somebody set one of them."""
+    at, got, line = getattr(proc, "setting_rules", NOT_KNOWN)
+    if at is not None and time.monotonic() - at < (max_age if got else min(max_age, 5)) and _still(proc, minecraft, got, line):
         return dict(got)
-    got, deadline = {}, time.monotonic() + 2
+    got, deadline, line = {}, time.monotonic() + 2, proc.line_count
     for key, name in setting_rules(minecraft).items():
         # (this version has the rule, so a refusal on the console is about somebody else's question)
         value = proc.ask(f"gamerule {name}", _answer(name, refusals=False), timeout=max(0.1, deadline - time.monotonic()))
@@ -183,8 +184,17 @@ def read_settings(proc, minecraft: str | None, max_age: float = 30) -> dict[str,
             got = {}  # (busy, or still starting: some known and some not would only puzzle)
             break
         got[key] = value
-    proc.setting_rules = (time.monotonic(), got)
+    proc.setting_rules = (time.monotonic(), got, line)
     return dict(got)
+
+
+def _still(proc, minecraft: str | None, got: dict[str, str], line: int) -> bool:
+    """Whether no rule was set to anything else than ``got`` since that line: on the console, in the game or by us."""
+    lines = proc.since(line)
+    if lines is None:
+        return False  # (too long ago to know)
+    said = {m[1].lower().removeprefix("minecraft:"): m[2].lower() for x in lines if (m := _NOW_SET.search(x))}
+    return all(said.get(name.lower(), got.get(key)) == got.get(key) for key, name in setting_rules(minecraft).items())
 
 
 def _confirmed(name: str):
@@ -199,15 +209,16 @@ def _confirmed(name: str):
 def change_settings(proc, minecraft: str | None, values: dict[str, str]) -> list[str]:
     """Set these settings as game rules; returns the ones that the game didn't confirm."""
     rules, missed = setting_rules(minecraft), []
-    known = getattr(proc, "setting_rules", (None, {}))[1]
+    known = getattr(proc, "setting_rules", NOT_KNOWN)[1]
     for key, value in values.items():
         message = f"game rule {rules[key]} set to {value}"
         if proc.ask(f"gamerule {rules[key]} {value}", _confirmed(rules[key]), timeout=3) == value:
-            known[key] = value
+            if key in known:  # (all of them are known, or none)
+                known[key] = value
             log.info("game rule: %s", message)
         else:
             missed.append(key)
-            proc.setting_rules = (None, {})  # (what it is now isn't known: asked at the next look)
+            proc.setting_rules = NOT_KNOWN  # (what it is now isn't known: asked at the next look)
     return missed
 
 
