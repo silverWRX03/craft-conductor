@@ -17,12 +17,13 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import access, folders, uninstall
+from craft_conductor import access, folders, launchers, uninstall
 from craft_conductor.uninstall import Choices
 
 from test_cli_uninstall import TOML, FakeRunner, running  # noqa: F401  (running: the fixture)
 from test_hub import login
 from test_remote import PERSON_PASSWORD, STRONG, as_other_device, pair_phone, ready_for_links
+from test_uninstall import _any_link_kind, _link
 from test_web import Client, wait_for
 
 PLAN, PROGRESS = "/api/hub/uninstall", "/api/hub/uninstall/progress"
@@ -157,6 +158,39 @@ def test_the_plan_is_uninstall_plan_with_every_box_off(uhub, monkeypatch):
     assert [p["action"] for p in ticked["parts"]] == [p.action for p in want]
     assert not next(p for p in ticked["parts"] if p["key"] == "servers")["kept"]
     assert runner.calls == []  # (planning changes nothing)
+
+
+def test_a_tick_doesnt_look_through_the_games_again(uhub, tmp_path, monkeypatch):
+    """The list and the question's count each looked through all of them, at every tick and with nothing ticked (#688)."""
+    hub, c, runner, env, _ = uhub
+    login(c)
+    prism = tmp_path / "PrismLauncher"
+    deep = prism / "instances" / "Big" / ".minecraft" / "saves" / "World"
+    deep.mkdir(parents=True)
+    monkeypatch.setattr(launchers, "prism_dirs", lambda *a, **k: [prism])
+    seen, real = [], uninstall._look_in
+    monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(Path(folder)) or real(folder, *rest))
+    for ticks, times in (("", 0), ("?servers=1", 1), ("?servers=1&backups=1", 1), ("", 1)):
+        assert c.get(PLAN + ticks)[0] == 200
+        assert seen.count(deep) == times, ticks
+
+
+def test_a_link_made_since_the_list_counts_when_uninstall_is_pressed(uhub, tmp_path, monkeypatch):
+    """What the list found is only used for the next list: a game that leads to the shared Java since then keeps it."""
+    hub, c, runner, env, _ = uhub
+    login(c)
+    prism, java = tmp_path / "PrismLauncher", hub.home / ".craft-conductor" / "java"
+    game = prism / "instances" / "Mine" / ".minecraft"
+    for d in (game, java):
+        d.mkdir(parents=True)
+    monkeypatch.setattr(launchers, "prism_dirs", lambda *a, **k: [prism])
+    assert c.get(f"{PLAN}?servers=1")[0] == 200
+    _link(game / "java", java, _any_link_kind())
+    status, started, _ = c.post(PLAN, {"password": "PASSWORD", "servers": True})
+    assert status == 200, started
+    report = _finish(c, started["id"])["report"]
+    assert runner.gone(hub.home / ".craft-conductor" / "hub.json") and not runner.gone(java), runner.calls
+    assert f"{java} wasn't deleted, because {game / 'java'} is kept and leads to it" in " ".join(report["manual"]), report
 
 
 def test_the_plan_the_report_and_its_file_are_in_the_pages_language(uhub):

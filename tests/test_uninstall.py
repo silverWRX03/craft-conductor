@@ -2613,7 +2613,7 @@ def test_a_big_minecraft_folder_isnt_looked_through(games, monkeypatch):
     seen, real = [], uninstall._look_in
     monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(Path(folder)) or real(folder, *rest))
     _games_parts(games, games=True)
-    assert games["mc"] / "saves" in seen and deep.parent not in seen and games["user"] / "Documents" not in seen
+    assert deep.parent in seen and deep not in seen and games["user"] / "Documents" not in seen   # (of a world, what's right in it)
     seen.clear()
     _games_parts(games)   # (nothing goes: nothing to look for)
     assert games["mc"] not in seen
@@ -2647,7 +2647,8 @@ def test_the_games_stay_when_a_folder_cant_be_looked_at(games, monkeypatch, wher
 
 
 PLAYERS = {   # (a game that stays, by its folder)
-    "your own installation": "user/mine", "in the launcher's own folder": "mc/saves", "an instance in Prism": "instances/My Pack/.minecraft",
+    "your own installation": "user/mine", "in the launcher's own folder": "mc/saves", "in a world there": "mc/saves/Old",
+    "an instance in Prism": "instances/My Pack/.minecraft",
     "a profile in the Modrinth App": "modrinth/profiles/Sky", "a profile in CurseForge": "user/no-curseforge/Instances/Pack",
     "a kept game of Craft Conductor's": "alpha_game/saves",
 }
@@ -2730,15 +2731,91 @@ def test_a_server_that_didnt_stop_keeps_the_game_it_leads_to(games):
 
 
 def test_the_games_are_only_looked_through_when_something_of_theirs_can_go(games, monkeypatch):
-    """Every tick asks for the list again: each folder is looked in once for it, and none when nothing with worlds is ticked."""
+    """Every tick asks for the list again, and for the question's count: each folder is looked in once for both, not again
+    for the next tick, and not at all when nothing with worlds is ticked (#688). Right before deleting it's looked at anew,
+    once for everything that goes."""
     deep = games["modrinth"] / "profiles" / "Sky" / "saves" / "Big" / "region"
     deep.mkdir(parents=True)
-    seen, real = [], uninstall._look_in
+    seen, real, now = [], uninstall._look_in, [1000.0]
     monkeypatch.setattr(uninstall, "_look_in", lambda folder, *rest: seen.append(Path(folder)) or real(folder, *rest))
-    for choices, times in ((Choices(), 0), (Choices(games=True), 1), (Choices(servers=True, backups=True, exports=True, games=True), 1)):
+    monkeypatch.setattr(uninstall.time, "monotonic", lambda: now[0])
+    everything = Choices(servers=True, backups=True, exports=True, games=True)
+    for choices, times in ((Choices(), 0), (Choices(games=True), 1), (everything, 1)):
         seen.clear()
         uninstall.plan(games["home"], choices, env=games["env"])
         assert seen.count(deep) == times, choices
+    seen.clear()
+    looked = uninstall.Looked()
+    for choices, later, times in ((Choices(), 0, 0), (Choices(servers=True), 0, 1), (everything, 20, 1), (Choices(games=True), 9, 1), (everything, 2, 2)):
+        now[0] += later
+        parts = uninstall.plan(games["home"], choices, env=games["env"], looked=looked)
+        uninstall.what_goes(games["home"], games["env"], choices, looked)
+        assert seen.count(deep) == times, (choices, later)
+    seen.clear()
+    report = uninstall.run([p for p in parts if p.key in ("games", *uninstall.PLACES)], runner=Closed())
+    assert seen.count(deep) == 1 and not report.failed and not games["beta"].exists() and not games["ours"].exists()
+
+
+def test_what_the_list_found_isnt_used_for_the_deleting(games):
+    """A link made since: the next list may not have it yet, and what it leads to stays all the same."""
+    choices, looked = Choices(servers=True, backups=True, exports=True, games=True), uninstall.Looked()
+    uninstall.plan(games["home"], choices, env=games["env"], looked=looked)
+    kept = {games["user"] / "mine" / "one": games["alpha"] / "server" / "world",
+            games["instances"] / "My Pack" / ".minecraft" / "two": games["sky_game"] / "saves"}
+    for link, target in kept.items():
+        _link(link, target, _any_link_kind())
+    parts = [p for p in uninstall.plan(games["home"], choices, env=games["env"], looked=looked) if p.key in ("games", *uninstall.PLACES)]
+    before = [_files(target) for target in kept.values()]
+    report = uninstall.run(parts, runner=Closed())
+    assert [_files(target) for target in kept.values()] == before and all(before) and not report.failed
+    assert not games["alpha_game"].exists() and not games["beta"].exists()
+    for link, target in kept.items():
+        assert " ".join(report.manual).count(f"{target} wasn't deleted, because {link} is kept and leads to it") == 1, report
+
+
+@pytest.mark.parametrize("opened", [(), ("minecraft", "prism")], ids=["closed", "open"])
+def test_a_game_that_stayed_after_all_keeps_what_it_leads_to(games, opened):
+    """The games and the servers are ticked, and a game plays a server's world: with its launcher open the game stays, so the
+    world does, though one look is for all of it."""
+    for game, server in ((games["alpha_game"], games["alpha"]), (games["p_alpha"] / ".minecraft", games["beta"])):
+        _link(game / "saves" / "Shared", server / "server" / "world", _any_link_kind())
+    parts = [p for p in uninstall.plan(games["home"], Choices(servers=True, games=True), env=games["env"]) if p.key in ("games", "servers")]
+    assert not any("is kept and leads to it" in (p.manual or "") for p in parts)
+
+    class Some(uninstall.SystemRunner):
+        def launcher_running(self, key):
+            return key in opened
+    report = uninstall.run(parts, runner=Some())
+    for game, server in ((games["alpha_game"], games["alpha"]), (games["p_alpha"], games["beta"])):
+        assert game.exists() is (server / "server" / "world" / "level.dat").exists() is bool(opened), report
+
+
+def test_what_was_found_is_told_for_the_folders_asked_about(tmp_path, monkeypatch):
+    """Not in what goes, unless the folder itself is in there; and a folder that couldn't be looked at and is gone now says nothing."""
+    top, there = tmp_path / "top", tmp_path / "there"
+    for d in (top / "goes" / "in", top / "stays", there):
+        d.mkdir(parents=True)
+    for link in (top / "goes" / "a", top / "goes" / "in" / "b", top / "stays" / "c"):
+        _link(link, there, _any_link_kind())
+    for locked in (top / "goes" / "shut", top / "shut"):
+        locked.mkdir()
+    real = os.scandir
+
+    def scandir(path="."):
+        if os.path.basename(path) == "shut":
+            raise PermissionError(13, "Access is denied", str(path))
+        return real(path)
+    monkeypatch.setattr(os, "scandir", scandir)
+    looked, goes = uninstall.Looked(), {os.path.normcase(top / "goes")}
+
+    def ask(folder, deep=True, skip=()):
+        failed = {}
+        return {Path(x).name for x in looked.links(str(folder), deep, skip, failed)}, {str(Path(x).relative_to(top)) for x in failed}
+    assert ask(top) == ({"a", "b", "c"}, {os.path.join("goes", "shut"), "shut"})
+    assert ask(top, skip=goes) == ({"c"}, {"shut"}) and ask(top, deep=False) == (set(), set())
+    assert ask(top / "goes" / "in", skip=goes) == ({"b"}, set())
+    (top / "goes" / "shut").rmdir()
+    assert ask(top) == ({"a", "b", "c"}, {"shut"})
 
 
 def test_a_version_that_another_installation_uses_now_stays_with_its_loader(games):
