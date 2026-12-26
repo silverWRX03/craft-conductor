@@ -63,6 +63,23 @@ def test_one_you_switched_off_stays_off(pack, name, text):
     assert own(m) == {"core-1.3.jar": "core 4"} and "as before" not in said  # (on again: it's as any other)
 
 
+@pytest.mark.parametrize("had, comes, same", [
+    ("core-1.0.jar", "core-1.1.jar", True), ("[1.21.1] core-1.0.jar", "[1.21.4] core-1.1.jar", True), ("Core_v1.jar", "core_v2.jar", True),
+    ("core-mc1.21.1-1.0.jar", "core-1.21.4-1.1.jar", True), ("1.21.1-core-0.5a.jar", "1.21.1-core-0.5b.jar", True),
+    ("[1.21.1] foo-1.0.jar", "[1.21.1] bar-1.0.jar", False), ("1.21-foo-1.0.jar", "1.21-bar-1.1.jar", False),
+    ("core-1.0-api.jar", "core-1.1.jar", False), ("core-1.0.jar", "core-2-1.1.jar", False), ("core3d-1.0.jar", "core2d-1.0.jar", False),
+    ("1.0.jar", "1.1.jar", False), ("core-1.0.jar", "corelib-1.1.jar", False)])
+@pytest.mark.parametrize("how", ["disable", "remove"])
+def test_only_the_same_file_in_another_version_is_taken_for_it(pack, had, comes, same, how):
+    m = pack
+    packupdate.run(daemon_of(m), m.next({had: "one"}))
+    m.set_jar(had, how)
+    what = packupdate.preview(m, m.next({comes: "two"}, 3))
+    assert what["kept_off"] + what["kept_removed"] == ([comes] if same else [])
+    packupdate.run(daemon_of(m), "PACKV003")
+    assert (m.mods_dir / comes).is_file() != same  # (when it isn't sure, the pack's file comes in)
+
+
 @NEXT
 def test_one_you_removed_stays_out(pack, name, text):
     m = pack
