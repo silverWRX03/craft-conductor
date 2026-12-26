@@ -332,7 +332,7 @@ The **Connected Players** card on the Dashboard is a compact way to look after w
 - **Whitelist** (under the list) opens a small panel: whether the whitelist is on, a switch to turn it on or off, the names on it with **Remove**, and a box to **Add** a name (1 to 16 letters, numbers or `_`, the same check as on the Players page). **Everything else is on the Players page →** links there.
 - **Broadcast** sends a message to everyone online with the server's `say` command, up to 256 characters, in one line: line breaks and control characters are refused, like in the console. It appears in the console beside it.
 - **Live:** the list follows joins and leaves within a few seconds, and roles and ping are read every few seconds with one light request for the whole list, not one per player. Rows are updated in place, so the open actions, the keyboard focus, the scroll position and the heads stay put. A screen reader hears who joined or left once, politely ("Mia joined."), not on every refresh.
-- **People you invited:** a **Moderator** has Kick, Whitelist, Broadcast and Ban (Make op only if you gave them **Make players operators (OP)**), a **Viewer** sees the list without any buttons. The server refuses them for a viewer, not just the page (see People and what they may do).
+- **People you invited:** a **Moderator** has Kick, Whitelist, Broadcast and Ban (Make op only if you gave them **Make players operators (OP)**; someone with only that has just Make op and Remove op here), a **Viewer** sees the list without any buttons. The server refuses them for a viewer, not just the page (see People and what they may do).
 
 ### Performance
 
@@ -803,17 +803,20 @@ Moderator and Operator are separate: a moderator can't restart the server, and a
 **Risky permissions are never part of a role.** They're marked **risky** under Customize permissions, and each one says why when ticked; saving asks once more. Give them only to someone you'd trust with this computer:
 
 - **Type console commands**: a console command can do anything an operator can, and some mods add commands that reach files on this computer.
-- **Make players operators (OP)**, and change what operators and command blocks can do.
+- **Make players operators (OP)**: on the Dashboard, for players who are online, and on the Players page for someone who manages players too. With everyday settings, also change what operators and command blocks can do.
 - **Add, remove and upload mods and plugins; change what friends download**: mods are programs that run on this computer (and in friends' games).
-- **Change Java, memory and launch settings, and the Minecraft version.**
-- **Apply updates**, test them first and change how updates happen.
-- **Open** and **Edit the configuration files**.
-- **Restore backups and replace the world**; **Change how many backups are kept** (keeping fewer deletes the oldest).
+- **Change Java, memory and launch settings**, and finish setting up a new server.
+- **Apply updates** (Minecraft and mods), test them first and change how updates happen.
+- **Open** and **Edit the configuration files** (**Mod config files**, on the Mods page).
+- **Restore backups**: the whole server or an area of its world. With everyday settings, also switch to another world folder.
+- **Change how many backups are kept** (**Backups to keep**, on the Backups page; keeping fewer deletes the oldest).
 - **Export the server and download the export**: the whole server, worlds and players' data included.
 - **See and share the friends' invite link.**
 - **Delete the server.**
 
-Some always stay yours, whatever you tick: the setup check (**Check my setup**) and its report, **Open folder** buttons, a server's ports, the Discord webhook, where backups are copied and what they keep of passwords and keys, and the address friends are given.
+**Some things need two permissions**, and the words under Customize permissions say so: scheduled restarts and running hours need everyday settings and **Start, stop and restart the server**, and scheduled backups need everyday settings and **See, make and check backups**. Manager has all three.
+
+Some always stay yours, whatever you tick: the setup check (**Check my setup**) and its report, **Open folder** buttons, a server's ports, the Discord webhook, where backups are copied and what they keep of passwords and keys, replacing the world (**Replace the world…**), the test boot of **Test these mods**, posting the invite to Discord, and the address friends are given.
 
 **The list** shows each person with their username (or **invite not used yet** and when the link stops working), what they may do on each server, a warning when they have risky permissions, and their paired phones:
 
@@ -824,7 +827,7 @@ Some always stay yours, whatever you tick: the setup check (**Check my setup**) 
 
 **Their phones:** in **Remote access & phones**, pick the person and **Show a pairing QR code** (see Remote access and phones). A phone paired for someone can do exactly what they can, never more, and changes to what they may do apply to it at once. Phones paired before people could be invited (the old "helper" and "viewer" phones, which could act on every server) no longer sign in: invite their owner and pair them again.
 
-**What they see:** the menu has only the pages they can use, and the server list only their servers, without folders. Buttons they can't use are left out; Craft Conductor's server checks every request anyway, so a link or an old page can't do more. A server they weren't given looks the same as one that doesn't exist. Their **Craft Conductor settings** has **Your account** (change their password, add fingerprint or face sign-in, see their paired phones), the appearance and sound settings, and phone notifications, which only tell them about their servers, and no more than these pages show them: a friend's request to join goes to those who manage players, for example.
+**What they see:** the menu has only the pages they can use, and the server list only their servers, without folders. Buttons they can't use are left out, and a setting they may see but not change is greyed out and says why; Craft Conductor's server checks every request anyway, so a link or an old page can't do more. A server they weren't given looks the same as one that doesn't exist. Their **Craft Conductor settings** has **Your account** (change their password, add fingerprint or face sign-in, see their paired phones), the appearance and sound settings, and phone notifications, which only tell them about their servers, and no more than these pages show them: a friend's request to join goes to those who manage players, for example.
 
 **If you forget your own password,** **Reset it to PASSWORD** on the server's own computer (or `craft-conductor web-password --reset`) signs everyone out (on the sign-in page it asks for a code it writes to a file in Craft Conductor's folder, `craft-conductor-reset-code.txt`: open the file and type the code, which works once, for 10 minutes), phones too, and links and pairing codes not used yet stop working. The people you invited keep their accounts and sign in again with their own passwords. Changing your own password signs out only your own sessions.
 

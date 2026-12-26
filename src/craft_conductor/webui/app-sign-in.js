@@ -17,11 +17,47 @@ function can(cap, sid = server) {
 function canAny(caps, sid = server) { return caps.some((c) => can(c, sid)); }
 // What each page of a server needs (any one of these).
 const VIEW_NEEDS = { dashboard: ["status.view"], console: ["logs.view"], players: ["players.moderate"],
-  updates: ["updates.check", "updates.apply"], mods: ["mods.view"], friends: ["friends.share"],
-  backups: ["backups.make", "server.export"], java: ["runtime.configure"], schedule: ["settings.safe"],
-  settings: ["settings.safe", "runtime.configure", "updates.apply", "backups.delete", "server.delete", "server.export"],
+  updates: ["updates.check", "updates.apply"], mods: ["mods.view", "files.read"], friends: ["friends.share"],
+  backups: ["backups.make", "backups.delete", "server.export"], java: ["runtime.configure"], schedule: ["settings.safe"],
+  settings: ["settings.safe", "runtime.configure", "updates.apply", "server.delete", "server.export"],
   setup: ["runtime.configure", "mods.manage"] };  // (Manage mods: the hand-download box while setup waits, #334)
 function canView(view, sid = server) { return isOwner() || canAny(VIEW_NEEDS[view] || [], sid); }
+// What each setting, server.properties setting and fix of a problem needs: all of these. As in access.py
+// (tests/test_rights.py compares the two). One that isn't here is the owner's; for PROPERTY_NEEDS: settings.safe.
+const SETTING_NEEDS = {
+  "memory": ["runtime.configure"], "aikar_flags": ["runtime.configure"], "find_lag": ["runtime.configure"],
+  "cpu_cores": ["runtime.configure"], "priority": ["runtime.configure"], "player_ping": ["mods.manage"],
+  "restart_on_crash": ["server.power"], "strategy": ["updates.apply"], "mod_channel": ["updates.apply"], "auto_upgrade": ["updates.apply"],
+  "check_interval": ["settings.safe"], "warn_minutes": ["settings.safe"], "wait_for_empty": ["settings.safe"],
+  "rehearse": ["settings.safe"], "verify_boot": ["settings.safe"], "backups_keep": ["backups.delete"],
+  "schedule_restart": ["settings.safe", "server.power"], "restart_when_empty": ["settings.safe", "server.power"],
+  "schedule_backup": ["settings.safe", "backups.make"], "hours_backup_first": ["settings.safe", "backups.make"],
+  "hours_on": ["settings.safe", "server.power"], "hours": ["settings.safe", "server.power"],
+  "hours_wait_for_players": ["settings.safe", "server.power"], "hours_wait_minutes": ["settings.safe", "server.power"]
+};
+const PROPERTY_NEEDS = {
+  "online-mode": ["owner"], "enforce-secure-profile": ["owner"], "level-name": ["settings.safe", "backups.restore"],
+  "op-permission-level": ["settings.safe", "players.op"], "enable-command-block": ["settings.safe", "players.op"]
+};
+const PROBLEM_NEEDS = {
+  "dismiss": "server.power", "end-left": "server.power", "end-left-now": "server.power",
+  "memory-up": "runtime.configure", "java-auto": "runtime.configure", "add-mod": "mods.manage", "remove-mod": "mods.manage",
+  "disable-jar": "mods.manage", "players-only": "mods.manage", "jar-to-players": "mods.manage", "ping-off": "mods.manage"
+};
+const maySet = (key) => (SETTING_NEEDS[key] || ["owner"]).every((c) => can(c));
+const maySetProperty = (key) => (PROPERTY_NEEDS[key] || ["settings.safe"]).every((c) => can(c));
+const mayFix = (kind) => kind === "backups" ? canView("backups") : can(PROBLEM_NEEDS[kind] || "owner");  // (that one is only a link)
+// A control that someone sees but may not use is greyed out, and says why (as Apply update does).
+const NOT_YOURS = "Changing this is the owner's (or someone they gave it to)";
+function notYours(...controls) {
+  for (const el of controls.flat()) {
+    if (!el) continue;
+    el.disabled = true;
+    el.title = t(NOT_YOURS);
+    (el.closest("label") || el).classList.add("not-yours");
+  }
+}
+const greyNote = () => h("p", { class: "muted small" }, "What's greyed out here is the owner's to change (or someone they gave it to).");
 const USERNAME_KEY = "craft-conductor-sign-in-with-username";
 let lastJobSeen = null;
 let jobsSeen = new Map();     // server id -> when the last of its jobs this page knows of ended (tellFailedJobs)

@@ -30,13 +30,15 @@ views.backups = () => {
   // before the page's first status came was drawn again when it came, and the focus on it was lost (#505).
   const restoreFor = (stopped) => {
     for (const b of list.querySelectorAll('button[data-fkey^="restore:"]')) {
-      b.disabled = !stopped;
-      b.title = stopped ? "" : t("Stop the server first");
+      b.disabled = !stopped || !can("backups.restore");
+      b.title = !can("backups.restore") ? t("Restoring backups is the owner's (or someone they gave it to).") : stopped ? "" : t("Stop the server first");
     }
   };
+  const makes = can("backups.make");  // (the list and a new backup; keeping fewer and an export are permissions of their own)
   const load = async () => {
+    if (!makes) return;
     const mine = ++asked;  // (only the latest answer is shown: an older one arriving late doesn't undo it)
-    const [r, c] = await Promise.all([api("/api/backups").catch(() => null), can("backups.make") ? loadCloud() : null]);
+    const [r, c] = await Promise.all([api("/api/backups").catch(() => null), loadCloud()]);
     if (!r || mine !== asked || !list.isConnected) return;
     copying = !!(c && Object.values(c.copies || {}).some((x) => x.state === "uploading" || x.state === "waiting"));
     const stopped = !!(status && status.state === "stopped");
@@ -199,6 +201,15 @@ views.backups = () => {
   };
   // Backup settings: what backups hold, how many are kept, and a copy somewhere else.
   const loadSettings = async () => {
+    if (!isOwner()) {  // (how many are kept is all that someone else can be given)
+      const s = await api("/api/settings").catch(() => null);
+      if (!s) return;
+      const keep = h("input", { type: "number", min: 1, value: s.backups_keep });
+      fill(settingsBody, h("div", { class: "grid" }, h("label", {}, "Backups to keep", keep)),
+        h("div", { class: "row mt-s" }, h("button", { class: "btn primary", onclick: () => act(() => api("/api/settings", { method: "POST",
+          body: { backups_keep: Number(keep.value) || s.backups_keep } }), "Saved").then(loadSettings) }, "Save backup settings")));
+      return;
+    }
     const [s, c] = await Promise.all([api("/api/settings").catch(() => null), api("/api/backups/cloud").catch(() => null)]);
     if (!s) return;
     const cloudOn = h("input", { type: "checkbox", checked: !!s.backup_cloud });
@@ -233,17 +244,17 @@ views.backups = () => {
   };
   fill($("#main"),
     h("h1", { class: "view-title" }, "Backups"),
-    card(["Create backup", infoTip("A backup is the whole server: the world, the mods and all the settings. One is made before every update. What goes in: Backup settings, below.")],
+    !makes ? null : card(["Create backup", infoTip("A backup is the whole server: the world, the mods and all the settings. One is made before every update. What goes in: Backup settings, below.")],
       h("div", { class: "row" }, label, h("button", { class: "btn primary", onclick: () => act(() => api("/api/backups/create", { method: "POST", body: { label: label.value } }), "Backing up…") }, "Back up now"))),
-    card("Backups", h("div", { class: "row" }, h("p", { class: "muted small grow" }, "Stop the server before restoring."), folderBtn("backups", "Backups folder")), list),
+    !makes ? null : card("Backups", h("div", { class: "row" }, h("p", { class: "muted small grow" }, "Stop the server before restoring."), folderBtn("backups", "Backups folder")), list),
     cloudBox,
-    isOwner() ? card(["Backup settings", infoTip("What the backups you make, and the scheduled ones, hold. Backups made before an update or a new world always hold everything a roll back needs. Restoring a backup that left something out keeps the server's own copy of it.")], settingsBody) : null,
-    card(["Moving the server to a different PC", infoTip("Backups are for this computer: what's locked in them only opens here, for your account. Export puts the server in one file, and you pick what goes in.")],
+    isOwner() ? card(["Backup settings", infoTip("What the backups you make, and the scheduled ones, hold. Backups made before an update or a new world always hold everything a roll back needs. Restoring a backup that left something out keeps the server's own copy of it.")], settingsBody) : can("backups.delete") ? card("Backup settings", settingsBody) : null,
+    !can("server.export") ? null : card(["Moving the server to a different PC", infoTip("Backups are for this computer: what's locked in them only opens here, for your account. Export puts the server in one file, and you pick what goes in.")],
       h("p", { class: "muted small" }, "Use Export to move this server to another PC."),
       h("div", { class: "row" }, h("button", { class: "btn", onclick: startExport }, "Export server…"))),
   );
   load();
-  loadSettings();
+  if (maySet("backups_keep")) loadSettings();
   const onStatus = (s) => {
     const stopped = !!(s && s.state === "stopped");
     const stoppedOrStarted = shownStopped !== null && stopped !== shownStopped;

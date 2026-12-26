@@ -11642,5 +11642,53 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1373,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone as a Viewer of a throwaway server that runs, with a player on it. End the server's Java in the Task Manager while they watch the Dashboard: they see what went wrong, without Dismiss or a button to fix it, and no Why am I lagging?. Make them a Moderator: pressing the player's row shows Kick, Ban and More…, and no Make op, also not on the Players page. Your own Dashboard has all the buttons. (#729)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1374,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone as a Manager of a throwaway server. On their Settings page the memory, the Minecraft version and Aikar's flags are greyed out, and holding the mouse on one says whose it is; there's no World card, and World tools and Web map aren't on \"Loading…\". Under Advanced server settings they turn PvP off and press Save settings: it's saved. Their Backups page has no Export server…, and Restore… is greyed out with the reason, also when the server is off. Their Mods page has no way to add, remove or switch off a mod. On your own pages nothing is greyed out or gone. (#729)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1375,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with only See and share the friends' invite link (Custom). Their Friends page has the links with Copy, New links and Stop these links. There's no Use my public IP and no Post to Discord, and how long links work and the friends' memory are greyed out. Nothing they press is refused. (#729)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1376,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with only Make players operators (OP) (Custom) to a throwaway server, with a player on it. On the Dashboard they press the player's row: there's Make op and nothing else. It works, and then says Remove op. Now give them only Change how many backups are kept instead: their menu has Backups, with the box Backups to keep; change it and press Save backup settings, and your own Backups page shows the new number. (#730)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1377,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with only Open the configuration files (Custom) to a throwaway server with a mod that has a config file. Their menu has Mods, with only Mod config files on it. A file opens, but nothing can be typed, and there's no Save. Give them Edit the configuration files too: now they can change it and save. (#730)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1378,
+    "section": "0.31.5 candidate fixes",
+    "step": "In People, open Customize permissions for someone. The words of Start, stop and restart the server, Make players operators (OP), Change everyday settings and Restore backups say what they need another permission for. Give them everyday settings only: on their Schedule page all is greyed out, and it says why. Add See, make and check backups: the scheduled backups can be set and saved, the hours and the restart not. Add Start, stop and restart the server: all of it works. (#730)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

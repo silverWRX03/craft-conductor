@@ -344,8 +344,8 @@ function lagBox() {
     running = !!job;
     fill(el,
       job ? h("div", {}, h("div", { class: "row small" }, h("span", { class: "spinner" }), h("span", { class: "grow" }, t(job.step || "Getting ready…")),
-        h("button", { class: "link-btn", onclick: () => api("/api/performance/lag/stop", { method: "POST" }).catch(() => null) }, "Stop")))
-        : h("button", { class: "btn", onclick: start, disabled: !up, "data-fkey": "find-lag",
+        !can("settings.safe") ? null : h("button", { class: "link-btn", onclick: () => api("/api/performance/lag/stop", { method: "POST" }).catch(() => null) }, "Stop")))
+        : !can("settings.safe") ? null : h("button", { class: "btn", onclick: start, disabled: !up, "data-fkey": "find-lag",
             title: up ? "Watches the server for 30 seconds, then looks through the world, and says what's slowing it down." : left ? LEFT_RUNNING : "Start the server first" }, ccText("🐢 Why am I lagging?", "lag")),
       failed ? h("div", { class: "notice bad mt-s small" }, failed.error) : null,
       r && !job ? h("details", { class: "mt-s", open: Date.now() / 1000 - r.finished < 3600 },
@@ -354,8 +354,8 @@ function lagBox() {
         r.findings.length ? findings(r) : null,
         r.note ? h("p", { class: "muted small" }, r.note) : null,
         // (more detail, for power users: a profile with the spark mod, on spark's website)
-        spark && spark.on ? h("div", { class: "row mt-s small" }, h("span", { class: "muted" }, "More detail:"),
-          h("button", { class: "btn small", onclick: () => act(() => api("/api/performance/spark", { method: "POST", body: {} })).then((x) => x && toast(x.message)) }, "Profile 30 s with spark"),
+        spark && spark.on && (can("runtime.configure") || spark.url) ? h("div", { class: "row mt-s small" }, h("span", { class: "muted" }, "More detail:"),
+          !can("runtime.configure") ? null : h("button", { class: "btn small", onclick: () => act(() => api("/api/performance/spark", { method: "POST", body: {} })).then((x) => x && toast(x.message)) }, "Profile 30 s with spark"),
           spark.url ? h("a", { href: spark.url, target: "_blank", rel: "noopener noreferrer" }, "Latest spark report ↗") : null) : null) : null);
     if (job && !timer) timer = setInterval(poll, 2000);
     if (!job && timer) { clearInterval(timer); timer = null; }
@@ -583,7 +583,8 @@ function pingReason(text) {
 }
 
 function playersCard(con) {
-  const viewer = !can("players.moderate");   // look only: the list, none of the buttons
+  const moderates = can("players.moderate"), makesOps = can("players.op");
+  const viewer = !moderates && !makesOps;   // look only: the list, none of the buttons
   const canMessage = can("console.execute");   // (Message types a console command)
   let names = [], max = 0, state = "stopped", info = null, selected = null, announced = null;
   let panel = null;                                          // "whitelist" or "broadcast" while one is open
@@ -654,19 +655,21 @@ function playersCard(con) {
       const id = `prow-${++rowSeq}`;
       const main = h("button", { type: "button", class: "prow-open", "aria-expanded": "false", "aria-controls": id,
         title: t("Manage {name}").replace("{name}", name), onclick: () => open(name) }, line);
-      const opBtn = h("button", { class: "btn small", onclick: () => run(row.op ? "deop" : "op", name) });
+      const opBtn = makesOps ? h("button", { class: "btn small", onclick: () => run(row.op ? "deop" : "op", name) }) : null;
       const acts = h("div", { class: "row player-actions hidden", id, role: "group", "aria-label": t("Actions for {name}").replace("{name}", name),
         onkeydown: (e) => { if (e.key === "Escape") { e.stopPropagation(); open(name); main.focus(); } } },
       canMessage ? h("button", { class: "btn small", onclick: () => message(name) }, "Message") : null,
       opBtn,
-      h("button", { class: "btn small danger", onclick: () => run("ban", name) }, "Ban"),
-      h("a", { class: "btn small ghost", href: link("players") }, "More…"));
-      const kick = h("button", { type: "button", class: "btn small", "aria-label": t("Kick {name}").replace("{name}", name),
+      moderates ? h("button", { class: "btn small danger", onclick: () => run("ban", name) }, "Ban") : null,
+      canView("players") ? h("a", { class: "btn small ghost", href: link("players") }, "More…") : null);
+      const kick = !moderates ? null : h("button", { type: "button", class: "btn small", "aria-label": t("Kick {name}").replace("{name}", name),
         onclick: () => run("kick", name) }, "Kick");
       row.li = h("li", { class: "prow" }, h("div", { class: "prow-line" }, main, kick), acts);
       row.show = (on) => { main.setAttribute("aria-expanded", String(on)); acts.classList.toggle("hidden", !on); };
-      row.setOp = (op) => { opBtn.textContent = t(op ? "Remove op" : "Make op"); };
-      row.setOp(false);
+      if (opBtn) {
+        row.setOp = (op) => { opBtn.textContent = t(op ? "Remove op" : "Make op"); };
+        row.setOp(false);
+      }
     }
     row.badge = badge; row.ping = ping;
     return row;
@@ -815,7 +818,7 @@ function playersCard(con) {
     toggles[which] = [btn, box];
     return btn;
   };
-  const foot = viewer ? null : h("div", { class: "row mt-s player-foot" },
+  const foot = !moderates ? null : h("div", { class: "row mt-s player-foot" },
     footBtn("whitelist", "Whitelist", wlPanel), footBtn("broadcast", "Broadcast", bcPanel));
   for (const box of [wlPanel, bcPanel]) box.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && panel) { e.stopPropagation(); const btn = toggles[panel][0]; setPanel(panel); btn.focus(); }

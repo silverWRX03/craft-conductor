@@ -289,6 +289,8 @@ views.schedule = () => {
   const setEdited = (on) => { edited = on; };
   let edited = false;
   guardLeave(body, () => edited, { save: () => save(), discard: () => { edited = false; } });
+  // (the hours and the restart start and stop the server, the backups make some: each its own permission, #730)
+  const mayRun = maySet("hours"), mayBackUp = maySet("schedule_backup"), seesPlay = can("players.moderate");
   const changed = () => { setEdited(true); render(); };
   const preset = async (name) => {
     if (name === "copy") week = week.map((day, d) => (d > 0 && d < 5 ? week[0].map((w) => w.slice()) : day));
@@ -310,7 +312,7 @@ views.schedule = () => {
       const rail = h("div", { class: "sched-rail" });
       const slotAt = (e) => Math.max(0, Math.min(48, Math.round((e.clientX - rail.getBoundingClientRect().left) / rail.offsetWidth * 48)));
       rail.addEventListener("pointerdown", (e) => {
-        if (e.target !== rail || !use) return;
+        if (e.target !== rail || !use || !mayRun) return;
         const at = Math.max(0, Math.min(44, Math.floor((e.clientX - rail.getBoundingClientRect().left) / rail.offsetWidth * 48) - 1));
         const next = week[d].find(([a]) => a > at);
         week[d] = normalizeDay([...week[d], [at, Math.min(next ? next[0] : 48, at + 4)]]);
@@ -359,7 +361,7 @@ views.schedule = () => {
           g.addEventListener("click", (e) => e.stopPropagation());
           return g;
         };
-        bar.append(grip("start"), grip("end"));
+        if (mayRun) bar.append(grip("start"), grip("end"));
         place();
         rail.append(bar);
       });
@@ -372,11 +374,11 @@ views.schedule = () => {
         h("span", {}, h("span", { class: "legend-bar", "aria-hidden": "true" }), " ", t("Server on")),
         h("span", {}, h("span", { class: "sched-pin pin-restart static", "aria-hidden": "true" }), " ", t("Restart")),
         h("span", {}, h("span", { class: "sched-pin pin-backup static", "aria-hidden": "true" }), " ", t("Backup")),
-        h("span", { class: "grow" }), h("span", {}, "Click an empty spot to add hours · drag a bar's ends in 30-minute steps")));
+        h("span", { class: "grow" }), !mayRun ? null : h("span", {}, "Click an empty spot to add hours · drag a bar's ends in 30-minute steps")));
   };
   // On a phone: a row per day, tapped for its sheet.
   const dayList = () => h("div", { class: "sched-days" },
-    h("p", { class: "small muted" }, "Tap a day to edit"),
+    mayRun ? h("p", { class: "small muted" }, "Tap a day to edit") : null,
     HOURS_KEYS.map((_, d) => h("button", { type: "button", class: "sched-day-row", onclick: () => openDaySheet(d, week, () => changed()) },
       h("strong", {}, t(HOURS_DAYS[d])), h("span", { class: "grow" + (week[d].length ? "" : " muted") }, dayText(week[d])), h("span", { "aria-hidden": "true" }, "›"))));
   const render = () => {
@@ -386,12 +388,13 @@ views.schedule = () => {
       onclick: () => { if (use !== on) { use = on; changed(); } } }, label);
     const presets = h("select", { class: "sched-presets-menu", "aria-label": t("Presets"), onchange: (e) => { const v = e.target.value; e.target.value = ""; if (v) preset(v); } },
       h("option", { value: "" }, "Presets"), h("option", { value: "evenings" }, "Evenings & weekends"), h("option", { value: "copy" }, "Copy Mon to weekdays"),
-      h("option", { value: "players" }, "When my players are on"), h("option", { value: "clear" }, "Clear"));
+      seesPlay ? h("option", { value: "players" }, "When my players are on") : null, h("option", { value: "clear" }, "Clear"));
+    const firstBox = h("input", { type: "checkbox", checked: backupFirst, onchange: (e) => { backupFirst = e.target.checked; setEdited(true); } });
     const hoursPart = h("div", { class: "sched-hours" + (use ? "" : " is-off") },
       h("div", { class: "row wrap sched-presets" },
         h("button", { type: "button", class: "btn", onclick: () => preset("evenings") }, "Evenings & weekends"),
         h("button", { type: "button", class: "btn", onclick: () => preset("copy") }, "Copy Mon to weekdays"),
-        h("button", { type: "button", class: "btn", onclick: () => preset("players") }, "When my players are on"),
+        seesPlay ? h("button", { type: "button", class: "btn", onclick: () => preset("players") }, "When my players are on") : null,
         h("span", { class: "grow" }),
         h("button", { type: "button", class: "btn ghost", onclick: () => preset("clear") }, "Clear")),
       timeline(), dayList(),
@@ -400,8 +403,7 @@ views.schedule = () => {
           h("span", {}, "Wait for players to leave, up to"),
           h("select", { "aria-label": t("Minutes to wait"), onchange: (e) => { waitMin = Number(e.target.value); setEdited(true); } },
             [10, 15, 30, 60, 120].map((m) => h("option", { value: String(m), selected: m === waitMin }, tf("{m} min", { m }))))),
-        h("label", { class: "row check-row" }, h("input", { type: "checkbox", checked: backupFirst, onchange: (e) => { backupFirst = e.target.checked; setEdited(true); } }),
-          h("span", {}, "Back up first"))));
+        h("label", { class: "row check-row" }, firstBox, h("span", {}, "Back up first"))));
     if (!use) hoursPart.inert = true;
     const runCard = card(null,
       h("div", { class: "row wrap sched-head" },
@@ -450,13 +452,17 @@ views.schedule = () => {
       h("div", { class: "row wrap mt" }, h("button", { type: "button", class: "btn primary", onclick: () => save() }, "Save schedule"),
         h("button", { type: "button", class: "btn ghost", onclick: () => { edited = false; load(); } }, "Reset"),
         h("span", { class: "grow" }), advanced));
-    fill(body, runCard, h("div", { class: "mt" }, tasksCard));
+    const controls = (el) => [...el.querySelectorAll("button:not(.info-tip), input, select")];
+    if (!mayRun) notYours(controls(runCard).filter((x) => x !== firstBox), controls(restartCard), restartCron);
+    if (!mayBackUp) notYours(firstBox, controls(backupCard), backupCron);
+    if (!mayRun && !mayBackUp) notYours(controls(tasksCard).filter((x) => x.closest(".row.mt, .sched-advanced")));
+    fill(body, mayRun && mayBackUp ? null : greyNote(), runCard, h("div", { class: "mt" }, tasksCard));
   };
   const save = async () => {
     const sent = { hours_on: use, hours: weekItems(week), hours_wait_for_players: waitOn, hours_wait_minutes: waitMin,
       hours_backup_first: backupFirst, schedule_restart: restart ? writeRestart(restart) : cronRestart,
       schedule_backup: backup ? writeBackup(backup) : cronBackup, restart_when_empty: restartEmpty };
-    if (!isOwner()) for (const k of Object.keys(sent)) if (!(k in s)) delete sent[k];
+    if (!isOwner()) for (const k of Object.keys(sent)) if (!(k in s) || !maySet(k)) delete sent[k];
     const r = await act(() => api("/api/settings", { method: "POST", body: sent }), "Schedule saved");
     if (r) { edited = false; load(); }
     return !!r;
@@ -489,7 +495,7 @@ function worldTools() {
     const r = await act(() => api("/api/mods/add", { method: "POST", body: { source: "modrinth", id: "chunky", required: false } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(t("Chunky is added. Install it now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
+    if (st.minecraft && can("updates.apply") && await ask(t("Chunky is added. Install it now?") + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
       await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), "Installing Chunky…");
     else toast("Chunky is added: it's installed with the next update.");
   };
@@ -506,6 +512,8 @@ function worldTools() {
     const rule = (x) => {
       const input = x.kind === "bool" ? h("input", { type: "checkbox", checked: x.value === "true" }) : h("input", { type: "number", value: x.value, class: "narrow" });
       input.addEventListener("change", () => act(() => api("/api/world/rule", { method: "POST", body: { rule: x.id, value: x.kind === "bool" ? String(input.checked) : input.value } }), tf("{id} changed", { id: x.id })));
+      // (command blocks: the same permission as the setting they were, access.RULE_NEEDS)
+      if (/^commandblocks(enabled|work)$/.test(x.id.replace(/_/g, "").toLowerCase()) && !maySetProperty("enable-command-block")) notYours(input);
       return h("label", { class: "row rule" }, input, h("span", { class: "grow" }, h("code", {}, x.id), " ", h("span", { class: "muted small" }, x.words)));
     };
     const otherName = h("input", { placeholder: "any game rule", class: "mono" }), otherValue = h("input", { placeholder: "true, false or a number", class: "mono" });
@@ -524,14 +532,14 @@ function worldTools() {
       h("p", { class: "muted small" }, r.border && r.border < 59999968 ? tf("The world is {n} blocks wide.", { n: Math.round(r.border).toLocaleString() }) : "No border: the world goes on (almost) for ever."),
       h("div", { class: "row" }, h("label", {}, "Width (blocks)", size), h("label", {}, "Centre X", bx), h("label", {}, "Centre Z", bz),
         h("button", { class: "btn", onclick: () => size.value && act(() => api("/api/world/border", { method: "POST", body: { diameter: Number(size.value), x: Number(bx.value), z: Number(bz.value) } }), "World border set").then(load) }, "Set border")),
-      h("h4", { class: "mt" }, "Pre-generate terrain", infoTip("Making new terrain is the heaviest thing a server does. Generating it ahead of time, while nobody's playing, means no lag spikes when people explore.")),
+      !r.chunky && !can("mods.manage") ? null : h("h4", { class: "mt" }, "Pre-generate terrain", infoTip("Making new terrain is the heaviest thing a server does. Generating it ahead of time, while nobody's playing, means no lag spikes when people explore.")),
       r.chunky ? [
         pg ? h("div", { class: "mt-s" }, h("div", { class: "bar" }, h("span", { class: "bar-fill", "data-pct": String(pg.percent || 0) })),
           h("div", { class: "muted small" }, pg.running ? tf("{percent}% done", { percent: (pg.percent || 0).toFixed(1) }) : "Finished (or stopped).")) : null,
         h("div", { class: "row mt-s" }, radius, h("button", { class: "btn primary", onclick: () => chunkyAct("start", { radius: Number(radius.value), x: Number(bx.value), z: Number(bz.value) }) }, "Start"),
           h("button", { class: "btn small", onclick: () => chunkyAct("pause") }, "Pause"), h("button", { class: "btn small", onclick: () => chunkyAct("continue") }, "Continue"),
           h("button", { class: "btn small ghost", onclick: () => chunkyAct("cancel") }, "Cancel"))]
-        : h("div", { class: "row" }, h("button", { class: "btn", onclick: addChunky }, "Add Chunky"), infoTip("A free mod (from Modrinth) that pre-generates the world.")));
+        : !can("mods.manage") ? null : h("div", { class: "row" }, h("button", { class: "btn", onclick: addChunky }, "Add Chunky"), infoTip("A free mod (from Modrinth) that pre-generates the world.")));
     body.querySelectorAll(".bar-fill[data-pct]").forEach((b) => { b.style.width = `${b.dataset.pct}%`; });
     if (pg && pg.running) poll = setTimeout(load, 10000);
   };
@@ -546,7 +554,7 @@ function webMapCard() {
     const r = await act(() => api("/api/webmap/add", { method: "POST", body: { kind } }));
     if (!r) return;
     const st = status || {};
-    if (st.minecraft && await ask(tf("{name} is added. Install it now?", { name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
+    if (st.minecraft && can("updates.apply") && await ask(tf("{name} is added. Install it now?", { name }) + "\n\n" + tf("The server updates its mods for Minecraft {minecraft} and restarts (players get the countdown first).", { minecraft: st.minecraft }), { ok: "Install now" }))
       await act(() => api("/api/updates/apply", { method: "POST", body: { target: st.minecraft } }), tf("Installing {name}…", { name }));
     else toast(tf("{name} is added: it's installed with the next update.", { name }));
     load();
@@ -554,10 +562,12 @@ function webMapCard() {
   const load = async () => {
     const r = await api("/api/webmap").catch(() => null);
     if (!r) return;
+    const manages = can("mods.manage");
     if (!r.kind) {
       // Only the maps that have a build for this server (false: none; null: couldn't check, so the add itself tells).
       const offered = [["bluemap", "BlueMap", "3D, looks like the game. Needs more disk space and a while to draw the first time."],
         ["dynmap", "Dynmap", "Flat, like a road map. Lighter."]].filter(([kind]) => (r.available || {})[kind] !== false);
+      el.classList.toggle("hidden", !(manages || r.listed || !r.runs_mods || !offered.length));  // (nothing but a button they can't use)
       fill(body,
         r.listed ? h("p", { class: "small" }, tf("{name} is added and is installed with the next update.", { name: r.maps[r.listed] }))
           : !r.runs_mods ? h("p", { class: "muted small" }, "A web map needs a server that runs mods or plugins; this one runs plain Minecraft.")
@@ -570,14 +580,14 @@ function webMapCard() {
     fill(body,
       r.accepted === false ? h("div", { class: "notice warn small" },
         h("p", {}, "BlueMap draws the map with Minecraft's own textures, which it downloads from Mojang. It waits for your OK."),
-        h("button", { class: "btn small primary", onclick: () => act(() => api("/api/webmap/accept", { method: "POST", body: {} }), "BlueMap starts drawing the map").then(load) }, "OK, download them")) : null,
+        !manages ? null : h("button", { class: "btn small primary", onclick: () => act(() => api("/api/webmap/accept", { method: "POST", body: {} }), "BlueMap starts drawing the map").then(load) }, "OK, download them")) : null,
       !r.configured ? h("p", { class: "muted small" }, tf("{name} sets itself up the first time the server starts with it.", { name: r.name }))
         : r.answers ? h("div", { class: "row" }, h("span", { class: "ok-text small grow" }, tf("✓ {name} is running.", { name: r.name })),
           h("a", { class: "btn small primary", href: hubInfo && hubInfo.local ? r.local_url : r.lan_url || r.local_url, target: "_blank", rel: "noopener noreferrer" }, "Open the map ↗"))
           : h("p", { class: "muted small" }, r.running ? tf("{name} isn't answering on port {port} yet (it can take a minute after the server starts).", { name: r.name, port: r.port }) : "Start the server to see the map."),
       r.lan_url ? h("p", { class: "small" }, "On your network: ", h("code", {}, r.lan_url)) : null,
       h("p", { class: "muted small" }, "Anyone with the address can see the map.", infoTip(tf("Friends outside your home need the map's port forwarded on the router, like the game's. Remove {name} on the Mods page to stop it.", { name: r.name }))),
-      r.configured ? h("div", { class: "row" }, h("label", {}, "Port", portIn),
+      r.configured && isOwner() ? h("div", { class: "row" }, h("label", {}, "Port", portIn),
         h("button", { class: "btn small", onclick: () => act(() => api("/api/webmap/port", { method: "POST", body: { port: Number(portIn.value) } })).then((x) => { if (x) toast(x.message); load(); }) }, "Change port")) : null);
   };
   return { el, load };
@@ -697,18 +707,26 @@ views.settings = () => {
         h("label", { class: "row check-row" },
           (f.priority = h("input", { type: "checkbox", checked: s.priority === "low" })),
           h("span", {}, "Lower CPU priority", infoTip("Other programs and servers get priority when the CPU is busy.")))),
-      h("h3", { class: "mt-l" }, "playit.gg tunnel"),
+      isOwner() ? h("h3", { class: "mt-l" }, "playit.gg tunnel") : null,
       h("div", { class: "grid" },
         h("label", {}, h("span", {}, "playit.gg address", infoTip("For friends outside your home when you can't forward ports: their game joins through this Java tunnel address. Leave empty to use your own address.")),
           txt("tunnel_address", { placeholder: "e.g. name.gl.joinmc.link (optional)", class: "mono" }))),
-      playitNote(),
-      h("p", { class: "muted small mt-l" }, "Backup retention and external copy settings are on the Backups page."),
+      isOwner() ? playitNote() : null,
+      !canView("backups") ? null : h("p", { class: "muted small mt-l" }, "Backup retention and external copy settings are on the Backups page."),
       advancedEl,
       bar,
     );
     if (!isOwner()) for (const k of ["discord_webhook", "port", "tunnel_address"]) {  // (the owner's: not shown to others)
       const l = f[k] && f[k].closest("label");
       if (l) l.classList.add("hidden");
+    }
+    if (!isOwner()) {  // (the settings they may see but not change, #729)
+      const groups = [...new Set(s.properties_schema.map((p) => p.group))];  // (in propsEditor's order: a box each)
+      const props = groups.flatMap((g) => s.properties_schema.filter((p) => p.group === g));
+      const grey = [...Object.keys(f).filter((k) => k in s && !maySet(k)).map((k) => f[k]),
+        ...[...advancedEl.querySelectorAll(".props input, .props select")].filter((_, i) => !maySetProperty(props[i].key))];
+      notYours(grey);
+      if (grey.length) form.prepend(greyNote());
     }
     form.onsubmit = (e) => { e.preventDefault(); save(); };
     const fields = () => ({
@@ -787,13 +805,16 @@ views.settings = () => {
       }) }, "Replace the world…"),
       folderBtn("world", "World folder")));
   worldCard.classList.add("mt");
-  const tools = worldTools();
-  const map = webMapCard();
+  // Each part for those who can use it (#729). The world: its two sources (this computer's games, an upload) are the owner's.
+  const seesForm = canAny(["settings.safe", "runtime.configure", "updates.apply"]);
+  const tools = can("settings.safe") ? worldTools() : null;
+  const map = can("mods.view") ? webMapCard() : null;
   const iconCard = serverIconCard(thisServer);
-  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), form, iconCard, worldCard, tools.el, map.el, exportCard, danger);
-  tools.load();
-  map.load();
-  load();
+  fill($("#main"), h("h1", { class: "view-title" }, "Server settings"), seesForm ? form : null, iconCard, isOwner() ? worldCard : null,
+    tools && tools.el, map && map.el, exportCard, danger);
+  if (tools) tools.load();
+  if (map) map.load();
+  if (seesForm) load();
   loadExports();
   renderDanger();
   return { onStatus: renderDanger, onJobDone: loadExports };

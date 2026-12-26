@@ -22,7 +22,7 @@ views.dashboard = () => {
     refill(tools, JSON.stringify([r && r.running && r.status]),
       isOwner() ? h("button", { class: "btn", "data-fkey": "doctor", onclick: openDoctor }, ccText("🩺 Check my setup", "doctor")) : null,
       lag.el,
-      hubInfo && hubInfo.local ? play : null,
+      isOwner() && hubInfo && hubInfo.local ? play : null,
       r && r.running && (r.status === "bad" || r.status === "warn") ? slowTips() : null);
   };
   const loadPerf = async () => { const r = await perf.load(); if (r) lag.setUp(!!r.running, !!r.left); renderTools(); };
@@ -53,10 +53,11 @@ views.dashboard = () => {
 
   // What went wrong (a crash or a failed start), in plain words with the fixes Craft Conductor can do.
   const renderProblem = (p, s) => {
+    const actions = p ? (p.actions || []).filter((a) => mayFix(a.kind)) : [];  // (only the fixes they may use, #729)
     // How the server is meanwhile, for a mod whose fate the person decides (#620).
     const meanwhile = !p || !p.note || p.fixed ? null : s.state === "running" && p.kind === "crash" ? "The server is running again, with all of its mods."
-      : s.state === "stopped" && !s.job ? "The server stays off until you choose." : null;
-    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile, (p.actions || []).length]) : "";
+      : s.state === "stopped" && !s.job && actions.length ? "The server stays off until you choose." : null;
+    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile, actions.map((a) => a.kind)]) : "";
     if (key === problemShown) return;
     problemShown = key;
     if (!p) { fill(problemBox); return; }
@@ -81,8 +82,8 @@ views.dashboard = () => {
     const fixButton = (a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label);
     const whatToDo = () => [  // (what each button does, before it's pressed)
       meanwhile ? h("p", { class: "small" }, meanwhile) : null,
-      p.actions.map((a) => h("div", { class: "row mt-s" }, fixButton(a), h("span", { class: "small grow" }, a.note))),
-      h("p", { class: "small" }, p.note)];
+      actions.map((a) => h("div", { class: "row mt-s" }, fixButton(a), h("span", { class: "small grow" }, a.note))),
+      actions.length ? h("p", { class: "small" }, p.note) : null];
     fill(problemBox, h("div", { class: "notice bad mt problem" },
       h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "left" ? null : p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
         h("span", { class: "muted small" }, ago(p.time))),
@@ -91,9 +92,9 @@ views.dashboard = () => {
       p.evidence ? h("details", { class: "small" }, h("summary", {}, "What Minecraft said"), h("pre", { class: "log", translate: "no" }, p.evidence)) : null,
       p.note && !p.fixed ? whatToDo() : null,
       p.fixed ? h("div", { class: "row mt-s" }, h("span", { class: "grow small ok-text pre-line" }, "✓ ", p.fixed),
-        h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
-        : h("div", { class: "row mt-s" }, p.note ? null : (p.actions || []).map((a) => fixButton(a)),
-          p.kind === "left" ? null : h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
+        !can("server.power") ? null : h("button", { class: "btn primary small", onclick: async () => { const keep = await startChoice(server); if (keep) act(() => api("/api/server/start", { method: "POST", body: keep }), "Starting…").then(() => press({ kind: "dismiss" })); } }, "Start the server"))
+        : h("div", { class: "row mt-s" }, p.note ? null : actions.map((a) => fixButton(a)),
+          p.kind === "left" || !mayFix("dismiss") ? null : h("button", { class: "btn small ghost", onclick: () => press({ kind: "dismiss" }) }, "Dismiss"))));
   };
 
   const render = (s) => {
@@ -169,7 +170,8 @@ function laggingNotice(lag, installed, always = false) {
     h("ul", { class: "small" }, lag.mods.map((m) => h("li", {}, h("strong", { translate: "no" }, m.name), m.required ? h("span", { class: "tag" }, "required") : null,
       h("span", { class: "muted" }, " — ", m.reason)))),
     h("div", { class: "row" },
-      removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), onclick: async () => {
+      removable.length ? h("button", { class: "btn " + (lag.due ? "danger" : "small"), disabled: !can("updates.apply"),
+        title: can("updates.apply") ? null : t("Applying updates is the owner's (or someone they gave it to)"), onclick: async () => {
         const names = removable.map((m) => m.name).join(", ");
         if (!(await ask(tf("Remove {names} from this server and update to Minecraft {version}?", { names, version: lag.version }) + "\n\n" +
           t("Their blocks and items disappear from the world. A backup is made first, and the update rolls back if the new version fails to start. You can add the mods back later, once they support the new version."),
@@ -376,7 +378,7 @@ views.updates = () => {
     const checkBtn = h("button", { class: "btn", onclick: () => act(() => api("/api/updates/check", { method: "POST", body: {} }), "Checking…") }, "Check now");
     // Betas are tried on a copy, so the real world never meets one.
     const betaCard = h("div");
-    api("/api/beta").then((r) => {
+    if (can("updates.apply")) api("/api/beta").then((r) => {  // (making the copy is part of trying updates)
       if (!r.betas.length || !r.copies) return;
       const pick = h("select", { "aria-label": "Beta version" }, r.betas.map((v) => h("option", { value: v }, `Minecraft ${v}`)));
       fill(betaCard, card(["Test a beta version", infoTip("Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. Delete the copy when you're done.")],
@@ -424,13 +426,13 @@ views.updates = () => {
     const openManual = () => openManualDownloads({ items: c.manual,
       onArrived: (r) => { if (!r.left) { closeModManager(); load(); } } });
     const manualKey = c.manual.map((m) => m.filename).join("|");
-    if (c.manual.length && manualKey !== manualShown) { manualShown = manualKey; openManual(); }  // (slides open once per set)
+    if (c.manual.length && manualKey !== manualShown && can("mods.manage")) { manualShown = manualKey; openManual(); }  // (slides open once per set)
     const manual = c.manual.length ? card("Manual downloads needed",
       h("p", { class: "muted" }, tf("{n} mod(s) can't be downloaded by Craft Conductor: their authors don't allow other apps to. ", { n: c.manual.length }) +
         t("Download each from CurseForge and drop the files on the panel (or copy them into the manual-downloads folder)."),
         isOwner() ? " " + t("While the panel is open, Craft Conductor also finds them in your Downloads folder.") : ""),
       h("ul", { class: "list" }, c.manual.map((m) => h("li", {}, h("strong", { translate: "no" }, m.name), " ", h("code", {}, m.filename)))),
-      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: openManual }, "Download them by hand"),
+      h("div", { class: "row" }, can("mods.manage") ? h("button", { class: "btn primary", onclick: openManual }, "Download them by hand") : null,
         folderBtn("manual", "Manual-downloads folder"))) : null;
 
     const changes = c.changes.length ? card("Changes", h("ul", { class: "list" }, c.changes.map((line) =>
