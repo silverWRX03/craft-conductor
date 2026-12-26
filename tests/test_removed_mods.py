@@ -806,7 +806,7 @@ def test_a_try_that_met_something_else_is_done_again(server, tmp_path, monkeypat
     assert now["state"] == "stopped" and now["last_job"]["ok"], now["last_job"]
     s.blame()
     assert s.start()["state"] == "running" and not {"badmod-1.0.jar", "itslib-1.0.jar"} & s.jars()
-    assert [len(x) - len(y) for x, y in zip(backups(), before)] == [2, 1]  # (the backup with its note, and its copy)
+    assert [len(x) - len(y) for x, y in zip(backups(), before)] == [2, 2]  # (the backup with its note, and the copies of both, #702)
 
 
 def test_the_backup_stays_while_it_still_has_to_be_put_back(server, monkeypatch):
