@@ -25,7 +25,7 @@ from typing import Any, Callable
 from . import __version__, notice, packfiles, rollback, selfupdate, setup as setupmod
 from .http import HttpError, sha1_file
 from .java import process_mark, same_process
-from .manager import ClosingDown, LeftRunning, Manager, ManualDownloadRequired
+from .manager import ClosingDown, LeftRunning, Manager, ManualDownloadRequired, Result, still_there
 from .process import JOINED, LEFT, READY, ServerProcess, TypedStop, check_command, exit_words
 
 log = logging.getLogger(__name__)
@@ -269,6 +269,8 @@ class Daemon:
         self.announced: set[str] = set()
 
         self.want_running = autostart   # False after a deliberate stop (no crash restarts)
+        self._stays = ""  # what the last update said of removed mods that are still there, as a line of its own
+        self.gave_up = False  # it's off because it wouldn't run, not because someone stopped it: an update may start it (#660)
         self.web_enabled = False
         self.ui = None
         self.open_browser = False
@@ -435,7 +437,7 @@ class Daemon:
         # An update, restore or world swap cut off half-way (the computer turned off) is put
         # right before the server runs on half-changed files.
         self.m.recover()
-        self.want_running = True
+        self.want_running, self.gave_up = True, False
         self._asked_after(self.proc)
         if not self.m.lock.installed:
             log.info("no server installed yet; installing")
@@ -451,7 +453,7 @@ class Daemon:
             if self.proc and self.proc.running:
                 self._forget_failed_start()
                 if why:  # (it's the version from before that runs)
-                    return f"started\n{why}"
+                    return f"started\n{why + self._stays}"
                 return f"updated and started\n{self.kept_own}" if self.kept_own else "updated and started"
         try:
             self.m.start_server()
@@ -468,7 +470,7 @@ class Daemon:
             raise
         self._forget_failed_start()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
-        return "started"
+        return f"started\n{why + self._stays}" if why and self._stays else "started"
 
     def _check_left_running(self) -> None:
         if self.left_running():
@@ -508,6 +510,7 @@ class Daemon:
         Dashboard's Add promised (#582); and what comes off: a mod that was removed or moved to Players (#610).
         Returns why it didn't, if it didn't: the server starts as it is."""
         why = gone = ""
+        self._stays = ""
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
         update = not self.autostart and self.m.config.updates.auto_upgrade and not (added and self.m.lock.needed)
@@ -521,13 +524,17 @@ class Daemon:
         def look() -> str | None:
             if update:
                 said = self.check_for_updates(allow_stopped=True)
-            elif added or self.m.unlisted_mods():  # (updates wait for the owner: only what was added goes in, and what was taken off goes)
+            elif added or self.m.unlisted_mods(self.m.lock.needed):  # (updates wait for the owner: only what was added goes in, and what was taken off goes)
                 said = self.check_for_updates(allow_stopped=True, target=self.m.lock.minecraft, only_new=True, asked=added)
             else:
                 return None
             return said if added and said != "up to date" else None
         # (With a mod there that the server doesn't start with, an update would fail over it too: that one goes first.)
-        for step in ([self._take_off] if self.m.didnt_start() else []) + [look, self._take_off]:
+        def off(plan) -> str | None:
+            result = self._take_off(plan)
+            return None if result is None or result.process else ""  # ("": off for good, and the start says what's wrong now)
+        broken, rest = lambda: off(self.m.without_broken()), lambda: off(self.m.without_unlisted())
+        for step in (broken, look, rest):
             if self.proc and self.proc.running:
                 break
             try:
@@ -536,7 +543,7 @@ class Daemon:
                 log.warning("update before starting failed (%s); starting the current version", e)
                 why = str(e)
                 self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
-                if step == self._take_off:
+                if step != look:
                     break
             else:
                 why = why if said is None or added and not said else said
@@ -544,20 +551,19 @@ class Daemon:
             why = gone or why
         return why.strip().split("\n")[0][:400]
 
-    def _take_off(self) -> str | None:
-        """Take off the mods that were removed or moved to Players, with everything else left as it is: that needs no mod
-        site, and no plan for all the others (#650). "": they're off for good, as the server didn't start with them either;
-        starting it says what's wrong now."""
-        plan, for_good = self.m.without_unlisted(), self.m.didnt_start()
+    def _take_off(self, plan) -> Result | None:
+        """Take off mods that were removed or moved to Players (``plan``, if there's any), with everything else left as it
+        is: that needs no mod site, and no plan for all the others (#650)."""
         if plan is None:
             return None
         result = self.m.apply(plan, restart=True)
+        self._stays = f"\n{still_there(result.stays)}" if result.stays else self._stays
         if result.process:
             self.proc = result.process
         if not result.ok:
             raise RuntimeError(result.text)
         self.kept_own = result.text.removeprefix(result.message).strip()
-        return "" if for_good else None
+        return result
 
     def _forget_failed_start(self) -> None:
         """Another start was asked for, or the server is up, however it got there (a plain start, or after an install
@@ -565,6 +571,14 @@ class Daemon:
         # (a crash's stays until it's dismissed, what was chosen on it is done, or the mod it's about is gone)
         p = self.problem
         if p and (p.get("kind") == "start" or p.get("fixed") or self._still_so(p) is None):
+            self.problem = None
+
+    def _forget_gone(self) -> None:
+        """An update went in: the Dashboard's explanation goes when the server is up again, or when the mod it's about is off
+        (#660)."""
+        if self.proc and self.proc.running:
+            self._forget_failed_start()
+        elif self.problem and self._still_so({**self.problem, "fixed": None}) is None:
             self.problem = None
 
     def _explain(self, lines: list[str], kind: str, since: float = float("inf"), refused: str = "") -> dict | None:
@@ -589,7 +603,7 @@ class Daemon:
 
     def _stay_off(self) -> None:
         """The server was stopped by someone: nothing starts it again by itself."""
-        self.want_running = False
+        self.want_running = self.gave_up = False
         self.keep_on = None  # (a start outside the hours lasts until it's stopped, at most)
         self._hours_stop_owed = None
 
@@ -812,12 +826,13 @@ class Daemon:
                         log.info("server hours: starting the server")
             return
         kept = self.keep_on == "stop" or (isinstance(self.keep_on, float) and self.keep_on > stamp)
+        over = was is True and not kept
         if isinstance(self.keep_on, float) and not kept:  # the hour or two asked for is over
-            self.keep_on = None
+            self.keep_on, over = None, True
+        if over:
+            self.gave_up = False  # (one that wouldn't run stays off too: an update doesn't start it now)
             if running:
                 self._hours_stop_owed = stamp
-        if was is True and running and not kept:
-            self._hours_stop_owed = stamp
         if self._hours_stop_owed is None or not idle:
             return
         if not running:
@@ -943,8 +958,9 @@ class Daemon:
             return self.start_server()
         except ClosingDown:
             raise
-        except Exception:
-            self.want_running = False
+        except Exception as e:
+            # (while its Minecraft from before still runs it wasn't tried: that one is ended by someone, and it's off then)
+            self.want_running, self.gave_up = False, self.m.lock.installed and not isinstance(e, LeftRunning)
             if not self.web_enabled:
                 # Without the web UI there's nobody to fix things interactively.
                 self.exit_code = 1
@@ -1151,7 +1167,7 @@ class Daemon:
         self.proc.stopping = True  # handled; don't count this exit twice
         if not self.m.config.restart_on_crash or len(self.crashes) > MAX_CRASHES:
             self.m.notifier.send(f"Server stopped unexpectedly ({exit_words(self.proc.returncode)}); not restarting.\n{tail}")
-            self.want_running = False
+            self.want_running, self.gave_up = False, self.m.config.restart_on_crash  # (set not to restart: it stays off)
             if not self.web_enabled:
                 self.exit_code = 1
                 self.stop_requested.set()
@@ -1233,12 +1249,12 @@ class Daemon:
         if not decision.plan or not changes or changes.empty:
             return "up to date" if decision.plan else "no installable combination found"
         if only_new:
-            off = self.m.unlisted_mods(self.m.lock.needed) if asked else self.m.going_mods()
+            off = self.m.unlisted_mods(self.m.lock.needed)
             decision.plan = decision.plan.only_new(self.m.lock, [m.key for m in off], add=asked)
             changes = decision.plan.changes(self.m.lock)
             if changes.empty:
                 return "up to date"
-            if not asked and decision.plan.fingerprint in self.m.lock.failed_plans and not self.m.didnt_start():
+            if not asked and decision.plan.fingerprint in self.m.lock.failed_plans:
                 log.info("the server didn't start without the mods that were taken off, so they stay for now")
                 return "up to date"
         if self.left_running():
@@ -1276,13 +1292,19 @@ class Daemon:
                 return why
         was_running, before = bool(self.proc and self.proc.running), self.proc
         told = before is not None and before.told_to_stop  # (off already too: the update goes in, and it stays off, #626)
-        restart = (was_running or self.want_running) and not told
+        # (one that gave up isn't started over an ordinary update, unless that was asked for: nothing says that it's better now)
+        restart = (was_running or self.want_running or self.gave_up and (force or self.m.off_in(decision.plan))) and not told
+        first = None if was_running else self._take_off(self.m.without_broken())  # (an update would fail over it too)
         result = self.m.apply(decision.plan, server=before, restart=restart)
+        if first and result.ok and result.message == "already up to date":
+            result = first
+        self._stays = f"\n{still_there(result.stays)}" if result.stays else self._stays
         if result.ok:
             log.info(result.message)  # failures are already logged by the rollback
         self.kept_own = result.text.removeprefix(result.message).strip() if result.ok else ""
         if result.process:
             self.proc = result.process
+            self.want_running, self.gave_up = True, False
         elif not result.ok and self.proc and not self.proc.running and self.want_running:
             # Neither the new nor the old version came back up; let crash handling retry.
             self.proc.stopping = False
@@ -1292,9 +1314,11 @@ class Daemon:
             self.last_check = decision_to_dict(self.m, *self.m.check())
         except Exception:
             pass
-        if not result.ok:
+        if result.ok:
+            self._forget_gone()
+        else:
             raise RuntimeError(result.text)
-        if restart and result.process is None and not allow_stopped and self.want_running:
+        if restart and result.process is None and not allow_stopped and (self.want_running or self.gave_up):
             self.start_server()  # (a mod went for good, which starts nothing: on the way up the start comes next, here it's this, #650)
         return result.text
 

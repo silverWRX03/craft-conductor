@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from craft_conductor import backup, config as configmod, lock as lockmod, snapshots
+from craft_conductor import backup, config as configmod, daemon, explain, lock as lockmod, snapshots
 
 import conftest
 from test_hub import login
@@ -564,7 +564,7 @@ def test_it_comes_back_when_the_server_does_not_start_without_it(server, monkeyp
     assert server.start()["state"] == "running" and server.jars() == before and not tried
     server.d.stop_server()  # (another one is taken off: that's a new try)
     assert server.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": "extra"})[0] == 200
-    assert server.start()["state"] == "running" and server.jars() == before and len(tried) == 1
+    assert server.start()["state"] == "running" and server.jars() == before - {"extra-1.0.jar"} and len(tried) == 1
 
 
 def test_nothing_comes_in_when_a_mod_is_only_removed(server, modrinth):
@@ -636,3 +636,251 @@ def test_a_library_takes_the_mods_that_need_it_only_when_told_to(server, library
     assert s.c.post("/api/servers/alpha/problem/fix", {**press, "with_needers": True})[0] == 200
     assert picked() == sorted(set(before) - set(goes))
     assert s.start()["state"] == "running" and s.jars() == stays
+
+
+# ------------------------------------------------------------- each mod by itself (#657, #659, #660, #661)
+NEEDED = "is still installed, though it's off the mod list: the server didn't start without it."
+
+
+def remove(s, *slugs: str) -> None:
+    """Remove, on the Mods page."""
+    for slug in slugs:
+        assert s.c.post("/api/servers/alpha/mods/remove", {"source": "modrinth", "id": slug})[0] == 200
+
+
+def update(s, how: str = "Update") -> dict:
+    """Press Update, or (``look``) Craft Conductor's own check, with Start with the computer on: how it is after it."""
+    status = lambda: s.c.get("/api/servers/alpha/status")[1]  # noqa: E731
+    s.d.last_job, s.d.autostart = None, how == "look"
+    if how == "look":
+        assert s.d.submit("update check", s.d.check_for_updates, False, None)
+    else:
+        assert s.c.post("/api/servers/alpha/updates/apply", {})[0] == 200
+    wait_for(lambda: s.d.last_job is not None and status()["job"] is None, timeout=90)
+    s.d.autostart = False
+    return status()
+
+
+def needs_bad_mod(s, *more: str) -> None:
+    """Bad Mod was removed, and is back: the server doesn't start without it."""
+    s.blame("!badmod-1.0.jar|it is needed")
+    remove(s, "badmod")
+    now = s.start()
+    assert now["state"] == "running" and "badmod-1.0.jar" in s.jars() and s.d.m.lock.needed == ["modrinth:BADBADBA"]
+    assert now["last_job"]["message"].split("\n")[-1] == f"Bad Mod {NEEDED}"  # (said, where Start was pressed)
+    s.blame("!badmod-1.0.jar|it is needed", *more)
+
+
+@AUTO
+@pytest.mark.parametrize("how", ["Start", "Update", "look"])
+def test_a_guess_is_not_taken_along_with_the_mod_to_blame(server, how, auto):
+    """Extra stops the server. Bad Mod was removed too, once, and the server needs it: that one is tried first (#659)."""
+    s = server
+    if how == "look" and not auto:
+        pytest.skip("Craft Conductor's own look changes nothing then")
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    s.blame(f"extra-1.0.jar|{BUG}", "!badmod-1.0.jar|it is needed")
+    p = s.start()["problem"]
+    remove(s, "badmod")
+    s.press_remove(p, "Extra")
+    now = s.start() if how == "Start" else update(s, how)
+    assert now["state"] == "running" and "badmod-1.0.jar" in s.jars() and "extra-1.0.jar" not in s.jars(), now
+    assert NEEDED in now["last_job"]["message"]
+
+
+def test_remove_again_is_for_that_mod_only(server):
+    """Extra was tried and put back, as it wasn't sure who stopped the server; then it goes for good, and Bad Mod, removed
+    once meanwhile, doesn't go with it (#659)."""
+    s, m = server, server.d.m
+    s.blame("!badmod-1.0.jar|it is needed")
+    remove(s, "badmod", "extra")
+    assert s.start()["state"] == "running" and {"badmod-1.0.jar", "extra-1.0.jar"} <= s.jars()
+    s.d.stop_server()
+    m.took_off("modrinth:BADBADBA")  # (that one is a first press again)
+    assert m.take_off_again("modrinth:OPTIONAL") and m.lock.blamed == ["modrinth:OPTIONAL"]
+    assert {x.key for x in m.lock.mods} - {x.key for x in m.without_unlisted().mods} == {"modrinth:OPTIONAL"}
+    assert s.start()["state"] == "running" and "badmod-1.0.jar" in s.jars() and "extra-1.0.jar" not in s.jars()
+
+
+@pytest.mark.parametrize("noted", [None, "broken", [1], {"a": 1}], ids=["by an earlier version", "a word", "numbers", "names"])
+def test_a_lock_file_that_does_not_say_which_mod_was_to_blame(server, noted):
+    """Then nobody is: the removed mod is tried first, and Remove once more is for good."""
+    s, m = server, server.d.m
+    s.blame(f"badmod-1.0.jar|{BUG}", f"extra-1.0.jar|{BUG}")
+    p = s.start()["problem"]
+    assert m.lock.blamed == ["modrinth:BADBADBA"] == lockmod.load(m.config.root).blamed
+    path = m.config.root / lockmod.LOCK_NAME
+    data = json.loads(path.read_text())
+    del data["blamed"]
+    path.write_text(json.dumps(data if noted is None else {**data, "blamed": noted}))
+    m.lock = lockmod.load(m.config.root)
+    assert m.lock.blamed == [] and m.didnt_start()
+    s.press_remove(p, "Bad Mod")
+    p = s.start()["problem"]
+    assert "badmod-1.0.jar" in s.jars()
+    s.press_remove(p, "Bad Mod")
+    assert s.start()["problem"]["title"] == "Extra stopped the server" and "badmod-1.0.jar" not in s.jars()
+
+
+@pytest.mark.parametrize("how", ["Start", "Update", "look"])
+def test_an_update_goes_in_beside_a_mod_that_stays(server, modrinth, how):
+    """With Auto-update on. Bad Mod is off the list and the server needs it: the others' updates, and a mod that's added, go in,
+    and it's said that Bad Mod is still there (#657)."""
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    modrinth.versions["GOODGOOD"].pop(), modrinth.versions["SHAREDLI"].pop()
+    modrinth._publish("GOODGOOD"), modrinth._publish("SHAREDLI")
+    needs_bad_mod(s)
+    before = s.jars()
+    now = update(s)
+    assert now["last_job"]["message"] == "up to date" and s.jars() == before  # (nothing to do isn't an occasion to say it)
+    modrinth.version("GOODGOOD", "1.1", ["1.21.1"], filename="good-1.1.jar", deps=["SHAREDLI"])
+    modrinth.project("ADDEDADD", "added", "Added Mod")
+    modrinth.version("ADDEDADD", "1.0", ["1.21.1"], filename="added-1.0.jar")
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "added"})[0] == 200
+    if how == "Start":
+        s.d.stop_server()
+    now = s.start() if how == "Start" else update(s, how)
+    assert now["state"] == "running" and s.jars() == before - {"good-1.0.jar"} | {"good-1.1.jar", "added-1.0.jar"}, now
+    assert now["last_job"]["ok"] and now["last_job"]["message"].split("\n")[1:] == [f"Bad Mod {NEEDED}"]
+
+
+def test_the_same_mod_from_another_site_takes_its_place(server):
+    """The one that was put back isn't kept beside it: two of one mod don't start."""
+    s, m = server, server.d.m
+    needs_bad_mod(s)
+    plan = m.planner().plan_for("1.21.1")
+    assert "badmod-1.0.jar" in {x.filename for x in plan.mods} and "itslib-1.0.jar" in {x.filename for x in plan.mods}
+    planner = m.planner()
+    planner.config.mods.append(configmod.ModSpec("modrinth", "extra"))
+    for x in m.lock.mods:
+        if x.key == "modrinth:BADBADBA":
+            x.name = "Extra"  # (as the list has it, from the other site)
+    assert "badmod-1.0.jar" not in {x.filename for x in planner.plan_for("1.21.1").mods}
+
+
+def test_a_mod_that_is_added_and_removed_again_is_tried_again(server):
+    """It was put back once; since then it may well do without."""
+    s = server
+    needs_bad_mod(s)
+    s.d.stop_server()
+    s.blame()
+    assert s.start()["state"] == "running" and "badmod-1.0.jar" in s.jars()  # (nothing has changed: it isn't tried)
+    s.d.stop_server()
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "badmod"})[0] == 200
+    remove(s, "badmod")
+    assert s.start()["state"] == "running" and s.jars() == REST
+
+
+@pytest.mark.parametrize("why", ["**** FAILED TO BIND TO PORT!", "There is not enough space on the disk"])
+def test_a_try_that_met_something_else_does_not_keep_the_mod(server, why):
+    """A taken port says nothing about the mod: the next update takes it off."""
+    s, m = server, server.d.m
+    s.blame("|" + why)
+    remove(s, "badmod")
+    assert s.start()["state"] == "stopped" and "badmod-1.0.jar" in s.jars() and m.lock.needed == []
+    s.blame()
+    assert update(s)["last_job"]["ok"] and "badmod-1.0.jar" not in s.jars()
+
+
+def give_up(s, monkeypatch) -> dict:
+    """The server runs, crashes, and doesn't start any more over Bad Mod, until Craft Conductor gives up (here: at once)."""
+    monkeypatch.setattr(daemon, "MAX_CRASHES", 1)
+    told = []
+    s.d.m.notifier.listeners.append(told.append)
+    assert s.start()["state"] == "running"
+    s.blame(f"badmod-1.0.jar|{BUG}")
+    s.d.proc.proc.kill()
+    wait_for(lambda: any("not restarting" in x for x in told) and s.d.job is None, timeout=60)
+    s.d.crashes.clear()
+    return s.c.get("/api/servers/alpha/status")[1]
+
+
+@pytest.mark.parametrize("then, runs", [("Update", True), ("look", True), ("Stop, Update", False), ("hours over, Update", False),
+                                        ("only an update, look", False), ("only an update, Update", True)])
+def test_an_update_starts_a_server_that_gave_up(server, modrinth, monkeypatch, then, runs):
+    """Not someone who stopped it: the mod to blame goes with the update, and it's started again (#660)."""
+    import datetime
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    now = give_up(s, monkeypatch)
+    assert now["state"] == "stopped" and not now["want_running"] and now["problem"]["title"] == "Bad Mod stopped the server", now
+    modrinth.version("GOODGOOD", "1.2", ["1.21.1"], filename="good-1.2.jar")
+    if "only an update" in then:
+        s.blame()  # (whatever it was)
+    else:
+        s.press_remove(now["problem"], "Bad Mod")
+    if "Stop" in then:
+        s.d.stop_server()
+    if "hours" in then:
+        monkeypatch.setattr(s.d, "_run_schedules", lambda idle: None)  # (by this computer's clock)
+        s.d.m.config.schedule.hours_on, s.d.m.config.schedule.hours, s.d._hours_was_on = True, ["tue 10:00-11:00"], True
+        s.d._run_hours(datetime.datetime(2026, 12, 22, 12, 0), True)
+    now = update(s, then.rsplit(" ", 1)[-1])
+    assert now["state"] == ("running" if runs else "stopped"), now
+    assert "good-1.2.jar" in s.jars() and ("badmod-1.0.jar" in s.jars()) == ("only an update" in then)
+    assert (now["problem"] is None) == ("only an update" not in then), now  # (a crash's stays, unless its mod is gone)
+
+
+@AUTO
+def test_a_library_of_a_mod_that_is_off_the_list(server, auto):
+    """Bad Mod was removed, tried without and put back. Its Library stops the server: Remove asks, and takes both (#661)."""
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    needs_bad_mod(s)
+    s.d.stop_server()
+    s.blame(f"itslib-1.0.jar|{BUG}")
+    p = s.start()["problem"]
+    assert p["title"] == "Its Library stopped the server"
+    press = {"kind": "remove-mod", "filename": "itslib-1.0.jar"}
+    status, body, _ = s.c.post("/api/servers/alpha/problem/fix", press)
+    assert (status, body.get("confirm")) == (409, "needed-by"), body
+    assert body["error"] == "Its Library is needed by Bad Mod, so removing it removes that mod too. Continue?"
+    status, body, _ = s.c.post("/api/servers/alpha/problem/fix", {**press, "with_needers": True})
+    assert (status, body["message"]) == (200, "Its Library is off the list already: it's gone at the next start")
+    now = s.start()
+    assert now["state"] == "running" and now["problem"] is None and not {x for x in s.jars() if x.startswith(("badmod", "itslib"))}, now
+
+
+def test_a_library_takes_a_mod_that_was_not_tried_along_only_after_a_try(server):
+    """Bad Mod is off the list and needed, Good Mod is on it: both need Shared Library. Good Mod was never tried without."""
+    s, m = server, server.d.m
+    needs_bad_mod(s)
+    s.d.stop_server()
+    s.d.problem = {"kind": "crash", "cause": "mod", "title": "x", "words": "x", "evidence": "x", "time": 0.0, "actions": [
+        {"kind": "remove-mod", "filename": "sharedlib-1.0.jar", "name": "Shared Library", "label": "Remove Shared Library"}]}
+    press = {"kind": "remove-mod", "filename": "sharedlib-1.0.jar"}
+    status, body, _ = s.c.post("/api/servers/alpha/problem/fix", press)
+    assert status == 409 and body["error"].startswith("Shared Library is needed by Good Mod, Bad Mod, so removing it"), body
+    assert s.c.post("/api/servers/alpha/problem/fix", {**press, "with_needers": True})[0] == 200
+    assert m.lock.blamed == [] and m.lock.needed == []
+    before = s.jars()
+    assert s.start()["state"] == "running" and s.jars() == before
+
+
+FABRIC = ("[12:00:01] [main/ERROR]: Incompatible mods found!\nnet.fabricmc.loader.impl.FormattedException: Some of your mods are "
+          "incompatible with the game or each other!\nA potential solution has been determined, this may resolve your problem:\n\t - {fix}\n"
+          "More details:\n\t - {said}\n\tat net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:51) ~[loader.jar:?]")
+ENTRY = "[12:00:01] [main/ERROR]: Failed to start the minecraft server\njava.lang.RuntimeException: Could not execute entrypoint stage 'main'"
+
+
+@pytest.mark.parametrize("said, blamed", [
+    (FABRIC.format(fix="Replace mod 'Good' (good) 1.0 with any version that is compatible with 'Extra' (extra)",
+                   said="Mod 'Extra' (extra) 1.0 is incompatible with any version of mod 'Good' (good), but a matching version is present: 1.0!"),
+     {"good.jar", "extra.jar"}),
+    (FABRIC.format(fix="Install good, any version.", said="Mod 'Extra' (extra) 1.0 requires any version of good, which is missing!"), {"extra.jar"}),
+    (FABRIC.format(fix="Replace mod 'Good' (good) 1.0 with version 2.0 or later.",
+                   said="Mod 'Extra' (extra) 1.0 requires version 2.0 or later of mod 'Good' (good), but only the wrong version is present: 1.0!"),
+     None),
+    (ENTRY + " due to errors, provided by 'extra' at 'com.extra.Main'!\n\tat com.good.Api.call(Api.java:3) ~[good.jar:?]", {"extra.jar"}),
+    (ENTRY + "\n\tat com.good.Api.call(Api.java:3) ~[good.jar:?]\n\tat com.extra.Main.init(Main.java:3) ~[extra.jar:?]", set()),
+    (ENTRY + "\n\tat com.good.Api.call(Api.java:3) ~[good.jar:?]", {"good.jar"}),
+], ids=["two that don't go together", "one asks for what's missing", "another version", "its name, and another in the trace",
+        "two in the trace", "one in the trace"])
+def test_the_mods_that_a_start_failed_over(tmp_path, said, blamed):
+    """Both of two that don't go together; the one that asks for a missing mod, not that one; and no guess between two."""
+    (tmp_path / "mods").mkdir()
+    for slug in ("good", "extra"):
+        (tmp_path / "mods" / f"{slug}.jar").write_bytes(_fabric(slug))
+    got = explain.over_which_mods(said.split("\n"), tmp_path, [])
+    assert "extra.jar" in got if blamed is None else got == blamed, got

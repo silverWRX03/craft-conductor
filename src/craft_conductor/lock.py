@@ -41,6 +41,8 @@ class Lock:
     undone: dict[str, list[str]] = field(default_factory=dict)
     #: what the last start was tried with, if it surely failed over a mod there (Manager.didnt_start)
     didnt_start: list[str] = field(default_factory=list)
+    #: the mods (keys) that start failed over, or that Remove was pressed again for (Manager._for_good): only with didnt_start
+    blamed: list[str] = field(default_factory=list)
     #: the mods (keys) that were taken off and are back, as the server didn't start then: until Remove is pressed again
     needed: list[str] = field(default_factory=list)
     #: the mods (keys) that Remove or Move to Players was pressed for, until they're on the list again (Manager._surely_off)
@@ -67,6 +69,7 @@ class Lock:
             "failed_plans": self.failed_plans,
             "undone": self.undone,
             "didnt_start": self.didnt_start,
+            "blamed": self.blamed,
             "needed": self.needed,
             "taken_off": self.taken_off,
             "updated_at": self.updated_at,
@@ -89,6 +92,7 @@ class Lock:
             failed_plans=d.get("failed_plans", {}),
             undone=undone_mods(d.get("undone")),
             didnt_start=d.get("didnt_start", []),
+            blamed=blamed_mods(d.get("blamed")),
             needed=d.get("needed", []),
             taken_off=d.get("taken_off", []),
             updated_at=d.get("updated_at"),
@@ -99,6 +103,11 @@ def undone_mods(data: object) -> dict[str, list[str]]:
     """``Lock.undone`` as read from a file: what isn't written right is left out."""
     return {k: v for k, v in data.items() if isinstance(v, list) and v and all(isinstance(x, str) for x in v)} \
         if isinstance(data, dict) else {}
+
+
+def blamed_mods(data: object) -> list[str]:
+    """``Lock.blamed`` as read from a file: nobody when it isn't written right."""
+    return data if isinstance(data, list) and all(isinstance(x, str) for x in data) else []
 
 
 def load(root: Path) -> Lock:

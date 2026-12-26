@@ -98,11 +98,14 @@ class Result:
     # The owner's own mod files that were kept, switched off: with the name of one of the update's, or not in the backup.
     aside: list[str] = field(default_factory=list)
     added: list[str] = field(default_factory=list)
+    stays: list[str] = field(default_factory=list)  # the mods that were taken off and are still there (still_there)
 
     @property
     def text(self) -> str:
         """The message, with what was kept on a line of its own (the page translates a message line by line)."""
         kept = []
+        if self.stays:
+            kept.append(still_there(self.stays))
         if self.aside:
             kept.append(ownfiles.same_name(self.aside))
         if self.added:
@@ -110,6 +113,16 @@ class Result:
         return "\n".join([self.message, *kept])
 
 
+def still_there(names: list[str]) -> str:
+    """What's said of the mods that are off the mod list and stay, as the server needs them."""
+    if len(names) == 1:  # (written out: the page translates each)
+        return f"{names[0]} is still installed, though it's off the mod list: the server didn't start without it."
+    return f"{', '.join(names)} are still installed, though they're off the mod list: the server didn't start without them."
+
+
+# What Java and Windows or Linux say when there's no memory or no room (explain.py knows the other causes that are no mod's).
+_NO_ROOM = re.compile(r"insufficient memory for the Java Runtime|Could not reserve enough space|No space left on device|"
+                      r"not enough space on the disk", re.I)
 _WORST_LINE = re.compile(r"error|exception|fatal|could not|cannot|failed|crash", re.I)
 
 
@@ -247,10 +260,10 @@ class Manager:
         with self._noting:
             self._journal_write({"title": title, "archive": str(archive) if archive else None, "lock": self._lock_stamp(),
                                  "plan": "" if plan.changes(self.lock).empty else plan.fingerprint,
-                                 "undone": self._new_in(plan), "needed": self._off_in(plan), "started": time.time()})
+                                 "undone": self._new_in(plan), "started": time.time()})
 
-    def _off_in(self, plan: Plan) -> list[str]:
-        """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if it's undone."""
+    def off_in(self, plan: Plan) -> list[str]:
+        """The mods ``plan`` takes off because the owner did, as ``Lock.needed`` keeps them if the server doesn't start."""
         stay = {x.key for x in plan.mods}
         return [key for key in self._off_list() if key not in stay]
 
@@ -317,7 +330,7 @@ class Manager:
             lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         # (what's here now is yet to be started, #650)
-        self._note(didnt_start=[], needed=list(dict.fromkeys([*self.lock.needed, *needed])))
+        self._note(didnt_start=[], blamed=[], needed=list(dict.fromkeys([*self.lock.needed, *needed])))
         return packupdate.recover(self, went_in)
 
     def recover(self) -> str | None:
@@ -551,67 +564,115 @@ class Manager:
             for key in held:
                 del off[key]
 
-    def going_mods(self) -> list[ModFile]:
-        """The unlisted mods that go now. While the server doesn't start, not one that may be needed once it does."""
-        return self.unlisted_mods(self.lock.needed if self.didnt_start() else ())
+    def _without(self, keys: Collection[str]) -> Plan:
+        """What's installed without these mods, and without what only they needed."""
+        return Plan(self.lock.minecraft or "", self.lock.loader or "", self.lock.loader_version).only_new(self.lock, keys, add=False)
+
+    def _go_with(self, keys: Collection[str]) -> set[str]:
+        """The installed mods (keys) that go when these do: they themselves, and what only they needed."""
+        return {m.key for m in self.lock.mods} - {m.key for m in self._without(keys).mods}
+
+    def asking_for(self, key: str) -> set[str]:
+        """The installed mods (keys) that can't do without this one: what needs it, what needs those, and so on."""
+        out: set[str] = set()
+        todo = [key]
+        while todo:
+            one = todo.pop()
+            more = {m.key for m in self.lock.mods if one in {f"{m.source}:{d}" for d in m.dependencies}} \
+                | {m.dependency_of for m in self.lock.mods if m.key == one and m.dependency_of}  # (found on another site)
+            todo += more - out
+            out |= more
+        return out - {key}
+
+    def _for_good(self, off: Collection[str]) -> set[str]:
+        """Of the mods that were taken off (``off``), the ones that go for good, without a try: the ones the last start surely
+        failed over, or that Remove was pressed again for. Each with the mods that can't do without it and what only they
+        needed; any other one is tried first (#659). Not one that was put back: Remove says that it may go."""
+        if not self.lock.blamed or not self.didnt_start():
+            return set()
+        going = self._go_with([m.key for m in self.unlisted_mods([m.key for m in self.lock.mods if m.key not in off or m.key in self.lock.needed])])
+        over = {x for key in going & set(self.lock.blamed) for x in (key, *self.asking_for(key))}
+        return self._go_with(over & going & set(off))
 
     def _surely_off(self) -> set[str]:
-        """The mods (keys) that go without asking their site: moved to Players, or taken off with Remove. Not that one
-        while the list has a name that isn't known to be another mod's: it may be the same mod, added again (#650)."""
+        """The mods (keys) that go without asking their site: moved to Players, taken off with Remove, or put back since. Not that
+        one while the list has a name that isn't known to be another mod's: it may be the same mod, added again (#650)."""
         lock, players = self.lock, self.config.client.only
         named = {x for m in [*lock.mods, *lock.players] for x in (m.key, m.listed_as)} \
             | {*lock.skipped, *lock.left_out_as, *lock.left_out_as.values()}
         unsure = {s.label: s.source for s in self.config.mods if s.label not in named}
-        return {k for k, m in self._off_list().items() if k in players or k in lock.taken_off
+        return {k for k, m in self._off_list().items() if k in players or k in (*lock.taken_off, *lock.needed)
                 and not any(source == m.source and self._found.get(label, k) == k for label, source in unsure.items())}
+
+    def without_broken(self) -> Plan | None:
+        """What's installed without the mods that go for good (None: there's none), which is done first: neither a try nor an
+        update can work with one of those there."""
+        return self._plan_without(self._for_good(self._surely_off()))
 
     def without_unlisted(self) -> Plan | None:
         """What's installed without the mods that the owner took off, for when no check can say what all the others would
-        be (#650). None: there's none, or the server didn't start without them (while it runs with them, once is enough)."""
-        lock, players, sure = self.lock, self.config.client.only, self._surely_off()
-        off = self.unlisted_mods([m.key for m in lock.mods if m.key not in sure or (m.key in lock.needed and self.didnt_start())])
-        plan = Plan(lock.minecraft or "", lock.loader or "", lock.loader_version).only_new(lock, [m.key for m in off], add=False)
+        be (#650): the ones that go for good; or else the ones that weren't tried yet; or else the ones that were put back, while
+        the server starts. None: there's none, or it was tried (once is enough, until something else has changed)."""
+        broken, sure = self.without_broken(), self._surely_off()
+        if broken is not None:
+            return broken
+        plan = self._plan_without(sure - set(self.lock.needed)) or (None if self.didnt_start() else self._plan_without(sure))
+        return plan if plan is not None and plan.fingerprint not in self.lock.failed_plans else None
+
+    def _plan_without(self, keys: Collection[str]) -> Plan | None:
+        lock, players = self.lock, self.config.client.only
+        off = self.unlisted_mods([m.key for m in lock.mods if m.key not in keys])
+        if not off:
+            return None
+        plan = self._without([m.key for m in off])
         # (what's left off the server already is as it was noted)
         plan.players, plan.dropped = lock.players, [
             Blocker(k, lock.client_only.get(k, k), why, False, client_only=k in lock.client_only, config=lock.left_out_as.get(k))
             for k, why in lock.skipped.items()] + [now_players(m.key, m.name, m.listed_as) for m in off if m.key in players]
-        return plan if off and (plan.fingerprint not in lock.failed_plans or self.didnt_start()) else None
+        return plan
 
-    def took_off(self, name: str) -> None:
-        """Remove or Move to Players was pressed for a mod (its key, or as the mod list had it): it goes, whatever came of
-        that before."""
-        keys = [m.key for m in self.lock.mods if name in (m.key, m.listed_as)]
+    def took_off(self, *names: str) -> None:
+        """Remove or Move to Players was pressed for these mods (their keys, or as the mod list had them): it's tried
+        without them, whatever came of that before."""
+        keys = [m.key for m in self.lock.mods if {m.key, m.listed_as} & set(names)]
         self._note(taken_off=list(dict.fromkeys([*self.lock.taken_off, *keys])), needed=[k for k in self.lock.needed if k not in keys])
+        plan = self._plan_without(self._surely_off() - set(self.lock.needed))
+        if plan is not None:
+            self._note(failed_plans={k: v for k, v in self.lock.failed_plans.items() if k != plan.fingerprint})
 
     def take_off_again(self, key: str) -> bool:
-        """Remove was pressed for a mod that's off the list already: whether it goes with the next start. For good if it was
-        tried without it and put back, as after a start that surely failed over it, whatever that one's words were (#650)."""
-        tried, before = key in self.lock.needed, self.lock.didnt_start
-        self.took_off(key)
-        plan = self.without_unlisted()
-        if tried or plan is None:
-            self._note(didnt_start=self._starts_with())
-            plan = self.without_unlisted()
-        if plan is not None and key not in {m.key for m in plan.mods}:
-            return True
-        self._note(didnt_start=before)
-        return False
+        """Remove was pressed for a mod that's off the list already, or that only such ones need: whether it goes with the next
+        start. For good if it was tried without them and they were put back, as after a start that surely failed over it,
+        whatever that one's words were (#650). Only this one: not all that are off the list (#659)."""
+        off = {key, *self.asking_for(key)} & set(self._off_list())
+        tried = bool(off) and off <= set(self.lock.needed)
+        self.took_off(*off)
+        if key not in self._go_with([m.key for m in self.unlisted_mods([m.key for m in self.lock.mods if m.key not in self._surely_off()])]):
+            return False
+        if tried:
+            self._note(didnt_start=self._starts_with(), blamed=[*(self.lock.blamed if self.didnt_start() else []), key])
+        return True
+
+    def _still_there(self, keys: Collection[str]) -> list[str]:
+        """The names of the mods (``keys``) that were taken off and are still there, or there again."""
+        return [m.name for k, m in self._off_list().items() if k in keys]
 
     def _starts_with(self) -> list[str]:
         """What a start is tried with: what's installed, and the owner's own mod files."""
         return [installed(self.lock).fingerprint, *self.unmanaged_jars()]
 
     def didnt_start(self) -> bool:
-        """Whether the last start failed over what's there now: then nothing that works is lost with a mod that's taken
-        off, and it isn't put back when the server doesn't start without it either (#650)."""
+        """Whether the last start failed over what's there now: then nothing that works is lost with a mod that it failed
+        over, and that one isn't put back when the server doesn't start without it either (#650)."""
         return self.lock.didnt_start == self._starts_with()
 
-    def _note_start(self, failed: bool) -> None:
-        """A start with what's installed begins, or it failed over a mod."""
+    def _note_start(self, over: Collection[str] | None = None) -> None:
+        """A start with what's installed begins, or it failed over a mod: ``over``, the files that were to blame."""
         off = self._off_list()
-        self._note(didnt_start=self._starts_with() if failed else [], needed=[k for k in self.lock.needed if k in off])
+        self._note(didnt_start=[] if over is None else self._starts_with(), blamed=[m.key for m in self.lock.mods if m.filename in (over or ())],
+                   needed=[k for k in self.lock.needed if k in off])
 
-    def _note(self, **notes: list[str]) -> None:
+    def _note(self, **notes: list[str] | dict[str, str]) -> None:
         with self._noting:
             if all(getattr(self.lock, k) == v for k, v in notes.items()) or self.journal_path.exists():
                 return  # (an update's note has the lock file as it was)
@@ -728,6 +789,7 @@ class Manager:
         self.last_start_lines: list[str] = []   # what Minecraft said
         self.last_start_since = float("inf")    # crash reports written after this are its own (diagnose.last_report)
         self.last_start_ended = False           # Minecraft ended by itself before it was up (#620)
+        self.last_start_cause = ""              # what was wrong, as the Dashboard has it (explain.py)
 
     def start_server(self, lock: Lock | None = None) -> ServerProcess:
         self._forget_last_start()
@@ -741,7 +803,7 @@ class Manager:
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
         leftover.hear_ctrl_c()
         if lock is None:
-            self._note_start(failed=False)
+            self._note_start()
         with self._launching:
             if self.closing:
                 raise ClosingDown()
@@ -759,11 +821,11 @@ class Manager:
             self.last_start_ended = proc.ended_by_itself()
             lines = proc.tail(400)
             self.last_start_lines = lines  # (the Dashboard explains what went wrong from these)
-            from .explain import explain, over_a_mod
+            from .explain import explain, over_a_mod, over_which_mods
             used = lock or self.lock
             old_java = (self.config.java_version or 99) < (used.java_major or 8)  # (picked by hand: it's not a mod's fault)
             if lock is None and self.last_start_ended and over_a_mod(lines, self.server_dir, self.lock.mods, proc.reports_since, old_java):
-                self._note_start(failed=True)
+                self._note_start(over_which_mods(lines, self.server_dir, self.lock.mods))
             proc.stop(self.config.server.stop_timeout)
             self.ended(proc)
             self.last_diagnosis = diagnose(lines, self.server_dir, used.mods, since=proc.reports_since)
@@ -771,6 +833,7 @@ class Manager:
             problem = explain(lines, self.server_dir, used.mods, since=proc.reports_since, kind="start", java_auto=old_java)
             tail, why = "\n".join(lines[-20:]), ""
             if problem:
+                self.last_start_cause = problem["cause"]
                 why = problem["title"]
                 log.error("%s", why)
                 tail = "\n".join([x for x in problem["evidence"].split("\n") if x not in tail] + [tail])
@@ -919,7 +982,7 @@ class Manager:
         new.loader_version = plan.loader_version
         new.java_major = staged.java_major
         new.mods = [copy.copy(m) for m in plan.mods]
-        new.didnt_start = []
+        new.didnt_start, new.blamed = [], []
         left_out(new, plan)
         return new
 
@@ -956,8 +1019,8 @@ class Manager:
         put back with the rest when it fails.
 
         With ``restart`` the upgraded (or rolled back) server is left running and
-        returned in :attr:`Result.process`. Not when only mods come off a server that didn't start with
-        them either (``didnt_start``), and that it doesn't need: they stay off, and starting it is the caller's.
+        returned in :attr:`Result.process`. Not when only mods come off that go for good (``_for_good``): they
+        stay off, and starting it is the caller's.
         """
         if make_backup and not (server is not None and server.running):
             try:
@@ -986,18 +1049,23 @@ class Manager:
         except Exception as e:
             # Nothing has been touched yet; the running server keeps running.
             return Result(False, f"could not prepare update ({title}): {e}", server)
-        for_good = staged.only_off and prepare is None and make_backup and self.didnt_start() \
-            and not {m.key for m in changes.removed} & set(self.lock.needed) and not (server is not None and server.running)
+        for_good = staged.only_off and prepare is None and make_backup and not (server is not None and server.running) \
+            and {m.key for m in changes.removed} <= self._for_good(self._off_list())
         if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
             will_boot = restart = False
         problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
-            self._note(needed=list(dict.fromkeys([*self.lock.needed, *self._off_in(plan)])))  # (as when it's tried and undone, #610)
+            off = [k for k in self.off_in(plan) if k not in self.lock.needed]
+            self._note(needed=list(dict.fromkeys([*self.lock.needed, *off])))  # (as when it's tried and undone, #610)
             reason = "\nalso: ".join(p.text for p in problems[:3])  # (a line each, which the page translates)
             more = f"\n(and {len(problems) - 3} more)" if len(problems) > 3 else ""
-            return Result(False, f"could not prepare update ({title}): the mods wouldn't start together: {reason}{more}\n"
-                          "Change the version of a mod, or remove it, in Manage Mods.", server)
+            refused = (f"could not prepare update ({title}): the mods wouldn't start together: {reason}{more}\n"
+                       "Change the version of a mod, or remove it, in Manage Mods.")
+            stays = self._still_there(off)
+            if stays:  # (said now: from here on it stays with every update, #657)
+                self.notifier.send(f"{refused}\n{still_there(stays)}")
+            return Result(False, refused, server, stays=stays)
 
         no_room = self._no_room_for_backup() if make_backup else None
         if no_room:  # (before players are warned: an update that can't be made doesn't kick them, #310)
@@ -1090,16 +1158,21 @@ class Manager:
         backup.prune(self.config.backups.dir, self.config.backups.keep)
         lines = "\n".join(changes.summary(minecraft=False))  # (the title says Minecraft's version: once, #555)
         said, kept = f"Updated: {title}\n{lines}" if lines else f"Updated: {title}", []
+        stays = self._still_there(self.lock.needed)
+        if stays:
+            kept.append(still_there(stays))
         if aside:
             kept.append(ownfiles.same_name(aside))
         self.notifier.send("\n".join([said, *kept]))
-        return Result(True, f"updated: {title}", proc, archive, aside=aside)
+        return Result(True, f"updated: {title}", proc, archive, aside=aside, stays=stays)
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool) -> Result:
         reason, own, kept = failure_reason(error), [], []
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
-        off = self._off_in(plan) if tried else []
+        # (a taken port, or no memory, says nothing about the mods that were taken off: they aren't kept for it)
+        others = self.last_start_cause in ("port", "server-ip", "memory", "eula") or any(map(_NO_ROOM.search, self.last_start_lines))
+        off = self.off_in(plan) if tried and not others else []
         if isinstance(error, PermissionError):
             error = UpgradeError(reason)
         if archive:
@@ -1132,16 +1205,18 @@ class Manager:
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         message = f"Update failed and was rolled back ({title}): {error}"
-        proc = None
+        stays, proc = self._still_there(off), None
         if restart and self.lock.installed:
             try:
                 proc = self.start_server()
             except Exception as e:
                 message += f"\nThe previous version also failed to start: {e}"
+        if stays:
+            kept.append(still_there(stays))
         if own:
             kept.append(ownfiles.added_since(own))
         self.notifier.send("\n".join([message, *kept]))
-        return Result(False, message, proc, archive, added=own)
+        return Result(False, message, proc, archive, added=own, stays=stays)
 
     # ---------------------------------------------------------------- import
     def import_existing(self) -> tuple[list[ModFile], list[str]]:
