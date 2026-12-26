@@ -63,7 +63,7 @@ views.setup = () => {
   let failed;  // (why the last try didn't finish: said until the next one, whatever redraws the form, #683)
   const renderForm = (error = failed) => {
     failed = error;
-    if (!opts) return;  // (drawn once the page's choices are loaded, #396)
+    if (!opts || st.submitted) return;  // (drawn once the page's choices are loaded, #396; never over the progress, e.g. by a list that comes in late, #690)
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
     drawForm(error);
@@ -539,19 +539,20 @@ views.setup = () => {
         }
         return;
       }
-      const r = await act(() => api("/api/setup", { method: "POST", body }).catch(async (e) => {
-        if (e.confirm !== "whitelist-off") throw e;  // (the server knows whether friends can reach it)
-        return (await whitelistOff()) ? api("/api/setup", { method: "POST", body: { ...body, whitelist_off_ok: true } }) : null;
-      }));
-      if (r) {
+      await act(async () => {
+        const r = await api("/api/setup", { method: "POST", body }).catch(async (e) => {
+          if (e.confirm !== "whitelist-off") throw e;  // (the server knows whether friends can reach it)
+          return (await whitelistOff()) ? api("/api/setup", { method: "POST", body: { ...body, whitelist_off_ok: true } }) : null;
+        });
+        if (!r) return;
         saveSetupFollowup({ id: server, friends: !!body.friends, remote: !!st.remoteAfterCreate, phase: "creating" });
         packsSettingsNote(server, st.modpack ? "due" : null);
         st.submitted = true;
         st.sent = nowSent;
         st.propsSent = propsSent;
         st.filesSent = true;  // (a retry takes out what's been taken off the form since, as for a new server)
-        renderProgress();
-      }
+        renderProgress();  // (before act looks at the server: a try that has failed by then is said, #690)
+      });
     };
 
     // How friends outside your home join is chosen on the server's Friends page, once it's made
@@ -655,8 +656,12 @@ views.setup = () => {
     setupScheduleCheck();
   };
 
+  let first = {};  // (how the server was when the page opened)
+  let before;  // (when the last job before this try ended: an answer that comes in late can still have that one, #690)
+  const settingUp = (s) => !!(s && s.job && s.job.name === "set up server");
   const renderProgress = () => {
     failed = undefined;  // (a new try)
+    before = ((status || first).last_job || {}).finished;
     const way = (opts && opts.reach) || (st.filesSent ? st.reach : "");
     const events = h("div", { class: "events" });
     let seq = 0;
@@ -734,7 +739,8 @@ views.setup = () => {
   (async () => {
     if (formless) {
       const s = status || await api("/api/status").catch(() => ({}));
-      if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; waitForOwner(); }
+      first = s;
+      if (settingUp(s)) { st.submitted = true; renderProgress(); } else { st.submitted = false; waitForOwner(); }
       return;
     }
     opts = await api(isNew ? "/api/hub/setup" : "/api/setup").catch((e) => { toast(e.message, true); return null; });
@@ -783,17 +789,19 @@ views.setup = () => {
     if (st.network_access === null) st.network_access = opts.network_access;
     if (opts.versions_error) toast(opts.versions_error, true);
     const s = status || (server ? await api("/api/status").catch(() => ({})) : {});
-    if (s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(); }
+    first = s;
+    if (settingUp(s)) { st.submitted = true; renderProgress(); } else { st.submitted = false; renderForm(); }
   })();
 
   $("#main").replaceChildren(main);
   return {
     refresh: () => { if (opts && !st.submitted) renderForm(); },
-    // (someone without the form: setup started while they had this page open, so show its progress)
-    onStatus: (s) => { if (formless && !st.submitted && s.job && s.job.name === "set up server") { st.submitted = true; renderProgress(); } },
+    // (setup was started in another window while this page was open: show its progress; what's chosen here stays in the form)
+    onStatus: (s) => { if ((formless || opts) && !st.submitted && !st.creating && settingUp(s)) { st.submitted = true; renderProgress(); } },
     onJobDone: () => {
       const last = status && status.last_job;
       if (!last || last.name !== "set up server") return;
+      if (settingUp(status) || (st.submitted && last.finished === before)) return;  // (an earlier try's end, not this one's: #690)
       if (modManagerOpen && modManagerOpen.owner === "manual-downloads") closeModManager(true);
       if (last.ok) setupFinished();
       else if (formless) { st.submitted = false; clearTimers(); every(2000, refreshStatus); waitForOwner(last.message); }
