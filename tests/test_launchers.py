@@ -53,6 +53,34 @@ def test_prism_instance(tmp_path, joiner):
     assert not (inst / ".minecraft" / "mods" / "a.jar").exists()
 
 
+@pytest.mark.parametrize("name, written", [
+    ("Weekend Survival", "Weekend Survival"), ("Survival, creative and more", '"Survival, creative and more"'),
+    ("Fun; no griefing", '"Fun; no griefing"'), ('The 12" club', '"The 12\\" club"'), ("back\\slash", '"back\\\\slash"'),
+    ("a=b", "a=b"), ("@home", "@@home"), ("Zoë's café", "Zoë's café"), ("two\nlines", "two lines")])
+def test_a_servers_name_in_prisms_settings_is_written_as_prism_does(tmp_path, joiner, name, written):
+    """A comma, a semicolon or quotes in it left Prism without the name, or without what comes after it (#719)."""
+    for _ in range(2):  # (again: the file that's there is read first)
+        launchers.install_prism(joiner, {**pack(mods=[]), "name": name}, "club", tmp_path)
+        lines = (tmp_path / "instances" / "craft-conductor-club" / "instance.cfg").read_text(encoding="utf-8").splitlines()
+        assert [x for x in lines if x.startswith("name=")] == [f"name={written}"]
+        assert "JoinServerOnLaunchAddress=mc.example.com" in lines and "MaxMemAlloc=4096" in lines
+    assert launchers.ini_text(written) == " ".join(name.splitlines())   # (as the uninstall list shows it)
+
+
+def test_a_game_installed_before_with_a_name_prism_couldnt_read_is_updated_in_place(tmp_path, joiner):
+    from craft_conductor.uninstall import _instance_name
+    named = {**pack(mods=[]), "name": 'Fun; no "griefing"'}
+    launchers.install_prism(joiner, named, "fun", tmp_path)
+    cfg = tmp_path / "instances" / "craft-conductor-fun" / "instance.cfg"
+    lines = cfg.read_text(encoding="utf-8").splitlines()
+    assert _instance_name(cfg.parent) == named["name"]
+    cfg.write_text("\n".join(f"name={named['name']}" if x.startswith("name=") else x for x in lines) + "\n", encoding="utf-8")
+    assert _instance_name(cfg.parent) == named["name"]   # (written by 0.31.4, without quotes)
+    launchers.install_prism(joiner, named, "fun", tmp_path)
+    assert cfg.read_text(encoding="utf-8").splitlines() == lines
+    assert [x.name for x in (tmp_path / "instances").iterdir()] == ["craft-conductor-fun"]
+
+
 def test_prism_instance_goes_to_prisms_own_instances_folder(tmp_path, joiner):
     """Prism's Folders settings can move instances to another drive (InstanceDir in prismlauncher.cfg,
     each backslash doubled): the instance goes there, or Prism never shows it."""

@@ -18,6 +18,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -194,6 +195,25 @@ PRISM_COMPONENTS = {
 }
 
 
+def _ini_value(text: str) -> str:
+    """Text as Prism's settings files hold it (Qt's INI format, #719): in quotes when it has a sign that means something
+    there (a comma makes a list, a semicolon a comment)."""
+    text = " ".join(text.splitlines())
+    if text.startswith("@"):  # (a value of another kind starts with one)
+        text = "@" + text
+    if text != text.strip() or re.search(r'[,;"\\]', text):
+        return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return text
+
+
+def ini_text(value: str) -> str:
+    """What _ini_value (or Prism) wrote, as text; one written without quotes, as before #719, as it is."""
+    value = value.strip()
+    if len(value) > 1 and value[0] == value[-1] == '"':
+        value = re.sub(r'\\(["\\])', r"\1", value[1:-1])
+    return value[1:] if value.startswith("@@") else value
+
+
 def install_prism(joiner: "Joiner", pack: dict, slug: str, data_dir: Path) -> dict:
     """An instance in Prism's instances folder (re-running updates it in place)."""
     inst = prism_instances(data_dir) / f"craft-conductor-{slug}"
@@ -211,9 +231,9 @@ def install_prism(joiner: "Joiner", pack: dict, slug: str, data_dir: Path) -> di
             k, sep, v = line.partition("=")
             if sep and not line.startswith("["):
                 old[k] = v
-    old.update({"ConfigVersion": "1.2", "InstanceType": "OneSix", "name": pack["name"],
+    old.update({"ConfigVersion": "1.2", "InstanceType": "OneSix", "name": _ini_value(pack["name"]),
                 "JoinServerOnLaunch": "true" if pack["address"] else "false",
-                "JoinServerOnLaunchAddress": pack["address"], "OverrideMemory": "true",
+                "JoinServerOnLaunchAddress": _ini_value(pack["address"]), "OverrideMemory": "true",
                 "MaxMemAlloc": str(memory), "MinMemAlloc": old.get("MinMemAlloc", "512")})
     old.setdefault("iconKey", "default")
     # (one setting per line: a value with a line break would start another setting)

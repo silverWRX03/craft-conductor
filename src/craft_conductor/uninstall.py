@@ -2156,11 +2156,12 @@ def _minecraft_part(inv: Inventory) -> Part | None:
 
 
 def _instance_name(folder: Path) -> str:
+    from .launchers import ini_text
     try:
         for line in (folder / "instance.cfg").read_text(encoding="utf-8", errors="replace").splitlines():
             key, sep, value = line.partition("=")
-            if sep and key.strip() == "name" and value.strip():
-                return value.strip()
+            if sep and key.strip() == "name" and (name := ini_text(value).strip()):
+                return name
     except OSError:
         pass
     return folder.name
