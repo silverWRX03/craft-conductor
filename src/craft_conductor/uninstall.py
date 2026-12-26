@@ -950,8 +950,7 @@ def game_dir(root: Path) -> Path:
     return _table_dir(root, _server_toml(root), "server", "server")
 
 
-def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Runner | None, look: bool = True) -> Inventory:
-    """Everything read about ``home``. ``look``: also through all that goes, for backups that no settings name."""
+def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Runner | None) -> Inventory:
     state_dir = home / configmod.STATE_DIR
     data, places, servers = _found(home)
     inv = Inventory(home=home, state_dir=state_dir, user_home=_user_home(env), choices=choices, env=env, runner=runner,
@@ -971,7 +970,7 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
         inv.stay([places["servers"]])
     if not choices.backups:
         inv.stay([*([places["backups"]] if places["backups"] else []), *inv.raw_backup_dirs(), *inv.backup_dirs(),
-                  *inv.copy_dirs(), *inv.find_older(goes if look else [])])
+                  *inv.copy_dirs(), *inv.find_older(goes)])
     if not choices.exports:
         inv.stay([places["exports"], *exports])
     if choices.keep_lockbox_key:
@@ -2407,8 +2406,7 @@ def run_elsewhere(root: Path, own_pid: int | None = None) -> bool:
 def what_goes(home: Path, env: Mapping[str, str] | None = None, choices: Choices | None = None) -> tuple[list[str], int]:
     """The servers (ids) that are deleted when they're ticked, and how many worlds: said in the second confirmation, on
     the page and in the command. Told from the paths that go, so what stays isn't counted."""
-    inv = _inventory(Path(home), dataclasses.replace(choices or Choices(), servers=True), os.environ if env is None else env, None,
-                     look=False)  # (a folder of older backups holds no server and no world)
+    inv = _inventory(Path(home), dataclasses.replace(choices or Choices(), servers=True), os.environ if env is None else env, None)
     paths = _servers_part(inv).paths
     return inv.servers_in(paths), inv.worlds_in(paths)
 

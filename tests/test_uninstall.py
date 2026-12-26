@@ -1020,8 +1020,21 @@ def test_what_a_kept_servers_link_leads_to_in_the_settings_folder_stays(world, t
     assert (java / "java.exe").exists() and not (world["state"] / "hub.json").exists() and str(java) in parts["state"].manual
 
 
+@pytest.mark.parametrize("leads_to", ["a world", "a server"])
+def test_the_question_doesnt_count_what_a_link_among_older_backups_keeps(world, tmp_path, leads_to):
+    """It said 2 servers and 2 worlds, and one of them stayed, as the plan says (#656)."""
+    alpha, beta = world["alpha"], world["beta"]
+    _dirs(alpha, dir=tmp_path / "other-drive")
+    _link(_backup(alpha / "saves").parent / "linked", beta if leads_to == "a server" else beta / "server" / "world", _any_link_kind())
+    ids, worlds = uninstall.what_goes(world["home"], world["env"])
+    _as_planned(world, servers=True)
+    assert worlds == sum(not (r / "server" / "world" / "level.dat").exists() for r in (alpha, beta)) == 1
+    assert ids == [r.name for r in (alpha, beta) if not (r / "craft-conductor.toml").exists()]
+
+
 def test_folders_are_only_listed_once_each(world, monkeypatch):
-    """Looking for links and backups doesn't open files, and a world with many folders is looked through once for a plan."""
+    """Looking for links and backups doesn't open files, and a world with many folders is looked through once for a plan,
+    and at most once for the question."""
     for n in range(20):
         (world["alpha"] / "server" / "world" / "maps" / str(n)).mkdir(parents=True)
     seen, real = [], uninstall._look_in
@@ -1033,7 +1046,8 @@ def test_folders_are_only_listed_once_each(world, monkeypatch):
         assert len(maps) == len(set(maps)) == 21
         seen.clear()
         uninstall.what_goes(world["home"], world["env"], Choices(**choices))
-        assert not [x for x in seen if "maps" in x]
+        maps = [x for x in seen if "maps" in x]
+        assert len(maps) == len(set(maps))
 
 
 @pytest.mark.parametrize("backups", [False, True])
