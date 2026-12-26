@@ -5374,6 +5374,7 @@
   "{setting}: the modpack sets {now}.": "{setting}: el modpack pone {now}.",
   "the modpack has its own server settings; you can change them on the server's Settings page": "el modpack trae sus propios ajustes del servidor; puedes cambiarlos en la página Ajustes del servidor",
   "Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.": "Puerto: el modpack quiere {now}, que ya se usa aquí, así que se queda el tuyo: {chosen}.",
+  "Port: the modpack wants {now}, which is already used here, so the server gets a free one: {port}.": "Puerto: el modpack quiere {now}, que ya se usa aquí, así que el servidor usa uno libre: {port}.",
   "The modpack wanted remote control of the server on; it stays off.": "El modpack quería activar el control remoto del servidor; sigue desactivado.",
   "The modpack brought its own list of operators or allowed players; it wasn't used.": "El modpack traía su propia lista de operadores o jugadores permitidos; no se ha usado.",
   "{path} wasn't deleted, because {link} is kept and leads to it (a link or junction)": "{path} no se borró, porque {link} se conserva y lleva allí (un enlace o una unión)"

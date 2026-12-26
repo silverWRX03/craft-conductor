@@ -45,7 +45,7 @@ from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
 from .parts import IP_FILES, LOG_FOLDERS, OLD_PLAYER_FILES, PLAYER_FILES
 from .planner import installed
-from .properties import as_minecraft_reads, read_properties, remotely_controlled, take_over
+from .properties import as_minecraft_reads, number, read_properties, remotely_controlled, take_over, write_properties
 
 log = logging.getLogger(__name__)
 
@@ -413,8 +413,8 @@ def preview(m, version: str) -> dict:
 class Change:
     """The settings changed for a pack update, ready to be undone; ``write`` puts the pack's files in."""
 
-    def __init__(self, m, p: Plan):
-        self.m, self.p = m, p
+    def __init__(self, m, p: Plan, d=None):
+        self.m, self.p, self.d = m, p, d
         self.path = m.config.path
         self.before = self.after = None            # the settings without and with the pack's new version, once settings() wrote them
         self.files: dict[str, str] | None = None   # the new version's own files (path -> sha1), once written
@@ -425,6 +425,7 @@ class Change:
         self.beside: dict[str, str] = {}
         self.backup = ""                           # the backup made just before (its file's name)
         self.brought: dict[str, str] = {}          # the settings the pack brought, for a server that had none (_brought)
+        self.port: dict[str, object] = {}          # ... and its port, when that's used here already (_keep_port)
         self.world = False             # it had something new for a world that's there: left out
         self.written = 0
         self.archive: Path | None = None
@@ -443,7 +444,7 @@ class Change:
 
     def _so_far(self) -> dict:
         return {"name": self.p.new.name, "before": self.before, "after": self.after, "replaced": self.replaced, "beside": self.beside,
-                "settings": self.brought, "backup": self.backup, "names": {x.key: x.name for x in self.p.add + self.p.friends_add}}
+                "settings": self.brought, "port": self.port, "backup": self.backup, "names": {x.key: x.name for x in self.p.add + self.p.friends_add}}
 
     def settings(self) -> None:
         try:
@@ -592,7 +593,8 @@ class Change:
                 continue
             self.written += 1
             if not there and is_settings(server_dir, parts):
-                self.brought = _brought(server_dir)
+                self.port = _keep_port(self.d, self.m)
+                self.brought = _brought(server_dir, self.port)
                 self._note()  # (it's said also when the power goes)
             if moved is not None:
                 self.aside.append(moved.name)
@@ -630,14 +632,33 @@ class Change:
         _finish(self.m, self._record())
 
 
-def _brought(server_dir: Path) -> dict[str, str]:
+def _keep_port(d, m) -> dict[str, object]:
+    """As in setup, a pack's port that another server here or Craft Conductor uses isn't taken over (#677): the server keeps the
+    one it had, which the newest backup that has its settings knows. When none does, or that one is used too by now, it gets a
+    free one. The port the pack ``wants``, and whether the server's own is ``kept``; {}: the pack's is used."""
+    from . import snapshots
+    path, hub = m.server_dir / SERVER_SETTINGS, getattr(d, "hub", None)
+    if hub is None:
+        return {}
+    wants, used = number(read_properties(path), "server-port", 0), {*hub.ports(exclude=d.server_id), *hub.reserved_ports()}
+    if not wants or wants not in used:
+        return {}
+    notes = (snapshots.load(x) or {} for x in reversed(list_backups(m.config.backups.dir)))
+    had = next((port for x in notes if (port := number(x.get("properties") or {}, "server-port", 0))), 0)
+    kept = 0 < had < 65536 and had not in used
+    write_properties(path, {"server-port": str(had if kept else hub.free_port())})
+    return {"wants": str(wants), "kept": kept}
+
+
+def _brought(server_dir: Path, port: dict[str, object]) -> dict[str, str]:
     """Which settings the server has from a pack's server.properties, when it had none: the ones that aren't as usual, and
-    always whether there's a whitelist, each with its value in words ("": it's not for everyone who reads Activity)."""
+    always whether there's a whitelist, each with its value in words ("": it's not for everyone who reads Activity). Its port
+    too when it isn't the pack's (``port``: _keep_port)."""
     from .serverprops import BY_KEY
     from .setup import NOT_IN_ACTIVITY, SETTINGS, _same, _shown
     now, out = read_properties(server_dir / SERVER_SETTINGS), {}
     for key, usual in SETTINGS.items():
-        if key not in now or key != "white-list" and _same(key, usual, now[key]):
+        if key not in now or _same(key, usual, now[key]) and not (key == "white-list" or key == "server-port" and port):
             continue
         value = _shown(key, now[key])
         if key == "motd" and value.lower() == usual.lower():
@@ -650,14 +671,19 @@ def _brought(server_dir: Path) -> dict[str, str]:
     return out
 
 
-def _settings_said(brought: dict[str, str]) -> list[str]:
-    """What to say of them (``_brought``), as setup does of a new server's (#658)."""
+def _settings_said(brought: dict[str, str], port: dict[str, object]) -> list[str]:
+    """What to say of them (``_brought``, ``_keep_port``), as setup does of a new server's (#658)."""
     from .serverprops import BY_KEY
     from .setup import BASICS
     details = []
     if brought:
         details.append("the modpack has its own server settings; you can change them on the server's Settings page")
     for key, value in brought.items():
+        if key == "server-port" and port:
+            wants = port["wants"]
+            details.append(f"Port: the modpack wants {wants}, which is already used here, so yours stays: {value}." if port["kept"]
+                           else f"Port: the modpack wants {wants}, which is already used here, so the server gets a free one: {value}.")
+            continue
         label = BY_KEY[key].label if key in BY_KEY else BASICS.get(key, key)
         details.append(f"{label}: the modpack sets {value}." if value else f"{label}: the modpack has its own.")
     return details
@@ -721,11 +747,12 @@ def recover(m, went_in: str) -> str:
     if went_in:
         _finish(m, note["record"])
         beside = note.get("beside", {})
-        details += _settings_said(note.get("settings", {}))
+        details += _settings_said(note.get("settings", {}), note.get("port", {}))
         details += _replaced([x for x in note.get("replaced", {}) if x not in beside], list(beside.values()), _backup_there(m, note))
         return "\n".join(details)
-    if (brought := note.get("settings")) and _brought(m.server_dir) == brought:  # (they stayed: nothing was put back from a backup)
-        details += _settings_said(brought)
+    brought, port = note.get("settings"), note.get("port", {})
+    if brought and _brought(m.server_dir, port) == brought:  # (they stayed: nothing was put back from a backup)
+        details += _settings_said(brought, port)
     details += _yours_back(m, note) + _settings_back(m, note)
     m.reload_config()
     name = note.get("name")
@@ -953,10 +980,10 @@ def run(d, version: str) -> str:
         m.recover()  # (one that was cut off is put right first, as in Manager.apply: the settings are planned from)
     p = plan(m, open_version(m, version))
     with tempfile.TemporaryDirectory() as tmp:
-        change = Change(m, p)
+        change = Change(m, p, d)
         change.fetch(Path(tmp))
         message = _update(d, change)
-    details, settings = [], _settings_said(change.brought)
+    details, settings = [], _settings_said(change.brought, change.port)
     if p.add or p.dropped or p.move:
         details.append(f"{len(p.add)} mod(s) added, {len(p.dropped)} removed, {len(p.move)} moved to the pack's new file")
     if change.kept:
