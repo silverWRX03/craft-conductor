@@ -4036,6 +4036,7 @@
   "the world's folder name (level-name) isn't a plain folder name": "दुनिया के फ़ोल्डर का नाम (level-name) सादा फ़ोल्डर नाम नहीं है",
   "that's a big area: put back at most {x} × {z} blocks at a time": "यह बड़ा क्षेत्र है: एक बार में ज़्यादा से ज़्यादा {x} × {z} ब्लॉक वापस लाएँ",
   "there's nothing of that area in the backup or the world": "उस क्षेत्र का कुछ भी न बैकअप में है, न दुनिया में",
+  "the backup doesn't hold that dimension, so the world was left as it is": "बैकअप में वह आयाम नहीं है, इसलिए दुनिया जैसी है वैसी ही रखी गई",
   "pick how long the links work": "चुनें कि लिंक कितनी देर काम करेंगे",
   "pick how long the links work: 1, 3 or 7 days": "चुनें कि लिंक कितनी देर काम करेंगे: 1, 3 या 7 दिन",
   "CurseForge mods need a CurseForge API key": "CurseForge मॉड्स के लिए CurseForge API कुंजी चाहिए",

@@ -4036,6 +4036,7 @@
   "the world's folder name (level-name) isn't a plain folder name": "der Name des Weltordners (level-name) ist kein einfacher Ordnername",
   "that's a big area: put back at most {x} × {z} blocks at a time": "das ist ein großer Bereich: Setze höchstens {x} × {z} Blöcke auf einmal zurück",
   "there's nothing of that area in the backup or the world": "von diesem Bereich ist weder im Backup noch in der Welt etwas vorhanden",
+  "the backup doesn't hold that dimension, so the world was left as it is": "das Backup enthält diese Dimension nicht, daher blieb die Welt, wie sie ist",
   "pick how long the links work": "wähle, wie lange die Links gelten",
   "pick how long the links work: 1, 3 or 7 days": "wähle, wie lange die Links gelten: 1, 3 oder 7 Tage",
   "CurseForge mods need a CurseForge API key": "CurseForge-Mods brauchen einen CurseForge-API-Schlüssel",

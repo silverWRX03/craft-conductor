@@ -4036,6 +4036,7 @@
   "the world's folder name (level-name) isn't a plain folder name": "世界文件夹名称（level-name）不是普通的文件夹名",
   "that's a big area: put back at most {x} × {z} blocks at a time": "该区域太大：一次最多恢复 {x} × {z} 个方块",
   "there's nothing of that area in the backup or the world": "备份和世界中都没有该区域的内容",
+  "the backup doesn't hold that dimension, so the world was left as it is": "备份不包含该维度，因此世界保持原样",
   "pick how long the links work": "请选择链接的有效时间",
   "pick how long the links work: 1, 3 or 7 days": "请选择链接的有效时间：1、3 或 7 天",
   "CurseForge mods need a CurseForge API key": "CurseForge 模组需要 CurseForge API 密钥",

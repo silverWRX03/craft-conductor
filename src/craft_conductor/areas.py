@@ -7,7 +7,8 @@
   of the world as it is now: griefing or a bad explosion undone without losing everyone
   else's building since. Chunks are copied as they are in Minecraft's region files (the
   blocks, the entities and points of interest there); a chunk that didn't exist in the
-  backup is removed, so Minecraft makes it again.
+  backup is removed, so Minecraft makes it again. The backup may keep its world in another folder
+  than the server does now (Minecraft 26.x's, Paper's, another level-name): it's looked for there.
 """
 
 from __future__ import annotations
@@ -17,11 +18,13 @@ import json
 import logging
 import struct
 import tarfile
+import tempfile
 import time
 import zlib
 from pathlib import Path, PurePosixPath
 
-from . import private
+from . import backup, private
+from .properties import read_properties
 
 log = logging.getLogger(__name__)
 
@@ -158,10 +161,26 @@ def dimension_dir(level: str, dimension: str, server_dir: Path | None = None) ->
     return f"{level}/{sub}" if sub else level
 
 
+def _its_level(archive: Path) -> str:
+    """The name of the world's folder in a backup."""
+    about = backup.about(archive)
+    if about is not None:
+        return str(about.get("level") or "world")
+    with tarfile.open(archive, "r:gz") as tar:  # (made before backups said it)
+        for member in tar:
+            if member.name == "server/server.properties" and member.isfile():
+                with tempfile.TemporaryDirectory() as folder:
+                    props = Path(folder) / "server.properties"
+                    props.write_bytes(tar.extractfile(member).read())
+                    return read_properties(props).get("level-name") or "world"
+    return "world"
+
+
 def restore_area(archive: Path, server_dir: Path, level: str, dimension: str,
                  x1: int, z1: int, x2: int, z2: int) -> dict:
     """Put back the chunks covering blocks (x1, z1)-(x2, z2) from the backup. The server must
-    be stopped. Returns {chunks, regions}."""
+    be stopped. Returns {chunks, regions}. A backup that doesn't hold that dimension is refused:
+    nothing there says that the land wasn't there then."""
     if max(abs(x2 - x1), abs(z2 - z1)) >= MAX_BLOCKS:
         raise AreaError(f"that's a big area: put back at most {MAX_BLOCKS} × {MAX_BLOCKS} blocks at a time")
     cx1, cx2 = sorted((x1 >> 4, x2 >> 4))
@@ -171,22 +190,36 @@ def restore_area(archive: Path, server_dir: Path, level: str, dimension: str,
     for cx in range(cx1, cx2 + 1):
         for cz in range(cz1, cz2 + 1):
             wanted.setdefault(f"r.{cx >> 5}.{cz >> 5}.mca", set()).add((cx & 31) + (cz & 31) * 32)
+    # Where the backup can have it: by the world's name now, then by its own name then.
+    levels = list(dict.fromkeys([level, _its_level(archive)]))
+    new = {x: f"{x}/{NEW_DIMENSION_FOLDER}/{NEW_DIMENSIONS[dimension]}" for x in levels}
+    sub = DIMENSIONS[dimension]
+    older = {x: [f"{x}{PAPER_DIMENSION_FOLDERS[dimension]}/{sub}", f"{x}/{sub}"] if sub else [x] for x in levels}
+    kinds = {f"{f}/{k}" for x in levels for f in (new[x], *older[x]) for k in KINDS}
     members: dict[str, bytes] = {}
+    upgraded: set[str] = set()  # the worlds that Minecraft 26.x keeps there: what's in the older folders isn't used
+    holds: set[str] = set()     # the folders with land in them
     with tarfile.open(archive, "r:gz") as tar:
         for member in tar:
             parts = PurePosixPath(member.name).parts
             if member.isfile() and len(parts) >= 3 and parts[0] == "server":
                 rel = "/".join(parts[1:])
                 kind_dir, name = "/".join(parts[1:-1]), parts[-1]
-                if name in wanted and kind_dir in {f"{folder}/{k}" for k in KINDS}:
-                    members[rel] = tar.extractfile(member).read()
+                upgraded.update(x for x in levels if rel.startswith(f"{x}/{NEW_DIMENSION_FOLDER}/"))
+                if kind_dir in kinds:
+                    if parts[-2] == "region" and name.endswith(".mca") and member.size:
+                        holds.add(kind_dir.rpartition("/")[0])
+                    if name in wanted:
+                        members[rel] = tar.extractfile(member).read()
+    source = next((f for x in levels for f in ([new[x]] if x in upgraded else older[x]) if f in holds), None)
+    if source is None:
+        raise AreaError("the backup doesn't hold that dimension, so the world was left as it is")
     chunks = 0
     touched = 0
     for kind in KINDS:
         for name, indexes in wanted.items():
-            rel = f"{folder}/{kind}/{name}"
-            live_path = server_dir / rel
-            old = members.get(rel, b"")
+            live_path = server_dir / folder / kind / name
+            old = members.get(f"{source}/{kind}/{name}", b"")
             if not old and not live_path.exists():
                 continue
             live = read_region(live_path.read_bytes()) if live_path.exists() else {}

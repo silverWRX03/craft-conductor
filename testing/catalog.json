@@ -11458,5 +11458,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1320,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server with Minecraft 1.21.11, build something near spawn, note the x and z that F3 shows, stop the server and make a backup. Update it to Minecraft 26 and start it, break what you built, and stop it. Backups, Restore… on that backup, Put back an area…, with corners around the place, in the Overworld. Start the server: what you built is there again, and the land around it is as it was. Then stop it and try the same with the End, where nobody has been: it's refused, the message says that the backup doesn't hold that dimension, and the server's worlds are as they were. (#699)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
