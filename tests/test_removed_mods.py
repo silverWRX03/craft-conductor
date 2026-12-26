@@ -536,6 +536,57 @@ def test_add_beside_a_mod_whose_removal_is_refused(server, modrinth, first, auto
     assert now["state"] == "running" and {"needed-1.0.jar", "asking-1.0.jar", "added-1.0.jar"} <= s.jars(), now
 
 
+def _refused_mod(s, modrinth) -> None:
+    """Add Fresh, whose file asks for a mod that nobody has: no update gets in with it."""
+    modrinth.project("FRESHFRE", "fresh", "Fresh")
+    modrinth.version("FRESHFRE", "1.0", ["1.21.1"], filename="fresh-1.0.jar", content=_fabric("fresh", "nowhere"))
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "fresh"})[0] == 200
+
+
+@AUTO
+@pytest.mark.parametrize("then", ["Start", "Update"])
+def test_a_removal_beside_a_mod_that_is_refused(server, modrinth, then, auto):
+    """Extra was removed, and nothing asks for it: it isn't said that the server needs it, and it goes with the next update (#735)."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    remove(s, "extra")
+    _refused_mod(s, modrinth)
+    now = update(s)
+    said = now["last_job"]["message"]
+    assert "fresh 1.0 needs nowhere" in said and "still installed" not in said and m.lock.needed == [], said
+    remove(s, "fresh")
+    now = s.start() if then == "Start" else update(s)
+    assert "extra-1.0.jar" not in s.jars() and "fresh-1.0.jar" not in s.jars(), now
+
+
+@AUTO
+def test_the_mod_to_blame_goes_though_another_is_refused(server, modrinth, auto):
+    """Bad Mod stops the server. Removed, it goes with the next start, whatever an update says of Fresh (#735)."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    s.blame(f"badmod-1.0.jar|{BUG}")
+    p = s.start()["problem"]
+    s.press_remove(p, "Bad Mod")
+    _refused_mod(s, modrinth)
+    now = s.start()
+    assert now["state"] == "running" and s.jars().isdisjoint({"badmod-1.0.jar", "itslib-1.0.jar", "fresh-1.0.jar"}), now
+
+
+def test_only_the_mod_that_is_asked_for_is_said_to_be_needed(server, modrinth):
+    """Two were removed; a file of a mod that stays asks for a library that only came with the first (#735)."""
+    s, m = server, server.d.m
+    modrinth.project("ASKINGAS", "asking", "Asking")
+    modrinth.version("ASKINGAS", "1.0", ["1.21.1"], filename="asking-1.0.jar", content=_fabric("asking", "itslib"))
+    assert s.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "asking"})[0] == 200
+    s.d.add_missing = True
+    assert s.start()["state"] == "running" and "asking-1.0.jar" in s.jars()
+    remove(s, "badmod", "extra")
+    said = update(s)["last_job"]["message"]
+    assert "asking 1.0 needs itslib" in said and f"Bad Mod {NEEDED}" in said.split("\n") and m.lock.needed == ["modrinth:BADBADBA"], said
+    update(s)
+    assert "extra-1.0.jar" not in s.jars() and {"badmod-1.0.jar", "itslib-1.0.jar"} <= s.jars()
+
+
 @AUTO
 def test_two_mods_that_only_players_can_run(server, auto):
     """The first is moved to Players; then the second is named, and moved too (#650)."""
@@ -871,7 +922,7 @@ def none_go_in(s, http, modrinth, monkeypatch) -> None:
     url = next(x for x in http.files if x.endswith("good-1.2.jar"))
     for refuse in (lambda mp: mp.delitem(http.files, url),
                    lambda mp: mp.setattr(s.d.m, "_no_room_for_backup", lambda: "no room"),
-                   lambda mp: mp.setattr(s.d.m, "mod_problems", lambda *a: [SimpleNamespace(text="Good Mod needs Other Mod")])):
+                   lambda mp: mp.setattr(s.d.m, "mod_problems", lambda *a: [SimpleNamespace(text="Good Mod needs Other Mod", needs="othermod")])):
         with monkeypatch.context() as mp:
             refuse(mp)
             now = update(s)
