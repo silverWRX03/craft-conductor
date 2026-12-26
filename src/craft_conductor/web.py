@@ -1287,7 +1287,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 except SkinError as e:
                     raise ApiError(404, str(e)) from None
                 return self._send(200, png, "image/png", {"Cache-Control": "private, max-age=3600"})
-            body = self._body() if method == "POST" else {}
+            body, current = self._body() if method == "POST" else {}, None
             if (method, path) in access.STARTS_A_CHECK:
                 body = {**body, "__who": subject.key}   # (who started it: from the session, not the page)
             if not subject.is_owner and (method, path) in access.BODY_CHECKED:
@@ -1302,6 +1302,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                 body = {**body, "__any_port": self.web.risk("any-port")}
             if who:
                 log.info("%s: %s", who, did(path, body))
+            if path == "/api/settings" and method == "POST":
+                body = {**body, "__seen": current and current["properties"]}  # (what body_needs compared with; never the page's say-so)
             return self._json(200, access.server_answer(subject, sid, path, handler(q, body),
                                                         roots=(api.m.config.root, api.m.server_dir)))
         except ApiError as e:
@@ -6622,12 +6624,14 @@ class Api:
         b = dict(b)
         advanced = serverprops.validate(b.pop("properties", None))
         whitelist_off_ok = b.pop("whitelist_off_ok", None) is True
-        # Those that are game rules in this version go to the game, not into the file (#725). Compared with the same answer
-        # as access.body_needs had just before, so nothing is set here that it didn't look at.
+        # Those that are game rules in this version go to the game, not into the file (#725). One that access.body_needs took
+        # for unchanged, but that somebody set just since, isn't set here: nobody looked whether this person may.
+        seen, late = b.pop("__seen", None) or {}, []
         rules = {k: advanced.pop(k) for k in worldtools.setting_rules(self.m.lock.minecraft) if k in advanced}
         if rules:
             now = self._game_settings(max_age=60)
             rules = {k: v for k, v in rules.items() if now.get(k) != v}
+            late = [k for k, v in rules.items() if now and seen.get(k) == v]
             if rules and not now:
                 raise ApiError(409, "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs")
         # (what's in the file of a setting that does nothing any more stays as it is, #740)
@@ -6693,6 +6697,6 @@ class Api:
             if "white-list" in changed:
                 self._whitelist_changed(changed["white-list"] == "true", warned)
         self.web.hub.whitelist_when_reachable()  # (a playit.gg address saved: it can be reached now)
-        missed = worldtools.change_settings(self.d.proc, self.m.lock.minecraft, rules) if rules else []
+        missed = late + worldtools.change_settings(self.d.proc, self.m.lock.minecraft, {k: v for k, v in rules.items() if k not in late})
         log.info("settings saved")
         return {"ok": True, "not_set": missed}

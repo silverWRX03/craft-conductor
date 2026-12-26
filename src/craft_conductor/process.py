@@ -424,3 +424,9 @@ class ServerProcess:
     def tail(self, n: int = 30) -> list[str]:
         with self._line_cond:  # (read while the server writes a line: "deque mutated during iteration")
             return list(self.lines)[-n:]
+
+    def since(self, count: int) -> list[str] | None:
+        """What it printed after ``line_count`` was this (None: more than is kept)."""
+        with self._line_cond:
+            new = self.line_count - count
+            return None if new > len(self.lines) else list(self.lines)[len(self.lines) - new:]
