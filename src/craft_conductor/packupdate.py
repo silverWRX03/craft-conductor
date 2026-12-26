@@ -1041,6 +1041,11 @@ def run(d, version: str) -> str:
     return "\n".join([message, *settings, *details])
 
 
+def _may_run(hours: dict) -> bool:
+    """Not outside the server's hours, unless it's kept on (``Daemon.hours_info``)."""
+    return bool(hours["on"] or hours["kept"] or not hours["active"])
+
+
 def _update(d, change: Change) -> str:
     from . import backup
     m, p = d.m, change.p
@@ -1058,7 +1063,10 @@ def _update(d, change: Change) -> str:
         if missing:
             raise ModpackError(f"{p.new.name} has {len(missing)} mod(s) to download by hand first: "
                                + ", ".join(x.name for x in missing[:5]) + ". Download them (Mods page), then update the pack again.")
-        if (changes is None or changes.empty) and not (d.proc and d.proc.running and change.changes_mods()):
+        was_running, before = bool(d.proc and d.proc.running), d.proc
+        told = before is not None and before.told_to_stop  # (as in Daemon.check_for_updates)
+        again = d.gave_up and not was_running and not told and _may_run(d.hours_info())  # (it gets a try with this version, #676)
+        if (changes is None or changes.empty) and not (was_running and change.changes_mods()) and not again:
             # (only its own files changed: backed up first all the same)
             cfg = m.config
             proc = d.proc if d.proc and d.proc.running else None
@@ -1088,15 +1096,16 @@ def _update(d, change: Change) -> str:
             running = bool(d.proc and d.proc.running)
             message = f"Updated the pack to {p.new.name}: its files" + (" (used from the server's next start)" if running else "")
         else:
-            was_running, before = bool(d.proc and d.proc.running), d.proc
-            told = before is not None and before.told_to_stop  # (as in Daemon.check_for_updates)
-            result = m.apply(decision.plan, server=before, restart=(was_running or d.want_running) and not told, prepare=change.write)
+            result = m.apply(decision.plan, server=before, restart=again or (was_running or d.want_running) and not told, prepare=change.write)
             if result.process:
                 d.proc = result.process
+                if again and d.proc is not before:  # (a refused one gives back what it was given, which is off)
+                    d.want_running, d.gave_up = True, False
             if was_running or told:
                 d.stays_off(before)
             if not result.ok:
                 raise ModpackError(result.text)
+            d._forget_gone()  # (as after any other update)
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside
     except Exception as e:
