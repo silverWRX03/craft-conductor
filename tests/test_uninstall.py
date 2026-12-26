@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -870,6 +871,169 @@ def test_older_backups_stay_when_backups_do(world, tmp_path, ticked):
     assert (alpha / "backups" / "alpha-1.tar.gz").exists() is newer.exists() is (not ticked) and not (alpha / "server").exists()
     assert ticked or f"{new}, {alpha / 'backups'}" in parts["backups"].action
     assert not report.failed and not report.manual
+
+
+def _as_planned(world, stop=None, **choices) -> tuple[dict, uninstall.Report]:
+    """A real uninstall: what's gone after it is exactly what the plan listed."""
+    def there():   # (os.walk goes through junctions)
+        out, todo = set(), [str(world["user"].parent)]
+        while todo:
+            inside = [e.path for e in os.scandir(todo.pop())]
+            out.update(inside)
+            todo += [x for x in inside if uninstall._plain_dir(Path(x))]
+        return out
+    parts = _parts(world, **choices)
+    before = there()
+    report = uninstall.run([parts[k] for k in ("exports", "backups", "servers", "state")], runner=uninstall.SystemRunner(), stop_servers=stop)
+    listed = [str(p) for k in ("exports", "backups", "servers", "state") if not parts[k].kept for p in parts[k].paths]
+    empty = {str(p) for p in parts["servers"].emptied}   # (an added server's folder, once nothing is left in it)
+    assert not report.failed and before - there() - empty == {x for x in before if any(x == p or x.startswith(p + os.sep) for p in listed)}
+    return parts, report
+
+
+@pytest.mark.parametrize("settings", ["name another folder", "name one that isn't there", "can't be read"])
+@pytest.mark.parametrize("where", ["saves", "server/world/old/saves", "../beta/alpha's", "../../.craft-conductor/alpha's"])
+def test_older_backups_under_another_name_stay_when_backups_do(world, tmp_path, settings, where):
+    """The folder was renamed or changed by hand, or craft-conductor.toml is damaged: they went with the server, unsaid (#656)."""
+    alpha, new = world["alpha"], tmp_path / "other-drive" / "alpha's"
+    shutil.rmtree(alpha / "backups")
+    file = _backup(Path(os.path.abspath(alpha / where)))
+    (file.parent / "mine.txt").write_text("mine", encoding="utf-8")
+    if settings == "can't be read":
+        (alpha / "craft-conductor.toml").write_bytes(b"[backups\ndir = \xff\xfe")
+    else:
+        _dirs(alpha, dir=new)
+        settings == "name another folder" and _backup(new)
+    parts, _ = _as_planned(world, servers=True)
+    assert file.exists() and not (file.parent / "mine.txt").exists() and not (alpha / "craft-conductor.toml").exists()
+    assert parts["backups"].kept and str(file.parent) in parts["backups"].action and (str(new) in parts["backups"].action) is new.exists()
+    # (with backups ticked they go, as before)
+    parts, _ = _as_planned(world, servers=True, backups=True)
+    assert "servers" not in where or not file.exists()
+
+
+def test_a_cut_off_download_of_java_isnt_a_backup(world):
+    java = world["state"] / "java" / ".download-0123456789ab"
+    java.mkdir()
+    (java / "OpenJDK21U-jre_x64_linux.tar.gz").write_bytes(b"java")
+    parts = _parts(world)
+    assert parts["state"].paths == [world["state"]] and parts["backups"].action == f"kept in {world['alpha'] / 'backups'}"
+
+
+@pytest.mark.parametrize("kind", ["junction", "symlink"])
+@pytest.mark.parametrize("now", ["elsewhere", "can't be read"])
+def test_an_older_backups_folder_that_is_a_link_stays(world, tmp_path, kind, now):
+    """It leads into the folder of a server that goes (#656)."""
+    alpha, there = world["alpha"], world["beta"] / "alpha's"
+    _moved_behind_a_link(alpha / "backups", there, kind)
+    if now == "elsewhere":
+        _backup(tmp_path / "other-drive")
+        _dirs(alpha, dir=tmp_path / "other-drive")
+    else:
+        (alpha / "craft-conductor.toml").write_text("[backups", encoding="utf-8")
+    parts, _ = _as_planned(world, servers=True)
+    assert (there / "alpha-1.tar.gz").exists() and [p.name for p in world["beta"].iterdir()] == ["alpha's"]
+    assert (alpha / "backups" / "alpha-1.tar.gz").exists() and str(alpha / "backups") in parts["backups"].action
+
+
+@pytest.mark.parametrize("kind", ["junction", "symlink"])
+@pytest.mark.parametrize("backups", ["the server's own", "older ones", "elsewhere"])
+@pytest.mark.parametrize("leads_to", ["a folder", "a server", "an added server", "the servers folder", "a folder with a link in it"])
+def test_what_a_link_in_a_kept_backups_folder_leads_to_stays(world, tmp_path, kind, backups, leads_to):
+    """It went with the server it's in (#656)."""
+    alpha, beta, gamma = world["alpha"], world["beta"], _server(tmp_path / "mine" / "gamma")
+    (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(gamma)]}), encoding="utf-8")
+    folder = tmp_path / "other-drive" if backups == "elsewhere" else alpha / "backups"
+    if backups != "the server's own":
+        _backup(tmp_path / "other-drive")
+        _dirs(alpha, dir=tmp_path / "other-drive")
+    if backups == "older ones":   # (the folder doesn't stay whole then: its backups and links do)
+        (folder / "mine.txt").write_text("mine", encoding="utf-8")
+    target = {"a folder": beta / "server" / "world", "a server": beta, "an added server": gamma, "the servers folder": beta.parent}.get(leads_to, beta / "old")
+    link = folder / "linked"
+    _link(link, target, kind)
+    if "with a link in it" in leads_to:   # (and what that one leads to, in turn)
+        _link(target / "again", target := gamma / "server" / "world", kind)
+        link = beta / "old" / "again"
+    held = sorted(target.rglob("*"))
+    assert uninstall.what_goes(world["home"], world["env"])[1] == (1 if target == beta.parent else 2)   # (of the three worlds)
+    parts, report = _as_planned(world, servers=True)
+    assert sorted(target.rglob("*")) == held and held and link.exists() and (folder / "linked").exists()
+    line = f"{target} wasn't deleted, because {link} is kept and leads to it"
+    assert parts["servers"].manual.count(line) == 1 and "see what's left for you to do" in parts["servers"].action
+    assert parts["servers"].manual in report.manual
+    assert gamma.exists() is (target in (gamma, gamma / "server" / "world")) and ((beta / "craft-conductor.toml").exists() is (target in (beta, beta.parent)))
+
+
+@pytest.mark.parametrize("kind", ["junction", "symlink"])
+@pytest.mark.parametrize("what", ["mods", "world_nether"])
+@pytest.mark.parametrize("where", ["its own backups folder", "its folder in the backups folder", "another's", "a copy", "a backups folder itself"])
+def test_a_kept_servers_folder_that_is_a_link_into_a_backups_folder_stays(world, tmp_path, kind, what, where):
+    """Only backups ticked: that folder of the server was deleted with them (#656)."""
+    alpha, beta, chosen = world["alpha"], world["beta"], tmp_path / "other-drive"
+    if where == "its folder in the backups folder":
+        _hub(world, backups=chosen)
+        _dirs(alpha, dir=chosen / "alpha")
+    folder = {"its own backups folder": alpha / "backups", "its folder in the backups folder": chosen / "alpha", "a copy": chosen / "beta"}.get(where, beta / "backups")
+    file = _backup(folder, beta if where == "a copy" else None)
+    if where == "a copy":
+        _dirs(beta, copy_to=chosen)
+    there = folder if where == "a backups folder itself" else folder / f"alpha's {what}"
+    there.mkdir(exist_ok=True)
+    (there / "file").write_bytes(b"x")
+    link = alpha / "server" / what
+    _link(link, there, kind)
+    parts, report = _as_planned(world, backups=True)
+    assert (link / "file").exists() and file.exists() is (there == folder) and (alpha / "server" / "world" / "level.dat").exists()
+    assert f"{there} wasn't deleted, because {link} is kept and leads to it" in parts["backups"].manual and parts["backups"].manual in report.manual
+    assert "see what's left for you to do" in parts["backups"].action and parts["servers"].kept
+
+
+def test_a_kept_link_to_what_holds_everything_keeps_nothing_more(world, tmp_path):
+    """To the person's home folder, or the Craft Conductor folder: that says nothing about what's in there."""
+    for name, target in {"home": world["user"], "cc": world["home"], "up": tmp_path}.items():
+        _link(world["alpha"] / "backups" / name, target, _any_link_kind())
+        _link(world["alpha"] / "server" / name, target, _any_link_kind())
+    parts, _ = _as_planned(world, servers=True)
+    assert world["beta"] in parts["servers"].paths and parts["servers"].manual is None and parts["state"].paths == [world["state"]]
+
+
+def test_a_link_in_something_that_goes_keeps_nothing(world):
+    """Alpha's backups go: a link in them into Beta's isn't a reason to keep those. Nor is one to nothing."""
+    for sid in ("alpha", "beta"):
+        _backup(world[sid] / "backups")
+    _link(world["alpha"] / "backups" / "linked", world["beta"] / "backups", _any_link_kind())
+    _link(world["alpha"] / "server" / "gone", world["beta"] / "backups" / "x", _any_link_kind())
+    (world["beta"] / "backups" / "x").rmdir()
+    parts, _ = _as_planned(world, backups=True)
+    assert not (world["alpha"] / "backups").exists() and not (world["beta"] / "backups").exists() and parts["backups"].manual is None
+
+
+@pytest.mark.parametrize("where", ["the server folder", "an added server's own folder"])
+def test_what_a_kept_servers_link_leads_to_in_the_settings_folder_stays(world, tmp_path, where):
+    """Nothing ticked: its Java, linked to the shared one, went with the settings (#656)."""
+    java, gamma = world["state"] / "java" / "21", _server(tmp_path / "mine" / "gamma")
+    (world["state"] / "hub.json").write_text(json.dumps({"extra": [str(gamma)]}), encoding="utf-8")
+    (java / "java.exe").write_bytes(b"java")
+    _link(world["alpha"] / "server" / "java" if where == "the server folder" else gamma / "java", java, _any_link_kind())
+    parts, _ = _as_planned(world)
+    assert (java / "java.exe").exists() and not (world["state"] / "hub.json").exists() and str(java) in parts["state"].manual
+
+
+def test_folders_are_only_listed_once_each(world, monkeypatch):
+    """Looking for links and backups doesn't open files, and a world with many folders is looked through once for a plan."""
+    for n in range(20):
+        (world["alpha"] / "server" / "world" / "maps" / str(n)).mkdir(parents=True)
+    seen, real = [], uninstall._look_in
+    monkeypatch.setattr(uninstall, "_look_in", lambda folder: seen.append(str(folder)) or real(folder))
+    for choices in ({}, {"servers": True}, {"backups": True}, {"servers": True, "backups": True}):
+        seen.clear()
+        _parts(world, **choices)
+        maps = [x for x in seen if "maps" in x]
+        assert len(maps) == len(set(maps)) == 21
+        seen.clear()
+        uninstall.what_goes(world["home"], world["env"], Choices(**choices))
+        assert not [x for x in seen if "maps" in x]
 
 
 @pytest.mark.parametrize("backups", [False, True])
