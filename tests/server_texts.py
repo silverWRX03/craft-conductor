@@ -126,7 +126,7 @@ SHOWN = {
     "loaders/forge.py": ("missing_reason",),
     "web.py": ("mod_requirements", "doctor"),
     "hub.py": ("_attach", "_busy", "_backups_plan", "change_locations", "update_share"),
-    "join.py": ("__init__", "run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
+    "join.py": ("__init__", "leave_out", "run", "run_targets", "install_loader", "sync_mods"),  # (a friend's page: setting up their game)
     "joinui.py": ("setup", "check_extras"),
     "packfiles.py": ("_not_now", "sync", "add_to_zip", "_get_listed"),
     "packupdate.py": ("recover", "_replaced", "_settings_back", "_settings_said"),  # (an update of the pack that was undone or cut off)

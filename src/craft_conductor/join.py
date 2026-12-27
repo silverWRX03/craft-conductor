@@ -526,7 +526,14 @@ class Joiner:
             keep(dest)
             try:
                 self.http.download(m["url"], dest, sha1=m.get("sha1"), sha512=m.get("sha512"))
-            except HashMismatch as e:
+            except (HttpError, HashMismatch) as e:
+                if m.get("unfit"):
+                    if not dest.is_file():  # (else: what's there stays)
+                        self.leave_out(pack, m)
+                        wanted.discard(here)
+                    continue
+                if isinstance(e, HttpError):
+                    raise
                 raise JoinError(f"{m['name']} didn't match its checksum, so it wasn't installed") from e
             fetched += 1
             if here not in placed:
@@ -562,6 +569,12 @@ class Joiner:
         from .friendextras import enable_packs
         enable_packs(game_dir, [m for m in pack.get("mods", []) if m.get("extra")], tuple(gone_packs))
         return fetched, removed
+
+    def leave_out(self, pack: dict, m: dict) -> None:
+        """An extra without a build for this Minecraft, whose old file can't be had: the rest goes on without it. It
+        stays in the friend's list, so the next update asks for it again (#767)."""
+        self.say(f"  couldn't get {m['name']} just now: you get the rest, and the next update tries it again")
+        pack["mods"] = [x for x in pack["mods"] if x is not m]
 
     def add_server(self, pack: dict, game_dir: Path) -> None:
         path = game_dir / "servers.dat"
@@ -658,8 +671,9 @@ class Joiner:
         from . import launchers, opener
         slug = server_slug(self.mc, pack)
         out_dir = out_dir or opener.downloads_dir()
-        results = []
+        results, mods = [], pack.get("mods", [])
         for key in [t for t in launchers.KEYS if t in targets]:
+            pack["mods"] = mods  # (one launcher may have a file that another one can't get: leave_out)
             label = launchers.LABELS[key]
             self.old_files = []
             self.say(f"{label}:")

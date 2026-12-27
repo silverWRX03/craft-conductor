@@ -145,7 +145,12 @@ def fetch_mods(joiner: "Joiner", pack: dict, dest: Path) -> list[tuple[dict, Pat
             joiner.say(f"  downloading {m['name']}")
             try:
                 joiner.http.download(m["url"], target, sha1=m.get("sha1"), sha512=m.get("sha512"))
-            except HashMismatch as e:
+            except (HttpError, HashMismatch) as e:
+                if m.get("unfit"):
+                    joiner.leave_out(pack, m)
+                    continue
+                if isinstance(e, HttpError):
+                    raise
                 raise JoinError(f"{m['name']} didn't match its checksum, so it wasn't installed") from e
         out.append((m, target))
     return out
