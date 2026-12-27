@@ -29,12 +29,14 @@ import logging
 import os
 import re
 import shutil
+import string
 import tempfile
 import threading
 import time
+import unicodedata
 import zipfile
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 from urllib.parse import quote
 
 from . import private, safearchive
@@ -56,6 +58,57 @@ MAX_LISTED = 200
 _SHA1 = re.compile(r"[0-9a-f]{40}")
 _known: dict[tuple[str, str], tuple[float, dict | None]] = {}
 _lock = threading.Lock()
+_OTHER_CASE = str.maketrans(string.ascii_letters, string.ascii_uppercase + string.ascii_lowercase)
+
+
+# ----------------------------------------------------------------- names that differ in capitals only (#776)
+def plain(rel: str) -> str:
+    """The same for names that a disk may take for one."""
+    return unicodedata.normalize("NFC", rel).lower()
+
+
+def one_file(base: Path, a: str, b: str) -> bool:
+    """Whether two names in ``base`` are one file there: Windows' disks and most Macs' take Foo.jar and foo.jar for the
+    same one, Linux' don't. The disk is asked."""
+    if a == b or plain(a) != plain(b):
+        return a == b
+    one, other = base / a, base / b
+    if not os.path.lexists(one) and not os.path.lexists(other):  # (none to ask by: as it takes the folder's own name)
+        one = next((p for p in (base, *base.parents) if p.name.translate(_OTHER_CASE) != p.name and p.exists()), base)
+        other = one.with_name(one.name.translate(_OTHER_CASE)) if one.name else one / "other"
+    try:
+        return os.path.samefile(one, other)
+    except OSError:  # (one of them isn't there)
+        return False
+
+
+def other_names(base: Path, files: Iterable[str], names: Iterable[str]) -> dict[str, str]:
+    """The ones of ``files`` (paths in ``base``) that ``names`` has too, spelled otherwise: name there -> name in ``names``."""
+    names = set(names)
+    by_plain = {plain(x): x for x in names}
+    return {rel: name for rel in files if rel not in names and (name := by_plain.get(plain(rel))) and one_file(base, rel, name)}
+
+
+def as_named(base: Path, files: dict[str, str], names: Iterable[str]) -> dict[str, str]:
+    """``files`` (path in ``base`` -> sha1), each by the name it has in ``names``."""
+    other, out = other_names(base, files, names), {}
+    for rel, sha1 in files.items():
+        name = other.get(rel, rel)
+        if name not in out or (path := base / name).is_file() and sha1_file(path) == sha1:
+            out[name] = sha1  # (noted by both names, from before #776: the one that says what's there)
+    return out
+
+
+def rename_to(base: Path, rel: str) -> None:
+    """Give a file that's there by another spelling of its name the one in ``rel``."""
+    path = base / rel
+    with contextlib.suppress(OSError):  # (in use: it stays the same file for this disk)
+        there = os.listdir(path.parent)
+        if path.name not in there:
+            for name in there:
+                if plain(name) == plain(path.name) and one_file(path.parent, name, path.name):
+                    os.rename(path.parent / name, path)
+                    return
 
 
 # ----------------------------------------------------------------- the server's side
@@ -328,6 +381,9 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
         z, members = _members(path, info["kind"], game_dir)
         with z:
             from .packupdate import copy_member
+            for old, new in other_names(game_dir, placed_before, [*("/".join(parts) for _, parts in members), *asked]).items():
+                rename_to(game_dir, new)
+                placed_before = placed_before - {old} | {new}
             for member, parts in members:
                 rel = "/".join(parts)
                 if len(parts) == 1 and parts[0].lower() in KEEP_THEIRS:
@@ -395,7 +451,7 @@ def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str
             from .packupdate import open_member
             for member, parts in members:
                 name = "overrides/" + "/".join(parts)
-                if name in taken or parts == ("servers.dat",):
+                if name in taken or len(parts) == 1 and parts[0].lower() == "servers.dat":
                     continue
                 with open_member(z, member) as src, out.open(name, "w") as dst:
                     shutil.copyfileobj(src, dst, 1 << 20)

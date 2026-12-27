@@ -496,7 +496,8 @@ def _not_on(m, coming: dict[str, str]) -> dict[str, tuple[str, bool]]:
     more: you switched them off, or removed them, so they stay so (#736). Each with the one the server had, by the same name or
     with another version in it, and whether that one is there, switched off."""
     # (with the ones an update that was cut off left there: the one it put another in place of wasn't removed by you)
-    had, server_dir = {**load_state(m.config.root)["files"], **ownfiles.the_packs_left(m)}, m.server_dir
+    server_dir = m.server_dir
+    had = packfiles.as_named(server_dir, {**load_state(m.config.root)["files"], **ownfiles.the_packs_left(m)}, coming)
 
     def there(rel: str) -> bool:
         return (server_dir / rel).is_file()
@@ -644,13 +645,16 @@ class Change:
         """The pack's own files (configs, scripts, mods that aren't on a mod site), into the server folder:
         called once the update's backup is made (Manager.apply's ``prepare``), so a failed update puts
         them back too."""
-        server_dir, old, had = self.m.server_dir, self._had(), None if self.only_files else _saved(self.m)
+        server_dir, before, had = self.m.server_dir, self._had(), None if self.only_files else _saved(self.m)
         self.files, own = {}, server_dir / SERVER_SETTINGS
         there = own.is_file()
         left = ownfiles.the_packs_left(self.m)  # (nobody played these yet: an update that was cut off was putting them in)
         worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")  # (not one that only comes in now)
                   if p.relative_to(server_dir).as_posix() not in left}
-        coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone) if not _in_a_world(rel, worlds)
+        coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone)}
+        renamed = set(packfiles.other_names(server_dir, before, coming).values())  # (only its capitals changed: the same file, #776)
+        old = packfiles.as_named(server_dir, before, coming)
+        coming = {rel: sha1 for rel, sha1 in coming.items() if not _in_a_world(rel, worlds)
                   and not is_settings(server_dir, PurePosixPath(rel).parts)}
         stay = _not_on(self.m, coming)
         coming = {rel: sha1 for rel, sha1 in coming.items() if rel not in stay or stay[rel][1]}
@@ -729,7 +733,8 @@ class Change:
                 self.aside.append(moved.name)
         # A mod whose project went from Modrinth since: its file is one of the pack's own now, and stays when
         # the update takes away the ones the server had from Modrinth.
-        kept = [x for x in self.m.lock.mods if not (x.key in self.p.remove and f"mods/{x.filename}" in self.files)]
+        packs = packfiles.as_named(server_dir, self.files, [f"mods/{x.filename}" for x in self.m.lock.mods])
+        kept = [x for x in self.m.lock.mods if not (x.key in self.p.remove and f"mods/{x.filename}" in packs)]
         if len(kept) != len(self.m.lock.mods):
             self.managed, self.m.lock.mods = self.m.lock.mods, kept
         from .modpack import _safe_target
@@ -745,6 +750,13 @@ class Change:
                 continue
             if target.is_file() and not safearchive.is_link(target) and sha1_file(target) == sha1:
                 target.unlink()
+        if renamed:
+            listed, put = ownfiles._noted(self.m)  # (the pack's by its new name too, until this is done)
+            jars = {rel: self.files[rel] for rel in renamed if _is_jar(rel) and rel in self.files and rel not in self.kept}
+            ownfiles.replace(self.m, listed, {**put, **jars}, ownfiles.maybe_yours(self.m))
+            for rel in renamed:
+                for name in (rel, rel + OFF):
+                    packfiles.rename_to(server_dir, name)
         self._note(had=had, record=self._record())
 
     def _record(self) -> dict:
@@ -829,10 +841,11 @@ def _finish(m, new: dict) -> None:
 def _players_copies(m, before: dict, now: dict) -> None:
     """A pack's own mod you also added to your files for players, so friends got it (#590): the old version's
     file goes from there too when the pack has another now, or friends would get that one beside the new one."""
-    from .clientpack import local_jars
+    from .clientpack import client_dir, local_jars
     # (one that stays off the server, as you moved it to them: theirs is the only one they get, #736)
-    only = {was for was, _ in _not_on(m, now).values()}
-    for jar in local_jars(m.config):
+    only, jars = dict.fromkeys((was for was, _ in _not_on(m, now).values()), ""), local_jars(m.config)
+    before, now, only = (packfiles.as_named(client_dir(m.config), x, [f"mods/{jar.name}" for jar in jars]) for x in (before, now, only))
+    for jar in jars:
         sha1 = before.get(f"mods/{jar.name}")
         if f"mods/{jar.name}" in only:
             continue
@@ -1073,6 +1086,9 @@ def _files(m, new: Pack, archive: Path, gone: set[str], say: bool = False):
     with z:
         what = f"the modpack {safearchive.printable(new.name)}"
         chosen = {"/".join(parts): (member, parts) for member, parts in _override_members(z, m.server_dir, what, prefixes)}
+        last = {packfiles.plain(rel): rel for rel in chosen}  # (two names that are one file here: the later one, as ever)
+        chosen = {rel: x for rel, x in chosen.items() if rel == (end := last[packfiles.plain(rel)]) or is_settings(m.server_dir, x[1])
+                  or not packfiles.one_file(m.server_dir, rel, end)}
         lists = players_lists(m.server_dir, [*(parts for _, parts in chosen.values()), *(tuple(rel.split("/")) for rel, _, _ in downloads)], say)
         for rel, (member, parts) in chosen.items():  # (server-overrides/ over overrides/, as when it was set up)
             if parts in lists:

@@ -12026,5 +12026,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1416,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, in a throwaway copy: make a small modpack file (.mrpack) with mods/Foo.jar (any small mod) and config/Foo.toml among its own files, and a second and a third version of it that have the same files as mods/foo.jar and config/foo.toml, with something else in the .toml each time. (A stand-in for Modrinth can hand them out: the way tests/test_pack_capitals.py does.) Make a server from the first version, and set a friend's game up from its invite with Prism. Update the server to the second version: foo.jar is in its mods folder, foo.toml has the second version's text, and the message doesn't name a file of yours or a backup. Press Update at the friend's: the mod and the settings file are in the game's folder by their new names. Update the server to the third version: the mod is still there, and \"left out as before\" isn't said. (#776)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
