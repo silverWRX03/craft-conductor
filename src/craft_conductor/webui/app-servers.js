@@ -731,15 +731,19 @@ function discordWhitelistBox(r, after) {
   mode.value = w.mode || "ask";
   const guild = h("select", { "aria-label": "Discord server for the role" }, h("option", { value: "" }, "Pick a Discord server…"));
   const role = h("select", { "aria-label": "Role" }, h("option", { value: "" }, "Anyone in the Discord server"));
-  if (w.role) role.append(h("option", { value: w.role }, "The role you picked before"));
-  role.value = w.role || "";
+  const pickedBefore = () => {  // (it stays picked until another one is: else a list that can't be read lets anyone in, #762)
+    if (w.role) role.append(h("option", { value: w.role }, "The role you picked before"));
+    role.value = w.role || "";
+  };
+  pickedBefore();
   const roleRow = h("div", { class: "row mt-s" + (mode.value === "allow" ? "" : " hidden") }, h("span", { class: "small" }, "Only members with this role:"), guild, role);
   mode.addEventListener("change", () => roleRow.classList.toggle("hidden", mode.value !== "allow"));
   guild.addEventListener("change", async () => {
     fill(role, h("option", { value: "" }, "Anyone in the Discord server"));
+    pickedBefore();
     if (!guild.value) return;
     const x = await api(`/api/hub/discord/roles?guild=${encodeURIComponent(guild.value)}`).catch((e) => { toast(e.message, true); return null; });
-    if (x) role.append(...x.roles.map((y) => h("option", { value: y.id, translate: "no" }, `@${y.name}`)));
+    if (x) role.append(...x.roles.filter((y) => y.id !== w.role).map((y) => h("option", { value: y.id, translate: "no" }, `@${y.name}`)));
   });
   api("/api/hub/discord/guilds").then((g) => guild.append(...g.guilds.map((x) => h("option", { value: x.id, translate: "no" }, x.name)))).catch(() => {});
   const save = (enabled) => act(() => api("/api/hub/discord/whitelist", { method: "POST", body: { enabled, mode: mode.value, role: mode.value === "allow" ? role.value : "" } }),

@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "لم يُحذف أي شيء: المجلد {folder} مفتوح في برنامج آخر (نافذة أوامر مثلًا). أغلقه ثم حاول مرة أخرى.",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "لم يُحذف أي شيء: {file} مفتوح في برنامج آخر. أغلقه هناك ثم حاول مرة أخرى.",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "حُذف جزء من هذا الخادم فقط: أُغلق Craft Conductor قبل أن ينتهي. اضغط على حذف مرة أخرى.",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "حُذف جزء من هذا الخادم فقط: تعذّر حذف {file}. إذا كان مفتوحًا في برنامج آخر، فأغلق ذلك البرنامج. ثم اضغط على حذف مرة أخرى."
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "حُذف جزء من هذا الخادم فقط: تعذّر حذف {file}. إذا كان مفتوحًا في برنامج آخر، فأغلق ذلك البرنامج. ثم اضغط على حذف مرة أخرى.",
+  "paste the bot token first": "الصق رمز البوت أولًا",
+  "paste your CurseForge API key first": "الصق مفتاح CurseForge API أولًا",
+  "Paste the bot token first.": "الصق رمز البوت أولًا.",
+  "Paste your CurseForge API key first.": "الصق مفتاح CurseForge API أولًا."
 }
