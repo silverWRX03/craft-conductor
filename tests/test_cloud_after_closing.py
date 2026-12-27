@@ -128,7 +128,8 @@ def test_the_power_going_while_its_noted_loses_nothing(tmp_path, monkeypatch):
     path.with_name(path.name + ".tmp").write_text('{"copies": [{"ro')
     assert states(make_cloud(tmp_path, fake=fake)[0], root) == {NAMES[0]: "waiting"}
     good = json.loads(path.read_text())["copies"][0]
-    for damaged in ("", "\0" * 40, "[1]", '{"copies": 5}', json.dumps({"copies": [3, {}, {**good, "keep": "x"}, {**good, "archive": "a.tar.gz"},
+    huge = json.dumps({"copies": [{**good, "keep": 77}]}).replace("77", "1e999")
+    for damaged in ("", "\0" * 40, "[1]", '{"copies": 5}', huge, "[" * 100_000, json.dumps({"copies": [3, {}, {**good, "keep": "x"}, {**good, "archive": "a.tar.gz"},
                                                                                 {**good, "archive": str(tmp_path / "secret.txt")}]})):
         path.write_text(damaged)
         again, _ = make_cloud(tmp_path, fake=fake)
