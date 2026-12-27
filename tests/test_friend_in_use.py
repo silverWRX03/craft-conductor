@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from craft_conductor import join, removal
+from craft_conductor import join, packfiles, removal
 
 from test_friends import pack
 from test_friends_app import mod
@@ -111,3 +111,24 @@ def test_a_download_that_fails_keeps_what_came(place, http):
     assert json.loads((place.game / join.MANIFEST).read_text())["mods"] == ["AAA-1.0.jar"]
     http.files[gone["url"]] = data
     assert place.update(mods=[mod(http, "AAA", "1.0"), gone])["ok"]
+
+
+@windows
+def test_a_file_is_put_back_when_the_new_one_is_looked_at_for_a_moment(tmp_path, monkeypatch):
+    """An antivirus opens a new file at once: the old one was given up then, and deleted (#770)."""
+    mod, replace, tries = tmp_path / "mods" / "a.jar", os.replace, []
+    mod.parent.mkdir()
+    mod.write_text("old")
+    undo = packfiles.Undo(tmp_path)
+    undo.keep(mod, True)
+    mod.write_text("new")
+
+    def busy(src, dest):
+        tries.append(dest)
+        if len(tries) < 3:
+            raise PermissionError(13, "Access is denied")
+        replace(src, dest)
+    monkeypatch.setattr(os, "replace", busy)
+    undo.back()
+    undo.done()
+    assert mod.read_text() == "old" and len(tries) == 3

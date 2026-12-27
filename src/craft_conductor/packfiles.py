@@ -120,7 +120,7 @@ class Undo:
         if path.is_file():
             self.folder.mkdir(exist_ok=True)
             saved = self.folder / str(len(self.kept))
-            os.replace(path, saved) if move else shutil.copy2(path, saved)
+            private.replace(path, saved) if move else shutil.copy2(path, saved)
         elif os.path.lexists(path):
             return
         self.kept.append((path, saved))
@@ -129,9 +129,9 @@ class Undo:
         for path, saved in reversed(self.kept):
             with contextlib.suppress(OSError):  # (one that's in use wasn't changed)
                 if saved is None:
-                    path.unlink(missing_ok=True)
+                    private.unlink(path)
                 else:
-                    os.replace(saved, path)
+                    private.replace(saved, path)  # (an antivirus may look at the new one just now)
 
     def done(self) -> None:
         self.kept = []
