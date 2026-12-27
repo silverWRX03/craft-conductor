@@ -1125,14 +1125,22 @@ class Cloud:
                 if copy not in self._copies:
                     return
                 self.status[copy.key] = st
-            before, size = {b["name"]: b["size"] for b in self._ls(rc, folder)}, archive.stat().st_size
-            # (one of the same size: this very backup, whose copy was cut off before it was written down)
-            name = backup.copy_name(archive.name, [n for n in before if before[n] != size], backup.copies_made(copy.root, "cloud"))
-            self._run_copy(rc, str(archive), f"{folder}/{name}", lambda pct: st.update(pct=pct), there=True)
-            made = backup.note_copy(copy.root, "cloud", name, before)
-            self._send_note(rc, archive, folder, name)
-            cfg = _config(copy.root)  # (how many to keep can have been changed while it waited)
-            self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root, made)
+            listed, size = self._ls(rc, folder, notes=True), archive.stat().st_size
+            before = {b["name"]: b["size"] for b in listed if BACKUP_NAME.fullmatch(b["name"])}
+            own = backup.copies_made(copy.root, "cloud")
+            name = backup.copy_name(archive.name, [n for n in before if before[n] != size], own)
+            if own is not None and name in before and name not in own:
+                # This very backup is there, and it can't be told who copied it: another computer (it was downloaded from
+                # there, or put here by hand), or this server, cut off before it was written down. So it's done, and not
+                # written down as its own: the clean-up would delete the other computer's (#781).
+                if name + ".json" not in {b["name"] for b in listed}:
+                    self._send_note(rc, archive, folder, name)
+            else:
+                self._run_copy(rc, str(archive), f"{folder}/{name}", lambda pct: st.update(pct=pct), there=True)
+                made = backup.note_copy(copy.root, "cloud", name, before)
+                self._send_note(rc, archive, folder, name)
+                cfg = _config(copy.root)  # (how many to keep can have been changed while it waited)
+                self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root, made)
             with self._copying:
                 if copy not in self._copies:  # (the cloud was disconnected meanwhile)
                     return
