@@ -11962,5 +11962,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1420,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server from a CurseForge modpack that lists a mod which CurseForge doesn't have any more (an older pack, one whose mod pages show 'not found'). When it's ready, the activity log and the server's Updates page call the modpack by its own name and version, not by the name of the mod that's gone. (#774)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
