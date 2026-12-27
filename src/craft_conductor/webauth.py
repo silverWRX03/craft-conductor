@@ -23,6 +23,8 @@ from .config import Config, ConfigError
 DEFAULT_PASSWORD = "PASSWORD"
 MODES = ("password", "pin")  # (craft-conductor 0.8 and older also had "none": no password on this computer)
 FILE = "web-auth.json"
+SIGNED_OUT_FILE = "web-signed-out.json"   # which of web-auth.json's "sign_out" the control panel has done (only it writes this)
+SIGN_OUTS = ("everyone", "owner")
 LEGACY_FILE = "web-password"   # craft-conductor 0.1 kept a generated password here in plain text
 ITERATIONS = 200_000
 FORMAT = 2   # files without it came from craft-conductor 0.2.0, which could carry over 0.1's random password
@@ -113,6 +115,17 @@ def _managed(value: str) -> Auth:
     return auth
 
 
+def _sign_outs(path, key: str = "") -> dict[str, str]:
+    """{"everyone" or "owner": an id} in this file (under ``key``); none when there's no such file, or it's damaged."""
+    try:
+        data = private.read_json(path)
+    except FileNotFoundError:
+        return {}
+    if key and isinstance(data, dict):
+        data = data.get(key)
+    return {k: v for k, v in data.items() if k in SIGN_OUTS and isinstance(v, str)} if isinstance(data, dict) else {}
+
+
 class AuthStore:
     """Reads and writes the sign-in settings; notices changes made by `craft-conductor web-password`."""
 
@@ -123,6 +136,7 @@ class AuthStore:
         self._auth: Auth | None = None
         self._mtime: float | None = None
         self._managed_for: str | None = None
+        self._asked: tuple[tuple, dict[str, str]] | None = None  # (the file's stat, its "sign_out")
 
     def get(self) -> Auth:
         if self.config.web.password:
@@ -167,20 +181,44 @@ class AuthStore:
         self._save(auth)
         return auth
 
-    def _save(self, auth: Auth) -> None:
+    def sign_outs(self) -> dict[str, str]:
+        """Who `craft-conductor web-password` wants signed out ("everyone", "owner"), each with an id of its own: the
+        control panel, running or the next to start, does each once (WebUI.catch_up). Asked at every request."""
+        try:
+            st = self.path.stat()
+            stamp = (st.st_mtime_ns, st.st_size, st.st_ino)
+            if self._asked is None or self._asked[0] != stamp:
+                self._asked = (stamp, _sign_outs(self.path, "sign_out"))
+            return self._asked[1]
+        except FileNotFoundError:
+            return {}
+
+    def signed_out(self) -> dict[str, str]:
+        """The ones the control panel has done."""
+        return _sign_outs(self.path.with_name(SIGNED_OUT_FILE))
+
+    def save_signed_out(self, done: dict[str, str]) -> None:
+        private.write_text(self.path.with_name(SIGNED_OUT_FILE), json.dumps(done, indent=2) + "\n")
+
+    def _save(self, auth: Auth, sign_out: str = "") -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        asked = _sign_outs(self.path, "sign_out")  # (one that's still to be done isn't lost)
+        if sign_out:
+            asked[sign_out] = secrets.token_hex(8)
         private.write_text(self.path, json.dumps({
             "format": FORMAT, "mode": auth.mode, "salt": auth.salt, "hash": auth.hash, "iterations": auth.iterations,
-            "default": auth.default, "strong": auth.strong, "temporary": auth.temporary}, indent=2) + "\n")
+            "default": auth.default, "strong": auth.strong, "temporary": auth.temporary,
+            **({"sign_out": asked} if asked else {})}, indent=2) + "\n")
 
-    def set(self, mode: str, secret: str = "") -> Auth:
+    def set(self, mode: str, secret: str = "", sign_out: str = "") -> Auth:
+        """``sign_out``: whom the control panel signs out for it ("owner"); it does that itself when it's the one asking."""
         if self.config.web.password:
             raise ConfigError("the password is set in craft-conductor.toml ([web] password); change it there")
         validate(mode, secret)
         auth = _hashed(mode, secret)
         (self.path.parent / "first-password.txt").unlink(missing_ok=True)
         with self._lock:
-            self._save(auth)
+            self._save(auth, sign_out)
             self._auth, self._mtime = auth, self.path.stat().st_mtime
         return auth
 
@@ -215,11 +253,11 @@ class AuthStore:
                            "You'll be asked to choose your own; this file is deleted then.\n")
         return password
 
-    def reset(self) -> Auth:
-        """Back to the default PASSWORD (for a forgotten password)."""
+    def reset(self, sign_out: str = "") -> Auth:
+        """Back to the default PASSWORD (for a forgotten password). ``sign_out``: as in set() ("everyone")."""
         auth = _hashed("password", DEFAULT_PASSWORD, default=True)
         with self._lock:
-            self._save(auth)
+            self._save(auth, sign_out)
             self._auth, self._mtime = auth, self.path.stat().st_mtime
         return auth
 

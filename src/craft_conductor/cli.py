@@ -493,9 +493,11 @@ def cmd_web_password(args) -> int:
         return 0 if not (args.reset or args.set or args.pin) else 1
     try:
         if args.reset:
-            store.reset()
+            store.reset(sign_out="everyone")
             print(f"the web UI password is back to {webauth.DEFAULT_PASSWORD}; "
                   "you'll be asked to choose a new one when you sign in")
+            print("everyone is signed out, paired phones too; links and pairing codes not used yet stop working. "
+                  "The people you invited sign in again with their own passwords")
         elif args.set or args.pin:
             mode, what = ("pin", "PIN") if args.pin else ("password", "password")
             secret = getpass.getpass(f"New {what}: ")
@@ -503,8 +505,10 @@ def cmd_web_password(args) -> int:
             if getpass.getpass(f"Type the {what} again: ") != secret:
                 print(f"the two {what}s don't match; nothing changed")
                 return 1
-            store.set(mode, secret)
+            store.set(mode, secret, sign_out="owner")
             print(f"{what} changed")
+            print("you're signed out everywhere, and your fingerprint and face sign-ins are removed. "
+                  "The people you invited stay signed in")
         else:
             print(f"web UI sign-in: {webauth.describe(store.get())}")
             print("change it with --set (password), --pin, or --reset (back to PASSWORD)")

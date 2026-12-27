@@ -254,7 +254,10 @@ class WebUI:
                         "pair them again for a person (Craft Conductor settings → People)", gone)
         hub.push.audience, hub.push.words = self._may_hear, self._words_for
         hub.push.paired = lambda device: self.devices.signed_in(device, time.time())
+        hub.push.catch_up = self.catch_up
         self.lock = threading.Lock()
+        self.catch_up_lock = threading.Lock()
+        self.caught_up: dict[str, str] | None = None   # AuthStore.sign_outs() as they were when last done (None: not looked yet)
         self.network_lock = threading.Lock()
         self.httpd: ThreadingHTTPServer | None = None
         self.handler_class = None
@@ -262,6 +265,7 @@ class WebUI:
         self.reset_code: tuple[str, float] | None = None   # (the code in RESET_FILE, until when it works)
         self._apis: dict[str, Api] = {}
         self.hub_api = HubApi(self)
+        self.catch_up()
 
     @property
     def auth(self) -> webauth.Auth:
@@ -556,15 +560,19 @@ class WebUI:
         if self.auth.temporary and not local and not (mode == "password" and webauth.strong_password(secret)):
             raise ApiError(400, "choose a strong password: " + webauth.STRONG_RULES)
         self.store.set(mode, secret)
+        self._sign_out_owner()  # (the browser it was changed in turns its own notifications on again)
+        log.info("web UI sign-in changed to %s", mode)
+        with self.lock:
+            return self._new_session(time.time())
+
+    def _sign_out_owner(self) -> None:
+        """The owner's password changed: their sessions, passkeys and notifications end."""
         if self.passkeys.remove(None, owner="owner"):
             log.info("removed the fingerprint and face sign-ins because the password changed")
-        log.info("web UI sign-in changed to %s", mode)
         with self.lock:
             self.sessions = {t: s for t, s in self.sessions.items() if s[1] != "owner"}
             self.first_sign_in.clear()
-            token = self._new_session(time.time())
-        self.hub.push.unsubscribe(who="owner")  # (the browser it was changed in turns its own on again)
-        return token
+        self.hub.push.unsubscribe(who="owner")
 
     def remote_on(self) -> bool:
         """Other devices can reach the panel (network access is on)."""
@@ -612,14 +620,39 @@ class WebUI:
         is signed out (paired phones too); invite links and pairing codes not used yet stop
         working. Invited people keep their accounts and can sign in again."""
         self.store.reset()
+        self._sign_out_everyone()
+        log.info("web UI password reset to the default from this computer")
+
+    def _sign_out_everyone(self) -> None:
         self.devices.remove(None)
         self.passkeys.remove(None, owner="owner")
         self.users.cancel_all_links()
-        log.info("web UI password reset to the default from this computer")
         with self.lock:
             self.sessions.clear()
             self.failures.clear()
         self.hub.push.everyone_signed_out()
+
+    def catch_up(self) -> None:
+        """`craft-conductor web-password` changed the password, just now or while Craft Conductor was closed: sign out
+        whom the page's own reset or change would have. Before any request is answered or notification sent; each once,
+        so whoever signs in afterwards stays signed in. (An error here leaves it for the next request, unanswered.)"""
+        if self.store.sign_outs() == self.caught_up:
+            return
+        with self.catch_up_lock:
+            asked = self.store.sign_outs()
+            if asked == self.caught_up:
+                return
+            done = self.store.signed_out()
+            new = [who for who, mark in asked.items() if done.get(who) != mark]
+            if new:
+                if "everyone" in new:
+                    self._sign_out_everyone()
+                else:
+                    self._sign_out_owner()
+                self.store.save_signed_out(asked)
+                log.info("signed out %s: the password was changed with craft-conductor web-password",
+                         "everyone" if "everyone" in new else "the owner")
+            self.caught_up = asked
 
     def logout(self, token: str | None) -> None:
         with self.lock:
@@ -1104,6 +1137,8 @@ class RequestHandler(BaseHTTPRequestHandler):
             if getattr(self.web.hub, "uninstalling", False) and path != UNINSTALL_PROGRESS:
                 # (Craft Conductor is being removed: nothing answers that might write its files again)
                 raise ApiError(503, "Craft Conductor is being removed from this computer")
+            if path != UNINSTALL_PROGRESS:
+                self.web.catch_up()
             local = self._here()
             visitor = self._visitor()
             if path == "/api/auth" and method == "GET":

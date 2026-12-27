@@ -121,6 +121,8 @@ class Push:
         self.words: Callable[[str, str, str], str | None] | None = None
         # Whether a paired phone (its id) is still signed in (set by the web UI).
         self.paired: Callable[[str], bool] | None = None
+        # Signs out whoever is still to be signed out (set by the web UI): before each message is sent.
+        self.catch_up: Callable[[], None] | None = None
 
     # --------------------------------------------------------------- the file
     def _load(self) -> dict:
@@ -358,6 +360,8 @@ class Push:
     def send_now(self, message: dict, only: str | None = None) -> list[dict]:
         """Send to every device (or the one with id ``only``); forget devices whose push service says
         they're gone. The results, for the test button."""
+        if self.catch_up is not None:
+            self.catch_up()
         with self.lock:
             data = self._load()
             key = self._key(data) if data.get("subscriptions") else None
