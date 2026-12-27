@@ -5279,6 +5279,8 @@
   "Craft Conductor is installed in editable (development) mode; update it with `git pull`": "Craft Conductor ist im bearbeitbaren Modus (für Entwickler) installiert; aktualisiere es mit `git pull`",
   "{why}. Craft Conductor {version} was put back.": "{why}. Craft Conductor {version} wurde zurückgelegt.",
   "Craft Conductor {version} was put back.": "Craft Conductor {version} wurde zurückgelegt.",
+  "the disk is full: free some space, then try again": "der Datenträger ist voll: schaffe Platz und versuche es dann noch einmal",
+  "the disk is full: free some space, then try again.": "der Datenträger ist voll: schaffe Platz und versuche es dann noch einmal.",
   "{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "{why}. Craft Conductor {version} blieb, wo es war (die aufbewahrte Kopie konnte nicht zurückgelegt werden: siehe Update-Protokoll).",
   "Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "Craft Conductor {version} blieb, wo es war (die aufbewahrte Kopie konnte nicht zurückgelegt werden: siehe Update-Protokoll).",
   "every day at {hour}:{minute}": "jeden Tag um {hour}:{minute}",

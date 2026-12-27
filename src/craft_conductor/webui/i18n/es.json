@@ -5279,6 +5279,8 @@
   "Craft Conductor is installed in editable (development) mode; update it with `git pull`": "Craft Conductor está instalado en modo editable (de desarrollo); actualízalo con `git pull`",
   "{why}. Craft Conductor {version} was put back.": "{why}. Se volvió a poner Craft Conductor {version}.",
   "Craft Conductor {version} was put back.": "Se volvió a poner Craft Conductor {version}.",
+  "the disk is full: free some space, then try again": "el disco está lleno: libera espacio y vuelve a intentarlo",
+  "the disk is full: free some space, then try again.": "el disco está lleno: libera espacio y vuelve a intentarlo.",
   "{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "{why}. Craft Conductor {version} se dejó como estaba (no se pudo volver a poner la copia guardada: mira el registro de actualización).",
   "Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "Craft Conductor {version} se dejó como estaba (no se pudo volver a poner la copia guardada: mira el registro de actualización).",
   "every day at {hour}:{minute}": "todos los días a las {hour}:{minute}",

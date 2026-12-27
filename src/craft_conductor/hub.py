@@ -2124,7 +2124,10 @@ class Hub:
         running = {sid: d for sid, d in list(self.daemons.items()) if d.proc and d.proc.running}
         # They're stopped for the update and started again on the new version (start_after_update).
         if running:
-            self._update_hub_file(lambda data: data.__setitem__(START_AFTER_UPDATE, {"servers": sorted(running), "at": time.time()}))
+            try:
+                self._update_hub_file(lambda data: data.__setitem__(START_AFTER_UPDATE, {"servers": sorted(running), "at": time.time()}))
+            except (OSError, ValueError) as e:  # (a full disk: they stay off, but the update that's in place goes on, #749)
+                log.warning("couldn't note which servers to start again after the update: %s", e)
         if any(d.players for d in running.values()):
             for d in running.values():
                 d.proc.say("Server restarting in 1 minute: updating the server manager")
@@ -2178,8 +2181,7 @@ class Hub:
         message = f"The update to Craft Conductor {new} didn't work: {why}"
         if reverted:
             message += f" Craft Conductor {old} is back."
-        rollback.record_result(self.state_dir, False, old, new, message, reverted)
-        rollback.mark_announced(self.state_dir)
+        rollback.record_failure(self.state_dir, old, new, message, reverted)
         self.update_push(message[:300], "/#craft-conductor")
 
     def settle_update(self) -> None:

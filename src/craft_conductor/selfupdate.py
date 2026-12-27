@@ -18,6 +18,7 @@ its published checksum. Anything that can't be verified is refused, never instal
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 import os
@@ -337,10 +338,15 @@ def install_binary(release: Release, exe: Path, http: HttpClient, current: str =
             _report(progress, "installing")
             _keep_previous(backup, current)
             new.chmod(0o755)
-            if os.name == "nt":
+            aside = os.name == "nt"
+            if aside:
                 # A running .exe can't be overwritten, but it can be renamed out of the way.
                 old = old_binary(exe)
-                old.unlink(missing_ok=True)
+                try:
+                    old.unlink(missing_ok=True)
+                except PermissionError:  # (this copy runs as that one: an update before this was put back, and the .exe is free)
+                    aside = False
+            if aside:
                 exe.rename(old)
                 try:
                     os.replace(new, exe)
@@ -415,7 +421,10 @@ def restart() -> None:
     env[RESTARTED_ENV] = "1"
     if _GUARDED_STATE is not None:  # (an update is being guarded: the new copy's time starts now)
         from . import rollback
-        rollback.mark_restarting(_GUARDED_STATE)
+        try:
+            rollback.mark_restarting(_GUARDED_STATE)
+        except OSError as e:  # (a full disk: started without its guard, rather than Craft Conductor staying closed)
+            log.warning("couldn't note that the new version starts now: %s", e)
     print("restarting Craft Conductor on the new version...", flush=True)
     if WINDOWS:
         # (Windows has no real exec: os.execv starts another process without quoting paths
@@ -566,17 +575,20 @@ class Updater:
             raise
         if backup is not None:
             self.step("checking")
+            version = info.get("current", __version__)
             try:
                 rollback.check_new_version(release.version)
-            except rollback.RollbackError as e:
+                rollback.write_pending(state_dir, version, release.version, restart_argv())
+                rollback.spawn_guard(state_dir, backup)
+            except Exception as e:  # (it doesn't start, or can't be watched as it does: a full disk, say, #749)
+                why = "the disk is full: free some space, then try again" if getattr(e, "errno", None) == errno.ENOSPC else \
+                    str(e) or type(e).__name__
+                rollback.drop_pending(state_dir)
                 self._put_back(backup, e)
-                version = info.get("current", __version__)
-                self.fail(f"{e}. Craft Conductor {version} was put back." if self._reverted else
-                          f"{e}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).",
+                self.fail(f"{why}. Craft Conductor {version} was put back." if self._reverted else
+                          f"{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).",
                           reverted=self._reverted)
-                raise SelfUpdateError(str(e)) from e
-            rollback.write_pending(state_dir, info.get("current", __version__), release.version, restart_argv())
-            rollback.spawn_guard(state_dir, backup)
+                raise SelfUpdateError(why) from e
             _GUARDED_STATE = Path(state_dir)
         self.step("restarting")
         return message

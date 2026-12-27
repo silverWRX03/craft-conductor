@@ -322,9 +322,10 @@ def server_texts() -> Texts:
             got = ["Craft Conductor was updated."]
             for f, tree in code.trees.items():
                 for n in ast.walk(tree):
-                    if (isinstance(n, ast.Call) and len(n.args) >= 5
-                            and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", "")) == "record_result"):
-                        got += reader.texts(f, code.enclosing(n), n.args[4]) or []
+                    called = isinstance(n, ast.Call) and (n.func.attr if isinstance(n.func, ast.Attribute) else getattr(n.func, "id", ""))
+                    at = {"record_result": 4, "record_failure": 3}.get(called)  # (where the message is)
+                    if at and len(n.args) > at:
+                        got += reader.texts(f, code.enclosing(n), n.args[at]) or []
             for text in got:
                 into.setdefault(_numbered(text), where)
             return

@@ -1683,8 +1683,7 @@ class Daemon:
             message = u.run_install(self.m.http, self.m.config.state_dir)
         except Exception as e:
             note = f"The update to Craft Conductor {new} didn't work: {e}"
-            rollback.record_result(self.m.config.state_dir, False, old, new, note, bool(u.failure and u.failure.get("reverted")))
-            rollback.mark_announced(self.m.config.state_dir)
+            rollback.record_failure(self.m.config.state_dir, old, new, note, bool(u.failure and u.failure.get("reverted")))
             self.m.notifier.send(note[:1000])
             raise
         if self.proc and self.proc.running:

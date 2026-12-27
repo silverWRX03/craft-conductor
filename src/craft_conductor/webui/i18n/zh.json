@@ -5279,6 +5279,8 @@
   "Craft Conductor is installed in editable (development) mode; update it with `git pull`": "Craft Conductor 以可编辑（开发）模式安装；请用 `git pull` 更新",
   "{why}. Craft Conductor {version} was put back.": "{why}。已恢复 Craft Conductor {version}。",
   "Craft Conductor {version} was put back.": "已恢复 Craft Conductor {version}。",
+  "the disk is full: free some space, then try again": "磁盘已满：请释放一些空间，然后重试",
+  "the disk is full: free some space, then try again.": "磁盘已满：请释放一些空间，然后重试。",
   "{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "{why}。Craft Conductor {version} 保持原样（无法放回保留的副本：请查看更新日志）。",
   "Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "Craft Conductor {version} 保持原样（无法放回保留的副本：请查看更新日志）。",
   "every day at {hour}:{minute}": "每天 {hour}:{minute}",
