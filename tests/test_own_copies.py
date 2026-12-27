@@ -264,7 +264,7 @@ def test_a_copy_that_waited_when_it_closed_is_its_own_too(tmp_path, monkeypatch)
 
 
 def test_a_copy_tried_again_isnt_there_twice(tmp_path):
-    """Its details couldn't go along, or it was cut off before it was written down."""
+    """It was cut off before it was written down: it can't be told that it's this server's, so it's never deleted."""
     root = tmp_path / "alpha"
     root.mkdir()
     backup.start_copies_made(root)
@@ -272,8 +272,60 @@ def test_a_copy_tried_again_isnt_there_twice(tmp_path):
     connect_s3(c)
     archive = a_backup(root / "backups")
     fake.files[f"my-bucket/Craft Conductor backups/alpha/{archive.name}"] = archive.read_bytes()
+    note = snapshots.note_path(archive)
+    note.write_text("{}", encoding="utf-8")
     c.upload(root, archive, 2)
-    assert in_the_cloud(fake) == [f"alpha/{archive.name}"] and backup.copies_made(root, "cloud") == {archive.name}
+    assert in_the_cloud(fake) == [f"alpha/{archive.name}"] and backup.copies_made(root, "cloud") == set()
+    assert c.statuses(root)[archive.name]["state"] == "done"
+    assert f"my-bucket/Craft Conductor backups/alpha/{archive.name}.json" in fake.files   # (its details still go along)
+
+
+@pytest.mark.parametrize("way", ["downloaded", "put in the folder by hand", "a damaged list"])
+def test_copy_now_on_the_old_computers_backup_doesnt_take_its_copy_over(tmp_path, way):
+    """It's there already, with its name and size: it was taken for a copy of this server's, and as the oldest it was
+    deleted at once."""
+    root, theirs = tmp_path / "alpha", "20260101-100000-theirs.tar.gz"
+    root.mkdir()
+    backup.start_copies_made(root)
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    there = "my-bucket/Craft Conductor backups/alpha/"
+    fake.files[there + theirs] = b"the old computer's"
+    fake.files[there + theirs + ".json"] = b'{"theirs": 1}'
+    before = {k: v for k, v in fake.files.items() if theirs in k}
+    if way == "put in the folder by hand":
+        (root / "backups").mkdir()
+        (root / "backups" / theirs).write_bytes(b"the old computer's")
+    else:
+        c.fetch(root, theirs, root / "backups")
+    for day in (1, 2):
+        c.upload(root, a_backup(root / "backups", f"202611{day:02d}-100000-mine.tar.gz"), 2)
+    if way == "a damaged list":
+        (root / LIST).write_text("{", encoding="utf-8")
+    c.upload(root, root / "backups" / theirs, 2)
+    assert c.statuses(root)[theirs]["state"] == "done" and theirs not in backup.copies_made(root, "cloud")
+    for day in (3, 4, 5):
+        c.upload(root, a_backup(root / "backups", f"202611{day:02d}-100000-mine.tar.gz"), 2)
+    assert {k: v for k, v in fake.files.items() if theirs in k} == before
+    assert in_the_cloud(fake)[-2:] == ["alpha/20261104-100000-mine.tar.gz", "alpha/20261105-100000-mine.tar.gz"]
+
+
+def test_copy_now_on_a_downloaded_backup_thats_not_there_any_more_makes_a_copy_of_its_own(tmp_path):
+    root, theirs = tmp_path / "alpha", ["20260101-100000-theirs.tar.gz", "20260102-100000-theirs.tar.gz"]
+    root.mkdir()
+    backup.start_copies_made(root)
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    there = "my-bucket/Craft Conductor backups/alpha/"
+    for name in theirs:
+        fake.files[there + name] = name.encode()
+    c.fetch(root, theirs[1], root / "backups")
+    del fake.files[there + theirs[1]]
+    c.upload(root, root / "backups" / theirs[1], 2)
+    assert backup.copies_made(root, "cloud") == {theirs[1]}
+    for day in (1, 2):
+        c.upload(root, a_backup(root / "backups", f"202611{day:02d}-100000-mine.tar.gz"), 2)
+    assert in_the_cloud(fake) == [f"alpha/{x}" for x in (theirs[0], "20261101-100000-mine.tar.gz", "20261102-100000-mine.tar.gz")]
 
 
 # ------------------------------------------------------------------ the Backups page

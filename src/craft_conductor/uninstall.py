@@ -1184,8 +1184,8 @@ def _backups_part(inv: Inventory) -> Part:
     where = ", ".join(str(p) for p in _existing([*paths, *older])) or "-"
     copy_folders = [f for sid in inv.servers if (f := inv.copy_folder_of(sid)) is not None]
     dead = inv.nowhere(copy_folders, *([folder] if folder else []), *(d for sid in inv.servers if not _is_link(d := inv.raw_backup_dir(sid))))
-    others = [phrase("{folder} also has copies of backups that this server didn't make (another computer's, "
-                     "say), so they weren't deleted; delete them yourself if you don't want them", folder=f)
+    others = [phrase("{folder} also has copies of backups that aren't known to be this server's own (another "
+                     "computer's, say), so they weren't deleted; delete them yourself if you don't want them", folder=f)
               for f in dict.fromkeys(f for sid in inv.servers for f in inv.not_its_copies(sid))]
     return _place_part(inv, "backups", phrase("Backups"), inv.choices.backups, paths,
                        [*inv.raw_backup_dirs(), *dirs, *copies, *copy_folders, folder],

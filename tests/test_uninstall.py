@@ -715,7 +715,7 @@ def test_copies_another_computer_made_stay_and_are_named(world, tmp_path, known,
         its = ["w-1.tar.gz", "x-1.tar.gz"] + ["y-1.tar.gz"] * ("all" in known)
         made.write_text("[" if "damaged" in known else json.dumps({"folder": its, "cloud": []}), encoding="utf-8")
     parts, report = _uninstalled(world, backups=True, servers=True)
-    said = [x for x in report.manual if f"{copies / 'alpha'} also has copies of backups that this server didn't make" in x]
+    said = [x for x in report.manual if f"{copies / 'alpha'} also has copies of backups that aren't known to be this server's own" in x]
     assert not report.failed and not (world["alpha"] / "craft-conductor.toml").exists()
     if known.startswith(("no", "all")):
         assert not (copies / "alpha").exists() and not said
