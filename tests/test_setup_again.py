@@ -2408,7 +2408,7 @@ def test_a_modpacks_mods_for_players_taken_out_stay_out(tried, kept, friends):
     code = code[start:code.index("\n}\n", start) + 3]
     mods = [{"path": f"mods/{n}.jar", "name": n, "source": "curseforge", "project_id": n, "for_friends": n != "11"} for n in ("11", "22", "44")]
     program = f"""{code}
-const toast = () => {{}}, t = (s) => s;
+const toast = () => {{}}, t = (s) => s, isOwner = () => true;
 const pack = {{ version_id: 'curseforge:9001', name: 'Big Pack', removed: [], again: {json.dumps(tried)} }};
 const setupState = {{ modpack: pack, friends: {json.dumps(kept is not None and tried)}, clientMods: new Map({json.dumps(kept or [])}.map((k) => [k, k])), clientMeta: new Map() }};
 loadSetupModpack(pack, {{ mods: {json.dumps(mods)} }}).then(() => console.log(JSON.stringify([setupState.friends, [...setupState.clientMods.keys()], pack.friendKeys])));"""
