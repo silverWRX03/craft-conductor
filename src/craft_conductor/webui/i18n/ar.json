@@ -5435,5 +5435,6 @@
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "شغّل الخادم أولاً: لا يمكن تغيير PvP والوحوش والعالم السفلي وكتل الأوامر إلا أثناء عمله",
   "The server didn't say in time what this is. Open this page again in a moment.": "لم يذكر الخادم قيمة هذا في الوقت المناسب. افتح هذه الصفحة مرة أخرى بعد لحظات.",
   "Only the owner can pick a world or upload files here": "يمكن للمالك فقط اختيار عالم أو رفع ملفات هنا",
-  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "تعذّر الاستيراد: برنامج آخر (مضاد فيروسات مثلًا) يُبقي أحد الملفات الجديدة مفتوحًا؛ حاول مرة أخرى بعد بضع دقائق"
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "تعذّر الاستيراد: برنامج آخر (مضاد فيروسات مثلًا) يُبقي أحد الملفات الجديدة مفتوحًا؛ حاول مرة أخرى بعد بضع دقائق",
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "توقف نقل الملفات في منتصفه، ولم يمكن بعد إعادة جميعها إلى مكانها: قد يكون القرص ممتلئًا، أو أن برنامجًا آخر يفتح أحدها. سيحاول Craft Conductor مرة أخرى عند فتحه في المرة القادمة."
 }

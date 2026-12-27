@@ -21,6 +21,7 @@ under way: if Craft Conductor stops halfway, the next start puts everything back
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import hashlib
 import json
@@ -35,7 +36,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import folders, private
+from . import folders, private, removal
 
 log = logging.getLogger(__name__)
 
@@ -566,6 +567,7 @@ class Mover:
         self.copied = 0
         self.files: dict[int, list[Path]] = {}
         self.left: list[Path] = []
+        self.keep_note = False         # set by switch(): a last bit of it is done at the next start (recover's go_on)
 
     def _note(self, phase: str) -> None:
         data = {"kind": self.plan.kind, "old": str(self.plan.old) if self.plan.old else None,
@@ -583,7 +585,11 @@ class Mover:
     def run(self, switch: Callable[[], None]) -> list[Path]:
         """Move everything, call ``switch``, then delete the originals that were copied. On any
         error before ``switch`` is done, everything is put back and the error raised again.
-        The originals that couldn't be deleted (in use) are given back."""
+        The originals that couldn't be deleted (in use) are given back.
+        ``switch`` makes one change on disk that decides, and never fails after it: cut off anywhere, ``recover`` sees by
+        that change which way to go (#751)."""
+        if self.journal.exists():  # (an earlier one that couldn't be put back yet: its note is still needed)
+            raise LocationError(NOT_BACK)
         self._note("moving")
         try:
             for n, item in enumerate(self.plan.items):
@@ -600,40 +606,65 @@ class Mover:
                 item.done = True
                 self._note("moving")
             switch()
-            self._note("switched")
-        except BaseException:
-            self.undo()
+        except BaseException as e:
+            if not self.undo() and isinstance(e, Exception):
+                raise LocationError(NOT_BACK) from e
             raise
+        try:
+            self._note("switched")
+        except OSError as e:  # (a full disk: it's moved all the same)
+            log.warning("couldn't write down that the %s were moved: %s", self.plan.kind, e)
+            if not self.keep_note:
+                with contextlib.suppress(OSError):
+                    private.unlink(self.journal)
         for n, item in enumerate(self.plan.items):
             if item.how == "copy":
                 self.left += remove_copied(item.src, self.files.get(n, []))
-        self.journal.unlink(missing_ok=True)
+        if not self.keep_note:
+            with contextlib.suppress(OSError):  # (left behind, the next start removes it)
+                private.unlink(self.journal)
         return self.left
 
     def _count(self, n: int) -> None:
         self.copied += n
 
-    def undo(self) -> None:
-        undo_items([(i.src, i.dst, i.how, i.done) for i in self.plan.items])
-        self.journal.unlink(missing_ok=True)
+    def undo(self) -> bool:
+        if not undo_items([(i.src, i.dst, i.how) for i in self.plan.items]):
+            return False  # (its note stays: the next start tries again)
+        private.unlink(self.journal)
+        return True
 
 
-def undo_items(items: list[tuple[Path, Path, str, bool]]) -> None:
+NOT_BACK = ("Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program "
+            "may have one open. Craft Conductor tries again the next time it's opened.")
+
+
+def undo_items(items: list[tuple[Path, Path, str]]) -> bool:
     """Put back what a move did: renamed folders are renamed back, copies are removed (the
-    originals are all still there: nothing is deleted before the new place is the one used)."""
-    for src, dst, how, done in reversed(items):
+    originals are all still there: nothing is deleted before the new place is the one used).
+    Whether every original is in its place again."""
+    back = True
+    for src, dst, how in reversed(items):
         try:
-            if how == "rename" and done and dst.exists() and not src.exists():
-                os.rename(dst, src)
-            elif how == "copy" and (dst.exists() or os.path.islink(dst)) and src.exists():
+            if how == "copy" and (dst.exists() or os.path.islink(dst)) and src.exists():
                 _remove_tree_made(dst)
+            elif how == "rename" and not src.exists():  # (renamed, whether or not that was still written down, #751)
+                if dst.exists():
+                    removal.rename(dst, src, wait=10)
+                elif not src.parent.exists():  # (its drive isn't here now)
+                    back = False
         except OSError as e:
             log.warning("couldn't put back %s (from %s): %s", src, dst, e)
+            back = back and src.exists()
+    return back
 
 
-def recover(state_dir: Path, put_back: Callable[[dict], None]) -> str | None:
-    """At start: a move that stopped halfway is undone (``put_back`` restores what ``extra`` says),
-    or, when it had already switched, its leftovers are named. What happened, in a sentence, for the log and the page."""
+def recover(state_dir: Path, put_back: Callable[[dict], object], went_in: Callable[[dict], bool] = lambda data: False,
+            go_on: Callable[[dict], object] = lambda extra: None) -> str | None:
+    """At start: a move that stopped halfway is undone (``put_back`` restores what ``extra`` says), or, when it had
+    already switched (``went_in`` sees that when the note doesn't say so yet), finished (``go_on``) and its leftovers named.
+    When ``put_back`` or ``go_on`` say False, or a folder can't be put back, the note stays and the next start tries again.
+    What happened, in a sentence, for the log and the page."""
     path = state_dir / JOURNAL
     try:
         data = json.loads(private.read_text(path))
@@ -646,17 +677,17 @@ def recover(state_dir: Path, put_back: Callable[[dict], None]) -> str | None:
         path.unlink(missing_ok=True)
         return "A damaged note about moving files was removed."
     kind, old = str(data.get("kind") or "files"), data.get("old")
-    items = [(Path(x["src"]), Path(x["dst"]), str(x.get("how") or ""), bool(x.get("done")))
+    items = [(Path(x["src"]), Path(x["dst"]), str(x.get("how") or ""))
              for x in data.get("items", []) if isinstance(x, dict) and x.get("src") and x.get("dst")]
-    if data.get("phase") == "switched":
-        path.unlink(missing_ok=True)
-        left = [str(s) for s, _, how, _ in items if how == "copy" and Path(s).exists()]
+    extra = data["extra"] if isinstance(data.get("extra"), dict) else {}
+    if data.get("phase") == "switched" or went_in({**data, "extra": extra}):
+        if go_on(extra) is not False:
+            path.unlink(missing_ok=True)
+        left = [str(s) for s, _, how in items if how == "copy" and Path(s).exists()]
         return (f"Moving the {kind} to {data.get('new')} had finished, but Craft Conductor stopped before the old copies were "
                 f"deleted: they're still in {', '.join(left)}." if left else None)
-    undo_items(items)
-    try:
-        put_back(data.get("extra") or {})
-    finally:
-        path.unlink(missing_ok=True)
+    if put_back(extra) is False or not undo_items(items):
+        return NOT_BACK
+    path.unlink(missing_ok=True)
     return (f"Moving the {kind} was stopped halfway: everything was put back in {old}." if old else
             f"Moving the {kind} was stopped halfway: everything was put back where it was.")

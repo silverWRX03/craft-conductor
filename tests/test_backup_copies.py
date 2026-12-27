@@ -224,14 +224,7 @@ def test_a_move_thats_undone_leaves_the_copies_their_owner(copying, tmp_path, mo
         mp.setattr(hub, "_save_locations", fails)
         assert move(hub, c, tmp_path / "My servers")["ok"] is False
     assert root.is_dir() and backup.copy_owner(root) == before
-    # The same when the computer went off then: the next start puts it all back.
-    from craft_conductor import locations as locmod
-    hub._update_hub_file(lambda data: data.update(copy_owners={"f" * 32: before}))
-    assert backup.copy_owner(root) != before
-    (hub.state_dir / locmod.JOURNAL).write_text(json.dumps({"kind": "servers", "old": str(root.parent), "new": "x", "phase": "moving",
-                                                            "extra": {"tomls": {}, "copy_owners": {}}, "items": []}), encoding="utf-8")
-    hub.recover_move()
-    assert backup.copy_owner(root) == before
+    # (cut off at any of its steps: test_move_cut_off.py)
 
 
 def test_uninstalling_after_a_move_lists_only_each_servers_own_copies(copying, tmp_path):

@@ -194,16 +194,33 @@ def rehearsing(d: Daemon) -> bool:
     return d.rehearsal is not None and d.rehearsal.state == "running"
 
 
-def put_tomls(tomls: dict) -> None:
-    """Put back what servers' craft-conductor.toml said for [backups] dir (a move undone)."""
+def _backups_dir(path: Path) -> str | None:
+    """What a craft-conductor.toml says for [backups] dir (None when it says nothing)."""
+    try:
+        value = tomllib.loads(configmod.read_text(path)).get("backups", {}).get("dir")
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, str) else None
+
+
+def put_tomls(tomls: dict) -> bool:
+    """Set what servers' craft-conductor.toml says for [backups] dir, where it isn't that already (a move undone, or
+    finished). False: one of them couldn't be written now."""
+    ok = True
     for path, literal in tomls.items():
         try:
+            if not Path(path).exists() or _backups_dir(Path(path)) == literal:
+                continue
             if literal is None:
                 configmod.unset_value(Path(path), "backups", "dir")
             else:
                 configmod.set_value(Path(path), "backups", "dir", configmod.toml_string(literal))
+        except ConfigError as e:  # (a mistake in it: its owner's to put right)
+            log.warning("couldn't set the backups folder in %s: %s", path, e)
         except OSError as e:
-            log.warning("couldn't put back the backups folder in %s: %s", path, e)
+            log.warning("couldn't set the backups folder in %s: %s", path, e)
+            ok = False
+    return ok
 
 
 class Hub:
@@ -1293,21 +1310,19 @@ class Hub:
     def backups_location(self) -> Path | None:
         return self.locations()["backups"]
 
-    def _save_locations(self, places: dict, chosen: bool = True) -> None:
+    def _save_locations(self, places: dict, chosen: bool = True, also: Callable[[dict], None] | None = None) -> None:
+        """``also``: what else changes in hub.json, in the same write."""
         from . import locations as locmod
 
         def change(data: dict) -> None:
+            if also:
+                also(data)
             data["locations"] = locmod.stored(places, chosen)
         self._update_hub_file(change)
         self._forget_locations()
 
     def _backups_literal(self, cfg) -> str | None:
-        """What a server's craft-conductor.toml says for [backups] dir (None when it says nothing)."""
-        try:
-            value = tomllib.loads(configmod.read_text(cfg.path)).get("backups", {}).get("dir")
-        except (OSError, ValueError):
-            return None
-        return value if isinstance(value, str) else None
+        return _backups_dir(cfg.path)
 
     def _backups_ours(self, sid: str, cfg) -> bool:
         """Whether a server's backups are where Craft Conductor puts them (its own folder, or the
@@ -1521,7 +1536,7 @@ class Hub:
             log.info("moved %s", ", ".join(f"{c['kind']} to {c['to'] or 'each server folder'}" for c in status["changes"]))
         except Exception as e:
             status.update(running=False, ok=False, message=str(e))
-            log.warning("moving files stopped: %s; everything is where it was", e)
+            log.warning("moving files stopped: %s", e)
         finally:
             self._mover = None
             self._forget_locations()
@@ -1537,11 +1552,12 @@ class Hub:
             ds = self._backups_plan(plan.old, plan.new)[1]
         else:
             ds = {}  # (exports: a new export waits for the move instead: Api.export)
-        tomls = {str(d.m.config.path): self._backups_literal(d.m.config) for d in ds.values()} if plan.kind == "backups" else {}
-        extra: dict = {"tomls": tomls}
+        extra: dict = {}
+        if plan.kind == "backups":
+            extra = {"tomls": {str(d.m.config.path): self._backups_literal(d.m.config) for d in ds.values()},
+                     "now": {str(d.m.config.path): str(plan.new / sid) if plan.new else None for sid, d in ds.items()}}
         if servers_move:  # (whose its copies of backups are, in the cloud and the copy folder, stays: #707)
             owners = [(backup.path_mark(i.src), i.dst, backup.copy_owner(i.src)) for i in plan.items]
-            extra["copy_owners"] = backup.moved_owners()
         mover = self._mover = locmod.Mover(plan, self.state_dir, extra)
         held = self._hold(ds)
         stopped: dict = {}
@@ -1562,14 +1578,14 @@ class Hub:
             def switch() -> None:
                 places = {k: self.locations()[k] for k in locmod.KINDS}
                 places[plan.kind] = plan.new
+                # Saving the place in hub.json is what decides (_went_in): what can fail on a full disk goes before it,
+                # and nothing after it undoes the move (#751).
                 if plan.kind == "backups":
-                    try:
-                        for sid, d in ds.items():
-                            self.set_server_backups(d.m.config, sid, plan.new)
-                    except BaseException:
-                        put_tomls(tomls)
-                        raise
-                if servers_move:
+                    now = {Path(p): x if x is None else configmod.toml_string(x) for p, x in extra["now"].items()}
+                    with configmod.ready_values(now, "backups", "dir") as put:
+                        self._save_locations(places)
+                        mover.keep_note = bool(put())
+                elif servers_move:
                     def move_hidden(data: dict) -> None:  # (servers taken off the list moved too)
                         data["hidden"] = [str(plan.new / Path(x).name) if Path(x).parent == plan.old else x
                                           for x in data.get("hidden", []) if isinstance(x, str)]
@@ -1577,16 +1593,12 @@ class Hub:
                         for was, _, _ in owners:
                             moved.pop(was, None)
                         moved.update({backup.path_mark(dst): owner for _, dst, owner in owners})
-                    self._update_hub_file(move_hidden)
-                self._save_locations(places)
-                if servers_move and self._cloud is not None:
-                    self._cloud.servers_moved([(i.src, i.dst) for i in plan.items])
-            try:
-                left = mover.run(switch)
-            except BaseException:
-                if servers_move and not any(i.dst.exists() for i in plan.items):  # (all of it was put back)
-                    self._put_copy_owners(extra)
-                raise
+                    self._save_locations(places, also=move_hidden)
+                    if self._cloud is not None:
+                        self._cloud.servers_moved([(i.src, i.dst) for i in plan.items])
+                else:
+                    self._save_locations(places)
+            left = mover.run(switch)
         finally:
             self._release(held)
             if servers_move:
@@ -1611,18 +1623,23 @@ class Hub:
                 pass
         return [str(x) for x in left]
 
-    def _put_copy_owners(self, extra: dict) -> None:
-        """Put back what hub.json said of moved servers' copies (a move undone)."""
-        if isinstance(owners := extra.get("copy_owners"), dict):
-            self._update_hub_file(lambda data: data.update(copy_owners=owners))
+    def _went_in(self, data: dict) -> bool:
+        """Whether a move that was cut off (its note) had its new place saved already: then its files are there."""
+        kind, new, extra = data.get("kind"), data.get("new"), data["extra"]
+        used = self.locations().get(kind)
+        if (str(used) if used else None) != new:
+            return False
+        if kind != "backups" or "now" in extra:
+            return True
+        # (the backups of one server, imported: its own file decides. An older version set these files before the place)
+        said = [_backups_dir(Path(p)) for p in extra.get("tomls") or {}]
+        return bool(said) and all(x == new or (x and new and Path(x).parent == Path(new)) for x in said)
 
     def recover_move(self) -> str | None:
-        """A move cut off last time (the computer turned off): everything put back (locations.recover)."""
+        """A move cut off last time (the computer turned off): put back, or finished when it was that far (locations.recover)."""
         from . import locations as locmod
-        def put_back(extra: dict) -> None:
-            put_tomls(extra.get("tomls") or {})
-            self._put_copy_owners(extra)
-        message = locmod.recover(self.state_dir, put_back)
+        message = locmod.recover(self.state_dir, lambda extra: put_tomls(extra.get("tomls") or {}), self._went_in,
+                                 lambda extra: put_tomls(extra.get("now") or {}))
         self._forget_locations()
         if message:
             log.warning(message)

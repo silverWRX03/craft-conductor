@@ -11810,5 +11810,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1395,
+    "section": "0.31.5 candidate fixes",
+    "step": "With two throwaway servers that each have a backup, open Folders and move the servers' folder to a new folder on another drive; end Craft Conductor in Task Manager while it says Moving…, and open it again: it says that everything was put back, both servers are on the list with their worlds and backups, and the new folder has no servers in it. Move them again and let it finish: both are on the list, start, and the old folder is gone. Do the same with the backups' folder. (#751)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

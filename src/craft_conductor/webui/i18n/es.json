@@ -5435,5 +5435,6 @@
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "inicia primero el servidor: el PvP, los monstruos, el Nether y los bloques de comandos solo se pueden cambiar mientras funciona",
   "The server didn't say in time what this is. Open this page again in a moment.": "El servidor no ha dicho a tiempo cómo está esto. Vuelve a abrir esta página en un momento.",
   "Only the owner can pick a world or upload files here": "Solo el propietario puede elegir un mundo o subir archivos aquí",
-  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "no se pudo importar: otro programa (un antivirus, por ejemplo) mantiene abierto uno de sus archivos nuevos; inténtalo de nuevo en unos minutos"
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "no se pudo importar: otro programa (un antivirus, por ejemplo) mantiene abierto uno de sus archivos nuevos; inténtalo de nuevo en unos minutos",
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "El traslado de archivos se detuvo a medias y todavía no se han podido devolver todos a su sitio: puede que el disco esté lleno o que otro programa tenga alguno abierto. Craft Conductor volverá a intentarlo la próxima vez que se abra."
 }
