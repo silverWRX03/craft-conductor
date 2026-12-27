@@ -246,6 +246,17 @@ def test_only_what_this_craft_conductor_made_is_cleaned_up(original, tmp_path):
     assert [p.name for p in with_more.parent.iterdir()] == ["notes.txt"]
 
 
+@pytest.mark.parametrize("note", [False, True])
+def test_one_thats_only_begun_goes_too(original, note):
+    new_hub, export, home, _ = original
+    (home / "servers" / ".new").mkdir()
+    (home / "servers" / ".newer").mkdir()  # (somebody's own)
+    if note:
+        (home / "servers" / ".new" / locmod.UNFINISHED_NOTE).touch()
+    opened_again(new_hub)
+    assert [p.name for p in (home / "servers").iterdir()] == [".newer"]
+
+
 def test_the_next_start_cleans_up_by_itself(original):
     new_hub, export, home, _ = original
     half = locmod.start_unfinished(home / "servers", home / configmod.STATE_DIR, "survival")
