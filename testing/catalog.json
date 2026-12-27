@@ -12122,5 +12122,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1433,
+    "section": "0.31.5 candidate fixes",
+    "step": "New server, Custom setup: pick NeoForge, give the server a name and add a mod. Press Quick start: the cards show, none of them picked. Go to another page and back: the cards are still there. Press Custom setup: the type, the name and the mod are as they were. Press Quick start and a card: that one is picked now. (#788)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

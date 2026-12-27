@@ -105,9 +105,8 @@ views.setup = () => {
       h("button", { type: "button", class: "btn ghost", onclick: () => guideGo(back) }, "Back"), h("span", { class: "grow" }),
       next ? h("button", { type: "button", class: "btn primary", onclick: () => guideGo(next) }, "Next →") : null);
     const guideQuick = () => h("div", { class: "guide-quick" }, presetCards,
-      h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn", onclick: () => { st.presetName = null; guideGo("type"); } }, "Custom setup →")));
+      h("div", { class: "row mt-s" }, h("button", { type: "button", class: "btn", onclick: () => { st.presetName = null; st.setupTab = "custom"; guideGo("type"); } }, "Custom setup →")));
     // Quick start, Custom setup, and Headless install tabs (for a new server; existing-server retries open straight in Custom setup).
-    if (isNew && st.loader && !st.presetName && st.setupTab === "quick") st.setupTab = "custom";
     const tabs = [["quick", "Quick start"], ["custom", "Custom setup"]];
     if (!opts.network_option) tabs.push(["headless", "Headless install"]);
     const tab = isNew ? (tabs.some(([tid]) => tid === st.setupTab) ? st.setupTab : "quick") : "custom";
@@ -163,7 +162,9 @@ views.setup = () => {
         later.slice(typing ? 1 : 0).map(guideLater));
       return;
     }
-    if (!st.loader) {  // one step at a time: Quick start shows presets; Custom setup starts at Server type
+    // One step at a time: Quick start shows presets (what's picked under Custom setup stays there until one is pressed, #788);
+    // Custom setup starts at Server type.
+    if (!st.loader || (!guided && tab === "quick" && !st.presetName)) {
       if (tab === "quick" && presetCards) {
         fill(main, intro, presetCards);
         return;
