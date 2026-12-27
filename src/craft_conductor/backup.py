@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import tarfile
+import threading
 import time
 import zlib
 from datetime import datetime
@@ -433,17 +434,17 @@ def _old(backups: list[Path], keep: int, downloaded: dict[str, str]) -> list[Pat
             and (p.name not in downloaded or sum(x.name[:15] >= downloaded[p.name] for x in made) >= keep)]
 
 
-def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
+def prune(backups_dir: Path, keep: int, asked: bool = False, made: set[str] | None = None) -> list[Path]:
     """Delete the old backups, all but the newest ``keep``, and say which went. It comes after something that worked
     (a setup, an update, a new backup), which one that can't be deleted now doesn't turn into a failure: that's
     logged, and the next clean-up tries again. ``asked``: the person pressed a button for just this, so it's an error
-    (once the others are gone)."""
+    (once the others are gone). ``made``: only the backups of these names count, and go (note_copy)."""
     removed, failed = [], None
     try:
         for path in _archives(backups_dir):
-            if _done_with(path) and discard(path):
+            if (made is None or path.name in made) and _done_with(path) and discard(path):
                 log.info("deleted %s, which couldn't be deleted before", path.name)
-        backups = list_backups(backups_dir)
+        backups = [p for p in list_backups(backups_dir) if made is None or p.name in made]
     except OSError as e:
         if asked:
             raise
@@ -515,6 +516,80 @@ def keep_owner(root: Path) -> None:
         log.warning("couldn't write down whose copies of backups are %s's: %s", root.name, e)
 
 
+COPIES_MADE = "copies-made.json"  # in the server's .craft-conductor folder: the names of the copies it made (note_copy)
+COPIES_NOTED = 5000               # (how many, for each of the two places)
+_noting = threading.Lock()
+
+
+def _copies_made(root: Path) -> dict[str, list[str]] | None:
+    """The names of the copies this server made itself, in its copy folder ("folder") and in the cloud ("cloud"). A place
+    that isn't in it: none was written down there yet (note_copy). None: the list is damaged. OSError: it can't be read."""
+    try:
+        data = private.read_json(root / STATE_DIR / COPIES_MADE)
+    except FileNotFoundError:
+        return {}
+    except RecursionError:  # (nested too deep: damaged)
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {place: [x for x in names if isinstance(x, str)] if isinstance(names := data[place], list) else []
+            for place in ("folder", "cloud") if place in data}
+
+
+def _write_copies_made(root: Path, lists: dict[str, list[str]]) -> None:
+    (root / STATE_DIR).mkdir(exist_ok=True)  # (never the server's folder: it may only be away)
+    private.write_text(root / STATE_DIR / COPIES_MADE, json.dumps(lists, indent=1))
+
+
+def copies_made(root: Path, place: str) -> set[str] | None:
+    """The names of the server's own copies in ``place``; None when all in its folder there are (see note_copy)."""
+    try:
+        lists = _copies_made(root)
+    except OSError:
+        lists = None
+    return set() if lists is None else set(lists[place]) if place in lists else None
+
+
+def start_copies_made(root: Path, places: Iterable[str] = ("folder", "cloud")) -> None:
+    """This server has no copies in ``places`` yet: what's in its folder there is another computer's, whose server was in
+    the same place (#781). A list that's there stays."""
+    with _noting:
+        lists = _copies_made(root)
+        if lists is not None and (new := {place: [] for place in places if place not in lists}):
+            _write_copies_made(root, {**lists, **new})
+
+
+def note_copy(root: Path, place: str, name: str, there: Iterable[str]) -> set[str]:
+    """Write down that the server made the copy ``name``, which is in ``place`` now. Returns the names of all it made there:
+    only those count as its copies, and are ever deleted. One that isn't there (any more, or now: two drives may take
+    turns) stays on the list, and doesn't count. ``there``: the copies that were in its folder before this one. They're its
+    own when it has no list: Craft Conductor 0.31.4 or older made it, which cleaned all of them up. When the list can't be
+    read or written, the answer is empty: nothing is deleted. A damaged one starts again, with this copy."""
+    try:
+        with _noting:
+            lists = _copies_made(root)
+            if lists is None:
+                log.warning("the list of the copies that %s made of its backups is damaged: the ones from before are never "
+                            "deleted by a clean-up now", root.name)
+                lists = {"folder": [], "cloud": []}
+            names = lists.get(place, sorted(there))
+            lists[place] = [*(x for x in names if x != name), name][-COPIES_NOTED:]
+            _write_copies_made(root, lists)
+            return set(lists[place])
+    except OSError as e:
+        log.warning("couldn't write down that %s is a copy that %s made (%s): no old copies are deleted now", name, root.name, e)
+        return set()
+
+
+def copy_name(name: str, there: Iterable[str], made: set[str] | None) -> str:
+    """The name for a copy of the backup ``name``: its own, unless another computer's copy has it (one that's in ``there``
+    and isn't one of ``made``)."""
+    there, free, n = set(there), name, 2
+    while made is not None and free in there and free not in made:
+        free, n = f"{name.removesuffix(SUFFIX)}-{n}{SUFFIX}", n + 1
+    return free
+
+
 def copied_to(folder: Path, root: Path) -> Path | None:
     """The server's own folder in ``folder``, when there are copies of its backups in it."""
     me = copy_owner(root)
@@ -565,34 +640,36 @@ def copy_out(archive: Path, folder: Path | None, root: Path, keep: int = 10,
              not_copied: list[str] | None = None) -> Path | None:
     """Copy a backup to another place too (a USB drive, a OneDrive/Dropbox/Google Drive folder),
     in a folder of the server's own (``root``: the server's folder), keeping the newest ``keep``
-    there. Its details (snapshots.py) go along, so that one restored from there is as whole (#702).
-    A copy that can't be made (the drive is unplugged) is logged, never an error: the backup itself
-    is made. ``not_copied`` gets why, without the folder's name: people you've invited see it too."""
+    that this server made there (note_copy). Its details (snapshots.py) go along, so that one
+    restored from there is as whole (#702). A copy that can't be made (the drive is unplugged) is
+    logged, never an error: the backup itself is made. ``not_copied`` gets why, without the folder's name: people you've invited see it too."""
     if folder is None:
         return None
-    dest_dir, there, parts_made = folder / root.name, True, []
+    dest_dir, there, parts_made, name = folder / root.name, True, [], archive.name
     try:
         if not (there := folder.exists()):
             raise OSError(f"{folder} isn't there (is the drive plugged in?)")
         dest_dir = _copy_dir(folder, root)
         _remove_stale_parts(dest_dir)
-        dest, note = dest_dir / archive.name, _note(archive)
+        before = [p.name for p in dest_dir.glob(f"*{SUFFIX}")]
+        name = copy_name(name, before, copies_made(root, "folder"))
+        dest, note = dest_dir / name, _note(archive)
         if note.is_file():
             from . import snapshots
             snapshots.secure_notes_once(archive.parent)  # (an older note's passwords locked before it leaves)
-        for source in (archive, note) if note.is_file() else (archive,):
-            parts_made.append(dest_dir / (source.name + ".part"))
+        for source, to in ((archive, dest), (note, _note(dest))) if note.is_file() else ((archive, dest),):
+            parts_made.append(to.with_name(to.name + ".part"))
             shutil.copyfile(source, parts_made[-1])
         for part in reversed(parts_made):  # (the details first: a backup that's listed has them)
             part.replace(part.with_suffix(""))
-        prune(dest_dir, keep)
+        prune(dest_dir, keep, made=note_copy(root, "folder", name, before))
         log.info("copied the backup to %s", dest)
         return dest
     except OSError as e:
-        copied = dest_dir / archive.name
+        copied = dest_dir / name
         for part in parts_made:  # (half a copy: a full drive would stay full, #708)
             try:
-                if part.name == _note(archive).name + ".part" and not part.exists() and not copied.exists():
+                if part.name == _note(copied).name + ".part" and not part.exists() and not copied.exists():
                     _note(copied).unlink(missing_ok=True)  # (the details were in place, their backup never was)
                 part.unlink(missing_ok=True)
             except OSError:

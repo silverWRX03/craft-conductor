@@ -11938,5 +11938,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1427,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a throwaway server called Test 1427. In Backups → Backup settings, set Also copy every backup to a folder on this PC with 2 copies to keep, and turn on Also copy to your cloud when one is connected. Make two backups with the labels old1 and old2. Now play a new computer: close Craft Conductor, rename its own folder (with its settings and servers in it) and open it again, so that it starts empty in the same place. Make a server called Test 1427 again with the same folder, cloud and 2 copies to keep, and make three backups. In the folder and in the cloud's list are old1, old2 and the two newest new ones; the old ones have Download in the cloud's list. On the first new backup's line, Cloud says Not kept there, also after Craft Conductor was closed and opened. Rename the first folder back afterwards. (#781)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
