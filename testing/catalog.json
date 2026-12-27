@@ -12002,5 +12002,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1424,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with a mod that keeps a .json file in the config folder, open Mods, Mod config files and that file. Type a line // my note above the first bracket and change a value, then press Save: it's saved without a question, and the file on disk is exactly what was typed. Now take a colon out and press Save: it says that it isn't valid JSON, with the line and column, there's no Save anyway, and the text you typed is still there. Close the editor without saving. (#775)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

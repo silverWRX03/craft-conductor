@@ -205,6 +205,22 @@ def read(server_dir: Path, rel: str) -> dict:
             "modified": path.stat().st_mtime}
 
 
+# Text in quotes is passed over, so nothing in it counts as a comment or a comma. (One without an end takes the rest.)
+_COMMENTS = re.compile(r'"(?:[^"\\]+|\\.)*"?|//[^\n]*|/\*.*?(\*/|\Z)', re.S)
+_LAST_COMMAS = re.compile(r'"(?:[^"\\]+|\\.)*"?|([\[{,:]\s*)?,(?=\s*[}\]])', re.S)
+
+
+def check_json(text: str) -> None:
+    """ValueError when it isn't JSON. Comments and a comma after the last item are fine: many mods write and read their
+    own .json files with them (#775). Every place in the text stays the same, so the error names the right line."""
+    try:
+        json.loads(text)
+    except ValueError:
+        blank = lambda m: re.sub(r"[^\n]", " ", m[0])  # noqa: E731
+        text = _COMMENTS.sub(lambda m: m[0] if m[0][0] == '"' or m[1] == "" else blank(m), text)
+        json.loads(_LAST_COMMAS.sub(lambda m: m[0] if m[0][0] == '"' or m[1] else blank(m), text))
+
+
 def write(server_dir: Path, backups: Path, rel: str, text: str, expected_modified: float | None = None) -> dict:
     path = resolve(server_dir, rel)
     if len(text.encode("utf-8")) > MAX_SIZE:
@@ -216,7 +232,7 @@ def write(server_dir: Path, backups: Path, rel: str, text: str, expected_modifie
                               "reload it and make your change again")
     if path.suffix.lower() == ".json":
         try:
-            json.loads(text)
+            check_json(text)
         except ValueError as e:
             raise ConfigFileError(f"that isn't valid JSON: {e}") from None
     # keep the previous version
