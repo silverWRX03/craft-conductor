@@ -11986,5 +11986,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1422,
+    "section": "0.31.5 candidate fixes",
+    "step": "Give a server a name with an emoji, such as Castle 🏰. As a friend, first add another server with an emoji in its name to the multiplayer list of the game that will be set up (Prism Launcher, say), then open the invite link and set up. In the game, Multiplayer shows both servers with their names whole. Set up once more with the server under another name with an emoji: both are still right. (#769)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
