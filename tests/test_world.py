@@ -31,6 +31,7 @@ def zip_bytes(files: dict) -> bytes:
 def test_level_info():
     assert world.level_info(level_dat(hardcore=True)) == {"name": "My World", "version": "1.20.1", "hardcore": True, "mods": []}
     assert world.level_info(b"not gzip") == {}
+    assert world.level_info(gzip.compress(nbt.dumps({"Data": "no group of values"}))) == {}
 
 
 def test_install_from_zip(tmp_path):
