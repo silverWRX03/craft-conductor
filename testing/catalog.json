@@ -11874,5 +11874,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1400,
+    "section": "0.31.5 candidate fixes",
+    "step": "Have a stand-in website on this computer that says a file is 200000 bytes and closes after 90000, and let maven.neoforged.net (or meta.fabricmc.net) lead to it for a throwaway copy of Craft Conductor. Make a NeoForge (or Fabric) server, and set up a friend's game with a NeoForge server's invite link: both stop with \"the download from … was cut off before it was complete, so it wasn't used; try again\", after three tries, and not with \"Invalid or corrupt jarfile\". Let the real site answer again and try once more: both work. (#752)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

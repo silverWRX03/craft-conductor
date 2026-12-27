@@ -4084,6 +4084,7 @@
   "{host} is busy (too many requests); try again in a minute": "{host}이(가) 바쁩니다(요청이 너무 많음). 1분 후에 다시 시도하세요",
   "{host} is having trouble (HTTP {status}); try again in a few minutes": "{host}에 문제가 있습니다(HTTP {status}). 몇 분 후에 다시 시도하세요",
   "{host} took too long to answer; check your internet connection and try again": "{host}의 응답이 너무 늦습니다. 인터넷 연결을 확인하고 다시 시도하세요",
+  "the download from {host} was cut off before it was complete, so it wasn't used; try again": "{host}에서 받던 다운로드가 끝나기 전에 끊겨 사용하지 않았습니다. 다시 시도하세요",
   "couldn't reach {host}; check your internet connection and try again": "{host}에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요",
   "{host} refused the request (HTTP {status})": "{host}이(가) 요청을 거부했습니다(HTTP {status})",
   "that doesn't look like a CurseForge API key": "CurseForge API 키가 아닌 것 같습니다",

@@ -4084,6 +4084,7 @@
   "{host} is busy (too many requests); try again in a minute": "{host} đang bận (quá nhiều yêu cầu); hãy thử lại sau một phút",
   "{host} is having trouble (HTTP {status}); try again in a few minutes": "{host} đang gặp sự cố (HTTP {status}); hãy thử lại sau vài phút",
   "{host} took too long to answer; check your internet connection and try again": "{host} trả lời quá lâu; hãy kiểm tra kết nối internet của bạn rồi thử lại",
+  "the download from {host} was cut off before it was complete, so it wasn't used; try again": "bản tải từ {host} bị ngắt trước khi hoàn tất nên không được dùng; hãy thử lại",
   "couldn't reach {host}; check your internet connection and try again": "không kết nối được tới {host}; hãy kiểm tra kết nối internet của bạn rồi thử lại",
   "{host} refused the request (HTTP {status})": "{host} đã từ chối yêu cầu (HTTP {status})",
   "that doesn't look like a CurseForge API key": "đó không giống khóa API CurseForge",

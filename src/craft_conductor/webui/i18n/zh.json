@@ -4084,6 +4084,7 @@
   "{host} is busy (too many requests); try again in a minute": "{host} 繁忙（请求过多）；请一分钟后再试",
   "{host} is having trouble (HTTP {status}); try again in a few minutes": "{host} 出了问题（HTTP {status}）；请几分钟后再试",
   "{host} took too long to answer; check your internet connection and try again": "{host} 响应超时；请检查你的网络连接后再试",
+  "the download from {host} was cut off before it was complete, so it wasn't used; try again": "从 {host} 的下载在完成前中断，因此未使用；请重试",
   "couldn't reach {host}; check your internet connection and try again": "无法连接 {host}；请检查你的网络连接后再试",
   "{host} refused the request (HTTP {status})": "{host} 拒绝了请求（HTTP {status}）",
   "that doesn't look like a CurseForge API key": "这看起来不像 CurseForge API 密钥",

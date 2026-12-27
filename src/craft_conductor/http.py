@@ -15,6 +15,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,8 @@ class HttpError(Exception):
         host = urllib.parse.urlsplit(self.url).hostname or "the internet"
         if self.reason.startswith(("the server's security certificate", "that server must be reached")):
             return self.reason  # a security refusal: say exactly why
+        if isinstance(self, CutOff):
+            return f"the download from {host} was cut off before it was complete, so it wasn't used; try again"
         if self.status == 404:
             return f"{host} doesn't have that (not found)"
         if self.status == 429:
@@ -49,6 +52,13 @@ class HttpError(Exception):
         if self.status is None:
             return f"couldn't reach {host}; check your internet connection and try again"
         return f"{host} refused the request (HTTP {self.status})"
+
+
+class CutOff(HttpError):
+    """A download that ended too soon (or isn't as long as the site said), at every try (#752)."""
+
+    def __str__(self) -> str:
+        return self.friendly
 
 
 class HashMismatch(Exception):
@@ -325,34 +335,22 @@ class HttpClient:
         ``progress(bytes so far, bytes announced or None)`` is called as it arrives."""
         dest.parent.mkdir(parents=True, exist_ok=True)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-        h1, h256, h512 = hashlib.sha1(), hashlib.sha256(), hashlib.sha512()
         fd, tmp = tempfile.mkstemp(dir=dest.parent, prefix=".part-")
         out = os.fdopen(fd, "wb")  # owned from here, so it's always closed (Windows can't delete an open file)
         try:
-            with out, self._open(req) as resp:
-                got, announced = 0, 0
-                try:
-                    announced = int((getattr(resp, "headers", None) or {}).get("Content-Length") or 0)
-                except (TypeError, ValueError):
-                    announced = 0
-                if max_bytes is not None and announced > max_bytes:
-                    raise TooBig(f"{url} is bigger than expected ({announced} bytes)")
-                while chunk := resp.read(1 << 16):
-                    got += len(chunk)
-                    if progress is not None:
-                        progress(got, announced or None)
-                    if max_bytes is not None and got > max_bytes:
-                        raise TooBig(f"{url} is bigger than expected")
-                    h1.update(chunk)
-                    h256.update(chunk)
-                    h512.update(chunk)
-                    out.write(chunk)
-            if sha1 and h1.hexdigest() != sha1.lower():
-                raise HashMismatch(f"sha1 mismatch for {url}: expected {sha1}, got {h1.hexdigest()}")
-            if sha256 and h256.hexdigest() != sha256.lower():
-                raise HashMismatch(f"sha256 mismatch for {url}")
-            if sha512 and h512.hexdigest() != sha512.lower():
-                raise HashMismatch(f"sha512 mismatch for {url}")
+            with out:
+                tries = max(1, self.retries)
+                for attempt in range(tries):
+                    try:
+                        self._receive(req, out, sha1, sha256, sha512, max_bytes, progress)
+                        break
+                    except CutOff as e:
+                        if attempt + 1 >= tries:
+                            raise
+                        log.info("a download from %s was cut off (%s); trying again", req.host, e.reason)
+                        time.sleep(2**attempt)
+                        out.seek(0)
+                        out.truncate()
             _replace(tmp, dest)
         except BaseException:
             out.close()
@@ -362,6 +360,55 @@ class HttpClient:
                 pass  # tidying up mustn't hide why the download failed
             raise
         return dest
+
+    def _receive(self, req: urllib.request.Request, out, sha1: str | None, sha256: str | None, sha512: str | None,
+                 max_bytes: int | None, progress) -> None:
+        """One try of a download, into ``out``. Raises CutOff when less (or more) came than the site announced:
+        a loader's installer has no checksum that would tell (#752)."""
+        url = req.full_url
+        h1, h256, h512 = hashlib.sha1(), hashlib.sha256(), hashlib.sha512()
+        with self._open(req) as resp:
+            got, announced = 0, _announced(resp)
+            if max_bytes is not None and announced > max_bytes:
+                raise TooBig(f"{url} is bigger than expected ({announced} bytes)")
+            while True:
+                try:
+                    chunk = resp.read(1 << 16)
+                except (HTTPException, OSError) as e:
+                    raise CutOff(url, None, f"{got} bytes came, then: {e or type(e).__name__}") from e
+                if not chunk:
+                    break
+                got += len(chunk)
+                if progress is not None:
+                    progress(got, announced or None)
+                if max_bytes is not None and got > max_bytes:
+                    raise TooBig(f"{url} is bigger than expected")
+                h1.update(chunk)
+                h256.update(chunk)
+                h512.update(chunk)
+                out.write(chunk)
+        given = [(h.hexdigest(), sha.lower()) for h, sha in ((h1, sha1), (h256, sha256), (h512, sha512)) if sha]
+        if given and all(has == sha for has, sha in given):
+            return  # (the file it should be, whatever length the site gave)
+        if announced and got != announced:
+            raise CutOff(url, None, f"{got} of {announced} bytes")
+        if sha1 and h1.hexdigest() != sha1.lower():
+            raise HashMismatch(f"sha1 mismatch for {url}: expected {sha1}, got {h1.hexdigest()}")
+        if sha256 and h256.hexdigest() != sha256.lower():
+            raise HashMismatch(f"sha256 mismatch for {url}")
+        if sha512 and h512.hexdigest() != sha512.lower():
+            raise HashMismatch(f"sha512 mismatch for {url}")
+
+
+def _announced(resp) -> int:
+    """How many bytes the site said it sends (0: it didn't)."""
+    headers = getattr(resp, "headers", None) or {}
+    if headers.get("Transfer-Encoding"):  # (sent in pieces, whose end is marked: a length beside it means nothing)
+        return 0
+    try:
+        return int(headers.get("Content-Length") or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _replace(src: str, dest: Path, tries: int = 8) -> None:
