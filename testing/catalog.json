@@ -12034,5 +12034,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1417,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a throwaway server's server.properties, set motd to a text of about 130 letters with an emoji of a family or a flag as its 100th letter, and restart it. Open its invite link with this version of Craft Conductor and set up for Prism: the page, Prism and the multiplayer list show the name's first letters, up to the emoji and without half of it. Open the same invite with Craft Conductor 0.31.4: it sets up too. Then open an invite of a 0.31.4 server with such a name with this version: that also sets up. (#777)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

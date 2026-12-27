@@ -133,6 +133,30 @@ def test_packs_are_checked_before_use():
 
 
 # -------------------------------------------------------------- the pack
+FAMILY, THUMB, FLAG = "\U0001f468\u200d\U0001f469\u200d\U0001f467", "\U0001f44d\U0001f3fd", "\U0001f1f3\U0001f1f1"
+SCOTLAND = "\U0001f3f4" + "".join(chr(0xE0000 + ord(c)) for c in "gbsct") + "\U000e007f"
+
+
+@pytest.mark.parametrize("name, short", [
+    ("n" * 100, "n" * 100), ("n" * 101, "n" * 100), ("n" * 99 + " n", "n" * 99),
+    ("n" * 98 + FAMILY, "n" * 98), ("n" * 95 + FAMILY + "!", "n" * 95 + FAMILY), ("n" * 99 + THUMB, "n" * 99),
+    ("n" * 99 + "\u2764\ufe0f", "n" * 99), ("n" * 99 + FLAG, "n" * 99), ("n" * 98 + FLAG * 2, "n" * 98 + FLAG),
+    ("n" * 97 + FLAG * 2, "n" * 97 + FLAG), ("n" * 97 + SCOTLAND, "n" * 97), ("n" * 99 + "e\u0301", "n" * 99),
+    ("n" * 99 + "\u00a7a", "n" * 99), ("\u0301" * 200, "\u0301" * 100)],
+    ids=["100 letters", "101", "a space at the end", "a family", "a family that fits", "a thumb", "a heart", "a flag", "a second flag",
+         "a second flag, one letter left", "Scotland", "an accent", "a colour code", "only accents"])
+def test_a_long_name_is_shortened(name, short):
+    """Friends whose server had more than 100 letters in its name were told that the name is missing (#777)."""
+    assert join.validate_pack(pack(name=name))["name"] == short  # (from a server on an older version)
+
+
+def test_a_server_with_a_long_name_sends_a_short_one(modded):
+    """A friend's Craft Conductor before 0.31.5 refuses more than 100 letters."""
+    (modded.server_dir / "server.properties").write_text("motd=\\u00A7l" + "Long name " * 9 + "\\u00A7aand 1234567890\n")
+    sent = PackBuilder(modded).build("mc.example.com")["name"]
+    assert sent == "Long name " * 9 + "and 123456" and len(sent) == 100
+
+
 @pytest.fixture
 def modded(make_config, http, modrinth):
     modrinth.project("AAA", "goodmod", "Good Mod")                                   # both sides

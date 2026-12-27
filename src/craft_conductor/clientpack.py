@@ -28,6 +28,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -49,7 +50,23 @@ DOWNLOAD_HOSTS = ("cdn.modrinth.com", "edge.forgecdn.net", "mediafilez.forgecdn.
 CACHE_SECONDS = 300
 CLIENT_DIR = "client-mods"  # next to craft-conductor.toml: your own .jar files for players
 LOCAL_URL = "local:"        # in a pack: served by the share server (share.py fills in the address)
+NAME_LENGTH = 100           # letters of a server's name: a friend's Craft Conductor before 0.31.5 refuses more
+_FLAG_LETTERS = "".join(map(chr, range(0x1F1E6, 0x1F200)))
 MAX_NAME = 200                  # bytes of a file's name: Linux takes 255, and ".jar.disabled" or a download's own ending comes after it
+
+
+def short_name(name: str) -> str:
+    """A server's name for friends, at most NAME_LENGTH letters (#777): never cut inside an emoji, an accented letter or a
+    colour code."""
+    def joined(at: int) -> bool:  # (what's before ``at`` and what's after it are one sign on the screen)
+        before, after = name[at - 1], name[at]
+        flags = len(name[:at]) - len(name[:at].rstrip(_FLAG_LETTERS))  # (a flag is two of them)
+        return (before in "\u200d§" or after == "\u200d" or unicodedata.category(after)[0] == "M" or "\U0001f3fb" <= after <= "\U0001f3ff"
+                or "\U000e0020" <= after <= "\U000e007f" or after in _FLAG_LETTERS and flags % 2 == 1)
+    if len(name) <= NAME_LENGTH:
+        return name
+    end = next((at for at in range(NAME_LENGTH, 0, -1) if not joined(at)), NAME_LENGTH)
+    return name[:end].rstrip()
 
 
 def client_dir(config) -> Path:
@@ -233,7 +250,7 @@ class PackBuilder:
             # (its own id: a friend's computer keeps two servers of the same name apart, #254)
             "server_id": friends_id(cfg),
             "format": FORMAT,
-            "name": server_name(props, cfg.root.name),
+            "name": short_name(server_name(props, cfg.root.name)),
             "minecraft": lk.minecraft,
             "loader": "vanilla" if plugins else lk.loader,
             "loader_version": None if plugins else lk.loader_version,
