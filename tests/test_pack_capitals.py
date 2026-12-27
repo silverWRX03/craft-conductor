@@ -119,6 +119,23 @@ def test_a_listed_mod_that_becomes_the_packs_own_file(server, http, modrinth, on
     assert mine(m) == {"moremod-morev001.jar": "the pack's"}
 
 
+def test_a_listed_mod_that_becomes_the_packs_own_file_on_a_mac(server, http, modrinth, one, monkeypatch):
+    """A Mac's disk keeps the name that's there when another file takes its place: it was the owner's own mod then."""
+    if not one:
+        pytest.skip("two files here")
+    replace = os.replace
+
+    def as_a_mac(src, dst):
+        there = next((x for x in os.listdir(os.path.dirname(dst)) if x.lower() == os.path.basename(dst).lower()), None)
+        same = there and os.path.samefile(src, os.path.join(os.path.dirname(dst), there))
+        return replace(src, dst if there is None or same else os.path.join(os.path.dirname(dst), there))
+    m, more = server, build(http, modrinth, "MOREMODA", "MOREV001", "More Mod")
+    m.to(2, {}, [more])
+    monkeypatch.setattr(os, "replace", as_a_mac)
+    m.to(3, {"mods/moremod-morev001.jar": "the pack's"})
+    assert mine(m) == {"moremod-morev001.jar": "the pack's"} and packupdate.ownfiles.own_files(m) == []
+
+
 @pytest.mark.parametrize("own", ["the same file", "another one"])
 def test_a_mod_that_moves_between_the_packs_own_files_and_its_list(server, http, modrinth, own):
     """By the same name, on the server: it's there after each update (#783)."""
