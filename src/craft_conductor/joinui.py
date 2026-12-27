@@ -357,9 +357,10 @@ class JoinUI:
         if self.pack is None:
             raise ValueError(self.pack_error or "couldn't reach the server")
 
-    def check_remembered(self) -> list[dict]:
+    def check_remembered(self, start: int = 0, count: int | None = None) -> list[dict]:
         """Whether each server joined before has changed (Minecraft, mods, address...) since: asked of each
-        server at once, briefly, over its pinned HTTPS. ``told``: ``error`` is a reason for the friend to read."""
+        server, a few at once, briefly, over its pinned HTTPS. ``told``: ``error`` is a reason for the friend to read.
+        ``start``, ``count``: only these of the list (the page asks for some at a time, so slow ones don't hold up all, #778)."""
         from concurrent.futures import ThreadPoolExecutor
         from .http import HttpClient
         from .join import parse_invite
@@ -381,7 +382,7 @@ class JoinUI:
                 out["error"] = _why_not(e, entry)
                 out["told"] = out["error"] == LINK_OVER or isinstance(e, JoinError) and not isinstance(e, Unreachable)
             return out
-        items = remembered(self.joiner.mc)[:10]
+        items = remembered(self.joiner.mc)[start:None if count is None else start + count]
         if not items:
             return []
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -660,7 +661,8 @@ class JoinUI:
                     except HttpError as e:
                         self._json(502, {"error": e.friendly})
                 elif rest == "api/remembered/check":
-                    self._json(200, {"servers": ui.check_remembered()})
+                    start = (parse_qs(urlparse(self.path).query).get("from") or ["0"])[0]
+                    self._json(200, {"servers": ui.check_remembered(int(start) if re.fullmatch("[0-9]{1,3}", start) else 0, 10)})
                 elif rest == "api/progress":
                     query = parse_qs(urlparse(self.path).query)
                     try:

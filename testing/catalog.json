@@ -12090,5 +12090,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1418,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a computer that has joined more than ten servers (invites.json in .minecraft/craft-conductor may be filled by hand with twelve or more entries, some with an address where nothing answers), open Craft Conductor without an invite: within about a minute each server in Servers you've joined says up to date, changed, or can't reach it right now. None stays at checking… (#778)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

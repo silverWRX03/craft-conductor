@@ -320,8 +320,9 @@ function renderAskInvite(error) {
 }
 
 // Has each server joined before changed since this computer was set up for it?
-async function checkRemembered() {
-  const r = await api("api/remembered/check").catch(() => null);
+async function checkRemembered(from = 0) {
+  const r = await api(`api/remembered/check?from=${from}`).catch(() => null);
+  if (from + 10 < info.remembered.length && document.querySelector("[data-code]")) checkRemembered(from + 10);  // (ten at a time, #778)
   for (const s of (r && r.servers) || []) {
     const el = document.querySelector(`[data-code="${CSS.escape(s.code)}"]`);
     if (!el) continue;
