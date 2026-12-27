@@ -358,6 +358,20 @@ def test_no_server_gets_the_mark_of_a_deleted_one_that_was_moved(copying, tmp_pa
     assert len({theirs, backup.copy_owner(first), backup.copy_owner(second), backup.copy_owner(hub.get("alpha").m.config.root)}) == 4
 
 
+def test_a_moved_server_and_one_in_its_old_place_stay_apart(copying, tmp_path):
+    """Also after Craft Conductor is installed again: the second one's mark isn't by where it is either."""
+    hub, c, fake, usb = copying
+    first = hub.get("alpha").m.config.root
+    assert move(hub, c, tmp_path / "My servers")["ok"]
+    moved = hub.get("alpha").m.config.root
+    shutil.copytree(moved, first)  # (put there by hand)
+    backup.keep_owner(first)
+    marks = [backup.copy_owner(moved), backup.copy_owner(first)]
+    assert marks[0] != marks[1]
+    installed_again(hub)
+    assert [backup.copy_owner(moved), backup.copy_owner(first)] == marks
+
+
 def test_a_server_from_before_keeps_its_folder(copying, tmp_path):
     """One that exists already has the mark 0.31.4 gives it, before and after Craft Conductor is installed again, and
     when it was moved once, it keeps the one it had."""
