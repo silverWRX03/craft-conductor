@@ -507,9 +507,8 @@ def keep_owner(root: Path) -> None:
     """Write a mark that isn't by where the server is in its own folder too: its copies stay its own when Craft Conductor
     is installed again."""
     try:
-        mark = path_mark(root)
-        owner = moved_owners().get(mark)
-        if owner and _kept_owner(root) != {mark: owner}:
+        mark, owner = path_mark(root), copy_owner(root)
+        if owner != mark and _kept_owner(root) != {mark: owner}:
             (root / STATE_DIR).mkdir(exist_ok=True)
             private.write_text(root / STATE_DIR / OWNER_KEPT, json.dumps({mark: owner}))
     except OSError as e:
