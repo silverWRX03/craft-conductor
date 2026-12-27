@@ -243,6 +243,24 @@ def test_a_kept_pack_that_is_another_file_now_stays(tmp_path, http, on):
         j.sync_mods(pack(mods=[entry]), game)
 
 
+def test_another_pack_with_the_name_of_one_that_is_left_out_stays(tmp_path, http):
+    """Say one that left Modrinth, and came back there as a new project."""
+    game, bad = tmp_path / "game", "https://cdn.modrinth.com/data/FAN/versions/1/Faithful.zip"
+    j = join.Joiner(join.Invite("mc.example.com", 1, "A" * 24, "F" * 43), mc_dir=tmp_path / "mc", http=http, say=lambda s: None)
+
+    def download(url, dest, **_):
+        if url == bad:
+            raise HttpError(url, 404, "HTTP 404")
+        dest.write_text("new")
+    http.download = download
+    entry = {"name": "Faithful", "filename": "Faithful.zip", "folder": "resourcepacks", "extra": True}
+    for _ in range(2):
+        j.sync_mods(pack(mods=[{**entry, "url": bad, "sha1": "a" * 40, "unfit": True, "enabled": False},
+                               {**entry, "url": bad.replace("FAN", "NEW"), "enabled": True}]), game)
+        assert (game / "resourcepacks" / "Faithful.zip").read_text() == "new"
+        assert "file/Faithful.zip" in (game / "options.txt").read_text()
+
+
 @pytest.mark.parametrize("odd", ["null", "5", '"x"', "{}", "[oops"])
 @pytest.mark.parametrize("key", ["resourcePacks", "incompatibleResourcePacks"])
 def test_an_odd_list_in_the_games_settings_counts_as_none(tmp_path, key, odd):
