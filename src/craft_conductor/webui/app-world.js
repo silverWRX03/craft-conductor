@@ -693,7 +693,10 @@ function browserPanel(params, host) {
   // CurseForge only answers apps with an API key (free); explain and take one here.
   const keyPanel = () => {
     const input = h("input", { type: "password", placeholder: "Paste your CurseForge API key", autocomplete: "off", "aria-label": "CurseForge API key" });
+    const empty = h("p", { class: "error", role: "alert" });
     const save = h("button", { class: "btn primary", onclick: async () => {
+      empty.textContent = input.value.trim() ? "" : t("Paste your CurseForge API key first.");  // (sent empty, it removes a saved one: #762)
+      if (empty.textContent) { input.focus(); return; }
       save.disabled = true;
       try {
         await api("/api/hub/curseforge", { method: "POST", body: { key: input.value } });
@@ -710,7 +713,7 @@ function browserPanel(params, host) {
         h("li", {}, "Open ", h("a", { href: "https://console.curseforge.com/", target: "_blank", rel: "noopener noreferrer" }, "console.curseforge.com ↗"), " and sign in (a CurseForge or Google account works)."),
         h("li", {}, "Go to ", h("strong", {}, "API keys"), " and copy your key."),
         h("li", {}, "Paste it here. Craft Conductor checks it with CurseForge and keeps it in Craft Conductor settings.")),
-      h("div", { class: "row" }, input, save)));
+      h("div", { class: "row" }, input, save), empty));
   };
   // The results keep coming as the list scrolls (pager.js): each change of words or filters
   // starts again from the first page.

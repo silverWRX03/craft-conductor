@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "chưa xóa gì cả: thư mục {folder} đang mở trong một chương trình khác (ví dụ cửa sổ lệnh). Hãy đóng nó rồi thử lại.",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "chưa xóa gì cả: {file} đang mở trong một chương trình khác. Hãy đóng nó ở đó rồi thử lại.",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Mới xóa được một phần của máy chủ này: Craft Conductor đã bị đóng trước khi xong. Hãy bấm Xóa lần nữa.",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Mới xóa được một phần của máy chủ này: không xóa được {file}. Nếu nó đang mở trong một chương trình khác, hãy đóng chương trình đó. Sau đó bấm Xóa lần nữa."
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Mới xóa được một phần của máy chủ này: không xóa được {file}. Nếu nó đang mở trong một chương trình khác, hãy đóng chương trình đó. Sau đó bấm Xóa lần nữa.",
+  "paste the bot token first": "hãy dán token của bot trước",
+  "paste your CurseForge API key first": "hãy dán khóa API CurseForge của bạn trước",
+  "Paste the bot token first.": "Hãy dán token của bot trước.",
+  "Paste your CurseForge API key first.": "Hãy dán khóa API CurseForge của bạn trước."
 }

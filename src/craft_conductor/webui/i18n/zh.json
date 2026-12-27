@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "没有删除任何内容：文件夹 {folder} 正在另一个程序中打开（例如命令窗口）。请将其关闭，然后重试。",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "没有删除任何内容：{file} 正在另一个程序中打开。请在那里将其关闭，然后重试。",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "此服务器只删除了一部分：Craft Conductor 在完成之前被关闭了。请再次按“删除”。",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "此服务器只删除了一部分：无法删除 {file}。如果它正在另一个程序中打开，请关闭那个程序。然后再次按“删除”。"
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "此服务器只删除了一部分：无法删除 {file}。如果它正在另一个程序中打开，请关闭那个程序。然后再次按“删除”。",
+  "paste the bot token first": "请先粘贴机器人令牌",
+  "paste your CurseForge API key first": "请先粘贴你的 CurseForge API 密钥",
+  "Paste the bot token first.": "请先粘贴机器人令牌。",
+  "Paste your CurseForge API key first.": "请先粘贴你的 CurseForge API 密钥。"
 }

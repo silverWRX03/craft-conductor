@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "कुछ भी नहीं हटाया गया: {folder} फ़ोल्डर किसी दूसरे प्रोग्राम में खुला है (जैसे कमांड विंडो में)। उसे बंद करें, फिर दोबारा कोशिश करें।",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "कुछ भी नहीं हटाया गया: {file} किसी दूसरे प्रोग्राम में खुली है। उसे वहाँ बंद करें, फिर दोबारा कोशिश करें।",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "इस सर्वर का सिर्फ़ एक हिस्सा हटा है: काम पूरा होने से पहले Craft Conductor बंद हो गया। हटाएँ को दोबारा दबाएँ।",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "इस सर्वर का सिर्फ़ एक हिस्सा हटा है: {file} नहीं हट सकी। अगर वह किसी दूसरे प्रोग्राम में खुली है, तो उसे बंद करें। फिर हटाएँ को दोबारा दबाएँ।"
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "इस सर्वर का सिर्फ़ एक हिस्सा हटा है: {file} नहीं हट सकी। अगर वह किसी दूसरे प्रोग्राम में खुली है, तो उसे बंद करें। फिर हटाएँ को दोबारा दबाएँ।",
+  "paste the bot token first": "पहले बॉट टोकन पेस्ट करें",
+  "paste your CurseForge API key first": "पहले अपनी CurseForge API कुंजी पेस्ट करें",
+  "Paste the bot token first.": "पहले बॉट टोकन पेस्ट करें।",
+  "Paste your CurseForge API key first.": "पहले अपनी CurseForge API कुंजी पेस्ट करें।"
 }

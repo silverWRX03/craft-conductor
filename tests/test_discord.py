@@ -142,3 +142,22 @@ def test_live_status_message(hub_env):
     hub.discord_status(off=True)
     assert "Craft Conductor is closed" in edits[-1]["embeds"][0]["description"]
     assert c.post("/api/hub/discord/status", {"channel": ""})[1]["status_channel"] == ""
+
+
+def test_an_empty_token_or_key_is_asked_for_and_removes_nothing(hub_env):
+    """Only the request that Disconnect and Remove send takes away what's saved (also from a page opened before an update, #762)."""
+    hub, c = hub_env
+    login(c)
+    saved = {"token": TOKEN, "bot": {"id": "999999999999999999", "name": "bot"}, "status_channel": CHANNEL,
+             "whitelist": {"enabled": False, "mode": "allow", "role": OTHER}}
+    hub._update_hub_file(lambda d: d.update(discord=saved, curseforge_api_key="x" * 40))
+    for body in ({}, {"token": None}, {"token": "  "}, {"token": "\n"}):
+        status, r, _ = c.post("/api/hub/discord", body)
+        assert (status, r["error"]) == (400, "paste the bot token first"), body
+    for body in ({}, {"key": None}, {"key": " \t"}):
+        status, r, _ = c.post("/api/hub/curseforge", body)
+        assert (status, r["error"]) == (400, "paste your CurseForge API key first"), body
+    now = hub._hub_file()
+    assert now["discord"] == saved and now["curseforge_api_key"] == "x" * 40
+    assert c.post("/api/hub/discord", {"token": ""})[0] == 200 and not hub.discord_settings()["set"]
+    assert c.post("/api/hub/curseforge", {"key": ""})[0] == 200 and "curseforge_api_key" not in hub._hub_file()

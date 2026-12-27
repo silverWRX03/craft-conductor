@@ -294,7 +294,10 @@ function openDiscord(links) {
 
   const askToken = (info) => {
     const input = h("input", { type: "password", autocomplete: "off", placeholder: "Paste the bot token", "aria-label": "Bot token", class: "grow" });
+    const empty = h("p", { class: "error", role: "alert" });
     const save = h("button", { class: "btn primary", onclick: async () => {
+      empty.textContent = input.value.trim() ? "" : t("Paste the bot token first.");  // (sent empty, it removes the saved bot: #762)
+      if (empty.textContent) { input.focus(); return; }
       save.disabled = true;
       try {
         const r = await api("/api/hub/discord", { method: "POST", body: { token: input.value } });
@@ -308,7 +311,7 @@ function openDiscord(links) {
         h("li", {}, "Open the ", ext(info.portal, "Discord Developer Portal ↗"), " and press ", h("strong", {}, "New Application"), ". Name it (e.g. “Minecraft server”)."),
         h("li", {}, "Open the ", h("strong", {}, "Bot"), " tab, press ", h("strong", {}, "Reset Token"), ", then ", h("strong", {}, "Copy"), "."),
         h("li", {}, "Paste the token here. Craft Conductor checks it with Discord and keeps it in Craft Conductor settings; it never leaves this computer otherwise.")),
-      h("div", { class: "row" }, input, save),
+      h("div", { class: "row" }, input, save), empty,
       h("p", { class: "muted small" }, "The bot only needs to see channels and send messages. Craft Conductor never reads messages, and its posts can't ping @everyone."));
     input.focus();
   };

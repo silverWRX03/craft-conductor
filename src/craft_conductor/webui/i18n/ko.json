@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "아무것도 삭제되지 않았습니다: {folder} 폴더가 다른 프로그램(예: 명령 창)에서 열려 있습니다. 닫은 다음 다시 시도하세요.",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "아무것도 삭제되지 않았습니다: {file} 파일이 다른 프로그램에서 열려 있습니다. 그 프로그램에서 닫은 다음 다시 시도하세요.",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "이 서버의 일부만 삭제되었습니다: 끝나기 전에 Craft Conductor가 닫혔습니다. 삭제를 다시 누르세요.",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "이 서버의 일부만 삭제되었습니다: {file} 항목을 삭제할 수 없었습니다. 다른 프로그램에서 열려 있으면 그 프로그램을 닫으세요. 그런 다음 삭제를 다시 누르세요."
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "이 서버의 일부만 삭제되었습니다: {file} 항목을 삭제할 수 없었습니다. 다른 프로그램에서 열려 있으면 그 프로그램을 닫으세요. 그런 다음 삭제를 다시 누르세요.",
+  "paste the bot token first": "먼저 봇 토큰을 붙여넣으세요",
+  "paste your CurseForge API key first": "먼저 CurseForge API 키를 붙여넣으세요",
+  "Paste the bot token first.": "먼저 봇 토큰을 붙여넣으세요.",
+  "Paste your CurseForge API key first.": "먼저 CurseForge API 키를 붙여넣으세요."
 }

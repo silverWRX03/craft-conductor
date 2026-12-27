@@ -11906,5 +11906,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1394,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a Discord bot connected and Whitelist through Discord on: in Discord's Developer Portal, press Reset Token on the bot's page and copy the new token. Open a server's Friends page, press Post to Discord, then Use another bot token, and press Connect with the box empty: it asks for the token under the box. Craft Conductor settings, Connections, Discord still says that the bot is connected, with the whitelist's choices as they were. Then paste the new token and press Connect: it connects. (#762)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -188,6 +188,7 @@ its fix will say which version it's in.
 - **See what changes** for a new version of a modpack named some of your friends' mods by a number or a code instead of their name. And a mod of the pack that you had moved to **Players** stayed in your friends' download when the pack's new version no longer had it. Now it goes from there too, and the question names it (#737).
 - Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
+- **Post to Discord** → **Use another bot token** → **Connect** with nothing in the box removed the saved bot and all its settings, such as the whitelist through Discord. It asks for the token now, and nothing changes. The same goes for the box that asks for a CurseForge key. And when Discord couldn't say which roles there are, the role you had picked for the whitelist through Discord was dropped, which let anyone in that Discord server in: it stays picked now (#762).
 
 ## 0.31.4 (2026-12-19)
 

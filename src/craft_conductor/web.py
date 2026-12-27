@@ -3130,7 +3130,9 @@ class HubApi:
     def save_discord(self, q, b) -> dict:
         if self.hub.is_single:
             raise ApiError(400, "posting to Discord needs `craft-conductor start` (the server list)")
-        bot = self.hub.save_discord_token(str(b.get("token", "")))
+        if b.get("token") != "" and not str(b.get("token") or "").strip():  # ("" is Disconnect: nothing else removes the bot)
+            raise ApiError(400, "paste the bot token first")
+        bot = self.hub.save_discord_token(str(b["token"]))
         return self.discord_info(q, b) | {"ok": True, "bot": bot}
 
     def use_public_ip(self, q, b) -> dict:
@@ -3154,7 +3156,9 @@ class HubApi:
     def save_curseforge(self, q, b) -> dict:
         if self.hub.is_single:
             raise ApiError(400, "set [curseforge] api_key in craft-conductor.toml for a server run with `craft-conductor run`")
-        self.hub.save_curseforge_key(str(b.get("key", "")))
+        if b.get("key") != "" and not str(b.get("key") or "").strip():  # ("" is Remove, as above)
+            raise ApiError(400, "paste your CurseForge API key first")
+        self.hub.save_curseforge_key(str(b["key"]))
         log.info("CurseForge API key %s", "saved" if b.get("key") else "removed")
         return {"ok": True, "set": bool(self.hub.curseforge_key())}
 

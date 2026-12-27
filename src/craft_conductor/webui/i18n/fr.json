@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "rien n’a été supprimé : le dossier {folder} est ouvert dans un autre programme (une invite de commandes, par exemple). Fermez-le, puis réessayez.",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "rien n’a été supprimé : {file} est ouvert dans un autre programme. Fermez-le là-bas, puis réessayez.",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Seule une partie de ce serveur est supprimée : Craft Conductor a été fermé avant la fin. Appuyez de nouveau sur Supprimer.",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Seule une partie de ce serveur est supprimée : {file} n’a pas pu l’être. S’il est ouvert dans un autre programme, fermez celui-ci. Appuyez ensuite de nouveau sur Supprimer."
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Seule une partie de ce serveur est supprimée : {file} n’a pas pu l’être. S’il est ouvert dans un autre programme, fermez celui-ci. Appuyez ensuite de nouveau sur Supprimer.",
+  "paste the bot token first": "collez d'abord le jeton du bot",
+  "paste your CurseForge API key first": "collez d'abord votre clé API CurseForge",
+  "Paste the bot token first.": "Collez d'abord le jeton du bot.",
+  "Paste your CurseForge API key first.": "Collez d'abord votre clé API CurseForge."
 }

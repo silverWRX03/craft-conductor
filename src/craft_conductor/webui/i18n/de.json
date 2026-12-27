@@ -5456,5 +5456,9 @@
   "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "es wurde nichts gelöscht: Der Ordner {folder} ist in einem anderen Programm geöffnet (etwa in einem Eingabefenster). Schließ es und versuch es dann noch einmal.",
   "nothing was deleted: {file} is open in another program. Close it there, then try again.": "es wurde nichts gelöscht: {file} ist in einem anderen Programm geöffnet. Schließ die Datei dort und versuch es dann noch einmal.",
   "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Nur ein Teil dieses Servers ist gelöscht: Craft Conductor wurde geschlossen, bevor es fertig war. Drück noch einmal auf Löschen.",
-  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Nur ein Teil dieses Servers ist gelöscht: {file} ließ sich nicht löschen. Wenn ein anderes Programm es geöffnet hat, schließ dieses. Drück dann noch einmal auf Löschen."
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Nur ein Teil dieses Servers ist gelöscht: {file} ließ sich nicht löschen. Wenn ein anderes Programm es geöffnet hat, schließ dieses. Drück dann noch einmal auf Löschen.",
+  "paste the bot token first": "füge zuerst den Bot-Token ein",
+  "paste your CurseForge API key first": "füge zuerst deinen CurseForge-API-Schlüssel ein",
+  "Paste the bot token first.": "Füge zuerst den Bot-Token ein.",
+  "Paste your CurseForge API key first.": "Füge zuerst deinen CurseForge-API-Schlüssel ein."
 }
