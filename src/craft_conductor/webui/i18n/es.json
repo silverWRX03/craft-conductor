@@ -2340,7 +2340,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor ya no se inicia con Windows",
   "Start Craft Conductor with Windows": "Iniciar Craft Conductor con Windows",
   "Maintenance tasks": "Tareas de mantenimiento",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "Un reinicio programado muestra antes una cuenta atrás en el juego. Las copias se hacen tanto con el servidor encendido como apagado.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "Un reinicio programado muestra antes una cuenta atrás en el juego. Las copias se hacen tanto con el servidor encendido como apagado. Mientras siga apagado y nada cambie, no se hace otra.",
   "Save schedule": "Guardar horario",
   "Schedule saved": "Horario guardado",
   "Presets": "Plantillas",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "estaba en marcha y luego se usó stop en su consola o en el juego, así que sigue apagado",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "el instalador {file} no avanzó durante {minutes} minutos (probablemente una descarga atascada), así que se detuvo: inténtalo de nuevo",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "el instalador {file} seguía en marcha después de {hours} horas, así que se detuvo: inténtalo de nuevo con una conexión a internet más rápida"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "el instalador {file} seguía en marcha después de {hours} horas, así que se detuvo: inténtalo de nuevo con una conexión a internet más rápida",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "copia programada omitida: el servidor está apagado y nada ha cambiado desde {file}"
 }

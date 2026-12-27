@@ -2330,7 +2330,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor startet nicht mehr mit Windows",
   "Start Craft Conductor with Windows": "Craft Conductor mit Windows starten",
   "Maintenance tasks": "Wartungsaufgaben",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "Ein geplanter Neustart zeigt den Spielern zuerst einen Countdown im Spiel. Sicherungen laufen, ob der Server an oder aus ist.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "Ein geplanter Neustart zeigt den Spielern zuerst einen Countdown im Spiel. Sicherungen laufen, ob der Server an oder aus ist. Bleibt er aus und ändert sich nichts, wird keine neue gemacht.",
   "Save schedule": "Zeitplan speichern",
   "Schedule saved": "Zeitplan gespeichert",
   "Presets": "Vorlagen",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "er lief, dann wurde in seiner Konsole oder im Spiel stop benutzt, darum bleibt er aus",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "das Installationsprogramm {file} kam {minutes} Minuten lang nicht weiter (vermutlich ein hängender Download) und wurde deshalb gestoppt: Versuche es noch einmal",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "das Installationsprogramm {file} lief nach {hours} Stunden immer noch und wurde deshalb gestoppt: Versuche es noch einmal mit einer schnelleren Internetverbindung"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "das Installationsprogramm {file} lief nach {hours} Stunden immer noch und wurde deshalb gestoppt: Versuche es noch einmal mit einer schnelleren Internetverbindung",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "geplante Sicherung übersprungen: Der Server ist aus, und seit {file} hat sich nichts geändert"
 }

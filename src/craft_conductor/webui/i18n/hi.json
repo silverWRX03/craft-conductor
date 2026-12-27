@@ -2354,7 +2354,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor अब Windows के साथ शुरू नहीं होगा",
   "Start Craft Conductor with Windows": "Windows के साथ Craft Conductor शुरू करें",
   "Maintenance tasks": "रखरखाव के काम",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "तय रीस्टार्ट से पहले खिलाड़ियों को गेम में उलटी गिनती दिखती है। बैकअप सर्वर चालू हो या बंद, बनते हैं।",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "तय रीस्टार्ट से पहले खिलाड़ियों को गेम में उलटी गिनती दिखती है। बैकअप सर्वर चालू हो या बंद, बनते हैं। जब तक सर्वर बंद रहे और कुछ न बदले, नया बैकअप नहीं बनता।",
   "Save schedule": "शेड्यूल सहेजें",
   "Schedule saved": "शेड्यूल सहेजा गया",
   "Presets": "तैयार विकल्प",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "यह चल रहा था, फिर उसके कंसोल में या गेम में stop इस्तेमाल हुआ, इसलिए यह बंद रहेगा",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "इंस्टॉलर {file} {minutes} मिनट तक आगे नहीं बढ़ा (शायद डाउनलोड अटक गया), इसलिए इसे रोक दिया गया: फिर कोशिश करें",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "इंस्टॉलर {file} {hours} घंटे बाद भी चल रहा था, इसलिए इसे रोक दिया गया: तेज़ इंटरनेट कनेक्शन के साथ फिर कोशिश करें"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "इंस्टॉलर {file} {hours} घंटे बाद भी चल रहा था, इसलिए इसे रोक दिया गया: तेज़ इंटरनेट कनेक्शन के साथ फिर कोशिश करें",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "तय बैकअप छोड़ा गया: सर्वर बंद है, और {file} के बाद कुछ नहीं बदला"
 }

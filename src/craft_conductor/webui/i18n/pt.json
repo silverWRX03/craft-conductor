@@ -2337,7 +2337,7 @@
   "Craft Conductor won't start with Windows": "O Craft Conductor não inicia mais com o Windows",
   "Start Craft Conductor with Windows": "Iniciar o Craft Conductor com o Windows",
   "Maintenance tasks": "Tarefas de manutenção",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "Um reinício agendado mostra antes uma contagem regressiva no jogo. Os backups rodam com o servidor ligado ou desligado.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "Um reinício agendado mostra antes uma contagem regressiva no jogo. Os backups rodam com o servidor ligado ou desligado. Enquanto ele ficar desligado e nada mudar, não é feito outro.",
   "Save schedule": "Salvar horário",
   "Schedule saved": "Horário salvo",
   "Presets": "Modelos",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "ele estava ligado, depois stop foi usado no console dele ou no jogo, então ele fica desligado",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "o instalador {file} não avançou por {minutes} minutos (provavelmente um download travado), então foi parado: tente de novo",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "o instalador {file} ainda estava rodando depois de {hours} horas, então foi parado: tente de novo com uma conexão de internet mais rápida"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "o instalador {file} ainda estava rodando depois de {hours} horas, então foi parado: tente de novo com uma conexão de internet mais rápida",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "backup agendado ignorado: o servidor está desligado e nada mudou desde {file}"
 }

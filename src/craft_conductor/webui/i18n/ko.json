@@ -2353,7 +2353,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor가 더 이상 Windows와 함께 시작되지 않습니다",
   "Start Craft Conductor with Windows": "Windows와 함께 Craft Conductor 시작",
   "Maintenance tasks": "유지 관리 작업",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "예약 재시작은 먼저 게임 안에서 카운트다운을 보여 줍니다. 백업은 서버가 켜져 있든 꺼져 있든 실행됩니다.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "예약 재시작은 먼저 게임 안에서 카운트다운을 보여 줍니다. 백업은 서버가 켜져 있든 꺼져 있든 실행됩니다. 서버가 계속 꺼져 있고 바뀐 것이 없으면 다시 백업하지 않습니다.",
   "Save schedule": "일정 저장",
   "Schedule saved": "일정을 저장했습니다",
   "Presets": "프리셋",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "켜진 뒤 콘솔이나 게임에서 stop이 사용되어 꺼진 상태로 둡니다",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "설치 프로그램 {file}이(가) {minutes}분 동안 진행되지 않아(다운로드가 멈춘 것 같습니다) 중지했습니다. 다시 시도하세요",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "설치 프로그램 {file}이(가) {hours}시간이 지나도 끝나지 않아 중지했습니다. 더 빠른 인터넷 연결로 다시 시도하세요"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "설치 프로그램 {file}이(가) {hours}시간이 지나도 끝나지 않아 중지했습니다. 더 빠른 인터넷 연결로 다시 시도하세요",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "예약 백업을 건너뜀: 서버가 꺼져 있고 {file} 이후 바뀐 것이 없습니다"
 }

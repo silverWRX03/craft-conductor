@@ -430,7 +430,7 @@ Craft Conductor checks for updates by itself and applies them when it's safe:
 
 **Starting outside the hours:** Start asks how long to keep it running: **For 1 hour**, **For 2 hours** (each says when it stops), or **Until I stop it** (it runs past the end of its hours until you press Stop).
 
-**Maintenance tasks:** **Scheduled restart** on the days you pick (M T W T F S S) at a time, with **Skip if players are online**; **Scheduled backups** every hour to every 12 hours, or every day at a time. Both show as pins on the timeline (white: restart, green: backup). **Advanced (cron)** takes any cron expression (five parts: minute, hour, day of the month, month, day of the week; `30 5 * * 1-5` is 5:30 on weekdays). A backup and a restart at the same time both happen, the backup first; one that comes while Craft Conductor is busy happens as soon as that's done. **Save schedule** saves it all; **Reset** goes back to what's saved. The same settings are `[schedule]` in `craft-conductor.toml`.
+**Maintenance tasks:** **Scheduled restart** on the days you pick (M T W T F S S) at a time, with **Skip if players are online**; **Scheduled backups** every hour to every 12 hours, or every day at a time. While a server stays off and nothing in it has changed since its last backup, no new one is made: it would only push an older one out. Both show as pins on the timeline (white: restart, green: backup). **Advanced (cron)** takes any cron expression (five parts: minute, hour, day of the month, month, day of the week; `30 5 * * 1-5` is 5:30 on weekdays). A backup and a restart at the same time both happen, the backup first; one that comes while Craft Conductor is busy happens as soon as that's done. **Save schedule** saves it all; **Reset** goes back to what's saved. The same settings are `[schedule]` in `craft-conductor.toml`.
 
 **Start Craft Conductor with Windows:** schedules only run while Craft Conductor is open. On Windows, this starts it when you sign in, without opening a browser tab.
 
@@ -442,7 +442,7 @@ A backup is a copy of the whole server that you can go back to. Craft Conductor 
 
 - Type a label if you like (say "before the castle"), then press **Back up now**. It works while the server runs.
 - Craft Conductor keeps the newest 10 (change it under **Backups to keep**).
-- To make them by itself, set **Scheduled backups** on the **Schedule** page.
+- To make them by itself, set **Scheduled backups** on the **Schedule** page. A server that stays off isn't backed up again until something in it changes.
 - Backups go in the server's own `backups` folder. If you chose a folder for backups (**Craft Conductor settings → Folders**), they go there instead, in a folder named after the server.
 
 #### The list

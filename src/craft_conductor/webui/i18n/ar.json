@@ -2354,7 +2354,7 @@
   "Craft Conductor won't start with Windows": "لن يبدأ Craft Conductor مع Windows",
   "Start Craft Conductor with Windows": "تشغيل Craft Conductor مع Windows",
   "Maintenance tasks": "مهام الصيانة",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "تعرض إعادة التشغيل المجدولة عدًّا تنازليًا في اللعبة أولًا. تُنشأ النسخ الاحتياطية سواء كان الخادم يعمل أم لا.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "تعرض إعادة التشغيل المجدولة عدًّا تنازليًا في اللعبة أولًا. تُنشأ النسخ الاحتياطية سواء كان الخادم يعمل أم لا. وما دام الخادم متوقفًا ولم يتغيّر شيء، لا تُنشأ نسخة جديدة.",
   "Save schedule": "حفظ الجدول",
   "Schedule saved": "حُفظ الجدول",
   "Presets": "قوالب",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "كان يعمل، ثم استُخدم stop في وحدة التحكم الخاصة به أو في اللعبة، لذلك يبقى متوقفًا",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "لم يتقدم المثبّت {file} منذ {minutes} دقيقة (على الأرجح تنزيل عالق)، لذا أُوقف: حاول مجددًا",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "ظل المثبّت {file} يعمل بعد {hours} ساعات، لذا أُوقف: حاول مجددًا باتصال إنترنت أسرع"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "ظل المثبّت {file} يعمل بعد {hours} ساعات، لذا أُوقف: حاول مجددًا باتصال إنترنت أسرع",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "تم تخطي النسخ الاحتياطي المجدول: الخادم متوقف، ولم يتغيّر شيء منذ {file}"
 }

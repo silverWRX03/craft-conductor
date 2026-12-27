@@ -12020,6 +12020,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1437,
+    "section": "0.31.5 candidate fixes",
+    "step": "Schedule: on a server that has run, set Advanced (cron) for Scheduled backups to `*/2 * * * *` and choose a USB drive or folder under Also copy every backup to (Settings). Stop the server and wait six minutes. Backups has one new backup labelled scheduled, not three, and it's in the second folder too. Activity (or craft-conductor.log) says once that the scheduled backup was skipped: the server is off, and nothing has changed since that backup. Change a setting of the server and wait: one new backup, then none. Rename the second folder, change a setting again and wait for a backup: it couldn't be copied, said once. Give the folder its name back and wait: no new backup, but the copy is there now. Start the server: a new backup every two minutes. Press Back up now twice with the server off: two backups. (#797)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1438,
     "section": "0.31.5 candidate fixes",
     "step": "On Windows, set up a friend's game in Prism for a throwaway server with a few mods, and start it. Add a mod to the server, let it update, and on the friend's page press Add to my launchers while the game is still open: it says failed, and to close Minecraft. Close it, and without loading the page again press Add to my launchers: the button isn't grey, the old result goes away, and it ends with ready. (#793)",

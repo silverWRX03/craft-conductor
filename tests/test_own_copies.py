@@ -28,6 +28,8 @@ def both(fake, usb):
 
 
 def by_the_clock(hub, d):
+    (d.m.server_dir / "world").mkdir(parents=True, exist_ok=True)
+    (d.m.server_dir / "world" / f"{len(names(d.m.config.backups.dir))}.dat").write_text("played")  # (unchanged, none is made: #797)
     before, d._backup_owed = d.last_job, True   # (as when it's due: the server's own loop makes it)
     wait_for(lambda: d.last_job is not before and not d.job, timeout=30)
     assert d.last_job["ok"], d.last_job

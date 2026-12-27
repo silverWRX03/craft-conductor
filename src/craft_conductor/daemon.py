@@ -282,6 +282,7 @@ class Daemon:
         self.activity = Activity(getattr(getattr(manager, "config", None), "state_dir", None))  # who played when (Players page)
         self._sched_last = None  # the last time schedules were looked at
         self._backup_owed = False  # a scheduled backup that came due while another job ran
+        self._skip_said = ""     # the backup that was said to be still good (scheduled_backup)
         self._restart_owed: float | None = None  # when a scheduled restart came due that hasn't happened yet
         # The server's hours (roadmap 45, schedule.py): whether they were on at the last look (None: not looked
         # yet, so Craft Conductor opening during them starts the server), when they ended with the server still
@@ -727,10 +728,11 @@ class Daemon:
     def backup_now(self, label: str = "manual") -> str:
         """A backup of the server folder, taken safely while it runs (saving paused), then pruned
         and copied to the backup copy folder if one is set."""
-        from . import backup
+        from . import backup, lastbackup
         self._check_left_running()  # (its saving can't be paused: the copy could catch the world half-written)
         cfg = self.m.config
         proc = self.proc if self.proc is not None and self.proc.running else None
+        looked = lastbackup.looks(self.m) if proc is None else None  # (one that runs has saved more by the next)
         try:
             if proc:
                 proc.pause_saving()
@@ -757,10 +759,25 @@ class Daemon:
             # (nobody sees a scheduled backup's own message; told once, until one is copied again)
             self.m.notifier.send(f"The backup {path.name} couldn't be copied to its second folder: {not_copied[0]}")
         self._copy_told = bool(not_copied)
+        lastbackup.note(self.m, path, looked if checked["ok"] and not left_out else None, copied=not not_copied)
         return f"created {path.name}" + (" (checked)" if checked["ok"] else " (but it doesn't look right: " + checked["detail"] + ")") + \
             (f" (copied to {copied.parent})" if copied else
              f"\ncouldn't be copied to its second folder: {not_copied[0]}" if not_copied else "") + \
             (f"\nleft out (couldn't be read): {', '.join(left_out)}" if left_out else "")
+
+    def scheduled_backup(self) -> str:
+        """The backup by the clock, unless the server is off and still as the last one has it (#797)."""
+        from . import lastbackup
+        if self.proc is None or not self.proc.running:
+            if name := lastbackup.same(self.m):
+                said = f"scheduled backup skipped: the server is off, and nothing has changed since {name}"
+                if self._skip_said != name:  # (once, not every hour)
+                    self._skip_said = name
+                    log.info("%s", said)
+                hub = getattr(self, "hub", None)
+                self._copy_told = not lastbackup.copy_again(self.m, name, hub.cloud if hub is not None else None)
+                return said
+        return self.backup_now("scheduled")
 
     # --------------------------------------------------- playit.gg tunnel
     TUNNEL_FRESH = 60  # seconds a check is reused for (however many pages ask)
@@ -813,7 +830,7 @@ class Daemon:
         if not idle:
             return
         if self._backup_owed and not self.left_running():
-            self._backup_owed = not self.submit("scheduled backup", self.backup_now, "scheduled")
+            self._backup_owed = not self.submit("scheduled backup", self.scheduled_backup)
             return  # (a restart due too comes once the backup is made)
         if self._restart_owed is None:
             return

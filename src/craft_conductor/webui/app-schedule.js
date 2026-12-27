@@ -447,7 +447,7 @@ views.schedule = () => {
         if (r) auto = r; else e.target.checked = !e.target.checked;
       } }), h("span", {}, "Start Craft Conductor with Windows")))
       : h("p", { class: "small muted" }, "Schedules only run while Craft Conductor is open.");
-    const tasksCard = card(["Maintenance tasks", infoTip("A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.")],
+    const tasksCard = card(["Maintenance tasks", infoTip("A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.")],
       h("div", { class: "sched-tasks" }, restartCard, backupCard), autoRow,
       h("div", { class: "row wrap mt" }, h("button", { type: "button", class: "btn primary", onclick: () => save() }, "Save schedule"),
         h("button", { type: "button", class: "btn ghost", onclick: () => { edited = false; load(); } }, "Reset"),

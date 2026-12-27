@@ -2349,7 +2349,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor sẽ không khởi động cùng Windows",
   "Start Craft Conductor with Windows": "Khởi động Craft Conductor cùng Windows",
   "Maintenance tasks": "Việc bảo trì",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "Khởi động lại theo lịch sẽ đếm ngược trong game trước. Sao lưu chạy dù máy chủ bật hay tắt.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "Khởi động lại theo lịch sẽ đếm ngược trong game trước. Sao lưu chạy dù máy chủ bật hay tắt. Khi máy chủ vẫn tắt và không có gì thay đổi, sẽ không sao lưu lại.",
   "Save schedule": "Lưu lịch",
   "Schedule saved": "Đã lưu lịch",
   "Presets": "Mẫu có sẵn",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "máy chủ đã chạy, rồi stop được dùng trong bảng điều khiển của nó hoặc trong trò chơi, nên nó vẫn tắt",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "trình cài đặt {file} không tiến triển trong {minutes} phút (có lẽ bản tải về bị treo) nên đã bị dừng: hãy thử lại",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "trình cài đặt {file} vẫn chạy sau {hours} giờ nên đã bị dừng: hãy thử lại với kết nối internet nhanh hơn"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "trình cài đặt {file} vẫn chạy sau {hours} giờ nên đã bị dừng: hãy thử lại với kết nối internet nhanh hơn",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "đã bỏ qua sao lưu theo lịch: máy chủ đang tắt và không có gì thay đổi kể từ {file}"
 }
