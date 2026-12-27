@@ -698,6 +698,33 @@ def test_an_added_server_in_the_persons_home_folder_on_another_drive_still_goes(
     assert gamma / "server" not in part.paths and str(gamma) in part.manual and part.action.startswith("deleted: 2 servers")
 
 
+@pytest.mark.parametrize("known", ["both", "a list that's damaged", "no list: made with 0.31.4", "all are its own"])
+@pytest.mark.parametrize("how", ["the copy folder on another drive", "the copy folder in the server's own"])
+def test_copies_another_computer_made_stay_and_are_named(world, tmp_path, known, how):
+    """The server has its copies in the folder where the one of the computer before it had them (#781)."""
+    from craft_conductor import backup
+    copies = tmp_path / "usb" if "drive" in how else world["alpha"] / "copies"
+    _dirs(world["alpha"], copy_to=copies)
+    _backup(copies / "alpha", world["alpha"])   # (x-1.tar.gz)
+    for name in ("x-1.tar.gz.json", "y-1.tar.gz", "y-1.tar.gz.json", "notes.txt"):
+        (copies / "alpha" / name).write_text("{}", encoding="utf-8")
+    everything = sorted(p.name for p in (copies / "alpha").iterdir())
+    made = world["alpha"] / ".craft-conductor" / backup.COPIES_MADE
+    made.parent.mkdir(exist_ok=True)
+    if "no list" not in known:
+        its = ["w-1.tar.gz", "x-1.tar.gz"] + ["y-1.tar.gz"] * ("all" in known)
+        made.write_text("[" if "damaged" in known else json.dumps({"folder": its, "cloud": []}), encoding="utf-8")
+    parts, report = _uninstalled(world, backups=True, servers=True)
+    said = [x for x in report.manual if f"{copies / 'alpha'} also has copies of backups that this server didn't make" in x]
+    assert not report.failed and not (world["alpha"] / "craft-conductor.toml").exists()
+    if known.startswith(("no", "all")):
+        assert not (copies / "alpha").exists() and not said
+    else:
+        stays = everything if "damaged" in known else [backup.COPY_OWNER, "notes.txt", "y-1.tar.gz", "y-1.tar.gz.json"]
+        assert sorted(p.name for p in (copies / "alpha").iterdir()) == stays and len(said) == 1
+        assert "also has copies" in parts["backups"].manual   # (it's in the list before anything goes, too)
+
+
 def test_a_backups_folder_elsewhere_that_is_a_link_is_named(world, tmp_path):
     """Nothing in it goes, and the list said there were no backups (#643)."""
     link = tmp_path / "usb"
