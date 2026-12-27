@@ -6319,7 +6319,7 @@ class Api:
         if what == "world":
             from . import world
             return world.level_dir(sd)  # (never outside the server: level-name is checked)
-        paths = {"server": cfg.root, "files": sd, "mods": sd / "mods", "config": sd / "config", "logs": sd / "logs",
+        paths = {"server": cfg.root, "files": sd, "mods": self.m.mods_dir, "config": sd / "config", "logs": sd / "logs",
                  "crash": sd / "crash-reports", "backups": cfg.backups.dir, "exports": self.exports_dir,
                  "manual": cfg.manual_dir, "java": self.m.java.dir, "old-java": cfg.state_dir / "java",
                  "reports": cfg.state_dir / "logs"}
