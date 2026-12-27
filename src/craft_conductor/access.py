@@ -479,6 +479,25 @@ def _path_pattern(path: str) -> str:
     return lead + r"[\\/]+".join(map(re.escape, parts)) + r"(?![\w.-])"
 
 
+# Any other folder of this computer (another drive's, say): where backups are copied to, exports or Java are kept.
+# How one begins: C:\ or C:/, \\computer\share, /mnt/... (two names at least: "/kick" is a command); not a web address,
+# or one of the control panel's own (/api/...).
+_ROOT = (r"(?:(?<![A-Za-z0-9])[A-Za-z]:[\\/]+|(?<![\\\w:\]~])\\{2,4}(?=[^\\/\s]+\\)"
+         r"|(?:(?<=file:)/{1,3}|(?<![\w.~\]/:\\*<-])/)(?!api/)(?=[^\\/\s:*?\"<>|]+/))")
+_FOLDER = re.compile(_ROOT + r"(?:[^\\/:*?\"<>|\r\n]*[^\\/:*?\"<>|\s][\\/]+)*[^\\/:*?\"'<>|\s,;()]*")
+# (in quotes or brackets, its end is known, whatever spaces are in its name)
+_CLOSED_IN = re.compile(r"(?<=')" + _ROOT + r"[^'\r\n]*(?=')|(?<=\")" + _ROOT + r"[^\"\r\n]*(?=\")|(?<=\()" + _ROOT + r"[^()\r\n]*(?=\))")
+_COPY_FOLDER = re.compile(r"(couldn't copy the backup to )" + _ROOT + r"[^\r\n]{0,400}?(?=: )"
+                          r"|(?:^|(?<=: ))" + _ROOT + r"[^\r\n]{0,400}?(?= isn't there \(is the drive plugged in\?\))", re.M)
+_FILE_NAME = re.compile(r"[\\/][^\\/]*\.\w{1,12}\.?$")
+
+
+def _hidden(path: str) -> str:
+    """A folder that isn't said; the name of a file in it stays (an export's, a backup's)."""
+    name = _FILE_NAME.search(path)
+    return "[folder hidden]" + (name[0] if name else "")
+
+
 # Craft Conductor's own messages that name what only the owner sees: another server, the address friends are given.
 _OWNERS = (
     (re.compile(r"\bport (\d+) is already used by .+, which is running; stop it first, or give this server another port in its Settings"),
@@ -491,13 +510,20 @@ _OWNERS = (
 
 def redact(text: str, home: str | None = None, roots=()) -> str:
     """A console line for someone other than the owner: no IP addresses, no folders of this computer
-    (its home folder, and ``roots``: the server's own folders, which may be on another drive)."""
+    (``roots``: the server's own folders, which are said to be that)."""
     text = _IPV4.sub("[address hidden]", hide_folders(text, home, roots))
     return _IPV6.sub(_v6, text)
 
 
 def hide_folders(text: str, home: str | None = None, roots=()) -> str:
     """Only the folders (and _OWNERS): for text whose numbers matter (a Java's version can look like an address)."""
+    text = _hide_known(text, home, roots)
+    text = _COPY_FOLDER.sub(lambda m: (m[1] or "") + "[folder hidden]", text)
+    text = _CLOSED_IN.sub(lambda m: _hidden(m[0]), text)
+    return _FOLDER.sub(lambda m: _hidden(m[0]), text)
+
+
+def _hide_known(text: str, home: str | None = None, roots=()) -> str:
     for pattern, words in _OWNERS:
         text = pattern.sub(words, text)
     home = home if home is not None else str(Path.home())
@@ -538,8 +564,8 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
                                      for e in result.get("events", []) if isinstance(e, dict)]}
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
-    if path == "/api/java":  # (choosing one of these sends its path back: java_use knows it by this name too)
-        return _scrub(result, hide=hide_folders)
+    if path == "/api/java":  # (choosing one of these sends its path back, so one on another drive is said: java_use knows it by this name)
+        return _scrub(result, hide=_hide_known)
     if path == "/api/setup" and "server_dir" in result:
         # (whose port a modpack wanted: that may be a server this person wasn't invited to)
         return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots),

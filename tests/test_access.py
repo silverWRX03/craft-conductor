@@ -247,12 +247,70 @@ def test_a_servers_problem_and_jobs_hide_folders_and_addresses_from_others(hub_e
     exports = manager.get("/api/servers/alpha/export")[1]
     assert str(Path.home()).lower() not in exports["folder"].lower()
     assert access.redact(r"D:/mc/alpha/mods and D:\mc\alpha2", home="", roots=[r"D:\mc\alpha"]) == \
-        r"[server folder]/mods and D:\mc\alpha2"
+        r"[server folder]/mods and [folder hidden]"  # (not "[server folder]2")
+
+
+WHEREVER = [  # what the owner reads, and what someone they invited does
+    (r"exported 12 files to E:\My exports\alpha\alpha-2026.craft-conductor.zip (3 MB)",
+     r"exported 12 files to [folder hidden]\alpha-2026.craft-conductor.zip (3 MB)"),
+    ("exported 12 files to /mnt/My disk/alpha/alpha-2026.craft-conductor.zip (3 MB)",
+     "exported 12 files to [folder hidden]/alpha-2026.craft-conductor.zip (3 MB)"),
+    (r"copied the backup to \\nas\copies\alpha\alpha-1.tar.gz", r"copied the backup to [folder hidden]\alpha-1.tar.gz"),
+    (r"couldn't copy the backup to F:\second copies\alpha: F:\second copies isn't there (is the drive plugged in?)",
+     "couldn't copy the backup to [folder hidden]: [folder hidden] isn't there (is the drive plugged in?)"),
+    ("couldn't copy the backup to /media/usb/alpha: [Errno 13] Permission denied: '/media/usb/my copies/alpha'",
+     "couldn't copy the backup to [folder hidden]: [Errno 13] Permission denied: '[folder hidden]'"),
+    ("couldn't look for old backups in G:/kept/alpha ([WinError 3] not found: 'G:\\\\kept here\\\\alpha'): the next clean-up tries again",
+     "couldn't look for old backups in [folder hidden] ([WinError 3] not found: '[folder hidden]'): the next clean-up tries again"),
+    (r"using the Java 21 already on this computer: D:\Java 21\bin\java.exe", r"using the Java 21 already on this computer: [folder hidden]\java.exe"),
+    (r"a program still has Java 21's files open (D:\my java\21)", "a program still has Java 21's files open ([folder hidden])"),
+    ("backing up /srv/mc/alpha -> /mnt/b/alpha-1.tar.gz", "backing up [folder hidden] -> [folder hidden]/alpha-1.tar.gz"),
+    ("/mnt/a/b is full: try again", "[folder hidden] is full: try again"),
+    ("loaded file:/opt/mc/x.jar and jar:file:/D:/mc/y.jar!/z", "loaded file:[folder hidden]/x.jar and jar:file:/[folder hidden]"),
+]
+NOT_FOLDERS = ["Sam: /kick Bob and /give @a dirt", "refused POST /api/backups/restore on alpha for Sam", "https://modrinth.com/mod/lithium",
+               "see http://example.org:8080/a/b/", "mods/lithium.jar and config/a/b.json", "~/games/x and [server folder]/world/level.dat",
+               "12/27/2026 10:20:30", "3 / 4 done", "minecraft:the_nether", "and/or a/b/c", "[12:00:00] <Bob> D: hello :/ :\\"]
+
+
+def test_folders_are_hidden_wherever_they_are():
+    for said, shown in WHEREVER:
+        assert access.redact(said, home="") == shown
+        assert access.redact(shown, home="") == shown  # (as they are said again, on a phone)
+    for text in NOT_FOLDERS:
+        assert access.redact(text, home="") == text
+
+
+def test_hiding_folders_in_a_long_line_takes_no_time():
+    for bit in ("/a", "/a/ ", "/a ", "D:\\", "D:\\a ", "\\\\", "'/a/b", "(/a/b", "a ", ": /a/b", "couldn't copy the backup to /a/b"):
+        text, start = bit * (40_000 // len(bit)), time.perf_counter()
+        access.redact(text, home="")
+        assert time.perf_counter() - start < 2, bit
+
+
+def test_a_servers_activity_hides_folders_on_another_drive(hub_env):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    sam, _ = invite(hub, c, "Sam", {"alpha": ["status.view", "server.export"]})
+    d = hub.get("alpha")
+    said, shown = WHEREVER[0]
+    d.last_job = {"name": "export", "ok": True, "message": said}
+    assert c.get("/api/servers/alpha/status")[1]["last_job"]["message"] == said  # (the owner goes on seeing where)
+    assert sam.get("/api/servers/alpha/status")[1]["last_job"]["message"] == shown
+    events = {"events": [{"text": text, "message": text} for text, _ in WHEREVER]}
+    someone = access.Subject("user", user_id="1", grants={"alpha": frozenset({"status.view"})})
+    assert [(e["text"], e["message"]) for e in access.server_answer(someone, "alpha", "/api/events", events)["events"]] == \
+        [(new, new) for _, new in WHEREVER]
+    assert access.server_answer(access.Subject("owner"), "alpha", "/api/events", events) == events
+    assert access.message_answer(someone, "alpha", said) == shown
+    # A Java to choose is known by its path: the list says it as before.
+    java = {"found": [{"path": r"D:\java\21\bin\java.exe"}]}
+    assert access.server_answer(someone, "alpha", "/api/java", java) == java
 
 
 def test_version_numbers_in_paths_arent_taken_for_addresses():
     # Java's four-part version in its folder name was hidden as an address in an invited person's Activity (#360)
-    java = r"C:\craft\java\25\jdk-25.0.5.1+2\jdk-25.0.5.1+2-jre\bin\java.exe"
+    java = r"~\java\25\jdk-25.0.5.1+2\jdk-25.0.5.1+2-jre\bin\java.exe"
     assert access.redact(f"Java: {java}", home="") == f"Java: {java}"
     assert access.redact("mods/some-mod-1.2.3.4.jar", home="") == "mods/some-mod-1.2.3.4.jar"
     # (real addresses still go, with or without a port)
