@@ -12074,5 +12074,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1414,
+    "section": "0.31.5 candidate fixes",
+    "step": "Set up a friend's game for a throwaway server in both Prism and the Minecraft Launcher. Start the game in Prism, update the server so that a mod gets a newer version, and press Update at the friend's with both ticked: the Minecraft Launcher says ready and Prism failed (its files are in use). Open Craft Conductor again: Servers you've joined says changed, and Update has only Prism ticked. Close the game and update: the list says up to date. Update the server once more: both are ticked again. (#771)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
