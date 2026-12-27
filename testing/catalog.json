@@ -11802,5 +11802,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1387,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a throwaway server with a world of a few thousand files (or a few GB) and a backups folder that you set for it in its craft-conductor.toml ([backups] dir, a full path), make two backups and export it. Press Import a server… on the server list and pick that export; while it says Unpacking…, quit Craft Conductor. Open it again: only the first server is on the list, its two backups are still there, and the servers folder has no folder of the import (nor one named .new) after a minute. Import it again and let it finish: it's on the list once, starts with the whole world, and its Backups page doesn't list the first server's backups. Do the same once more, but end Craft Conductor in Task Manager instead of quitting. (#745)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

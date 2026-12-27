@@ -5434,5 +5434,6 @@
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "未更改，因为游戏没有确认：{settings}。其他内容均已保存。",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "请先启动服务器：PvP、怪物、下界和命令方块只能在服务器运行时更改",
   "The server didn't say in time what this is. Open this page again in a moment.": "服务器没有及时告知此项的值。请稍后重新打开此页面。",
-  "Only the owner can pick a world or upload files here": "只有所有者可以在此选择世界或上传文件"
+  "Only the owner can pick a world or upload files here": "只有所有者可以在此选择世界或上传文件",
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "无法导入：另一个程序（例如杀毒软件）正打开着它的一个新文件；请过几分钟再试"
 }

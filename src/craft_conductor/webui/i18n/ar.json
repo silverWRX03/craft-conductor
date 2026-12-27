@@ -5434,5 +5434,6 @@
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "لم يتغيّر لأن اللعبة لم تؤكده: {settings}. تم حفظ كل ما عداه.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "شغّل الخادم أولاً: لا يمكن تغيير PvP والوحوش والعالم السفلي وكتل الأوامر إلا أثناء عمله",
   "The server didn't say in time what this is. Open this page again in a moment.": "لم يذكر الخادم قيمة هذا في الوقت المناسب. افتح هذه الصفحة مرة أخرى بعد لحظات.",
-  "Only the owner can pick a world or upload files here": "يمكن للمالك فقط اختيار عالم أو رفع ملفات هنا"
+  "Only the owner can pick a world or upload files here": "يمكن للمالك فقط اختيار عالم أو رفع ملفات هنا",
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "تعذّر الاستيراد: برنامج آخر (مضاد فيروسات مثلًا) يُبقي أحد الملفات الجديدة مفتوحًا؛ حاول مرة أخرى بعد بضع دقائق"
 }

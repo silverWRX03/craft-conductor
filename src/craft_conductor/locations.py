@@ -21,10 +21,12 @@ under way: if Craft Conductor stops halfway, the next start puts everything back
 
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import sys
@@ -95,6 +97,77 @@ def choosable() -> str | None:
         return ("Craft Conductor runs in a container here: everything is kept in its /data volume, so the folders "
                 "can't be changed (one outside the volume would be lost when the container is replaced).")
     return None
+
+
+# ------------------------------------------------------------------ a server that isn't finished yet (#745)
+#: In the servers folder (so that a rename makes it a server): <UNFINISHED>/<x>/craft-conductor.toml is one folder too
+#: deep for a server, also for an older Craft Conductor. The names are short for Windows' longest path: it mustn't be
+#: longer here than where the server ends up.
+UNFINISHED = ".new"
+UNFINISHED_NOTE = "import.json"  # in it: whose it is, and the folder that goes when it was cut off
+
+
+def start_unfinished(servers: Path, state_dir: Path, name: str) -> Path:
+    """A folder to make the server ``name`` in, out of the list's sight. ``finish`` or ``drop_unfinished`` it."""
+    servers.mkdir(parents=True, exist_ok=True)
+    for n in range(1, 100):
+        outer = servers / (UNFINISHED if n == 1 else f"{UNFINISHED}{n}")
+        try:
+            outer.mkdir()
+        except FileExistsError:  # (one that couldn't be deleted yet, or somebody else's)
+            if n == 99:
+                raise
+            continue
+        inner = outer / ("x" * max(1, len(name) - len(outer.name) - 1))
+        try:
+            with open(outer / UNFINISHED_NOTE, "x", encoding="utf-8") as f:  # (on the disk before anything else is)
+                json.dump({"for": _norm(state_dir), "folder": inner.name}, f)
+                f.flush()
+                os.fsync(f.fileno())
+        except OSError:  # (a full disk: without its note it would never be cleaned up)
+            (outer / UNFINISHED_NOTE).unlink(missing_ok=True)
+            outer.rmdir()
+            raise
+        return inner
+
+
+def finish(inner: Path, root: Path) -> None:
+    """The server is whole: from now on it's the one in ``root``."""
+    from .removal import rename
+    if os.path.lexists(root):  # (elsewhere than on Windows a rename would take an empty folder's place)
+        raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST), str(root))
+    rename(inner, root)
+    drop_unfinished(inner.parent)
+
+
+def unfinished(servers: Path, state_dir: Path) -> list[Path]:
+    """What imports that were cut off left in the servers folder. Only what this Craft Conductor made: its note says so."""
+    found = []
+    try:
+        for outer in servers.glob(UNFINISHED + "*"):
+            if folders.link_stat(os.lstat(outer)) or not (outer / UNFINISHED_NOTE).is_file():
+                continue
+            note = private.read_json(outer / UNFINISHED_NOTE)
+            if isinstance(note, dict) and note.get("for") == _norm(state_dir):
+                found.append(outer)
+    except OSError as e:
+        log.warning("couldn't look for unfinished servers in %s: %s", servers, e)
+    return found
+
+
+def drop_unfinished(outer: Path) -> None:
+    """Delete one, as far as it can be now: the note goes last, so that the next start tries again. Anything in it
+    that isn't ours stays."""
+    from .removal import gone
+    try:
+        name = private.read_json(outer / UNFINISHED_NOTE)["folder"]
+        inner = outer / name
+        if not re.fullmatch("x+", name) or os.path.lexists(inner) and (folders.link_stat(os.lstat(inner)) or not gone(inner)):
+            return
+        (outer / UNFINISHED_NOTE).unlink()
+        outer.rmdir()
+    except (OSError, KeyError, TypeError) as e:
+        log.warning("couldn't delete all of %s, the next start tries again: %s", outer, e)
 
 
 # ------------------------------------------------------------------ what a place may be
