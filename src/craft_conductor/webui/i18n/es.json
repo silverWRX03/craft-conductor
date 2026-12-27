@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "Los mods no están en esta copia de seguridad: se quedan como están.",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "Los mods no están en esta copia de seguridad: se quedan los de {now}, así que puede que el servidor no arranque.",
   "The server's type changes from {now} to {then}, as in this backup.": "El tipo de servidor cambia de {now} a {then}, como en esta copia de seguridad.",
+  "This is a backup of a {then} server, and this server is {now}.": "Esta es una copia de seguridad de un servidor {then}, y este servidor es {now}.",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "No tiene archivo de detalles (o está dañado), así que no se puede restaurar aquí: crea un servidor {then} nuevo y restáurala allí.",
   "Server type {before} → {now}": "Tipo de servidor {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "El mundo no está en esta copia de seguridad: se queda como lo guardó Minecraft {now}, y el servidor pasa a Minecraft {then}.",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "Los mods no están en esta copia de seguridad: se quedan los de Minecraft {now}, y el servidor pasa a Minecraft {then}, así que puede que no arranque.",

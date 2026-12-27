@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "التعديلات ليست في هذه النسخة الاحتياطية: تبقى كما هي.",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "التعديلات ليست في هذه النسخة الاحتياطية: تبقى التعديلات الخاصة بـ {now}، لذلك قد لا يبدأ الخادم.",
   "The server's type changes from {now} to {then}, as in this backup.": "يتغيّر نوع الخادم من {now} إلى {then}، كما في هذه النسخة الاحتياطية.",
+  "This is a backup of a {then} server, and this server is {now}.": "هذه نسخة احتياطية لخادم {then}، وهذا الخادم من نوع {now}.",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "ليس لها ملف تفاصيل (أو أن ملفها تالف)، لذلك لا يمكن استعادتها هنا: أنشئ خادم {then} جديدًا واستعدها هناك.",
   "Server type {before} → {now}": "نوع الخادم {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "العالم ليس في هذه النسخة الاحتياطية: يبقى كما حفظه Minecraft {now}، بينما ينتقل الخادم إلى Minecraft {then}.",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "التعديلات ليست في هذه النسخة الاحتياطية: تبقى التعديلات الخاصة بـ Minecraft {now}، بينما ينتقل الخادم إلى Minecraft {then}، لذلك قد لا يبدأ.",

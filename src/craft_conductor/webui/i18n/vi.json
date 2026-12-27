@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "Các mod không có trong bản sao lưu này: chúng được giữ nguyên.",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "Các mod không có trong bản sao lưu này: các mod cho {now} vẫn được giữ, nên có thể máy chủ không khởi động được.",
   "The server's type changes from {now} to {then}, as in this backup.": "Loại máy chủ chuyển từ {now} sang {then}, như trong bản sao lưu này.",
+  "This is a backup of a {then} server, and this server is {now}.": "Đây là bản sao lưu của một máy chủ {then}, còn máy chủ này là {now}.",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "Nó không có tệp chi tiết (hoặc tệp bị hỏng), nên không thể khôi phục ở đây: hãy tạo một máy chủ {then} mới và khôi phục ở đó.",
   "Server type {before} → {now}": "Loại máy chủ {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "Thế giới không có trong bản sao lưu này: nó vẫn như Minecraft {now} đã lưu, còn máy chủ chuyển sang Minecraft {then}.",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "Các mod không có trong bản sao lưu này: các mod cho Minecraft {now} vẫn được giữ, còn máy chủ chuyển sang Minecraft {then}, nên có thể máy chủ không khởi động được.",
