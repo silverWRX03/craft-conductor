@@ -5434,5 +5434,6 @@
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "Chưa thay đổi vì trò chơi không xác nhận: {settings}. Mọi thứ khác đã được lưu.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "hãy khởi động máy chủ trước: PvP, quái vật, Nether và khối lệnh chỉ có thể thay đổi khi máy chủ đang chạy",
   "The server didn't say in time what this is. Open this page again in a moment.": "Máy chủ không kịp cho biết giá trị này. Hãy mở lại trang này sau giây lát.",
-  "Only the owner can pick a world or upload files here": "Chỉ chủ sở hữu mới có thể chọn thế giới hoặc tải tệp lên ở đây"
+  "Only the owner can pick a world or upload files here": "Chỉ chủ sở hữu mới có thể chọn thế giới hoặc tải tệp lên ở đây",
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "không thể nhập: một chương trình khác (chẳng hạn phần mềm diệt virus) đang mở một trong các tệp mới; hãy thử lại sau vài phút"
 }

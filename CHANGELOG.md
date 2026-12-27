@@ -174,6 +174,7 @@ its fix will say which version it's in.
 - **See what changes** for a new version of a modpack named some of your friends' mods by a number or a code instead of their name. And a mod of the pack that you had moved to **Players** stayed in your friends' download when the pack's new version no longer had it. Now it goes from there too, and the question names it (#737).
 - Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
+- When Craft Conductor was closed, or the computer went off, while a server was being imported, half a server stayed on the list as an ordinary one. It still used the first server's own backups folder, where its backups pushed out the good ones, or even its server folder. And when the disk was full in the last steps, the page said that the import had failed, but the server was there the next time. A server is on the list now only once all of it is in, and what an import that was cut off left is removed at the next start (#745).
 
 ## 0.31.4 (2026-12-19)
 

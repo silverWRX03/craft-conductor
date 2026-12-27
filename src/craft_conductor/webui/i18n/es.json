@@ -5434,5 +5434,6 @@
   "Not changed, because the game didn't confirm it: {settings}. Everything else is saved.": "No se ha cambiado porque el juego no lo confirmó: {settings}. Todo lo demás está guardado.",
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "inicia primero el servidor: el PvP, los monstruos, el Nether y los bloques de comandos solo se pueden cambiar mientras funciona",
   "The server didn't say in time what this is. Open this page again in a moment.": "El servidor no ha dicho a tiempo cómo está esto. Vuelve a abrir esta página en un momento.",
-  "Only the owner can pick a world or upload files here": "Solo el propietario puede elegir un mundo o subir archivos aquí"
+  "Only the owner can pick a world or upload files here": "Solo el propietario puede elegir un mundo o subir archivos aquí",
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "no se pudo importar: otro programa (un antivirus, por ejemplo) mantiene abierto uno de sus archivos nuevos; inténtalo de nuevo en unos minutos"
 }

@@ -1328,24 +1328,19 @@ class Hub:
             raise RuntimeError("Craft Conductor is moving its files to another folder; try again when it's done")
 
     def _imported_backups(self, root: Path, sid: str) -> None:
-        """An imported server's backups go where this computer keeps backups (a backups folder from
-        the other computer means nothing here; a folder of its own inside the server stays)."""
+        """An imported server's backups go where this computer keeps backups. It's on the list already, with a
+        backups folder of its own: this is never why an import failed, and one that's cut off is put back (recover_move)."""
         from . import locations as locmod
-        cfg = configmod.load(root)
-        literal = self._backups_literal(cfg)
-        if literal not in (None, "backups") and not Path(literal).is_absolute():
+        cfg, loc, own = configmod.load(root), self.backups_location, root / "backups"
+        if loc is None or not own.is_dir() or (loc / sid).exists():
             return
-        loc = self.backups_location
-        self.set_server_backups(cfg, sid, loc)
-        own = root / "backups"
-        if loc is not None and own.is_dir() and not (loc / sid).exists():
-            plan = locmod.Plan("backups", None, loc, [locmod.Item(own, loc / sid)])
-            try:
-                locmod.prepare(plan)
-                locmod.Mover(plan, self.state_dir).run(lambda: None)
-            except (locmod.LocationError, OSError) as e:
-                log.warning("the imported server's backups stay in %s: %s", own, e)
-                configmod.unset_value(cfg.path, "backups", "dir")
+        plan = locmod.Plan("backups", None, loc, [locmod.Item(own, loc / sid)])
+        try:
+            locmod.prepare(plan)
+            locmod.Mover(plan, self.state_dir, {"tomls": {str(cfg.path): None}}).run(lambda: self.set_server_backups(cfg, sid, loc))
+        except (locmod.LocationError, OSError) as e:
+            log.warning("the imported server's backups stay in %s: %s", own, e)
+            put_tomls({str(cfg.path): None})
 
     def _busy(self, ds: dict) -> list[str]:
         out = []
@@ -1635,6 +1630,13 @@ class Hub:
                           "progress": 0.0, "left": [], "changes": [], "started": time.time(), "recovered": True}
         return message
 
+    def drop_unfinished(self) -> None:
+        """At start: delete what an import that was cut off last time left (#745), in the background: it can be a lot."""
+        from . import locations as locmod
+        if left := locmod.unfinished(self.servers_dir, self.state_dir):
+            log.info("an import was cut off last time: what it had unpacked is deleted (%s)", ", ".join(map(str, left)))
+            threading.Thread(target=lambda: [locmod.drop_unfinished(x) for x in left], daemon=True, name="imports-clean").start()
+
     def import_server(self, stage_id: str, password: str | None = None, skip_locked: bool = False) -> dict:
         """Add a server from an export (Settings → Export on another computer): its id, and the
         secrets the export left out (``left_out``), to be entered again. An export with a locked
@@ -1705,43 +1707,69 @@ class Hub:
                        password: str | None = None, skip_locked: bool = False) -> tuple[str, dict]:
         """A new server from an export (``name`` renames it; ``prepare`` adjusts its folder
         before it's loaded): its id, and the export's details."""
-        from . import transfer
+        from . import locations as locmod, transfer
         self._not_while_moving()
         manifest = transfer.read_manifest(archive)
         with self._lock:
-            sid = self._new_id(slugify(name or manifest.get("name") or manifest.get("folder") or "imported"))
-            root = self.servers_dir / sid
-            manifest = transfer.import_into(archive, root, password=password, skip_locked=skip_locked)
-            from . import clientpack
-            if manifest.get("friends_id") and any(clientpack.read_friends_id(d.m.config) == manifest["friends_id"]
-                                                  for d in list(self.daemons.values())):
-                # A copy of a server that's here: friends set it up apart from the other (#254)
-                (configmod.load(root).state_dir / clientpack.FRIENDS_ID).unlink(missing_ok=True)
-            self._imported_backups(root, sid)
-            from .properties import number, read_properties, server_name, write_properties
-            props_path = configmod.load(root).server.dir / "server.properties"
-            if name:
-                write_properties(props_path, {"motd": name[:59]})
-            elif (shown := server_name(read_properties(props_path), sid)) and shown.casefold() in self._names():
-                # (two cards with the same name are easy to mix up: the copy is "Name (2)", as a name is the motd)
-                n_copy = 2
-                while f"{shown} ({n_copy})".casefold() in self._names():
-                    n_copy += 1
-                write_properties(props_path, {"motd": f"{shown[:50]} ({n_copy})"})
-                log.info("the imported server has the name of one already here (%s); it is now %s (%d)", shown, shown, n_copy)
-            port = number(read_properties(props_path), "server-port", 25565)
-            if port in self.ports():  # another server here already uses it
-                new = self.free_port(port)
-                write_properties(props_path, {"server-port": str(new)})
-                log.info("the imported server used port %d, which is taken here; it now uses %d", port, new)
-            if prepare:
-                prepare(root)
-            # (the name it's listed with: the export's own may be missing or damaged, #287)
-            shown_as = server_name(read_properties(props_path), sid)
-            self._starts_clean(sid)
-            self._attach(sid, root)
-        log.info("imported %s into %s", shown_as, root)
+            base = slugify(name or manifest.get("name") or manifest.get("folder") or "imported")
+            root = None
+            try:
+                # (made whole where the list doesn't look: Craft Conductor closed meanwhile left half a server, #745)
+                root = locmod.start_unfinished(self.servers_dir, self.state_dir, self._new_id(base))
+                manifest = transfer.import_into(archive, root, password=password, skip_locked=skip_locked)
+                sid = self._new_id(base)
+                shown_as = self._fit_import(root, sid, manifest, name, prepare)
+                self._starts_clean(sid)
+                final = self.servers_dir / sid
+                locmod.finish(root, final)
+            except Exception as e:
+                if root is not None:
+                    locmod.drop_unfinished(root.parent)
+                if isinstance(e, PermissionError) and os.name == "nt" and e.filename and Path(e.filename) == root:
+                    raise transfer.TransferError("couldn't import it: another program (an antivirus, say) keeps one of its "
+                                                 "new files open; try again in a few minutes") from e
+                if isinstance(e, OSError):
+                    raise transfer.TransferError(f"couldn't import it: {e}") from e
+                raise
+            # From here it's on the list: nothing that goes wrong now may say that the import failed.
+            try:
+                self._imported_backups(final, sid)
+                self._attach(sid, final)
+            except Exception:  # (the next look at the servers folder picks it up: scan)
+                log.exception("imported %s, but it couldn't be opened yet", sid)
+        log.info("imported %s into %s", shown_as, final)
         return sid, manifest
+
+    def _fit_import(self, root: Path, sid: str, manifest: dict, name: str | None, prepare: Callable[[Path], None] | None) -> str:
+        """Make an unpacked export fit in here, before it's on the list as ``sid``: its backups folder, name and port.
+        Returns the name it's listed with."""
+        from . import clientpack
+        if manifest.get("friends_id") and any(clientpack.read_friends_id(d.m.config) == manifest["friends_id"]
+                                              for d in list(self.daemons.values())):
+            # A copy of a server that's here: friends set it up apart from the other (#254)
+            (configmod.load(root).state_dir / clientpack.FRIENDS_ID).unlink(missing_ok=True)
+        # (its backups: where this computer keeps them. Ones that came along are in its own folder until it's listed)
+        self.set_server_backups(configmod.load(root), sid, None if (root / "backups").is_dir() else self.backups_location)
+        from .properties import number, read_properties, server_name, write_properties
+        props_path = configmod.load(root).server.dir / "server.properties"
+        if name:
+            write_properties(props_path, {"motd": name[:59]})
+        elif (shown := server_name(read_properties(props_path), sid)) and shown.casefold() in self._names():
+            # (two cards with the same name are easy to mix up: the copy is "Name (2)", as a name is the motd)
+            n_copy = 2
+            while f"{shown} ({n_copy})".casefold() in self._names():
+                n_copy += 1
+            write_properties(props_path, {"motd": f"{shown[:50]} ({n_copy})"})
+            log.info("the imported server has the name of one already here (%s); it is now %s (%d)", shown, shown, n_copy)
+        port = number(read_properties(props_path), "server-port", 25565)
+        if port in self.ports():  # another server here already uses it
+            new = self.free_port(port)
+            write_properties(props_path, {"server-port": str(new)})
+            log.info("the imported server used port %d, which is taken here; it now uses %d", port, new)
+        if prepare:
+            prepare(root)
+        # (the name it's listed with: the export's own may be missing or damaged, #287)
+        return server_name(read_properties(props_path), sid)
 
     def _names(self) -> set[str]:
         """The names of the servers here as the server list shows them (lower case)."""
@@ -2254,6 +2282,7 @@ class Hub:
         ui = None
         try:
             self.recover_move()
+            self.drop_unfinished()
             self.scan()
             ui = WebUI(self)
             ui.start(fallback=not self.web_port_chosen)
