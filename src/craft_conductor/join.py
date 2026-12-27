@@ -41,7 +41,7 @@ from urllib.parse import quote, urlparse
 
 from . import nbt, private
 from .desktop import child_env, outside_bundle
-from .clientpack import FORMAT, allowed_url
+from .clientpack import FORMAT, allowed_url, short_name
 from .config import LINK_DAYS
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .loaders.fabric import FABRIC_META, QUILT_META
@@ -275,10 +275,11 @@ def validate_pack(pack: object, base: str | None = None) -> dict:
         raise JoinError("the server sent something this version of Craft Conductor doesn't understand; "
                         "download the invite again")
     name, mc, loader = pack.get("name"), pack.get("minecraft"), pack.get("loader")
-    if not isinstance(name, str) or not name.strip() or len(name) > 100:
+    if not isinstance(name, str) or not name.strip():
         raise JoinError("the server's name is missing")
-    # One line: the name goes into launchers' settings files (Prism's is one setting per line).
-    pack["name"] = " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", name).split())
+    # One line: the name goes into launchers' settings files (Prism's is one setting per line). And a long one is
+    # shortened here too: a server on an older version sends all of it (#777).
+    pack["name"] = short_name(" ".join(re.sub(r"[\x00-\x1f\x7f]", " ", name).split()))
     if not pack["name"]:
         raise JoinError("the server's name is missing")
     if not isinstance(mc, str) or not re.fullmatch(r"\d+(\.\d+){1,3}(-[A-Za-z0-9.]+)?", mc):
