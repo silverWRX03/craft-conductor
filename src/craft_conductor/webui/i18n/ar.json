@@ -5472,5 +5472,6 @@
   "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "هل تريد إنشاء نسخة من هذا الخادم على Minecraft {value}؟ يحصل عليها المالك كخادم منفصل: لن تظهر في قائمة الخوادم لديك.",
   "Take it off the list; the world and mods stay where they are.": "إزالته من القائمة؛ يبقى العالم والتعديلات في مكانها.",
   "removed from the list; its files stay where they are": "أُزيل من القائمة؛ تبقى ملفاته في مكانها",
-  "Only the owner can do this while a server is set up": "يمكن للمالك فقط فعل هذا أثناء إعداد الخادم"
+  "Only the owner can do this while a server is set up": "يمكن للمالك فقط فعل هذا أثناء إعداد الخادم",
+  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "لا يستطيع إضافته إلا مالك Craft Conductor هذا: اطلب منه القيام بذلك في إعدادات Craft Conductor، ضمن «الاتصالات»."
 }

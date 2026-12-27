@@ -5472,5 +5472,6 @@
   "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "Tạo một bản sao của máy chủ này trên Minecraft {value}? Chủ sở hữu sẽ có bản sao này như một máy chủ riêng: nó không xuất hiện trong danh sách máy chủ của bạn.",
   "Take it off the list; the world and mods stay where they are.": "Gỡ khỏi danh sách; thế giới và các mod vẫn nằm nguyên chỗ cũ.",
   "removed from the list; its files stay where they are": "đã gỡ khỏi danh sách; tệp của nó vẫn nằm nguyên chỗ cũ",
-  "Only the owner can do this while a server is set up": "Chỉ chủ sở hữu mới có thể làm việc này khi máy chủ đang được thiết lập"
+  "Only the owner can do this while a server is set up": "Chỉ chủ sở hữu mới có thể làm việc này khi máy chủ đang được thiết lập",
+  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Chỉ chủ sở hữu của Craft Conductor này mới thêm được: hãy nhờ họ thêm trong Cài đặt Craft Conductor, mục Kết nối."
 }
