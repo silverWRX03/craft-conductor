@@ -926,7 +926,7 @@ class Cloud:
             data = private.read_json(path)
         except FileNotFoundError:
             return
-        except OSError as e:
+        except (OSError, RecursionError) as e:  # (nested too deep: damaged)
             log.warning("couldn't read which copies to the cloud wait: %s", e)
             return
         listed = data.get("copies") if isinstance(data, dict) else None
@@ -939,7 +939,7 @@ class Cloud:
                 copy = Copy(Path(x["root"]), Path(x["archive"]), max(1, int(x["keep"])),
                             None if error is None else str(error), None if x["gone"] is None else float(x["gone"]))
                 fits = copy.root.is_absolute() and copy.archive.is_absolute() and copy.archive.name.endswith(".tar.gz")
-            except (KeyError, TypeError, ValueError):
+            except (KeyError, TypeError, ValueError, OverflowError):  # (a number like 1e999)
                 continue
             if fits and self._find(*copy.key) is None:
                 self._copies.append(copy)
