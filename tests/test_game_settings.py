@@ -7,9 +7,10 @@ import time
 
 import pytest
 
-from craft_conductor import access, lock as lockmod, setup as setupmod, worldtools
+from craft_conductor import access, config as configmod, lock as lockmod, setup as setupmod, worldtools
 from craft_conductor.properties import read_properties, write_properties
 
+import conftest
 from test_access import owner_ready
 from test_hub import login
 from test_remote import invite
@@ -312,3 +313,119 @@ def test_setup_notes_the_persons_and_the_packs_choices(hub_env, monkeypatch):
     with pytest.raises(RuntimeError, match="far enough"):
         d._run_setup(spec)
     assert noted() == {}
+
+
+# As real Minecraft does: from 1.21.9 on it takes the four out of server.properties, and has its rules all on.
+CROSSES = textwrap.dedent("""\
+    import pathlib, sys
+    props = pathlib.Path("server.properties")
+    if pathlib.Path("runtime-1.21.11.txt").exists():
+        if pathlib.Path("bad.txt").exists():
+            print("this Minecraft doesn't start", flush=True)
+            sys.exit(1)
+        gone = ("allow-nether", "pvp", "spawn-monsters", "enable-command-block")
+        props.write_text("".join(x + "\\n" for x in props.read_text().splitlines() if x.split("=")[0] not in gone))
+""") + SERVER
+
+
+@pytest.fixture
+def old_minecraft(hub_env, monkeypatch):
+    """A server of Minecraft 1.21.1 that runs, with PvP and monsters off; it says nothing about command blocks. 1.21.11 is out."""
+    monkeypatch.setattr(conftest, "FAKE_SERVER", CROSSES)
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    folder, toml = d.m.server_dir, d.m.config.path
+    (folder / "fake_server.py").write_text(CROSSES)
+    write_properties(folder / "server.properties", {"pvp": "false", "spawn-monsters": "false", "allow-nether": "true"})
+    for table, key, value in (("server", "minecraft", '"latest"'), ("updates", "strategy", '"latest"'), ("updates", "auto_upgrade", "true")):
+        configmod.set_value(toml, table, key, value)
+    d.m.reload_config()
+    assert c.post(BASE + "/server/start")[0] == 200
+    wait_for(lambda: d.state == "running" and d.job is None)
+    d.m.mojang.set_releases(["1.21.1", "1.21.11"])
+    return d, c, folder
+
+
+KEPT = {**RULES, "pvp": "false", "spawn_monsters": "false", "command_blocks_work": "false"}
+
+
+def settled(d, c, minecraft, path=None, **body):
+    """Do this, and wait until the server has this Minecraft and nothing of the settings is left to do."""
+    d.last_job = None
+    if path:
+        assert c.post(BASE + path, body)[0] == 200
+        wait_for(lambda: d.last_job is not None)
+    wait_for(lambda: d.job is None and d.m.lock.minecraft == minecraft, timeout=60)
+    if d.state == "running":
+        wait_for(lambda: not worldtools.first_waiting(d.m.config.state_dir), timeout=30)
+
+
+@pytest.mark.parametrize("way", ["Update", "at a start", "by itself"])
+def test_an_update_keeps_what_was_off(old_minecraft, way):
+    """From a Minecraft that reads them in server.properties to one that has them as game rules (#759)."""
+    d, c, folder = old_minecraft
+    if way == "by itself":
+        d.next_check = 0
+        settled(d, c, "1.21.11")
+    else:
+        if way == "at a start":
+            settled(d, c, "1.21.1", "/server/stop")
+        settled(d, c, "1.21.11", "/updates/apply" if way == "Update" else "/server/start")
+    assert d.state == "running" and rules_in(folder) == KEPT
+    # What somebody changes in the game since stays, also after a restart:
+    d.proc.ask("Robin gamerule pvp true", worldtools._confirmed("pvp"), timeout=10)
+    settled(d, c, "1.21.11", "/server/restart")
+    time.sleep(0.5)
+    assert d.state == "running" and rules_in(folder) == {**KEPT, "pvp": "true"}
+
+
+def test_an_update_that_failed_and_one_that_was_rolled_back(old_minecraft):
+    """Each update notes what's off then: what was noted for an earlier one doesn't count (#759)."""
+    d, c, folder = old_minecraft
+    (folder / "bad.txt").write_text("")
+    settled(d, c, "1.21.1", "/updates/apply")
+    assert not d.last_job["ok"] and d.state == "running" and rules_in(folder) == RULES
+    assert read_properties(folder / "server.properties")["pvp"] == "false"       # (the old Minecraft reads it there)
+    settled(d, c, "1.21.1", "/server/stop")
+    (folder / "bad.txt").unlink()
+    write_properties(folder / "server.properties", {"pvp": "true"})
+    settled(d, c, "1.21.11", "/updates/apply")                                   # (off, so it's only tried and stopped again)
+    assert d.state == "stopped" and worldtools.first_waiting(d.m.config.state_dir)
+    settled(d, c, "1.21.11", "/server/start")
+    assert rules_in(folder) == {**KEPT, "pvp": "true"}
+
+    settled(d, c, "1.21.11", "/server/stop")
+    newest = c.get(BASE + "/backups")[1]["backups"][0]["name"]
+    settled(d, c, "1.21.1", "/backups/restore", name=newest)
+    write_properties(folder / "server.properties", {"pvp": "false"})
+    settled(d, c, "1.21.11", "/updates/apply")
+    settled(d, c, "1.21.11", "/server/start")
+    assert d.state == "running" and rules_in(folder) == KEPT
+
+
+def test_a_modpacks_own_settings_count(old_minecraft):
+    """A modpack's update brings its own server.properties: what that says holds in the game (#759)."""
+    d, c, folder = old_minecraft
+    settled(d, c, "1.21.1", "/server/stop")
+    decision, _ = d.m.check()
+    brings = lambda: write_properties(folder / "server.properties", {"pvp": "true", "allow-nether": "false"})  # noqa: E731
+    assert d.m.apply(decision.plan, prepare=brings).ok
+    settled(d, c, "1.21.11", "/server/start")
+    assert rules_in(folder) == {**KEPT, "pvp": "true", "allow_entering_nether_using_portals": "false"}
+
+
+def test_which_updates_note_what_was_off(tmp_path):
+    state, folder = tmp_path / "state", tmp_path / "server"
+    folder.mkdir()
+
+    def noted(before, after, **props):
+        write_properties(folder / "server.properties", {k.replace("_", "-"): v for k, v in props.items()})
+        worldtools.note_update(state, folder, before, after)
+        return worldtools._first_note(state)
+    assert noted("1.21.8", "1.21.9", pvp="true") == {"enable-command-block": "false"}
+    assert noted("1.21.9", "26.3", pvp="false") == {"enable-command-block": "false"}  # (long there: nothing new is noted)
+    assert noted("1.20.1", "26.3", pvp="FALSE", allow_nether="false", spawn_monsters="false", enable_command_block="false") == \
+        dict.fromkeys(worldtools.SETTING_RULES, "false")
+    assert noted("1.21.1", "26.3", pvp="true", allow_nether="true", spawn_monsters="true", enable_command_block="true") == {}
+    assert noted(None, "26.3", pvp="false") == noted("1.20.1", "1.21.8", pvp="false") == {}

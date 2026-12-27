@@ -230,6 +230,18 @@ def note_first(state_dir: Path, chosen: dict[str, str]) -> None:
     _write_first(state_dir, note)
 
 
+def note_update(state_dir: Path, server_dir: Path, before: str | None, after: str) -> None:
+    """An update is about to start this server on a Minecraft that has these settings as game rules, coming from one that
+    read them in server.properties, which it takes them out of now: note what was off, for first_rules(), as every rule is
+    on in the world until it's set (#759). (Command blocks are off when the file doesn't say.)"""
+    if not before or setting_rules(before) or not setting_rules(after):
+        return
+    from .properties import read_properties
+    from .serverprops import BY_KEY
+    props = read_properties(server_dir / "server.properties")
+    _write_first(state_dir, {k: "false" for k in SETTING_RULES if props.get(k, BY_KEY[k].default).strip().lower() != "true"})
+
+
 def _write_first(state_dir: Path, note: dict[str, str]) -> None:
     path = state_dir / FIRST_RULES
     if not note:
@@ -252,7 +264,8 @@ def first_waiting(state_dir: Path) -> bool:
 
 
 def first_rules(proc, manager, wait: float = 2) -> None:
-    """A new server is up for the first time: set what was chosen for it (note_first). Each goes from the note once the
+    """A new server is up for the first time, or one on its new Minecraft: set what was chosen for it (note_first,
+    note_update). Each goes from the note once the
     game confirmed it, or when somebody set that rule themselves meanwhile: at once, so that no later start sets it
     again. What's left waits for the next start."""
     state_dir = manager.config.state_dir
@@ -267,11 +280,16 @@ def first_rules(proc, manager, wait: float = 2) -> None:
 
     def done(key: str) -> bool:  # (set in this run already: by somebody, or by us and only the answer came late)
         return any((m := _NOW_SET.search(x)) and _is(m[1], rules[key]) for x in proc.tail(500))
+    judged = time.monotonic() + 20  # (an update's first start: its Minecraft is written down in a moment, or it's undone)
+    while proc.running and not setting_rules(manager.lock.minecraft) and setting_rules(getattr(proc, "minecraft", None)) \
+            and time.monotonic() < judged:
+        time.sleep(0.1)
     for _ in range(10):
         minecraft = manager.lock.minecraft  # (written down only once the server passed its first start)
         rules = setting_rules(minecraft)
         for key in list(note):
-            if minecraft and not rules:  # (an older Minecraft: it reads them in server.properties)
+            # (an older Minecraft: it reads them in server.properties. Not one that an update only just started)
+            if minecraft and not rules and getattr(proc, "minecraft", minecraft) == minecraft:
                 drop(key)
             elif rules and (done(key) or proc.running and not change_settings(proc, minecraft, {key: note[key]})):
                 drop(key)

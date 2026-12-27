@@ -379,7 +379,7 @@ class Daemon:
             hub = getattr(self, "hub", None)
             if hub is not None:
                 threading.Thread(target=hub.after_ready, args=(self,), daemon=True, name="after-ready").start()
-            if self.proc and worldtools.first_waiting(self.m.config.state_dir):  # (a new server: what was chosen for it, #725)
+            if self.proc and worldtools.first_waiting(self.m.config.state_dir):  # (what was chosen for it: a new server, #725, or a new Minecraft, #759)
                 threading.Thread(target=self._first_rules, args=(self.proc,), daemon=True, name="first-rules").start()
 
     def _first_rules(self, proc: ServerProcess) -> None:
