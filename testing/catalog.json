@@ -12042,5 +12042,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1429,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a throwaway copy, with a stand-in for Modrinth (as tests/test_pack_files.py does): make a pack whose first version has a small mod among its own files (overrides/mods/core.jar), and whose second version lists the same core.jar as a mod from Modrinth. Make a server from the first version and set a friend's game up for Prism: core.jar is in the game's mods folder. Update the server's pack to the second version and press Update at the friend's: core.jar is still there, once, and the server lets the friend in. Then go to a third version that has it among its own files again: after Update at the friend's it's there too, and on the server as well. (#783)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

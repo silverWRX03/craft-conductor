@@ -119,6 +119,19 @@ def test_a_listed_mod_that_becomes_the_packs_own_file(server, http, modrinth, on
     assert mine(m) == {"moremod-morev001.jar": "the pack's"}
 
 
+@pytest.mark.parametrize("own", ["the same file", "another one"])
+def test_a_mod_that_moves_between_the_packs_own_files_and_its_list(server, http, modrinth, own):
+    """By the same name, on the server: it's there after each update (#783)."""
+    m, more = server, build(http, modrinth, "MOREMODA", "MOREV001", "More Mod")
+    name, listed = "MoreMod-MOREV001.jar", "More Mod MOREV001"
+    own = listed if own == "the same file" else own
+    for nr, (files_, also, there) in enumerate([({f"mods/{name}": own}, [], own), ({}, [more], listed), ({f"mods/{name}": own}, [], own)], 2):
+        m.to(nr, files_, also)
+        assert mine(m) == {name: there} and packupdate.ownfiles.own_files(m) == []
+    m.to(5, {})
+    assert mine(m) == {}
+
+
 def test_a_pack_that_has_both_names(server, one):
     m = server
     said = m.to(2, {"config/Foo.toml": "two", "config/foo.toml": "two too"})
