@@ -5436,5 +5436,7 @@
   "The server didn't say in time what this is. Open this page again in a moment.": "O servidor não disse a tempo como isto está. Abra esta página de novo daqui a pouco.",
   "Only the owner can pick a world or upload files here": "Só o dono pode escolher um mundo ou enviar arquivos aqui",
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "não foi possível importar: outro programa (um antivírus, por exemplo) mantém aberto um dos arquivos novos; tente de novo em alguns minutos",
-  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "A mudança dos arquivos parou no meio e ainda não foi possível colocar todos de volta: o disco pode estar cheio ou outro programa pode estar com algum aberto. O Craft Conductor tenta de novo na próxima vez que for aberto."
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "A mudança dos arquivos parou no meio e ainda não foi possível colocar todos de volta: o disco pode estar cheio ou outro programa pode estar com algum aberto. O Craft Conductor tenta de novo na próxima vez que for aberto.",
+  "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Os arquivos dele ainda estão sendo copiados para a pasta, ou outro programa está gravando nela. Ele poderá ser usado aqui quando a pasta ficar um momento sem mudanças.",
+  "Being copied in": "Sendo copiado"
 }

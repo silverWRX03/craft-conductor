@@ -100,6 +100,64 @@ def choosable() -> str | None:
     return None
 
 
+# ------------------------------------------------------------------ a server folder that's still being copied in (#753)
+class Arriving:
+    """Whether a server folder that's new here is all there: nothing in it changed for ``wait`` seconds, and no program is
+    writing a file in it. Looks only; ask again until it is."""
+
+    def __init__(self, root: Path, wait: float):
+        self.root, self.wait = root, wait
+        self._ahead, self._since = 0.0, 0.0
+
+    def done(self) -> bool:
+        now, ahead, look, recent = time.time(), 0.0, [str(self.root)], []
+        while look:
+            try:
+                with os.scandir(look.pop()) as entries:
+                    for e in entries:
+                        st = e.stat(follow_symlinks=False)
+                        # (a copy keeps the original's time, but it's made now: on Windows st_ctime says when)
+                        at = max(st.st_mtime, st.st_ctime)
+                        if at > now + 1:
+                            ahead = max(ahead, at)
+                        elif now - at < self.wait:
+                            return False
+                        if folders.link_stat(st):
+                            continue
+                        if stat.S_ISDIR(st.st_mode):
+                            look.append(e.path)
+                        elif now - at < 2 * 86400 and not folders.in_the_cloud(st):
+                            recent.append(e.path)
+            except FileNotFoundError:
+                return False
+            except OSError as e:  # (a folder of it that can't be read now, nor will be)
+                log.debug("couldn't look in %s: %s", self.root, e)
+        if ahead != self._ahead:  # (times in the future: they say nothing, so it's watched instead)
+            self._ahead, self._since = ahead, time.monotonic()
+        if ahead and time.monotonic() - self._since < self.wait:
+            return False
+        # (one big file: Windows gives it its whole size at once, and no new time until it's done)
+        return not any(_being_written(p) for p in recent)
+
+
+def _being_written(path: str) -> bool:
+    """Whether another program has the file open to write in it (Windows; elsewhere its time says so)."""
+    if os.name != "nt":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateFileW.restype = wintypes.HANDLE
+    kernel32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                     wintypes.DWORD, wintypes.HANDLE]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel32.CreateFileW(path, 0x80000000, 1 | 4, None, 3, 0, None)  # (to read, letting others read or delete, not write)
+    if handle == wintypes.HANDLE(-1).value:
+        return ctypes.get_last_error() == 32  # (ERROR_SHARING_VIOLATION)
+    kernel32.CloseHandle(handle)
+    return False
+
+
 # ------------------------------------------------------------------ a server that isn't finished yet (#745)
 #: In the servers folder (so that a rename makes it a server): <UNFINISHED>/<x>/craft-conductor.toml is one folder too
 #: deep for a server, also for an older Craft Conductor. The names are short for Windows' longest path: it mustn't be

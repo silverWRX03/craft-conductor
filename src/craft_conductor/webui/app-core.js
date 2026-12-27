@@ -54,7 +54,7 @@ const JOB_NAMES = {
   "set up server": "Setting up the server", "roll back": "Rolling back", "replace world": "Replacing the world",
   "put back an area": "Putting back an area", "download backup": "Downloading a backup", "check backup": "Checking a backup",
   "beta test copy": "Making a test copy", "install beta": "Installing the beta", "update the shared Java": "Updating the shared Java",
-  "craft-conductor update check": "Checking for Craft Conductor updates", "moving its files": "Moving its files",
+  "craft-conductor update check": "Checking for Craft Conductor updates", "moving its files": "Moving its files", "being copied in": "Being copied in",
   "scheduled backup": "Scheduled backup", "scheduled restart": "Scheduled restart", "scheduled start": "Scheduled start",
   "scheduled stop": "Scheduled stop", "restart after crash": "Restarting after a crash", "another task": "Something else",
 };
