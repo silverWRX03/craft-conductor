@@ -587,7 +587,7 @@ def remove_copied(src: Path, files: list[Path]) -> list[Path]:
             st = os.lstat(p)
             if stat.S_ISREG(st.st_mode) and not folders.link_stat(st):
                 if not st.st_mode & stat.S_IWRITE:
-                    os.chmod(p, stat.S_IWRITE)  # (Windows marks some files read-only)
+                    os.chmod(p, stat.S_IREAD | stat.S_IWRITE)  # (Windows marks some files read-only)
                 p.unlink()
         except OSError:
             left.append(p)
@@ -612,7 +612,7 @@ def _remove_tree_made(path: Path) -> None:
         for name in filenames:
             p = Path(dirpath) / name
             try:
-                os.chmod(p, stat.S_IWRITE)
+                os.chmod(p, stat.S_IREAD | stat.S_IWRITE)  # (one that then can't be deleted can still be read)
             except OSError:
                 pass
             p.unlink()
