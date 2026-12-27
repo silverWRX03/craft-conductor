@@ -5473,5 +5473,6 @@
   "Take it off the list; the world and mods stay where they are.": "إزالته من القائمة؛ يبقى العالم والتعديلات في مكانها.",
   "removed from the list; its files stay where they are": "أُزيل من القائمة؛ تبقى ملفاته في مكانها",
   "Only the owner can do this while a server is set up": "يمكن للمالك فقط فعل هذا أثناء إعداد الخادم",
-  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "لا يستطيع إضافته إلا مالك Craft Conductor هذا: اطلب منه القيام بذلك في إعدادات Craft Conductor، ضمن «الاتصالات»."
+  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "لا يستطيع إضافته إلا مالك Craft Conductor هذا: اطلب منه القيام بذلك في إعدادات Craft Conductor، ضمن «الاتصالات».",
+  "Hangar": "Hangar"
 }

@@ -844,7 +844,7 @@ function browserPanel(params, host) {
           h("div", { class: "muted small" }, `⬇ ${fmtNum(p.downloads)}`, p.follows ? ` · ♥ ${fmtNum(p.follows)}` : "",
             p.license ? ` · ${p.license}` : "", p.updated ? tf(" · updated {date}", { date: new Date(p.updated).toLocaleDateString() }) : "")),
         h("div", { class: "row" }, pick,
-          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, tf("Open on {site} ↗", { site: p.source === "curseforge" ? "CurseForge" : "Modrinth" })))),
+          h("a", { class: "btn ghost", href: p.url, target: "_blank", rel: "noopener noreferrer" }, tf("Open on {site} ↗", { site: { curseforge: "CurseForge", hangar: "Hangar" }[p.source] || "Modrinth" })))),
       kind === "modpack" ? h("div", { class: "card mt-s" }, h("label", {}, "Version", versionSel || h("p", { class: "empty" }, "No versions.")),
         h("p", { class: "muted small" }, t("The new server is set up with this pack's Minecraft version, mod loader, server mods and configs, and stays on that Minecraft version.") +
           (p.source === "curseforge" ? " " + t("CurseForge packs don't say which mods are only for players: when the author publishes a server pack, the mods it leaves out go in your friends' download instead.") : "")),

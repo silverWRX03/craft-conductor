@@ -5473,5 +5473,6 @@
   "Take it off the list; the world and mods stay where they are.": "Le retirer de la liste ; le monde et les mods restent où ils sont.",
   "removed from the list; its files stay where they are": "retiré de la liste ; ses fichiers restent où ils sont",
   "Only the owner can do this while a server is set up": "Seul le propriétaire peut faire ceci pendant la configuration d'un serveur",
-  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Seul le propriétaire de ce Craft Conductor peut en ajouter une : demandez-lui de le faire dans les Paramètres de Craft Conductor, sous Connexions."
+  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Seul le propriétaire de ce Craft Conductor peut en ajouter une : demandez-lui de le faire dans les Paramètres de Craft Conductor, sous Connexions.",
+  "Hangar": "Hangar"
 }
