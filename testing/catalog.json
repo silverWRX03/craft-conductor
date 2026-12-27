@@ -12098,5 +12098,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1419,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open an invite of a throwaway server on Minecraft 1.20 or newer and set up with only the Modrinth App ticked: under Next it says to choose Multiplayer, where the server is in the list. Import the file and start it: that's so. Do the same with CurseForge. Set up again with Prism and the Modrinth App ticked: it says that with Prism Launcher Minecraft joins by itself, and that with the Modrinth App you choose Multiplayer. With only Prism or the Minecraft Launcher ticked: Minecraft joins the server by itself. (#780)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

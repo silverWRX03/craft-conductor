@@ -2524,6 +2524,7 @@
   "pick “{name}” in your launcher and press Play.": "اختر “{name}” في المشغل واضغط Play.",
   "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "اختر “{name}” في المشغل واضغط Play. عندما تتحدث تعديلاته، يجلبها زر Check for updates في صفحته في Craft Conductor.",
   "Then choose Multiplayer: {name} is in the list.": "ثم اختر Multiplayer: ستجد {name} في القائمة.",
+  "With {joining}, Minecraft joins the server by itself. With {others}, choose Multiplayer: {name} is in the list.": "مع {joining}، ينضم Minecraft إلى الخادم تلقائيًا. ومع {others}، اختر Multiplayer: ستجد {name} في القائمة.",
   "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "إذا تحدّث الخادم لاحقًا، افتح Craft Conductor مرة أخرى واختره ضمن “Servers you've joined” لتحديث تعديلاتك.",
   "Applying updates is the owner's (or someone they gave it to)": "تطبيق التحديثات من صلاحيات المالك (أو من منحه إياها)",
   "Backup label (optional)": "اسم النسخة الاحتياطية (اختياري)",
