@@ -12,6 +12,7 @@ import pytest
 
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
+from craft_conductor.http import HttpError
 from craft_conductor.players import offline_uuid
 
 from test_manager import manager, update
@@ -401,7 +402,7 @@ def test_foreign_host_names_are_refused(running_default):
     assert c.call("GET", "/api/auth", headers={"Host": "mc.example.com"})[0] == 200
 
 
-def test_dashboard_usage_and_skins(running):
+def test_dashboard_usage_and_skins(running, caplog):
     d, c, cfg = running
     login(c)
     first = c.get("/api/status")[1]["resources"]
@@ -418,6 +419,14 @@ def test_dashboard_usage_and_skins(running):
         return b"\x89PNG\r\n\x1a\nfake"
     skins.png = fake_png
     assert c.get("/api/players/skin?name=Nobody")[0] == 404  # the page draws a lettered tile
+
+    def offline(name):  # (one line in Activity for each player's face says nothing new, #790)
+        raise SkinError("couldn't reach Mojang") from HttpError("https://sessionserver.mojang.com/x", None, "request failed: timed out")
+    skins.png = offline
+    caplog.clear()
+    assert c.get("/api/players/skin?name=Notch")[0] == 404
+    assert "web request failed" not in caplog.text
+    skins.png = fake_png
     status, body, headers = c.call("GET", "/api/players/skin?name=Notch")
     assert status == 200 and headers["Content-Type"] == "image/png" and body.startswith(b"\x89PNG")
     assert Client(c.base).get("/api/players/skin?name=Notch")[0] == 401  # signed-in only

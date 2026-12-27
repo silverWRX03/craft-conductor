@@ -300,3 +300,17 @@ def test_a_friend_without_internet_sees_no_web_address(friend, monkeypatch):
     ui.setup(["prism"])
     wait_for(lambda: not ui.running and "Finished." in ui.lines)
     assert "A download failed: mc.example.com took too long to answer; check your internet connection and try again." in ui.lines, ui.lines
+
+
+def test_why_a_friends_update_failed_is_in_the_log(friend, monkeypatch, caplog):
+    """The page says it in words; the log has the address and the cause, without the invite's secret (#790)."""
+    secret = "S" * 24
+
+    def gone(*a, **k):
+        raise HttpError(f"https://mc.example.com:8765/join/{secret}/mods/a.jar", None, "request failed: <urlopen error timed out>")
+    joiner = join.Joiner(INVITE, mc_dir=friend.mc, http=friend.http, say=lambda s: None)
+    monkeypatch.setattr(joiner, "run", gone)
+    r, = joiner.run_targets(pack(name="Alpha", address="mc.example.com", server_id="a" * 16), ["minecraft"], open_after=False)
+    assert not r["ok"] and "://" not in r["message"]
+    line, = [x for x in caplog.messages if "urlopen error timed out" in x]
+    assert "https://mc.example.com:8765/join/(invite)/mods/a.jar" in line and secret not in caplog.text
