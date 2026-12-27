@@ -738,7 +738,8 @@ def test_a_modpack_whose_loader_was_taken_down(setup, http, modrinth, monkeypatc
     done = setup.wait()
     says = "Fabric 0.16.0 isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml"
     assert not done["ok"] and (says in done["message"]) == (missing == "the pack's loader" and status != 503), done
-    assert (f"HTTP {status}" in done["message"]) != (says in done["message"]), done
+    words = "example.com doesn't have that (not found)" if status == 404 else f"HTTP {status}"  # (#790)
+    assert (words in done["message"]) != (says in done["message"]) and "https://" not in done["message"], done
 
 
 def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):

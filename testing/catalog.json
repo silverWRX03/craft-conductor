@@ -12138,5 +12138,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1435,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a server that has mods, turn the internet off and open Updates and press Check now, then Apply update (when one is waiting): each ends as failed, in plain words that name the site (couldn't reach ..., check your internet connection), without a web address or an error in brackets. Start works, with the version that's there. The automatic check that comes meanwhile sends nothing to the phone or Discord. Create a new Fabric server with a mod while the internet is off: the reason is said in the same plain words. Turn the internet on: all of it works. (#790)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

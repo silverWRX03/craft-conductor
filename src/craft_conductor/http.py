@@ -61,6 +61,12 @@ class CutOff(HttpError):
         return self.friendly
 
 
+def _cut_off(url: str, error: Exception) -> HttpError:
+    """An answer that stopped part way, or that isn't one (cut off, or a sign-in page of the network's own), in the words
+    for a site that can't be reached: never the error's own (#790)."""
+    return HttpError(url, None, f"request failed: {error or type(error).__name__}")
+
+
 class HashMismatch(Exception):
     pass
 
@@ -281,9 +287,9 @@ class HttpClient:
                 with self._open(req) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 break
-            except (TimeoutError, ConnectionError) as e:  # the answer stopped part way
+            except (HTTPException, OSError, ValueError) as e:  # the answer stopped part way
                 if attempt + 1 >= self.retries:
-                    raise HttpError(full, None, f"request failed: {e}") from e
+                    raise _cut_off(full, e) from e
                 time.sleep(2**attempt)
         if cache:
             self._cache[full] = (time.monotonic(), data)
@@ -292,8 +298,11 @@ class HttpClient:
     def get_text(self, url: str, headers: dict[str, str] | None = None, limit: int = 1 << 20) -> str:
         """GET a text page (at most ``limit`` bytes), e.g. a plugin's description."""
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, **(headers or {})})
-        with self._open(req) as resp:
-            return resp.read(limit).decode("utf-8", "replace")
+        try:
+            with self._open(req) as resp:
+                return resp.read(limit).decode("utf-8", "replace")
+        except (HTTPException, OSError) as e:
+            raise _cut_off(url, e) from e
 
     def post_json(self, url: str, body: Any, headers: dict[str, str] | None = None) -> Any:
         return self.send_json("POST", url, body, headers)
@@ -306,9 +315,12 @@ class HttpClient:
             url, data=json.dumps(body).encode("utf-8"), method=method,
             headers={"User-Agent": USER_AGENT, "Content-Type": "application/json",
                      "Accept": "application/json", **(headers or {})})
-        with self._open(req) as resp:
-            data = resp.read()
-            return json.loads(data.decode("utf-8")) if data.strip() else None  # (204 No Content)
+        try:
+            with self._open(req) as resp:
+                data = resp.read()
+                return json.loads(data.decode("utf-8")) if data.strip() else None  # (204 No Content)
+        except (HTTPException, OSError, ValueError) as e:  # (not asked again: what was sent may have been done)
+            raise _cut_off(url, e) from e
 
     def get_range(self, url: str, start: int, length: int, headers: dict[str, str] | None = None) -> tuple[bytes, int]:
         """``length`` bytes of a file from ``start`` (a negative ``start``: the last ``length`` bytes),

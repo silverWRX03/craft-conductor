@@ -104,6 +104,7 @@ class Result:
     maybe: list[str] = field(default_factory=list)  # (switched off as well: maybe the owner's, ownfiles.other_builds)
     added: list[str] = field(default_factory=list)
     stays: list[str] = field(default_factory=list)  # the mods that were taken off and are still there (still_there)
+    error: Exception | None = None  # what it couldn't be prepared over: the failure report has all of it (#790)
 
     @property
     def text(self) -> str:
@@ -1151,7 +1152,7 @@ class Manager:
             staged = self.stage(plan, changes)
         except Exception as e:
             # Nothing has been touched yet; the running server keeps running.
-            return Result(False, f"could not prepare update ({title}): {e}", server)
+            return Result(False, f"could not prepare update ({title}): {e.friendly if isinstance(e, HttpError) else e}", server, error=e)
         for_good = staged.only_off and prepare is None and make_backup and not (server is not None and server.running) \
             and {m.key for m in changes.removed} <= self._for_good(self._off_list())
         if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
