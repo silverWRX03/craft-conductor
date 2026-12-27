@@ -171,6 +171,7 @@ its fix will say which version it's in.
 - Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
 - Two mods set to **Players**, **Both** or **Server** shortly after each other (or by two people): only one of them was moved, though the page said that both were. Each change holds now, also when somebody's page was opened before another one's change (#746).
+- What you saved while a server was being updated (the whitelist or another setting in `server.properties`, a mod's config file, the server's icon, a mod file of your own) was undone again when the update failed, and nothing said so. The page says now that the server is being updated, and to try again when that's done. Memory, the list of mods and other settings of Craft Conductor's own can be changed meanwhile, as before (#747).
 
 ## 0.31.4 (2026-12-19)
 

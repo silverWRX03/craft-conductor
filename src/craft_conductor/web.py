@@ -3689,6 +3689,12 @@ NOT_WHILE_LEFT_RUNNING = (
     "/api/command", "/api/broadcast", "/api/world/rule", "/api/world/border", "/api/world/chunky", "/api/performance/lag",
     "/api/performance/spark")
 
+# What only writes the server's files: not while an update can still put them back as they were (#747). Settings and a
+# request to join look for themselves: a part of them is kept elsewhere.
+NOT_WHILE_UPDATING = (
+    "/api/mods/jar", "/api/mods/jar/to-players", "/api/mods/local", "/api/client/local/to-server", "/api/configs/file",
+    "/api/server-icon", "/api/server-icon/remove", "/api/players/action", "/api/webmap/accept", "/api/webmap/port")
+
 
 class Api:
     """One server's part of the API: /api/servers/<id>/... (or /api/... with a single server)."""
@@ -3832,7 +3838,9 @@ class Api:
         post("/api/mods/jar/to-players", self.server_jar_to_players)
         get("/api/client/search", self.client_search)
         for path in NOT_WHILE_LEFT_RUNNING:
-            r["POST", path] = self._unless_left_running(r["POST", path])
+            r["POST", path] = self._first(self._check_left_running, r["POST", path])
+        for path in NOT_WHILE_UPDATING:
+            r["POST", path] = self._first(self._check_updating, r["POST", path])
         self.routes = r
         self.sampler = stats.Sampler()
         self._skins: Skins | None = None
@@ -3874,9 +3882,16 @@ class Api:
         if self.d.left_running():
             raise ApiError(409, LeftRunning.WORDS)
 
-    def _unless_left_running(self, fn):
+    def _check_updating(self) -> None:
+        if self.m.may_go_back():
+            self._check_left_running()  # (its Minecraft, left running since that update: first)
+            raise ApiError(409, "The server is being updated. Try again when that's done." if self.d.job else
+                           "The last update still has to be undone. Start the server first, then try again.")
+
+    @staticmethod
+    def _first(check, fn):
         def ask(q, b):
-            self._check_left_running()
+            check()
             return fn(q, b)
         return ask
 
@@ -5291,6 +5306,7 @@ class Api:
             raise ApiError(400, "that isn't a Minecraft name")
         message = f"ignored {name}"
         if b.get("allow") is True:
+            self._check_updating()
             if self.web.hub.reading_players(self.d):  # (as in player_action; the request stays, #597)
                 raise ApiError(409, "the server is starting; try again in a moment")
             self._check_left_running()
@@ -5571,6 +5587,7 @@ class Api:
             raise ApiError(409, "that's already fine: press Check again")
         if action in ("eula", "port", "server-ip", "online-mode"):  # (they write the server's files)
             self._check_left_running()
+            self._check_updating()
         props = self.m.server_dir / "server.properties"
         hub = self.web.hub
         if action == "eula":
@@ -5723,6 +5740,7 @@ class Api:
             message = self._to_players(mf.key, True, mf.name)
         elif kind == "disable-jar":
             from .manager import UpgradeError
+            self._check_updating()
             try:
                 with self._let_go(self.m.mods_dir / action["filename"]):
                     message = self.m.set_jar(action["filename"], "disable")
@@ -5730,6 +5748,7 @@ class Api:
                 raise ApiError(400, str(e)) from None
         elif kind == "jar-to-players":  # (a file of your own: it goes to the friends' own files)
             from .clientpack import JAR_NAME, client_dir
+            self._check_updating()
             name = action["filename"]
             if not JAR_NAME.fullmatch(name) or name not in self.m.unmanaged_jars():
                 raise ApiError(409, f"there's no {name} of your own in the mods folder any more")
@@ -6668,6 +6687,13 @@ class Api:
                 raise ApiError(400, f"port {port} is already used by another server here ({clash})")
             if port in self.web.hub.reserved_ports():
                 raise ApiError(400, f"Craft Conductor itself uses port {port} (the control panel or friends' downloads); pick another")
+        props = self.m.server_dir / "server.properties"
+        existing = read_properties(props)
+        changed = {k: v for k, v in advanced.items() if existing.get(k, serverprops.BY_KEY[k].default) != v}
+        if port is not None and str(port) != existing.get("server-port"):
+            changed["server-port"] = str(port)
+        if changed:  # (before anything is saved: all of it, or nothing)
+            self._check_updating()
         path = self.m.config.path
         # All of them changed in memory and written once, whole, with no other change to the file between
         # (one at a time per setting, a save at the same moment could be lost, or a failure leave half).
@@ -6702,11 +6728,6 @@ class Api:
             except Exception:
                 configmod.write_text(path, original)
                 raise
-        props = self.m.server_dir / "server.properties"
-        existing = read_properties(props)
-        changed = {k: v for k, v in advanced.items() if existing.get(k, serverprops.BY_KEY[k].default) != v}
-        if port is not None and str(port) != existing.get("server-port"):
-            changed["server-port"] = str(port)
         if changed:
             self.m.server_dir.mkdir(parents=True, exist_ok=True)
             write_properties(props, changed)

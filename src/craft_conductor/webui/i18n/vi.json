@@ -3824,6 +3824,8 @@
   "stop the server first": "hãy dừng máy chủ trước",
   "stop the server first: it gets a new port": "hãy dừng máy chủ trước: nó sẽ nhận cổng mới",
   "the server is starting; try again in a moment": "máy chủ đang khởi động; hãy thử lại sau giây lát",
+  "The server is being updated. Try again when that's done.": "Máy chủ đang được cập nhật. Hãy thử lại khi xong.",
+  "The last update still has to be undone. Start the server first, then try again.": "Bản cập nhật gần nhất vẫn cần được hoàn tác. Hãy khởi động máy chủ trước, rồi thử lại.",
   "the server isn't installed yet": "máy chủ chưa được cài đặt",
   "use whole numbers": "hãy dùng số nguyên",
   "whole numbers, please": "vui lòng nhập số nguyên",
