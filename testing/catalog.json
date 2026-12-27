@@ -12018,5 +12018,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1426,
+    "section": "0.31.5 candidate fixes",
+    "step": "As the owner, choose a folder on another drive for exports and for the second copies of backups. Make an export and a backup of a server, then open its Dashboard, Activity: the lines about them say the full folder. Open the same server as someone you've invited who can see it: the same lines are there, with the name of the file, and [folder hidden] in the place of the folder. The file still downloads for them.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
