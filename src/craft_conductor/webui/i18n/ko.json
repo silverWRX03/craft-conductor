@@ -5279,6 +5279,8 @@
   "Craft Conductor is installed in editable (development) mode; update it with `git pull`": "Craft Conductor가 편집 가능(개발) 모드로 설치되어 있습니다. `git pull`로 업데이트하세요",
   "{why}. Craft Conductor {version} was put back.": "{why}. Craft Conductor {version}을(를) 되돌려 놓았습니다.",
   "Craft Conductor {version} was put back.": "Craft Conductor {version}을(를) 되돌려 놓았습니다.",
+  "the disk is full: free some space, then try again": "디스크가 가득 찼습니다. 공간을 확보한 다음 다시 시도하세요",
+  "the disk is full: free some space, then try again.": "디스크가 가득 찼습니다. 공간을 확보한 다음 다시 시도하세요.",
   "{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "{why}. Craft Conductor {version}을(를) 그대로 두었습니다(보관한 사본을 되돌려 놓지 못했습니다. 업데이트 기록을 보세요).",
   "Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "Craft Conductor {version}을(를) 그대로 두었습니다(보관한 사본을 되돌려 놓지 못했습니다. 업데이트 기록을 보세요).",
   "every day at {hour}:{minute}": "매일 {hour}:{minute}",

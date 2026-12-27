@@ -66,8 +66,12 @@ def _read(path: Path) -> dict | None:
 def _write(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=1), "utf-8")
-    private.replace(tmp, path)
+    try:
+        tmp.write_text(json.dumps(data, indent=1), "utf-8")
+        private.replace(tmp, path)
+    except OSError:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 def backup_dir(state_dir: Path) -> Path:
@@ -108,7 +112,11 @@ def restore(backup: Path) -> str:
             if not exe.name.lower().startswith("craft-conductor") or not (prev / exe.name).is_file():
                 raise RollbackError("the kept plan doesn't name a Craft Conductor program")
             tmp = exe.with_name(exe.name + ".reverting")
-            shutil.copy2(prev / exe.name, tmp)
+            try:
+                shutil.copy2(prev / exe.name, tmp)
+            except OSError:  # (no room for a copy: the kept file itself, which takes none on the same drive)
+                tmp.unlink(missing_ok=True)
+                os.link(prev / exe.name, tmp)
             tmp.chmod(0o755)
             if os.name == "nt":  # (a running program can be renamed out of the way, not overwritten)
                 from .selfupdate import failed_binary
@@ -167,6 +175,14 @@ def write_pending(state_dir: Path, old: str, new: str, argv: list[str], pid: int
                                        "started": time.time(), "restart_at": None, "confirmed": None})
 
 
+def drop_pending(state_dir: Path) -> None:
+    """The update isn't restarted into after all: there's nothing to watch."""
+    try:
+        private.unlink(Path(state_dir) / PENDING)
+    except OSError as e:
+        log.warning("couldn't remove %s: %s", PENDING, e)
+
+
 def pending(state_dir: Path) -> dict | None:
     return _read(Path(state_dir) / PENDING)
 
@@ -211,6 +227,16 @@ def record_result(state_dir: Path, ok: bool, old: str, new: str, message: str, r
     return data
 
 
+def record_failure(state_dir: Path, old: str, new: str, message: str, reverted: bool) -> None:
+    """An update that didn't work before the restart, which who's here is told of now. (A disk that's too full for this
+    note mustn't keep that from being said.)"""
+    try:
+        record_result(state_dir, False, old, new, message, reverted)
+        mark_announced(state_dir)
+    except OSError as e:
+        log.warning("couldn't note how the update ended: %s", e)
+
+
 def mark_announced(state_dir: Path) -> None:
     data = result(state_dir)
     if data and not data.get("announced"):
@@ -235,10 +261,7 @@ def closed(state_dir: Path) -> None:
     go: that's no crash. It came up, so it stays, and nothing is started again. Said by taking the note away, which a guard
     of any version understands (#748). Not the note of a next update, which this copy is closed for."""
     if ((pending(state_dir) or {}).get("confirmed") or {}).get("pid") == os.getpid():
-        try:
-            private.unlink(Path(state_dir) / PENDING)
-        except OSError as e:
-            log.warning("couldn't note that Craft Conductor was closed: %s", e)
+        drop_pending(state_dir)
 
 
 def settle(state_dir: Path, version: str) -> dict | None:

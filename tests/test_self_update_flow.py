@@ -281,6 +281,31 @@ def test_the_new_copy_is_known_by_its_version(web_daemon):
     assert not selfupdate.same_version("nightly", "nightly")
 
 
+def test_a_full_disk_ends_the_update_with_its_reason(hub_env, monkeypatch):
+    """#749: also when there's no room to write down how it ended."""
+    hub, c = hub_env
+    hub_login(c)
+    hub.updater.offer(dict(INFO))
+    pushed, full, real = [], [True], rollback._write
+    monkeypatch.setattr(hub, "update_push", lambda message, url="/": pushed.append(message))
+    monkeypatch.setattr(selfupdate, "install", lambda rel, **kw: f"installed Craft Conductor {rel.version}")
+    monkeypatch.setattr(rollback, "spawn_guard", lambda *a, **k: None)
+
+    def write(path, data):
+        if full[0]:
+            raise OSError(28, "No space left on device")
+        real(path, data)
+    monkeypatch.setattr(rollback, "_write", write)
+    assert c.post("/api/self-update/apply", {"version": "9.9.9"})[1]["started"] is True
+    wait_for(lambda: pushed)
+    state = c.get("/api/self-update")[1]["self_update"]
+    assert state["phase"] == "failed" and "the disk is full" in state["error"] and "the disk is full" in pushed[0]
+    assert not hub.restart_requested
+    full[0] = False
+    assert c.post("/api/self-update/apply", {"version": "9.9.9"})[1]["started"] is True
+    wait_for(lambda: hub.restart_requested)
+
+
 def just_updated(state):
     """This copy was started by an update, said it's up, and the update's guard still watches it."""
     rollback.write_pending(state, "0.1.0", "9.9.9", ["craft-conductor", "start"])

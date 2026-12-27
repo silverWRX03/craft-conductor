@@ -1,6 +1,8 @@
 """An update that doesn't work puts the previous Craft Conductor back (rollback.py)."""
 
+import errno
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -304,6 +306,74 @@ def test_a_good_new_version_is_guarded_through_its_restart(exe_update, monkeypat
     monkeypatch.setattr(os, "execve", lambda *a: None)
     selfupdate.restart()
     assert rollback.pending(state)["restart_at"] is not None   # (the new copy's time starts when this one ends)
+
+
+def no_room(*a, **k):
+    raise OSError(errno.ENOSPC, "No space left on device")
+
+
+@pytest.mark.parametrize("copies", [True, False])
+@pytest.mark.parametrize("at", ["note", "guard"])
+def test_a_full_disk_as_the_update_is_noted_ends_it(exe_update, monkeypatch, at, copies):
+    """#749: it stayed at "installing", and pressing Update again did nothing. The new program was in place already."""
+    u, exe, state = exe_update
+    monkeypatch.setattr(rollback, "check_new_version", lambda *a, **k: None)
+    real, full, guards = Path.write_text, [True], []
+
+    def write_text(path, *a, **k):
+        if full[0] and at == "note" and path.name == rollback.PENDING + ".tmp":
+            path.write_bytes(b"{")  # (what fitted)
+            no_room()
+        return real(path, *a, **k)
+    monkeypatch.setattr(Path, "write_text", write_text)
+    monkeypatch.setattr(rollback, "spawn_guard", lambda *a, **k: no_room() if full[0] and at == "guard" else guards.append(a))
+    with monkeypatch.context() as m:
+        if not copies:  # (nor is there room for a copy of the old program)
+            m.setattr(rollback.shutil, "copy2", lambda src, dst: no_room() if str(dst).endswith(".reverting") else shutil.copyfile(src, dst))
+        with pytest.raises(selfupdate.SelfUpdateError, match="the disk is full"):
+            u.run_install(object(), state)
+    assert exe.read_bytes() == b"old program"
+    snap = u.snapshot()
+    assert snap["phase"] == "failed" and snap["failure"]["reverted"] is True
+    assert snap["error"] == "the disk is full: free some space, then try again. Craft Conductor 0.24.0 was put back."
+    assert not [p.name for p in [*state.glob("self-update*"), *exe.parent.glob("*.reverting")]]
+    assert selfupdate._GUARDED_STATE is None and guards == []
+
+    full[0] = False
+    assert u.begin("9.9.9")  # (Try again)
+    u.run_install(object(), state)
+    assert u.snapshot()["phase"] == "restarting" and exe.read_bytes() == b"new program" and len(guards) == 1
+    assert rollback.pending(state)["to"] == "9.9.9"
+
+
+def test_a_full_disk_doesnt_keep_the_new_version_from_starting(tmp_path, monkeypatch):
+    rollback.write_pending(tmp_path, "0.24.0", "9.9.9", ["craft-conductor", "start"])
+    monkeypatch.setattr(selfupdate, "_GUARDED_STATE", tmp_path)
+    monkeypatch.setattr(selfupdate, "WINDOWS", False)
+    monkeypatch.setattr(rollback, "_write", no_room)
+    ran = []
+    monkeypatch.setattr(os, "execve", lambda *a: ran.append(a))
+    selfupdate.restart()
+    assert ran
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds a program that runs")
+def test_an_update_after_one_that_was_put_back(tmp_path, monkeypatch):
+    """This copy runs as craft-conductor.old.exe then (Windows), and that file can't be removed."""
+    exe = tmp_path / "craft-conductor.exe"
+    exe.write_bytes(b"old program")
+    selfupdate.old_binary(exe).write_bytes(b"old program")
+    monkeypatch.setattr(selfupdate, "asset_name", lambda: "it.exe")
+    monkeypatch.setattr(selfupdate, "_keep_previous", lambda *a: None)
+
+    def download(release, name, http, folder, progress=None):
+        (folder / name).write_bytes(b"new program")
+        return folder / name
+    monkeypatch.setattr(selfupdate, "_download_verified", download)
+    release = selfupdate.Release(version="99.0.0", tag="v99.0.0", url="", notes="", assets={"it.exe": "x"})
+    with open(selfupdate.old_binary(exe), "rb"):  # (held, as a running program is)
+        selfupdate.install_binary(release, exe, None)
+    assert exe.read_bytes() == b"new program"
 
 
 def test_an_install_that_fails_part_way_puts_the_previous_version_back(exe_update, monkeypatch):

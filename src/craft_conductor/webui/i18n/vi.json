@@ -5279,6 +5279,8 @@
   "Craft Conductor is installed in editable (development) mode; update it with `git pull`": "Craft Conductor được cài ở chế độ chỉnh sửa (phát triển); hãy cập nhật bằng `git pull`",
   "{why}. Craft Conductor {version} was put back.": "{why}. Craft Conductor {version} đã được đưa trở lại.",
   "Craft Conductor {version} was put back.": "Craft Conductor {version} đã được đưa trở lại.",
+  "the disk is full: free some space, then try again": "ổ đĩa đã đầy: hãy giải phóng dung lượng rồi thử lại",
+  "the disk is full: free some space, then try again.": "ổ đĩa đã đầy: hãy giải phóng dung lượng rồi thử lại.",
   "{why}. Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "{why}. Craft Conductor {version} được để nguyên (không đưa lại được bản đã giữ: xem nhật ký cập nhật).",
   "Craft Conductor {version} was left in place (the kept copy couldn't be put back: see the update log).": "Craft Conductor {version} được để nguyên (không đưa lại được bản đã giữ: xem nhật ký cập nhật).",
   "every day at {hour}:{minute}": "mỗi ngày lúc {hour}:{minute}",
