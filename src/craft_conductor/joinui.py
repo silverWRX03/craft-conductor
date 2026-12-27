@@ -499,7 +499,8 @@ class JoinUI:
         targets = [t for t in targets if t in launchers.KEYS]
         if not targets:
             raise ValueError("pick at least one launcher")
-        if self.pack is None:
+        pack = self.pack  # (this server, whatever page is opened while the extras are looked up)
+        if pack is None:
             raise ValueError(self.pack_error or "the server's details haven't loaded")
         here = self.name_here()
         label = clean_label(name) or here["label"] or here["suggested"]  # (never a second server of the same name)
@@ -517,19 +518,21 @@ class JoinUI:
         if data["items"]:
             entries, problems = self._resolve(data)
             if problems and not accept_changes:
-                raise ExtrasChanges(changes_for(data, self.pack, problems), data.get("minecraft") not in (None, self.pack["minecraft"]))
+                raise ExtrasChanges(changes_for(data, pack, problems), data.get("minecraft") not in (None, pack["minecraft"]))
             store.keep_files(data)
             if problems:
-                data, notes = apply_changes(store, self.pack, problems)
+                data, notes = apply_changes(store, pack, problems)
                 entries, _ = self._resolve(data)
-            store.change(lambda d: d.update(minecraft=self.pack["minecraft"]))  # (and keeps one added meanwhile)
-            install_pack = {**self.pack, "mods": self.pack.get("mods", []) + entries}
+            store.change(lambda d: d.update(minecraft=pack["minecraft"]))  # (and keeps one added meanwhile)
+            install_pack = {**pack, "mods": pack.get("mods", []) + entries}
         else:
-            install_pack = self.pack
+            install_pack = pack
         install_pack = {**install_pack, "name": label, **({"memory_gb": own} if own else {})}
         with self._lock:
             if self.running:
                 raise RuntimeError("already setting things up")
+            if self.pack is not pack:  # (another server's page by now: #793)
+                raise ValueError("Nothing was changed.")
             self.running = True
             self.results = []
             self.lines = []     # (only this setup's lines: not the last server's, #475)

@@ -413,7 +413,7 @@ function render() {
       e.preventDefault();
       const launchers = [...document.querySelectorAll("input[name=launcher]:checked")].map((x) => x.value);
       if (!launchers.length) { toast("Tick at least one launcher.", true); return; }
-      go.disabled = true;
+      go.disabled = setupRunning = true;  // (looking up the extras can take a while)
       const body = { launchers, memory_gb: Number(memory.value), ...(label ? { name: label.value.trim() } : {}) };
       if (label && label.value.trim()) chosenName = label.value.trim();
       try { await api("api/setup", body); poll(); }
@@ -424,7 +424,7 @@ function render() {
             catch (e2) { toast(e2.message, true); }
           } else toast(err.data.moved ? "Nothing was changed. You can't join the updated server until you continue." : "Nothing was changed.", true);
         } else toast(err.message, true);
-        go.disabled = false;
+        go.disabled = setupRunning = false;
       }
     } },
       label ? h("div", { class: "notice warn mb" },
@@ -502,6 +502,7 @@ function showResults(results) {
         joining(ok) +
         " " + t("If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.")) : null,
     h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
+      if (setupRunning) return;  // (tried again: that comes first, #793)
       try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }
       chosenName = "";  // (nothing of the server just set up carries over to the next one, #476)
       render();

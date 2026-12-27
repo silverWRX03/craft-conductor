@@ -19,6 +19,7 @@ const assert = require('node:assert/strict');
   assert.equal(await rows.filter({ hasText: 'Mini Map' }).count(), 0);
   assert.equal(await rows.filter({ hasText: 'Faithful' }).locator('input[type=checkbox]').isChecked(), false);
   await go.click({ timeout: 5000 });   // ("close Minecraft, then update again")
+  await page.getByRole('button', { name: "← Servers you've joined" }).click();   // (not now: the setup has begun)
   await page.waitForFunction(() => document.querySelector('#log').textContent && !document.querySelector('#results .tag'), null, { timeout: 5000 });
   await page.locator('#results .tag.ok').first().waitFor({ timeout: 30000 });
   assert.equal(await page.locator('#results .tag.bad').count(), 0);

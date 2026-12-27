@@ -406,3 +406,16 @@ def test_only_a_server_that_moved_is_said_to_have_moved(tmp_path, http, modrinth
             assert status == 409 and body["moved"] is moved, before
     finally:
         ui.stop()
+
+
+def test_another_page_while_the_extras_are_looked_up_ends_that_setup(tmp_path, http, monkeypatch):
+    """The friend went back to the list, and maybe on to another server: that one got the first one's name and extras (#793)."""
+    ui = joinui.JoinUI(join.Invite("one.example.com", 8766, "G" * 24, "F" * 43), mc_dir=tmp_path / ".minecraft", http=http)
+    http.json[f"{ui.invite.url}/pack.json"] = pack(name="Alpha")
+    ui.load_pack()
+    ui.store().add("resourcepack", "FAN", "faithful", "Faithful")
+    monkeypatch.setattr(joinui.JoinUI, "_resolve", lambda self, data: (self.back_to_list(), ([], []))[1])
+    monkeypatch.setattr(join.Joiner, "run_targets", lambda *a, **k: pytest.fail("set up"))
+    with pytest.raises(ValueError, match="Nothing was changed"):
+        ui.setup(["prism"])
+    assert not ui.running and ui.lines == []
