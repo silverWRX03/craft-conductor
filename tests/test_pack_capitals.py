@@ -136,7 +136,7 @@ def test_a_pack_that_has_both_names(server, one):
     m = server
     said = m.to(2, {"config/Foo.toml": "two", "config/foo.toml": "two too"})
     said += m.to(3, {"config/Foo.toml": "three", "config/foo.toml": "three too"})
-    assert files(m.server_dir / "config") == ({"foo.toml": "three too"} if one else {"Foo.toml": "three", "foo.toml": "three too"})
+    assert files(m.server_dir / "config") == ({"Foo.toml": "three too"} if one else {"Foo.toml": "three", "foo.toml": "three too"})
     assert "yours" not in said and "your changes" not in said
 
 

@@ -1086,9 +1086,12 @@ def _files(m, new: Pack, archive: Path, gone: set[str], say: bool = False):
     with z:
         what = f"the modpack {safearchive.printable(new.name)}"
         chosen = {"/".join(parts): (member, parts) for member, parts in _override_members(z, m.server_dir, what, prefixes)}
-        last = {packfiles.plain(rel): rel for rel in chosen}  # (two names that are one file here: the later one, as ever)
-        chosen = {rel: x for rel, x in chosen.items() if rel == (end := last[packfiles.plain(rel)]) or is_settings(m.server_dir, x[1])
-                  or not packfiles.one_file(m.server_dir, rel, end)}
+        first: dict[str, str] = {}
+        for rel, (member, parts) in list(chosen.items()):  # (two names that are one file here: the first name, with what's in the later)
+            one = first.setdefault(packfiles.plain(rel), rel)
+            if one != rel and not is_settings(m.server_dir, parts) and packfiles.one_file(m.server_dir, one, rel):
+                chosen[one] = member, chosen[one][1]
+                del chosen[rel]
         lists = players_lists(m.server_dir, [*(parts for _, parts in chosen.values()), *(tuple(rel.split("/")) for rel, _, _ in downloads)], say)
         for rel, (member, parts) in chosen.items():  # (server-overrides/ over overrides/, as when it was set up)
             if parts in lists:
