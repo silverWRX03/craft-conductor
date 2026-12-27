@@ -988,6 +988,10 @@ def cmd_restore(args) -> int:
     if not args.yes and input(f"replace {m.server_dir} with {archive.name}? [y/N] ").strip().lower() != "y":
         return 1
     try:
+        if snapshots.another_type(snapshots.load(archive), m):  # (its mods only run on that type: its settings go back too, #766)
+            print(snapshots.roll_back(archive, m))
+            print("note: craft-conductor.toml was changed too: the server's type, settings and mod list are the backup's now")
+            return 0
         result, own = snapshots.restore_files(archive, m)
     except backup.RestoreError as e:
         print(e)

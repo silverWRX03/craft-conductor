@@ -193,15 +193,23 @@ def _mb(n: int) -> str:
     return f"{abs(n) / 1e6:.0f} MB" if abs(n) >= 1e6 else f"{abs(n) / 1e3:.0f} KB"
 
 
+def _type_name(loader: str) -> str:
+    from .planner import LOADER_NAMES
+    return LOADER_NAMES.get(loader, loader)
+
+
 EMPTY = "(empty)"
 
 
 def changes(before: dict, after: dict) -> list[str]:
     """What changed from ``before`` to ``after``, in plain words, most important first."""
     out: list[str] = []
+    types = before.get("loader"), after.get("loader")
+    if another := all(types) and types[0] != types[1]:
+        out.append(f"Server type {_type_name(types[0])} → {_type_name(types[1])}")
     if before.get("minecraft") != after.get("minecraft"):
         out.append(f"Minecraft {before.get('minecraft') or '(not installed)'} → {after.get('minecraft') or '(not installed)'}")
-    if before.get("loader_version") != after.get("loader_version") and before.get("minecraft") == after.get("minecraft"):
+    if not another and before.get("loader_version") != after.get("loader_version") and before.get("minecraft") == after.get("minecraft"):
         out.append(f"{after.get('loader') or 'loader'} {before.get('loader_version')} → {after.get('loader_version')}")
     bm, am = before.get("mods", {}), after.get("mods", {})
     for key in sorted(set(am) - set(bm), key=lambda k: am[k]["name"].lower()):
@@ -428,11 +436,25 @@ def _saved_by(m) -> str | None:
     return found if found and re.fullmatch(r"[\w. -]{1,40}", found) else m.lock.minecraft
 
 
+def another_type(note: dict | None, m) -> str:
+    """The server's type at the backup, by its note, when it's another one than now ("": it isn't, or it doesn't say)."""
+    try:
+        then = tomllib.loads((note or {}).get("toml") or "").get("server", {}).get("loader")
+    except (tomllib.TOMLDecodeError, AttributeError):  # (damaged: a roll back to it says so)
+        return ""
+    return str(then) if then and then != m.config.server.loader else ""
+
+
 def left_as_is(archive: Path, m) -> list[str]:
-    """What's said of a world and mods that this backup doesn't hold, before it's restored and after: they stay, and
-    Minecraft's version doesn't (#704). A line each, which the page translates."""
+    """What's said of the server's type when it's another one in this backup (#766), and of a world and mods that it doesn't
+    hold, before it's restored and after: they stay, and Minecraft's version doesn't (#704). A line each, which the page
+    translates."""
     from . import packupdate
-    then, now, saved, out = (load(archive) or {}).get("minecraft"), m.lock.minecraft, _saved_by(m), []
+    note = load(archive) or {}
+    then, now, saved, out = note.get("minecraft"), m.lock.minecraft, _saved_by(m), []
+    if becomes := another_type(note, m):
+        was, becomes = _type_name(m.config.server.loader), _type_name(becomes)
+        out.append(f"The server's type changes from {was} to {becomes}, as in this backup.")
     if _stays(archive, "world"):
         if then and saved and then != saved and not packupdate._older(saved, then):  # (also when it can't be told)
             out.append(f"The world isn't in this backup: it stays as Minecraft {saved} saved it, and the server gets Minecraft {then}. "
@@ -440,7 +462,9 @@ def left_as_is(archive: Path, m) -> list[str]:
         else:
             out.append("The world isn't in this backup: it stays as it is.")
     if _stays(archive, "mods") and m.loader.name != "vanilla":
-        if then and now and then != now:
+        if becomes:
+            out.append(f"The mods aren't in this backup: they stay the ones for {was}, so the server may not start.")
+        elif then and now and then != now:
             out.append(f"The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, "
                        "so it may not start.")
         else:
@@ -687,7 +711,8 @@ def roll_back(archive: Path, m) -> str:
             if (table, key) == ("client", "token"):
                 continue  # (as it is now: _with_links)
             configmod.set_value(toml_path, table, key, json.dumps(value))
-        needed, m.lock = m.lock.needed, lockmod.load(root)
+        needed = m.lock.needed
+        wholeback.read_again(m)  # (here: when the backup's settings can't be used, all of it is undone, #766)
         packupdate.forget(m)  # (the settings are the backup's now, also when an update of the pack was interrupted)
         forget(needed)
         try:
@@ -702,7 +727,6 @@ def roll_back(archive: Path, m) -> str:
             also.append(_kept(own))
         return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
                           "re-sync the mods)", *also])
-    m.reload_config()
     locked = set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None)
     # (the note about passwords a sentence of its own: the page translates a message sentence by sentence, #542)
     message = f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s)." + (
