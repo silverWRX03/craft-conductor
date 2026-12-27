@@ -475,6 +475,7 @@ Restoring is safe:
 
 - The backup is unpacked next to the server first. The server is only replaced once that worked.
 - A damaged backup, one that's too big for the free disk space, or one with a file that would land outside the server's folder is refused. The server stays exactly as it was.
+- A roll back is done whole or not at all. If it fails (a settings file is open in another program, say), everything is put back as it was. If Craft Conductor is closed or the computer goes off in the middle of one, that's done at the next start, and a message says so. If nearly all of it was done, the message says that the roll back had finished.
 - If a backup left something out (say the logs), the server keeps its own copy of it.
 - Is a folder in the server's folder a link to another disk (the world, say)? Backups hold what it leads to. Restoring puts that back as an ordinary folder in the server's folder, and what's on the other disk stays as it is.
 - A backup without the world or the mods still puts Minecraft's version back. When that's another version than the server has now, the question before it says what can happen: an older Minecraft can lose what the newer one added to the world, and mods for another version may not start.

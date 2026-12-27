@@ -7,15 +7,18 @@
   of the world as it is now: griefing or a bad explosion undone without losing everyone
   else's building since. Chunks are copied as they are in Minecraft's region files (the
   blocks, the entities and points of interest there); a chunk that didn't exist in the
-  backup is removed, so Minecraft makes it again. The backup may keep its world in another folder
+  backup is removed, so Minecraft makes it again. All the new files are ready before the first one is put in place, and one
+  that's cut off in between is finished at the next start (:func:`recover`, #744). The backup may keep its world in another folder
   than the server does now (Minecraft 26.x's, Paper's, another level-name): it's looked for there.
 """
 
 from __future__ import annotations
 
+import errno
 import gzip
 import json
 import logging
+import os
 import struct
 import tarfile
 import tempfile
@@ -27,6 +30,8 @@ from . import backup, private
 from .properties import read_properties
 
 log = logging.getLogger(__name__)
+
+NOTE = "area-in-progress.json"  # (in the server's state folder, while an area is put back)
 
 CHECKS = ".checks.json"
 DIMENSIONS = {"overworld": "", "nether": "DIM-1", "end": "DIM1"}
@@ -177,10 +182,11 @@ def _its_level(archive: Path) -> str:
 
 
 def restore_area(archive: Path, server_dir: Path, level: str, dimension: str,
-                 x1: int, z1: int, x2: int, z2: int) -> dict:
+                 x1: int, z1: int, x2: int, z2: int, state_dir: Path | None = None, kept: str = "") -> dict:
     """Put back the chunks covering blocks (x1, z1)-(x2, z2) from the backup. The server must
     be stopped. Returns {chunks, regions}. A backup that doesn't hold that dimension is refused:
-    nothing there says that the land wasn't there then."""
+    nothing there says that the land wasn't there then. ``state_dir``: where it's noted while the files are put in place, for
+    ``recover``; ``kept``: the backup of what's there now."""
     if max(abs(x2 - x1), abs(z2 - z1)) >= MAX_BLOCKS:
         raise AreaError(f"that's a big area: put back at most {MAX_BLOCKS} × {MAX_BLOCKS} blocks at a time")
     cx1, cx2 = sorted((x1 >> 4, x2 >> 4))
@@ -215,29 +221,107 @@ def restore_area(archive: Path, server_dir: Path, level: str, dimension: str,
     if source is None:
         raise AreaError("the backup doesn't hold that dimension, so the world was left as it is")
     chunks = 0
-    touched = 0
-    for kind in KINDS:
-        for name, indexes in wanted.items():
-            live_path = server_dir / folder / kind / name
-            old = members.get(f"{source}/{kind}/{name}", b"")
-            if not old and not live_path.exists():
-                continue
-            live = read_region(live_path.read_bytes()) if live_path.exists() else {}
-            then = read_region(old)
-            for i in indexes:
-                if i in then:
-                    live[i] = then[i]
-                else:
-                    live.pop(i, None)
-                if kind == "region":
-                    chunks += 1
-            live_path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = live_path.with_name(live_path.name + ".tmp")
-            tmp.write_bytes(write_region(live))
-            private.replace(tmp, live_path)
-            touched += 1
-    if not touched:
+    ready: list[Path] = []
+
+    def prepare(kind: str, name: str, indexes: set[int]) -> None:
+        nonlocal chunks
+        live_path = server_dir / folder / kind / name
+        old = members.get(f"{source}/{kind}/{name}", b"")
+        if not old and not live_path.exists():
+            return
+        live = read_region(live_path.read_bytes()) if live_path.exists() else {}
+        then = read_region(old)
+        for i in indexes:
+            if i in then:
+                live[i] = then[i]
+            else:
+                live.pop(i, None)
+            if kind == "region":
+                chunks += 1
+        live_path.parent.mkdir(parents=True, exist_ok=True)
+        ready.append(live_path)
+        _to_disk(_new(live_path), write_region(live))
+    note = state_dir / NOTE if state_dir is not None else None
+    try:
+        for kind in KINDS:
+            for name, indexes in wanted.items():
+                prepare(kind, name, indexes)
+        if note is not None and ready:
+            state_dir.mkdir(parents=True, exist_ok=True)
+            _to_disk(_new(note), json.dumps({"archive": archive.name, "kept": kept, "files": [
+                x.relative_to(server_dir).as_posix() for x in ready]}).encode())
+            private.replace(_new(note), note)
+    except OSError as e:
+        for path in (*ready, *([note] if note is not None else [])):
+            _new(path).unlink(missing_ok=True)
+        if e.errno == errno.ENOSPC:
+            raise AreaError("the disk is full, so the world was left as it is") from e
+        raise
+    for done, path in enumerate(ready):
+        try:
+            private.replace(_new(path), path)
+        except OSError as e:
+            log.error("putting back an area: couldn't put %s in place: %s", path, e)
+            for x in ready[done:]:
+                _new(x).unlink(missing_ok=True)
+            _forget(note)
+            raise AreaError(_partly(archive.name, kept) if done else f"{path.name} is open in another program (or Windows won't let "
+                            "Craft Conductor change it): close it and try again") from e
+    _forget(note)
+    if not ready:
         raise AreaError("there's nothing of that area in the backup or the world")
     log.info("put back %d chunk(s) of %s from %s", chunks, folder, archive.name)
-    return {"chunks": chunks, "regions": touched}
+    return {"chunks": chunks, "regions": len(ready)}
 
+
+def _new(path: Path) -> Path:
+    return path.with_name(path.name + ".tmp")
+
+
+def _to_disk(path: Path, data: bytes) -> None:
+    with open(path, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())  # (it's for when the power goes)
+
+
+def _forget(note: Path | None) -> None:
+    try:
+        if note is not None:
+            private.unlink(note)
+    except OSError as e:  # (the files it names aren't there any more: nothing to do at the next start)
+        log.warning("couldn't remove %s: %s", note, e)
+
+
+def _partly(archive: str, kept: str) -> str:
+    return (f"only a part of the area was put back from {archive}: put it back again, or roll back to the backup {kept}, "
+            "made just before")
+
+
+def recover(state_dir: Path, server_dir: Path) -> str | None:
+    """Finish putting back an area that Craft Conductor was stopped in: the new files were all ready. What's to say of it.
+    Not once the world was played on since (an older version doesn't know the note): then only what's to be done is said."""
+    note = state_dir / NOTE
+    try:
+        since, told = note.stat().st_mtime, private.read_json(note)
+        archive, kept = str(told["archive"]), str(told["kept"])
+        files = [server_dir.joinpath(*PurePosixPath(x).parts) for x in told["files"] if ".." not in PurePosixPath(x).parts]
+        files = [x for x in files if x.is_relative_to(server_dir)]
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError, TypeError, KeyError):
+        _forget(note)
+        return None
+    left = [x for x in files if _new(x).is_file()]
+    done = not any(x.is_file() and x.stat().st_mtime > since for x in files)
+    for path in left:
+        try:
+            if done:
+                private.replace(_new(path), path)
+            else:
+                _new(path).unlink()
+        except OSError as e:
+            log.error("couldn't finish putting back an area: %s: %s", path, e)
+            done = False
+    _forget(note)
+    return f"putting back an area from {archive} was stopped halfway, and is finished now" if done else _partly(archive, kept)

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import copy
+import errno
 import hashlib
 import filecmp
 import json
@@ -22,7 +23,7 @@ import time
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, ownfiles, parts, private, safearchive
+from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, ownfiles, parts, private, safearchive, wholeback
 from .config import CONFIG_NAME
 from .http import sha1_file
 from .properties import SECRET_KEYS, read_properties
@@ -349,7 +350,7 @@ def _own_files_as_then(m, players_had: object, result: dict, undoing: bool = Fal
         for jar in [] if undoing else clientpack.local_jars(m.config):
             if jar.name not in players_had and (jar.name in in_backup or sha1_file(jar) in in_backup.values()):
                 as_file = backup.keep_switched_off(jar, m.mods_dir / jar.name)  # (None: the server has this very file)
-                jar.unlink()
+                wholeback.take_out(m, jar)
                 if as_file is not None:
                     kept[jar.name] = as_file
     return _own_names(kept)
@@ -515,12 +516,13 @@ def _said_gone(m, gone: list) -> str:
     return f"Not in the server's mod list, so kept but not updated by itself: {ownfiles.names(files)}" if files else ""
 
 
-def _as_found(archive: Path, m, before: dict) -> list:
+def _as_found(archive: Path, m, before: dict) -> tuple[list, lockmod.Lock]:
     """After restoring a backup without details: the list of what's installed keeps only what's surely there, or an update
     check said "up to date" of an older Minecraft and older mods (#702). Now it puts them right. A mod file is known when
     it's the one from before, or another backup's details have it; another build of a mod on the list is noted, so that
     the update takes it out, or switches it off when no details know it: it may be the owner's. When it's another
-    Minecraft, its version is the one that saved the world last. The mods that aren't on the list any more: _let_go."""
+    Minecraft, its version is the one that saved the world last. The mods that aren't on the list any more: _let_go.
+    Gives those, and the list."""
     lock, known = copy.deepcopy(m.lock), dict(before["mods"])
     said = [x for a in backup.list_backups(m.config.backups.dir) if (x := load(a))]
     notes = [x for note in said if (x := _lock_then(note)) is not None]
@@ -553,10 +555,7 @@ def _as_found(archive: Path, m, before: dict) -> list:
             lock.minecraft = saved_by
         lock.runtime_files += sorted({x for then in notes for x in then.runtime_files if (m.server_dir / x).exists()}
                                      - set(lock.runtime_files))
-    if lock.to_dict() != m.lock.to_dict():
-        lockmod.save(m.config.root, lock, touch=False)
-        m.lock = lock
-    return gone
+    return gone, lock
 
 
 def _packs_then(note: dict, m) -> list[tuple[str, str]]:
@@ -570,10 +569,15 @@ def _packs_then(note: dict, m) -> list[tuple[str, str]]:
 def _found(archive: Path, m, before: dict) -> str:
     """``_as_found``, and what's said of the mods that were let go ("": nothing)."""
     try:
-        return _said_gone(m, _as_found(archive, m, before))
+        gone, lock = _as_found(archive, m, before)
+        said = _said_gone(m, gone)
     except (OSError, ValueError) as e:  # (the files are back, which is what was asked for)
         log.warning("restoring: couldn't work out what's installed now: %s", e)
         return ""
+    if lock.to_dict() != m.lock.to_dict():
+        lockmod.save(m.config.root, lock, touch=False)
+        m.lock = lock
+    return said
 
 
 def another_pack_version(note: dict, m) -> bool:
@@ -596,33 +600,40 @@ def _pack_put_right(m) -> str:
 def restore_files(archive: Path, m) -> tuple[dict, str]:
     """Put the server's files back, and the list of what's installed with them (the command line's restore; its settings
     stay as they are now): backup.restore's answer, and what to say about the owner's own mod files, treated as in
-    roll_back, about mods that aren't in the settings any more, and about an update of the modpack that was cut off
+    roll_back, about mods that aren't in the settings any more, and about an update that was cut off
     (a line each; "": nothing)."""
+    earlier = wholeback.recover(m)[1:]
     note = load(archive) or {}
     then = _lock_then(note)
     before = _before(m) if then is None else {}
-    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
-    own, gone, said, pack = _own_names(result["own"]), [], "", _pack_put_right(m)
-    if then is not None:
-        def stays(x) -> bool:
-            return _stays(archive, "world" if x.datapack else "mods")
-        then.mods = [x for x in then.mods if not stays(x)] + [x for x in m.lock.mods if stays(x)]
-        then.needed = list(dict.fromkeys([*then.needed, *m.lock.needed]))
-        gone = _let_go(m, then, lambda x: not stays(x))
-        said = _said_gone(m, gone)
-        lockmod.save(m.config.root, then, touch=False)
-        m.lock = then
-    try:
-        packs = json.loads(note.get("pack") or "{}").get("files") or ()
-        if not _stays(archive, "mods"):  # (which of its files were its pack's, whose record isn't put back)
-            here = {p.name: sha1_file(p) for p in m.mods_dir.glob("*.jar")}
-            ownfiles.replace(m, {}, {rel: sha1 for name, sha1 in here.items() if (rel := f"{m.loader.mods_folder}/{name}") in packs}, _marks(m, gone))
-        own = _own_files_as_then(m, note.get("client_mods"), result)
-    except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
-        log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
-    if then is None:
-        said = _found(archive, m, before)
-    return result, "\n".join(filter(None, [_kept(own) if own else "", said, pack]))
+    told: list[str] = []
+
+    def after(result: dict) -> None:
+        own, gone, said, pack = _own_names(result["own"]), [], "", _pack_put_right(m)
+        if then is not None:
+            def stays(x) -> bool:
+                return _stays(archive, "world" if x.datapack else "mods")
+            then.mods = [x for x in then.mods if not stays(x)] + [x for x in m.lock.mods if stays(x)]
+            then.needed = list(dict.fromkeys([*then.needed, *m.lock.needed]))
+            gone = _let_go(m, then, lambda x: not stays(x))
+            said = _said_gone(m, gone)
+            lockmod.save(m.config.root, then, touch=False)
+            m.lock = then
+        try:
+            packs = json.loads(note.get("pack") or "{}").get("files") or ()
+            if not _stays(archive, "mods"):  # (which of its files were its pack's, whose record isn't put back)
+                here = {p.name: sha1_file(p) for p in m.mods_dir.glob("*.jar")}
+                ownfiles.replace(m, {}, {rel: sha1 for name, sha1 in here.items() if (rel := f"{m.loader.mods_folder}/{name}") in packs}, _marks(m, gone))
+            own = _own_files_as_then(m, note.get("client_mods"), result)
+        except (OSError, ValueError, TypeError, AttributeError, KeyError) as e:
+            if getattr(e, "errno", None) == errno.ENOSPC:
+                raise
+            log.warning("restoring: couldn't put a mod file of your own back where it was: %s", e)
+        if then is None:
+            said = _found(archive, m, before)
+        told.extend([_kept(own) if own else "", said, pack, m.forget_interrupted_update(), *earlier])
+    result = wholeback.restore(archive, m, note.get("client_mods"), after)
+    return result, "\n".join(filter(None, told))
 
 
 def roll_back(archive: Path, m) -> str:
@@ -630,6 +641,7 @@ def roll_back(archive: Path, m) -> str:
     craft-conductor settings and mod list. Its invite links and its folders stay as they are now. The server must be
     stopped."""
     from . import packupdate
+    earlier = wholeback.recover(m)[1:]  # (one that was cut off: first, as all of this goes by what's there)
     note = load(archive)
     root = m.config.root
     toml_path = root / CONFIG_NAME
@@ -637,52 +649,59 @@ def roll_back(archive: Path, m) -> str:
     mine = _secrets(current, {})["toml"]
     links = _links(root, m)
     before, left = _before(m) if note is None else {}, left_as_is(archive, m)
-    result = backup.restore(archive, m.server_dir, lambda: ownfiles.own_files(m))
-    if _stays(archive, "mods"):
-        ownfiles.keep_listed(m)
-    else:  # (what an update left there went with the folder)
-        ownfiles.replace(m, {})
-    own, also = _own_names(result["own"]), [*left, *result["said"]]  # (``also``: each on a line of its own, as the page translates a message)
-    forget = getattr(m, "forget_interrupted_update", lambda *a: "")  # (this backup was chosen: an interrupted
-    if note is None:                                                 # update mustn't put another one back)
-        also += [x for x in [_pack_put_right(m), _found(archive, m, before), forget()] if x]
+    own, also, theirs = [], [], None
+
+    def then(result: dict) -> None:
+        nonlocal own, also, theirs
+        if _stays(archive, "mods"):
+            ownfiles.keep_listed(m)
+        else:  # (what an update left there went with the folder)
+            ownfiles.replace(m, {})
+        own, also = _own_names(result["own"]), [*left, *earlier, *result["said"]]  # (``also``: each on a line of its own, as the
+        forget = getattr(m, "forget_interrupted_update", lambda *a: "")            # page translates a message)
+        if note is None:  # (``forget``: this backup was chosen: an interrupted update mustn't put another one back)
+            also += [x for x in [_pack_put_right(m), _found(archive, m, before), forget()] if x]
+            return
+        for name, text in ((CONFIG_NAME, note.get("toml")), (lockmod.LOCK_NAME, note.get("lock"))):
+            if text is not None:
+                if name == CONFIG_NAME:
+                    text = _with_folders(_with_links(text, links), current, m)
+                tmp = root / (name + wholeback.HALF)
+                configmod.write_text(tmp, text)
+                private.replace(tmp, root / name)
+        if "pack" in note:  # (the pack's record as it was: its version, files and mods, #358)
+            pack_state = root / PACK_STATE
+            if note["pack"] is None:
+                pack_state.unlink(missing_ok=True)
+            else:
+                pack_state.parent.mkdir(parents=True, exist_ok=True)
+                configmod.write_text(pack_state, note["pack"])
+        if note.get("secrets"):
+            try:
+                theirs = _opened(note["secrets"])["toml"]
+            except (ValueError, lockbox.LockedElsewhere) as e:
+                log.warning("rolling back: the backup's passwords and keys couldn't be opened (%s); the server's own were kept", e)
+        told = _secrets(note.get("toml"), {})["toml"]  # (a note from before: they're in its text)
+        for dotted, value in (theirs if theirs is not None else {**mine, **told}).items():
+            table, key = dotted.split(".", 1)
+            if (table, key) == ("client", "token"):
+                continue  # (as it is now: _with_links)
+            configmod.set_value(toml_path, table, key, json.dumps(value))
+        needed, m.lock = m.lock.needed, lockmod.load(root)
+        packupdate.forget(m)  # (the settings are the backup's now, also when an update of the pack was interrupted)
+        forget(needed)
+        try:
+            own = _own_files_as_then(m, note.get("client_mods"), result)
+        except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
+            if e.errno == errno.ENOSPC:  # (half a mod file for players)
+                raise
+            log.warning("rolling back: couldn't put a mod file of your own back where it was: %s", e)
+    result = wholeback.restore(archive, m, (note or {}).get("client_mods"), then)
+    if note is None:
         if own:
             also.append(_kept(own))
         return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
                           "re-sync the mods)", *also])
-    for name, text in ((CONFIG_NAME, note.get("toml")), (lockmod.LOCK_NAME, note.get("lock"))):
-        if text is not None:
-            if name == CONFIG_NAME:
-                text = _with_folders(_with_links(text, links), current, m)
-            tmp = root / (name + ".rollback")
-            configmod.write_text(tmp, text)
-            private.replace(tmp, root / name)
-    if "pack" in note:  # (the pack's record as it was: its version, files and mods, #358)
-        pack_state = root / PACK_STATE
-        if note["pack"] is None:
-            pack_state.unlink(missing_ok=True)
-        else:
-            pack_state.parent.mkdir(parents=True, exist_ok=True)
-            configmod.write_text(pack_state, note["pack"])
-    theirs = None
-    if note.get("secrets"):
-        try:
-            theirs = _opened(note["secrets"])["toml"]
-        except (ValueError, lockbox.LockedElsewhere) as e:
-            log.warning("rolling back: the backup's passwords and keys couldn't be opened (%s); the server's own were kept", e)
-    left = _secrets(note.get("toml"), {})["toml"]  # (a note from before: they're in its text)
-    for dotted, value in (theirs if theirs is not None else {**mine, **left}).items():
-        table, key = dotted.split(".", 1)
-        if (table, key) == ("client", "token"):
-            continue  # (as it is now: _with_links)
-        configmod.set_value(toml_path, table, key, json.dumps(value))
-    needed, m.lock = m.lock.needed, lockmod.load(root)
-    packupdate.forget(m)  # (the settings are the backup's now, also when an update of the pack was interrupted)
-    forget(needed)
-    try:
-        own = _own_files_as_then(m, note.get("client_mods"), result)
-    except OSError as e:  # (nothing is lost: it's on the side it's on, or switched off in the mods folder)
-        log.warning("rolling back: couldn't put a mod file of your own back where it was: %s", e)
     m.reload_config()
     locked = set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None)
     # (the note about passwords a sentence of its own: the page translates a message sentence by sentence, #542)

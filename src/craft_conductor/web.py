@@ -6186,7 +6186,8 @@ class Api:
             before = backup.create(self.m.server_dir, self.m.config.backups.dir, "before-putting-an-area-back",
                                    self.m.config.backups.exclude)
             snapshots.record(before, self.m)
-            r = areas.restore_area(path, self.m.server_dir, level, dimension, *coords)
+            r = areas.restore_area(path, self.m.server_dir, level, dimension, *coords,
+                                   state_dir=self.m.config.state_dir, kept=before.name)
             return (f"put back {r['chunks']} chunk(s) from {path.name}; what was there is in the backup {before.name}")
         return self._job("put back an area", run)
 

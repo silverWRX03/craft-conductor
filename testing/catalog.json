@@ -11826,5 +11826,21 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1384,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server with a big world (1 GB or more), make a backup, change the difficulty in Settings and add a mod, and let the update go in. Stop the server and roll back the whole server to that backup. In File Explorer, watch the folder that holds the server's own folder: as soon as server.replaced is there, end Craft Conductor in Task Manager. Open Craft Conductor again: a message says either that the roll back was interrupted and everything was put back as it was before it, or that it had finished. Whichever it says, it's true of the Mods page, the difficulty and the files in the mods folder, all three alike; server.replaced and server.restoring are gone, and the server starts with its world. (#744)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1385,
+    "section": "0.31.5 candidate fixes",
+    "step": "Stop a throwaway server that has a backup from before its last mod change. Hold its settings file open: in PowerShell, $f = [IO.File]::Open('PATH\\craft-conductor.toml', 'Open', 'Read', 'Read') with the server's own path. Roll back the whole server to that backup: the message says that craft-conductor.toml is open in another program and that the server was left as it was. The Mods page and the mods folder are as before the roll back. Close the file ($f.Close()) and roll back again: now it goes through. (#744)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
