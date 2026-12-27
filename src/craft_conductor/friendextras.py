@@ -101,11 +101,26 @@ class Store:
             data["items"] = [i for i in data["items"] if i["id"] != project_id]
         return self.change(edit)
 
-    def set_enabled(self, project_id: str, enabled: bool) -> dict:
+    def set_enabled(self, project_id: str, enabled: bool, minecraft: str | None = None) -> dict:
+        """``minecraft``: the server's. Switching a pack on is the friend's answer for that one, also when the pack has
+        no build for it (the page asks): it isn't asked again (#767)."""
         def edit(data: dict) -> None:
             for i in data["items"]:
                 if i["id"] == project_id:
                     i["enabled"] = bool(enabled)
+                    if enabled and minecraft:
+                        i["on_for"] = minecraft
+        return self.change(edit)
+
+    def keep_files(self, resolved: dict) -> dict:
+        """Remember which file each pack has (resolve() put it in ``resolved``): it stays when the server's next
+        Minecraft has no build of it (#767)."""
+        files = {i["id"]: i["file"] for i in resolved["items"] if i.get("file")}
+
+        def edit(data: dict) -> None:
+            for i in data["items"]:
+                if i["id"] in files:
+                    i["file"] = files[i["id"]]
         return self.change(edit)
 
 
@@ -163,7 +178,7 @@ def _file_entry(project, version: dict, folder: str, needed_by: str | None = Non
     return entry
 
 
-def _pack_version(provider: ModrinthProvider, project_id: str, kind: str, minecraft: str) -> dict | None:
+def _pack_version(provider: ModrinthProvider, project_id: str, kind: str, minecraft: str | None) -> dict | None:
     loaders = ("minecraft",) if kind == "resourcepack" else ("iris", "optifine")
     try:
         versions = provider._versions(project_id, loaders, minecraft)
@@ -171,7 +186,7 @@ def _pack_version(provider: ModrinthProvider, project_id: str, kind: str, minecr
         if e.status == 404:
             return None
         raise
-    ok = [v for v in versions if minecraft in v.get("game_versions", [])]
+    ok = [v for v in versions if minecraft is None or minecraft in v.get("game_versions", [])]
     releases = [v for v in ok if v.get("version_type", "release") == "release"] or ok
     return max(releases, key=lambda v: v.get("date_published", "")) if releases else None
 
@@ -197,13 +212,24 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
     if any(i["kind"] == "shader" for i in data["items"]) and loader in SHADER_LOADERS:
         todo.append((SHADER_LOADERS[loader], "mod", SHADERS))
     by_id = {i["id"]: i for i in data["items"]}
+
+    def keep(item: dict | None) -> bool:
+        """A pack that can't be had: the one they have stays, switched off unless they switched it on for this
+        Minecraft. Whether they know (they're asked once, #767)."""
+        if item is None or item["kind"] == "mod":
+            return False
+        answered = item.get("enabled", True) and item.get("on_for") == mc and "file" in item
+        if item.get("file") and item["file"].get("project") not in included:
+            entries.append({**item["file"], "enabled": answered, "unfit": True})
+        return answered or not item.get("enabled", True)
     while todo:
         pid, kind, needed_by = todo.pop(0)
         item = by_id.get(pid)
         try:
             project = provider.project(pid)
         except (ModError, HttpError) as e:
-            problems.append({"id": pid, "name": item["name"] if item else pid, "kind": kind, "reason": str(e)})
+            if not keep(item):
+                problems.append({"id": pid, "name": item["name"] if item else pid, "kind": kind, "reason": str(e)})
             continue
         if f"modrinth:{project.id}" in seen or (kind == "mod" and in_download(project, theirs)):
             continue
@@ -221,8 +247,14 @@ def resolve(http: HttpClient, data: dict, pack: dict, included: set[str]) -> tup
             else:
                 version = _pack_version(provider, project.id, kind, mc)
                 if version is None:
-                    if item and item.get("file"):  # keep the one they have, switched off
-                        entries.append({**item["file"], "enabled": False})
+                    # (a list from before 0.31.5 doesn't say which file they have: the build for the Minecraft it was
+                    # for, else the newest)
+                    if item and not item.get("file"):
+                        old = data.get("minecraft") and _pack_version(provider, project.id, kind, data["minecraft"])
+                        if old := old or _pack_version(provider, project.id, kind, None):
+                            item["file"] = _file_entry(project, old, KINDS[kind][0])
+                    if keep(item):
+                        continue
                     raise Unavailable(f"no {KINDS[kind][2][:-1]} build of {project.name} for Minecraft {mc}")
                 entry = _file_entry(project, version, KINDS[kind][0])
                 entry["enabled"] = bool(item.get("enabled", True)) if item else True
@@ -308,19 +340,29 @@ def enable_packs(game_dir: Path, entries: list[dict], gone: tuple[str, ...] = ()
     if packs or gone:
         opts = game_dir / "options.txt"
         lines = opts.read_text(encoding="utf-8", errors="replace").splitlines() if opts.exists() else []
-        current: list[str] = []
-        for line in lines:
-            if line.startswith("resourcePacks:"):
-                try:
-                    current = [str(x) for x in json.loads(line.split(":", 1)[1])]
-                except ValueError:
-                    current = []
+
+        def listed(key: str) -> list[str]:
+            current: list[str] = []
+            for line in lines:
+                if line.startswith(key):
+                    try:
+                        current = [str(x) for x in json.loads(line.split(":", 1)[1])]
+                    except ValueError:
+                        current = []
+            return current
+        current = listed("resourcePacks:")
         mine = {f"file/{e['filename']}" for e in packs} | {f"file/{g}" for g in gone}
         on = [f"file/{e['filename']}" for e in packs if e.get("enabled", True)]
         wanted = [x for x in current if x not in mine] or ["vanilla"]
         wanted += [x for x in on if x not in wanted]
         new_line = "resourcePacks:" + json.dumps(wanted, separators=(",", ":"))
+        # (the game takes one made for another Minecraft off its list, unless it's named here too, #767)
+        old = listed("incompatibleResourcePacks:")
+        unfit = [x for x in old if x not in mine] + [f"file/{e['filename']}" for e in packs if e.get("unfit") and e.get("enabled", True)]
         lines = [ln for ln in lines if not ln.startswith("resourcePacks:")] + [new_line]
+        if unfit != old:
+            lines = [ln for ln in lines if not ln.startswith("incompatibleResourcePacks:")]
+            lines.append("incompatibleResourcePacks:" + json.dumps(unfit, separators=(",", ":")))
         game_dir.mkdir(parents=True, exist_ok=True)
         opts.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if shaders:
