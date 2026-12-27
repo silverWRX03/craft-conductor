@@ -77,7 +77,7 @@ def test_no_file_yet_is_still_none(tmp_path):
 #: what may replace a file without private.replace's wait, and why (#640)
 WITHOUT_THE_WAIT = {
     "private.replace": "it is the wait",
-    "config.write_text": "has its own, longer wait",
+    "config._put_in_place": "has its own, longer wait",
     "http._replace": "has its own, longer wait",
     "backup.copy_out": "a whole backup, under a name of its own",
     "backup._complete": "moved into a folder that was just unpacked",
