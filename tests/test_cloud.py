@@ -624,6 +624,58 @@ def test_a_copy_that_fails_says_why_and_an_expired_sign_in_tells_the_owner(tmp_p
     assert len(notes) == 1   # (said once)
 
 
+@pytest.mark.parametrize("how", ["blocked", "unreadable", "no note of it", "the details", "a mistake"])
+def test_a_copy_that_cant_even_begin_says_so_and_can_be_tried_again(tmp_path, monkeypatch, how):
+    """#758: an antivirus that blocks rclone (or holds its file) left "Uploading 0%" or "Waiting" for good."""
+    from craft_conductor import snapshots
+    notes = []
+    c, fake = make_cloud(tmp_path, notes=notes)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.upload(root, a_backup(root / "backups"), keep=5)   # (one has worked: the server's folder there is known)
+    name = "20261130-100001-test.tar.gz"
+    archive = a_backup(root / "backups", name)
+    archive.with_name(name + ".json").write_text("{}")
+
+    def no(*a, **k):
+        raise RuntimeError("a mistake of ours") if how == "a mistake" else PermissionError(13, "Access is denied")
+    with monkeypatch.context() as broken:
+        if how == "blocked":
+            broken.setattr(c, "_popen", no)
+        elif how == "unreadable":
+            broken.setattr(cloud, "_sha256", no)
+        elif how == "no note of it":
+            broken.setattr(cloud, "installed", lambda folder: {"path": str(cloud.program_path(folder)), "version": cloud.VERSION})
+            (c.tools() / cloud.STATE).rename(c.tools() / "away")
+        else:
+            broken.setattr(snapshots, "secure_notes_once", no)
+        c.queue(root, archive, 5)
+        wait_for(lambda: c.statuses(root)[name]["state"] == "failed")
+        error = c.statuses(root)[name]["error"]
+        assert error.startswith({"the details": "a file couldn't be read: ", "a mistake": "a mistake of ours"}.get(how, "rclone couldn't run: "))
+        assert not c.problem and not notes   # (nothing is wrong with the sign-in)
+    if how == "no note of it":
+        (c.tools() / "away").rename(c.tools() / cloud.STATE)
+    c.queue(root, archive, 5)
+    wait_for(lambda: c.statuses(root)[name]["state"] == "done")
+
+
+def test_a_download_with_an_rclone_that_cant_run_says_why(tmp_path):
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "s"
+    root.mkdir()
+    c.upload(root, a_backup(tmp_path / "old"), keep=5)
+
+    def no(*a, **k):
+        raise PermissionError(13, "Access is denied")
+    c._popen = no
+    with pytest.raises(CloudError, match="rclone couldn't run: .*Access is denied"):
+        c.fetch(root, "20261130-100000-test.tar.gz", root / "backups")
+    assert not list((root / "backups").iterdir())
+
+
 def test_new_backups_are_queued_only_for_servers_that_copy_to_the_cloud(tmp_path, monkeypatch):
     queued = []
     monkeypatch.setattr(backup, "to_cloud", lambda root, archive, keep: queued.append((root, archive.name, keep)))

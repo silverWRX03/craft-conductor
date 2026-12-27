@@ -183,8 +183,11 @@ def verify(folder: Path) -> str:
     found = installed(folder)
     if not found:
         raise CloudError("rclone isn't downloaded yet")
-    state = json.loads((Path(folder) / STATE).read_text())
-    if _sha256(Path(found["path"])) != state["sha256"]:
+    try:
+        same = _sha256(Path(found["path"])) == json.loads((Path(folder) / STATE).read_text())["sha256"]
+    except (OSError, ValueError, KeyError) as e:  # (an antivirus has it, say, #758)
+        raise CloudError(f"rclone couldn't run: {e}") from None
+    if not same:
         raise CloudError("rclone changed since it was downloaded, so it wasn't run: connect again to download it again")
     return found["path"]
 
@@ -239,9 +242,12 @@ class Rclone:
     def popen(self, *args: str, env: dict[str, str] | None = None):
         """``env``: settings for rclone only (a client secret goes this way, never on its command line)."""
         from .desktop import NO_WINDOW
-        return self._popen(self.argv(*args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                           text=True, encoding="utf-8", errors="replace", env={**child_env(), **(env or {})},
-                           close_fds=True, **NO_WINDOW)
+        try:
+            return self._popen(self.argv(*args), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                               text=True, encoding="utf-8", errors="replace", env={**child_env(), **(env or {})},
+                               close_fds=True, **NO_WINDOW)
+        except OSError as e:
+            raise CloudError(f"rclone couldn't run: {e}") from None
 
 
 def why(err: str) -> str:
@@ -887,12 +893,16 @@ class Cloud:
             self._lists.pop(str(root), None)
             self.problem = ""
             log.info("copied the backup %s to %s", archive.name, self.label())
-        except CloudError as e:
+        except Exception as e:  # (whatever it was: it says so, with Try again, not Uploading or Waiting for good, #758)
+            theirs = isinstance(e, CloudError)
+            error = str(e) if theirs else f"a file couldn't be read: {e}" if isinstance(e, OSError) else str(e) or type(e).__name__
+            signed_out = theirs and expired(error)  # (a file's "[Errno 403]" says nothing of the sign-in)
             st.clear()
             # (a sign-in that stopped working, in words: rclone's own says "couldn't fetch token: invalid_grant", #513)
-            st.update(state="failed", error=SIGNED_OUT if expired(str(e)) else str(e))
-            log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e)
-            self._failed(str(e))
+            st.update(state="failed", error=SIGNED_OUT if signed_out else error)
+            log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e, exc_info=not theirs)
+            if theirs:
+                self._failed(error)
 
     def _send_note(self, rc: Rclone, archive: Path, folder: str) -> None:
         """The backup's details (snapshots.note_path: its settings and mod list, its passwords locked to this

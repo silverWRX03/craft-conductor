@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "không lưu được cài đặt đó",
   "the cloud didn't answer in time": "đám mây không trả lời kịp",
   "rclone couldn't run: {error}": "không chạy được rclone: {error}",
+  "a file couldn't be read: {reason}": "không đọc được một tệp: {reason}",
   "that service isn't signed in to in a browser": "dịch vụ đó không đăng nhập bằng trình duyệt",
   "your own client ID is for Google Drive only": "ID ứng dụng khách của riêng bạn chỉ dùng cho Google Drive",
   "there's no sign-in waiting: start again": "không có lượt đăng nhập nào đang chờ: hãy bắt đầu lại",

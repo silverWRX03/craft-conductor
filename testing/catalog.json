@@ -11882,5 +11882,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1403,
+    "section": "0.31.5 candidate fixes",
+    "step": "Connect a cloud (or a stand-in for rclone in a throwaway copy) and let one backup be copied. Then make rclone impossible to start: in .craft-conductor/tools, take away your account's right to read and run rclone.exe (Linux and Mac: chmod 000). Make a backup: its Cloud column says Not copied, with \"rclone couldn't run: …\" and Try again, not Uploading 0% or Waiting. Give the right back and press Try again: it's copied. (#758)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

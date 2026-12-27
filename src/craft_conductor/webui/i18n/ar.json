@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "لا يمكن حفظ هذا الإعداد",
   "the cloud didn't answer in time": "لم ترد السحابة في الوقت المناسب",
   "rclone couldn't run: {error}": "تعذّر تشغيل rclone: {error}",
+  "a file couldn't be read: {reason}": "تعذرت قراءة ملف: {reason}",
   "that service isn't signed in to in a browser": "لا يُسجَّل الدخول إلى هذه الخدمة عبر المتصفح",
   "your own client ID is for Google Drive only": "معرّف العميل الخاص بك مخصص لـ Google Drive فقط",
   "there's no sign-in waiting: start again": "لا يوجد تسجيل دخول قيد الانتظار: ابدأ من جديد",
