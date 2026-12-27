@@ -2354,7 +2354,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor 不再随 Windows 启动",
   "Start Craft Conductor with Windows": "随 Windows 启动 Craft Conductor",
   "Maintenance tasks": "维护任务",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "计划重启会先在游戏中倒计时。无论服务器开着还是关着，备份都会进行。",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "计划重启会先在游戏中倒计时。无论服务器开着还是关着，备份都会进行。服务器一直关着且没有任何变化时，不会再次备份。",
   "Save schedule": "保存计划",
   "Schedule saved": "计划已保存",
   "Presets": "预设",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "它已经启动，随后有人在它的控制台或游戏里使用了 stop，所以保持关闭",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "安装程序 {file} 已有 {minutes} 分钟没有进展（可能是下载卡住了），因此已停止：请重试",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "安装程序 {file} 运行 {hours} 小时后仍未结束，因此已停止：请用更快的网络连接重试"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "安装程序 {file} 运行 {hours} 小时后仍未结束，因此已停止：请用更快的网络连接重试",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "已跳过计划备份：服务器已关闭，自 {file} 以来没有任何变化"
 }

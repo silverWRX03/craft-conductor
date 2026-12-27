@@ -2325,7 +2325,7 @@
   "Craft Conductor won't start with Windows": "Craft Conductor ne démarre plus avec Windows",
   "Start Craft Conductor with Windows": "Démarrer Craft Conductor avec Windows",
   "Maintenance tasks": "Tâches de maintenance",
-  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off.": "Un redémarrage planifié affiche d'abord un compte à rebours en jeu. Les sauvegardes se font serveur allumé ou éteint.",
+  "A scheduled restart gives players the in-game countdown first. Backups run whether the server is on or off, but not again while it stays off and nothing has changed.": "Un redémarrage planifié affiche d'abord un compte à rebours en jeu. Les sauvegardes se font serveur allumé ou éteint. Tant qu'il reste éteint et que rien ne change, aucune autre n'est faite.",
   "Save schedule": "Enregistrer l'horaire",
   "Schedule saved": "Horaire enregistré",
   "Presets": "Modèles",
@@ -5475,5 +5475,6 @@
   "Hangar": "Hangar",
   "it was up, then stop was used in its console or in the game, so it stays off": "il tournait, puis stop a été utilisé dans sa console ou dans le jeu, donc il reste éteint",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "le programme d'installation {file} n'a pas avancé pendant {minutes} minutes (sans doute un téléchargement bloqué), il a donc été arrêté : réessayez",
-  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "le programme d'installation {file} tournait encore après {hours} heures, il a donc été arrêté : réessayez avec une connexion internet plus rapide"
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "le programme d'installation {file} tournait encore après {hours} heures, il a donc été arrêté : réessayez avec une connexion internet plus rapide",
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "sauvegarde planifiée ignorée : le serveur est éteint et rien n'a changé depuis {file}"
 }
