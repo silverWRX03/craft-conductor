@@ -2524,6 +2524,7 @@
   "pick “{name}” in your launcher and press Play.": "在启动器中选择“{name}”，然后按“开始游戏”。",
   "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "在启动器中选择“{name}”，然后按“开始游戏”。模组更新时，在 Craft Conductor 中它的页面上按“检查更新”即可获取。",
   "Then choose Multiplayer: {name} is in the list.": "然后选择“多人游戏”：{name} 就在列表中。",
+  "With {joining}, Minecraft joins the server by itself. With {others}, choose Multiplayer: {name} is in the list.": "使用 {joining} 时，Minecraft 会自动加入服务器。使用 {others} 时，请选择“多人游戏”：{name} 就在列表中。",
   "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "如果服务器之后更新了，请再次打开 Craft Conductor，在“你加入过的服务器”中选择它来更新你的模组。",
   "Applying updates is the owner's (or someone they gave it to)": "应用更新由所有者负责（或其授权的人）",
   "Backup label (optional)": "备份标签（可选）",

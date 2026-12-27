@@ -458,6 +458,18 @@ async function poll() {
   setTimeout(poll, 800);
 }
 
+// How each launcher's Minecraft gets to the server (#780): Prism joins with any Minecraft, the Minecraft Launcher with one
+// that can (1.20+), and the packs the other two import only have it in the multiplayer list.
+function joining(ok) {
+  const names = (rs) => rs.map((r) => r.label).join(", ");
+  const itself = ok.filter((r) => r.launcher === "prism" || (r.launcher === "minecraft" && info.pack.quick_play));
+  const listed = ok.filter((r) => !itself.includes(r));
+  if (!listed.length) return t("Minecraft joins the server by itself.");
+  if (!itself.length) return tf("Then choose Multiplayer: {name} is in the list.", { name: nameHere() });
+  return tf("With {joining}, Minecraft joins the server by itself. With {others}, choose Multiplayer: {name} is in the list.",
+    { joining: names(itself), others: names(listed), name: nameHere() });
+}
+
 function showResults(results) {
   const p = info.pack;
   const head = $(".join-head h1");
@@ -481,7 +493,7 @@ function showResults(results) {
       // (a single-player game: no server to join; its updates come through its own page, #400)
       ? t("pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.").replace("{name}", nameHere())
       : t("pick “{name}” in your launcher and press Play.").replace("{name}", nameHere()) + " " +
-        (p.quick_play ? t("Minecraft joins the server by itself.") : t("Then choose Multiplayer: {name} is in the list.").replace("{name}", nameHere())) +
+        joining(ok) +
         " " + t("If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.")) : null,
     h("div", { class: "row mt" }, info.joined_before ? h("button", { class: "btn", onclick: async () => {
       try { info = await api("api/back", {}); } catch (e) { toast(e.message, true); return; }

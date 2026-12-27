@@ -2495,6 +2495,7 @@
   "pick “{name}” in your launcher and press Play.": "choisissez « {name} » dans votre lanceur et appuyez sur Jouer.",
   "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "choisissez « {name} » dans votre lanceur et appuyez sur Jouer. Quand ses mods sont mis à jour, Rechercher des mises à jour sur sa page dans Craft Conductor les ajoute.",
   "Then choose Multiplayer: {name} is in the list.": "Puis choisissez Multijoueur : {name} est dans la liste.",
+  "With {joining}, Minecraft joins the server by itself. With {others}, choose Multiplayer: {name} is in the list.": "Avec {joining}, Minecraft rejoint le serveur tout seul. Avec {others}, choisissez Multijoueur : {name} est dans la liste.",
   "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "Si le serveur est mis à jour plus tard, rouvrez Craft Conductor et choisissez-le sous « Serveurs que vous avez rejoints » pour mettre vos mods à jour.",
   "Applying updates is the owner's (or someone they gave it to)": "Appliquer les mises à jour revient au propriétaire (ou à qui il l’a confié)",
   "Backup label (optional)": "Nom de la sauvegarde (facultatif)",

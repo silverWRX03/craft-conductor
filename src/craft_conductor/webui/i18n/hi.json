@@ -2524,6 +2524,7 @@
   "pick “{name}” in your launcher and press Play.": "अपने लॉन्चर में “{name}” चुनें और Play दबाएँ।",
   "pick “{name}” in your launcher and press Play. When its mods update, Check for updates on its page in Craft Conductor brings them in.": "अपने लॉन्चर में “{name}” चुनें और Play दबाएँ। जब इसके मॉड अपडेट हों, तो Craft Conductor में इसके पेज पर Check for updates उन्हें ले आता है।",
   "Then choose Multiplayer: {name} is in the list.": "फिर Multiplayer चुनें: {name} सूची में है।",
+  "With {joining}, Minecraft joins the server by itself. With {others}, choose Multiplayer: {name} is in the list.": "{joining} के साथ Minecraft अपने आप सर्वर से जुड़ जाता है। {others} के साथ Multiplayer चुनें: {name} सूची में है।",
   "If the server updates later, open Craft Conductor again and pick it under “Servers you've joined” to update your mods.": "अगर सर्वर बाद में अपडेट हो, तो Craft Conductor फिर से खोलें और अपने मॉड अपडेट करने के लिए उसे “Servers you've joined” में चुनें।",
   "Applying updates is the owner's (or someone they gave it to)": "अपडेट लागू करना मालिक का काम है (या जिसे उन्होंने यह अनुमति दी हो)",
   "Backup label (optional)": "बैकअप का नाम (वैकल्पिक)",

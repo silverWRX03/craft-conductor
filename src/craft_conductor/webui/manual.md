@@ -677,7 +677,7 @@ Someone sent you an invite link to their Minecraft server. Craft Conductor sets 
 3. Tick your launchers: the Minecraft Launcher, Prism Launcher, the Modrinth App or CurseForge. The ones on your computer are already ticked.
 4. Choose how much memory Minecraft gets. **Update** keeps your choice; if you leave it at the server's suggestion, it follows that when it changes.
 5. Add extras if you like (see **Make it yours** below), then press the button to set it up.
-6. In your launcher, pick the server's name and press **Play**. On Minecraft 1.20 and newer it joins straight away; otherwise it's in your multiplayer list.
+6. In your launcher, pick the server's name and press **Play**. Prism Launcher joins it straight away, and so does the Minecraft Launcher on Minecraft 1.20 and newer. With the Modrinth App and CurseForge (and the Minecraft Launcher on an older Minecraft), choose **Multiplayer**: the server is in the list.
 
 Craft Conductor never asks for your Microsoft password: your launcher signs you in.
 
