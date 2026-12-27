@@ -675,7 +675,7 @@ Someone sent you an invite link to their Minecraft server. Craft Conductor sets 
 1. Click the invite link. On the page it opens, press **Download Craft Conductor** (it picks your computer's version).
 2. Open the file you downloaded. Craft Conductor finds your invite by itself and checks it's really your friend's server. If it asks, press **Copy the invite** on the invite page and paste it in.
 3. Tick your launchers: the Minecraft Launcher, Prism Launcher, the Modrinth App or CurseForge. The ones on your computer are already ticked.
-4. Choose how much memory Minecraft gets.
+4. Choose how much memory Minecraft gets. **Update** keeps your choice; if you leave it at the server's suggestion, it follows that when it changes.
 5. Add extras if you like (see **Make it yours** below), then press the button to set it up.
 6. In your launcher, pick the server's name and press **Play**. On Minecraft 1.20 and newer it joins straight away; otherwise it's in your multiplayer list.
 

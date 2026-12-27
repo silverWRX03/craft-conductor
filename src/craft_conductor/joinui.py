@@ -248,9 +248,13 @@ def _why_not(e: Exception, entry: dict) -> str:
 
 
 def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: str | None = None,
-             launchers_used: list[str] | None = None, link_until: int | None = None, failed: Iterable[str] = ()) -> None:
-    """``failed``: the ones of ``launchers_used`` that this didn't work in: they have what they had, and are offered again."""
+             launchers_used: list[str] | None = None, link_until: int | None = None, failed: Iterable[str] = (),
+             memory_gb: int | None = None) -> None:
+    """``failed``: the ones of ``launchers_used`` that this didn't work in: they have what they had, and are offered again.
+    ``memory_gb``: the friend's own choice; None: the server's number, also when that changes (#772)."""
     entry = {"name": name[:100], "code": code, "at": time.time(), "digest": digest}
+    if memory_gb:
+        entry["memory_gb"] = memory_gb
     if link_until:
         entry["link_until"] = link_until
     if isinstance(server_id, str) and server_id:
@@ -305,6 +309,7 @@ class JoinUI:
         self.invite = invite
         self.pack = validate_pack(pack) if pack else None
         self.pack_error = ""
+        self.memory: int | None = None  # (GB, chosen in this window; 0: the server's number)
         self.prism_dir = prism_dir
         self.out_dir = out_dir
         self.lines: list[str] = []
@@ -346,7 +351,7 @@ class JoinUI:
         from .join import parse_invite
         invite = parse_invite(text)
         with self._lock:
-            self.invite, self.pack, self.pack_error = invite, None, ""
+            self.invite, self.pack, self.pack_error, self.memory = invite, None, "", None
             self.joiner = self._joiner_for(invite)
         self.load_pack()
         if self.pack is None:
@@ -414,6 +419,7 @@ class JoinUI:
             "error": self.pack_error,
             "name_here": self.name_here() if p is not None else None,
             "setup_launchers": self.setup_launchers() if p is not None else [],
+            "own_memory_gb": self.own_memory() if p is not None else None,
             "system_gb": _system_gb(),
             "launchers": [f.to_dict() for f in launchers.detect(self.joiner.mc, self.prism_dir)],
         }
@@ -451,13 +457,22 @@ class JoinUI:
                 "changes": changes_for(data, self.pack, problems), "previous": data.get("minecraft"),
                 "minecraft": self.pack["minecraft"]}
 
+    def _mine(self, items: list[dict]) -> dict | None:
+        """What's remembered here about this server."""
+        sid, code = self.pack.get("server_id"), self.invite.code if self.invite else ""
+        return next((x for x in items if _same_server(x, self.pack["name"], code, sid if isinstance(sid, str) else None)), None)
+
+    def own_memory(self) -> int | None:
+        """The memory the friend chose for this server, in GB; None when they left it at the server's number (#772)."""
+        if self.memory is not None:
+            return self.memory or None
+        gb = (self._mine(remembered(self.joiner.mc)) or {}).get("memory_gb")
+        return gb if type(gb) is int and 1 <= gb <= 64 else None
+
     def setup_launchers(self) -> list[str]:
         """The launchers this server was set up with here before (empty: not known, so the usual default). When only some
         of them don't have the newest, those (#771)."""
-        sid = self.pack.get("server_id") if self.pack else None
-        code = self.invite.code if self.invite else ""
-        mine = next((x for x in remembered(self.joiner.mc)
-                     if _same_server(x, self.pack["name"], code, sid if isinstance(sid, str) else None)), None)
+        mine = self._mine(remembered(self.joiner.mc))
         return behind(mine, self.pack) or list(_launcher_digests(mine)) if mine else []
 
     def name_here(self) -> dict:
@@ -466,10 +481,8 @@ class JoinUI:
         names this one (#306, #355), and a server named before keeps that name when it's updated."""
         if self.pack is None:
             return {"label": "", "taken": False, "suggested": ""}
-        name, sid = self.pack["name"], self.pack.get("server_id")
-        code = self.invite.code if self.invite else ""
-        items = remembered(self.joiner.mc)
-        mine = next((x for x in items if _same_server(x, name, code, sid if isinstance(sid, str) else None)), None)
+        name, items = self.pack["name"], remembered(self.joiner.mc)
+        mine = self._mine(items)
         if mine is not None:
             return {"label": mine["name"], "taken": False, "suggested": mine["name"]}
         others = {x["name"].casefold() for x in items}
@@ -492,7 +505,9 @@ class JoinUI:
         if memory_gb is not None:  # the friend's own choice for their computer
             if not 1 <= int(memory_gb) <= 64:
                 raise ValueError("pick between 1 and 64 GB of memory")
-            self.pack = {**self.pack, "memory_gb": int(memory_gb)}
+            if int(memory_gb) != self.own_memory():  # (the server's number chosen again: it's followed again)
+                self.memory = 0 if int(memory_gb) == int(self.pack.get("memory_gb") or 4) else int(memory_gb)
+        own = self.own_memory()
         # Their own extras: some may not fit the server's (new) Minecraft. Ask before changing anything.
         from .friendextras import apply_changes, changes_for
         store = self.store()
@@ -510,7 +525,7 @@ class JoinUI:
             install_pack = {**self.pack, "mods": self.pack.get("mods", []) + entries}
         else:
             install_pack = self.pack
-        install_pack = {**install_pack, "name": label}
+        install_pack = {**install_pack, "name": label, **({"memory_gb": own} if own else {})}
         with self._lock:
             if self.running:
                 raise RuntimeError("already setting things up")
@@ -530,7 +545,7 @@ class JoinUI:
                     done = {**self.pack, "pack_files": install_pack.get("pack_files")}
                     remember(self.joiner.mc, label, self.invite.code, pack_digest(done),
                              self.pack.get("server_id"), targets, self.pack.get("link_until"),  # to update it next time
-                             [r["launcher"] for r in self.results if not r.get("ok")])
+                             [r["launcher"] for r in self.results if not r.get("ok")], own)
                 elif self.note and self.invite is None:
                     self.note(self.results)
             except HttpError as e:
@@ -763,7 +778,7 @@ class JoinUI:
         with self._lock:
             if self.running:
                 return False
-            self.invite, self.pack, self.pack_error, self.results = None, None, "", []
+            self.invite, self.pack, self.pack_error, self.memory, self.results = None, None, "", None, []
             self.lines = []
             self.joiner = self._joiner_for(None)
             self.wants_server = False
@@ -782,7 +797,7 @@ class JoinUI:
             try:
                 new = parse_invite(invite_text)
                 with self._lock:
-                    self.invite, self.pack, self.pack_error, self.results = new, None, "", []
+                    self.invite, self.pack, self.pack_error, self.memory, self.results = new, None, "", None, []
                     self.lines = []
                     self.joiner = self._joiner_for(new)
             except JoinError as e:
