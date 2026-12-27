@@ -225,3 +225,40 @@ def test_lists_of_the_wrong_kind_are_a_plain_answer(hub_env):
     for key in ("local_mods", "client_mods", "client_local", "manual_files"):
         assert c.post("/api/servers/main/setup", {**base, key: 5})[0] < 500, key
     assert c.post("/api/hub/mods/check", {"loader": "fabric", "minecraft": "1.21.1", "mods": 5})[0] == 200
+
+
+def fill_the_disk(monkeypatch):
+    """Nothing more can be written: a file that's written over is empty by then."""
+    import errno
+    from pathlib import Path
+
+    def full(mode):
+        def write(self, *a, **k):
+            open(self, mode).close()
+            raise OSError(errno.ENOSPC, "No space left on device", str(self))
+        return write
+    monkeypatch.setattr(Path, "write_text", full("w"))
+    monkeypatch.setattr(Path, "write_bytes", full("wb"))
+
+
+@pytest.mark.parametrize("how", ["the setup page", "craft-conductor init --force"])
+def test_a_full_disk_leaves_the_settings_file_whole(tmp_path, monkeypatch, how):
+    """It was written over in place: with the disk full it was empty, and the server couldn't be opened (#757)."""
+    from craft_conductor import cli
+    root = tmp_path / "srv"
+    before = setupmod.write_settings(root, spec(loader="fabric", minecraft="1.21.1")).path.read_bytes()
+    with monkeypatch.context() as m:
+        fill_the_disk(m)
+        with pytest.raises(OSError, match="No space left"):
+            if how == "the setup page":
+                setupmod.write_settings(root, spec(loader="neoforge", minecraft="1.21.1"))
+            else:
+                cli.scaffold(root, "neoforge", "1.21.1", force=True)
+    assert (root / configmod.CONFIG_NAME).read_bytes() == before and configmod.load(root).server.loader == "fabric"
+    assert not [p.name for p in root.iterdir() if p.suffix == ".tmp"]
+    # (a new server's: none, rather than an empty one)
+    with monkeypatch.context() as m:
+        fill_the_disk(m)
+        with pytest.raises(OSError, match="No space left"):
+            setupmod.write_settings(tmp_path / "new", spec(loader="fabric"))
+    assert not (tmp_path / "new" / configmod.CONFIG_NAME).exists()
