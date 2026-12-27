@@ -12106,5 +12106,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1431,
+    "section": "0.31.5 candidate fixes",
+    "step": "With an update waiting for a server that's off (add a small mod first), press Start, and type stop in the live console as soon as it says Done, while the job on the page still runs (a server with many mods or a big backup makes that easier to catch). The server stops and stays off; the note says that it was up, then stop was used, and Activity says that stop was typed in its console. The same with Restart on a running server, and once with /stop in the game. Press Start: it comes up. If the job is already over when stop is typed, the server stays off too. (#785)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

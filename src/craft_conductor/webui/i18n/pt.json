@@ -5474,5 +5474,6 @@
   "removed from the list; its files stay where they are": "removido da lista; os arquivos ficam onde estão",
   "Only the owner can do this while a server is set up": "Só o dono pode fazer isto enquanto um servidor é configurado",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Só o dono deste Craft Conductor pode adicionar uma: peça para ele fazer isso em Configurações do Craft Conductor, em Conexões.",
-  "Hangar": "Hangar"
+  "Hangar": "Hangar",
+  "it was up, then stop was used in its console or in the game, so it stays off": "ele estava ligado, depois stop foi usado no console dele ou no jogo, então ele fica desligado"
 }

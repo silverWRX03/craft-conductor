@@ -5474,5 +5474,6 @@
   "removed from the list; its files stay where they are": "đã gỡ khỏi danh sách; tệp của nó vẫn nằm nguyên chỗ cũ",
   "Only the owner can do this while a server is set up": "Chỉ chủ sở hữu mới có thể làm việc này khi máy chủ đang được thiết lập",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Chỉ chủ sở hữu của Craft Conductor này mới thêm được: hãy nhờ họ thêm trong Cài đặt Craft Conductor, mục Kết nối.",
-  "Hangar": "Hangar"
+  "Hangar": "Hangar",
+  "it was up, then stop was used in its console or in the game, so it stays off": "máy chủ đã chạy, rồi stop được dùng trong bảng điều khiển của nó hoặc trong trò chơi, nên nó vẫn tắt"
 }

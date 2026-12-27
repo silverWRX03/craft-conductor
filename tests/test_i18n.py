@@ -778,7 +778,8 @@ def test_every_job_is_shown_in_words():
 # Lines of a job's message that are only values (the shared Java's "Java 21: 21.0.5+11"), shown as they are, or another
 # job's message (why the update on the way up didn't go in), read where it's written; and the lines of the update that
 # went in with Start, which are read where they're made (manager.py's Result.text).
-JOB_VALUES = {"Java {v1}: {v2}", "started\n{v1}", "updated and started\n{v1}"}
+JOB_VALUES = {"Java {v1}: {v2}", "started\n{v1}", "updated and started\n{v1}",
+              "it was up, then stop was used in its console or in the game, so it stays off\n{v1}"}
 SENTENCE = re.compile(r"(?<=[.!?])(?<!e\.g\.) (?=[A-Z])")  # ("e.g. D:\\backups" is one sentence)
 
 
