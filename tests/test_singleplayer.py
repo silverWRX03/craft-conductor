@@ -98,7 +98,7 @@ def test_singleplayer_preview_exposes_selected_mods_and_dependencies(hub_env, ht
     assert all(m["channel"] == "release" for m in r["mods"])
 
 
-def test_launchers_set_up_a_game_without_a_server(tmp_path, http, monkeypatch):
+def test_launchers_set_up_a_game_without_a_server(tmp_path, http, monkeypatch, no_real_prism):
     # Command discovery must not inspect the user's actual launcher installation.
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
     monkeypatch.setenv("ProgramFiles", str(tmp_path / "programs"))
@@ -115,7 +115,7 @@ def test_launchers_set_up_a_game_without_a_server(tmp_path, http, monkeypatch):
     cfg = (inst / "instance.cfg").read_text()
     assert "JoinServerOnLaunch=false" in cfg and (inst / ".minecraft" / "mods" / "sodium.jar").read_bytes() == b"jar"
     assert not (inst / ".minecraft" / "servers.dat").exists() and "joins the server" not in r["message"]
-    assert all("--server" not in cmd for cmd in launchers.prism_command("craft-conductor-cozy", ""))
+    assert all("--server" not in cmd for cmd in no_real_prism("craft-conductor-cozy", ""))
     import zipfile
     mr = launchers.build_mrpack(j, pack, tmp_path)
     with zipfile.ZipFile(mr) as z:

@@ -267,6 +267,16 @@ def no_real_relay(monkeypatch):
     monkeypatch.setenv("CRAFT_CONDUCTOR_CONFLICTS_URL", "off")
 
 
+@pytest.fixture(autouse=True)
+def no_real_prism(monkeypatch):
+    """Tests never open this computer's Prism Launcher: a friend's setup that works opens it. (Its real commands are
+    this fixture's value.)"""
+    from craft_conductor import launchers
+    commands = launchers.prism_command
+    monkeypatch.setattr(launchers, "prism_command", lambda instance_id, address: [])
+    return commands
+
+
 def _no_tailscale():
     return None
 
