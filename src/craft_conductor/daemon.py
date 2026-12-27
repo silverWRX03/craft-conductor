@@ -437,14 +437,14 @@ class Daemon:
             return "already running"
         self._forget_failed_start()  # (this one gives its own reason, or none: #625)
         self._check_left_running()  # (first: its port in use, its files held, aren't what went wrong)
+        # An update, restore or world swap cut off half-way (the computer turned off) is put
+        # right before the server runs on half-changed files. (Before its port is refused: until then, its Settings can't change it, #747.)
+        self.m.recover()
         hub = getattr(self, "hub", None)
         if hub is not None:
             hub.check_port(self)
             hub.check_memory(self)
             hub.before_start(self)
-        # An update, restore or world swap cut off half-way (the computer turned off) is put
-        # right before the server runs on half-changed files.
-        self.m.recover()
         self.want_running, self.gave_up = True, False
         self._asked_after(self.proc)
         if not self.m.lock.installed:

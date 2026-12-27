@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from craft_conductor import backup, config as configmod
+from craft_conductor import backup, config as configmod, hub as hubmod, snapshots
 from craft_conductor.properties import read_properties, write_properties
 
 from test_hub import login
@@ -111,6 +111,29 @@ def test_an_update_that_couldnt_be_undone_yet(alpha):
         assert status == 409 and r["error"] == "The last update still has to be undone. Start the server first, then try again.", (name, r)
     d.m.journal_path.unlink()
     assert c.post(f"{BASE}/settings", {"properties": {"white-list": "true"}})[0] == 200
+
+
+def test_start_undoes_the_update_before_it_refuses_the_port(alpha, hub_env, modrinth, monkeypatch):
+    """Start said to give the server another port in its Settings, and Settings to start the server first."""
+    d, c = alpha
+    hub, _ = hub_env
+    modrinth.version("NEW", "1.0", ["1.21.1"], filename="crash-NEW-1.0.jar")
+    assert c.post(f"{BASE}/mods/add", {"source": "modrinth", "id": "newmod"})[0] == 200
+    with monkeypatch.context() as m:
+        m.setattr(snapshots, "undo_update", lambda *a, **k: (_ for _ in ()).throw(OSError(13, "Permission denied")))
+        assert c.post(f"{BASE}/updates/apply", {})[0] == 200
+        assert wait_for(lambda: d.job is None and d.last_job, 60) and d.m.journal_path.exists(), d.last_job
+    port = read_properties(d.m.server_dir / "server.properties").get("server-port", "25565")
+    other, runs = hub.get("main"), hubmod._runs
+    other.m.server_dir.mkdir(parents=True, exist_ok=True)
+    write_properties(other.m.server_dir / "server.properties", {"server-port": port})
+    monkeypatch.setattr(hubmod, "_runs", lambda x: x is other or runs(x))
+    d.last_job = None
+    assert c.post(f"{BASE}/server/start")[0] == 200
+    assert wait_for(lambda: d.job is None and d.last_job, 60) and "give this server another port in its Settings" in d.last_job["message"], d.last_job
+    assert not d.m.journal_path.exists() and not list(d.m.mods_dir.glob("crash-*"))
+    assert c.post(f"{BASE}/settings", {"port": 25790})[0] == 200
+    assert read_properties(d.m.server_dir / "server.properties")["server-port"] == "25790"
 
 
 def test_a_backup_that_cant_be_made_leaves_nothing_shut(alpha, modrinth, monkeypatch):
