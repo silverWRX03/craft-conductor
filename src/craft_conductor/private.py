@@ -20,7 +20,7 @@ from pathlib import Path
 
 log = logging.getLogger(__name__)
 
-_protected: set[tuple] = set()  # (protect_once: path and file identity)
+_protected: dict[str, tuple] = {}  # (protect_once: path -> the file that was there, and when it was written)
 _warned: set[str] = set()      # folders where it couldn't be done, said once
 _sid: str | None = None        # this account's Windows SID
 
@@ -108,15 +108,15 @@ def read_bytes(path: Path) -> bytes:
 
 
 def protect_once(path: Path) -> None:
-    """protect(), for a file checked each time it's read: once, and again after it's been replaced
+    """protect(), for a file checked each time it's read: once, and again after it's been written or replaced
     (an editor that saves by writing a new file gives it the folder's permissions)."""
     try:
         st = os.stat(path)
     except OSError:
         return
-    key = (str(path), st.st_dev, st.st_ino)
-    if key not in _protected:
-        _protected.add(key)
+    file = (st.st_dev, st.st_ino, st.st_mtime_ns)  # (its number isn't enough: Linux gives it to a later file again)
+    if _protected.get(str(path)) != file:
+        _protected[str(path)] = file
         protect(path)
 
 

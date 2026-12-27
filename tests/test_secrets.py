@@ -9,6 +9,8 @@ import re
 import stat
 import tomllib
 
+import pytest
+
 from craft_conductor import config as configmod, private, snapshots, webauth
 from craft_conductor.properties import write_properties
 
@@ -138,6 +140,23 @@ def test_a_web_password_typed_into_craft_conductor_toml_is_kept_as_its_hash(tmp_
     found = snapshots._secrets('[web]\npassword = "Typed-Now-2!"\n', {})
     assert webauth.is_hashed(found["toml"]["web.password"])
     assert snapshots._without('[web]\npassword = "Typed-Now-2!"\n', {}, found)[0] == '[web]\npassword = ""\n'
+
+
+@pytest.mark.parametrize("saves", ["a new file in its place", "it away, and a new one"])
+def test_a_file_an_editor_replaced_is_this_accounts_again_each_time(tmp_path, saves):
+    """Linux gives a new file the number of one that's gone: it was taken for one that had been seen to."""
+    path = tmp_path / "craft-conductor.toml"
+    for nr in range(3):
+        private.write_text(path, f"# {nr}")
+        private.protect_once(path)
+    for nr in range(4):
+        new = path if saves.startswith("it away") else tmp_path / "new"
+        if new == path:
+            path.unlink()
+        new.write_text(f"# typed {nr}")
+        os.replace(new, path)
+        private.protect_once(path)
+        assert only_mine(path), (nr, access(path))
 
 
 def test_a_password_in_a_read_only_toml_still_works(tmp_path, monkeypatch, caplog):
