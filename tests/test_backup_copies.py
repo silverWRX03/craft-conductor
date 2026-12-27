@@ -247,3 +247,127 @@ def test_uninstalling_after_a_move_lists_only_each_servers_own_copies(copying, t
     assert copies(new) == ["alpha"] and copies(new, before=True) == []
     assert copies(old) == ["alpha-3"] and copies(old, before=True) == []
     assert copies(elsewhere.m.config.root) == ["alpha-2"] and copies(elsewhere.m.config.root, before=True) == []
+
+
+# ------------------------------------------------------------------ a new server with a deleted one's name (#761)
+def a_new_alpha(hub, usb):
+    """alpha is deleted with everything, and a server is made (or imported) with its name."""
+    from craft_conductor import setup as setupmod
+    from craft_conductor.daemon import Daemon as D
+    real, D.run_setup = D.run_setup, lambda self, spec: "set up"
+    try:
+        sid = hub.create(setupmod.SetupSpec.from_dict({"loader": "fabric", "minecraft": "1.21.1", "motd": "alpha", "accept_eula": True}))
+        d = hub.get(sid)
+        wait_for(lambda: not d.job)
+    finally:
+        D.run_setup = real
+    assert sid == "alpha"
+    copies_on(d, usb)
+    return d
+
+
+def test_a_new_server_with_a_deleted_ones_name_gets_folders_of_its_own(copying):
+    hub, c, fake, usb = copying
+    root = hub.get("alpha").m.config.root
+    make(hub, hub.get("alpha"), "old1")
+    make(hub, hub.get("alpha"), "old2")
+    assert len(hub.cloud.backups(root)) == 2
+    assert c.get("/api/hub/copies?id=alpha")[1] == {"places": [str(usb / "alpha"), hub.cloud.label()]}
+    assert c.post("/api/hub/delete", {"id": "alpha", "delete_files": True})[0] == 200
+    assert c.get("/api/hub/copies?id=alpha")[1] == {"places": []}
+    d = a_new_alpha(hub, usb)
+    assert d.m.config.root == root and hub.cloud.backups(root) == [] and c.get("/api/hub/copies?id=alpha")[1] == {"places": []}
+    for label in ("new1", "new2", "new3"):
+        make(hub, d, label)
+    want = ["alpha-2:new2", "alpha-2:new3", "alpha:old1", "alpha:old2"]
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == want
+    # And one after that one; a folder deleted by hand is as good as one deleted here.
+    shutil.rmtree(root)
+    hub.daemons.pop("alpha").stop_requested.set()
+    make(hub, a_new_alpha(hub, usb), "third")
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == sorted([*want, "alpha-3:third"])
+
+
+def installed_again(hub):
+    """Craft Conductor is installed again over the same servers: its own settings are new, the servers' folders are as they were."""
+    from craft_conductor import hub as hubmod
+    (hub.state_dir / hubmod.HUB_FILE).unlink()
+    if hub._cloud is not None:
+        hub.cloud.servers_moved([])
+
+
+def test_the_new_server_goes_on_in_its_folder(copying, tmp_path):
+    """After its folder is moved, after Craft Conductor is installed again, and after both."""
+    hub, c, fake, usb = copying
+    make(hub, hub.get("alpha"), "old")
+    old = hub.get("alpha").m.config.root
+    hub.delete("alpha", True)
+    make(hub, a_new_alpha(hub, usb), "new1")
+    mine = backup.copy_owner(old)
+    installed_again(hub)
+    assert backup.copy_owner(old) == mine
+    make(hub, hub.get("alpha"), "new2")
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == ["alpha-2:new1", "alpha-2:new2", "alpha:old"]
+    assert move(hub, c, tmp_path / "My servers")["ok"]
+    new = hub.get("alpha").m.config.root
+    assert new != old and backup.copy_owner(new) == mine
+    installed_again(hub)
+    assert backup.copy_owner(new) == mine
+    inv = uninstall._inventory(hub.home, uninstall.Choices(), dict(os.environ), None)
+    assert all(sid != "alpha" or r != old for sid, r in inv.servers.items())
+    # A copy of its folder made by hand is another server.
+    shutil.copytree(new, tmp_path / "elsewhere" / "alpha")
+    assert backup.copy_owner(tmp_path / "elsewhere" / "alpha") not in (mine, backup.copy_owner(old))
+
+
+def test_a_server_from_before_keeps_its_folder(copying, tmp_path):
+    """One that exists already has the mark 0.31.4 gives it, before and after Craft Conductor is installed again, and
+    when it was moved once, it keeps the one it had."""
+    import hashlib
+    hub, c, fake, usb = copying
+    root = hub.get("alpha").m.config.root
+    as_0314 = hashlib.sha256(os.path.normcase(str(root.resolve())).encode("utf-8")).hexdigest()[:32]
+    make(hub, hub.get("alpha"), "one")
+    assert backup.copy_owner(root) == as_0314 == (usb / "alpha" / backup.COPY_OWNER).read_text(encoding="utf-8")
+    hub.scan()
+    assert not (root / ".craft-conductor" / backup.OWNER_KEPT).exists()
+    assert move(hub, c, tmp_path / "My servers")["ok"]
+    installed_again(hub)
+    make(hub, hub.get("alpha"), "two")
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == ["alpha:one", "alpha:two"]
+
+
+def test_an_imported_server_with_a_deleted_ones_name_gets_a_folder_of_its_own(copying, tmp_path):
+    from craft_conductor import transfer
+    hub, c, fake, usb = copying
+    make(hub, hub.get("alpha"), "old")
+    archive = transfer.export(hub.get("alpha").m, tmp_path / "alpha.craft-conductor.zip")
+    hub.delete("alpha", True)
+    sid, _ = hub.import_archive(archive, name="alpha")
+    assert sid == "alpha"
+    copies_on(hub.get(sid), usb)
+    make(hub, hub.get(sid), "new")
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == ["alpha-2:new", "alpha:old"]
+
+
+def test_uninstalling_leaves_a_deleted_servers_copies(copying):
+    hub, c, fake, usb = copying
+    make(hub, hub.get("alpha"), "old")
+    hub.delete("alpha", True)
+    make(hub, a_new_alpha(hub, usb), "new")
+    for again in (False, True):
+        if again:
+            installed_again(hub)
+        inv = uninstall._inventory(hub.home, uninstall.Choices(), dict(os.environ), None)
+        assert [p.name for p in inv.copies_of("alpha")] == ["alpha-2"] and inv.copies_of("alpha", before=True) == []
+
+
+def test_copies_that_cant_be_looked_for_arent_named_before_a_delete(copying, monkeypatch):
+    hub, c, fake, usb = copying
+    make(hub, hub.get("alpha"), "one")
+    shutil.rmtree(usb)
+
+    def no_answer(*a, **k):
+        raise cloud.CloudError("no answer")
+    monkeypatch.setattr(hub.cloud, "backups", no_answer)
+    assert c.get("/api/hub/copies?id=alpha") [:2] == (200, {"places": []}) == c.get("/api/hub/copies?id=nothere")[:2]

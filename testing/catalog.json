@@ -11842,5 +11842,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1404,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a throwaway server called Test 1404. In Backups → Backup settings, set Also copy every backup to a folder on this PC with 2 copies to keep, and turn on Also copy to your cloud when one is connected. Make two backups. Press Delete on the server's card: below Delete everything it says where the copies of its backups stay. Delete everything. Make a new server called Test 1404 with the same backup settings and make three backups: its copies are in a folder of their own (test-1404-2), in the cloud too, and the deleted server's two backups are still in test-1404. (#761)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

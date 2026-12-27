@@ -3297,6 +3297,7 @@
   "Delete {name}?": "{name}을(를) 삭제할까요?",
   "Take it off the list; the world and mods stay in {folder}.": "목록에서만 뺍니다. 월드와 모드는 {folder}에 남습니다.",
   "The world, mods, backups and settings are erased. This can't be undone.": "월드, 모드, 백업과 설정이 지워집니다. 되돌릴 수 없습니다.",
+  "Copies of its backups stay in {places}.": "백업의 사본은 {places}에 그대로 남습니다.",
   "Type {name} to confirm": "확인하려면 {name}을(를) 입력하세요",
   "Type the server's name, {name}, to delete everything.": "모두 삭제하려면 서버 이름 {name}을(를) 입력하세요.",
   "It has a rule in Windows Firewall:": "Windows 방화벽에 규칙이 하나 있습니다:",

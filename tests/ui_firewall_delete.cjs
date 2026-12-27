@@ -26,6 +26,8 @@ const assert = require('node:assert/strict');
   await esBox.getByText('Tiene una regla en el Firewall de Windows:').waitFor({ timeout: 20000 });
   await esBox.getByText('Eliminar todo', { exact: true }).first().click();
   await esBox.getByText('Escribe Alpha para confirmar').waitFor();
+  // (copies of its backups in the second folder stay: said, and what was typed stays when the answer comes, #761)
+  await esBox.getByText(/Los duplicados de sus copias de seguridad se quedan en .*usb/).waitFor({ timeout: 20000 });
   await esBox.locator('input').fill('Beta');
   await esBox.locator('button[type="submit"]').click();
   await esBox.getByText('Escribe el nombre del servidor, Alpha, para eliminarlo todo.').waitFor();
@@ -46,6 +48,8 @@ const assert = require('node:assert/strict');
   const note = confirm.getByText('It has a rule in Windows Firewall:');
   await note.waitFor({ timeout: 20000 });
   assert.match(await confirm.innerText(), /Craft Conductor: Alpha \(TCP 25599\)\. After it's deleted you'll be asked whether to remove that rule too\./);
+  await confirm.getByText(/This can't be undone\. Copies of its backups stay in .*usb.*alpha\./).waitFor({ timeout: 20000 });
+  if (process.env.CRAFT_UI_SHOT) await page.screenshot({ path: process.env.CRAFT_UI_SHOT });
   await page.getByRole('button', { name: 'Remove from the list' }).click();
   const question = page.getByRole('alertdialog').filter({ hasText: "Windows Firewall rule" });
   await question.waitFor({ timeout: 20000 });

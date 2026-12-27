@@ -822,6 +822,8 @@ class Hub:
             self._note_taken_up(root)
         self._friends_download_on(sid, m)
         self._end_long_link(sid, m)
+        from . import backup
+        backup.keep_owner(root)
         d = Daemon(m, tick=self.tick, autostart=False, server_id=sid, hub_managed=True)
         d.hub = self
         m.notifier.listeners.append(lambda message, sid=sid: self.notice(sid, message))
@@ -1296,7 +1298,14 @@ class Hub:
 
     def _starts_clean(self, sid: str) -> None:
         """A new server gets this id: nothing of an earlier one with it carries over (one whose folder was deleted by
-        hand, say): what people may do there, and friends waiting to be let in (#721)."""
+        hand, say): what people may do there, and friends waiting to be let in (#721), and the copies of its backups in
+        the second folder and the cloud (#761)."""
+        import secrets
+        from . import backup
+        mark = backup.path_mark(self.servers_dir / sid)
+        self._update_hub_file(lambda data: data.setdefault("copy_owners", {}).update({mark: secrets.token_hex(16)}))
+        if self._cloud is not None:
+            self._cloud.servers_moved([])  # (which folder there is whose is looked up again)
         from .users import Users
         users = self.ui.users if self.ui is not None else Users(self.state_dir)
         if users.forget_server(sid):

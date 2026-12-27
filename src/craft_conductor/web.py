@@ -1927,6 +1927,7 @@ class HubApi:
         r[("GET", "/api/hub/browse/categories")] = lambda q, b: browse_categories(self.browser(), q)
         r[("GET", "/api/hub/firewall-rules")] = self.firewall_rules
         r[("POST", "/api/hub/firewall/remove")] = self.firewall_remove
+        r[("GET", "/api/hub/copies")] = self.server_copies
         r[("POST", "/api/hub/delete")] = self.delete_server
         r[("GET", UNINSTALL)] = self.uninstall_plan
         r[("POST", UNINSTALL)] = self.uninstall_start
@@ -2765,6 +2766,25 @@ class HubApi:
         mine = [port] + [p for p, _ in geyser_ports(server_dir)]
         return {"rules": [r for p in dict.fromkeys(mine) if p not in others
                           for r in firewall.own_rules(state, p)]}
+
+    def server_copies(self, q, b) -> dict:
+        """Where there are copies of a server's backups, which stay when it's deleted: said before that (#761)."""
+        from .cloud import CloudError
+        d = self.hub.daemons.get(str(q.get("id", "")))
+        if d is None:
+            return {"places": []}
+        cfg, places = d.m.config, []
+        try:
+            if cfg.backups.copy_to is not None and (there := backup.copied_to(cfg.backups.copy_to, cfg.root)):
+                places.append(str(there))
+        except OSError:  # (the drive isn't plugged in, say)
+            pass
+        try:
+            if cfg.backups.cloud and self.hub.cloud.connected() and self.hub.cloud.backups(cfg.root):
+                places.append(self.hub.cloud.label())
+        except (CloudError, OSError):
+            pass
+        return {"places": places}
 
     def firewall_remove(self, q, b) -> dict:
         """Delete Craft Conductor's own firewall rules (by name). Only rules that exist now, in Craft

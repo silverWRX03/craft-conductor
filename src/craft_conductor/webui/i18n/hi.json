@@ -3297,6 +3297,7 @@
   "Delete {name}?": "{name} हटाएँ?",
   "Take it off the list; the world and mods stay in {folder}.": "इसे सूची से हटा दें; दुनिया और मॉड {folder} में रहते हैं।",
   "The world, mods, backups and settings are erased. This can't be undone.": "दुनिया, मॉड, बैकअप और सेटिंग्स मिटा दिए जाते हैं। इसे वापस नहीं किया जा सकता।",
+  "Copies of its backups stay in {places}.": "इसके बैकअप की कॉपियाँ {places} में बनी रहती हैं।",
   "Type {name} to confirm": "पुष्टि करने के लिए {name} लिखें",
   "Type the server's name, {name}, to delete everything.": "सब कुछ हटाने के लिए सर्वर का नाम, {name}, लिखें।",
   "It has a rule in Windows Firewall:": "Windows Firewall में इसका एक नियम है:",

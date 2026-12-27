@@ -3297,6 +3297,7 @@
   "Delete {name}?": "¿Eliminar {name}?",
   "Take it off the list; the world and mods stay in {folder}.": "Se quita de la lista; el mundo y los mods se quedan en {folder}.",
   "The world, mods, backups and settings are erased. This can't be undone.": "El mundo, los mods, las copias de seguridad y los ajustes se borran. No se puede deshacer.",
+  "Copies of its backups stay in {places}.": "Los duplicados de sus copias de seguridad se quedan en {places}.",
   "Type {name} to confirm": "Escribe {name} para confirmar",
   "Type the server's name, {name}, to delete everything.": "Escribe el nombre del servidor, {name}, para eliminarlo todo.",
   "It has a rule in Windows Firewall:": "Tiene una regla en el Firewall de Windows:",

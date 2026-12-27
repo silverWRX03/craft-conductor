@@ -21,6 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import Callable, Iterable
 
 from . import lockbox, parts, private, safearchive
+from .config import STATE_DIR
 from .livefiles import LiveFile
 from .properties import read_properties, write_properties
 from . import removal
@@ -460,11 +461,13 @@ def prune(backups_dir: Path, keep: int, asked: bool = False) -> list[Path]:
     return removed
 
 
-COPY_OWNER = ".craft-conductor-server"  # in each copy folder: the server whose backups these are (its path, hashed)
+COPY_OWNER = ".craft-conductor-server"  # in each copy folder: the server whose backups these are (copy_owner)
 
 
-#: Set by the hub: the servers whose folder Craft Conductor moved (hub.json "copy_owners": path_mark of where one is
-#: now -> its mark, which stays what it was).
+OWNER_KEPT = "copies-owner.json"  # in the server's .craft-conductor folder: the same, for when hub.json is gone (keep_owner)
+
+#: Set by the hub: the servers that Craft Conductor moved or made (hub.json "copy_owners": path_mark of where one is
+#: now -> its mark, which stays what it was. A new one's is its own, never that of one that was there before it, #761).
 moved_owners: Callable[[], dict[str, str]] = dict
 
 
@@ -482,10 +485,43 @@ def copy_owner(root: Path, moved: dict[str, str] | None = None) -> str:
     mark, n = path_mark(root), 1
     if mark in moved:
         return moved[mark]
+    if kept := _kept_owner(root).get(mark):  # (Craft Conductor was installed again: a new hub.json)
+        return kept
     while mark in moved.values():
         n += 1
         mark = path_mark(root, n)
     return mark
+
+
+def _kept_owner(root: Path) -> dict[str, str]:
+    """path_mark of where the server is -> its mark. (Of anywhere else, in a copy of its folder made by hand: not its.)"""
+    try:
+        data = json.loads((root / STATE_DIR / OWNER_KEPT).read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, str)} if isinstance(data, dict) else {}
+
+
+def keep_owner(root: Path) -> None:
+    """Write a mark that isn't by where the server is in its own folder too: its copies stay its own when Craft Conductor
+    is installed again."""
+    try:
+        mark = path_mark(root)
+        owner = moved_owners().get(mark)
+        if owner and _kept_owner(root) != {mark: owner}:
+            (root / STATE_DIR).mkdir(exist_ok=True)
+            private.write_text(root / STATE_DIR / OWNER_KEPT, json.dumps({mark: owner}))
+    except OSError as e:
+        log.warning("couldn't write down whose copies of backups are %s's: %s", root.name, e)
+
+
+def copied_to(folder: Path, root: Path) -> Path | None:
+    """The server's own folder in ``folder``, when there are copies of its backups in it."""
+    me = copy_owner(root)
+    for mark in sorted(folder.glob(f"*/{COPY_OWNER}")):
+        if mark.read_text(encoding="utf-8", errors="replace").strip() == me and list_backups(mark.parent):
+            return mark.parent
+    return None
 
 
 def _copy_dir(folder: Path, root: Path) -> Path:

@@ -36,6 +36,10 @@ function deleteServer(s, after) {
       rules.map((x) => x.name).join(", "), ". ",
       one ? t("After it's deleted you'll be asked whether to remove that rule too.") : t("After it's deleted you'll be asked whether to remove them too.")));
   });
+  const copiesNote = h("span");  // (copies of its backups in the second folder or the cloud: they stay, #761)
+  api(`/api/hub/copies?id=${encodeURIComponent(s.id)}`).then(({ places }) => {
+    if (places.length) fill(copiesNote, " ", tf("Copies of its backups stay in {places}.", { places: places.join(", ") }));
+  }).catch(() => {});
   const render = (error) => {
     const typed = h("input", { autocomplete: "off", translate: "no", placeholder: s.name });
     const go = async (e) => {
@@ -60,7 +64,7 @@ function deleteServer(s, after) {
       firewallNote,
       h("div", { class: "choices" },
         choice(false, "Keep the files", tf("Take it off the list; the world and mods stay in {folder}.", { folder: s.folder })),
-        choice(true, "Delete everything", t("The world, mods, backups and settings are erased. This can't be undone."))),
+        choice(true, "Delete everything", [t("The world, mods, backups and settings are erased. This can't be undone."), copiesNote])),
       h("form", { class: "mt", onsubmit: go },
         everything ? h("label", {}, tf("Type {name} to confirm", { name: s.name }), typed) : null,
         h("p", { class: "error" }, error || ""),

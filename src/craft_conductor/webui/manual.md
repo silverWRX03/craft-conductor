@@ -486,7 +486,7 @@ Restoring is safe:
 
 A backup on the same disk is lost if the disk breaks. Keep a second copy somewhere else:
 
-- **Also copy every backup to:** a USB drive, or a folder that OneDrive, Dropbox or Google Drive syncs. Each backup is copied there too, in a folder named after the server, with its details (its settings and mod list), keeping the newest few. If the copy can't be made (the drive isn't plugged in, or is full), the backup is still made, and the message says why there's no copy. (Two servers with the same folder name each get their own: `Survival` and `Survival-2`.)
+- **Also copy every backup to:** a USB drive, or a folder that OneDrive, Dropbox or Google Drive syncs. Each backup is copied there too, in a folder named after the server, with its details (its settings and mod list), keeping the newest few. If the copy can't be made (the drive isn't plugged in, or is full), the backup is still made, and the message says why there's no copy. (Two servers with the same folder name each get their own: `Survival` and `Survival-2`.) When you delete a server, its copies there and in your cloud stay, and a new server with its name gets a folder of its own.
 - **Your cloud:** connect one first in **Craft Conductor settings → Folders → Cloud backups** (Google Drive, Dropbox, OneDrive or S3-style storage). Then Backup settings show **Also copy to** your cloud, and **Copies to keep there** (older ones there are deleted).
 
 With a cloud connected:

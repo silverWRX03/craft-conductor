@@ -539,6 +539,7 @@
       st().servers = st().servers.filter((x) => x !== s);
       return { ok: true, message: r.b.delete_files ? `Deleted ${s.name} and its folder (in the demo: nothing on your computer was touched)` : `Removed ${s.name} from Craft Conductor (its folder stays)` };
     },
+    "GET /api/hub/copies": () => ({ places: [] }),  // (copies of a server's backups elsewhere: none in the demo)
     "GET /api/hub/firewall-rules": () => ({ rules: [] }),  // (rules Craft Conductor made in Windows Firewall: none in the demo)
     "POST /api/hub/firewall/remove": () => { throw sim.explain("Craft Conductor would remove the Windows Firewall rules it made. The demo never changes your computer's firewall."); },
     // Uninstall Craft Conductor…: the plan for the made-up computer (the ticks change it); Uninstall plays

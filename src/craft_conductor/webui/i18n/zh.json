@@ -3297,6 +3297,7 @@
   "Delete {name}?": "删除 {name}？",
   "Take it off the list; the world and mods stay in {folder}.": "从列表中移除；世界和模组仍保留在 {folder}。",
   "The world, mods, backups and settings are erased. This can't be undone.": "世界、模组、备份和设置都会被删除。此操作无法撤销。",
+  "Copies of its backups stay in {places}.": "其备份的副本会保留在 {places}。",
   "Type {name} to confirm": "输入 {name} 以确认",
   "Type the server's name, {name}, to delete everything.": "输入服务器名称 {name} 以全部删除。",
   "It has a rule in Windows Firewall:": "它在 Windows 防火墙中有一条规则：",
