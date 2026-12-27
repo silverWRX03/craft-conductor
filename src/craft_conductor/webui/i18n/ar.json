@@ -4909,7 +4909,6 @@
   "Setting up Minecraft {version} for {server}": "جارٍ إعداد Minecraft {version} لـ {server}",
   "added the \"{server}\" installation to the Minecraft Launcher": "أُضيف التثبيت \"{server}\" إلى Minecraft Launcher",
   "A download failed: {why}.": "فشل أحد التنزيلات: {why}.",
-  "Check your internet connection and try again.": "تحقق من اتصالك بالإنترنت وحاول مجددًا.",
   "Something went wrong: {why}": "حدث خطأ ما: {why}",
   "What went wrong: {reason}": "ما الذي حدث: {reason}",
   "Install it from minecraft.net, open it and sign in once.": "ثبّته من minecraft.net، وافتحه وسجّل الدخول مرة واحدة.",

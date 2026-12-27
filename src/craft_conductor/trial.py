@@ -209,6 +209,7 @@ class Trial:
         try:
             decision, _ = self.m.check(retry_failed=True)
         except Exception as e:
+            log.info("couldn't work out the versions to test: %s", e)
             return False, f"couldn't work out the versions: {e}", None
         if decision.plan is None:
             blocked = decision.blocked[0] if decision.blocked else None

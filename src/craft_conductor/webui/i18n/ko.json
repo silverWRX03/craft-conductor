@@ -4909,7 +4909,6 @@
   "Setting up Minecraft {version} for {server}": "{server}용 Minecraft {version} 설정 중",
   "added the \"{server}\" installation to the Minecraft Launcher": "Minecraft Launcher에 \"{server}\" 설치를 추가했습니다",
   "A download failed: {why}.": "다운로드에 실패했습니다: {why}.",
-  "Check your internet connection and try again.": "인터넷 연결을 확인하고 다시 시도하세요.",
   "Something went wrong: {why}": "문제가 생겼습니다: {why}",
   "What went wrong: {reason}": "잘못된 점: {reason}",
   "Install it from minecraft.net, open it and sign in once.": "minecraft.net에서 설치한 뒤 열어서 한 번 로그인하세요.",

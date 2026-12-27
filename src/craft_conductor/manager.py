@@ -104,7 +104,7 @@ class Result:
     maybe: list[str] = field(default_factory=list)  # (switched off as well: maybe the owner's, ownfiles.other_builds)
     added: list[str] = field(default_factory=list)
     stays: list[str] = field(default_factory=list)  # the mods that were taken off and are still there (still_there)
-    error: Exception | None = None  # what it couldn't be prepared over: the failure report has all of it (#790)
+    error: Exception | None = None  # what it failed over: the failure report has all of it (#790)
 
     @property
     def text(self) -> str:
@@ -1152,7 +1152,7 @@ class Manager:
             staged = self.stage(plan, changes)
         except Exception as e:
             # Nothing has been touched yet; the running server keeps running.
-            return Result(False, f"could not prepare update ({title}): {e.friendly if isinstance(e, HttpError) else e}", server, error=e)
+            return Result(False, f"could not prepare update ({title}): {e}", server, error=e)
         for_good = staged.only_off and prepare is None and make_backup and not (server is not None and server.running) \
             and {m.key for m in changes.removed} <= self._for_good(self._off_list())
         if for_good:  # (nothing here works that could be put back: the start after this one says what's wrong with the rest)
@@ -1353,7 +1353,7 @@ class Manager:
         if own:
             kept.append(ownfiles.added_since(own))
         self.notifier.send("\n".join([message, *kept]))
-        return Result(False, message, proc, archive, added=own, stays=stays)
+        return Result(False, message, proc, archive, added=own, stays=stays, error=error)
 
     def _try_without(self, off: list[str], restart: bool) -> ServerProcess | None:
         """An update failed that also took these mods off, as the owner did: whether the server needs them only shows

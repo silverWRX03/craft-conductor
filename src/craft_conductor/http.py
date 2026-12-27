@@ -27,11 +27,19 @@ USER_AGENT = f"silverWRX03/craft-conductor/{__version__} (+https://github.com/si
 
 
 class HttpError(Exception):
+    """A site that didn't give what was asked. Wherever it's shown it reads as :attr:`friendly`; the whole address and
+    the cause (``full``) are in tracebacks, so in the failure reports, and in the log file (cli.LogFormat, #790)."""
+
     def __init__(self, url: str, status: int | None, message: str):
-        super().__init__(f"{message} ({url})")
+        super().__init__(message)
         self.url = url
         self.status = status
         self.reason = message
+        self.full = f"{message} ({url})"
+        self.add_note(self.full)
+
+    def __str__(self) -> str:
+        return self.friendly
 
     @property
     def friendly(self) -> str:
@@ -57,8 +65,12 @@ class HttpError(Exception):
 class CutOff(HttpError):
     """A download that ended too soon (or isn't as long as the site said), at every try (#752)."""
 
-    def __str__(self) -> str:
-        return self.friendly
+
+def site_error(error: BaseException | None) -> HttpError | None:
+    """The site's error that ``error`` is, or was raised over."""
+    while error is not None and not isinstance(error, HttpError):
+        error = error.__cause__ or error.__context__
+    return error
 
 
 def _cut_off(url: str, error: Exception) -> HttpError:
@@ -258,7 +270,7 @@ class HttpClient:
                     log.info("%s is busy (rate limited); trying again in %ss", req.host, delay)
                     time.sleep(delay)
                     continue
-            except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            except (urllib.error.URLError, TimeoutError, ConnectionError, HTTPException) as e:  # (the last: no web answer at all)
                 if isinstance(getattr(e, "reason", e), PinMismatch):  # never retried or ignored
                     raise HttpError(req.full_url, None, "the server's security certificate doesn't match the "
                                                         "invite, so Craft Conductor didn't connect. Ask for a new invite; if "
@@ -363,6 +375,9 @@ class HttpClient:
                         time.sleep(2**attempt)
                         out.seek(0)
                         out.truncate()
+                    except HashMismatch as e:
+                        e.add_note(url)  # (the message has the file's name; as for HttpError.full)
+                        raise
             _replace(tmp, dest)
         except BaseException:
             out.close()
@@ -378,11 +393,12 @@ class HttpClient:
         """One try of a download, into ``out``. Raises CutOff when less (or more) came than the site announced:
         a loader's installer has no checksum that would tell (#752)."""
         url = req.full_url
+        name = urllib.parse.unquote(urllib.parse.urlsplit(url).path.rsplit("/", 1)[-1]) or req.host
         h1, h256, h512 = hashlib.sha1(), hashlib.sha256(), hashlib.sha512()
         with self._open(req) as resp:
             got, announced = 0, _announced(resp)
             if max_bytes is not None and announced > max_bytes:
-                raise TooBig(f"{url} is bigger than expected ({announced} bytes)")
+                raise TooBig(f"{name} is bigger than expected ({announced} bytes)")
             while True:
                 try:
                     chunk = resp.read(1 << 16)
@@ -394,7 +410,7 @@ class HttpClient:
                 if progress is not None:
                     progress(got, announced or None)
                 if max_bytes is not None and got > max_bytes:
-                    raise TooBig(f"{url} is bigger than expected")
+                    raise TooBig(f"{name} is bigger than expected")
                 h1.update(chunk)
                 h256.update(chunk)
                 h512.update(chunk)
@@ -405,11 +421,11 @@ class HttpClient:
         if announced and got != announced:
             raise CutOff(url, None, f"{got} of {announced} bytes")
         if sha1 and h1.hexdigest() != sha1.lower():
-            raise HashMismatch(f"sha1 mismatch for {url}: expected {sha1}, got {h1.hexdigest()}")
+            raise HashMismatch(f"sha1 mismatch for {name}: expected {sha1}, got {h1.hexdigest()}")
         if sha256 and h256.hexdigest() != sha256.lower():
-            raise HashMismatch(f"sha256 mismatch for {url}")
+            raise HashMismatch(f"sha256 mismatch for {name}")
         if sha512 and h512.hexdigest() != sha512.lower():
-            raise HashMismatch(f"sha512 mismatch for {url}")
+            raise HashMismatch(f"sha512 mismatch for {name}")
 
 
 def _announced(resp) -> int:

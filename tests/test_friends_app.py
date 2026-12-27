@@ -283,3 +283,20 @@ def test_the_files_a_page_asks_for_at_once_all_wait_their_turn(play):
     finally:
         for s in waiting:
             s.close()
+
+
+def test_a_friend_without_internet_sees_no_web_address(friend, monkeypatch):
+    """The page of the friend's own app; the invite's secret is in that address too (#790)."""
+    why = HttpError(URL, None, "request failed: <urlopen error timed out>")
+    friend.http.json[URL] = why
+    ui = joinui.JoinUI(INVITE, mc_dir=friend.mc, http=friend.http)
+    ui.load_pack()
+    assert "mc.example.com took too long to answer" in ui.pack_error and "https://" not in ui.pack_error, ui.pack_error
+
+    def gone(*a, **k):
+        raise why
+    ui.pack = pack(name="Alpha", address="mc.example.com", server_id="a" * 16)
+    monkeypatch.setattr(ui.joiner, "run_targets", gone)
+    ui.setup(["prism"])
+    wait_for(lambda: not ui.running and "Finished." in ui.lines)
+    assert "A download failed: mc.example.com took too long to answer; check your internet connection and try again." in ui.lines, ui.lines

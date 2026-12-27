@@ -48,7 +48,7 @@ from .daemon import STILL_RUNNING, Daemon, set_current_server
 from .process import ConsoleStuck, check_command
 from .hub import Hub
 from .minecraft import Mojang
-from .http import HttpError, sha1_file
+from .http import HttpError, sha1_file, site_error
 from .java import JavaError
 from .manager import LeftRunning
 from .mods import ModError, ModFile, Unavailable
@@ -1390,15 +1390,23 @@ class RequestHandler(BaseHTTPRequestHandler):
             return self._json(200, access.server_answer(subject, sid, path, handler(q, body),
                                                         roots=(api.m.config.root, api.m.server_dir)))
         except ApiError as e:
+            self._note_site(e)
             self._fail(e.status, said(e), e.confirm)
         except HttpError as e:  # a website craft-conductor depends on didn't answer
-            log.warning("web request needed %s, which failed: %s", e.url, e)
+            log.warning("web request failed: %s", e)
             self._fail(502, e.friendly)
         except (ConfigError, ModError, Unavailable, JavaError, PlayerError, RuntimeError, ValueError, OSError) as e:
+            self._note_site(e)
             self._fail(400, said(e))
         except Exception as e:  # pragma: no cover - last resort
             log.exception("web request failed")
             self._fail(500, f"internal error: {said(e)}")
+
+    def _note_site(self, error: Exception) -> None:
+        """An answer that's over a site that failed: what exactly it was goes in the log file (#790)."""
+        site = site_error(error)
+        if site is not None and site.status not in (400, 404):  # (those: there's no such mod, player...)
+            log.warning("web request failed: %s", site)
 
     def _fail(self, status: int, error: str, confirm: str = "") -> None:
         self._json(status, {"error": error, **({"confirm": confirm} if confirm else {})})
@@ -1425,6 +1433,7 @@ def setup_options(mojang: Mojang) -> dict:
         betas = mojang.betas()
     except Exception as e:  # offline: "latest" still works once the network is back
         error = f"couldn't load the list of Minecraft versions: {e}"
+        log.warning("couldn't load the list of Minecraft versions: %s", e)
     total = setupmod.total_ram_gb()
     return {
         "loaders": [{"name": n, "label": label, "description": desc, "mods": mods}
