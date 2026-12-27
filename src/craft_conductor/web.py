@@ -4361,12 +4361,13 @@ class Api:
             entry = f"curseforge:{project.id}" if source == "curseforge" else project.slug or project.id
             if not configmod.CLIENT_MOD.fullmatch(entry):  # (the mod site's name for it, written in the config)
                 raise ApiError(400, f"{project.name} has a name Craft Conductor can't list")
-            c = self.m.config.client
-            if entry in c.mods or project.id in c.mods:
-                raise ApiError(409, f"{project.name} only runs on players' computers: it stays with Players")
             early = b.get("channel") if b.get("channel") in ("beta", "alpha") and source == "modrinth" else None
-            configmod.set_client_mods(self.m.config.path, c.mods + [entry], {**c.channels, **({entry: early} if early else {})})
-            self.m.reload_config()
+            with configmod._edit_lock:  # (the list as it is now: #746)
+                c = configmod.load(self.m.config.root).client
+                if entry in c.mods or project.id in c.mods:
+                    raise ApiError(409, f"{project.name} only runs on players' computers: it stays with Players")
+                configmod.set_client_mods(self.m.config.path, c.mods + [entry], {**c.channels, **({entry: early} if early else {})})
+                self.m.reload_config()
             log.info("added %s for players (it only runs on their computers)", project.name)
             return {"ok": True, "name": project.name, "deps": [], "side": "players", "key": project.key}
         if any(s.source == source and s.id in (mod_id, project.id, project.slug) for s in self.m.config.mods):
@@ -4379,9 +4380,10 @@ class Api:
             early = next((c.channels[x] for x in theirs if x in c.channels), None)
         deps = self._list_server_mod(source, project, bool(b.get("required", True)), early, b.get("same_name") is True)
         if theirs:  # (friends keep it, whatever happens to the update that puts it on the server: #627)
-            c = self.m.config.client
-            configmod.set_client_mods(self.m.config.path, c.mods, c.channels, kept=theirs)
-            self.m.reload_config()
+            with configmod._edit_lock:  # (the list as it is now: #746)
+                c = configmod.load(self.m.config.root).client
+                configmod.set_client_mods(self.m.config.path, c.mods, c.channels, kept=theirs)
+                self.m.reload_config()
         out = {"ok": True, "name": project.name, "deps": [d["name"] for d in deps], "key": project.key}
         from .browse import environment
         if source == "modrinth" and environment(project.client_side, project.server_side) == "both":
@@ -4558,7 +4560,19 @@ class Api:
         (each picked mod with what came along), for the page to say so once."""
         if self.web.hub.is_single or not self.m.loader.mod_loaders or self.m.loader.mods_folder != "mods":
             return {}
-        c = self.m.config.client
+        with configmod._edit_lock:  # (the list as it is now: #746)
+            announced, on = self._to_players_list(picked)
+        if announced is None:
+            return {}
+        self.web.hub.update_share()
+        if not announced:
+            return {}
+        log.info("added %s to the players' mods too (they run on both sides)", ", ".join(x["name"] for x in announced))
+        return {"for_players": announced, "friends_on": on}
+
+    def _to_players_list(self, picked: list[list[dict]]) -> tuple[list[dict] | None, bool]:
+        """``_also_for_players``'s change to the list: what was added (None: nothing to change), and whether friends' download is on."""
+        c = configmod.load(self.m.config.root).client
         mods, channels = list(c.mods), dict(c.channels)
         announced = []
         for group in picked:
@@ -4575,14 +4589,10 @@ class Api:
             if new:
                 announced.append({"name": group[0]["name"], "deps": [x["name"] for x in new if x is not group[0]]})
         if mods == c.mods and channels == c.channels:
-            return {}
+            return None, c.enabled
         configmod.set_client_mods(self.m.config.path, mods, channels)
         self.m.reload_config()
-        self.web.hub.update_share()
-        if not announced:
-            return {}
-        log.info("added %s to the players' mods too (they run on both sides)", ", ".join(x["name"] for x in announced))
-        return {"for_players": announced, "friends_on": c.enabled}
+        return announced, c.enabled
 
     def upload_local(self, q, handler) -> dict:
         """A mod jar from this computer ("Local files"). If Modrinth knows it, it becomes a normal
@@ -5932,18 +5942,23 @@ class Api:
             except ConfigError as e:
                 raise ApiError(400, str(e)) from None
         if "mods" in b:
-            mods = b["mods"]
-            if not isinstance(mods, list) or not all(isinstance(x, str) and configmod.CLIENT_MOD.fullmatch(x) for x in mods):
+            mods, was = b["mods"], b.get("was", [])  # (was: the list the page changed)
+            if not isinstance(mods, list) or not isinstance(was, list) or not all(isinstance(x, str) and configmod.CLIENT_MOD.fullmatch(x)
+                                                                                  for x in mods + was):
                 raise ApiError(400, "mods must be a list of Modrinth project names (or curseforge:<project id>)")
-            before = list(c.mods)
-            mods = list(dict.fromkeys(mods))
             asked = b.get("channels") or {}  # (mods added with Show beta/alpha builds: their early builds are agreed to)
             if not isinstance(asked, dict) or not all(isinstance(k, str) and configmod.CLIENT_MOD.fullmatch(k) and v in ("beta", "alpha")
                                                       for k, v in asked.items()):
                 raise ApiError(400, "channels must be mod names with beta or alpha")
-            channels = {k: v for k, v in {**c.channels, **asked}.items() if k in mods}
-            configmod.set_client_mods(path, mods, channels)
-            self.m.reload_config()
+            with configmod._edit_lock:
+                c = configmod.load(self.m.config.root).client
+                before = list(c.mods)
+                if "was" in b:  # (only what the page changed: what was put on the list, or taken off, since then stays so, #746)
+                    mods = [x for x in before if x in mods or x not in was] + [x for x in mods if x not in was]
+                mods = list(dict.fromkeys(mods))
+                channels = {k: v for k, v in {**c.channels, **asked}.items() if k in mods}
+                configmod.set_client_mods(path, mods, channels)
+                self.m.reload_config()
             also, skipped = self._also_on_server([x for x in mods if x not in before and not x.startswith("curseforge:")], channels)
             drop = b.get("remove_from_server")
             if drop is not None:  # "remove it from the server too": a mod that's no longer on the players' list

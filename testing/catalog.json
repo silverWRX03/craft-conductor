@@ -11380,6 +11380,38 @@
     "source": "added-in-git"
   },
   {
+    "id": 1319,
+    "section": "0.31.5 candidate fixes",
+    "step": "Two throwaway servers. Close Craft Conductor, move the first server's own folder (server) somewhere else and write that place in its craft-conductor.toml, under [server]: dir = '<the full path>'. Open Craft Conductor, set Also copy every backup to under Backup settings to any folder, make a backup, and empty that setting again. Export the server with its backups, and import the file as a new server. Start and stop both once. On the imported one, Backups, Restore…, Roll back the whole server to that backup, twice. Its folder (Open folder) is still its own, Also copy every backup to is still empty, and the first server's world is as you left it: put a sign down in it before, and look for it after. (#706)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1320,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server with Minecraft 1.21.11, build something near spawn, note the x and z that F3 shows, stop the server and make a backup. Update it to Minecraft 26 and start it, break what you built, and stop it. Backups, Restore… on that backup, Put back an area…, with corners around the place, in the Overworld. Start the server: what you built is there again, and the land around it is as it was. Then stop it and try the same with the End, where nobody has been: it's refused, the message says that the backup doesn't hold that dimension, and the server's worlds are as they were. (#699)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1321,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway NeoForge server with an older Minecraft and a mod that has a build for a newer one: stop it, and make two backups with craft-conductor backup --label one and --label two (Craft Conductor closed). Open Craft Conductor: both say which Minecraft and how many mods they hold. In the backups folder, delete the file of backup two that ends in .tar.gz.json. Update the server to the newer Minecraft, start it and stop it. Roll back the whole server to backup one: the Dashboard says the older Minecraft, Manage Mods the older build, and the server starts. Update again. Restore the whole server from backup two: the message says to run an update check. Do that and install what it offers: the server starts, and in its mods folder is one build of the mod. Then update to the newest once more, close Craft Conductor and run craft-conductor restore with backup one: craft-conductor status says the older Minecraft, and craft-conductor update brings the server to the newer one again. At last: add a second mod, install it, close Craft Conductor and run craft-conductor backup --label both. Open it, remove that mod on the Mods page, start and stop the server: its file is gone. Close Craft Conductor and run craft-conductor restore with that backup: one line names the mod's file as not in the server's mod list. Start the server from the control panel: the file is still in the mods folder and the server runs with it, also after an update check. (#702)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1322,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server with an older Minecraft and one mod: under Backups, Backup settings, untick World, save, and make a backup labelled noworld. Tick World again, untick Mods and plugins, and make one labelled nomods. Tick it again and make one labelled whole. Update the server to a newer Minecraft, start it, and stop it. Press Restore… on noworld and choose to roll back the whole server: the question says that the world isn't in this backup, that it stays as the newer Minecraft saved it, that the server gets the older one, and what that can lose; it doesn't say that the world's changes are lost. Cancel. On nomods it says that the mods stay the ones for the newer Minecraft and that the server may not start. Cancel. On whole it says neither, and that the world's changes since then are lost too. Roll back to noworld: the message after says the same as the question did. Look at one question in another language too. (#704)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1325,
     "section": "0.31.5 candidate fixes",
     "step": "On Linux, with a throwaway server that's off: move its world folder to a folder elsewhere (another disk, if there is one) and put a symbolic link to it in its place (ln -s /path/to/world server/world). Start the server, build something, stop it. Press Back up now, then Export server… with the world ticked. Build something else, then restore that backup (Roll back the whole server) and start: the world is as it was at the backup, server/world is an ordinary folder now, and the folder elsewhere still has what you built last. Import the export as another server and start it: its world is there too. Then make the link again to a folder that isn't there: Back up now fails and names world. (#701)",
@@ -11452,57 +11484,65 @@
     "source": "added-in-git"
   },
   {
-    "id": 1319,
+    "id": 1335,
     "section": "0.31.5 candidate fixes",
-    "step": "Two throwaway servers. Close Craft Conductor, move the first server's own folder (server) somewhere else and write that place in its craft-conductor.toml, under [server]: dir = '<the full path>'. Open Craft Conductor, set Also copy every backup to under Backup settings to any folder, make a backup, and empty that setting again. Export the server with its backups, and import the file as a new server. Start and stop both once. On the imported one, Backups, Restore…, Roll back the whole server to that backup, twice. Its folder (Open folder) is still its own, Also copy every backup to is still empty, and the first server's world is as you left it: put a sign down in it before, and look for it after. (#706)",
+    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project): 1.0 for an older Minecraft and 1.1 for a newer one, each with a mod file of its own in overrides/mods (core-1.0.jar, then core-1.1.jar). Make a server from 1.0 and let it start. On its Updates page, press Look for a new version of the pack, See what changes, and update to 1.1. The server moves to the newer Minecraft, with core-1.1.jar in its mods folder and no core-1.0.jar. Do it again on a new server from 1.0, with a mod file of yours added to the mods folder first: now the update isn't done, and the message names your file, not the pack's. (#722)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1320,
+    "id": 1336,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway server with Minecraft 1.21.11, build something near spawn, note the x and z that F3 shows, stop the server and make a backup. Update it to Minecraft 26 and start it, break what you built, and stop it. Backups, Restore… on that backup, Put back an area…, with corners around the place, in the Overworld. Start the server: what you built is there again, and the land around it is as it was. Then stop it and try the same with the End, where nobody has been: it's refused, the message says that the backup doesn't hold that dimension, and the server's worlds are as they were. (#699)",
+    "step": "Find a modpack with a version for a newer Minecraft in which some mods still have the file they had before, listed by its site for the older Minecraft only (or make one: two versions with the same file of such a mod, and of a mod for players only). Make a server from the older version, then update the pack on the Updates page. The update goes in. It doesn't say that a mod is held at a build that isn't made for the new Minecraft, and the friends' download still has the players' mod. (#723)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1321,
+    "id": 1337,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway NeoForge server with an older Minecraft and a mod that has a build for a newer one: stop it, and make two backups with craft-conductor backup --label one and --label two (Craft Conductor closed). Open Craft Conductor: both say which Minecraft and how many mods they hold. In the backups folder, delete the file of backup two that ends in .tar.gz.json. Update the server to the newer Minecraft, start it and stop it. Roll back the whole server to backup one: the Dashboard says the older Minecraft, Manage Mods the older build, and the server starts. Update again. Restore the whole server from backup two: the message says to run an update check. Do that and install what it offers: the server starts, and in its mods folder is one build of the mod. Then update to the newest once more, close Craft Conductor and run craft-conductor restore with backup one: craft-conductor status says the older Minecraft, and craft-conductor update brings the server to the newer one again. At last: add a second mod, install it, close Craft Conductor and run craft-conductor backup --label both. Open it, remove that mod on the Mods page, start and stop the server: its file is gone. Close Craft Conductor and run craft-conductor restore with that backup: one line names the mod's file as not in the server's mod list. Start the server from the control panel: the file is still in the mods folder and the server runs with it, also after an update check. (#702)",
+    "step": "On a server with Auto-update on and mods from CurseForge only, add one that Modrinth says only runs on players' computers, and update: Manage Mods has it under Players, and it isn't in the mods folder. Keep the server running, make api.modrinth.com unreachable for this computer (in a test: a stand-in that answers 503), wait more than an hour and press Check now, or let the check come by itself. The server isn't restarted, the mod isn't put in the mods folder, and friends still get it. Let Modrinth answer again and check once more: it says up to date. (#724)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1322,
+    "id": 1338,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway Fabric server with an older Minecraft and one mod: under Backups, Backup settings, untick World, save, and make a backup labelled noworld. Tick World again, untick Mods and plugins, and make one labelled nomods. Tick it again and make one labelled whole. Update the server to a newer Minecraft, start it, and stop it. Press Restore… on noworld and choose to roll back the whole server: the question says that the world isn't in this backup, that it stays as the newer Minecraft saved it, that the server gets the older one, and what that can lose; it doesn't say that the world's changes are lost. Cancel. On nomods it says that the mods stay the ones for the newer Minecraft and that the server may not start. Cancel. On whole it says neither, and that the world's changes since then are lost too. Roll back to noworld: the message after says the same as the question did. Look at one question in another language too. (#704)",
+    "step": "On a server with Auto-update off, remove a mod that nothing else needs (Manage Mods), and add a mod file or mod whose own file asks for a mod that can't be found, so that the update is refused (\"the mods wouldn't start together\"). Press Update now: the message names the mod that's missing something, and says nothing of the removed one. Remove the mod that was refused and press Update now again: the removed mod is gone from the mods folder. Then the other way round: have a mod that stops the server, with Auto-update on; press Remove for it on the Dashboard, add the mod that's refused, and press Start once. The server starts without the mod that stopped it. (#735)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1370,
+    "id": 1339,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway server with two players (friends or test players): in the console, type team add red, then team modify red prefix \"[Red] \", then team join red and the first player's name; then team add afk, team modify afk suffix \" [AFK]\", and team join afk and the second player's name. Let both join. The Dashboard and the Players page show both by their own names. On the Schedule page, set a scheduled restart a few minutes from now with Skip if players are online: the server stays up. Let one of them write x]: and then the other's name and left the game in the chat: both are still shown. When both have left, none is shown, and the next scheduled restart goes ahead. (#726)",
+    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project), each version with two mod files of its own in overrides/mods: core-1.0.jar and extra-1.0.jar, then core-1.1.jar and extra-1.1.jar. Make a server from 1.0. On its Mods page, switch core-1.0.jar off and remove extra-1.0.jar. On the Updates page press Look for a new version of the pack and See what changes: it says that core-1.1.jar stays switched off and extra-1.1.jar stays left out, as you chose. Update the pack: the mods folder has core-1.1.jar.disabled, and neither extra-1.1.jar nor core-1.0.jar.disabled; the message says both. Switch core-1.1.jar on and start the server: it's used. (#736)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1371,
+    "id": 1340,
     "section": "0.31.5 candidate fixes",
-    "step": "With Tailscale signed in on this computer: under Remote access & phones, press Use Tailscale, and open the address it shows on a phone with Tailscale on. Rename the computer in Tailscale's admin console (Machines) and wait a minute. Open Remote access & phones again: it doesn't say Ready with an address that doesn't open, but offers Use Tailscale, with the new name. Close Craft Conductor and open it again: after a minute the page says Ready with the new name, and that address opens on the phone. Rename the computer once more and press Use Tailscale this time: the newest address opens right away. Give the computer its old name back at the end. (#732)",
+    "step": "Take a modpack whose next version drops a mod for players only, and one of the server's mods (or make one). Make a server from the older version and let it start. In Manage Mods, move that second mod to Players. On the Updates page, See what changes for the newer version names both mods by their names under the friends' download, and no codes. Update the pack: neither mod is in the friends' download any more, and the Friends page doesn't list them. (#737)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
   },
   {
-    "id": 1372,
+    "id": 1341,
     "section": "0.31.5 candidate fixes",
-    "step": "Open the control panel to the internet with the Cloudflare quick tunnel (Remote access & phones), and wait until the page shows its address. In the Task Manager, end the program cloudflared. The page, the bell and the phone's notification say The Cloudflare tunnel stopped, with nothing after it. Open the tunnel again: it works, and the message is gone from the page. Stop it with its button at the end: no message comes. (#733)",
+    "step": "Make a server from a modpack (or an .mrpack of your own) whose server.properties has server-ip=10.9.8.7, enable-query=true, query.port=25590 and a line of a mod's own (a-mods.token=abc). When the setup is done, or its first start has failed over the address, the message about the modpack's server settings names server-ip, enable-query and query.port with their values, and a-mods.token without its value. Activity names all four without values. When the start failed: Clear the address on the Dashboard puts it right. (#731)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1342,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make an .mrpack whose modrinth.index.json asks for a build of the loader that doesn't exist (fabric-loader 0.15.99, neoforge 21.1.999, or quilt-loader 0.27.99), and make a server from it. The setup stops with \"Fabric 0.15.99 isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml\" (or NeoForge's, or Quilt's), not with only a web address. Still on the setup page, choose another modpack (or none) and press Create my server: the server is made. (#734)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11644,6 +11684,30 @@
     "source": "added-in-git"
   },
   {
+    "id": 1370,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway server with two players (friends or test players): in the console, type team add red, then team modify red prefix \"[Red] \", then team join red and the first player's name; then team add afk, team modify afk suffix \" [AFK]\", and team join afk and the second player's name. Let both join. The Dashboard and the Players page show both by their own names. On the Schedule page, set a scheduled restart a few minutes from now with Skip if players are online: the server stays up. Let one of them write x]: and then the other's name and left the game in the chat: both are still shown. When both have left, none is shown, and the next scheduled restart goes ahead. (#726)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1371,
+    "section": "0.31.5 candidate fixes",
+    "step": "With Tailscale signed in on this computer: under Remote access & phones, press Use Tailscale, and open the address it shows on a phone with Tailscale on. Rename the computer in Tailscale's admin console (Machines) and wait a minute. Open Remote access & phones again: it doesn't say Ready with an address that doesn't open, but offers Use Tailscale, with the new name. Close Craft Conductor and open it again: after a minute the page says Ready with the new name, and that address opens on the phone. Rename the computer once more and press Use Tailscale this time: the newest address opens right away. Give the computer its old name back at the end. (#732)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1372,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open the control panel to the internet with the Cloudflare quick tunnel (Remote access & phones), and wait until the page shows its address. In the Task Manager, end the program cloudflared. The page, the bell and the phone's notification say The Cloudflare tunnel stopped, with nothing after it. Open the tunnel again: it works, and the message is gone from the page. Stop it with its button at the end: no message comes. (#733)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1373,
     "section": "0.31.5 candidate fixes",
     "step": "Invite someone as a Viewer of a throwaway server that runs, with a player on it. End the server's Java in the Task Manager while they watch the Dashboard: they see what went wrong, without Dismiss or a button to fix it, and no Why am I lagging?. Make them a Moderator: pressing the player's row shows Kick, Ban and More…, and no Make op, also not on the Players page. Your own Dashboard has all the buttons. (#729)",
@@ -11716,65 +11780,9 @@
     "source": "added-in-git"
   },
   {
-    "id": 1335,
+    "id": 1391,
     "section": "0.31.5 candidate fixes",
-    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project): 1.0 for an older Minecraft and 1.1 for a newer one, each with a mod file of its own in overrides/mods (core-1.0.jar, then core-1.1.jar). Make a server from 1.0 and let it start. On its Updates page, press Look for a new version of the pack, See what changes, and update to 1.1. The server moves to the newer Minecraft, with core-1.1.jar in its mods folder and no core-1.0.jar. Do it again on a new server from 1.0, with a mod file of yours added to the mods folder first: now the update isn't done, and the message names your file, not the pack's. (#722)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1336,
-    "section": "0.31.5 candidate fixes",
-    "step": "Find a modpack with a version for a newer Minecraft in which some mods still have the file they had before, listed by its site for the older Minecraft only (or make one: two versions with the same file of such a mod, and of a mod for players only). Make a server from the older version, then update the pack on the Updates page. The update goes in. It doesn't say that a mod is held at a build that isn't made for the new Minecraft, and the friends' download still has the players' mod. (#723)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1337,
-    "section": "0.31.5 candidate fixes",
-    "step": "On a server with Auto-update on and mods from CurseForge only, add one that Modrinth says only runs on players' computers, and update: Manage Mods has it under Players, and it isn't in the mods folder. Keep the server running, make api.modrinth.com unreachable for this computer (in a test: a stand-in that answers 503), wait more than an hour and press Check now, or let the check come by itself. The server isn't restarted, the mod isn't put in the mods folder, and friends still get it. Let Modrinth answer again and check once more: it says up to date. (#724)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1338,
-    "section": "0.31.5 candidate fixes",
-    "step": "On a server with Auto-update off, remove a mod that nothing else needs (Manage Mods), and add a mod file or mod whose own file asks for a mod that can't be found, so that the update is refused (\"the mods wouldn't start together\"). Press Update now: the message names the mod that's missing something, and says nothing of the removed one. Remove the mod that was refused and press Update now again: the removed mod is gone from the mods folder. Then the other way round: have a mod that stops the server, with Auto-update on; press Remove for it on the Dashboard, add the mod that's refused, and press Start once. The server starts without the mod that stopped it. (#735)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1339,
-    "section": "0.31.5 candidate fixes",
-    "step": "Make a modpack of your own twice (an .mrpack on Modrinth, or a private test project), each version with two mod files of its own in overrides/mods: core-1.0.jar and extra-1.0.jar, then core-1.1.jar and extra-1.1.jar. Make a server from 1.0. On its Mods page, switch core-1.0.jar off and remove extra-1.0.jar. On the Updates page press Look for a new version of the pack and See what changes: it says that core-1.1.jar stays switched off and extra-1.1.jar stays left out, as you chose. Update the pack: the mods folder has core-1.1.jar.disabled, and neither extra-1.1.jar nor core-1.0.jar.disabled; the message says both. Switch core-1.1.jar on and start the server: it's used. (#736)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1340,
-    "section": "0.31.5 candidate fixes",
-    "step": "Take a modpack whose next version drops a mod for players only, and one of the server's mods (or make one). Make a server from the older version and let it start. In Manage Mods, move that second mod to Players. On the Updates page, See what changes for the newer version names both mods by their names under the friends' download, and no codes. Update the pack: neither mod is in the friends' download any more, and the Friends page doesn't list them. (#737)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1341,
-    "section": "0.31.5 candidate fixes",
-    "step": "Make a server from a modpack (or an .mrpack of your own) whose server.properties has server-ip=10.9.8.7, enable-query=true, query.port=25590 and a line of a mod's own (a-mods.token=abc). When the setup is done, or its first start has failed over the address, the message about the modpack's server settings names server-ip, enable-query and query.port with their values, and a-mods.token without its value. Activity names all four without values. When the start failed: Clear the address on the Dashboard puts it right. (#731)",
-    "type": "Core",
-    "tags": [],
-    "source": "added-in-git"
-  },
-  {
-    "id": 1342,
-    "section": "0.31.5 candidate fixes",
-    "step": "Make an .mrpack whose modrinth.index.json asks for a build of the loader that doesn't exist (fabric-loader 0.15.99, neoforge 21.1.999, or quilt-loader 0.27.99), and make a server from it. The setup stops with \"Fabric 0.15.99 isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml\" (or NeoForge's, or Quilt's), not with only a web address. Still on the setup page, choose another modpack (or none) and press Create my server: the server is made. (#734)",
+    "step": "In a server with two mods from Modrinth that run on both sides (AppleSkin and Jade, say), open Manage Mods and set the first to Players, and the second to Players right after it, without waiting. Expected: both say Players, also after the page is opened again; after the next update both files are gone from the server's mods folder, and friends' download has both. Then the same with the first back to Both and the second to Server: each is where you put it.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

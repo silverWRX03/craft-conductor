@@ -80,7 +80,7 @@ views.mods = () => {
     if (!(await ask(tf(one ? "{names} is also in your friends' mods. Remove it from their download too?" : "{names} are also in your friends' mods. Remove them from their download too?", { names })
       + "\n\n" + t(one ? "Cancel keeps it for friends." : "Cancel keeps them for friends."),
       { ok: "Remove from friends' mods" }))) return;
-    await act(() => api("/api/client", { method: "POST", body: { mods: (info.players_mods || []).filter((x) => !entries.has(x)) } }),
+    await act(() => api("/api/client", { method: "POST", body: { mods: (info.players_mods || []).filter((x) => !entries.has(x)), was: info.players_mods || [] } }),
       tf("{names} removed from your friends' mods", { names }));
   };
   const serverModItems = () => {
@@ -247,7 +247,7 @@ views.mods = () => {
     const manage = can("mods.manage");
     const listed = new Set(f.mods || []);
     const details = new Map((f.mod_details || []).map((x) => [x.source === "curseforge" ? x.slug : `modrinth:${x.id || x.slug}`, x]));
-    const saveExtras = (mods) => api("/api/client", { method: "POST", body: { mods } });
+    const saveExtras = (mods) => api("/api/client", { method: "POST", body: { mods, was: f.mods || [] } });
     // On the server too (Both: friends keep it meanwhile, #627), or only there (Server: out of friends' extras).
     const toServer = (slug, name) => async (to) => {
       const [source, id] = slug.startsWith("curseforge:") ? ["curseforge", slug.slice(11)] : ["modrinth", slug];
@@ -336,10 +336,13 @@ views.mods = () => {
         hubInfo && hubInfo.local ? folderBtn("mods", plugins ? "Plugins folder" : "Mods folder") : null,
         hubInfo && hubInfo.local ? folderBtn("config", "Config folder") : null));
   };
+  let asked = 0, shown = 0;
   const load = async () => {
+    const nth = ++asked;
     const [r, cfg, fr] = await Promise.all([sees ? api("/api/mods").catch(() => null) : null, can("files.read") ? api("/api/configs").catch(() => null) : null,
       !plugins && hubInfo && !hubInfo.single && can("friends.share") ? api("/api/client").catch(() => null) : null]);
-    if (!r && sees) return;
+    if (nth < shown || (!r && sees)) return;  // (a later look is on the page already: this one may not have the last change, #746)
+    shown = nth;
     info = r || {};
     friendInfo = fr && fr.available ? fr : null;
     cfgInfo = cfg;
