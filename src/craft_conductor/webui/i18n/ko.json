@@ -2195,6 +2195,7 @@
   "Servers and worlds": "서버와 월드",
   "Stopping the servers": "서버 중지 중",
   "Craft Conductor is being removed from this computer": "이 컴퓨터에서 Craft Conductor를 제거하는 중입니다",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "로그아웃이 아직 끝나지 않았습니다: Craft Conductor가 자체 파일 하나를 열거나 저장할 수 없습니다. 서버 컴퓨터에서 다른 프로그램을 닫고 디스크가 가득 차지 않았는지 확인하세요. 그러면 저절로 계속됩니다. 잠시 후 다시 시도하세요.",
   "Craft Conductor is already being removed": "Craft Conductor를 이미 제거하는 중입니다",
   "Remove firewall rules added for server and download ports.": "서버 및 다운로드 포트용으로 추가된 방화벽 규칙을 제거합니다.",
   "Kept, unless you tick it below": "아래에서 선택하지 않으면 유지됨",

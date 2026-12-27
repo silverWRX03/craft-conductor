@@ -2,10 +2,13 @@
 running (before the next answer, and the next notification) or at its next start, and each time once."""
 import getpass
 import json
+import os
+import stat
+from pathlib import Path
 
 import pytest
 
-from craft_conductor import cli, web, webauth
+from craft_conductor import cli, private, web, webauth
 
 from test_hub import login
 from test_passkeys import RP, Phone
@@ -66,11 +69,11 @@ class Everyone:
     def open(self):
         """Craft Conductor opened again (its sign-ins in browsers are only kept while it's open)."""
         host = self.hub.ui.host
-        self.hub.ui = web.WebUI(self.hub, port=0)
+        self.hub.ui = web.WebUI(self.hub, host="127.0.0.1", port=0)
         self.hub.ui.start()
         self.hub.ui.host = host
         for c in (self.owner, self.away, self.sam, self.phone):
-            c.base = self.hub.ui.url.rstrip("/")
+            c.base = Client(self.hub.ui.url.rstrip("/")).base
 
 
 def test_reset_while_its_running(panel, command, capsys):  # noqa: F811
@@ -181,6 +184,74 @@ def test_nothing_is_answered_until_its_done(panel, command, monkeypatch):  # noq
     assert all_.signed_in() == [] and all_.unused()[0] == 400 and hears() == []
     login(owner)
     assert all_.signed_in() == ["owner"]
+
+
+@pytest.mark.parametrize("closed", [False, True])
+@pytest.mark.parametrize("trouble", ["read-only", "a folder"])
+def test_what_was_done_cant_be_noted(panel, command, trouble, closed):  # noqa: F811
+    """It's done all the same, and Craft Conductor opens."""
+    hub, owner, hears = panel
+    all_ = Everyone(hub, owner)
+    note = hub.state_dir / webauth.SIGNED_OUT_FILE
+    if trouble == "a folder":
+        note.mkdir()
+    else:
+        note.write_text("{}")
+        os.chmod(note, stat.S_IREAD)
+    try:
+        if closed:
+            all_.close()
+        command("--reset")
+        if closed:
+            all_.open()
+        assert all_.signed_in() == [] and hears() == [] and all_.passkeys() == ["user"]
+        login(owner)
+        assert all_.signed_in() == ["owner"] and all_.signed_in() == ["owner"]
+        all_.close(), all_.open()
+        login(owner)
+        assert all_.signed_in() == ["owner"]
+    finally:
+        os.chmod(note, stat.S_IREAD | stat.S_IWRITE)
+
+
+@pytest.mark.parametrize("name, closed", [("devices.json", True), ("devices.json", False), ("passkeys.json", True),
+                                          ("users.json", False), ("push.json", True)])
+def test_a_file_that_cant_be_opened(panel, command, monkeypatch, name, closed):  # noqa: F811
+    """Craft Conductor opens, the sign-in page works, and whoever signs in is told what to do, in words."""
+    hub, owner, hears = panel
+    all_ = Everyone(hub, owner)
+    real = Path.read_text
+
+    def busy(self, *args, **kwargs):
+        if self.name == name:
+            raise PermissionError(13, "in use", str(self))
+        return real(self, *args, **kwargs)
+    if closed:
+        all_.close()
+    command("--reset")
+    with monkeypatch.context() as m:
+        m.setattr(private, "_BUSY_WAITS", ())
+        m.setattr(Path, "read_text", busy)
+        for cached in (hub.ui.devices, hub.ui.users):
+            cached._cache = None
+        if closed:
+            all_.open()
+        assert all_.signed_in() == []
+        new = Client(owner.base)
+        assert new.get("/api/auth")[0] == 200
+        said = [new.get("/api/hub")]
+        assert said[0][0] == 401
+        for path, body in (("/api/login", {"password": "PASSWORD"}), ("/api/pair", {"code": all_.code}),
+                           ("/api/invite", {"token": all_.link}), ("/api/passkey/options", {})):
+            said.append(new.post(path, body))
+            assert said[-1][0] == 503, path
+        assert {x[1]["error"] for x in said} == {said[0][1]["error"]}
+        assert said[0][1]["error"].startswith("Signing out isn't finished yet") and name not in said[0][1]["error"]
+        with pytest.raises(OSError):
+            hears()
+    login(new)   # (by itself, once the file is free)
+    assert new.get("/api/hub")[0] == 200
+    assert all_.signed_in() == [] and all_.passkeys() == ["user"] and hears() == []
 
 
 def test_a_sign_in_file_from_before_signs_nobody_out(panel, tmp_path):  # noqa: F811

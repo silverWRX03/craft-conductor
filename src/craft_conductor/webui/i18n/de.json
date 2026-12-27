@@ -2172,6 +2172,7 @@
   "Servers and worlds": "Server und Welten",
   "Stopping the servers": "Die Server werden gestoppt",
   "Craft Conductor is being removed from this computer": "Craft Conductor wird gerade von diesem Computer entfernt",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "Das Abmelden ist noch nicht fertig: Craft Conductor kann eine seiner Dateien nicht öffnen oder speichern. Schließe auf dem Computer des Servers andere Programme und achte darauf, dass die Festplatte nicht voll ist. Danach geht es von selbst weiter: Versuch es gleich noch einmal.",
   "Craft Conductor is already being removed": "Craft Conductor wird bereits entfernt",
   "Remove firewall rules added for server and download ports.": "Firewall-Regeln entfernen, die für Server- und Download-Ports hinzugefügt wurden.",
   "Kept, unless you tick it below": "Bleibt, außer du hakst es unten an",

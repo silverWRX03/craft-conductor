@@ -126,6 +126,45 @@ def test_the_owner_asking_about_a_persons_device_doesnt_change_whose_phone_it_is
     assert hears() == ["A"]
 
 
+def test_a_persons_computer_keeps_its_own(panel):
+    """Signed in there with their password: signing out a phone doesn't concern it, nor one from before once it's opened."""
+    hub, owner, hears = panel
+    sam, _, a, _ = two_phones(hub, owner)
+    turn_on(sam, "Computer")
+    sign_out(owner, "A")
+    assert hears() == ["B", "Computer"]
+    older(hub, "Computer")
+    assert opened(sam, "Computer") == "yours"
+    sign_out(owner, "B")
+    assert hears() == ["Computer"]
+
+
+def test_a_phone_that_is_signed_in_with_a_password_too(panel):
+    """Paired after signing in there: it's that phone all the same."""
+    hub, owner, hears = panel
+    sam, _, a, b = two_phones(hub, owner)
+    both = as_other_device(Client(owner.base))
+    both.cookie = f"{sam.cookie}; {a.cookie}"
+    assert opened(both, "A") == "yours"
+    turn_on(both, "A's other browser")
+    sign_out(owner, "A")
+    assert hears() == ["B"]
+
+
+def test_the_phones_file_cant_be_read_for_a_moment(panel, monkeypatch):
+    """What isn't on a phone hears it all the same, and nothing is dropped."""
+    hub, owner, hears = panel
+    sam, _, _, _ = two_phones(hub, owner)
+    turn_on(sam, "Computer"), turn_on(owner, "Owner")
+
+    def busy():
+        raise PermissionError(13, "in use")
+    with monkeypatch.context() as m:
+        m.setattr(hub.ui.devices, "_read", busy)
+        assert hears() == ["Computer", "Owner"]
+    assert hears() == ["A", "B", "Computer", "Owner"]
+
+
 def test_signing_out_all_phones(panel):
     hub, owner, hears = panel
     two_phones(hub, owner)
@@ -194,7 +233,7 @@ def test_a_damaged_entry_doesnt_stop_signing_out(tmp_path):
 def test_a_phone_is_signed_in_until_it_is_removed_or_runs_out(tmp_path):
     devices = webauth.Devices(tmp_path)
     _, d = devices.pair(devices.new_code(1000.0, "u1"), "Phone", "10.0.0.5", 1000.0)
-    assert devices.signed_in(d["id"], 1001.0) and not devices.signed_in("other", 1001.0)
-    assert not devices.signed_in(d["id"], 1001.0 + webauth.DEVICE_DAYS * 86400)
+    assert devices.signed_in(1001.0) == [d["id"]]
+    assert devices.signed_in(1001.0 + webauth.DEVICE_DAYS * 86400) == []
     devices.remove(d["id"])
-    assert not devices.signed_in(d["id"], 1001.0)
+    assert devices.signed_in(1001.0) == []

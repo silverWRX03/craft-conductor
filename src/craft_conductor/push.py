@@ -119,8 +119,8 @@ class Push:
         self.audience: Callable[[str, str], bool] | None = None
         # What someone other than the owner reads of a server's message (None: it isn't sent to them).
         self.words: Callable[[str, str, str], str | None] | None = None
-        # Whether a paired phone (its id) is still signed in (set by the web UI).
-        self.paired: Callable[[str], bool] | None = None
+        # The paired phones (their ids) that are still signed in (set by the web UI).
+        self.phones: Callable[[], list[str]] | None = None
         # Signs out whoever is still to be signed out (set by the web UI): before each message is sent.
         self.catch_up: Callable[[], None] | None = None
 
@@ -188,7 +188,7 @@ class Push:
         with self.lock:
             data = self._load()
             sub = next((s for s in data.get("subscriptions", []) if self._mine(s, endpoint, who)), None)
-            if sub is not None and (sub.get("device") or "") != device:
+            if sub is not None and sub.get("device") != device:
                 sub["device"] = device
                 self._save(data)
 
@@ -298,10 +298,10 @@ class Push:
             return len(ended)
 
     def phones_signed_out(self, phones: list[dict]) -> int:
-        """These paired phones were signed out: their notifications end. One of the same person that doesn't say which
-        phone it's on ends too; a device that's still signed in turns itself on again when it's opened."""
+        """These paired phones were signed out: their notifications end. So does an older entry of the same person that
+        doesn't say whether it's on a phone; a device that's still signed in turns itself on again when it's opened."""
         ids, people = [d["id"] for d in phones], [f"user:{d['user_id']}" for d in phones]
-        return self._end(lambda s: s["device"] in ids if s.get("device") else s.get("who") in people)
+        return self._end(lambda s: s["device"] in ids if "device" in s else s.get("who") in people)
 
     def everyone_signed_out(self) -> int:
         """Everyone was signed out: no device is on until its person signs in there again."""
@@ -367,10 +367,18 @@ class Push:
             key = self._key(data) if data.get("subscriptions") else None
             subs = [s for s in data.get("subscriptions", []) if only is None or s["id"] == only]
         # (a paired phone's sign-in also ends by itself, after webauth.DEVICE_DAYS)
-        ended = [s for s in subs if s.get("device") and self.paired is not None and not self.paired(s["device"])]
-        if ended:
-            self._end(lambda s: s in ended)
-            subs = [s for s in subs if s not in ended]
+        on_phones = [s for s in subs if s.get("device")] if only is None and self.phones is not None else []
+        if on_phones:
+            try:
+                paired = self.phones()
+            except OSError as e:  # (can't tell just now: those phones miss this one message)
+                log.warning("couldn't read the list of paired phones, so they don't get this notification: %s", e)
+                subs = [s for s in subs if s not in on_phones]
+            else:
+                ended = [s for s in on_phones if s["device"] not in paired]
+                if ended:
+                    self._end(lambda s: s in ended)
+                    subs = [s for s in subs if s not in ended]
         kind, sid = message.get("kind"), message.get("sid")
         if only is None and kind:  # (a test goes to its device whatever it chose)
             subs = [s for s in subs if kind in s.get("kinds", DEFAULT_KINDS)]

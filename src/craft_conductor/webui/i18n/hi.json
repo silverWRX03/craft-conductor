@@ -2196,6 +2196,7 @@
   "Servers and worlds": "सर्वर और वर्ल्ड",
   "Stopping the servers": "सर्वर रोके जा रहे हैं",
   "Craft Conductor is being removed from this computer": "Craft Conductor इस कंप्यूटर से हटाया जा रहा है",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "साइन आउट अभी पूरा नहीं हुआ है: Craft Conductor अपनी एक फ़ाइल खोल या सहेज नहीं पा रहा है। सर्वर के कंप्यूटर पर दूसरे प्रोग्राम बंद करें और देखें कि डिस्क भरी न हो। इसके बाद यह अपने आप आगे बढ़ता है: थोड़ी देर में फिर कोशिश करें।",
   "Craft Conductor is already being removed": "Craft Conductor पहले से हटाया जा रहा है",
   "Remove firewall rules added for server and download ports.": "सर्वर और डाउनलोड पोर्ट के लिए जोड़े गए फ़ायरवॉल नियम हटाएँ।",
   "Kept, unless you tick it below": "रखा जाता है, जब तक आप नीचे इसे न चुनें",
