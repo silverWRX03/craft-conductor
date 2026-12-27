@@ -11954,5 +11954,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1428,
+    "section": "0.31.5 candidate fixes",
+    "step": "With Craft Conductor open, be signed in as the owner in two browsers and as an invited person in a third, with a phone paired for that person. In a command window, craft-conductor web-password --set with a new password: it says that you're signed out everywhere; both of your browsers ask for the password at the next click, and the person and their phone stay signed in. Then craft-conductor web-password --reset: it says that everyone is signed out, and all of them have to sign in again (the phone has to be paired again). Sign in with PASSWORD, choose a password, pair the phone again, then close and open Craft Conductor: the phone is still signed in. Close it, run --reset once more and open it: the phone is signed out.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
