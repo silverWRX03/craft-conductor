@@ -246,6 +246,13 @@ def own_home(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_wait_for_copies(monkeypatch):
+    """A server folder a test puts there is all there: it's taken up at once (test_half_copied.py has its own)."""
+    from craft_conductor.hub import Hub
+    monkeypatch.setattr(Hub, "COPY_WAIT", 0, raising=False)
+
+
+@pytest.fixture(autouse=True)
 def no_real_programdata(tmp_path, monkeypatch):
     """ProgramData is the test's own: the uninstall never plans (or deletes) this computer's real
     shared Java in C:\\ProgramData (test_java sets its own too)."""

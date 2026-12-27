@@ -5436,5 +5436,7 @@
   "The server didn't say in time what this is. Open this page again in a moment.": "服务器没有及时告知此项的值。请稍后重新打开此页面。",
   "Only the owner can pick a world or upload files here": "只有所有者可以在此选择世界或上传文件",
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "无法导入：另一个程序（例如杀毒软件）正打开着它的一个新文件；请过几分钟再试",
-  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "移动文件中途停止，还没能把所有文件放回原处：磁盘可能已满，或者另一个程序正打开着其中某个文件。Craft Conductor 下次打开时会再试一次。"
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "移动文件中途停止，还没能把所有文件放回原处：磁盘可能已满，或者另一个程序正打开着其中某个文件。Craft Conductor 下次打开时会再试一次。",
+  "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "它的文件仍在复制到它的文件夹中，或者另一个程序正在往里写入。等那里安静片刻后，就可以在这里使用它。",
+  "Being copied in": "正在复制进来"
 }

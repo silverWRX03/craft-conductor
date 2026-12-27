@@ -5436,5 +5436,7 @@
   "The server didn't say in time what this is. Open this page again in a moment.": "Máy chủ không kịp cho biết giá trị này. Hãy mở lại trang này sau giây lát.",
   "Only the owner can pick a world or upload files here": "Chỉ chủ sở hữu mới có thể chọn thế giới hoặc tải tệp lên ở đây",
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "không thể nhập: một chương trình khác (chẳng hạn phần mềm diệt virus) đang mở một trong các tệp mới; hãy thử lại sau vài phút",
-  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "Việc di chuyển tệp bị dừng giữa chừng và chưa thể đưa tất cả về chỗ cũ: có thể ổ đĩa đã đầy hoặc một chương trình khác đang mở một tệp trong đó. Craft Conductor sẽ thử lại vào lần mở tiếp theo."
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "Việc di chuyển tệp bị dừng giữa chừng và chưa thể đưa tất cả về chỗ cũ: có thể ổ đĩa đã đầy hoặc một chương trình khác đang mở một tệp trong đó. Craft Conductor sẽ thử lại vào lần mở tiếp theo.",
+  "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Các tệp của nó vẫn đang được chép vào thư mục, hoặc một chương trình khác đang ghi vào đó. Có thể dùng nó ở đây khi thư mục không còn thay đổi trong giây lát.",
+  "Being copied in": "Đang được chép vào"
 }

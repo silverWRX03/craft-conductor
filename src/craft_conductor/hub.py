@@ -43,8 +43,11 @@ HOME_ID = "main"           # the server kept directly in the home folder (craft-
 START_AFTER_UPDATE = "start_after_update"  # hub.json: the servers to start again after Craft Conductor updates
 # What each part of hub.json is (Hub._hub_file).
 HUB_FILE_KINDS = {"extra": list, "hidden": list, "hand_folders": list, "share": dict, "upnp": dict, "discord": dict,
-                  "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict, "copy_owners": dict}
+                  "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict, "copy_owners": dict,
+                  "taken_up": dict}
 SCAN_EVERY = 5.0
+STILL_ARRIVING = ("Its files are still being copied into its folder, or another program is writing in it. "
+                  "It can be used here once that has been quiet for a moment.")
 LEFT_RUNNING_HERE = ("Its Minecraft is still running from before: Craft Conductor was closed before it could stop it. Stop saves "
                      "its world and ends it.")
 NOTICES_KEPT, NOTICE_CHARS = 50, 8000  # the servers' messages kept for the bell (the page keeps its own copy)
@@ -174,6 +177,14 @@ def discover_servers(home: Path, data: dict, servers: Path) -> dict[str, Path]:
     return found
 
 
+def _folder_mark(root: Path) -> int:
+    """Which folder it is: one that was deleted and copied in again has another."""
+    try:
+        return os.stat(root).st_ino
+    except OSError:
+        return 0
+
+
 def _runs(d: Daemon) -> bool:
     """The server runs: started here, or left running by an earlier Craft Conductor (leftover.py)."""
     return bool(d.proc and d.proc.running) or d.left_running() is not None
@@ -284,6 +295,7 @@ class Hub:
         self.daemons: dict[str, Daemon] = {}
         self._threads: dict[str, threading.Thread] = {}
         self.problems: dict[str, dict] = {}      # servers that can't be run here, and why
+        self._arriving: dict[str, Path] = {}     # new folders in the servers folder that aren't all there yet (_wait_for_copy)
         #: the servers' messages (what goes to Discord and phones), newest last, for the owner's bell (#241)
         self.notices: collections.deque[dict] = collections.deque(maxlen=NOTICES_KEPT)
         self._notice_lock = threading.Lock()  # (its own: _lock is held through a whole server create)
@@ -721,11 +733,69 @@ class Hub:
         if self.is_single or getattr(self, "_scan_paused", False):  # (not while servers are being moved)
             return
         with self._lock:
-            for sid, root in self.discover().items():
-                thread = self._threads.get(sid)
-                if sid in self.daemons and thread and thread.is_alive():
-                    continue
-                self._attach(sid, root)
+            found = self.discover()
+            waiting = {sid: root for sid, root in found.items() if sid not in self._arriving and not self._managed(sid)}
+            known = self._taken_up(found) if waiting else {}
+            for sid, root in waiting.items():
+                if known is None or root.parent != self.servers_dir or sid in self.daemons or known.get(str(root)) == _folder_mark(root):
+                    self._attach(sid, root)
+                else:
+                    self._arriving[sid] = root
+                    self.problems[sid] = {"root": str(root), "name": root.name, "problem": STILL_ARRIVING}
+                    threading.Thread(target=self._wait_for_copy, args=(sid, root), daemon=True, name=f"arriving:{sid}").start()
+
+    def _managed(self, sid: str) -> bool:
+        thread = self._threads.get(sid)
+        return sid in self.daemons and thread is not None and thread.is_alive()
+
+    #: A server folder that wasn't here before is left alone, not even its settings are read, until nothing in it has
+    #: changed for this many seconds: it may still be being copied in, and its hours would start half of it (#753).
+    COPY_WAIT = 15.0
+
+    def _taken_up(self, found: dict[str, Path]) -> dict | None:
+        """The server folders that were looked after before (hub.json): those are taken up at once. None: all of them
+        are, as when an earlier version, which didn't write them down, was here last."""
+        if self.COPY_WAIT <= 0:
+            return None
+        known = self._hub_file().get("taken_up")
+        if known is None:
+            earlier = (self.state_dir / HUB_FILE).exists()
+            self._note_taken_up(*(found.values() if earlier else ()))
+            return None if earlier else {}
+        return known
+
+    def _note_taken_up(self, *roots: Path) -> None:
+        def change(data: dict) -> None:
+            known = {p: mark for p, mark in data.get("taken_up", {}).items() if os.path.isdir(p)}
+            data["taken_up"] = {**known, **{str(root): _folder_mark(root) for root in roots}}
+        try:
+            now = self._hub_file().get("taken_up")
+            if now is None or any(now.get(str(root)) != _folder_mark(root) for root in roots):
+                self._update_hub_file(change)
+        except OSError as e:  # (then it's looked at again the next time)
+            log.warning("couldn't write down which servers are here: %s", e)
+
+    def _wait_for_copy(self, sid: str, root: Path) -> None:
+        """Take up a new server folder once it's all there. Looks at it in the background: it can have many files."""
+        from . import locations as locmod
+        look = locmod.Arriving(root, self.COPY_WAIT)
+        try:
+            while not self.stop_requested.is_set() and (root / configmod.CONFIG_NAME).exists():
+                began = time.monotonic()
+                if look.done():
+                    with self._lock:
+                        if not (self.uninstalling or getattr(self, "_scan_paused", False)):
+                            self._arriving.pop(sid, None)
+                            if self.discover().get(sid) == root and not self._managed(sid):
+                                self._note_taken_up(root)
+                                self._attach(sid, root)
+                            return
+                self.stop_requested.wait(max(2.0, 5 * (time.monotonic() - began)))
+        finally:
+            with self._lock:
+                self._arriving.pop(sid, None)
+                if self.problems.get(sid, {}).get("problem") == STILL_ARRIVING:
+                    del self.problems[sid]
 
     def _attach(self, sid: str, root: Path) -> None:
         try:
@@ -743,6 +813,8 @@ class Hub:
                 self.daemons.pop(sid, None)
                 return
         self.problems.pop(sid, None)
+        if self.COPY_WAIT > 0:
+            self._note_taken_up(root)
         self._friends_download_on(sid, m)
         self._end_long_link(sid, m)
         d = Daemon(m, tick=self.tick, autostart=False, server_id=sid, hub_managed=True)
@@ -1466,7 +1538,10 @@ class Hub:
             affected.update(ds)
         for plan in plans:
             locmod.prepare(plan)
-        return {"places": new, "plans": plans, "warnings": warnings, "keeps": keeps, "busy": self._busy(affected)}
+        busy = self._busy(affected)
+        if any(plan.kind == "servers" for plan in plans):
+            busy += [f"{sid} is busy (being copied in)" for sid in self._arriving]
+        return {"places": new, "plans": plans, "warnings": warnings, "keeps": keeps, "busy": busy}
 
     def change_locations(self, wanted: dict, go: bool = False) -> dict:
         """Choose where files are kept (see plan_locations). Without ``go``, only what it would do;

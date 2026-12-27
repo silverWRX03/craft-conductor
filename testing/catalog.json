@@ -11818,5 +11818,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1396,
+    "section": "0.31.5 candidate fixes",
+    "step": "Copy a whole throwaway server folder with a big world (a few GB; one very big file in it, too) in Explorer into the servers folder while Craft Conductor is open; that server's hours are on now (set them before copying). While it copies, the list shows it as unavailable, saying that its files are still being copied in, and it isn't started and nothing new is made in it. Within about half a minute after the copy is done it's on the list as usual and its hours start it, with its whole world. Close Craft Conductor and open it again: every server is there at once. (#753)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
