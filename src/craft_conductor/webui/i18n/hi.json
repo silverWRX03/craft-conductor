@@ -3824,6 +3824,8 @@
   "stop the server first": "पहले सर्वर बंद करें",
   "stop the server first: it gets a new port": "पहले सर्वर बंद करें: इसे नया पोर्ट मिलता है",
   "the server is starting; try again in a moment": "सर्वर शुरू हो रहा है; थोड़ी देर में फिर कोशिश करें",
+  "The server is being updated. Try again when that's done.": "सर्वर अपडेट हो रहा है। यह पूरा होने पर फिर कोशिश करें।",
+  "The last update still has to be undone. Start the server first, then try again.": "पिछले अपडेट को अभी वापस लेना बाकी है। पहले सर्वर शुरू करें, फिर दोबारा कोशिश करें।",
   "the server isn't installed yet": "सर्वर अभी इंस्टॉल नहीं हुआ है",
   "use whole numbers": "पूर्णांक इस्तेमाल करें",
   "whole numbers, please": "कृपया पूर्णांक लिखें",

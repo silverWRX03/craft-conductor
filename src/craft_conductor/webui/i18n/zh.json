@@ -3824,6 +3824,8 @@
   "stop the server first": "请先停止服务器",
   "stop the server first: it gets a new port": "请先停止服务器：它会换用新端口",
   "the server is starting; try again in a moment": "服务器正在启动；请稍后再试",
+  "The server is being updated. Try again when that's done.": "服务器正在更新。请在更新完成后重试。",
+  "The last update still has to be undone. Start the server first, then try again.": "上次更新仍需撤销。请先启动服务器，然后重试。",
   "the server isn't installed yet": "服务器尚未安装",
   "use whole numbers": "请使用整数",
   "whole numbers, please": "请填写整数",

@@ -3824,6 +3824,8 @@
   "stop the server first": "detén primero el servidor",
   "stop the server first: it gets a new port": "detén primero el servidor: recibe un puerto nuevo",
   "the server is starting; try again in a moment": "el servidor se está iniciando; inténtalo de nuevo en un momento",
+  "The server is being updated. Try again when that's done.": "El servidor se está actualizando. Inténtalo de nuevo cuando termine.",
+  "The last update still has to be undone. Start the server first, then try again.": "Todavía hay que deshacer la última actualización. Inicia primero el servidor y vuelve a intentarlo.",
   "the server isn't installed yet": "el servidor aún no está instalado",
   "use whole numbers": "usa números enteros",
   "whole numbers, please": "números enteros, por favor",

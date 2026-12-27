@@ -3824,6 +3824,8 @@
   "stop the server first": "أوقف الخادم أولًا",
   "stop the server first: it gets a new port": "أوقف الخادم أولًا: سيحصل على منفذ جديد",
   "the server is starting; try again in a moment": "الخادم يبدأ التشغيل؛ حاول مجددًا بعد لحظات",
+  "The server is being updated. Try again when that's done.": "يجري تحديث الخادم. حاول مجددًا عند انتهاء ذلك.",
+  "The last update still has to be undone. Start the server first, then try again.": "ما زال يجب التراجع عن التحديث الأخير. شغّل الخادم أولًا، ثم حاول مجددًا.",
   "the server isn't installed yet": "الخادم غير مثبّت بعد",
   "use whole numbers": "استخدم أعدادًا صحيحة",
   "whole numbers, please": "أعداد صحيحة من فضلك",

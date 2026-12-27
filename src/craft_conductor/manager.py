@@ -194,6 +194,7 @@ class Manager:
         self.echo = echo
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
+        self._backing_up = False  # (the backup before an update is being made)
         self._noting = threading.Lock()  # (the note of an update has the lock file as it was when it began)
         #: plans that only take mods off, whose try met something else (_rollback): for the next start, not for each hourly look
         self.put_off: set[str] = set()
@@ -228,6 +229,10 @@ class Manager:
     @property
     def journal_path(self) -> Path:
         return self.config.state_dir / JOURNAL
+
+    def may_go_back(self) -> bool:
+        """An update can still put the server's folder back as it was before it, so what's saved there now could be lost."""
+        return self._backing_up or self.journal_path.exists()
 
     def _lock_stamp(self) -> str:
         """craft-conductor.lock.json as it is on disk, in short."""
@@ -1177,6 +1182,7 @@ class Manager:
         # putting them back if the install fails, and goes once it worked (not listed as a backup).
         worth_keeping = self.lock.installed or any(self.server_dir.glob("*/level.dat"))
         try:
+            self._backing_up = make_backup
             worlds = self._worlds()[0] if make_backup else ""  # (before the backup: that can take minutes)
             if make_backup and self.server_dir.exists() and any(self.server_dir.iterdir()):
                 label = (f"before-install-{plan.minecraft}" if not old_mc else f"before-mod-updates-{plan.minecraft}"
@@ -1197,6 +1203,7 @@ class Manager:
                 self._journal_begin(title, archive, plan, worlds)
         except Exception as e:
             # Nothing in the server folder has changed: start the old version again.
+            self._backing_up = False
             rmtree(self.staging_dir, ignore_errors=True)
             full = isinstance(e, OSError) and e.errno == errno.ENOSPC
             message = (f"Update not done ({title}): the backup before it couldn't be made"
@@ -1211,6 +1218,8 @@ class Manager:
                     message += f"\nThe server also failed to start again: {e2}"
             self.notifier.send(message)
             return Result(False, message, proc)
+        finally:
+            self._backing_up = False  # (from here on its note says so)
 
         proc = None
         try:

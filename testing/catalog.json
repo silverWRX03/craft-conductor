@@ -11786,5 +11786,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1392,
+    "section": "0.31.5 candidate fixes",
+    "step": "Add a mod that stops the server (or one whose update fails) and press Update now. Once the server is stopped for it, turn the whitelist on and change the memory in Settings, press Save, and save a mod's config file. Expected: each says 'The server is being updated. Try again when that's done.', and neither the whitelist nor the memory has changed. After the update was rolled back both can be saved, and stay.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
