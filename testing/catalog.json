@@ -12082,5 +12082,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1415,
+    "section": "0.31.5 candidate fixes",
+    "step": "Set up a friend's game for a throwaway server and choose another memory than the one marked (suggested by the server). In Craft Conductor's Servers you've joined, press Update: the memory starts at your choice, and after updating the launcher's installation still has it (Prism: Edit, Settings, Java). Change the server's number (memory_gb under [client] in its craft-conductor.toml, 4 when it isn't there) and update again: still your choice. Choose the suggested number and update, change the server's number once more: Update starts at the new number. (#772)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

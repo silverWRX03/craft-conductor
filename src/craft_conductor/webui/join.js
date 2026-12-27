@@ -376,11 +376,13 @@ function render() {
   const go = h("button", { class: "btn primary big", type: "submit" }, "Add to my launchers");
   // Memory for this Minecraft: the server owner's suggestion, changeable to suit this computer.
   const sys = info.system_gb;
-  const choices = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 32].filter((g) => !sys || g <= Math.max(2, sys - 2) || g === p.memory_gb);
-  if (!choices.includes(p.memory_gb)) choices.push(p.memory_gb);
+  // It starts at what they chose for this server before, if they did (#772).
+  const own = info.own_memory_gb || p.memory_gb;
+  const choices = [2, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 32].filter((g) => !sys || g <= Math.max(2, sys - 2));
+  for (const g of [p.memory_gb, own]) if (!choices.includes(g)) choices.push(g);
   const memory = h("select", { name: "memory", "aria-label": "Memory for Minecraft" },
     choices.sort((a, b) => a - b).map((g) => h("option", { value: String(g) }, g === p.memory_gb ? tf("{gb} GB (suggested by the server)", { gb: g }) : `${g} GB`)));
-  memory.value = String(p.memory_gb);
+  memory.value = String(own);
   const memHint = h("span", { class: "small muted block" });
   const updateHint = () => {
     const g = Number(memory.value);
