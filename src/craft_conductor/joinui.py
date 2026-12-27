@@ -19,6 +19,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib import resources
 from pathlib import Path
+from typing import Iterable
 from urllib.parse import parse_qs, urlparse
 
 from . import launchers, private
@@ -169,10 +170,26 @@ def changed_since(digest: object, pack: dict) -> bool:
         return False
     if not digest.startswith("2:"):  # (from before 0.31.5, without the address and the files: compared as it was then,
         return digest != _digest(pack, [str(m.get("name")) for m in pack.get("manual", [])])  # or every server looks changed)
-    now = pack_digest(pack)
+    return _differs(digest, pack_digest(pack))
+
+
+def _differs(digest: str, now: str) -> bool:
     if now.endswith((":", "?")):  # (no modpack's files: the owner's side may just not have been able to look them up now)
         return digest.rpartition(":")[0] != now.rpartition(":")[0]
     return digest != now
+
+
+def _launcher_digests(entry: dict) -> dict[str, str]:
+    """What each launcher a server was set up in has of it: its pack_digest(). One for all, unless ``digests`` says
+    otherwise: one of them failed, or was updated by itself ("": nothing there yet, #771)."""
+    own, used = entry.get("digests"), entry.get("launchers")
+    own = own if isinstance(own, dict) else {}
+    return {k: str(own.get(k, entry.get("digest") or "")) for k in used if k in launchers.KEYS} if isinstance(used, list) else {}
+
+
+def behind(entry: dict, pack: dict) -> list[str]:
+    """The launchers of a remembered server that an Update would change."""
+    return [k for k, d in _launcher_digests(entry).items() if changed_since(d, pack) or not d and entry.get("digests")]
 
 
 def _host(code: str) -> str:
@@ -231,23 +248,35 @@ def _why_not(e: Exception, entry: dict) -> str:
 
 
 def remember(mc_dir: Path, name: str, code: str, digest: str = "", server_id: str | None = None,
-             launchers_used: list[str] | None = None, link_until: int | None = None) -> None:
+             launchers_used: list[str] | None = None, link_until: int | None = None, failed: Iterable[str] = ()) -> None:
+    """``failed``: the ones of ``launchers_used`` that this didn't work in: they have what they had, and are offered again."""
     entry = {"name": name[:100], "code": code, "at": time.time(), "digest": digest}
     if link_until:
         entry["link_until"] = link_until
-    if launchers_used:  # (the launchers it was set up with: an Update starts with those ticked, #476)
-        entry["launchers"] = [k for k in launchers_used if k in launchers.KEYS][:10]
     if isinstance(server_id, str) and server_id:
         entry["server_id"] = server_id[:100]
     with _invites_lock:
-        others, before = [], ""
+        others, before, had = [], "", {}
         for x in remembered(mc_dir):
             if _same_server(x, name, code, server_id):
-                before = before or str(x.get("digest") or "")
+                before, had = before or str(x.get("digest") or ""), had or _launcher_digests(x)
             else:
                 others.append(x)
-        if digest.endswith("?") and before.startswith("2:"):  # (the modpack's files stayed as they were: #618)
-            entry["digest"] = digest[:-1] + before.rpartition(":")[2]
+
+        def now(before: str) -> str:
+            if digest.endswith("?") and before.startswith("2:"):  # (the modpack's files stayed as they were: #618)
+                return digest[:-1] + before.rpartition(":")[2]
+            return digest
+        entry["digest"] = now(before)
+        if launchers_used:  # (the launchers it was set up with: an Update starts with those ticked, #476)
+            has = {k: had.get(k, "" if had else before) for k in launchers_used if k in launchers.KEYS}
+            has = {k: d if k in failed else now(d) for k, d in has.items()}
+            # (and one that wasn't offered, as it had the newest already)
+            has.update({k: d for k, d in had.items() if k not in has and d and not _differs(d, digest)})
+            entry["launchers"] = list(has)
+            if len(set(has.values())) > 1:
+                entry["digests"] = has  # (an older version reads only ``digest``: it should say changed too)
+                entry["digest"] = next((d for k, d in has.items() if k in failed and d), entry["digest"])
         _write_invites(mc_dir, [entry, *others])
 
 
@@ -338,11 +367,11 @@ class JoinUI:
                 http = self._http or HttpClient(retries=1, timeout=8, cache_ttl=0)
                 pack = Joiner(parse_invite(entry["code"]), mc_dir=self._mc_dir, http=http, say=lambda _: None).fetch_pack()
                 out["minecraft"] = pack.get("minecraft")
-                out["changed"] = changed_since(entry.get("digest"), pack)
+                out["changed"] = bool(behind(entry, pack)) if entry.get("digests") else changed_since(entry.get("digest"), pack)
                 heard[entry["code"]] = {"link_until": pack["link_until"]}
                 now = pack_digest(pack)
                 if entry.get("digest") and not entry["digest"].startswith("2:") and not out["changed"] and not now.endswith("?"):
-                    heard[entry["code"]]["digest"] = now  # (so the next new address is noticed)
+                    heard[entry["code"]].update(digest=now, digests=None)  # (so the next new address is noticed)
             except (JoinError, HttpError, OSError, ValueError) as e:
                 out["error"] = _why_not(e, entry)
                 out["told"] = out["error"] == LINK_OVER or isinstance(e, JoinError) and not isinstance(e, Unreachable)
@@ -423,13 +452,13 @@ class JoinUI:
                 "minecraft": self.pack["minecraft"]}
 
     def setup_launchers(self) -> list[str]:
-        """The launchers this server was set up with here before (empty: not known, so the usual default)."""
+        """The launchers this server was set up with here before (empty: not known, so the usual default). When only some
+        of them don't have the newest, those (#771)."""
         sid = self.pack.get("server_id") if self.pack else None
         code = self.invite.code if self.invite else ""
         mine = next((x for x in remembered(self.joiner.mc)
                      if _same_server(x, self.pack["name"], code, sid if isinstance(sid, str) else None)), None)
-        used = mine.get("launchers") if mine else None
-        return [k for k in used if k in launchers.KEYS] if isinstance(used, list) else []
+        return behind(mine, self.pack) or list(_launcher_digests(mine)) if mine else []
 
     def name_here(self) -> dict:
         """The name this server goes by on this computer: in the launchers, the multiplayer list and
@@ -500,7 +529,8 @@ class JoinUI:
                     # (install_pack: without the modpack's file when it couldn't be had, so it's something new later, #618)
                     done = {**self.pack, "pack_files": install_pack.get("pack_files")}
                     remember(self.joiner.mc, label, self.invite.code, pack_digest(done),
-                             self.pack.get("server_id"), targets, self.pack.get("link_until"))  # to update it next time
+                             self.pack.get("server_id"), targets, self.pack.get("link_until"),  # to update it next time
+                             [r["launcher"] for r in self.results if not r.get("ok")])
                 elif self.note and self.invite is None:
                     self.note(self.results)
             except HttpError as e:
