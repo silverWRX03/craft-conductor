@@ -194,12 +194,18 @@ def _undo(m, later: bool = False) -> list[str] | None:
     return said
 
 
+def read_again(m) -> None:
+    """The settings and the list of what's installed, as they're on disk now: they may be another loader's (#766)."""
+    m.lock = lockmod.Lock()  # (empty while the settings are read: with a list, reload_config takes no other loader)
+    m.reload_config()
+    m.lock = lockmod.load(m.config.root)
+
+
 def _read_again(m) -> None:
-    """The settings and the list of what's installed, as they're on disk."""
-    m.lock = lockmod.Lock()  # (empty while the settings are read: the backup may have been another loader's)
+    """``read_again``, for an undo: also when there are no settings, or they can't be read."""
     try:
         if m.config.path.exists():
-            m.reload_config()
+            return read_again(m)
     except configmod.ConfigError as e:  # (as damaged as they were before the roll back)
         log.warning("the settings that were put back can't be read: %s", e)
     m.lock = lockmod.load(m.config.root)

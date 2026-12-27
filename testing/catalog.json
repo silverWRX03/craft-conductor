@@ -11922,5 +11922,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1409,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a Fabric server with two mods, one that adds blocks; start it, place some of its blocks, stop it and press Back up now. Make a new Vanilla server, a Paper one and a NeoForge one, and copy the backup and its details file (.tar.gz and .tar.gz.json) into each one's backups folder. On each one's Backups page press Restore… → Roll back the whole server for it: the question says that the server's type changes from its own to Fabric. Say yes: it ends with rolled back to, and no error. The server list and the Mods page show Fabric and both mods at once, saving a setting works, and Start starts it on Fabric with the blocks still there; nothing is taken off or updated first. Do it once more on a new Vanilla server with automatic updates off, and once with craft-conductor restore <name> with the control panel closed: the same. In a new Fabric server the same backup's question says nothing of a type.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
