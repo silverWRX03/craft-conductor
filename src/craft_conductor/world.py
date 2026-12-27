@@ -246,7 +246,26 @@ def put(new: Path, dest: Path, clash: Clash | None = None) -> None:
     except OSError:
         os.replace(old, dest)
         raise
-    rmtree(old, ignore_errors=True)
+    _done_with(old)
+
+
+def _done_with(old: Path) -> None:
+    """Delete a world that another took the place of. (Under the other name first, one ``recover`` never puts back:
+    what's left of it when this is cut off, or when a file in it is in use, doesn't come back by itself, #755.) Of a link only the link goes: the world it leads to is somewhere else."""
+    if safearchive.is_link(old):
+        for remove in (os.unlink, os.rmdir):  # (rmdir: a Windows junction)
+            try:
+                return remove(old)
+            except OSError:
+                continue
+        return
+    rubbish = old.with_name(old.name.removesuffix(".replaced") + ".importing")
+    rmtree(rubbish, ignore_errors=True)
+    try:
+        os.replace(old, rubbish)
+    except OSError:  # (a file in it is in use)
+        rubbish = old
+    rmtree(rubbish, ignore_errors=True)
 
 
 def install(source: Path, dest: Path, clash: Clash | None = None) -> dict:
@@ -303,14 +322,24 @@ def replace(source: Path, dest: Path) -> dict:
         if old.exists() and not dest.exists():
             os.replace(old, dest)  # put the old world back
         raise
-    rmtree(old, ignore_errors=True)
+    _done_with(old)
     return info
+
+
+def _replaced(dest: Path) -> bool:
+    """Whether another world is in the place of the one kept beside it: that one is only left over then, not the only
+    whole one."""
+    try:
+        return bool(level_info((dest / "level.dat").read_bytes()))
+    except OSError:
+        return False
 
 
 def recover(dest: Path) -> bool:
     """Put the old world back if Craft Conductor stopped half-way through replacing it (the
     computer turned off): without it, Minecraft would make a brand-new world on the next start.
-    The half-imported copy is removed too: left next to the world, it went into every backup."""
+    What's left beside the world is removed too (the half-imported copy, or the old world when the new one was in
+    place already): it went into every backup."""
     old = dest.with_name(f".{dest.name}.replaced")
     importing = dest.with_name(f".{dest.name}.importing")
     put_back = False
@@ -318,10 +347,22 @@ def recover(dest: Path) -> bool:
         os.replace(old, dest)
         log.warning("putting the world %s back: replacing it was interrupted", dest.name)
         put_back = True
+    elif old.is_dir() and _replaced(dest):
+        _done_with(old)
+        log.warning("removed the replaced world %s: deleting it was interrupted", old.name)
     if importing.is_dir() and dest.exists():
         rmtree(importing, ignore_errors=True)
         log.warning("removed the half-imported world %s left by an import that was interrupted", importing.name)
     return put_back
+
+
+def left_over(server_dir: Path) -> set[str]:
+    """The folders ``recover`` removes, which no copy of the server's folder needs."""
+    try:
+        dest = level_dir(server_dir)
+    except (OSError, WorldError):
+        return set()
+    return {f".{dest.name}.importing"} | ({f".{dest.name}.replaced"} if _replaced(dest) else set())
 
 
 def level_dir(server_dir: Path) -> Path:

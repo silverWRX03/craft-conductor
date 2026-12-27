@@ -48,11 +48,14 @@ class Links:
     """The links (symbolic ones, Windows junctions) in a server's folder, for a copy of it (a backup, an export, the
     copy an update is tried on): what one leads to is copied, as an ordinary folder or file, so a world that's kept on
     another disk is in the copy and the copy never writes to the real one (#700, #701). Not one that leads round in a
-    circle or to a folder above it, nor into ``never`` (where the copy itself goes)."""
+    circle or to a folder above it, nor into ``never`` (where the copy itself goes). Nor what's left beside the world
+    of one that was replaced (``left``, #755)."""
 
     def __init__(self, base: Path, never: Iterable[Path] = ()):
         self.base = os.path.realpath(base)
         self.never = {os.path.normcase(os.path.realpath(p)) for p in never}
+        from . import world
+        self.left = world.left_over(Path(self.base))
 
     @staticmethod
     def _within(path: str, folder: str) -> bool:
@@ -95,6 +98,8 @@ class Links:
             except OSError:
                 return
             for name in names:
+                if not prefix and name in self.left:
+                    continue
                 path, rel, on = at / name, prefix + name, through
                 if safearchive.is_link(path):
                     if not prefix and name in skip or not inner and self.stays(path, rel):
@@ -139,6 +144,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         n += 1
     tmp = dest.with_name(dest.name + ".part")
     excluded = set(exclude)
+    not_in_it = excluded | links.left
     props = server_dir / "server.properties"
     props_text = props.read_bytes().decode("latin-1") if props.is_file() else None  # (latin-1: every byte as it is)
     level = (read_properties(props).get("level-name") or "world") if props_text is not None else "world"
@@ -152,7 +158,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         r = rel(info)
         if not r:
             return info
-        if r.split("/", 1)[0] in excluded or info.name.endswith("session.lock") or r == "server.properties":
+        if r.split("/", 1)[0] in not_in_it or info.name.endswith("session.lock") or r == "server.properties":
             return None
         if r.rsplit("/", 1)[-1].startswith(dest.name):  # (backups kept inside the server's folder: not this one's parts)
             return None
@@ -163,7 +169,7 @@ def create(server_dir: Path, backups_dir: Path, label: str, exclude: list[str],
         r = rel(info)
         if not r:
             return info
-        if r.split("/", 1)[0] in excluded or r.rsplit("/", 1)[-1].startswith(dest.name):
+        if r.split("/", 1)[0] in not_in_it or r.rsplit("/", 1)[-1].startswith(dest.name):
             return None
         if r == "server.properties":
             return info if "secrets" in holds and props_secret else None

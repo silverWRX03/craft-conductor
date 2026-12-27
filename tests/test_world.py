@@ -203,3 +203,127 @@ def test_a_world_from_a_newer_minecraft_is_asked_about_first(hub_env):
         setupmod.world_not_newer(spec)  # (raises when it's refused)
     status, r, _ = c.post("/api/hub/create", {**body, "world_older_ok": True})
     assert status == 200, r
+
+
+# ---------------------------------------------------------------- a replaced world that's left over (#755)
+def worlds(sd, new=None, old=True):
+    """A server's folder as it was when the power went while the old world was being deleted."""
+    (sd / "world" / "region").mkdir(parents=True, exist_ok=True)
+    (sd / "world" / "level.dat").write_bytes(level_dat(name="New") if new is None else new)
+    (sd / ".world.replaced" / "region").mkdir(parents=True)
+    if old:
+        (sd / ".world.replaced" / "level.dat").write_bytes(level_dat(name="Old"))
+    (sd / ".world.replaced" / "region" / "r.0.0.mca").write_bytes(b"old region")
+
+
+@pytest.mark.parametrize("old", [True, False], ids=["whole", "half deleted"])
+def test_a_replaced_world_thats_left_over_goes_at_the_next_opening(tmp_path, old):
+    sd = tmp_path / "server"
+    import shutil
+    worlds(sd, old=old)
+    assert not world.recover(sd / "world")  # (nothing was put back)
+    assert [p.name for p in sd.iterdir()] == ["world"]
+    shutil.rmtree(sd / "world")  # (to get a new one: the old one doesn't come back)
+    assert not world.recover(sd / "world") and not list(sd.iterdir())
+
+
+@pytest.mark.parametrize("new", [b"", b"cut off", None], ids=["empty", "damaged", "missing"])
+def test_the_only_whole_world_is_never_deleted_nor_left_out(tmp_path, new):
+    sd = tmp_path / "server"
+    worlds(sd, new=new or b"")
+    if new is None:
+        (sd / "world" / "level.dat").unlink()
+    world.recover(sd / "world")
+    assert (sd / ".world.replaced" / "region" / "r.0.0.mca").read_bytes() == b"old region"
+    assert ".world.replaced" not in world.left_over(sd)
+
+
+def test_replacing_a_world_cut_off_at_any_moment_never_brings_parts_of_one_back(tmp_path, monkeypatch):
+    """Each moment a folder is renamed or something in it is deleted; then Craft Conductor is opened, and later the
+    world is deleted by hand."""
+    import os
+    import shutil
+
+    class Off(BaseException):
+        pass
+    new = tmp_path / "new.zip"
+    new.write_bytes(zip_bytes({"level.dat": level_dat(name="New"), "region/r.0.0.mca": b"new region"}))
+    whole = {"Old": b"old region", "New": b"new region"}
+    at, seen = 0, []
+    while True:
+        at += 1
+        sd, left = tmp_path / f"s{at}", [at]
+        (sd / "world" / "region").mkdir(parents=True)
+        (sd / "world" / "level.dat").write_bytes(level_dat(name="Old"))
+        (sd / "world" / "region" / "r.0.0.mca").write_bytes(b"old region")
+
+        def cut(real):
+            def step(*a, **k):
+                left[0] -= 1
+                if left[0] <= 0:
+                    raise Off
+                return real(*a, **k)
+            return step
+        with monkeypatch.context() as m:
+            for name in ("replace", "unlink", "rmdir"):
+                m.setattr(os, name, cut(getattr(os, name)))
+            try:
+                world.replace(new, sd / "world")
+            except Off:
+                pass
+        if left[0] > 0:
+            break
+        world.recover(sd / "world")
+        name = world.level_info((sd / "world" / "level.dat").read_bytes())["name"]
+        assert (sd / "world" / "region" / "r.0.0.mca").read_bytes() == whole[name], at
+        assert [p.name for p in sd.iterdir()] == ["world"], at
+        seen.append(name)
+        shutil.rmtree(sd / "world")
+        assert not world.recover(sd / "world") and not list(sd.iterdir()), at
+    assert set(seen) == {"Old", "New"} and len(seen) > 5
+
+
+def test_a_replaced_world_with_a_file_in_use_doesnt_come_back(tmp_path, monkeypatch):
+    """Windows won't delete a file that's open: what's left goes at the next opening, or the one after it."""
+    sd = tmp_path / "server"
+    worlds(sd)
+    with monkeypatch.context() as m:
+        m.setattr(world, "rmtree", lambda path, ignore_errors=False: None)
+        world.recover(sd / "world")
+    assert not (sd / ".world.replaced").exists() and world.left_over(sd) >= {p.name for p in sd.glob(".*")}
+    world.recover(sd / "world")
+    assert [p.name for p in sd.iterdir()] == ["world"]
+
+
+def test_a_replaced_world_that_was_a_link_leaves_what_it_led_to(tmp_path):
+    from test_setup_again import link_to
+    far, sd = tmp_path / "far", tmp_path / "server"
+    far.mkdir()
+    sd.mkdir()
+    (far / "level.dat").write_bytes(level_dat(name="Old"))
+    link_to(sd / "world", far)
+    new = tmp_path / "new.zip"
+    new.write_bytes(zip_bytes({"level.dat": level_dat(name="New")}))
+    world.replace(new, sd / "world")
+    assert [p.name for p in sd.iterdir()] == ["world"] and [p.name for p in far.iterdir()] == ["level.dat"]
+
+
+def test_whats_left_of_a_replaced_world_isnt_in_backups_or_exports(hub_env, tmp_path):
+    import tarfile
+    from craft_conductor import transfer
+    hub, c = hub_env
+    m = hub.get("alpha").m
+    worlds(m.server_dir)
+    (m.server_dir / ".world.importing").mkdir()
+    (m.server_dir / ".world.importing" / "level.dat").write_bytes(b"half")
+
+    def held():
+        with tarfile.open(backup.create(m.server_dir, m.config.backups.dir, "b", [])) as t, \
+                zipfile.ZipFile(transfer.export(m, tmp_path / "x.zip")) as z:
+            return [{n.split("/")[1] for n in names if n.startswith("server/") and "world" in n} for names in (t.getnames(), z.namelist())]
+    assert held() == [{"world"}, {"world"}]
+    (m.server_dir / "world" / "level.dat").write_bytes(b"cut off")  # (the old one is the only whole one)
+    assert held() == [{"world", ".world.replaced"}] * 2
+    (m.server_dir / "world" / "level.dat").write_bytes(level_dat(name="New"))
+    m.recover()  # (as at every opening and before every start)
+    assert not list(m.server_dir.glob(".world.*"))
