@@ -268,31 +268,28 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
         raise ValueError(f"unknown side: {side}")
     cfg, lk = m.config, m.lock
     name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key) or key
-    only = [k for k in cfg.client.only if k != key] + ([key] if side == "players" else [])
-    skip = [k for k in cfg.client.skip if k != key] + ([key] if side == "server" else [])
-    if only != cfg.client.only:
-        configmod.set_value(cfg.path, "client", "only", json.dumps(only))
-    if skip != cfg.client.skip:
-        configmod.set_value(cfg.path, "client", "skip", json.dumps(skip))
-    if side == "server":  # (not in friends' download as one of their extras either)
-        source, pid = key.split(":", 1)
-        names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
-        if names & set(cfg.client.mods):
-            configmod.set_client_mods(cfg.path, [x for x in cfg.client.mods if x not in names], cfg.client.channels)
-    if side == "both" and key in cfg.client.only:
-        source, pid = key.split(":", 1)
-        names = {f"curseforge:{pid}"} if source == "curseforge" else {pid, *_slug(m, pid)}
-        configmod.set_client_mods(cfg.path, cfg.client.mods, cfg.client.channels, kept=[x for x in cfg.client.mods if x in names])
-    if side == "players":
-        source, pid = key.split(":", 1)
-        entry = f"curseforge:{pid}" if source == "curseforge" else pid
-        names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
-        entry = next((x for x in cfg.client.mods if x in names), entry)
-        early = picked_channels(m, lk.mods + lk.players)
-        channel = early.get(key) or next((early[f"{source}:{n}"] for n in names if f"{source}:{n}" in early), None)
-        configmod.set_client_mods(cfg.path, list(dict.fromkeys([*cfg.client.mods, entry])),
-                                  {**cfg.client.channels, **({entry: channel} if channel else {})})
-    m.reload_config()
+    source, pid = key.split(":", 1)
+    entry = f"curseforge:{pid}" if source == "curseforge" else pid
+    names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
+    with configmod._edit_lock:  # (the lists read and written in one go, and Modrinth asked before: another mod's side set meanwhile stays, #746)
+        client = configmod.load(cfg.root).client
+        only = [k for k in client.only if k != key] + ([key] if side == "players" else [])
+        skip = [k for k in client.skip if k != key] + ([key] if side == "server" else [])
+        if only != client.only:
+            configmod.set_value(cfg.path, "client", "only", json.dumps(only))
+        if skip != client.skip:
+            configmod.set_value(cfg.path, "client", "skip", json.dumps(skip))
+        if side == "server" and names & set(client.mods):  # (not in friends' download as one of their extras either)
+            configmod.set_client_mods(cfg.path, [x for x in client.mods if x not in names], client.channels)
+        if side == "both" and key in client.only:
+            configmod.set_client_mods(cfg.path, client.mods, client.channels, kept=[x for x in client.mods if x in names])
+        if side == "players":
+            entry = next((x for x in client.mods if x in names), entry)
+            early = picked_channels(m, lk.mods + lk.players)
+            channel = early.get(key) or next((early[f"{source}:{n}"] for n in names if f"{source}:{n}" in early), None)
+            configmod.set_client_mods(cfg.path, list(dict.fromkeys([*client.mods, entry])),
+                                      {**client.channels, **({entry: channel} if channel else {})})
+        m.reload_config()
     log.info("%s: %s", {"players": "moved to players' mods", "server": "server only", "both": "on the server and players'"}[side], name)
     return {"players": f"{name} is for players now: it comes off the server at the next update check or start, "
                        "and friends get it in their download",

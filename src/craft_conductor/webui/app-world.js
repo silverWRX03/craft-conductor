@@ -870,7 +870,7 @@ function browserPanel(params, host) {
       const cur = await api(`/api/servers/${encodeURIComponent(target)}/client`).catch(() => null);
       if (!cur) return;
       const r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/client`, { method: "POST",
-        body: { mods: [...new Set([...cur.mods, ...mods.map((m) => m.slug || m.id)])],
+        body: { mods: [...new Set([...cur.mods, ...mods.map((m) => m.slug || m.id)])], was: cur.mods,
           // (early builds agreed to here hold for the friends' download and the server's copy too, #165)
           channels: Object.fromEntries(mods.filter((m) => m.channel && m.channel !== "release").map((m) => [m.slug || m.id, m.channel])) } }),
         tf("Added {x} for players", { x: mods.map((m) => m.name).join(", ") }));

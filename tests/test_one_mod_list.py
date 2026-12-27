@@ -143,3 +143,27 @@ def test_a_players_mod_set_to_both_in_a_real_browser(hub_env, modrinth):
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode == 0, result.stdout + result.stderr
     assert d.m.config.client.mods == ["minimap"] and d.m.config.client.kept == ["minimap"]
+
+
+def test_two_mods_moved_at_once_in_a_real_browser(hub_env, modrinth):
+    """#746: the page shows both changes, also when what it asked after the first one is answered last (optional, as above)."""
+    import os
+    import subprocess
+    from pathlib import Path
+    import pytest
+    if not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")):
+        pytest.skip("optional browser verification")
+    hub, c = hub_env
+    d = hub.get("alpha")
+    _good(d)
+    modrinth.project("SOME", "somemod", "Some Mod")
+    modrinth.version("SOME", "1.0", ["1.21.1"])
+    configmod.append_mod(d.m.config.path, ModSpec("modrinth", "somemod"))
+    configmod.set_value(d.m.config.path, "client", "enabled", "true")
+    d.m.reload_config()
+    assert update(d.m).ok
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_two_sides_at_once.cjs")), c.base],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert sorted(d.m.config.client.only) == ["modrinth:AAA", "modrinth:SOME"]

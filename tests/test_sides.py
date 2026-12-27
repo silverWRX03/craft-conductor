@@ -2,6 +2,7 @@
 file, #93; Modrinth's word for a CurseForge mod, #94), and a mod that stops the server by reaching for
 players' parts of Minecraft can be moved to players' mods (explain.py)."""
 
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -291,3 +292,64 @@ def test_whether_an_update_failed_before_goes_by_what_goes_on_the_server(make_co
     assert [(x.name, x.version_number) for x in without.mods] == [("Good Mod", "2.0")]
     m.lock.failed_plans[without.fingerprint] = "it stopped too"
     assert m.check()[0].plan is None and m.check(retry_failed=True)[0].plan is not None
+
+
+# ------------------------------------------------------------------ two changes to the lists at once (#746)
+def _two_mods(hub_env, modrinth):
+    hub, c = hub_env
+    login(c)
+    for pid, slug in (("XXX", "xmod"), ("YYY", "ymod")):
+        modrinth.project(pid, slug, slug)
+        modrinth.version(pid, "1.0", ["1.21.1"])
+        assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": slug})[0] == 200
+    m = hub.get("alpha").m
+    assert update(m).ok
+    configmod.set_client_mods(m.config.path, [], {})
+    m.reload_config()
+    return c, m
+
+
+@pytest.mark.parametrize("first, second, only, skip, friends", [
+    (("XXX", "players"), ("YYY", "players"), {"XXX", "YYY"}, set(), {"XXX", "YYY"}),
+    (("XXX", "players"), ("YYY", "server"), {"XXX"}, {"YYY"}, {"XXX"}),
+    (("XXX", "both"), ("YYY", "players"), {"YYY"}, set(), {"XXX", "YYY"}),
+])
+def test_two_mods_moved_at_once_both_move(hub_env, modrinth, monkeypatch, first, second, only, skip, friends):
+    c, m = _two_mods(hub_env, modrinth)
+    url = "/api/servers/alpha/mods/side"
+    if first[1] == "both":
+        assert c.post(url, {"key": "modrinth:XXX", "side": "players"})[0] == 200
+    real, asking, answer = sides._slug, threading.Event(), threading.Event()
+
+    def slow(manager, pid):  # (Modrinth takes a while over the first one's name)
+        if pid == first[0]:
+            asking.set()
+            assert answer.wait(20)
+        return real(manager, pid)
+    monkeypatch.setattr(sides, "_slug", slow)
+    said = []
+    one = threading.Thread(target=lambda: said.append(c.post(url, {"key": f"modrinth:{first[0]}", "side": first[1]})[0]))
+    one.start()
+    assert asking.wait(20)
+    try:
+        assert c.post(url, {"key": f"modrinth:{second[0]}", "side": second[1]})[0] == 200
+    finally:
+        answer.set()
+        one.join(20)
+    assert said == [200]
+    for client in (configmod.load(m.config.root).client, m.config.client):  # (what's saved, and what the page shows)
+        assert {x[9:] for x in client.only} == only and {x[9:] for x in client.skip} == skip
+        assert {{"xmod": "XXX", "ymod": "YYY"}.get(x, x) for x in client.mods} == friends
+
+
+def test_a_page_opened_before_a_mod_was_moved_doesnt_take_it_off_friends_list(hub_env, modrinth):
+    c, m = _two_mods(hub_env, modrinth)
+    url = "/api/servers/alpha/client"
+    configmod.set_client_mods(m.config.path, ["minimap"], {})
+    m.reload_config()
+    page = c.get(url)[1]["mods"]  # (somebody's page, and then a mod is moved to Players on another one)
+    assert c.post("/api/servers/alpha/mods/side", {"key": "modrinth:XXX", "side": "players"})[0] == 200
+    assert c.post(url, {"mods": [x for x in page if x != "minimap"], "was": page})[1]["mods"] == ["XXX"]
+    assert c.post(url, {"mods": [*page, "shaders"], "was": page})[1]["mods"] == ["XXX", "shaders"]  # (and it doesn't come back)
+    assert c.post(url, {"mods": ["shaders"], "was": "XXX"})[0] == 400
+    assert c.post(url, {"mods": ["shaders"]})[1]["mods"] == ["shaders"]  # (a page that doesn't say: the list as it sends it)
