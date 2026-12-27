@@ -2196,6 +2196,7 @@
   "Servers and worlds": "服务器和世界",
   "Stopping the servers": "正在停止服务器",
   "Craft Conductor is being removed from this computer": "正在从这台电脑上移除 Craft Conductor",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "退出登录尚未完成：Craft Conductor 无法打开或保存它的一个文件。请在服务器所在的电脑上关闭其他程序，并确认磁盘没有满。之后会自动继续：请稍后再试。",
   "Craft Conductor is already being removed": "Craft Conductor 已在移除中",
   "Remove firewall rules added for server and download ports.": "移除为服务器和下载端口添加的防火墙规则。",
   "Kept, unless you tick it below": "保留，除非你在下方勾选",

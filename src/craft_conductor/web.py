@@ -128,6 +128,8 @@ SECURITY_HEADERS = {
 FIRST_SIGN_IN_OK = {"/api/auth/change", "/api/logout", "/api/hub", "/api/notice", "/api/notice/accept", "/api/licenses"}
 NOTICE_EXEMPT = {"/api/notice", "/api/notice/accept", "/api/status", "/api/licenses", "/api/auth/change", "/api/hub",
                  UNINSTALL_PROGRESS}  # (the uninstall's progress: its record of the notice may be gone by then)
+# What the sign-in page asks for, before anyone is signed in.
+SIGNING_IN = ("/api/login", "/api/passkey/", "/api/pair", "/api/invite", "/api/auth/reset-")
 # Routes whose request body is a file, streamed to disk rather than parsed as JSON.
 RAW_UPLOADS = {"/api/hub/stage", "/api/hub/manual/stage", "/api/mods/local", "/api/client/local"}
 # Headers a reverse proxy or tunnel adds: a request carrying any of them didn't come straight
@@ -194,6 +196,10 @@ def own_file_name(name: str, refusal: str, *endings: str) -> str:
     return kept
 
 
+class SignOutWaits(OSError):
+    """Whom `craft-conductor web-password` wants signed out can't be yet (see WebUI.catch_up); in words for anyone."""
+
+
 class PortBusy(OSError):
     """The control panel couldn't listen on its port: another program has it, or Windows keeps it."""
 
@@ -248,16 +254,21 @@ class WebUI:
         self.session_cookie, self.device_cookie = f"{SESSION_COOKIE}_{tag}", f"{DEVICE_COOKIE}_{tag}"
         self.passkeys = passkeys.Passkeys(hub.state_dir)
         self.users = usersmod.Users(hub.state_dir)
-        gone = self.devices.drop_unowned()
+        try:
+            gone = self.devices.drop_unowned()
+        except OSError as e:  # (they can't sign in anyway: never a reason the control panel doesn't start)
+            log.warning("couldn't read the list of paired phones: %s", e)
+            gone = 0
         if gone:
             log.warning("%d paired phone(s) from before phones belonged to a person no longer sign in: "
                         "pair them again for a person (Craft Conductor settings → People)", gone)
         hub.push.audience, hub.push.words = self._may_hear, self._words_for
-        hub.push.paired = lambda device: self.devices.signed_in(device, time.time())
+        hub.push.phones = lambda: self.devices.signed_in(time.time())
         hub.push.catch_up = self.catch_up
         self.lock = threading.Lock()
         self.catch_up_lock = threading.Lock()
         self.caught_up: dict[str, str] | None = None   # AuthStore.sign_outs() as they were when last done (None: not looked yet)
+        self.waits_for = ""   # why that can't be done just now (logged once)
         self.network_lock = threading.Lock()
         self.httpd: ThreadingHTTPServer | None = None
         self.handler_class = None
@@ -265,7 +276,10 @@ class WebUI:
         self.reset_code: tuple[str, float] | None = None   # (the code in RESET_FILE, until when it works)
         self._apis: dict[str, Api] = {}
         self.hub_api = HubApi(self)
-        self.catch_up()
+        try:
+            self.catch_up()
+        except SignOutWaits:
+            pass  # (the control panel opens; it's tried again before anything is answered)
 
     @property
     def auth(self) -> webauth.Auth:
@@ -635,9 +649,20 @@ class WebUI:
     def catch_up(self) -> None:
         """`craft-conductor web-password` changed the password, just now or while Craft Conductor was closed: sign out
         whom the page's own reset or change would have. Before any request is answered or notification sent; each once,
-        so whoever signs in afterwards stays signed in. (An error here leaves it for the next request, unanswered.)"""
-        if self.store.sign_outs() == self.caught_up:
-            return
+        so whoever signs in afterwards stays signed in. SignOutWaits: it couldn't be done yet, so nobody gets in; the
+        next request or notification tries again."""
+        try:
+            if self.store.sign_outs() != self.caught_up:
+                self._catch_up()
+        except Exception as e:
+            if self.waits_for != str(e):
+                self.waits_for = str(e)
+                log.warning("couldn't sign out whom craft-conductor web-password asked for; trying again at the next request: %s", e)
+            raise SignOutWaits("Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the "
+                               "server's computer, close other programs and make sure its disk isn't full. It then goes on "
+                               "by itself: try again in a moment.") from e
+
+    def _catch_up(self) -> None:
         with self.catch_up_lock:
             asked = self.store.sign_outs()
             if asked == self.caught_up:
@@ -649,10 +674,21 @@ class WebUI:
                     self._sign_out_everyone()
                 else:
                     self._sign_out_owner()
-                self.store.save_signed_out(asked)
+                try:
+                    self.store.save_signed_out(asked)
+                except OSError as e:  # (it's done; at worst it's done once more at the next start)
+                    log.warning("couldn't note that people were signed out, so they may be once more at the next start: %s", e)
                 log.info("signed out %s: the password was changed with craft-conductor web-password",
                          "everyone" if "everyone" in new else "the owner")
-            self.caught_up = asked
+            self.caught_up, self.waits_for = asked, ""
+
+    def phone_of(self, subject: access.Subject, device_token: str | None) -> str:
+        """The paired phone (its id) this person's browser is, also when they signed in there with their password too;
+        "" when it's none."""
+        if subject.device or subject.is_owner:
+            return subject.device
+        device = self.devices.find(device_token, time.time())
+        return device["id"] if device and device["user_id"] == subject.user_id else ""
 
     def logout(self, token: str | None) -> None:
         with self.lock:
@@ -1138,14 +1174,18 @@ class RequestHandler(BaseHTTPRequestHandler):
                 # (Craft Conductor is being removed: nothing answers that might write its files again)
                 raise ApiError(503, "Craft Conductor is being removed from this computer")
             if path != UNINSTALL_PROGRESS:
-                self.web.catch_up()
+                try:
+                    self.web.catch_up()
+                except SignOutWaits as e:  # (nobody is signed in: the sign-in page opens, and says it when it's used)
+                    if (method, path) != ("GET", "/api/auth"):
+                        raise ApiError(503 if path.startswith(SIGNING_IN) else 401, str(e)) from None
             local = self._here()
             visitor = self._visitor()
             if path == "/api/auth" and method == "GET":
                 info = self.web.auth.info()
                 try:
                     info = {**info, "passkeys": self.web.passkeys.count(self._rp()[0]) > 0}
-                except ApiError:
+                except (ApiError, OSError):
                     info = {**info, "passkeys": False}
                 # (the sign-in dialog lists what a new password needs: a strong one with remote
                 # access on, or when replacing a one-time password from another device)
@@ -1257,6 +1297,8 @@ class RequestHandler(BaseHTTPRequestHandler):
                     body = {**body, "__rp": self._rp()}  # (from this request's address, not the page's say-so)
                 if (method, path) in access.HUB_ROUTES:
                     body = {**body, "__subject": subject}  # (who's asking: from the session, not the page)
+                if path in ("/api/hub/phone/subscribe", "/api/hub/phone/prefs"):
+                    body = {**body, "__phone": self.web.phone_of(subject, self._device_token())}  # (from its cookie, not the page's say-so)
                 if path == "/api/hub/risks" and method == "POST":
                     body = {**body, "__local": local}  # (from this request, not the page's say-so)
                 if not subject.is_owner and method == "POST":
@@ -2260,7 +2302,7 @@ class HubApi:
             sub = self.hub.push.subscribe(b.get("endpoint"), keys.get("p256dh", ""), keys.get("auth", ""), b.get("name", ""),
                                           who=(b.get("__subject") or access.OWNER_SUBJECT).key,
                                           auto=b.get("auto") is True, was=b.get("was"),
-                                          device=(b.get("__subject") or access.OWNER_SUBJECT).device)
+                                          device=b.get("__phone") or "")
         except PushError as e:
             raise ApiError(400, str(e)) from None
         return {"ok": True, "device": sub}
@@ -2302,7 +2344,7 @@ class HubApi:
         subject = b.get("__subject") or access.OWNER_SUBJECT
         yours = self.hub.push.who_of(endpoint) == subject.key
         if yours:
-            self.hub.push.on_phone(endpoint, subject.key, subject.device)
+            self.hub.push.on_phone(endpoint, subject.key, b.get("__phone") or "")
         return {"kinds": kinds, "all": KINDS, "yours": yours}
 
     def phone_remove(self, q, b) -> dict:

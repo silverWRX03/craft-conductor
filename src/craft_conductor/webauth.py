@@ -194,8 +194,11 @@ class AuthStore:
             return {}
 
     def signed_out(self) -> dict[str, str]:
-        """The ones the control panel has done."""
-        return _sign_outs(self.path.with_name(SIGNED_OUT_FILE))
+        """The ones the control panel has done (none, when the file can't be read: they're done once more)."""
+        try:
+            return _sign_outs(self.path.with_name(SIGNED_OUT_FILE))
+        except OSError:
+            return {}
 
     def save_signed_out(self, done: dict[str, str]) -> None:
         private.write_text(self.path.with_name(SIGNED_OUT_FILE), json.dumps(done, indent=2) + "\n")
@@ -382,10 +385,10 @@ class Devices:
                     return d
         return None
 
-    def signed_in(self, device_id: str, now: float) -> bool:
-        """Whether this phone is still paired."""
+    def signed_in(self, now: float) -> list[str]:
+        """The ids of the phones that are still paired."""
         with self._lock:
-            return any(d.get("id") == device_id and d.get("expires", 0) > now and d.get("user_id") for d in self._read())
+            return [d["id"] for d in self._read() if d.get("id") and d.get("expires", 0) > now and d.get("user_id")]
 
     def seen(self, device_id: str, ip: str, now: float) -> None:
         with self._lock:

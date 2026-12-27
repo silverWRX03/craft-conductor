@@ -2191,6 +2191,7 @@
   "Servers and worlds": "Máy chủ và thế giới",
   "Stopping the servers": "Đang dừng các máy chủ",
   "Craft Conductor is being removed from this computer": "Craft Conductor đang được gỡ khỏi máy tính này",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "Việc đăng xuất chưa xong: Craft Conductor không mở hoặc lưu được một tệp của mình. Trên máy tính của máy chủ, hãy đóng các chương trình khác và kiểm tra xem ổ đĩa có bị đầy không. Sau đó việc này tự tiếp tục: hãy thử lại sau giây lát.",
   "Craft Conductor is already being removed": "Craft Conductor đang được gỡ rồi",
   "Remove firewall rules added for server and download ports.": "Xóa các quy tắc tường lửa đã thêm cho cổng máy chủ và cổng tải xuống.",
   "Kept, unless you tick it below": "Được giữ lại, trừ khi bạn đánh dấu bên dưới",

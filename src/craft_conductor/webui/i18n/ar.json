@@ -2196,6 +2196,7 @@
   "Servers and worlds": "الخوادم والعوالم",
   "Stopping the servers": "جارٍ إيقاف الخوادم",
   "Craft Conductor is being removed from this computer": "تجري إزالة Craft Conductor من هذا الكمبيوتر",
+  "Signing out isn't finished yet: Craft Conductor can't open or save one of its files. On the server's computer, close other programs and make sure its disk isn't full. It then goes on by itself: try again in a moment.": "لم يكتمل تسجيل الخروج بعد: لا يستطيع Craft Conductor فتح أحد ملفاته أو حفظه. على كمبيوتر الخادم، أغلِق البرامج الأخرى وتأكد من أن القرص غير ممتلئ. بعدها يُستكمل الأمر تلقائيًا: حاول مرة أخرى بعد لحظات.",
   "Craft Conductor is already being removed": "تجري إزالة Craft Conductor بالفعل",
   "Remove firewall rules added for server and download ports.": "إزالة قواعد جدار الحماية المضافة لمنافذ الخادم والتنزيل.",
   "Kept, unless you tick it below": "يُحتفظ به، ما لم تحدده أدناه",
