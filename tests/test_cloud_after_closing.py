@@ -102,6 +102,7 @@ def test_what_waited_goes_on_and_what_failed_still_says_so(tmp_path, how):
     wait_for(lambda: states(after, root) == {NAMES[0]: "failed", **{n: "done" for n in NAMES[1:]}})
     assert fake.copied == NAMES[1:]   # (each once, in their order, whole: with its details)
     assert in_the_cloud(fake) == sorted(NAMES[1:] + [n + ".json" for n in NAMES[1:]])
+    wait_for(lambda: after._worker is None)  # ("done" is said a moment before it's written down)
     # Opened once more: only the failed one is left to say; Try again copies it, and nothing is noted any more.
     last, _ = make_cloud(tmp_path, fake=fake)
     assert states(last, root) == {NAMES[0]: "failed"}
