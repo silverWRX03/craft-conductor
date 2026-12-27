@@ -2,7 +2,10 @@
 
 import json
 
+import pytest
+
 from craft_conductor import friendextras, join, joinui
+from craft_conductor.http import HttpError
 from craft_conductor.mods.modrinth import API
 
 from test_friends import pack
@@ -77,7 +80,7 @@ def test_the_server_moves_to_a_new_minecraft(tmp_path, http, modrinth):
     store.add("mod", "MAP", "minimap", "Mini Map")
     data = store.load()
     entries, problems = friendextras.resolve(http, data, pack(), set())
-    store.save({**data, "minecraft": "1.21.1"})  # installed once, remembering the files
+    store.keep_files(data)  # (as setting up does)
     new = pack(minecraft="1.21.2")
     entries, problems = friendextras.resolve(http, store.load(), new, set())
     changes = friendextras.changes_for(store.load(), new, problems)
@@ -88,6 +91,74 @@ def test_the_server_moves_to_a_new_minecraft(tmp_path, http, modrinth):
     entries, _ = friendextras.resolve(http, data, new, set())
     kept = next(e for e in entries if e["name"] == "Faithful")
     assert kept["enabled"] is False and kept["filename"] == "Faithful.zip"  # the old file, switched off
+
+
+@pytest.mark.parametrize("noted", [True, False], ids=["", "a list of an older version"])
+@pytest.mark.parametrize("kind, pid, file", [("resourcepack", "FAN", "resourcepacks/Faithful.zip"), ("shader", "BSL", "shaderpacks/BSL.zip")])
+def test_a_pack_without_a_build_stays_and_is_asked_about_once(tmp_path, http, modrinth, kind, pid, file, noted):
+    """Through the page: Update deleted it, asked again each time, and switching it on did nothing (#767)."""
+    publish(modrinth)
+    where = "https://mc.example.com:8766/join/" + "C" * 24 + "/pack.json"
+    game = tmp_path / "prism" / "instances" / "craft-conductor-weekend-server" / ".minecraft"
+    (tmp_path / "prism" / "instances").mkdir(parents=True)
+
+    def update(minecraft, accept=False):
+        """What's asked, by a fresh window: [(name, what happens to it)]."""
+        http.json[where] = pack(name="Weekend Server", minecraft=minecraft)
+        ui = joinui.JoinUI(join.Invite("mc.example.com", 8766, "C" * 24, "F" * 43), mc_dir=tmp_path / ".minecraft", http=http,
+                           prism_dir=tmp_path / "prism", out_dir=tmp_path)
+        ui.load_pack()
+        try:
+            ui.setup(["prism"], accept_changes=accept)
+        except joinui.ExtrasChanges as e:
+            return [(c["name"], c["action"]) for c in e.changes]
+        wait_for(lambda: not ui.running and ui.results, timeout=20)
+        assert ui.results[0]["ok"], ui.results
+        return []
+
+    def is_on():
+        if kind == "resourcepack":
+            return "file/Faithful.zip" in (game / "options.txt").read_text().partition("resourcePacks:")[2].splitlines()[0]
+        return "enableShaders=true" in (game / "config" / "iris.properties").read_text()
+    store = friendextras.Store(tmp_path / ".minecraft", "Weekend Server")
+    store.add(kind, pid, pid.lower(), pid)
+    assert update("1.21.1") == [] and is_on()
+    if not noted:
+        store.change(lambda d: [i.pop("file") for i in d["items"]])
+    for m in ("SOD", "IRI"):  # (what a shader needs is there for all of them)
+        for v in modrinth.versions[m]:
+            v["game_versions"] += ["1.21.3", "1.21.4"]
+    assert [a for _, a in update("1.21.3")] == ["switched off"]
+    assert (game / file).is_file() and is_on()  # (nothing yet: they were only asked)
+    assert update("1.21.3", accept=True) == []
+    assert (game / file).is_file() and not is_on()
+    assert update("1.21.3") == [] and (game / file).is_file() and not is_on()  # (asked once)
+    store.set_enabled(pid, True, "1.21.3")
+    for _ in range(2):
+        assert update("1.21.3") == [] and (game / file).is_file() and is_on()
+    if kind == "resourcepack":  # (the game drops one made for another Minecraft from its list otherwise)
+        assert 'incompatibleResourcePacks:["file/Faithful.zip"]' in (game / "options.txt").read_text()
+    # Another new Minecraft is another question; and a build for it later comes as usual.
+    assert [a for _, a in update("1.21.4")] == ["switched off"]
+    assert update("1.21.4", accept=True) == [] and (game / file).is_file() and not is_on()
+    modrinth.version(pid, "9.0", ["1.21.4"], loaders=("minecraft",) if kind == "resourcepack" else ("iris",), filename="New.zip")
+    assert update("1.21.4") == [] and not (game / file).exists() and (game / file).with_name("New.zip").is_file()
+    assert "incompatibleResourcePacks:[\"" not in ((game / "options.txt").read_text() if (game / "options.txt").exists() else "")
+
+
+def test_a_pack_that_left_modrinth_stays_too(tmp_path, http, modrinth):
+    publish(modrinth)
+    store = friendextras.Store(tmp_path, "Weekend Server")
+    store.add("resourcepack", "FAN", "faithful", "Faithful")
+    data = store.load()
+    friendextras.resolve(http, data, pack(), set())
+    store.keep_files(data)
+    http.json[f"{API}/project/FAN"] = HttpError(f"{API}/project/FAN", 404, "not found")
+    entries, problems = friendextras.resolve(http, store.load(), pack(), set())
+    assert [p["id"] for p in problems] == ["FAN"]
+    data, _ = friendextras.apply_changes(store, pack(), problems)
+    entries, problems = friendextras.resolve(http, data, pack(), set())
+    assert problems == [] and [(e["filename"], e["enabled"]) for e in entries] == [("Faithful.zip", False)]
 
 
 def test_friend_page_extras(tmp_path, http, modrinth):
@@ -200,7 +271,6 @@ def test_a_mod_isnt_installed_without_the_one_it_needs(tmp_path, http, modrinth)
 
 def test_a_mod_stays_when_what_it_needs_couldnt_be_looked_up(tmp_path, http, modrinth):
     """Modrinth not answering for a moment says nothing about builds: the friend's mod isn't taken off their list."""
-    from craft_conductor.http import HttpError
     zoom(modrinth, ("fabric",), "1.21.1")
     http.json[f"{API}/project/KLF"] = HttpError(f"{API}/project/KLF", None, "timed out")
     store = friendextras.Store(tmp_path, "Weekend Server")

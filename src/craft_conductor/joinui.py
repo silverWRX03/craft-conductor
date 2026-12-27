@@ -473,6 +473,7 @@ class JoinUI:
             entries, problems = self._resolve(data)
             if problems and not accept_changes:
                 raise ExtrasChanges(changes_for(data, self.pack, problems), data.get("minecraft") not in (None, self.pack["minecraft"]))
+            store.keep_files(data)
             if problems:
                 data, notes = apply_changes(store, self.pack, problems)
                 entries, _ = self._resolve(data)
@@ -684,7 +685,7 @@ class JoinUI:
                             pass  # offline: the list catches up next time
                         self._json(200, ui.extras())
                     elif rest == "api/extras/enable":
-                        ui.store().set_enabled(str(body.get("id", "")), body.get("enabled") is True)
+                        ui.store().set_enabled(str(body.get("id", "")), body.get("enabled") is True, (ui.pack or {}).get("minecraft"))
                         self._json(200, ui.extras())
                     elif rest == "api/open":
                         self._json(200, {"ok": ui.open_again(str(body.get("launcher", "")))})
