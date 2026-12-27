@@ -453,7 +453,8 @@ def add_to_zip(http, info: dict | None, out: zipfile.ZipFile, say: Callable[[str
         z, members = _members(path, info["kind"], Path(tmp))
         with z:
             from .packupdate import open_member
-            for member, parts in members:
+            # (of one that's there twice, the players' own is the later one, and wins: as in sync, #784)
+            for parts, member in {parts: member for member, parts in members}.items():
                 name = "overrides/" + "/".join(parts)
                 if name in taken or len(parts) == 1 and parts[0].lower() == "servers.dat":
                     continue

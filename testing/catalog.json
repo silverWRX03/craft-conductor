@@ -12050,5 +12050,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1430,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a throwaway copy, make a small Modrinth pack (.mrpack) that has config/a.toml both under overrides and under client-overrides, with another text in each, and make a server from it (a stand-in for Modrinth can hand it out, as tests/test_pack_files.py does). Set a friend's game up from its invite for Prism, the Modrinth App and CurseForge at once. The game folder in Prism has the text from client-overrides, and so has overrides/config/a.toml in the .mrpack and in the .zip that were made (open them with a zip program). The server is in overrides/servers.dat of both. (#784)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -154,6 +154,21 @@ def test_a_damaged_or_odd_pack_file_is_refused(tmp_path, http):
     assert not (tmp_path / "game" / "config").exists()
 
 
+def test_a_modrinth_packs_players_files_win_in_a_launchers_file(tmp_path, http):
+    """The Modrinth App and CurseForge got the server's one of a file that the pack has for both (#784)."""
+    data = _zip({"modrinth.index.json": "{}", "overrides/config/a.toml": "server and players", "overrides/config/b.toml": "b",
+                 "client-overrides/config/a.toml": "players", "overrides/mods/core.jar": "the pack's",
+                 "client-overrides/mods/core.jar": "the pack's too", "client-overrides/servers.dat": "the pack's own list"})
+    listed = [{**mod(http, "AAA", "1.0"), "filename": "core.jar", "url": "https://edge.forgecdn.net/files/1/2/core.jar"}]
+    http.files[listed[0]["url"]] = b"AAA 1.0"
+    p = join.validate_pack(pack(mods=listed, pack_files=info_for(http, data, MR_URL, "modrinth")))
+    for build in (launchers.build_mrpack, launchers.build_curseforge):
+        with zipfile.ZipFile(build(joiner(http, tmp_path), p, tmp_path)) as z:
+            assert len(set(z.namelist())) == len(z.namelist())
+            assert (z.read("overrides/config/a.toml"), z.read("overrides/config/b.toml")) == (b"players", b"b")
+            assert z.read("overrides/mods/core.jar") == b"AAA 1.0" and z.read("overrides/servers.dat") != b"the pack's own list"
+
+
 def test_launcher_imports_carry_the_packs_files(tmp_path, http):
     """Modrinth App and CurseForge app: in the modpack zip made for them (servers.dat stays the server's)."""
     j = joiner(http, tmp_path)
