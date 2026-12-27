@@ -9,7 +9,7 @@ import shutil
 
 import pytest
 
-from craft_conductor import backup, config as configmod, locations as locmod
+from craft_conductor import backup, config as configmod, locations as locmod, transfer
 from craft_conductor.hub import Hub, put_tomls
 from craft_conductor.properties import write_properties
 
@@ -245,3 +245,51 @@ def test_values_ready_before_theyre_used(tmp_path):
     with configmod.ready_values({a: '"other"'}, "backups", "dir"):
         pass  # (never used)
     assert "other" not in a.read_text() and len(list(tmp_path.iterdir())) == 2
+
+
+@pytest.mark.parametrize("how", ["off", "full"])
+def test_an_import_whose_backups_move_to_the_chosen_folder(tmp_path, make_config, http, modrinth, monkeypatch, how):
+    """Cut off at any step once it's a server: its settings name the folder its backups are in."""
+    _, m = installed(make_config, http, modrinth)
+    m.config.backups.dir.mkdir(exist_ok=True)
+    for p in m.config.backups.dir.iterdir():
+        p.unlink()
+    (m.config.backups.dir / "20260101-000000-x.tar.gz").write_text("mine")
+    write_properties(m.server_dir / "server.properties", {"motd": "mine"})
+    export = transfer.export(m, tmp_path / "x.craft-conductor.zip", include_backups=True)
+    work = tmp_path / "work"
+
+    def opened():
+        hub = Hub(work / "home", make_manager=lambda c: manager(c, http, ["1.21.1"]), http=http, tick=0.1)
+        hub._attach = lambda sid, root: None
+        return hub
+    places, at, total = set(), 0, 1
+    while at <= total:
+        shutil.rmtree(work, ignore_errors=True)
+        hub = opened()
+        hub._save_locations({**hub.locations(), "backups": work / "chosen"})
+        real, seen = hub._imported_backups, []
+
+        def backups(root, sid):
+            with monkeypatch.context() as mp:
+                steps = Steps(mp, how, at)
+                try:
+                    real(root, sid)
+                finally:
+                    seen.append(steps.n)
+        hub._imported_backups = backups
+        try:
+            hub.import_archive(export)
+        except Off:
+            pass
+        if not at:
+            total = seen[0]
+        now = opened()
+        now.recover_move()
+        (sid, root), = now.discover().items()
+        cfg = configmod.load(root)
+        assert [p.read_text() for p in cfg.backups.dir.glob("*.tar.gz")] == ["mine"], (at, cfg.backups.dir)
+        assert not (now.state_dir / locmod.JOURNAL).exists()
+        places.add(cfg.backups.dir)
+        at += 1
+    assert total > 5 and places == {work / "chosen" / sid, root / "backups"}
