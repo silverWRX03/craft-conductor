@@ -11794,5 +11794,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1393,
+    "section": "0.31.5 candidate fixes",
+    "step": "Update Craft Conductor from its own page and, as soon as the new version's page is there, press Quit (within 10 seconds). Wait a minute. Expected: it stays closed, no window or browser tab opens, and when you open it again it's the new version, with no message that the update didn't work.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

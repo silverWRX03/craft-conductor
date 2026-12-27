@@ -157,6 +157,38 @@ def test_a_new_copy_that_dies_right_after_starting_is_replaced(tmp_path, monkeyp
     assert exe.read_bytes() == b"old program"
 
 
+@pytest.mark.parametrize("ends, out, program", [("rollback.closed(state)", "abandoned", b"new program"),
+                                                ("os._exit(0)", "reverted", b"old program")])
+def test_closing_the_new_copy_in_its_first_seconds_is_no_crash(tmp_path, monkeypatch, ends, out, program):
+    """#748: Quit right after the update keeps it closed, on the new version. One that just ends is still replaced."""
+    state, exe, clock, stopped, started = guarded(tmp_path, monkeypatch)
+    rollback.mark_restarting(state)
+    copy = subprocess.Popen([sys.executable, "-c", "import os, sys, time; from pathlib import Path; from craft_conductor import rollback; "
+                             f"state = Path(sys.argv[1]); assert rollback.settle(state, '9.9.9'); time.sleep(1); {ends}", str(state)],
+                            env={**os.environ, "PYTHONPATH": str(Path(rollback.__file__).parents[1])},
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    rollback.note_new_copy(state, copy.pid)
+    said = rollback.guard(state, popen=lambda argv, **k: started.append(argv), poll=0.1)
+    assert copy.wait(20) == 0
+    assert (said, exe.read_bytes(), bool(started)) == (out, program, out == "reverted")
+    assert rollback.pending(state) is None and rollback.result(state)["ok"] is (out == "abandoned")
+
+
+def test_a_computer_thats_switched_off_is_no_crash(tmp_path, monkeypatch):
+    state, exe, clock, stopped, started = guarded(tmp_path, monkeypatch, restart_at=1000.0 - 5,
+                                                  confirmed={"at": 1000.0, "pid": 2 ** 22 + 12345})
+    assert rollback._switching_off() is False
+    monkeypatch.setattr(rollback, "_switching_off", lambda: True)
+    assert run_guard(state, clock, started) == "abandoned"
+    assert exe.read_bytes() == b"new program" and not started and rollback.pending(state) is None
+
+
+def test_closing_for_the_next_update_leaves_that_ones_note(tmp_path):
+    rollback.write_pending(tmp_path, "0.24.0", "9.9.9", ["craft-conductor", "start"])
+    rollback.closed(tmp_path)  # (this copy isn't what that update installs)
+    assert rollback.pending(tmp_path)["to"] == "9.9.9"
+
+
 def test_a_new_copy_that_dies_before_it_says_its_up_is_replaced_at_once(tmp_path, monkeypatch):
     """#194: the guard knows the process the restart started, so it doesn't wait out the 3 minutes."""
     state, exe, clock, stopped, started = guarded(tmp_path, monkeypatch, restart_at=1000.0 - 5)

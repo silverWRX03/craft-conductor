@@ -2306,6 +2306,7 @@ class Hub:
                 except Exception:
                     log.exception("something went wrong in Craft Conductor's own loop; carrying on")
                 self._wait_stop(self.tick)
+            rollback.closed(self.state_dir)
             return 0
         finally:
             self.closing = True

@@ -8,10 +8,11 @@ in the state folder): the executable, or the installed Python package with its m
    put back at once, and the running Craft Conductor carries on.
 2. **After restarting**, a small guard process (started from the *previous* version, so it works even when
    the new one is broken) waits for the new copy to confirm that it's up (``confirm``). If that doesn't
-   happen in ``GUARD_SECONDS`` of the restart, or the new copy dies in its first seconds, the guard stops
-   it, puts the previous version back, starts that, and leaves the outcome in ``update-result.json`` so the
-   restored copy can tell the person (and their phones) what happened. When Craft Conductor is a systemd
-   service, the guard runs in a unit of its own, and has systemd stop and start the service (#712).
+   happen in ``GUARD_SECONDS`` of the restart, or the new copy dies in its first seconds (being closed isn't
+   that: ``closed``), the guard stops it, puts the previous version back, starts that, and leaves the outcome
+   in ``update-result.json`` so the restored copy can tell the person (and their phones) what happened. When
+   Craft Conductor is a systemd service, the guard runs in a unit of its own, and has systemd stop and start
+   the service (#712).
 
 All of it is in the state folder, nothing is sent anywhere, and every file touched is Craft
 Conductor's own program files. Whatever can't be put back is said plainly, never hidden.
@@ -229,6 +230,17 @@ def confirm(state_dir: Path, version: str) -> dict | None:
     return record_result(state_dir, True, data.get("from", ""), version, f"Craft Conductor was updated to {version}")
 
 
+def closed(state_dir: Path) -> None:
+    """The new copy is closed as it should be (Quit, Ctrl+C, the service stopped) before the guard let the previous version
+    go: that's no crash. It came up, so it stays, and nothing is started again. Said by taking the note away, which a guard
+    of any version understands (#748). Not the note of a next update, which this copy is closed for."""
+    if ((pending(state_dir) or {}).get("confirmed") or {}).get("pid") == os.getpid():
+        try:
+            private.unlink(Path(state_dir) / PENDING)
+        except OSError as e:
+            log.warning("couldn't note that Craft Conductor was closed: %s", e)
+
+
 def settle(state_dir: Path, version: str) -> dict | None:
     """What a copy that has just started has to tell people: it's the one a pending update was installing
     (confirmed here, so the guard lets the previous version go), or it's the previous version that was put
@@ -354,6 +366,11 @@ def _guard(state_dir: Path, backup: Path, now, sleep, popen, poll: float, guard_
         restart_at, confirmed = data.get("restart_at"), data.get("confirmed")
         if confirmed:
             if not _runs(confirmed, "at"):
+                if pending(state_dir) is None:
+                    return "abandoned"  # (it was closed at this very moment: see closed)
+                if _switching_off():  # (Windows ended it, and ends this one too)
+                    (state_dir / PENDING).unlink(missing_ok=True)
+                    return "abandoned"
                 return _revert(state_dir, backup, data, "the new version stopped right after starting", now, sleep, popen)
             if now() - confirmed["at"] >= stable_seconds:
                 (state_dir / PENDING).unlink(missing_ok=True)
@@ -367,6 +384,15 @@ def _guard(state_dir: Path, backup: Path, now, sleep, popen, poll: float, guard_
         elif now() - restart_at > guard_seconds:
             return _revert(state_dir, backup, data, "the new version didn't start in time", now, sleep, popen)
         sleep(poll)
+
+
+def _switching_off() -> bool:
+    """Windows is signing out or shutting down: it ends every program, so one that's gone didn't crash. (Linux and macOS
+    ask a program to stop first: see closed.)"""
+    if os.name != "nt":
+        return False
+    import ctypes
+    return bool(ctypes.windll.user32.GetSystemMetrics(0x2000))  # SM_SHUTTINGDOWN
 
 
 def _revert(state_dir: Path, backup: Path, data: dict, why: str, now, sleep, popen) -> str:
