@@ -279,15 +279,37 @@ def open_prism(slug: str, address: str) -> bool:
     return False
 
 
-def _pack_settings(z: zipfile.ZipFile, pack: dict) -> None:
-    """Switch the friend's resource packs and shaders on in a new instance."""
+class _SettingsAside:
+    """A zip being made, for the modpack's files: the settings that a friend's own packs are switched on in go into
+    ``folder`` instead, to be put in the zip once, when they're whole (#773)."""
+    NAMES = ("options.txt", "config/iris.properties")
+
+    def __init__(self, z: zipfile.ZipFile, folder: Path):
+        self._zip, self._folder = z, folder
+
+    def __getattr__(self, name):
+        return getattr(self._zip, name)
+
+    def namelist(self) -> list[str]:
+        return self._zip.namelist() + [f"overrides/{n}" for n in self.NAMES if (self._folder / n).is_file()]
+
+    def open(self, name: str, mode: str = "r"):
+        rel = name.removeprefix("overrides/")
+        if mode != "w" or rel not in self.NAMES:
+            return self._zip.open(name, mode)
+        target = self._folder / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        return target.open("wb")
+
+
+def _pack_and_settings(joiner: "Joiner", pack: dict, z: zipfile.ZipFile) -> None:
+    """The modpack's own files, with the friend's resource packs and shaders switched on in its settings (as
+    Joiner.sync_mods does in a game's folder)."""
     from .friendextras import enable_packs
-    extras = [m for m in pack.get("mods", []) if m.get("extra")]
-    if not any(m.get("folder") in ("resourcepacks", "shaderpacks") for m in extras):
-        return
     with tempfile.TemporaryDirectory() as tmp:
-        enable_packs(Path(tmp), extras)
-        for p in Path(tmp).rglob("*"):
+        pack_files_into(joiner, pack, _SettingsAside(z, Path(tmp)))
+        enable_packs(Path(tmp), [m for m in pack.get("mods", []) if m.get("extra")])
+        for p in sorted(Path(tmp).rglob("*")):
             if p.is_file():
                 z.write(p, "overrides/" + p.relative_to(tmp).as_posix())
 
@@ -313,10 +335,9 @@ def build_mrpack(joiner: "Joiner", pack: dict, out_dir: Path) -> Path:
                               "env": {"client": "required", "server": "required" if m.get("side") != "client" else "unsupported"}})
             else:
                 z.writestr(f"overrides/{folder_of(m)}/{m['filename']}", data)
-        pack_files_into(joiner, pack, z)
+        _pack_and_settings(joiner, pack, z)
         if pack["address"]:
             z.writestr("overrides/servers.dat", servers_dat(pack))
-        _pack_settings(z, pack)
         z.writestr("modrinth.index.json", json.dumps({
             "formatVersion": 1, "game": "minecraft", "versionId": str(pack.get("updated") or "1"),
             "name": pack["name"], "summary": f"Plays on {pack['address']} (made by Craft Conductor)" if pack["address"] else "Made by Craft Conductor",
@@ -351,10 +372,9 @@ def build_curseforge(joiner: "Joiner", pack: dict, out_dir: Path) -> Path:
         from .join import folder_of
         for m, jar in fetch_mods(joiner, pack, Path(tmp)):
             z.write(jar, f"overrides/{folder_of(m)}/{m['filename']}")
-        pack_files_into(joiner, pack, z)
+        _pack_and_settings(joiner, pack, z)
         if pack["address"]:
             z.writestr("overrides/servers.dat", servers_dat(pack))
-        _pack_settings(z, pack)
         z.writestr("manifest.json", json.dumps({
             "minecraft": {"version": pack["minecraft"], "modLoaders": cf_loader_id(pack)},
             "manifestType": "minecraftModpack", "manifestVersion": 1, "name": pack["name"],

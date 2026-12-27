@@ -133,3 +133,36 @@ def test_launcher_imports_carry_the_packs_files(tmp_path, http):
             names = z.namelist()
             assert "overrides/kubegroovy/startup_scripts/items.groovy" in names and "overrides/config/pack.toml" in names
             assert names.count("overrides/servers.dat") == 1 and z.read("overrides/servers.dat") != b"the pack's own list"
+
+
+def test_the_packs_settings_are_in_a_launchers_file_once(tmp_path, http):
+    """With a resource pack or shader of the friend's, options.txt was in there twice: the pack's, and one with only
+    the friend's own in it (#773). It's one now, the same as Prism's."""
+    data = cf_pack(extra={"Over/options.txt": 'guiScale:2\nlang:nl_nl\nresourcePacks:["vanilla","file/Theirs.zip"]\n',
+                          "Over/config/iris.properties": "shaderPack=\nmaxShadowRenderDistance=16\n"})
+    extras = []
+    for kind, name in (("resourcepacks", "Faithful.zip"), ("shaderpacks", "BSL.zip")):
+        url = f"https://cdn.modrinth.com/data/X/versions/1/{name}"
+        http.files[url] = name.encode()
+        extras.append({"name": name, "filename": name, "folder": kind, "url": url, "sha1": hashlib.sha1(name.encode()).hexdigest(), "side": "client", "extra": True})
+    j = joiner(http, tmp_path)
+    j.sync_mods({**join.validate_pack(pack(pack_files=info_for(http, data))), "mods": extras}, tmp_path / "game")
+    names = ("options.txt", "config/iris.properties")
+    prism = [(tmp_path / "game" / n).read_text() for n in names]
+    assert "lang:nl_nl" in prism[0] and '["vanilla","file/Theirs.zip","file/Faithful.zip"]' in prism[0]
+    assert "maxShadowRenderDistance=16" in prism[1] and "shaderPack=BSL.zip" in prism[1]
+    for build in (launchers.build_mrpack, launchers.build_curseforge):
+        for mods in (extras, []):  # (without any, they're the pack's own)
+            p = {**join.validate_pack(pack(pack_files=info_for(http, data))), "mods": mods}
+            with zipfile.ZipFile(build(j, p, tmp_path)) as z:
+                assert [z.namelist().count("overrides/" + n) for n in names] == [1, 1]
+                got = [z.read("overrides/" + n).decode().replace("\r\n", "\n") for n in names]
+                assert got == prism if mods else "Faithful" not in got[0] and "shaderPack=\n" in got[1]
+                assert "overrides/config/pack.toml" in z.namelist()
+    # A Modrinth pack can have such a file twice itself: for everyone, and for players.
+    both = info_for(http, _zip({"overrides/options.txt": "guiScale:2\nlang:de_de\n", "client-overrides/options.txt": "guiScale:3\nlang:nl_nl\n",
+                                "modrinth.index.json": "{}"}), MR_URL, "modrinth")
+    with zipfile.ZipFile(launchers.build_mrpack(j, {**join.validate_pack(pack(pack_files=both)), "mods": extras}, tmp_path)) as z:
+        assert z.namelist().count("overrides/options.txt") == 1
+        options = z.read("overrides/options.txt").decode().split()
+        assert options[:2] in (["guiScale:2", "lang:de_de"], ["guiScale:3", "lang:nl_nl"]) and options[2:] == ['resourcePacks:["vanilla","file/Faithful.zip"]']

@@ -11994,5 +11994,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1423,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a server from a modpack that brings its own game settings (an options.txt in its overrides folder, with a language or GUI scale of its own). As a friend, open the invite link, add a resource pack and a shader, tick the Modrinth App and CurseForge, and set up. Import both files and start the game from each: it has the modpack's settings, and the resource pack and the shader are switched on. (#773)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
