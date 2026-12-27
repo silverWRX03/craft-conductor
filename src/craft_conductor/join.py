@@ -493,7 +493,7 @@ class Joiner:
         # The modpack's own configs and scripts, from the pack's file on its site (#288)
         from .modpack import ModpackError
         try:
-            if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say) is None:
+            if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say, [path(x) for x in wanted]) is None:
                 pack["pack_files"] = dict(packfiles.UNKNOWN)
         except HashMismatch as e:
             raise JoinError(f"{pack['pack_files']['name']} didn't match its checksum, so its files weren't installed") from e

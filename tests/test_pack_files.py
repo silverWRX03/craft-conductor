@@ -14,6 +14,7 @@ from craft_conductor.mods import curseforge as cf
 from craft_conductor.mods.modrinth import API as MODRINTH
 
 from test_friends import pack
+from test_friends_app import mod
 
 CF_URL = "https://edge.forgecdn.net/files/9001/big-pack-1.0.zip"
 MR_URL = "https://cdn.modrinth.com/data/PACK/versions/V1/big-pack-1.0.mrpack"
@@ -100,6 +101,35 @@ def test_a_friend_gets_the_packs_configs_and_scripts(tmp_path, http):
     j.sync_mods(join.validate_pack(pack()), game)
     assert not (game / "config" / "pack.toml").exists() and (game / "options.txt").read_text() == "guiScale:4"
     assert "pack_files" not in json.loads((game / join.MANIFEST).read_text())
+
+
+@pytest.mark.parametrize("name", ["core.jar", "Core.jar"], ids=["same name", "other capitals"])
+@pytest.mark.parametrize("version", ["1.0", "2.0"], ids=["same file", "a newer one"])
+@pytest.mark.parametrize("then", ["next version", "no pack"])
+def test_a_packs_own_mod_that_is_a_listed_one_now_stays(tmp_path, http, name, version, then):
+    """It was downloaded, and then taken away as the pack's old file (#783)."""
+    game, j = tmp_path / "game", joiner(http, tmp_path)
+    j.sync_mods(join.validate_pack(pack(pack_files=info_for(http, cf_pack("1", {"Over/mods/core.jar": "AAA 1.0"})))), game)
+    assert (game / "mods" / "core.jar").read_text() == "AAA 1.0"
+    listed = [{**mod(http, "AAA", version), "filename": name}]
+    newer = info_for(http, cf_pack("2"), CF_URL.replace("9001", "9002")) if then == "next version" else None
+    for _ in range(2):
+        j.sync_mods(join.validate_pack(pack(mods=listed, pack_files=newer)), game)
+        assert [(p.name.lower(), p.read_text()) for p in (game / "mods").iterdir()] == [("core.jar", f"AAA {version}")]
+    j.sync_mods(join.validate_pack(pack(pack_files=newer)), game)  # (and it goes when the server drops it)
+    assert not list((game / "mods").iterdir())
+
+
+@pytest.mark.parametrize("own", ["AAA 1.0", "changed"])
+def test_a_listed_mod_that_is_a_file_of_the_packs_own_now_stays(tmp_path, http, own):
+    game, j = tmp_path / "game", joiner(http, tmp_path)
+    j.sync_mods(join.validate_pack(pack(mods=[{**mod(http, "AAA", "1.0"), "filename": "core.jar"}], pack_files=info_for(http, cf_pack("1")))), game)
+    newer = info_for(http, cf_pack("2", {"Over/mods/core.jar": own}), CF_URL.replace("9001", "9002"))
+    for _ in range(2):
+        j.sync_mods(join.validate_pack(pack(pack_files=newer)), game)
+        assert {p.name: p.read_text() for p in (game / "mods").iterdir()} == {"core.jar": own}
+    j.sync_mods(join.validate_pack(pack(pack_files=info_for(http, cf_pack("3"), CF_URL.replace("9001", "9003")))), game)
+    assert not list((game / "mods").iterdir())
 
 
 def test_a_modrinth_packs_players_files_win(tmp_path, http):

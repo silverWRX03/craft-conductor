@@ -348,14 +348,18 @@ def _members(path: Path, kind: str, base: Path) -> tuple[zipfile.ZipFile, list[t
         raise
 
 
-def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[str], None] = print) -> int | None:
+def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[str], None] = print,
+         others: Iterable[str] = ()) -> int | None:
     """Put the pack's own files in ``game_dir`` (``info``: checked()). ``state`` is the game folder's
     record (join.MANIFEST): its ``pack_files`` says what was put there before, and is updated. Returns
-    how many files were written (0: up to date), or None when they couldn't be had now."""
+    how many files were written (0: up to date), or None when they couldn't be had now. ``others``: paths of the server's
+    mods and the friend's extras, there by now; one that was a file of the pack's own before stays (#783)."""
+    def remove(rels: set[str]) -> None:
+        _remove(game_dir, rels - set(others) - other_names(game_dir, rels, others).keys())
     before = state.get("pack_files") if isinstance(state.get("pack_files"), dict) else {}
     placed_before = {p for p in before.get("files") or [] if isinstance(p, str)}
     if info is None:  # (the server isn't on a pack any more)
-        _remove(game_dir, placed_before)
+        remove(placed_before)
         state.pop("pack_files", None)
         return 0
     if info == UNKNOWN:  # (it is on one: what's here stays, and stays noted)
@@ -398,7 +402,7 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
         listed = {p for p in before.get("listed") or [] if isinstance(p, str)}
         got, own, again = {p for p in placed_before & listed if (at := _inside(game_dir, p)) and at.is_file()}, theirs, set()
     placed |= got
-    _remove(game_dir, placed_before - placed)
+    remove(placed_before - placed)
     note(placed, own, again)
     return len(placed)
 
