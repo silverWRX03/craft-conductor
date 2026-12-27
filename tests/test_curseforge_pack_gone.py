@@ -93,6 +93,19 @@ def test_the_pack_goes_on_without_it(make_config, http, site, caplog, server_pac
     assert update(m).ok and jars(m) == {"core-1.0.jar"}
 
 
+@pytest.mark.parametrize("told", [False, True], ids=["its file gone too", "its file still told"])
+def test_the_pack_keeps_its_own_name(make_config, http, site, told):
+    """It was called after the mod that's gone (#774)."""
+    file = {**site.files[99], "displayName": "Short Lived 3.2"}
+    leaves(site, 99)
+    version = publish(site, 9001, [(11, 110), (99, 990)])
+    known = http.posts[f"{cf.API}/mods/files"]
+    http.posts[f"{cf.API}/mods/files"] = lambda body: {"data": known(body)["data"] + ([file] if told and 990 in body["fileIds"] else [])}
+    m, out = made(make_config, http, version)
+    assert out["name"] == m.config.modpack.name == "Big Pack 9001"
+    assert out["unavailable"] == ["Short Lived 3.2" if told else "CurseForge 99"]
+
+
 def test_nothing_is_gone_when_curseforge_knows_none_of_them(http, site):
     """An empty answer says nothing about any mod."""
     version = publish(site, 9001, [(11, 110), (99, 990)])

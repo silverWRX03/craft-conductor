@@ -274,8 +274,8 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
     mods, gone, listed, other = [], [], [], 0
     for x in entries:
         if projects and x["projectID"] not in projects:  # (its maker took it off CurseForge: the pack goes on without it, #727)
-            pid, f = str(x["projectID"]), files.get(x["fileID"]) or {}
-            gone.append({"path": f"mods/{pid}-{x['fileID']}.jar", "name": f.get("displayName") or f"CurseForge {pid}", "slug": "",
+            pid, its = str(x["projectID"]), files.get(x["fileID"]) or {}
+            gone.append({"path": f"mods/{pid}-{x['fileID']}.jar", "name": its.get("displayName") or f"CurseForge {pid}", "slug": "",
                          "source": "curseforge", "project_id": pid, "version_id": str(x["fileID"]), "version": "", "channel": None,
                          "minecraft": [minecraft], "loaders": [loader], "required": False, "manual": False, "url": "",
                          "included_on_server": False, "for_friends": False, "gone": True})
