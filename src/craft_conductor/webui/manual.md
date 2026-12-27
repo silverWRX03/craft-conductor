@@ -715,7 +715,8 @@ After that, double-clicking the file works.
 #### When the server updates
 
 - Click the invite link again and press **Open in Craft Conductor**. Or open Craft Conductor and press **Update** next to the server under **Servers you've joined**.
-- **Update** starts with the launchers you set the server up in ticked.
+- Close Minecraft first: while the game is open, **Update** changes nothing and says so.
+- **Update** starts with the launchers you set the server up in ticked. When only some of them are behind (one failed the last time), it starts with just those.
 - Craft Conductor checks your servers when it opens, and marks the ones that **changed** (a new Minecraft, different mods, a newer modpack or a new address), so you know when to update.
 - Mods you downloaded by hand are your own files, so Craft Conductor doesn't delete them. When the server doesn't use one any more, the page names the old file at the end: delete it from the mods folder yourself.
 - If some of your extras don't work on the new Minecraft yet, it tells you first. **Continue** removes those mods and switches those shaders or resource packs off. Their files stay, and it asks this once: you can switch them back on and press **Update**, but the game may crash. **Cancel** keeps everything as it is, but you can't join the updated server until you continue.
