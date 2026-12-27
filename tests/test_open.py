@@ -1,5 +1,7 @@
 """'Open folder' buttons: only on the server's own computer, only craft-conductor's own folders."""
 
+import pytest
+
 from craft_conductor import opener
 
 from test_hub import login
@@ -30,6 +32,22 @@ def test_open_folders(hub_env, monkeypatch):
     assert c.post("/api/servers/alpha/open", {"what": "mods"}, headers=via_proxy)[0] == 403
     assert c.post("/api/hub/open", {"what": "home"}, headers=via_proxy)[0] == 403
     assert len(opened) == before
+
+
+@pytest.mark.parametrize("loader, folder", [("paper", "plugins"), ("purpur", "plugins"), ("neoforge", "mods")])
+def test_the_folder_the_server_loads_from(hub_env, monkeypatch, loader, folder):
+    """"Plugins folder" opened an empty mods folder, made for it, where nothing is loaded from (#786)."""
+    from craft_conductor.loaders import LOADERS
+    hub, c = hub_env
+    login(c)
+    opened = []
+    monkeypatch.setattr(opener, "open_path", lambda p: opened.append(p) or True)
+    m = hub.get("alpha").m
+    m.loader = LOADERS[loader](m.http, m.mojang)
+    before = {p.name for p in m.server_dir.iterdir()}
+    assert c.post("/api/servers/alpha/open", {"what": "mods"})[0] == 200
+    assert opened == [m.server_dir / folder] == [m.mods_dir] and opened[0].is_dir()
+    assert {p.name for p in m.server_dir.iterdir()} == before | {folder}
 
 
 def test_play_on_this_computer(hub_env, monkeypatch):

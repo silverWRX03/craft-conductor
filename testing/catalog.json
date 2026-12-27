@@ -12114,5 +12114,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1432,
+    "section": "0.31.5 candidate fixes",
+    "step": "On the server's own computer, on a Paper server without a mods folder, open Plugins and press Plugins folder: the folder plugins opens, and no mods folder is made. The same on a Purpur server. On a Fabric server, Mods folder opens mods. (#786)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
