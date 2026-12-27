@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from craft_conductor import access, push, users as usersmod, webauth, webpush
+from craft_conductor import access, push, transfer, users as usersmod, webauth, webpush
 from craft_conductor.config import ConfigError
 
 from test_hub import reset_here, login
@@ -281,8 +281,25 @@ def test_folders_are_hidden_wherever_they_are():
         assert access.redact(text, home="") == text
 
 
+@pytest.mark.parametrize("name", ["Alpha", "Bob's Big World", "Club (old)", "St. Mary (2 MB)", "It's v1.2 (new). Ok", "Rückkehr Café"])
+@pytest.mark.parametrize("folder", ["E:\\exports\\alpha\\", "E:/My exports/Bob's (old) v1.2 files/alpha/", "\\\\nas\\all of it\\alpha\\",
+                                    "/mnt/exports/alpha/", "/media/My disk/Bob's (3 MB) v1.2 files/alpha/"])
+def test_an_exports_whole_name_is_said(name, folder):
+    file = transfer.export_name(name)
+    assert file.startswith(name + " 20")
+    for file in (file, file.replace(".craft-conductor.zip", " (2).craft-conductor.zip")):  # (the second in the same minute)
+        shown = f"exported 3 files to [folder hidden]{folder[-1]}{file} (0 MB)"
+        assert access.redact(f"exported 3 files to {folder}{file} (0 MB)", home="") == shown
+        assert access.redact(shown, home="") == shown
+
+
+def test_the_folder_of_a_backups_copy_is_hidden_whole():
+    for folder in (r"F:\second copies\My server (old)", "/media/usb/Bob's server v1.2 files"):
+        assert access.redact(f"backup made: a.tar.gz (copied to {folder})", home="") == "backup made: a.tar.gz (copied to [folder hidden])"
+
+
 def test_hiding_folders_in_a_long_line_takes_no_time():
-    for bit in ("/a", "/a/ ", "/a ", "D:\\", "D:\\a ", "\\\\", "'/a/b", "(/a/b", "a ", ": /a/b", "couldn't copy the backup to /a/b"):
+    for bit in ("/a", "/a/ ", "/a ", "D:\\", "D:\\a ", "\\\\", "'/a/b", "(/a/b", "a ", ": /a/b", "couldn't copy the backup to /a/b", "exported 1 files to /a/b", "(copied to /a/b"):
         text, start = bit * (40_000 // len(bit)), time.perf_counter()
         access.redact(text, home="")
         assert time.perf_counter() - start < 2, bit
@@ -303,7 +320,7 @@ def test_a_servers_activity_hides_folders_on_another_drive(hub_env):
         [(new, new) for _, new in WHEREVER]
     assert access.server_answer(access.Subject("owner"), "alpha", "/api/events", events) == events
     assert access.message_answer(someone, "alpha", said) == shown
-    # A Java to choose is known by its path: the list says it as before.
+    # (its path is what choosing it sends back)
     java = {"found": [{"path": r"D:\java\21\bin\java.exe"}]}
     assert access.server_answer(someone, "alpha", "/api/java", java) == java
 

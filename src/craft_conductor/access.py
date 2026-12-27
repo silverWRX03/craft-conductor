@@ -489,6 +489,9 @@ _FOLDER = re.compile(_ROOT + r"(?:[^\\/:*?\"<>|\r\n]*[^\\/:*?\"<>|\s][\\/]+)*[^\
 _CLOSED_IN = re.compile(r"(?<=')" + _ROOT + r"[^'\r\n]*(?=')|(?<=\")" + _ROOT + r"[^\"\r\n]*(?=\")|(?<=\()" + _ROOT + r"[^()\r\n]*(?=\))")
 _COPY_FOLDER = re.compile(r"(couldn't copy the backup to )" + _ROOT + r"[^\r\n]{0,400}?(?=: )"
                           r"|(?:^|(?<=: ))" + _ROOT + r"[^\r\n]{0,400}?(?= isn't there \(is the drive plugged in\?\))", re.M)
+# (an export's name is the server's, with spaces: it ends where the sentence says its size. The folder of a backup's copy, at the bracket)
+_EXPORTED = re.compile(r"(\bexported \d+ files to )(" + _ROOT + r"[^\r\n]{0,4000})(?= \(\d+ MB\))")
+_COPIED = re.compile(r"(\(copied to )(" + _ROOT + r"[^\r\n]{0,4000})(?=\))")
 _FILE_NAME = re.compile(r"[\\/][^\\/]*\.\w{1,12}\.?$")
 
 
@@ -519,6 +522,8 @@ def hide_folders(text: str, home: str | None = None, roots=()) -> str:
     """Only the folders (and _OWNERS): for text whose numbers matter (a Java's version can look like an address)."""
     text = _hide_known(text, home, roots)
     text = _COPY_FOLDER.sub(lambda m: (m[1] or "") + "[folder hidden]", text)
+    text = _EXPORTED.sub(lambda m: m[1] + _hidden(m[2]), text)
+    text = _COPIED.sub(r"\1[folder hidden]", text)
     text = _CLOSED_IN.sub(lambda m: _hidden(m[0]), text)
     return _FOLDER.sub(lambda m: _hidden(m[0]), text)
 
@@ -564,7 +569,7 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
                                      for e in result.get("events", []) if isinstance(e, dict)]}
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
-    if path == "/api/java":  # (choosing one of these sends its path back, so one on another drive is said: java_use knows it by this name)
+    if path == "/api/java":  # (its path is what choosing it sends back: java_use)
         return _scrub(result, hide=_hide_known)
     if path == "/api/setup" and "server_dir" in result:
         # (whose port a modpack wanted: that may be a server this person wasn't invited to)
