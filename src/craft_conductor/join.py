@@ -448,13 +448,20 @@ class Joiner:
             by_hand = {x for x in state.get("by_hand") or [] if isinstance(x, str)}
         except (OSError, ValueError):
             state, placed, by_hand = {}, set(), set()
-        wanted, fetched = set(), 0
-        for m in pack.get("mods", []):
-            folder = folder_of(m)
-            dest = game_dir / folder / m["filename"]
+        from . import packfiles
+        noted = [m["filename"] if folder_of(m) == "mods" else f"{folder_of(m)}/{m['filename']}" for m in pack.get("mods", [])]
+        wanted, fetched, gone_packs = set(noted), 0, []
+        # One that only got other capitals is the same file on most computers: it gets its new name, and stays (#776).
+        def path(here: str) -> str:
+            return here if "/" in here else f"mods/{here}"
+        for old, new in packfiles.other_names(game_dir, map(path, placed), map(path, wanted)).items():
+            packfiles.rename_to(game_dir, new)
+            placed = placed - {old, old.removeprefix("mods/")} | {new.removeprefix("mods/")}
+            if new.startswith("resourcepacks/"):
+                gone_packs.append(old.rpartition("/")[2])  # (its old name goes from the game's settings)
+        for m, here in zip(pack.get("mods", []), noted):
+            dest = game_dir / folder_of(m) / m["filename"]
             dest.parent.mkdir(parents=True, exist_ok=True)
-            here = m["filename"] if folder == "mods" else f"{folder}/{m['filename']}"
-            wanted.add(here)
             if dest.exists() and m.get("sha1") and sha1_file(dest) == m["sha1"]:
                 continue
             self.say(f"  downloading {m['name']}")
@@ -468,7 +475,6 @@ class Joiner:
                 state["mods"] = sorted(placed)
                 _write_json(manifest_path, state)
         removed = 0
-        gone_packs = []
         for old in placed - wanted:
             folder, _, name = old.rpartition("/")
             if folder == "resourcepacks":
@@ -478,12 +484,12 @@ class Joiner:
                 removed += 1
         # A mod to download by hand is the friend's own file: one the server doesn't use any more is named, not deleted.
         asked = {n for n in (str(m.get("filename") or "") for m in pack.get("manual", [])) if _JAR.fullmatch(n)}
-        self.old_files = sorted(n for n in by_hand - asked - wanted if _JAR.fullmatch(n) and (mods_dir / n).is_file())
+        same = packfiles.other_names(mods_dir, by_hand, asked | wanted)
+        self.old_files = sorted(n for n in by_hand - asked - wanted - same.keys() if _JAR.fullmatch(n) and (mods_dir / n).is_file())
         for name in self.old_files:
             self.say(f"  delete {name} yourself, from {mods_dir}: the server doesn't use it any more")
         state["by_hand"] = sorted(asked.union(self.old_files))
         # The modpack's own configs and scripts, from the pack's file on its site (#288)
-        from . import packfiles
         from .modpack import ModpackError
         try:
             if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say) is None:
