@@ -37,27 +37,45 @@ const SETUP_PRESETS = [
     loader: "paper", mods: [], memory: [3, 6] },
   { icon: "📦", svg: "box", name: "A modpack", desc: "Browse Modrinth or CurseForge modpacks.", modpack: true },
 ];
+let presetNewest = { loader: "", found: null };  // (the newest Minecraft a card asked for: the next card waits for the same answer)
+// Only the last card pressed counts (#787): its mods are all in the form at once, in a list of their own. A card that's still
+// having its mods checked stops when that isn't the form's list any more, and adds nothing to what's chosen by hand meanwhile.
+function presetMods(mods) {
+  const list = new Map(mods.map(([slug, name]) => [slug, { name, required: true, explicit: true, by: new Set(), bad: "", channel: null, resolvedChannel: null }]));
+  // (a check of the mods that were there, still on its way, says nothing about these; nor is there anything that changed)
+  Object.assign(setupState, { mods: list, localMods: [], modChanges: null, recheckGen: (setupState.recheckGen || 0) + 1, recheckBefore: mods.length ? new Map() : null });
+  return list;
+}
 async function applyPreset(p, opts) {
-  if (p.modpack) { openBrowser({ type: "modpack", target: "setup", loader: "" }); return; }
+  if (p.modpack) { openBrowser({ type: "modpack", target: "setup", loader: "", card: "1" }); return; }
   const st = setupState;
   setupChoosePack(null);
-  Object.assign(st, { loader: p.loader, minecraft: "latest", followNewest: null, localMods: [], friends: true, presetName: p.name });  // (friends' download: always)
-  st.mods.clear();
+  Object.assign(st, { loader: p.loader, minecraft: "latest", followNewest: null, friends: true, presetName: p.name });  // (friends' download: always)
   const [lo, hi] = p.memory;
   st.memory_gb = Math.max(lo, Math.min(hi, opts.memory_gb || lo));
-  if (p.mods.length && st.newestFor !== p.loader) await setupFindNewest(p.loader, () => {});  // (the mods are checked on it)
-  for (const [slug, name] of p.mods) await setupAddMod(slug, name);
+  const mods = presetMods(p.mods);
+  setupChanged();
+  if (mods.size) {
+    if (st.newestFor !== p.loader) presetNewest = { loader: p.loader, found: setupFindNewest(p.loader, () => {}) };
+    if (presetNewest.loader === p.loader) await presetNewest.found;  // (the mods are checked on it)
+    if (st.mods !== mods) return;
+    st.recheckBefore = null;
+  }
+  for (const [slug] of p.mods) {
+    await setupCheckMod(slug);
+    if (st.mods !== mods) return;
+  }
   // A quick start works on the first try: for the weeks after a Minecraft release, while its mods catch up,
   // it starts on the newest Minecraft they all have a build for, and moves up once they're ready (#465).
   const waiting = [...st.mods.values()].filter((m) => m.conflict && m.conflict.minecraft);
   const works = waiting.length ? waiting.map((m) => m.conflict.suggestions || []).reduce((a, b) => a.filter((v) => b.includes(v))) : [];
-  if (st.presetName === p.name && works.length) {
+  if (st.presetName === p.name && st.minecraft === "latest" && works.length) {
     Object.assign(st, { minecraft: works[0], followNewest: works[0] });  // (until another version is picked)
     await setupRecheckMods();
   }
-  toast(t("Starting point: {name}.").replace("{name}", () => t(p.name)));
+  if (st.presetName === p.name) toast(t("Starting point: {name}.").replace("{name}", () => t(p.name)));  // (else: another type or a pack was picked)
   setupChanged();
-  if (current && current.refresh) current.refresh();
+  if ((currentName === "new" || currentName === "setup") && current && current.refresh) current.refresh();  // (not another page, opened meanwhile)
 }
 
 // The explorable map: the previewed world in tiles, dragged around and zoomed (from 4 pixels a
@@ -829,6 +847,7 @@ function browserPanel(params, host) {
       const tagged = v.loaders.find((l) => ["fabric", "neoforge", "forge", "quilt"].includes(l));
       const pack = { project: p.id, source: p.source, version_id: v.id, name: p.name, version: v.name, icon: p.icon,
         minecraft: info.minecraft || v.minecraft[0] || "", loader: info.loader || tagged || "vanilla" };
+      if (params.get("card") && setupState.presetName) presetMods([]);  // (Quick start's own card for one: the card before it doesn't count)
       if (host) host.pickPack(pack, info);
       else {
         setupChoosePack(pack);

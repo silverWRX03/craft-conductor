@@ -12010,5 +12010,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1436,
+    "section": "0.31.5 candidate fixes",
+    "step": "Open New server and, under Quick start, press New lands to explore and right after it Smooth survival. Wait for the message: there's one, \"Starting point: Smooth survival.\", and under Customize version, mods or world the mods are only Lithium, FerriteCore and Krypton (no Terralith). Do the same with New lands to explore and then Vanilla Minecraft with friends: the type is Vanilla and there are no mods. Then press Smooth survival, open Custom setup at once and pick another Minecraft version: it stays as you picked it. (#787)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
