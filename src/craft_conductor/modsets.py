@@ -176,7 +176,7 @@ def restore(cfg, name: str, minecraft: str | None = None) -> str:
     save(cfg, f"Before {name}"[:60], minecraft)
     theirs = _players_before(cfg, entry, only)  # (it goes on the server too now: friends keep it, #627)
     path = cfg.path
-    original = path.read_bytes()  # (put back exactly as it was if anything goes wrong)
+    original = configmod.read_text(path)  # (put back as it was if anything goes wrong)
     try:
         configmod.set_mods(path, [ModSpec(m["source"], m["id"], required=m["required"], channel=m["channel"],
                                           datapack=m["datapack"], pack=from_pack(m)) for m in entry["mods"]])
@@ -187,6 +187,6 @@ def restore(cfg, name: str, minecraft: str | None = None) -> str:
                 configmod.set_value(path, "client", key, json.dumps(then))
         configmod.parse(cfg.root, tomllib.loads(configmod.read_text(path)))  # still a valid config
     except Exception:
-        path.write_bytes(original)
+        configmod.write_text(path, original)
         raise
     return f"switched to {name!r}: {len(entry['mods'])} mod(s), installed with the next update"

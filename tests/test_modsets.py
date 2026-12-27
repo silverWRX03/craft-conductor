@@ -198,3 +198,26 @@ def test_a_list_from_another_server_brings_no_modpack(make_config):
     for bad in ({"client_only": "modrinth:AAA"}, {"client_skip": {"a": 1}}):
         with pytest.raises(modsets.ModSetError):
             modsets.check({"name": "Bad", "mods": [], **bad})
+
+
+def test_a_full_disk_while_a_switch_is_undone_leaves_the_settings_file_whole(make_config, monkeypatch):
+    """The disk fills as the lists are switched: the settings file was written over in place then, and left empty (#757)."""
+    from test_setup import fill_the_disk
+    cfg = make_config([ModSpec("modrinth", "lithium")])
+    modsets.save(cfg, "One")
+    configmod.set_mods(cfg.path, [ModSpec("modrinth", "sodium")])
+    cfg = configmod.load(cfg.root)
+    with monkeypatch.context() as m:
+        def full(*a, **k):
+            fill_the_disk(m)
+            cfg.path.with_name("more").write_text("x")
+        m.setattr(configmod, "set_client_mods", full)
+        with pytest.raises(OSError, match="No space left"):
+            modsets.restore(cfg, "One")
+    assert [x.id for x in configmod.load(cfg.root).mods] in (["lithium"], ["sodium"])
+    # Anything else that goes wrong: as it was.
+    before = cfg.path.read_bytes()
+    monkeypatch.setattr(configmod, "set_client_mods", lambda *a, **k: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        modsets.restore(cfg, "One")
+    assert cfg.path.read_bytes() == before

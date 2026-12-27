@@ -68,7 +68,7 @@ def scaffold(root: Path, loader: str, minecraft: str, server_dir: str | None = N
         except ConfigError:  # (one that can't be read is what --force is for)
             pass
     root.mkdir(parents=True, exist_ok=True)
-    path.write_text(configmod.render_template(loader, minecraft))
+    configmod.write_text(path, configmod.render_template(loader, minecraft))
     if server_dir:
         configmod.set_value(path, "server", "dir", json.dumps(Path(server_dir).resolve().as_posix()))
     cfg = configmod.load(root)

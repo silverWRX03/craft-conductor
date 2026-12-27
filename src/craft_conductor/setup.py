@@ -1252,7 +1252,7 @@ def write_settings(root: Path, spec: SetupSpec) -> configmod.Config:
     backups_dir = _kept_backups_dir(path)
     reach_way = spec.reach or _kept_reach(path)
     root.mkdir(parents=True, exist_ok=True)
-    path.write_text(configmod.render_template(spec.loader, spec.minecraft))
+    configmod.write_text(path, configmod.render_template(spec.loader, spec.minecraft))
     if backups_dir is not None:  # (the folder chosen for backups, set when the server was made: #282)
         configmod.set_value(path, "backups", "dir", configmod.toml_string(backups_dir))
     configmod.set_value(path, "server", "memory", json.dumps(f"{spec.memory_gb}G"))
