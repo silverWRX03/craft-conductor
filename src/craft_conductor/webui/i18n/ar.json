@@ -4561,6 +4561,7 @@
   "the server's owner is fixing its mods so that Minecraft starts with them.": "يصلح مالك الخادم إضافاته كي يبدأ Minecraft بها.",
   "Try again later (the same invite works)": "حاول مجددًا لاحقًا (تبقى الدعوة نفسها صالحة)",
   "{mod} didn't match its checksum, so it wasn't installed": "لم يطابق {mod} مجموع التحقق الخاص به، لذا لم يُثبَّت",
+  "its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again": "ملفاته قيد الاستخدام: أغلق Minecraft (والمشغّل أيضًا إن لم يفد ذلك)، ثم حدِّث مرة أخرى",
   "couldn't read {file} ({error}); open and close the Minecraft Launcher, then try again": "تعذّرت قراءة {file} ({error})؛ افتح مشغّل Minecraft وأغلقه، ثم حاول مجددًا",
   "Prism Launcher isn't installed (or hasn't been opened yet)": "Prism Launcher غير مثبّت (أو لم يُفتح بعد)",
   "there's no invite to ask with": "لا توجد دعوة للطلب بها",
