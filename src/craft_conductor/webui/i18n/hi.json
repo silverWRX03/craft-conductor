@@ -5435,5 +5435,6 @@
   "start the server first: PvP, monsters, the Nether and command blocks can only be changed while it runs": "पहले सर्वर शुरू करें: PvP, राक्षस, नेदर और कमांड ब्लॉक केवल उसके चलते समय बदले जा सकते हैं",
   "The server didn't say in time what this is. Open this page again in a moment.": "सर्वर ने समय पर नहीं बताया कि यह क्या है। थोड़ी देर में यह पेज फिर से खोलें।",
   "Only the owner can pick a world or upload files here": "यहाँ केवल मालिक ही दुनिया चुन सकता है या फ़ाइलें अपलोड कर सकता है",
-  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "इम्पोर्ट नहीं हो सका: कोई दूसरा प्रोग्राम (जैसे एंटीवायरस) इसकी एक नई फ़ाइल खोले हुए है; कुछ मिनट बाद फिर कोशिश करें"
+  "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "इम्पोर्ट नहीं हो सका: कोई दूसरा प्रोग्राम (जैसे एंटीवायरस) इसकी एक नई फ़ाइल खोले हुए है; कुछ मिनट बाद फिर कोशिश करें",
+  "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "फ़ाइलें ले जाना बीच में रुक गया, और अभी सब वापस अपनी जगह नहीं रखी जा सकीं: शायद डिस्क भरी है, या किसी दूसरे प्रोग्राम ने कोई फ़ाइल खोल रखी है। Craft Conductor अगली बार खुलने पर फिर कोशिश करेगा।"
 }

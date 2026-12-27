@@ -175,6 +175,7 @@ its fix will say which version it's in.
 - Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
 - When Craft Conductor was closed, or the computer went off, while a server was being imported, half a server stayed on the list as an ordinary one. It still used the first server's own backups folder, where its backups pushed out the good ones, or even its server folder. And when the disk was full in the last steps, the page said that the import had failed, but the server was there the next time. A server is on the list now only once all of it is in, and what an import that was cut off left is removed at the next start (#745).
+- When a move of the servers' or the backups' folder was cut off at one of its last steps (the power went, or the disk was full), Craft Conductor said that everything was put back, but servers or backups were missing from the list, with their files in the other folder. The next time it's opened, the move is finished now if it was that far, and undone if not, so the list and the folders always agree (#751).
 
 ## 0.31.4 (2026-12-19)
 

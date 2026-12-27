@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import functools
@@ -70,24 +71,37 @@ def write_text(path: Path, text: str) -> None:
     """Write craft-conductor.toml's text (UTF-8; this computer's own line endings, as before), whole:
     a finished copy replaces it, so nothing reads it half-written. Once it holds a secret, the copy is
     made this account's before the secret goes in."""
+    with _edit_lock:
+        tmp, target = _write_beside(path, text)
+        _put_in_place(tmp, target)
+
+
+def _write_beside(path: Path, text: str) -> tuple[Path, Path]:
     target = path.resolve() if path.is_symlink() else path  # (a linked file stays linked)
     tmp = target.with_name(f".{target.name}.{os.getpid()}.{threading.get_ident()}.tmp")
-    with _edit_lock:
-        try:
-            if _SECRET_LINE.search(text):
-                os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
-                private.protect(tmp)
-            tmp.write_text(text, encoding="utf-8")
-            for attempt in range(8):  # (put in place whole; on Windows antivirus may hold it a moment)
-                try:
-                    os.replace(tmp, target)
-                    break
-                except PermissionError:
-                    if attempt == 7:
-                        raise
-                    time.sleep(0.1 * (attempt + 1))
-        finally:
-            tmp.unlink(missing_ok=True)
+    try:
+        if _SECRET_LINE.search(text):
+            os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+            private.protect(tmp)
+        tmp.write_text(text, encoding="utf-8")
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return tmp, target
+
+
+def _put_in_place(tmp: Path, target: Path) -> None:
+    try:
+        for attempt in range(8):  # (put in place whole; on Windows antivirus may hold it a moment)
+            try:
+                os.replace(tmp, target)
+                break
+            except PermissionError:
+                if attempt == 7:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def _holds_secret(data: dict) -> bool:
@@ -1103,6 +1117,39 @@ def unset_value(path: Path, table: str, key: str) -> bool:
     if new != text:
         write_text(path, new)
     return new != text
+
+
+@contextlib.contextmanager
+def ready_values(literals: dict[Path, str | None], table: str, key: str):
+    """``set_value`` (None: ``unset_value``) in several files, written beside each of them here: a full disk stops it now.
+    Gives what puts them all in place, which takes no more room: the files where that didn't work."""
+    def edited(path: Path) -> tuple[str, str]:
+        text, literal = read_text(path), literals[path]
+        return text, without_value(text, table, key) if literal is None else with_value(text, table, key, literal)
+
+    def put() -> list[Path]:
+        failed = []
+        for path, (text, tmp, target) in ready.items():
+            try:
+                with _edit_lock:
+                    if read_text(path) == text:
+                        _put_in_place(tmp, target)
+                    else:  # (something else was set in it meanwhile)
+                        write_text(path, edited(path)[1])
+            except (OSError, ConfigError) as e:
+                log.warning("couldn't change %s: %s", path, e)
+                failed.append(path)
+        return failed
+    ready: dict[Path, tuple[str, Path, Path]] = {}
+    try:
+        for path in literals:
+            text, new = edited(path)
+            if new != text:
+                ready[path] = (text, *_write_beside(path, new))
+        yield put
+    finally:
+        for _, tmp, _ in ready.values():
+            tmp.unlink(missing_ok=True)
 
 
 def without_value(text: str, table: str, key: str) -> str:
