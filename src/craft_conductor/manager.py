@@ -876,6 +876,7 @@ class Manager:
                                "run `craft-conductor init --accept-eula` or set eula=true yourself")
         self.check_left_running()
         proc = self.new_process(lock)
+        proc.minecraft = (lock or self.lock).minecraft
         from .diagnose import diagnose, last_report
         proc.reports_since = self.last_start_since = last_report(self.server_dir)
         pinghelper.sync(self, lock)  # (before the start: mods load only then)
@@ -1236,6 +1237,9 @@ class Manager:
             if prepare is not None:
                 prepare()
             new_lock = self._swap(staged, plan)
+            if make_backup and changes.minecraft:
+                from . import worldtools
+                worldtools.note_update(self.config.state_dir, self.server_dir, old_mc, new_mc)
             if will_boot:
                 self._report("boot")
                 proc = self.start_server(new_lock)

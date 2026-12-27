@@ -11866,5 +11866,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1401,
+    "section": "0.31.5 candidate fixes",
+    "step": "A server on Minecraft 1.21.8 (or older) with PvP and monsters off in its settings and command blocks never touched. Update it to 1.21.11 or newer and start it. Settings, Advanced server settings, shows PvP, monsters and command blocks off and the Nether on; in the server's console, gamerule pvp, gamerule spawn_monsters and gamerule command_blocks_work each say false. Switch PvP on there and restart the server: it stays on. (#759)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

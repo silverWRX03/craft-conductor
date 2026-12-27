@@ -527,7 +527,7 @@ Nothing changes until you press **Save settings**. It stays at the bottom of the
 - **CPU cores it may use:** **All** (the default), or a number: the server then only uses that many of the computer's cores, leaving the others for other servers and everything else. Not on Macs (macOS doesn't allow it).
 - **Lower priority:** the computer serves this server after everything else when it's busy. Good for a server friends use now and then, next to your main one.
 
-**PvP, monsters, the Nether and command blocks** (under **Advanced server settings**): from Minecraft 1.21.9 on, the world keeps these as game rules, and `server.properties` no longer decides them. The switches show what the running game uses, and a change works at once, without a restart. While the server is off they're greyed out: start it to see and change them. **Spawn animals** and **Spawn villagers** do nothing any more from Minecraft 1.21.2 on, so they're greyed out there.
+**PvP, monsters, the Nether and command blocks** (under **Advanced server settings**): from Minecraft 1.21.9 on, the world keeps these as game rules, and `server.properties` no longer decides them. The switches show what the running game uses, and a change works at once, without a restart. While the server is off they're greyed out: start it to see and change them. When an update takes the server from an older Minecraft to 1.21.9 or newer, Craft Conductor sets them in the game as `server.properties` had them, at the first start. **Spawn animals** and **Spawn villagers** do nothing any more from Minecraft 1.21.2 on, so they're greyed out there.
 
 **Schedule:** the server's hours, scheduled restart and backups have their own page now (see **Schedule**).
 
