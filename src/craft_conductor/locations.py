@@ -146,7 +146,12 @@ def unfinished(servers: Path, state_dir: Path) -> list[Path]:
     found = []
     try:
         for outer in servers.glob(UNFINISHED + "*"):
-            if folders.link_stat(os.lstat(outer)) or not (outer / UNFINISHED_NOTE).is_file():
+            if folders.link_stat(os.lstat(outer)):
+                continue
+            if re.fullmatch(re.escape(UNFINISHED) + r"\d*", outer.name) and _only_begun(outer):
+                found.append(outer)
+                continue
+            if not (outer / UNFINISHED_NOTE).is_file():
                 continue
             note = private.read_json(outer / UNFINISHED_NOTE)
             if isinstance(note, dict) and note.get("for") == _norm(state_dir):
@@ -156,16 +161,22 @@ def unfinished(servers: Path, state_dir: Path) -> list[Path]:
     return found
 
 
+def _only_begun(outer: Path) -> bool:
+    """Cut off as its note was made: there's nothing in it, or only that note, still empty."""
+    return outer.is_dir() and all(p.name == UNFINISHED_NOTE and p.is_file() and not p.stat().st_size for p in outer.iterdir())
+
+
 def drop_unfinished(outer: Path) -> None:
     """Delete one, as far as it can be now: the note goes last, so that the next start tries again. Anything in it
     that isn't ours stays."""
     from .removal import gone
     try:
-        name = private.read_json(outer / UNFINISHED_NOTE)["folder"]
-        inner = outer / name
-        if not re.fullmatch("x+", name) or os.path.lexists(inner) and (folders.link_stat(os.lstat(inner)) or not gone(inner)):
-            return
-        (outer / UNFINISHED_NOTE).unlink()
+        if not _only_begun(outer):
+            name = private.read_json(outer / UNFINISHED_NOTE)["folder"]
+            inner = outer / name
+            if not re.fullmatch("x+", name) or os.path.lexists(inner) and (folders.link_stat(os.lstat(inner)) or not gone(inner)):
+                return
+        (outer / UNFINISHED_NOTE).unlink(missing_ok=True)
         outer.rmdir()
     except (OSError, KeyError, TypeError) as e:
         log.warning("couldn't delete all of %s, the next start tries again: %s", outer, e)
