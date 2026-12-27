@@ -12062,7 +12062,7 @@
   {
     "id": 1412,
     "section": "0.31.5 candidate fixes",
-    "step": "Set up a friend's game (Prism) for a throwaway server on a Minecraft that a small resource pack and a shader both have a version for, with those two under Your extras. Update the server to a Minecraft they have no version for, and press Update at the friend's: it says that both are switched off. Press Continue: both files are still in the game's resourcepacks and shaderpacks folders, and off in the game. Press Update again: no question. Switch the resource pack on in the list, press OK, then Update: no question, and the game starts with it on (it says that it's made for another version). (#767)",
+    "step": "Set up a friend's game (Prism) for a throwaway server on a Minecraft that a small resource pack and a shader both have a version for, with those two under Your extras. Update the server to a Minecraft they have no version for, and press Update at the friend's: it says that both are switched off. Press Continue: both files are still in the game's resourcepacks and shaderpacks folders, and off in the game. Press Update again: no question. Switch the resource pack on in the list, press OK, then Update: no question, and the game starts with it on (it says that it's made for another version). Then close Craft Conductor and, in .minecraft/craft-conductor/extras/<the server's name>.json, change the last letters of that resource pack's \"url\", so that nothing is there. Update with only the Modrinth App ticked: it says ready, the progress says that it couldn't get the resource pack just now, and the pack is still in your list. (#767)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

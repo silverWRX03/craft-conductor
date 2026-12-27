@@ -342,14 +342,14 @@ def enable_packs(game_dir: Path, entries: list[dict], gone: tuple[str, ...] = ()
         lines = opts.read_text(encoding="utf-8", errors="replace").splitlines() if opts.exists() else []
 
         def listed(key: str) -> list[str]:
-            current: list[str] = []
+            current = None
             for line in lines:
                 if line.startswith(key):
                     try:
-                        current = [str(x) for x in json.loads(line.split(":", 1)[1])]
+                        current = json.loads(line.split(":", 1)[1])
                     except ValueError:
-                        current = []
-            return current
+                        current = None
+            return [str(x) for x in current] if isinstance(current, list) else []
         current = listed("resourcePacks:")
         mine = {f"file/{e['filename']}" for e in packs} | {f"file/{g}" for g in gone}
         on = [f"file/{e['filename']}" for e in packs if e.get("enabled", True)]

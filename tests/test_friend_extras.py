@@ -1,11 +1,12 @@
 """A friend's own shaders, resource packs and mods, and what happens when the server updates."""
 
 import json
+import zipfile
 
 import pytest
 
 from craft_conductor import friendextras, join, joinui
-from craft_conductor.http import HttpError
+from craft_conductor.http import HashMismatch, HttpError
 from craft_conductor.mods.modrinth import API
 
 from test_friends import pack
@@ -159,6 +160,96 @@ def test_a_pack_that_left_modrinth_stays_too(tmp_path, http, modrinth):
     data, _ = friendextras.apply_changes(store, pack(), problems)
     entries, problems = friendextras.resolve(http, data, pack(), set())
     assert problems == [] and [(e["filename"], e["enabled"]) for e in entries] == [("Faithful.zip", False)]
+
+
+GONE, BUSY = (404, "HTTP 404"), (None, "timed out")
+
+
+@pytest.mark.parametrize("launcher", ["prism", "minecraft", "modrinth", "curseforge"])
+@pytest.mark.parametrize("why", ["left Modrinth", "no build"])
+@pytest.mark.parametrize("on, error", [(False, GONE), (True, GONE), (False, BUSY), (True, "another file")])
+@pytest.mark.parametrize("kind, pid, file", [("resourcepack", "FAN", "resourcepacks/Faithful.zip"), ("shader", "BSL", "shaderpacks/BSL.zip")])
+def test_a_pack_whose_file_cant_be_had_never_ends_an_update(tmp_path, http, modrinth, monkeypatch, launcher, why, on, error, kind, pid, file):
+    """Its file isn't in this launcher yet, and can't be downloaded any more: the rest goes in without it (#767)."""
+    publish(modrinth)
+    store, said = friendextras.Store(tmp_path, "Weekend Server"), []
+    store.add(kind, pid, pid.lower(), "My Pack")
+    data = store.load()
+    entries, _ = friendextras.resolve(http, data, pack(), set())
+    store.keep_files(data)
+    url = next(e["url"] for e in entries if e["project"] == f"modrinth:{pid}")
+    if why == "left Modrinth":
+        http.json[f"{API}/project/{pid}"] = HttpError(f"{API}/project/{pid}", 404, "not found")
+    else:
+        for v in modrinth.versions[pid]:
+            v["game_versions"] = ["1.20.1"]
+    store.set_enabled(pid, on, "1.21.1")
+    entries, problems = friendextras.resolve(http, store.load(), pack(), set())
+    assert problems == [] and [e["enabled"] for e in entries if e.get("unfit")] == [on]
+    get = http.download
+
+    def download(u, dest, **more):
+        if u != url or error is None:
+            return get(u, dest, **more)
+        if error == "another file":
+            raise HashMismatch(f"sha1 mismatch for {u}")
+        raise HttpError(u, *error)
+    monkeypatch.setattr(http, "download", download)
+    mine = {"name": "Mini Map", "filename": "MAP-2.0.jar", "url": modrinth.versions["MAP"][0]["files"][0]["url"], "folder": "mods"}
+    (tmp_path / "mc").mkdir()
+    (tmp_path / "mc" / "launcher_profiles.json").write_text('{"profiles": {}}')
+    (tmp_path / "prism" / "instances").mkdir(parents=True)
+
+    def update() -> tuple[set, str]:
+        """The files the game gets, and its settings."""
+        j = join.Joiner(join.Invite("mc.example.com", 1, "A" * 24, "F" * 43), mc_dir=tmp_path / "mc", http=http, say=said.append)
+        p = pack(name="Srv", loader="vanilla", loader_version=None, mods=[*entries, mine])
+        [r] = j.run_targets(p, [launcher], open_after=False, prism_dir=tmp_path / "prism", out_dir=tmp_path)
+        assert r["ok"], r["message"]
+        settings = ("options.txt", "config/iris.properties")
+        if launcher in ("prism", "minecraft"):
+            top = tmp_path / ("prism/instances/craft-conductor-srv/.minecraft" if launcher == "prism" else "mc/craft-conductor/srv")
+            return ({x.relative_to(top).as_posix() for x in top.rglob("*") if x.is_file()},
+                    "".join((top / s).read_text() for s in settings if (top / s).exists()))
+        with zipfile.ZipFile(r["where"]) as z:
+            names = {n.removeprefix("overrides/") for n in z.namelist()}
+            index = z.read("modrinth.index.json" if launcher == "modrinth" else "manifest.json").decode()
+            assert error is None or file.rpartition("/")[2] not in index
+            return names | {f["path"] for f in json.loads(index)["files"]}, "".join(z.read(f"overrides/{s}").decode() for s in settings if s in names)
+    for _ in range(2):
+        there, settings = update()
+        assert file not in there and "mods/MAP-2.0.jar" in there and file.rpartition("/")[2] not in settings
+    assert any("you get the rest" in x for x in said) and not any("://" in x for x in said)
+    assert [i["id"] for i in store.load()["items"]] == [pid]
+    error = None  # (it's there again)
+    assert file in update()[0]
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_a_kept_pack_that_is_another_file_now_stays(tmp_path, http, on):
+    """Changed by the friend, or damaged; and the one it was can't be had."""
+    game = tmp_path / "game"
+    (game / "resourcepacks").mkdir(parents=True)
+    (game / "resourcepacks" / "Faithful.zip").write_text("mine")
+    j = join.Joiner(join.Invite("mc.example.com", 1, "A" * 24, "F" * 43), mc_dir=tmp_path / "mc", http=http, say=lambda s: None)
+    entry = {"name": "Faithful", "filename": "Faithful.zip", "url": "https://cdn.modrinth.com/data/FAN/versions/1/Faithful.zip", "sha1": "a" * 40,
+             "folder": "resourcepacks", "extra": True, "unfit": True, "enabled": on}
+    http.download = lambda url, *a, **k: (_ for _ in ()).throw(HttpError(url, 404, "HTTP 404"))
+    j.sync_mods(pack(mods=[entry]), game)
+    assert (game / "resourcepacks" / "Faithful.zip").read_text() == "mine"
+    assert ("file/Faithful.zip" in (game / "options.txt").read_text()) == on
+    del entry["unfit"]
+    with pytest.raises(HttpError):  # (one that does fit still ends it)
+        j.sync_mods(pack(mods=[entry]), game)
+
+
+@pytest.mark.parametrize("odd", ["null", "5", '"x"', "{}", "[oops"])
+@pytest.mark.parametrize("key", ["resourcePacks", "incompatibleResourcePacks"])
+def test_an_odd_list_in_the_games_settings_counts_as_none(tmp_path, key, odd):
+    (tmp_path / "options.txt").write_text(f"a:1\n{key}:{odd}\nb:2\n")
+    friendextras.enable_packs(tmp_path, [{"folder": "resourcepacks", "filename": "F.zip", "enabled": True, "unfit": True}])
+    lines = (tmp_path / "options.txt").read_text().splitlines()
+    assert sorted(lines) == ["a:1", "b:2", 'incompatibleResourcePacks:["file/F.zip"]', 'resourcePacks:["vanilla","file/F.zip"]']
 
 
 def test_friend_page_extras(tmp_path, http, modrinth):
