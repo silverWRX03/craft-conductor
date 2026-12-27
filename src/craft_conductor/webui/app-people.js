@@ -641,6 +641,15 @@ function codeEditor(text, lang, onChange) {
   return { el, input, get value() { return input.value; }, set value(v) { input.value = v; paint(); } };
 }
 
+// JSON as the server takes it for a config file (configs.check_json): comments and a comma after the last item are fine (#775).
+function parseConfigJson(text) {
+  try { return JSON.parse(text); } catch (e) { /* (looked at again without them) */ }
+  const blank = (part) => part.replace(/[^\n]/g, " ");
+  return JSON.parse(text
+    .replace(/"(?:[^"\\]+|\\[^])*"?|\/\/[^\n]*|\/\*[^]*?(\*\/|$)/g, (part, end) => part[0] === '"' || end === "" ? part : blank(part))
+    .replace(/"(?:[^"\\]+|\\[^])*"?|([[{,:]\s*)?,(?=\s*[}\]])/g, (part, before) => part[0] === '"' || before ? part : blank(part)));
+}
+
 // The config files of one mod (or all of them), in a big dialog: a file list and the editor.
 function openConfigEditor(title, files, first) {
   if ($("#config-editor")) return;
@@ -665,7 +674,7 @@ function openConfigEditor(title, files, first) {
   };
   const checkJson = () => {
     if (!current || !current.path.endsWith(".json")) return "";
-    try { JSON.parse(editor.value); return ""; } catch (e) { return tf("JSON problem: {error}", { error: e.message }); }
+    try { parseConfigJson(editor.value); return ""; } catch (e) { return tf("JSON problem: {error}", { error: e.message }); }
   };
   const showPos = () => {
     if (!editor) return;
@@ -695,9 +704,7 @@ function openConfigEditor(title, files, first) {
   };
   const save = async () => {
     if (!current || !dirty) return;
-    const problem = checkJson();
-    if (problem && !(await ask((problem) + "\n\n" + t("Save anyway?"), { ok: "Save anyway", danger: true }))) return;
-    try {
+    try {  // (a .json with a mistake in it is refused, and the answer says where)
       const r = await api("/api/configs/file", { method: "POST", body: { path: current.path, text: editor.value, modified: current.modified } });
       current = { ...current, text: editor.value, modified: r.modified };
       setDirty(false);

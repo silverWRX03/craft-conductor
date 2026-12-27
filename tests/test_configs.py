@@ -3,6 +3,7 @@
 import io
 import json
 import random
+import time
 import zipfile
 
 import pytest
@@ -106,6 +107,48 @@ def test_read_and_save_safely(tmp_path):
                 "config/notes.bin", "mods/lithium.jar", "C:/x.toml"):
         with pytest.raises(configs.ConfigFileError):
             configs.read(sd, bad)
+
+
+COMMENTED = """// Written by the mod
+{
+  "url": "https://example.com/a,]", /* where,
+  it is */
+  "say": "a \\"quote\\" // not a comment, }",
+  "list": [1, 2, ],  // the last comma
+}
+"""
+
+
+@pytest.mark.parametrize("text", [COMMENTED, '{"a": 1,}', '[1, // one\n]', '{"a": 1} // done', '/**/{}'])
+def test_a_json_file_with_comments_can_be_saved(tmp_path, text):
+    """Mods write such files themselves, and the editor refused them (#775). What was typed is what's in the file."""
+    sd = server(tmp_path)
+    (sd / "config" / "x.json").write_bytes(b"// a mod's own\n{}\n")
+    configs.write(sd, tmp_path / "backups", "config/x.json", text)
+    assert (sd / "config" / "x.json").read_bytes() == text.encode()
+
+
+@pytest.mark.parametrize("text", ["{oops", "{", "", "// only this", '{"a": 1,,}', "[,]", '{"a":,}', '{"a" 1} // no', '{"a": 1} /* no end', '{"a": "no end // }',
+                                  '{"a": 1} /*/', "{} {}", '{"a": 1 /'], ids=str)
+def test_a_broken_json_file_is_still_refused(tmp_path, text):
+    sd = server(tmp_path)
+    (sd / "config" / "x.json").write_bytes(b"{}")
+    with pytest.raises(configs.ConfigFileError, match="valid JSON"):
+        configs.write(sd, tmp_path / "backups", "config/x.json", text)
+    assert (sd / "config" / "x.json").read_bytes() == b"{}"
+
+
+def test_a_big_broken_file_takes_no_time():
+    started = time.monotonic()
+    for text in ('"' + '\\"' * 400_000, "/* " * 300_000, "[" + " " * 500_000 + "," + " " * 500_000, "[,{:" * 250_000, '{"a": 1, // no\n' * 60_000):
+        with pytest.raises(ValueError):
+            configs.check_json(text)
+    assert time.monotonic() - started < 10
+
+
+def test_a_mistake_is_named_where_it_is():
+    with pytest.raises(ValueError, match="line 3 column 9"):
+        configs.check_json('{ // one\n"a": 1, /* two\n */ "b" 2}')
 
 
 def test_config_editor_api(hub_env):
