@@ -98,6 +98,8 @@ def level_info(level_dat: bytes) -> dict:
         data = nbt.loads(gzip.decompress(level_dat)).get("Data", {})
     except (OSError, EOFError, zlib.error, nbt.NBTError):
         return {}
+    if not isinstance(data, dict):
+        return {}
     version = data.get("Version") if isinstance(data.get("Version"), dict) else {}
     packs = data.get("DataPacks") if isinstance(data.get("DataPacks"), dict) else {}
     return {"name": data.get("LevelName") if isinstance(data.get("LevelName"), str) else None,

@@ -281,9 +281,8 @@ def test_a_new_server_with_a_deleted_ones_name_gets_folders_of_its_own(copying):
         make(hub, d, label)
     want = ["alpha-2:new2", "alpha-2:new3", "alpha:old1", "alpha:old2"]
     assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == want
-    # And one after that one; a folder deleted by hand is as good as one deleted here.
-    shutil.rmtree(root)
-    hub.daemons.pop("alpha").stop_requested.set()
+    # And one after that one.
+    hub.delete("alpha", True)
     make(hub, a_new_alpha(hub, usb), "third")
     assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == sorted([*want, "alpha-3:third"])
 
@@ -318,6 +317,45 @@ def test_the_new_server_goes_on_in_its_folder(copying, tmp_path):
     # A copy of its folder made by hand is another server.
     shutil.copytree(new, tmp_path / "elsewhere" / "alpha")
     assert backup.copy_owner(tmp_path / "elsewhere" / "alpha") not in (mine, backup.copy_owner(old))
+
+
+@pytest.mark.parametrize("imported", [False, True])
+def test_a_server_made_again_after_the_disk_died_finds_its_copies(copying, tmp_path, imported):
+    """Craft Conductor's own settings are new, the server is made (or imported) again with its name in the same place: what
+    was copied is what it's there for."""
+    from craft_conductor import transfer
+    hub, c, fake, usb = copying
+    d = hub.get("alpha")
+    root = d.m.config.root
+    make(hub, d, "old")
+    archive = transfer.export(d.m, tmp_path / "alpha.craft-conductor.zip")
+    with hub._lock:  # (not on the list while its folder goes)
+        hub.daemons.pop("alpha").stop_requested.set()
+        hub._threads.pop("alpha").join(30)
+        shutil.rmtree(root)
+    installed_again(hub)
+    if imported:
+        assert hub.import_archive(archive, name="alpha")[0] == "alpha"
+        copies_on(hub.get("alpha"), usb)
+    else:
+        a_new_alpha(hub, usb)
+    assert [x["name"].endswith("-old.tar.gz") for x in hub.cloud.backups(root)] == [True] and c.get("/api/hub/copies?id=alpha")[1] == {"places": [str(usb / "alpha"), hub.cloud.label()]}
+    make(hub, hub.get("alpha"), "new")
+    assert sorted(labels(names(usb))) == sorted(labels(in_the_cloud(fake))) == ["alpha:new", "alpha:old"]
+
+
+def test_no_server_gets_the_mark_of_a_deleted_one_that_was_moved(copying, tmp_path):
+    """Deleted after its folder was moved, or followed by one that's moved: a server in the first place is another one."""
+    hub, c, fake, usb = copying
+    make(hub, hub.get("alpha"), "old")
+    first, theirs = hub.get("alpha").m.config.root, backup.copy_owner(hub.get("alpha").m.config.root)
+    assert move(hub, c, tmp_path / "My servers")["ok"]
+    hub.delete("alpha", True)
+    assert backup.copy_owner(first) != theirs
+    second = a_new_alpha(hub, usb).m.config.root
+    assert second != first and backup.copy_owner(second) != theirs
+    assert move(hub, c, tmp_path / "Third")["ok"]
+    assert len({theirs, backup.copy_owner(first), backup.copy_owner(second), backup.copy_owner(hub.get("alpha").m.config.root)}) == 4
 
 
 def test_a_server_from_before_keeps_its_folder(copying, tmp_path):

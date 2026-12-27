@@ -15,6 +15,7 @@ import logging
 import os
 import tomllib
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -1298,14 +1299,7 @@ class Hub:
 
     def _starts_clean(self, sid: str) -> None:
         """A new server gets this id: nothing of an earlier one with it carries over (one whose folder was deleted by
-        hand, say): what people may do there, and friends waiting to be let in (#721), and the copies of its backups in
-        the second folder and the cloud (#761)."""
-        import secrets
-        from . import backup
-        mark = backup.path_mark(self.servers_dir / sid)
-        self._update_hub_file(lambda data: data.setdefault("copy_owners", {}).update({mark: secrets.token_hex(16)}))
-        if self._cloud is not None:
-            self._cloud.servers_moved([])  # (which folder there is whose is looked up again)
+        hand, say): what people may do there, and friends waiting to be let in (#721)."""
         from .users import Users
         users = self.ui.users if self.ui is not None else Users(self.state_dir)
         if users.forget_server(sid):
@@ -1891,6 +1885,7 @@ class Hub:
     def delete(self, sid: str, delete_files: bool) -> str:
         """Take a server off the list; with ``delete_files``, also erase its world, mods,
         backups and settings. Only files craft-conductor made inside the server's folder are touched."""
+        from . import backup
         with self._lock:
             d = self.daemons.get(sid)
             if d is None:
@@ -1921,7 +1916,14 @@ class Hub:
                 data["extra"] = [p for p in data.get("extra", []) if p != str(root)]
                 if not delete_files:
                     data["hidden"] = sorted(set(data.get("hidden", [])) | {str(root)})
+                else:  # (the copies of its backups stay its own: the next server in this place gets another mark, and no
+                       # other gets this one's, #761. One made again after its disk died, say, still finds its copies.)
+                    owners = data.setdefault("copy_owners", {})
+                    was = backup.copy_owner(root, owners)
+                    owners.update({f"deleted {was}": was, backup.path_mark(root): secrets.token_hex(16)})
             self._update_hub_file(forget)
+            if delete_files and self._cloud is not None:
+                self._cloud.servers_moved([])  # (which folder there is whose is looked up again)
             if not delete_files:
                 if setupmod.is_pending(root):
                     setupmod.let_go(root, cfg.server.dir)

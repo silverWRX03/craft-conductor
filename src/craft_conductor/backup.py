@@ -466,8 +466,9 @@ COPY_OWNER = ".craft-conductor-server"  # in each copy folder: the server whose 
 
 OWNER_KEPT = "copies-owner.json"  # in the server's .craft-conductor folder: the same, for when hub.json is gone (keep_owner)
 
-#: Set by the hub: the servers that Craft Conductor moved or made (hub.json "copy_owners": path_mark of where one is
-#: now -> its mark, which stays what it was. A new one's is its own, never that of one that was there before it, #761).
+#: Set by the hub: the servers that Craft Conductor moved (hub.json "copy_owners": path_mark of where one is now -> its
+#: mark, which stays what it was), the places of deleted ones (a mark for the next server there), and the deleted ones'
+#: own marks, which no server gets again (#761).
 moved_owners: Callable[[], dict[str, str]] = dict
 
 
