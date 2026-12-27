@@ -735,7 +735,11 @@ class Hub:
         with self._lock:
             found = self.discover()
             waiting = {sid: root for sid, root in found.items() if sid not in self._arriving and not self._managed(sid)}
-            known = self._taken_up(found) if waiting else {}
+            # (with no server yet it's written down too: or else the first one that's copied in counts as an earlier version's.
+            # Not while the drive they're on is away.)
+            first = not self._looked and self.servers_dir.parent.is_dir()
+            known = self._taken_up(found) if waiting or first else {}
+            self._looked = self._looked or first
             for sid, root in waiting.items():
                 if known is None or root.parent != self.servers_dir or sid in self.daemons or known.get(str(root)) == _folder_mark(root):
                     self._attach(sid, root)
@@ -751,6 +755,7 @@ class Hub:
     #: A server folder that wasn't here before is left alone, not even its settings are read, until nothing in it has
     #: changed for this many seconds: it may still be being copied in, and its hours would start half of it (#753).
     COPY_WAIT = 15.0
+    _looked = False  # (whether it was written down yet, since Craft Conductor was opened, which servers were here)
 
     def _taken_up(self, found: dict[str, Path]) -> dict | None:
         """The server folders that were looked after before (hub.json): those are taken up at once. None: all of them

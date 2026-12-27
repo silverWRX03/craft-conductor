@@ -150,6 +150,28 @@ def test_after_an_update_from_an_earlier_version_all_are_taken_up_at_once(copyin
     assert "mine" in hub.daemons and list(hub._hub_file()["taken_up"]) == [str(home / "servers" / "mine")]
 
 
+@pytest.mark.parametrize("drive", ["there", "away"])
+def test_the_first_server_of_all_is_left_alone_too(copying, drive):
+    """hub.json is there without the list and without any server: the first-time guide was answered, say, or 0.31.4 never
+    had one. But servers whose drive was away when Craft Conductor was opened aren't new."""
+    src, home, opened = copying
+    hub = opened()
+    if drive == "away":
+        hub._save_locations({**hub.locations(), "servers": home / "stick" / "servers"})
+    else:
+        hub._save_locations(hub.locations())
+    hub.scan()
+    assert ("taken_up" in hub._hub_file()) == (drive == "there")
+    if drive == "away":
+        shutil.copytree(src, home / "stick" / "servers" / "mine")
+        hub.scan()
+        assert "mine" in hub.daemons
+        return
+    put(src, home / "servers" / "mine", ["craft-conductor.toml"])
+    hub.scan()
+    assert not hub.daemons and list(hub._arriving) == ["mine"]
+
+
 def test_a_folder_from_long_ago_and_one_thats_taken_away(copying, monkeypatch):
     src, home, opened = copying
     hub = opened()
