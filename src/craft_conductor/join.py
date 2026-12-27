@@ -530,7 +530,8 @@ class Joiner:
                 if m.get("unfit"):
                     if not dest.is_file():  # (else: what's there stays)
                         self.leave_out(pack, m)
-                        wanted.discard(here)
+                        if noted.count(here) == 1:  # (else: another one has that name)
+                            wanted.discard(here)
                     continue
                 if isinstance(e, HttpError):
                     raise
