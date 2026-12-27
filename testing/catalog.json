@@ -12130,5 +12130,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1434,
+    "section": "0.31.5 candidate fixes",
+    "step": "With the computer's internet limited to about 50 KB/s (a router's limit for this one device, say), set up a NeoForge server. The step in which the loader is installed may take longer than 20 minutes, and the setup finishes. Try again with a new server and pull the network cable while the installer runs: within about 30 minutes the setup ends and says that the installer failed or got no further, and to try again; no java of it is left in Task Manager. (#789)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
