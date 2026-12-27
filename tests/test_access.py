@@ -79,7 +79,8 @@ def test_host_wide_things_are_the_owners_whatever_someone_was_given():
                  "/api/hub/devices/pair", "/api/hub/create", "/api/hub/import", "/api/hub/quit", "/api/hub/share",
                  "/api/hub/discord", "/api/hub/curseforge", "/api/notice/accept", "/api/hub/passkeys/add"):
         assert not access.allows(everything, "POST", path), path
-    for path in ("/api/hub/users", "/api/hub/remote", "/api/hub/firewall-rules", "/api/self-update", "/api/hub/discord"):
+    for path in ("/api/hub/users", "/api/hub/remote", "/api/hub/firewall-rules", "/api/hub/copies", "/api/self-update",
+                 "/api/hub/discord"):
         assert not access.allows(everything, "GET", path), path
     for path in ("/api/doctor/fix", "/api/open", "/api/play-here", "/api/webmap/port"):
         assert not access.allows(everything, "POST", path), path

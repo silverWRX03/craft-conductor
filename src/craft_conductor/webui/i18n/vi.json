@@ -3297,6 +3297,7 @@
   "Delete {name}?": "Xóa {name}?",
   "Take it off the list; the world and mods stay in {folder}.": "Gỡ khỏi danh sách; thế giới và các mod vẫn nằm trong {folder}.",
   "The world, mods, backups and settings are erased. This can't be undone.": "Thế giới, các mod, bản sao lưu và cài đặt sẽ bị xóa. Không thể hoàn tác.",
+  "Copies of its backups stay in {places}.": "Các bản sao của bản sao lưu vẫn còn trong {places}.",
   "Type {name} to confirm": "Nhập {name} để xác nhận",
   "Type the server's name, {name}, to delete everything.": "Nhập tên máy chủ, {name}, để xóa tất cả.",
   "It has a rule in Windows Firewall:": "Nó có một quy tắc trong Tường lửa Windows:",

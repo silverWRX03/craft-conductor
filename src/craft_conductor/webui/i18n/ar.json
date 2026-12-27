@@ -3297,6 +3297,7 @@
   "Delete {name}?": "حذف {name}؟",
   "Take it off the list; the world and mods stay in {folder}.": "إزالته من القائمة؛ يبقى العالم والتعديلات في {folder}.",
   "The world, mods, backups and settings are erased. This can't be undone.": "يُمسح العالم والتعديلات والنسخ الاحتياطية والإعدادات. لا يمكن التراجع عن هذا.",
+  "Copies of its backups stay in {places}.": "تبقى نُسخ من نسخه الاحتياطية في {places}.",
   "Type {name} to confirm": "اكتب {name} للتأكيد",
   "Type the server's name, {name}, to delete everything.": "اكتب اسم الخادم، {name}، لحذف كل شيء.",
   "It has a rule in Windows Firewall:": "له قاعدة في جدار حماية Windows:",
