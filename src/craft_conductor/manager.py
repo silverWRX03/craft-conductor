@@ -1257,7 +1257,7 @@ class Manager:
             if proc is not None and proc.running:
                 proc.stop(self.config.server.stop_timeout)
                 self.ended(proc)
-            return self._rollback(plan, title, e, archive, (restart or was_running) and make_backup)
+            return self._rollback(plan, title, e, archive, (restart or was_running) and make_backup, prepare is None)
         finally:
             rmtree(self.staging_dir, ignore_errors=True)
         self._journal_end()  # (the new lock file is saved: the update is done)
@@ -1283,12 +1283,14 @@ class Manager:
         return Result(True, f"updated: {title}", proc, archive, aside=aside, maybe=maybe, stays=stays)
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
-                  restart: bool) -> Result:
+                  restart: bool, mods_only: bool = True) -> Result:
         reason, own, kept = failure_reason(error), [], []
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
         # (a taken port, no memory or a full disk says nothing about the mods that were taken off: they aren't kept for it)
         met_something_else = self.met_something_else()
         off = self.off_in(plan) if tried and not met_something_else else []
+        # (needed, for sure, only if nothing else was different: or else it's tried on its own first, #750)
+        needed = off if changes.only_off else [k for k in off if k in self.lock.needed]
         put_off = changes.only_off and met_something_else
         if put_off:
             self.put_off.add(plan.fingerprint)  # (the next start tries it again, #675)
@@ -1306,7 +1308,7 @@ class Manager:
                 log.error("%s", message)
                 # (its "worlds" stays as it was before the update: what the update's start wrote counts as changed too)
                 try:  # (the reason goes into the lock file once the backup is back)
-                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": off,
+                    self._journal_write({**json.loads(private.read_text(self.journal_path)), "error": reason, "needed": needed,
                                          **({"plan": ""} if put_off else {})})
                 except (OSError, ValueError, TypeError):
                     pass
@@ -1322,7 +1324,7 @@ class Manager:
         # (none: it's what's installed, with other files of the modpack's own. A mod that's taken off goes once its file can.)
         if not (put_off or changes.empty) and (tried or not changes.only_off):
             self.lock.failed_plans[plan.fingerprint] = reason
-        self._note_undone(self._new_in(plan), off)
+        self._note_undone(self._new_in(plan), needed)
         lockmod.save(self.config.root, self.lock, touch=False)
         self._journal_end()
         if archive and changes.only_off:
@@ -1332,8 +1334,11 @@ class Manager:
             else:
                 backup.send_copies(archive, self.config.backups, self.config.root)
         message = f"Update failed and was rolled back ({title}): {error}"
-        stays, proc = self._still_there(off), None
-        if restart and self.lock.installed:
+        proc = None
+        if archive and mods_only and len(needed) < len(off):
+            proc = self._try_without([k for k in off if k not in needed], restart)
+        stays = self._still_there([k for k in off if k in self.lock.needed])
+        if restart and proc is None and self.lock.installed:
             try:
                 proc = self.start_server()
             except Exception as e:
@@ -1344,6 +1349,17 @@ class Manager:
             kept.append(ownfiles.added_since(own))
         self.notifier.send("\n".join([message, *kept]))
         return Result(False, message, proc, archive, added=own, stays=stays)
+
+    def _try_without(self, off: list[str], restart: bool) -> ServerProcess | None:
+        """An update failed that also took these mods off, as the owner did: whether the server needs them only shows
+        without the update (#750). They go now, or are noted as needed; the server that runs since, if it does."""
+        plan = self._plan_without(off)
+        if plan is None:
+            return None
+        if plan.fingerprint in self.lock.failed_plans:  # (that was tried before)
+            self._note(needed=list(dict.fromkeys([*self.lock.needed, *off])))
+            return None
+        return self.apply(plan, restart=restart, verify=True).process
 
     # ---------------------------------------------------------------- import
     def import_existing(self) -> tuple[list[ModFile], list[str]]:
