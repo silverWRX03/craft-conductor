@@ -5460,5 +5460,10 @@
   "paste the bot token first": "hãy dán token của bot trước",
   "paste your CurseForge API key first": "hãy dán khóa API CurseForge của bạn trước",
   "Paste the bot token first.": "Hãy dán token của bot trước.",
-  "Paste your CurseForge API key first.": "Hãy dán khóa API CurseForge của bạn trước."
+  "Paste your CurseForge API key first.": "Hãy dán khóa API CurseForge của bạn trước.",
+  "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.": "Craft Conductor tạo một bản sao riêng của máy chủ này (thế giới, mod và cài đặt) trên bản beta, nên máy chủ này và thế giới của nó không bị động đến. Trong bản sao, các mod chưa hỗ trợ beta sẽ bị bỏ ra. Bản sao là của chủ sở hữu, người có thể mở và xóa nó.",
+  "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "Tạo một bản sao của máy chủ này trên Minecraft {value}? Chủ sở hữu sẽ có bản sao này như một máy chủ riêng: nó không xuất hiện trong danh sách máy chủ của bạn.",
+  "Take it off the list; the world and mods stay where they are.": "Gỡ khỏi danh sách; thế giới và các mod vẫn nằm nguyên chỗ cũ.",
+  "removed from the list; its files stay where they are": "đã gỡ khỏi danh sách; tệp của nó vẫn nằm nguyên chỗ cũ",
+  "Only the owner can do this while a server is set up": "Chỉ chủ sở hữu mới có thể làm việc này khi máy chủ đang được thiết lập"
 }

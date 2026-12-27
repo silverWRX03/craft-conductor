@@ -5460,5 +5460,10 @@
   "paste the bot token first": "collez d'abord le jeton du bot",
   "paste your CurseForge API key first": "collez d'abord votre clé API CurseForge",
   "Paste the bot token first.": "Collez d'abord le jeton du bot.",
-  "Paste your CurseForge API key first.": "Collez d'abord votre clé API CurseForge."
+  "Paste your CurseForge API key first.": "Collez d'abord votre clé API CurseForge.",
+  "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.": "Craft Conductor fait une copie séparée de ce serveur (monde, mods et paramètres) sur la bêta, donc ce serveur et son monde ne sont pas touchés. Dans la copie, les mods qui ne prennent pas encore en charge la bêta sont laissés de côté. La copie est au propriétaire, qui peut l'ouvrir et la supprimer.",
+  "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "Faire une copie de ce serveur sous Minecraft {value} ? C'est le propriétaire qui la reçoit, comme un serveur distinct : elle n'apparaîtra pas dans votre liste de serveurs.",
+  "Take it off the list; the world and mods stay where they are.": "Le retirer de la liste ; le monde et les mods restent où ils sont.",
+  "removed from the list; its files stay where they are": "retiré de la liste ; ses fichiers restent où ils sont",
+  "Only the owner can do this while a server is set up": "Seul le propriétaire peut faire ceci pendant la configuration d'un serveur"
 }

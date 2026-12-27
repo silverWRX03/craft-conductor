@@ -5460,5 +5460,10 @@
   "paste the bot token first": "먼저 봇 토큰을 붙여넣으세요",
   "paste your CurseForge API key first": "먼저 CurseForge API 키를 붙여넣으세요",
   "Paste the bot token first.": "먼저 봇 토큰을 붙여넣으세요.",
-  "Paste your CurseForge API key first.": "먼저 CurseForge API 키를 붙여넣으세요."
+  "Paste your CurseForge API key first.": "먼저 CurseForge API 키를 붙여넣으세요.",
+  "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.": "Craft Conductor는 베타에서 이 서버의 별도 복사본(월드, 모드, 설정)을 만들므로 이 서버와 월드는 건드리지 않습니다. 복사본에서는 아직 베타를 지원하지 않는 모드를 뺍니다. 복사본은 소유자의 것이며, 소유자가 열고 삭제할 수 있습니다.",
+  "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "Minecraft {value}에서 이 서버의 사본을 만들까요? 사본은 별도의 서버로 소유자에게 생기며, 내 서버 목록에는 나타나지 않습니다.",
+  "Take it off the list; the world and mods stay where they are.": "목록에서만 뺍니다. 월드와 모드는 있던 곳에 그대로 남습니다.",
+  "removed from the list; its files stay where they are": "목록에서 제거함. 파일은 있던 곳에 그대로 남습니다",
+  "Only the owner can do this while a server is set up": "서버를 설정하는 동안에는 소유자만 할 수 있습니다"
 }

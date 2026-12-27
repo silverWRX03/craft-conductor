@@ -5460,5 +5460,10 @@
   "paste the bot token first": "पहले बॉट टोकन पेस्ट करें",
   "paste your CurseForge API key first": "पहले अपनी CurseForge API कुंजी पेस्ट करें",
   "Paste the bot token first.": "पहले बॉट टोकन पेस्ट करें।",
-  "Paste your CurseForge API key first.": "पहले अपनी CurseForge API कुंजी पेस्ट करें।"
+  "Paste your CurseForge API key first.": "पहले अपनी CurseForge API कुंजी पेस्ट करें।",
+  "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.": "Craft Conductor बीटा पर इस सर्वर की एक अलग कॉपी (दुनिया, मॉड और सेटिंग्स) बनाता है, ताकि यह सर्वर और इसकी दुनिया छुई न जाए। कॉपी में वे मॉड छोड़ दिए जाते हैं जो अभी बीटा को सपोर्ट नहीं करते। कॉपी मालिक की है: वही इसे खोल और हटा सकता है।",
+  "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "इस सर्वर की Minecraft {value} पर एक कॉपी बनाएँ? यह एक अलग सर्वर के रूप में मालिक को मिलती है: यह आपकी सर्वर सूची में नहीं दिखेगी।",
+  "Take it off the list; the world and mods stay where they are.": "इसे सूची से हटा दें; दुनिया और मॉड जहाँ हैं वहीं रहते हैं।",
+  "removed from the list; its files stay where they are": "सूची से हटाया गया; इसकी फ़ाइलें जहाँ हैं वहीं रहती हैं",
+  "Only the owner can do this while a server is set up": "सर्वर सेट अप होते समय केवल मालिक ही यह कर सकता है"
 }

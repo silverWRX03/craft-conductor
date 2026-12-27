@@ -272,6 +272,7 @@ views.setup = () => {
       fill(selected, items.length || st.modpack
         ? modSummary(items, { noun: runsPlugins(st.loader) ? "plugins" : "mods",
             manage: runsPlugins(st.loader) ? "Manage Plugins" : "Manage Mods", open: openSetupMods, alert: setupServerAttention(), id: "setup-manage-mods" })
+        : !isOwner() ? h("p", { class: "empty" }, "No mods selected.")
         : h("p", { class: "empty" }, "Nothing yet. Download mods or add files from this computer above, or leave it empty for an unmodded server."));
     };
     st.onHand = () => { renderSelected(); renderPackSummary(); refreshModManager("setup-server-mods"); };
@@ -292,9 +293,9 @@ views.setup = () => {
     const sources = h("div", { class: "source-buttons" },
       h("button", { type: "button", class: "btn", ...ownersPick(), onclick: () => picker.click() }, ccText("📁 Local files", "folder", { head: true }),
         h("span", { class: "small muted" }, ".jar files on this computer")),
-      h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "mod", target: "setup", loader: st.loader, version: setupModVersion() }) },
+      h("button", { type: "button", class: "btn", ...ownersInSetup(), onclick: () => openBrowser({ type: "mod", target: "setup", loader: st.loader, version: setupModVersion() }) },
         ccText(plugins ? "🔎 Download plugins" : "🔎 Download mods", "search", { head: true }), h("span", { class: "small muted" }, plugins ? "Browse Modrinth and Hangar" : "Browse Modrinth and CurseForge")),
-      plugins ? null : h("button", { type: "button", class: "btn", onclick: () => openBrowser({ type: "modpack", target: "setup", loader: st.modpack ? "" : st.loader }) },
+      plugins ? null : h("button", { type: "button", class: "btn", ...ownersInSetup(), onclick: () => openBrowser({ type: "modpack", target: "setup", loader: st.modpack ? "" : st.loader }) },
         ccText("📦 Modpacks", "box", { head: true }), h("span", { class: "small muted" }, "A ready-made pack of mods")),
       picker);
     const packSummary = h("div");
@@ -319,7 +320,7 @@ views.setup = () => {
     renderSelected();
     const modsCard = st.loader && opts.loaders.find((l) => l.name === st.loader).mods ? card(plugins ? "3. Plugins" : "3. Mods",
       sources, packCard, h("h3", { class: "mt" }, plugins ? "Your plugins" : "Your mods"), selected,
-      h("div", { class: "row mt-s" }, testButton({
+      !isOwner() ? null : h("div", { class: "row mt-s" }, testButton({
         check: ["/api/hub/mods/check", { loader: st.loader, minecraft: setupModVersion(),
           mods: [...st.mods].filter(([k, m]) => m.explicit && !m.datapack && !k.startsWith("curseforge:")).map(([k]) => k), channels: earlyChannels() }],
         trial: { loader: st.loader, minecraft: st.minecraft, mods: [...st.mods].filter(([, m]) => m.explicit && !m.datapack).map(([k]) => k), channels: earlyChannels() },
@@ -351,6 +352,7 @@ views.setup = () => {
       const check = async () => {
         const port = Number(input.value);
         if (!Number.isInteger(port) || port < 1024 || port > 65535) { note.className = "small bad-text"; note.textContent = t("Pick a number between 1024 and 65535."); return; }
+        if (!isOwner()) return;  // (what else uses it is the owner's to see; Create my server is refused when another server has it)
         if (opts.network_option) return;  // `craft-conductor run`: a single server, nothing to compare with
         const r = await api(`/api/hub/port?port=${port}${isNew ? "" : "&exclude=" + encodeURIComponent(server)}`).catch(() => null);
         if (!r || Number(input.value) !== port) return;
@@ -420,7 +422,7 @@ views.setup = () => {
         h("div", { class: "grid mt-s" }, flag("generate-structures", "Villages, temples and other structures"),
           flag("hardcore", "Hardcore: one life, locked to hard")),
         st.modpack ? null : h("div", { class: "source-buttons mt-s" },
-          h("button", { type: "button", class: "btn", onclick: () => openWorldPanel() }, ccText("🗺️ World generation & map preview", "map", { head: true }),
+          h("button", { type: "button", class: "btn", ...ownersInSetup(), onclick: () => openWorldPanel() }, ccText("🗺️ World generation & map preview", "map", { head: true }),
             h("span", { class: "small muted" }, "Mods that change how the world is made, and a map of your seed before you create the server"))),
         st.previews && st.previews.length && st.previews.some((m) => m.seed === (P["level-seed"] || "")) ?
           h("p", { class: "muted small" }, "✓ You've seen this seed's map.") : null));
@@ -600,7 +602,7 @@ views.setup = () => {
               st.aikar && st.memory_gb > AIKAR_ABOVE_GB ? " " + t("Aikar's flags: on (smoother garbage collection).") : ""].join("") || null),
             portField()),
           opts.network_option ? h("label", { class: "row mt" }, lan, h("span", {}, "Let other devices on my network (like my phone) open this control panel")) : null,
-          opts.network_option ? null : h("div", { class: "row mt" },
+          opts.network_option || !isOwner() ? null : h("div", { class: "row mt" },
             h("button", { type: "button", class: "btn", onclick: openRemoteAccess }, ccText("🔒 Remote access…", "lock")),
             h("span", { class: "muted small" }, "Manage your servers from your phone or another computer (needs a strong password).")));
 

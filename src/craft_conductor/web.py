@@ -3097,7 +3097,9 @@ class HubApi:
 
     def delete_server(self, q, b) -> dict:
         sid = str(b.get("id", ""))
-        message = self.hub.delete(sid, b.get("delete_files") is True)
+        message = self.hub.delete(sid, erase := b.get("delete_files") is True)
+        if not erase and not b["__subject"].is_owner:  # (where the owner's folders are isn't said to others)
+            message = "removed from the list; its files stay where they are"
         if self.web.users.forget_server(sid):
             log.info("nobody has a grant for %s any more (it was deleted)", sid)
         return {"ok": True, "message": message}

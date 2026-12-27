@@ -224,7 +224,7 @@ async function setupAddAlsoOnServer(key, name, channel) {
 async function setupCheckMod(key, quiet = false) {
   const st = setupState;
   const e = st.mods.get(key);
-  if (!e || !st.loader) return;
+  if (!e || !st.loader || !isOwner()) return;  // (looking mods up before there's a server is the owner's, here and below: setup itself checks them, #763)
   const v = setupModVersion();
   const url = `/api/hub/mods/requires?id=${encodeURIComponent(key)}&loader=${encodeURIComponent(st.loader)}` +
     (v ? `&version=${encodeURIComponent(v)}` : "") + (e.datapack ? "&datapack=1" : "");
@@ -297,7 +297,7 @@ function setupCompanions() {
 // `loaded`: the pack's preview, when the mod browser already read it.
 async function loadSetupModpack(pack, loaded = null) {
   const st = setupState;
-  if (!pack || pack.loading || Array.isArray(pack.mods)) return;
+  if (!pack || pack.loading || Array.isArray(pack.mods) || !isOwner()) return;
   pack.loading = true;
   pack.error = "";
   if (st.rerender && !loaded) st.rerender();
@@ -357,7 +357,7 @@ function setupHandCheck(again = false) {
   if (key === st.handKey) return;
   st.handKey = key;
   st.handError = "";
-  if (!body) { st.hand = []; st.handCheck = null; return; }
+  if (!body || !isOwner()) { st.hand = []; st.handCheck = null; return; }  // (setup asks for them while it creates the server)
   st.hand = null;
   st.handCheck = api("/api/hub/manual/needed", { method: "POST", body }).then((r) => {
     if (st.handKey !== key) return;
@@ -649,6 +649,7 @@ async function setupRemoveMod(key) {
 async function setupFindNewest(loader, then) {
   const st = setupState;
   st.newestFor = loader;
+  if (!isOwner()) return;
   const r = await api(`/api/hub/setup/newest?loader=${encodeURIComponent(loader)}`).catch(() => null);
   if (!r || st.loader !== loader || r.minecraft === st.newest) return;
   st.newest = r.minecraft;
@@ -757,6 +758,7 @@ function setupModChanges(before) {
 function setupCheckFriendMods() {
   const st = setupState;
   const v = setupModVersion();
+  if (!isOwner()) return Promise.resolve();
   return Promise.all([...st.clientMods.keys()].filter((k) => !(st.clientMeta.get(k) || {}).fromPack).map(async (key) => {
     const meta = st.clientMeta.get(key) || {};
     st.clientMeta.set(key, meta);
@@ -792,7 +794,7 @@ function setupFriendsAttention() {
 // the new server's settings. `projectKey` is the mod's own key ("modrinth:<id>"), once looked up.
 function setupVersions(rowKey, projectKey, source) {
   const st = setupState;
-  if (source !== "modrinth" && source !== "curseforge") return null;
+  if ((source !== "modrinth" && source !== "curseforge") || !isOwner()) return null;
   let own = projectKey;
   const pin = own ? st.pins.get(own) : null;
   const lookup = projectKey || (source === "curseforge" || rowKey.startsWith("curseforge:") ? rowKey : `modrinth:${rowKey}`);
@@ -876,7 +878,7 @@ async function setupFileCheck() {
   const st = setupState;
   const body = setupCheckBody();
   const moddable = st.loader && st.loader !== "vanilla" && !runsPlugins(st.loader);
-  if (!moddable || (!body.mods.length && !body.optional_mods.length && !body.client_mods.length && !body.modpack_version)) {
+  if (!moddable || !isOwner() || (!body.mods.length && !body.optional_mods.length && !body.client_mods.length && !body.modpack_version)) {
     if (st.fileCheck) { st.fileCheck = null; st.fileCheckFor = ""; setupCheckShown(); }
     return;
   }
