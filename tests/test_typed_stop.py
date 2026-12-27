@@ -340,6 +340,91 @@ def test_start_pressed_right_after_it_counts(server, modrinth):
     wait_for(lambda: len(d.crashes) == 1 and d.state == "running" and not d.job, 60)
 
 
+@pytest.fixture
+def held(server, monkeypatch):
+    """What the job of a start still does after "Done" (old backups go, a message is sent, the mod sites are asked) finds a
+    server that has ended meanwhile, the way that's asked for."""
+    from craft_conductor import backup
+    d, ends = server.d, []
+
+    def first(real):
+        def f(*a, **k):
+            if ends and d.job and d.proc.running and d.proc.ready.is_set():
+                how, p = ends.pop(), d.proc
+                p.send("stop") if how == "stop" else server.prints(how)
+                wait_for(lambda: not p.running, 30)
+            return real(*a, **k)
+        return f
+    monkeypatch.setattr(d.m, "check", first(d.m.check))
+    monkeypatch.setattr(backup, "prune", first(backup.prune))
+    monkeypatch.setattr(d.m.notifier, "send", first(server.sent.append))
+    return ends
+
+
+OFF = "it was up, then stop was used in its console or in the game, so it stays off"
+
+
+@pytest.mark.parametrize("what", ["start", "restart", "update", "rolled back", "removed mod", "without it first", "new Minecraft"])
+def test_typed_while_the_start_still_finishes_an_update(server, modrinth, held, monkeypatch, what):
+    """The server is up, the job isn't done yet: nothing starts it again after that (#785)."""
+    s, d, c = server, server.d, server.c
+
+    def post(path, body):
+        assert c.post(f"/api/servers/alpha/{path}", body)[0] == 200
+        wait_for(lambda: not d.job, 60)
+    if what in ("removed mod", "without it first"):
+        post("mods/add", {"source": "modrinth", "id": "goodmod"})
+        post("updates/apply", {})
+        if what == "removed mod":
+            post("settings", {"auto_upgrade": False})
+        post("mods/remove", {"source": "modrinth", "id": "goodmod"})
+    if what not in ("restart", "update"):
+        d.stop_server()
+    if what == "new Minecraft":
+        from craft_conductor import config as configmod
+        monkeypatch.setattr(conftest, "FAKE_SERVER", GAME)  # (what its new version is installed with)
+        configmod.set_value(d.m.config.path, "server", "minecraft", '"latest"')
+        configmod.set_value(d.m.config.path, "updates", "strategy", '"latest-compatible"')
+        d.m.reload_config()
+        d.m.mojang.set_releases(["1.21.1", "1.21.2"])
+        modrinth.version("FAPI", "0.2", ["1.21.2"])
+    elif what in ("rolled back", "without it first"):  # (a mod that the server doesn't start with)
+        modrinth.project("BBB", "othermod", "Other Mod")
+        modrinth.version("BBB", "1.0", ["1.21.1"], filename="crash-1.0.jar")
+        post("mods/add", {"source": "modrinth", "id": "othermod"})
+    elif what != "removed mod":
+        post("mods/add", {"source": "modrinth", "id": "goodmod"})
+    (s.dir / "starts.txt").unlink()
+    s.sent.clear()
+    held.append("stop")
+    d.last_job = None
+    assert c.post("/api/servers/alpha/" + {"update": "updates/apply", "restart": "server/restart"}.get(what, "server/start"), {})[0] == 200
+    wait_for(lambda: d.last_job and not d.job, 90)
+    time.sleep(0.5)
+    wait_for(lambda: not d.job, 60)
+    assert not held and d.state == "stopped" and d.want_running is False and not d.crashes, d.last_job
+    assert s.starts() == 1, s.activity()  # (the one that failed isn't in it: the roll back put this file back too)
+    assert d.last_job["ok"] and s.activity().count("server stopped: stop was typed in its console") == 1, (d.last_job, s.activity())
+    if what != "update":
+        said = d.last_job["message"].split("\n")
+        assert said[0] == OFF and len(said) == (2 if what in ("rolled back", "without it first") else 1), said
+        assert said[0] == said[-1] or said[1].startswith("Update failed and was rolled back"), said
+    assert not any("Server is up" in x or "crashed" in x for x in s.sent), s.sent
+    assert d.m.lock.minecraft == ("1.21.2" if what == "new Minecraft" else "1.21.1") and not d.m.lock.needed
+    assert [m.key for m in d.m.lock.mods] == (["modrinth:AAA"] if what in ("start", "restart", "update") else [])
+    s.start()  # (Start brings it back)
+
+
+def test_a_crash_while_the_start_still_finishes_an_update(server, modrinth, held):
+    d = server.d
+    d.stop_server()
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+    held.append("Encountered an unexpected exception\nexit 1")
+    server.start()
+    assert not held and server.starts() == 3 and d.last_job["message"] == "started" and d.want_running, d.last_job
+
+
 def test_noticed_late(server):
     """A long backup was under way: it's looked at once that's done."""
     d = server.d

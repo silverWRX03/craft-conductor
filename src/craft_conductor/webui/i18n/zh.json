@@ -5474,5 +5474,6 @@
   "removed from the list; its files stay where they are": "已从列表中移除；它的文件仍保留在原处",
   "Only the owner can do this while a server is set up": "设置服务器期间，只有所有者可以这样做",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "只有这个 Craft Conductor 的所有者可以添加：请所有者在 Craft Conductor 设置的“连接”中添加。",
-  "Hangar": "Hangar"
+  "Hangar": "Hangar",
+  "it was up, then stop was used in its console or in the game, so it stays off": "它已经启动，随后有人在它的控制台或游戏里使用了 stop，所以保持关闭"
 }

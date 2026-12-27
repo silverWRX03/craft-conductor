@@ -447,6 +447,7 @@ class Daemon:
             hub.before_start(self)
         self.want_running, self.gave_up = True, False
         self._asked_after(self.proc)
+        before = self.proc
         if not self.m.lock.installed:
             log.info("no server installed yet; installing")
             self.check_for_updates(force=True)
@@ -455,6 +456,8 @@ class Daemon:
             if self.proc and self.proc.running:  # the install left it running
                 self._forget_failed_start()
                 return "installed and started"
+            if self._stopped_since(before):
+                return self._stays_stopped()
             why = ""
         else:
             why = self._before_start()
@@ -463,6 +466,8 @@ class Daemon:
                 if why:  # (it's the version from before that runs)
                     return f"started\n{why + self._stays}"
                 return f"updated and started\n{self.kept_own}" if self.kept_own else "updated and started"
+            if self._stopped_since(before):  # (what was asked for last counts, #785)
+                return self._stays_stopped(why + self._stays if why else self.kept_own)
         try:
             self.m.start_server()
         except ClosingDown:
@@ -479,6 +484,20 @@ class Daemon:
         self._forget_failed_start()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
         return f"started\n{why + self._stays}" if why and self._stays else "started"
+
+    def _stopped_since(self, before) -> bool:
+        """Whether the server that an update or an install has just started, in place of ``before``, was up and then ended
+        because "stop" was used on it, in its console or in the game: the start that it's a part of leaves it off (#785)."""
+        proc = self.proc
+        return proc is not None and proc is not before and not proc.running and proc.ready.is_set() and proc.told_to_stop
+
+    def _stays_stopped(self, more: str = "") -> str:
+        """The job's words then, and what else there's to say of the update (``more``)."""
+        self._stopped_by_command(self.proc)
+        self._forget_failed_start()
+        if more:
+            return f"it was up, then stop was used in its console or in the game, so it stays off\n{more}"
+        return "it was up, then stop was used in its console or in the game, so it stays off"
 
     def _check_left_running(self) -> None:
         if self.left_running():
@@ -519,6 +538,7 @@ class Daemon:
         Returns why it didn't, if it didn't: the server starts as it is."""
         why = gone = self._stays = ""
         self.m.forget_last_start()
+        before = self.proc
         added, back = self.add_missing, self.put_back
         self.add_missing, self.put_back = False, set()
         update = not self.autostart and self.m.config.updates.auto_upgrade and not (added and self.m.lock.needed)
@@ -543,7 +563,7 @@ class Daemon:
             return None if result is None or result.process else ""  # ("": off for good, and the start says what's wrong now)
         broken, rest = lambda: off(self.m.without_broken()), lambda: off(self.m.without_unlisted())
         for step in (broken, look, rest):
-            if self.proc and self.proc.running:
+            if self.proc and self.proc.running or self._stopped_since(before):
                 break
             try:
                 said = step()

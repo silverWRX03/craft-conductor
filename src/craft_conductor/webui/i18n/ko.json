@@ -5474,5 +5474,6 @@
   "removed from the list; its files stay where they are": "목록에서 제거함. 파일은 있던 곳에 그대로 남습니다",
   "Only the owner can do this while a server is set up": "서버를 설정하는 동안에는 소유자만 할 수 있습니다",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "이 Craft Conductor의 소유자만 추가할 수 있습니다. 소유자에게 Craft Conductor 설정의 연결에서 추가해 달라고 하세요.",
-  "Hangar": "Hangar"
+  "Hangar": "Hangar",
+  "it was up, then stop was used in its console or in the game, so it stays off": "켜진 뒤 콘솔이나 게임에서 stop이 사용되어 꺼진 상태로 둡니다"
 }

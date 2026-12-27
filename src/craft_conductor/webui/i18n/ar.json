@@ -5474,5 +5474,6 @@
   "removed from the list; its files stay where they are": "أُزيل من القائمة؛ تبقى ملفاته في مكانها",
   "Only the owner can do this while a server is set up": "يمكن للمالك فقط فعل هذا أثناء إعداد الخادم",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "لا يستطيع إضافته إلا مالك Craft Conductor هذا: اطلب منه القيام بذلك في إعدادات Craft Conductor، ضمن «الاتصالات».",
-  "Hangar": "Hangar"
+  "Hangar": "Hangar",
+  "it was up, then stop was used in its console or in the game, so it stays off": "كان يعمل، ثم استُخدم stop في وحدة التحكم الخاصة به أو في اللعبة، لذلك يبقى متوقفًا"
 }
