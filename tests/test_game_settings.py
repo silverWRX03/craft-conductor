@@ -42,9 +42,9 @@ SERVER = textwrap.dedent("""\
         elif len(cmd) == 2:
             say(f"Game rule {cmd[1]} is currently set to {rules[cmd[1]]}")
         else:
-            tell(f"Game rule {cmd[1]} is {'already' if rules[cmd[1]] == cmd[2] else 'now'} set to {cmd[2]}")
-            rules[cmd[1]] = cmd[2]
-            path.write_text(json.dumps(rules))
+            was, rules[cmd[1]] = rules[cmd[1]], cmd[2]
+            path.write_text(json.dumps(rules))  # (before it says so: a test reads it once it has)
+            tell(f"Game rule {cmd[1]} is {'already' if was == cmd[2] else 'now'} set to {cmd[2]}")
 """ % RULES)
 BASE = "/api/servers/alpha"
 
