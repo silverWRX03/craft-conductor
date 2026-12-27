@@ -992,13 +992,12 @@ def cmd_restore(args) -> int:
     except backup.RestoreError as e:
         print(e)
         return 1
-    also = m.forget_interrupted_update()
     print(f"restored {archive.name}")
     if set(result["locked"]) - set(result["opened"]):
         print(f"its {' and '.join(sorted(set(result['locked']) - set(result['opened'])))} couldn't be opened "
               f"({result['why']}): the server's own were kept")
-    for text in filter(None, (own, also)):
-        print(text)
+    if own:
+        print(own)
     note = snapshots.load(archive)
     if note is None:
         print("note: this backup doesn't say what was installed; run `craft-conductor update` to put Minecraft and the mods right")

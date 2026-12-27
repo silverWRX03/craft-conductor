@@ -353,10 +353,13 @@ class Manager:
         """Finish safely whatever a Craft Conductor that was stopped half-way left undone: an
         update (its backup is put back), a restore or a world swap (the old folder is put back).
         Run before starting the server or updating it. Returns what was done, if anything."""
-        from . import packupdate, world
+        from . import areas, packupdate, wholeback, world
         self.check_left_running()  # (its files are in use: and what's put back would be written over)
+        try:  # (first: it also puts the notes back that the rest goes by)
+            done, own = wholeback.recover(self), []
+        except backup.RestoreError as e:
+            raise UpgradeError(str(e)) from e
         went_in = packupdate.went_in(self)
-        done, own = [], []
         try:
             done += (backup.recover(self.server_dir) or "").splitlines()
         except backup.RestoreError as e:  # (its world, say, is still beside it: the server would make a new one, #691)
@@ -366,6 +369,8 @@ class Manager:
                 done.append("the world was put back (replacing it had been interrupted)")
         except world.WorldError:
             pass
+        if area := areas.recover(self.config.state_dir, self.server_dir):
+            done.append(area)
         if self.journal_path.exists():
             done.append(self._recover_update(own))
         else:

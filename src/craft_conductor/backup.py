@@ -600,7 +600,8 @@ def _restore_filter(staging: Path, skipped: safearchive.Skipped):
 
 
 def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = tuple,
-            since: Callable[[Path], Iterable[str]] = lambda new: ()) -> dict:
+            since: Callable[[Path], Iterable[str]] = lambda new: (), begin: Callable[[], None] = lambda: None,
+            then: Callable[[dict], None] | None = None) -> dict:
     """Replace ``server_dir`` with the archive's contents.
 
     The backup is unpacked next to the server first (``<dir>.restoring``); the server is only
@@ -621,6 +622,9 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
     server folder. It's moved into that one, as what the backup left out, and ``result["since"]`` has the names (#689).
 
     ``result["said"]``: what there's to say of a restore before this one that was cut off, a line each.
+
+    ``begin`` is called right before the folders are swapped, and ``then`` (with the result) right after: both folders are
+    still there while it runs, and stay when it raises (wholeback.py undoes it, #744).
     """
     staging = server_dir.with_name(server_dir.name + ".restoring")
     aside = server_dir.with_name(server_dir.name + ".replaced")
@@ -680,6 +684,13 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
                 _drop_staging(staging, server_dir)
                 raise RestoreError(f"an earlier copy of the server folder ({aside.name}) is in the way and couldn't be "
                                    f"removed ({e}). The server was left as it was") from e
+    try:
+        if then is not None and not (staging / KEPT).is_file():  # (with it there, this is still ours to undo)
+            _note_kept(staging, [])
+        begin()
+    except Exception as e:
+        _drop_staging(staging, server_dir)
+        raise RestoreError(f"the backup {archive.name} can't be restored: {_why(e) or e}. The server was left as it was") from e
     if server_dir.exists():
         try:
             removal.rename(server_dir, aside)  # (tried again for a few seconds while OneDrive holds a file, #290)
@@ -694,11 +705,14 @@ def restore(archive: Path, server_dir: Path, own: Callable[[], Iterable[str]] = 
             removal.rename(aside, server_dir)  # put it back (tried again while OneDrive or an antivirus holds a file)
         _drop_staging(staging, server_dir)
         raise
+    result = {**result, "own": kept_own, "since": stays, "said": said}
+    if then is not None:
+        then(result)
     rmtree(staging, ignore_errors=True)
     rmtree(aside, ignore_errors=True)
     if aside.exists():
         log.warning("the backup is in place, but the server folder it replaced couldn't be deleted: it's in %s", aside)
-    return {**result, "own": kept_own, "since": stays, "said": said}
+    return result
 
 
 OFF = ".disabled"  # (a mod file with this after its name isn't loaded: Manager.set_jar)
@@ -922,7 +936,9 @@ def recover(server_dir: Path) -> str | None:
         log.warning("put the server folder %s back: a restore was interrupted", server_dir)
         done = PUT_BACK
     staging = server_dir.with_name(server_dir.name + ".restoring")
-    if (staging / KEPT).is_file():
+    if aside.is_dir() and staging.is_dir() and not (staging / "server").exists():
+        rmtree(staging, ignore_errors=True)  # (the folders were swapped: it was only being tidied up)
+    elif (staging / KEPT).is_file():
         said = _put_back_kept(staging, server_dir)
         done = "\n".join(x for x in (PUT_BACK if server_dir.is_dir() else "", said) if x) or None
     elif staging.is_dir() and server_dir.is_dir():  # (only the backup's files: nothing of the server's to lose)

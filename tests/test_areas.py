@@ -1,7 +1,13 @@
 """Backups that are checked, and putting back one area of the world from a backup."""
 
+import errno
 import gzip
+import json
+import os
 import tarfile
+import time
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -77,7 +83,7 @@ def test_region_files_round_trip():
     assert again[5] == chunks[5] and again[1023][0] == chunks[1023][0][:4 + 4097] and again[1023][1] == 9
 
 
-def test_from_the_backups_page(hub_env):
+def test_from_the_backups_page(hub_env, monkeypatch):
     hub, c = hub_env
     login(c)
     d = hub.get("alpha")
@@ -101,12 +107,17 @@ def test_from_the_backups_page(hub_env):
         assert c.post("/api/servers/alpha/backups/area", body)[0] == 409
         c.post("/api/servers/alpha/server/stop", {})
         wait_for(lambda: d.state == "stopped", timeout=30)
+    noted, forget = [], areas._forget
+    monkeypatch.setattr(areas, "_forget", lambda note: (noted.append((note, json.loads(note.read_text()))), forget(note)))
     assert c.post("/api/servers/alpha/backups/area", body)[0] == 200
     wait_for(lambda: c.get("/api/servers/alpha/status")[1]["job"] is None, timeout=30)
     last = c.get("/api/servers/alpha/status")[1]["last_job"]
     assert last["ok"] and "put back 1 chunk" in last["message"], last
     kept = next(b for b in c.get("/api/servers/alpha/backups")[1]["backups"] if "before-putting-an-area-back" in b["name"])
     assert kept["snapshot"]  # (with its details, #702)
+    (path, note), = noted  # (what the next start would finish it by: #744)
+    assert path.parent == d.m.config.state_dir and not path.exists()
+    assert (note["archive"], note["kept"], note["files"]) == (name, kept["name"], ["world/region/r.0.0.mca"])
     with tarfile.open(d.m.config.backups.dir / name) as tar:
         assert any(m.name.endswith("level.dat") for m in tar)
 
@@ -176,3 +187,107 @@ def test_two_worlds_in_a_backup(tmp_path):
     folder = make_layout(sd, "renamed", "minecraft:dirt")[0]
     areas.restore_area(b, sd, "castle", "overworld", 0, 0, 1, 1)
     assert blocks(folder, 0, 0) == "minecraft:grass_block"
+
+
+# ------------------------------------------------- cut off between two files (#744)
+class Off(BaseException):
+    """The power goes."""
+
+
+@pytest.fixture
+def two_regions(tmp_path):
+    """A world whose land is "now", and a backup of when it was "then": the area reaches over two region files."""
+    server, state = tmp_path / "server", tmp_path / "state"
+    names = [f"world/{kind}/r.{x}.0.mca" for kind in ("region", "entities") for x in (0, 1)]
+
+    def make(text: bytes) -> None:
+        for name in names:
+            (server / name).parent.mkdir(parents=True, exist_ok=True)
+            (server / name).write_bytes(areas.write_region({0: ((len(text) + 1).to_bytes(4, "big") + b"\x02" + text, 1)}))
+    make(b"then")
+    archive = backup.create(server, tmp_path / "backups", "x", [])
+    make(b"now")
+
+    def land() -> list[bytes]:
+        return [areas.read_region((server / x).read_bytes())[0][0][5:] for x in names]
+
+    def back():
+        return areas.restore_area(archive, server, "world", "overworld", 0, 0, 520, 10, state_dir=state, kept="kept.tar.gz")
+
+    def left() -> list[Path]:
+        return [*server.rglob("*.tmp"), *state.glob("*")]
+    return SimpleNamespace(server=server, state=state, names=names, archive=archive, land=land, back=back, left=left)
+
+
+def stops(monkeypatch, at: int, error: BaseException, name: str = ".mca"):
+    """Putting the ``at``th file in place doesn't happen."""
+    real, seen = areas.private.replace, []
+
+    def replace(a, b):
+        if b.name.endswith(name):
+            seen.append(b)
+            if len(seen) == at:
+                raise error
+        real(a, b)
+    monkeypatch.setattr(areas.private, "replace", replace)
+
+
+@pytest.mark.parametrize("at", [1, 2, 3, 4])
+def test_an_area_that_was_cut_off_is_finished(two_regions, monkeypatch, at):
+    w = two_regions
+    with monkeypatch.context() as mp:
+        stops(mp, at, Off())
+        with pytest.raises(Off):
+            w.back()
+    assert w.land() == [b"then"] * (at - 1) + [b"now"] * (5 - at)
+    assert areas.recover(w.state, w.server) == f"putting back an area from {w.archive.name} was stopped halfway, and is finished now"
+    assert w.land() == [b"then"] * 4 and not w.left() and areas.recover(w.state, w.server) is None
+
+
+def test_an_area_isnt_finished_once_the_world_was_played_on(two_regions, monkeypatch):
+    """An older version was opened in between, which doesn't know the note."""
+    w = two_regions
+    with monkeypatch.context() as mp:
+        stops(mp, 2, Off())
+        with pytest.raises(Off):
+            w.back()
+    played = w.server / w.names[3]
+    os.utime(played, (time.time() + 60,) * 2)
+    assert areas.recover(w.state, w.server) == (f"only a part of the area was put back from {w.archive.name}: put it back again, or roll "
+                                                "back to the backup kept.tar.gz, made just before")
+    assert w.land() == [b"then", b"now", b"now", b"now"] and not w.left()
+
+
+def test_an_area_with_a_file_that_cant_be_put_in_place(two_regions, monkeypatch):
+    w, held = two_regions, PermissionError(13, "in use")
+    with monkeypatch.context() as mp:
+        stops(mp, 1, held)
+        with pytest.raises(areas.AreaError, match=r"^r\.0\.0\.mca is open in another program .*: close it and try again$"):
+            w.back()
+    assert w.land() == [b"now"] * 4 and not w.left()
+    with monkeypatch.context() as mp:
+        stops(mp, 3, held)
+        with pytest.raises(areas.AreaError, match="^only a part of the area was put back from .*: put it back again, or roll back to"):
+            w.back()
+    assert not w.left() and w.back()["regions"] == 4 and w.land() == [b"then"] * 4
+
+
+@pytest.mark.parametrize("name", ["r.1.0.mca.tmp", "area-in-progress.json.tmp"])
+def test_an_area_with_a_full_disk(two_regions, monkeypatch, name):
+    w, real = two_regions, areas._to_disk
+
+    def full(path, data):
+        real(path, data[:5])
+        if path.name == name:
+            raise OSError(errno.ENOSPC, "No space left on device")
+    monkeypatch.setattr(areas, "_to_disk", full)
+    with pytest.raises(areas.AreaError, match="^the disk is full, so the world was left as it is$"):
+        w.back()
+    assert w.land() == [b"now"] * 4 and not w.left()
+
+
+def test_an_area_that_was_cut_off_is_said(make_config, http, two_regions, monkeypatch):
+    from test_manager import manager
+    m, w = manager(make_config([]), http, ["1.21.1"]), two_regions
+    monkeypatch.setattr(areas, "recover", lambda state, server: "finished" if (state, server) == (m.config.state_dir, m.server_dir) else None)
+    assert m.recover() == "finished" and m.recovered["message"].endswith("in the middle of something: finished.")
