@@ -11970,5 +11970,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1421,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone to a Fabric or NeoForge server with \"Add, remove and upload mods and plugins\", and sign in as them in a private window. On the server's Mods page press Download mods, pick CurseForge as the source and search for JEI: the results are there as they are for the owner, nothing asks for an API key, and adding the mod works. (#768)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

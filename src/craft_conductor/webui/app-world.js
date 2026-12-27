@@ -690,8 +690,13 @@ function browserPanel(params, host) {
         : byNoun(t("Tick the mods you want."), t("Tick the modpacks you want."), t("Tick the plugins you want."));
     addBtn.disabled = kind === "modpack" ? true : n === 0;
   };
-  // CurseForge only answers apps with an API key (free); explain and take one here.
+  // CurseForge only answers apps with an API key (free); explain and take one here (it's the owner's to add).
   const keyPanel = () => {
+    if (!isOwner()) {
+      fill(list, h("div", { class: "notice" }, h("strong", {}, "CurseForge needs an API key"),
+        h("p", { class: "small" }, "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.")));
+      return;
+    }
     const input = h("input", { type: "password", placeholder: "Paste your CurseForge API key", autocomplete: "off", "aria-label": "CurseForge API key" });
     const empty = h("p", { class: "error", role: "alert" });
     const save = h("button", { class: "btn primary", onclick: async () => {
@@ -742,9 +747,13 @@ function browserPanel(params, host) {
     },
     failed: (e) => !(e instanceof Unauthorized),
   });
+  // Whether CurseForge can be searched. The key itself is the owner's to ask about: anyone else asks which sites work (with the
+  // categories; Hangar's are known without asking the site, #768).
+  const hasKey = () => isOwner() ? api("/api/hub/curseforge").then((r) => r.set, () => false)
+    : api(`${base}/categories?type=${kind}&source=hangar`).then((r) => r.sources.includes("curseforge"), () => true);  // (no answer: the search says why)
   const search = async () => {
     if (st.source === "curseforge") {
-      if (cfKey === null) cfKey = (await api("/api/hub/curseforge").catch(() => ({ set: false }))).set;
+      if (cfKey === null || (!cfKey && !isOwner())) cfKey = await hasKey();  // (the owner may add one meanwhile)
       if (!cfKey) { pager.stop(); keyPanel(); updateFooter(); return; }
     }
     st.hidden = st.earlyHidden = st.addedHidden = 0;
