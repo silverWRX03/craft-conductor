@@ -4084,6 +4084,7 @@
   "{host} is busy (too many requests); try again in a minute": "{host} ist ausgelastet (zu viele Anfragen); versuche es in einer Minute noch einmal",
   "{host} is having trouble (HTTP {status}); try again in a few minutes": "{host} hat gerade Probleme (HTTP {status}); versuche es in ein paar Minuten noch einmal",
   "{host} took too long to answer; check your internet connection and try again": "{host} hat zu lange nicht geantwortet; prüfe deine Internetverbindung und versuche es noch einmal",
+  "the download from {host} was cut off before it was complete, so it wasn't used; try again": "der Download von {host} brach ab, bevor er vollständig war, und wurde deshalb nicht verwendet; versuche es noch einmal",
   "couldn't reach {host}; check your internet connection and try again": "{host} ist nicht erreichbar; prüfe deine Internetverbindung und versuche es noch einmal",
   "{host} refused the request (HTTP {status})": "{host} hat die Anfrage abgelehnt (HTTP {status})",
   "that doesn't look like a CurseForge API key": "das sieht nicht nach einem CurseForge-API-Schlüssel aus",
