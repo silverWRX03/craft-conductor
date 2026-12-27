@@ -281,6 +281,29 @@ def test_the_new_copy_is_known_by_its_version(web_daemon):
     assert not selfupdate.same_version("nightly", "nightly")
 
 
+def just_updated(state):
+    """This copy was started by an update, said it's up, and the update's guard still watches it."""
+    rollback.write_pending(state, "0.1.0", "9.9.9", ["craft-conductor", "start"])
+    rollback.mark_restarting(state)
+    rollback.confirm(state, "9.9.9")
+    assert rollback.pending(state)["confirmed"]["pid"] == os.getpid()
+
+
+def test_quit_right_after_an_update_isnt_a_crash(hub_env):
+    hub, c = hub_env
+    hub_login(c)
+    just_updated(hub.state_dir)
+    assert c.post("/api/hub/quit")[0] == 200
+    wait_for(lambda: rollback.pending(hub.state_dir) is None)  # (nothing for the guard to undo: #748)
+
+
+def test_nor_is_stopping_a_single_servers_craft_conductor(web_daemon):
+    d, c, cfg = web_daemon
+    just_updated(d.m.config.state_dir)
+    d.stop_requested.set()
+    wait_for(lambda: rollback.pending(d.m.config.state_dir) is None)
+
+
 def test_a_hub_runs_one_update_too(hub_env, monkeypatch):
     hub, c = hub_env
     hub_login(c)

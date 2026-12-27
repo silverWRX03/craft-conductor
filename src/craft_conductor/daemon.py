@@ -947,7 +947,10 @@ class Daemon:
                     self.m.recover()
             except Exception as e:
                 log.warning("couldn't finish what was interrupted when Craft Conductor closed: %s", e)
-            return self._loop()
+            code = self._loop()
+            if not self.hub_managed:
+                rollback.closed(state)
+            return code
         finally:
             if ui:
                 ui.stop()
