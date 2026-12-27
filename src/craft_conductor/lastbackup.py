@@ -10,9 +10,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 
-from . import backup, lock as lockmod, parts, private
+from . import areas, backup, lock as lockmod, parts, private
 from .properties import read_properties
 
 log = logging.getLogger(__name__)
@@ -49,21 +50,30 @@ def note(m, archive: Path, looked: str | None, copied: bool = True) -> None:
     try:
         private.unlink(path)  # (first: an older one never stands for this one)
         if looked is not None:
+            with open(archive, "r+b") as f:
+                os.fsync(f.fileno())  # (it's for when the power goes: the note never outlives its backup)
             path.parent.mkdir(parents=True, exist_ok=True)
-            private.write_text(path, json.dumps({"backup": archive.name, "looked": looked, "copied": copied}))
+            private.write_text(path, json.dumps({"backup": archive.name, "file": _file(archive), "looked": looked, "copied": copied}))
     except OSError as e:  # (the backup is made: at worst the next one is made too)
         log.warning("couldn't note what the backup %s has: %s", archive.name, e)
 
 
+def _file(archive: Path) -> list[int]:
+    st = archive.stat()
+    return [st.st_size, st.st_mtime_ns]
+
+
 def same(m) -> str | None:
-    """The name of the backup that has the server as it is now, if it's still there."""
+    """The name of the backup that has the server as it is now, if it's still there, as it was made and not found
+    damaged since (**Check**)."""
     try:
         last = private.read_json(m.config.state_dir / NAME)
         name, looked = last["backup"], last["looked"]
-    except (OSError, TypeError, KeyError):  # (none yet, or a damaged note)
+        archive = next(p for p in backup.list_backups(m.config.backups.dir) if p.name == name)
+        whole = _file(archive) == last["file"] and areas.load_checks(archive.parent).get(name, {}).get("ok", True)
+    except (OSError, TypeError, KeyError, AttributeError, StopIteration, RecursionError):  # (none yet, gone, or a damaged note)
         return None
-    there = any(p.name == name for p in backup.list_backups(m.config.backups.dir))
-    return name if there and looked and looked == looks(m) else None
+    return name if whole and looked and looked == looks(m) else None
 
 
 def copy_again(m, name: str, cloud=None) -> bool:

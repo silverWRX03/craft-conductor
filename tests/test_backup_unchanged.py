@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from craft_conductor import backup, config as configmod
+from craft_conductor import areas, backup, config as configmod
 from craft_conductor.daemon import Daemon
 
 from flowkit import LEVEL_DAT
@@ -72,6 +72,29 @@ def test_what_changed_while_it_was_off_is_backed_up(server, change):
     change(server)
     server.due()
     assert {(p.name, p.stat().st_mtime_ns) for p in made(server.m)} - names, "no new backup"
+
+
+@pytest.mark.parametrize("how", ["cut off", "zeros", "empty", "found damaged"])
+def test_a_last_backup_that_got_damaged_doesnt_count(server, how):
+    """Its disk is going bad, or the backups folder was moved half: the next one by the clock is a good one."""
+    assert server.due() == 1
+    archive, folder = made(server.m)[0], server.m.config.backups.dir
+    data, st = archive.read_bytes(), archive.stat()
+    if how == "found damaged":  # (as big and old as it was: only Check can tell)
+        archive.write_bytes(b"\0" * len(data))
+        os.utime(archive, ns=(st.st_atime_ns, st.st_mtime_ns))
+        assert not areas.check(folder, archive.name)["ok"]
+    else:
+        archive.write_bytes({"cut off": data[:len(data) // 2], "zeros": b"\0" * len(data), "empty": b""}[how])
+    assert [server.due(), server.due()] == [2, 2]
+    assert areas.verify(made(server.m)[-1])["ok"]
+
+
+@pytest.mark.parametrize("text", ["", "{", "[]", '{"backup": 1}', "[" * 100_000], ids=["empty", "cut off", "a list", "half", "nested"])
+def test_a_damaged_note_asks_for_a_backup(server, text):
+    assert server.due() == 1
+    (server.m.config.state_dir / "last-backup.json").write_text(text)
+    assert [server.due(), server.due()] == [2, 2]
 
 
 def test_a_server_that_runs_is_backed_up_every_time(server):
