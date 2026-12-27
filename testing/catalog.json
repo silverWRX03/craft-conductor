@@ -11914,5 +11914,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1408,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone with every permission on a server whose setup failed (one mod chosen, a new world) and on one that works, and sign in as them in a private window. On the first one's setup page, Download mods, Modpacks, Local files, Import a world and the map preview are greyed out and say why; Test these mods and Remote access aren't there; Create my server finishes the setup. On the other one, Updates, Test a beta version, Make a test copy says that the owner gets the copy: Cancel. In their server list, Delete on it says that the world and mods stay where they are, without a folder; Remove from the list says the same afterwards. As the owner, the setup page offers all of it, and Delete names the folder. (#763)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

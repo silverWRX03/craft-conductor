@@ -58,6 +58,7 @@ function notYours(...controls) {
   }
 }
 const ownersPick = () => isOwner() ? {} : { disabled: true, title: t("Only the owner can pick a world or upload files here") };  // (on a server's setup page)
+const ownersInSetup = () => isOwner() ? {} : { disabled: true, title: t("Only the owner can do this while a server is set up") };
 const greyNote = () => h("p", { class: "muted small" }, "What's greyed out here is the owner's to change (or someone they gave it to).");
 const USERNAME_KEY = "craft-conductor-sign-in-with-username";
 let lastJobSeen = null;

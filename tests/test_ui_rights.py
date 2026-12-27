@@ -15,6 +15,7 @@ import pytest
 
 from craft_conductor import access
 from test_access import owner_ready
+from test_pack_update import build, publish
 from test_remote import PERSON_PASSWORD, STRONG, invite
 from test_rights import WORLD, _setting_up, setup  # noqa: F401 (a fixture)
 from test_web import wait_for
@@ -121,15 +122,51 @@ def test_mods_files_and_friends_offer_only_what_they_may_do(hub_env):
     assert any("Links work for" in x for x in sharer["greyed"]) and any("Memory for friends" in x for x in sharer["greyed"])
 
 
-def test_the_owners_setup_offers_someone_else_no_worlds_or_uploads(setup):
-    """... and they finish it on that page, with the world the owner chose."""
-    _setting_up(setup, world=setup.upload())
+@pytest.mark.parametrize("chosen", ["world", "mods", "pack"])
+def test_the_owners_setup_offers_someone_else_no_worlds_or_uploads(setup, modrinth, chosen):
+    """... nor anything else that's the owner's there (#763), and they finish it on that page, with what the owner chose."""
+    if chosen == "world":
+        _setting_up(setup, world=setup.upload())
+    elif chosen == "mods":
+        for pid in ("AAA", "BBB"):
+            modrinth.project(pid, title=f"Mod {pid}")
+            modrinth.version(pid, "1.0", ["1.21.1"])
+        _setting_up(setup, mods=["aaa"], friends=True, client_mods=["bbb"])
+    else:
+        publish(setup.http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [build(setup.http, modrinth, "GOODMODA", "GOODV001", "Good Mod")], {})
+        _setting_up(setup, modpack_version="PACKV001")
     r = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_setup_rights.cjs")), setup.c.base, setup.sid, PERSON_PASSWORD, STRONG],
                        capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=110,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
     out = json.loads(r.stdout)
-    assert out["owner"] == {"world": ["open"], "files": ["open"], "other": ["open"], "fresh": ["open"], "chosen": 1, "folder": 1}
-    why = ["Only the owner can pick a world or upload files here"]
-    assert out["Robin"] == {"world": why, "files": why, "other": [], "fresh": ["open"], "chosen": 1, "folder": 0, "status": 200}
-    assert setup.wait()["ok"] and setup.level() == WORLD
+    own, looks = chosen == "world", 3 if chosen == "mods" else 2   # (map previews: for a new world without a modpack)
+    assert out["owner"] == {"world": ["open"], "files": ["open"], "other": ["open"] * own, "fresh": ["open"], "chosen": int(own), "folder": 1,
+                            "looks": ["open"] * looks, "others": ["open"] * 2, "port": 1, "wrong": 0, "refused": []}
+    why, not_yet = ["Only the owner can pick a world or upload files here"], "Only the owner can do this while a server is set up"
+    assert out["Robin"] == {"world": why, "files": why, "other": [], "fresh": ["open"], "chosen": int(own), "folder": 0, "status": 200,
+                            "looks": [not_yet] * looks, "others": [], "port": 0, "wrong": 0, "refused": []}
+    assert setup.wait()["ok"], setup.hub.get(setup.sid).last_job
+    if own:
+        assert setup.level() == WORLD
+    else:
+        assert (setup.server / "mods" / ("AAA-1.0.jar" if chosen == "mods" else "GoodMod-GOODV001.jar")).is_file()
+
+
+def test_the_questions_say_whats_so_for_who_is_asked(hub_env):
+    """An invited person isn't told of a folder when they delete a server, and that a beta's copy is the owner's (#763)."""
+    hub, c = hub_env
+    owner_ready(hub, c)
+    invite(hub, c, "Robin", {"alpha": sorted(x for x in access.CAPS if x != access.OWNER)})
+    root = str(hub.get("alpha").m.config.root)
+    r = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_invited_questions.cjs")), c.base, PERSON_PASSWORD, STRONG],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=110,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stdout[-3000:] + r.stderr[-3000:]
+    out = json.loads(r.stdout)
+    owner, robin = out["owner"], out["Robin"]
+    assert root in owner["keep"] and "It appears in your server list" in owner["beta"] and "Delete the copy when you're done." in owner["about"]
+    assert robin["keep"] == "Take it off the list; the world and mods stay where they are."
+    assert "it won't be in your server list" in robin["beta"] and "The copy is the owner's" in robin["about"]
+    assert robin["said"].endswith("removed from the list; its files stay where they are") and "undefined" not in json.dumps(robin)
+    assert hub.get("alpha") is None and Path(root).is_dir()

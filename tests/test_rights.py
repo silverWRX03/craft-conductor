@@ -89,6 +89,17 @@ def test_an_invited_person_can_finish_the_owners_setup(setup, tmp_path, monkeypa
     assert setup.level() == WORLD
 
 
+@pytest.mark.parametrize("who", ["Robin", "the owner"])
+def test_taking_a_server_off_the_list_tells_only_the_owner_its_folder(hub_env, who):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    person, _ = invite(hub, c, "Robin", {"alpha": ["server.delete", "status.view"]})
+    root = hub.get("alpha").m.config.root
+    status, r = (person if who == "Robin" else c).post("/api/hub/delete", {"id": "alpha", "delete_files": False})[:2]
+    assert status == 200 and root.is_dir() and hub.get("alpha") is None
+    assert r["message"] == ("removed from the list; its files stay where they are" if who == "Robin" else f"removed from the list; its files are still in {root}")
+
+
 def _js_map(name):
     """A map of needs in app-sign-in.js (written as JSON, so that it can be read here)."""
     from webui_sources import WEBUI

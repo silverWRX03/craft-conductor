@@ -5460,5 +5460,10 @@
   "paste the bot token first": "请先粘贴机器人令牌",
   "paste your CurseForge API key first": "请先粘贴你的 CurseForge API 密钥",
   "Paste the bot token first.": "请先粘贴机器人令牌。",
-  "Paste your CurseForge API key first.": "请先粘贴你的 CurseForge API 密钥。"
+  "Paste your CurseForge API key first.": "请先粘贴你的 CurseForge API 密钥。",
+  "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.": "Craft Conductor 会在 beta 上为此服务器单独做一份副本（世界、模组和设置），因此不会动到此服务器及其世界。副本中会去掉尚不支持该 beta 的模组。副本归所有者，由所有者打开和删除。",
+  "Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.": "在 Minecraft {value} 上复制这个服务器吗？副本会作为单独的服务器交给所有者，不会出现在你的服务器列表中。",
+  "Take it off the list; the world and mods stay where they are.": "从列表中移除；世界和模组仍保留在原处。",
+  "removed from the list; its files stay where they are": "已从列表中移除；它的文件仍保留在原处",
+  "Only the owner can do this while a server is set up": "设置服务器期间，只有所有者可以这样做"
 }

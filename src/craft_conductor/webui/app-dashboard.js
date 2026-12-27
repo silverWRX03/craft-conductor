@@ -382,10 +382,13 @@ views.updates = () => {
     if (can("updates.apply")) api("/api/beta").then((r) => {  // (making the copy is part of trying updates)
       if (!r.betas.length || !r.copies) return;
       const pick = h("select", { "aria-label": "Beta version" }, r.betas.map((v) => h("option", { value: v }, `Minecraft ${v}`)));
-      fill(betaCard, card(["Test a beta version", infoTip("Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. Delete the copy when you're done.")],
+      fill(betaCard, card(["Test a beta version", infoTip(isOwner() ? "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. Delete the copy when you're done."
+        : "Craft Conductor makes a separate copy of this server (world, mods and settings) on the beta, so this server and its world aren't touched. In the copy, mods that don't support the beta yet are left out. The copy is the owner's, to open and to delete.")],
         h("p", { class: "muted small" }, "Try snapshots on a separate copy of this server."),
         h("div", { class: "row" }, pick, h("button", { class: "btn", onclick: async () => {
-          if (!(await ask(tf("Make a copy of this server on Minecraft {value}? It appears in your server list as a separate server.", { value: pick.value }), { ok: "Make a copy" }))) return;
+          const value = pick.value;
+          if (!(await ask(isOwner() ? tf("Make a copy of this server on Minecraft {value}? It appears in your server list as a separate server.", { value })
+            : tf("Make a copy of this server on Minecraft {value}? The owner gets it, as a separate server: it won't be in your server list.", { value }), { ok: "Make a copy" }))) return;
           act(() => api("/api/beta/test", { method: "POST", body: { version: pick.value } }), "Copying the server…");
         } }, "Make a test copy"))));
     }).catch(() => {});

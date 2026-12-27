@@ -63,7 +63,8 @@ function deleteServer(s, after) {
       h("p", {}, "Would you also like to delete its world, mods and everything else that belongs to it?"),
       firewallNote,
       h("div", { class: "choices" },
-        choice(false, "Keep the files", tf("Take it off the list; the world and mods stay in {folder}.", { folder: s.folder })),
+        choice(false, "Keep the files", s.folder ? tf("Take it off the list; the world and mods stay in {folder}.", { folder: s.folder })
+          : t("Take it off the list; the world and mods stay where they are.")),  // (invited people aren't told the folder)
         choice(true, "Delete everything", [t("The world, mods, backups and settings are erased. This can't be undone."), copiesNote])),
       h("form", { class: "mt", onsubmit: go },
         everything ? h("label", {}, tf("Type {name} to confirm", { name: s.name }), typed) : null,
