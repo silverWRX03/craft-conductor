@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -170,6 +171,7 @@ def test_closing_the_new_copy_in_its_first_seconds_is_no_crash(tmp_path, monkeyp
                             env={**os.environ, "PYTHONPATH": str(Path(rollback.__file__).parents[1])},
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     rollback.note_new_copy(state, copy.pid)
+    threading.Thread(target=copy.wait, daemon=True).start()  # (or else it's still there for the Mac once it has ended)
     said = rollback.guard(state, popen=lambda argv, **k: started.append(argv), poll=0.1)
     assert copy.wait(20) == 0
     assert (said, exe.read_bytes(), bool(started)) == (out, program, out == "reverted")
