@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import backup, config as configmod, lock as lockmod, manager as managermod, private, snapshots
+from craft_conductor import backup, config as configmod, lock as lockmod, manager as managermod, private, removal, snapshots
 from craft_conductor.config import ModSpec
 from craft_conductor.daemon import Daemon
 from craft_conductor.manager import UpgradeError
@@ -271,6 +271,36 @@ def test_when_undoing_it_fails_too(root, http, monkeypatch):
         assert not started
     d.start_server()
     assert is_now(root) == before and not beside(root) and started
+
+
+def test_when_only_the_folder_cant_go_back(root, http, monkeypatch):
+    """A file in the server's folder is held open while a roll back on a full disk is undone. What the page saves until the
+    next start is saved from what was there before, so that start ends with the folder and the list the same."""
+    before, m = is_now(root), fresh(root, http)
+    was, d = m.lock.minecraft, Daemon(m, autostart=False)
+    archive(root, "whole")
+    monkeypatch.setattr(m, "start_server", lambda *a, **k: None)
+    with monkeypatch.context() as mp:
+        real, rename, seen = private.replace, removal.rename, []
+
+        def full(a, b):
+            if Path(b).name == DONE:
+                seen.append(1)
+                raise OSError(errno.ENOSPC, "No space left on device", str(b))
+            return real(a, b)
+
+        def in_use(a, b, *x, **k):
+            if Path(a) == m.server_dir and seen:
+                raise held(a)
+            return rename(a, b, *x, **k)
+        mp.setattr(private, "replace", full)
+        mp.setattr(removal, "rename", in_use)
+        with pytest.raises(backup.RestoreError, match="failed too"):
+            page(m)
+    assert m.lock.minecraft == was == lockmod.load(root).minecraft
+    lockmod.save(root, m.lock, touch=False)  # (a note about a mod, say)
+    d.start_server()
+    assert is_now(root) == before and not beside(root)
 
 
 def cut_before_its_done(root, http, monkeypatch, job=page):
