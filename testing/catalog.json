@@ -11898,5 +11898,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1406,
+    "section": "0.31.5 candidate fixes",
+    "step": "Set the panel to German (or any other language than English). Update a modpack that sets its own max players and difficulty, and that adds or removes a mod: every line of the message below the button, and of the same message in the bell and in Activity, is in that language, the setting's name too. Then make a server crash: the message is in the language, and the game's own log lines below it stay exactly as the game wrote them. (#760)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

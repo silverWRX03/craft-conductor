@@ -1179,10 +1179,10 @@ def test_a_reason_inside_an_error_is_translated():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_every_line_of_a_message_is_translated():
-    """The page translates a message's later lines only by entries that start with words: one that started with a folder
-    or a web address stayed in English (#550). As did why an update that failed before isn't tried again by itself, and
-    two things put right in one go."""
-    from craft_conductor import http, manager
+    """The page translated a message's later lines only by entries that start with words: one that started with a folder,
+    a web address (#550) or a mod's name (#760) stayed in English. As did why an update that failed before isn't tried
+    again by itself, and two things put right in one go."""
+    from craft_conductor import http, manager, packupdate, planner
     from server_texts import server_texts
     busy = http.HttpError("https://cdn.modrinth.com/x.jar", None, "timed out").friendly
     errors = server_texts().errors
@@ -1207,12 +1207,38 @@ def test_every_line_of_a_message_is_translated():
               "could not prepare update (mod updates for Minecraft 1.21.1): the mods wouldn't start together: spark 1.10 needs "
               "Balm 2.0 or later, but Balm 1.0 is the one there.\nalso: owo 1.0 needs lithostitched (any version), which is missing.\n"
               "(and 2 more)\nChange the version of a mod, or remove it, in Manage Mods."]
+    # Lines that start with a name, a number or a web address (#760).
+    sets = packupdate._settings_said({"max-players": "12", "motd": "", "difficulty": "hard", "view-distance": "8"}, {})
+    lib = planner.Blocker("lib", "Lib", "no build", True)
+    lib.chain, lib.cause = ["Alpha", "Lib"], "Lib has no fabric build for 1.21.1"
+    slow = http.HttpError("https://api.adoptium.net/x", None, "timed out").friendly
+    named = [manager.still_there(["Alpha"]), manager.still_there(["Alpha", "Beta"]), *sets, slow, "Alpha stopped the server",
+             lib.explain("1.21.1", "fabric"), "1 mod(s) added, 2 removed, 3 moved to the pack's new file"]
+    later_lines = [(x, f"started\n{x}") for x in named]
+    texts += [x for _, x in later_lines]
     refused = [x for x, where in errors.items() if where.startswith("web.py") and "wouldn't start" in x]
     assert len(refused) == 4 and all(": {v1}\n" in x for x in refused)  # (in brackets, without its full stop, the reason had no entry)
     texts += [x.replace("{v1}", "spark 1.10 needs lithostitched (1.4 or later), which is missing.") for x in refused]
     for code, got in _in_each_language(texts).items():
         for text in texts:
             assert got[text] != text and _english_left(text, got[text]) is None, (code, text, got[text])
+        for line, text in later_lines:
+            assert not got[text].endswith("\n" + line), (code, line)
+        assert "Difficulty" not in got["started\nDifficulty: the modpack sets hard."], code
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_games_own_log_lines_stay_as_they_are():
+    """Below a crash's message come the last lines of the game's log: an entry that starts with a name could take in
+    any of them, so only one that says enough does, and none on a line that's plainly a log's (#760)."""
+    lines = ["[12:00:00] [Server thread/INFO]: Alpha One joined.", "Alpha One joined.", "Alpha One left.",
+             "[main/ERROR]: Alpha One stopped the server", "java.lang.IllegalStateException: Alpha One stopped the server",
+             "Caused by: java.io.IOException: api.example.org took too long to answer; check your internet connection and try again",
+             "at one.Alpha.main(Alpha.java:12) ~[?:?]", "Loading 3 mods", "All 12 chunks are saved", "Alpha: 12 changes",
+             "Preparing spawn area: 84%", "Alpha One port 25565", "Alpha One removed", "Alpha One modpack", "12 players"]
+    text = "started\n" + "\n".join(lines)
+    for code, got in _in_each_language([text]).items():
+        assert got[text] != text and got[text].split("\n")[1:] == lines, code
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")

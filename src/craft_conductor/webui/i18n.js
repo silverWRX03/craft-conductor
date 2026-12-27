@@ -216,6 +216,8 @@ const I18N_ONE_RANGE = new RegExp(`^${I18N_RANGE}$`);
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
 const I18N_FILLED = new Map();
 const I18N_HEAD = 4;
+const I18N_SURE = 19;  // (how many letters beside its blanks: " stopped the server" has as many)
+const I18N_LOG_LINE = /^(?:\[|at |Caused by|[\w.$]+(?:Error|Exception)\b)/;  // (a game's log, or a Java error in it)
 function tPatterns() {
   I18N_PATTERNS = new Map();
   for (const [en, tr] of Object.entries(I18N)) {
@@ -270,16 +272,21 @@ function tFilled(text, later = false) {
     }).join("\n");
   }
   const heads = new Set([text.slice(0, I18N_HEAD), ...[...Array(I18N_HEAD).keys()].map((n) => text.slice(0, n))]);
-  if (later) heads.delete("");  // (a message's later lines, like log lines: only entries that start with words)
+  // (a message's later lines can be log lines: by an entry that starts with a blank only when nothing else fits and the
+  // entry says enough to be sure, "{mod} is still installed, though…", not "{who} joined.", #760)
+  if (later) heads.delete("");
+  if (later && !I18N_LOG_LINE.test(text)) heads.add("");
   for (const head of out === null ? heads : []) {
-    for (const [re, names, tr, loose] of I18N_PATTERNS.get(head) || []) {
+    for (const [re, names, tr, loose, says] of I18N_PATTERNS.get(head) || []) {
+      if (later && head === "" && says < I18N_SURE) break;  // (the entries that say the most come first)
       const m = re.exec(text);
       if (!m || (loose && !m.slice(1).every(isValue))) continue;
       // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
       // one word alone isn't: it's more likely a name (a mod called Create). Nor is a blank for a name: a server
-      // called "A Minecraft server" keeps its name in a message (#551).
+      // called "A Minecraft server" keeps its name in a message (#551). A setting's name is the app's own word, one
+      // word too ("Difficulty: the modpack sets hard.", #760); as it's written in a file ("port") it stays.
       const values = Object.fromEntries(names.map((n, i) => [n,
-        !I18N_NAME_BLANKS.has(n) && /\s|^\(.+\)$/.test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
+        !I18N_NAME_BLANKS.has(n) && (n === "setting" ? /^\p{Lu}/u : /\s|^\(.+\)$/).test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
       out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
       break;
     }
