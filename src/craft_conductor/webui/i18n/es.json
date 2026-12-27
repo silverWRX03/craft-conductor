@@ -5406,6 +5406,7 @@
   "Maybe a file of your own, so kept but switched off: {file}": "Puede que sea un archivo tuyo, así que se conserva, pero desactivado: {file}",
   "{link} leads to {target} (a link or junction), and nothing was deleted there; delete it yourself if you don't want it any more": "{link} lleva a {target} (un enlace o una unión), y allí no se borró nada; bórralo tú si ya no lo quieres",
   "{path} has copies of the backups of the server in {root}, made before that folder was reached through a link or junction, so it wasn't deleted; delete it yourself if you don't want it": "{path} tiene duplicados de las copias de seguridad del servidor de {root}, hechos antes de que a esa carpeta se llegara a través de un enlace o una unión, así que no se borró; bórralo tú si no lo quieres",
+  "{folder} also has copies of backups that this server didn't make (another computer's, say), so they weren't deleted; delete them yourself if you don't want them": "{folder} también tiene duplicados de copias de seguridad que este servidor no hizo (los de otro ordenador, por ejemplo), así que no se borraron; bórralos tú si no los quieres",
   "What you chose couldn't be saved, so setup stopped: {error}.": "No se pudo guardar lo que elegiste, así que la configuración se detuvo: {error}.",
   "If the disk is full, free some space, then try again.": "Si el disco está lleno, libera espacio y vuelve a intentarlo.",
   "The modpack has its own server settings": "El modpack trae sus propios ajustes del servidor",

@@ -112,6 +112,9 @@ def test_two_computers_in_turn_each_clean_up_their_own(tmp_path):
         assert sorted(copies) == [f"2026113{n}-040000-scheduled{x}.tar.gz" for n in (2, 3) for x in ("-2", "")]
         assert all(cloud.BACKUP_NAME.fullmatch(k) and json.loads(there[k + ".json"])["of"] == v[:1].decode() for k, v in copies.items())
     assert [p.name[:8] for p in backup.list_backups(usb / "alpha")] == ["20261132", "20261132", "20261133", "20261133"]
+    got = clouds["B"].fetch(root, "20261133-040000-scheduled-2.tar.gz", tmp_path / "back")   # (Download)
+    assert got.read_bytes() == sent["B"][-1] and json.loads(backup._note(got).read_text())["of"] == "B"
+    assert backup.list_backups(got.parent) == [got]
 
 
 # ------------------------------------------------------------------ made with 0.31.4 or older

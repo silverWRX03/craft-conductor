@@ -930,6 +930,17 @@ class Inventory:
                 continue
         return _existing(out)
 
+    def not_its_copies(self, sid: str) -> dict[Path, list[Path]]:
+        """The server's own folders in its backup copy folder that also have copies it didn't make itself (another
+        computer's, backup.note_copy): what stays in each, which is everything but its own copies (#781)."""
+        from . import backup
+        made, out = backup.copies_made(self.servers[sid], "folder"), {}
+        for folder in self.copies_of(sid) if made is not None else []:
+            inside = _entries(folder)
+            if any(p.name.endswith(backup.SUFFIX) and p.name not in made for p in inside):
+                out[folder] = [p for p in inside if p.name.removesuffix(".json") not in made]
+        return out
+
     def backups_of(self, sid: str) -> list[Path]:
         return _existing([*self.backup_dir_of(sid), *self.copies_of(sid)])
 
@@ -1052,6 +1063,8 @@ def _inventory(home: Path, choices: Choices, env: Mapping[str, str], runner: Run
     if not choices.backups:
         inv.stay([*([places["backups"]] if places["backups"] else []), *inv.raw_backup_dirs(), *inv.backup_dirs(),
                   *inv.copy_dirs(), *inv.find_older(goes)])
+    else:
+        inv.stay([p for sid in inv.servers for stays in inv.not_its_copies(sid).values() for p in stays])
     if not choices.exports:
         inv.stay([places["exports"], *exports])
     if choices.keep_lockbox_key:
@@ -1171,6 +1184,9 @@ def _backups_part(inv: Inventory) -> Part:
     where = ", ".join(str(p) for p in _existing([*paths, *older])) or "-"
     copy_folders = [f for sid in inv.servers if (f := inv.copy_folder_of(sid)) is not None]
     dead = inv.nowhere(copy_folders, *([folder] if folder else []), *(d for sid in inv.servers if not _is_link(d := inv.raw_backup_dir(sid))))
+    others = [phrase("{folder} also has copies of backups that this server didn't make (another computer's, "
+                     "say), so they weren't deleted; delete them yourself if you don't want them", folder=f)
+              for f in dict.fromkeys(f for sid in inv.servers for f in inv.not_its_copies(sid))]
     return _place_part(inv, "backups", phrase("Backups"), inv.choices.backups, paths,
                        [*inv.raw_backup_dirs(), *dirs, *copies, *copy_folders, folder],
                        lambda going: phrase("deleted: every server's backups (and their copies in the backup copy folder) (your other "
@@ -1179,7 +1195,7 @@ def _backups_part(inv: Inventory) -> Part:
                        phrase("kept in {folder}", folder=where), {root: inv.backups_of(sid) for sid, root in inv.servers.items()},
                        notes=[phrase("{path} has copies of the backups of the server in {root}, made before that folder was reached "
                                      "through a link or junction, so it wasn't deleted; delete it yourself if you don't want it",
-                                     path=p, root=root) for p, root in older.items()] + (dead if inv.choices.backups else []))
+                                     path=p, root=root) for p, root in older.items()] + (dead + others if inv.choices.backups else []))
 
 
 def _servers_part(inv: Inventory) -> Part:
