@@ -47,7 +47,7 @@ def test_a_move_put_back_at_the_start_is_said_once(hub_env, monkeypatch):
     so once, not at every visit (#141)."""
     from craft_conductor import locations as locmod
     hub, client = hub_env
-    monkeypatch.setattr(locmod, "recover", lambda state_dir, put_back: "Moving the servers was stopped halfway: "
+    monkeypatch.setattr(locmod, "recover", lambda state_dir, put_back, *more: "Moving the servers was stopped halfway: "
                                                                        "everything was put back in X.")
     hub.recover_move()
     assert hub.moving()["recovered"] and hub.moving()["ok"] is False
