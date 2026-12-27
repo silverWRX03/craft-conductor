@@ -420,7 +420,7 @@ function render() {
       catch (err) {
         if (err.status === 409 && err.data && err.data.changes) {
           if (await confirmChanges(err.data.changes, err.data.moved)) {
-            try { await api("api/setup", { ...body, accept_changes: true }); extras = await api("api/extras").catch(() => extras); poll(); return; }
+            try { await api("api/setup", { ...body, accept_changes: true }); extras = await api("api/extras").catch(() => extras); extrasCard.refresh(); poll(); return; }
             catch (e2) { toast(e2.message, true); }
           } else toast(err.data.moved ? "Nothing was changed. You can't join the updated server until you continue." : "Nothing was changed.", true);
         } else toast(err.message, true);
@@ -449,11 +449,17 @@ async function poll() {
   if (r) {
     seen = r.next;
     const log = $("#log");
-    if (r.run !== runId) { log.textContent = ""; runId = r.run; }
+    if (r.run !== runId) { log.textContent = ""; $("#results").replaceChildren(); runId = r.run; }
     log.textContent += r.lines.map((x) => t(x) + "\n").join("");
     log.scrollTop = log.scrollHeight;
     setupRunning = r.running;
-    if (!r.running) { info.joined_before = !!r.joined_before; showResults(r.results); return; }
+    if (!r.running) {
+      info.joined_before = !!r.joined_before;
+      showResults(r.results);
+      const go = document.querySelector("form button[type=submit]");
+      if (go && !(r.results.length && r.results.every((x) => x.ok))) go.disabled = false;  // (close the game, say, and try again)
+      return;
+    }
   }
   setTimeout(poll, 800);
 }

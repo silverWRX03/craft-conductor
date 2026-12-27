@@ -12020,6 +12020,14 @@
     "source": "added-in-git"
   },
   {
+    "id": 1438,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, set up a friend's game in Prism for a throwaway server with a few mods, and start it. Add a mod to the server, let it update, and on the friend's page press Add to my launchers while the game is still open: it says failed, and to close Minecraft. Close it, and without loading the page again press Add to my launchers: the button isn't grey, the old result goes away, and it ends with ready. (#793)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1426,
     "section": "0.31.5 candidate fixes",
     "step": "As the owner, choose a folder on another drive for exports and for the second copies of backups. Make an export and a backup of a server, then open its Dashboard, Activity: the lines about them say the full folder. Open the same server as someone you've invited who has the right to export it: the same lines are there, with the name of the file, and [folder hidden] in the place of the folder. The export still downloads for them (that needs the right to export).",
