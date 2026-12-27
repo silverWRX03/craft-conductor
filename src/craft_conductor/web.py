@@ -253,6 +253,7 @@ class WebUI:
             log.warning("%d paired phone(s) from before phones belonged to a person no longer sign in: "
                         "pair them again for a person (Craft Conductor settings → People)", gone)
         hub.push.audience, hub.push.words = self._may_hear, self._words_for
+        hub.push.paired = lambda device: self.devices.signed_in(device, time.time())
         self.lock = threading.Lock()
         self.network_lock = threading.Lock()
         self.httpd: ThreadingHTTPServer | None = None
@@ -547,7 +548,7 @@ class WebUI:
 
     def _change(self, mode: str, secret: str, local: bool) -> str:
         """Change how the panel is protected; signs the owner out everywhere else (their passkeys
-        go too) and returns a new session. Invited people keep their own sign-ins."""
+        and notifications go too) and returns a new session. Invited people keep their own sign-ins."""
         if self.remote_on() and not (mode == "password" and webauth.strong_password(secret)) \
                 and not self.risk("weak-remote-password"):
             raise ApiError(400, "remote access is on, so the password must be strong: " + webauth.STRONG_RULES
@@ -561,7 +562,9 @@ class WebUI:
         with self.lock:
             self.sessions = {t: s for t, s in self.sessions.items() if s[1] != "owner"}
             self.first_sign_in.clear()
-            return self._new_session(time.time())
+            token = self._new_session(time.time())
+        self.hub.push.unsubscribe(who="owner")  # (the browser it was changed in turns its own on again)
+        return token
 
     def remote_on(self) -> bool:
         """Other devices can reach the panel (network access is on)."""
@@ -616,6 +619,7 @@ class WebUI:
         with self.lock:
             self.sessions.clear()
             self.failures.clear()
+        self.hub.push.everyone_signed_out()
 
     def logout(self, token: str | None) -> None:
         with self.lock:
@@ -1168,6 +1172,7 @@ class RequestHandler(BaseHTTPRequestHandler):
                 raise ApiError(401, "login required")
             if subject.device and path == "/api/logout":  # a phone signing out forgets its key
                 self.web.devices.remove(subject.device)
+                self.web.hub.push.unsubscribe(device=subject.device)
                 log.info("paired phone %s (%s) signed out", subject.device_name, subject.name)
                 return self._json(200, {"ok": True}, {"Set-Cookie": [_gone(self.web.device_cookie), _gone(DEVICE_COOKIE)]})
             if path == "/api/auth/change" and not subject.is_owner:
@@ -2219,7 +2224,8 @@ class HubApi:
         try:
             sub = self.hub.push.subscribe(b.get("endpoint"), keys.get("p256dh", ""), keys.get("auth", ""), b.get("name", ""),
                                           who=(b.get("__subject") or access.OWNER_SUBJECT).key,
-                                          auto=b.get("auto") is True, was=b.get("was"))
+                                          auto=b.get("auto") is True, was=b.get("was"),
+                                          device=(b.get("__subject") or access.OWNER_SUBJECT).device)
         except PushError as e:
             raise ApiError(400, str(e)) from None
         return {"ok": True, "device": sub}
@@ -2258,8 +2264,11 @@ class HubApi:
             raise ApiError(404, "notifications aren't on for this device")
         # (whether it's the signed-in person's: a device the person before signed in on stays theirs until it's
         # turned on again, and the page does that by itself, #313)
-        mine = (b.get("__subject") or access.OWNER_SUBJECT).key
-        return {"kinds": kinds, "all": KINDS, "yours": self.hub.push.who_of(endpoint) == mine}
+        subject = b.get("__subject") or access.OWNER_SUBJECT
+        yours = self.hub.push.who_of(endpoint) == subject.key
+        if yours:
+            self.hub.push.on_phone(endpoint, subject.key, subject.device)
+        return {"kinds": kinds, "all": KINDS, "yours": yours}
 
     def phone_remove(self, q, b) -> dict:
         n = self.hub.push.unsubscribe(sub_id=str(b.get("id", "")), off=True)
@@ -2947,9 +2956,11 @@ class HubApi:
 
     def remove_device(self, q, b) -> dict:
         which = b.get("id")
+        phones = [d for d in self.web.devices.list() if which == "all" or d["id"] == str(which or "")]
         n = self.web.devices.remove(None if which == "all" else str(which or ""))
         if not n:
             raise ApiError(404, "no such phone")
+        self.hub.push.phones_signed_out(phones)
         log.info("removed %d paired phone(s)", n)
         return {"ok": True, "devices": self.web.devices.list()}
 

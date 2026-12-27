@@ -240,7 +240,7 @@ function accountCard() {
       if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: a.rules }), true); return; }
       if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
       const ok = await act(() => api("/api/account/password", { method: "POST", body: { current: cur.value, new: p1.value } }), "Password changed; your other sign-ins were signed out");
-      if (ok) { cur.value = p1.value = p2.value = ""; }
+      if (ok) { cur.value = p1.value = p2.value = ""; pushSync(true); }  // (this device is still signed in: its notifications go on)
     } }, "Change password");
     const addKey = async () => {
       try {

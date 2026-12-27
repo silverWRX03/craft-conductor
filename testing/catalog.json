@@ -11946,5 +11946,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1410,
+    "section": "0.31.5 candidate fixes",
+    "step": "Pair two phones for one invited person, with notifications on on both, and turn them on in your own browser and on your own phone as the owner. Remote access & phones, Sign out on the first phone: a friend's request to join still reaches the second phone and your own devices, and the first one is gone from the list under Connections, Phone app. Pair the first phone again and open Craft Conductor on it: its notifications are on again by themselves, with the same choices. Then change your password: your browser still has its notifications on, without a reload; your own phone gets them again once you sign in there, and the person's phones keep theirs. Last, Sign out all: neither of the person's phones gets anything until it's paired again.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
