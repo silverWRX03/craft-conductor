@@ -12,11 +12,18 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import config as configmod
+from craft_conductor import config as configmod, opener
 from craft_conductor.http import HashMismatch, HttpError
 from craft_conductor.loaders.base import Loader, Runtime
 from craft_conductor.minecraft import MANIFEST_URL, Mojang
 from craft_conductor.mods.modrinth import API as MODRINTH
+
+if os.name == "nt":
+    # No test opens a folder, a file or a browser on the computer it runs on. (One that looks at what's opened puts its own
+    # in place of these.) As a program that opened it: nothing is raised, and the tests go on.
+    _spawn = opener._spawn
+    opener._spawn = lambda cmd: True if cmd[0] == "explorer.exe" else _spawn(cmd)
+    os.startfile = lambda *a, **kw: None
 
 FAKE_SERVER = textwrap.dedent("""\
     import sys, pathlib
