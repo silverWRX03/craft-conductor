@@ -5473,5 +5473,6 @@
   "Take it off the list; the world and mods stay where they are.": "从列表中移除；世界和模组仍保留在原处。",
   "removed from the list; its files stay where they are": "已从列表中移除；它的文件仍保留在原处",
   "Only the owner can do this while a server is set up": "设置服务器期间，只有所有者可以这样做",
-  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "只有这个 Craft Conductor 的所有者可以添加：请所有者在 Craft Conductor 设置的“连接”中添加。"
+  "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "只有这个 Craft Conductor 的所有者可以添加：请所有者在 Craft Conductor 设置的“连接”中添加。",
+  "Hangar": "Hangar"
 }

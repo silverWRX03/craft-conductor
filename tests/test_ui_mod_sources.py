@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from craft_conductor.mods import hangar
+
 from cfstand import CurseForge
 from test_access import owner_ready
 from test_remote import PERSON_PASSWORD, STRONG, invite
@@ -41,7 +43,20 @@ def test_curseforge_works_for_someone_who_may_add_mods(key, hub_env):
     owner_ready(hub, c)
     invite(hub, c, "Robin", {"alpha": ["status.view", "mods.view", "mods.manage"]})
     out = look(c.base, "curseforge:Robin", "curseforge:owner")
-    assert out["curseforge:Robin"] == out["curseforge:owner"] == {"results": ["Cool Mod"], "notice": "", "boxes": 0, "refused": []}
+    assert out["curseforge:Robin"] == out["curseforge:owner"] == {
+        "results": ["Cool Mod"], "notice": "", "boxes": 0, "refused": [], "link": ["Open on CurseForge ↗", "www.curseforge.com"]}
+
+
+def test_a_plugins_button_names_the_site_it_opens(hub_env):
+    """One from Hangar said Modrinth (#779)."""
+    hub, c = hub_env
+    plugin = {"name": "ViaVersion", "namespace": {"owner": "ViaVersion", "slug": "ViaVersion"}, "description": "Newer clients on older servers"}
+    hub.http.json[MODRINTH] = {"hits": [], "total_hits": 0}
+    hub.http.json[f"{hangar.API}/projects"] = {"pagination": {"count": 1}, "result": [plugin]}
+    hub.http.json[f"{hangar.API}/projects/ViaVersion"] = plugin
+    owner_ready(hub, c)
+    out = look(c.base, "hangar:owner")["hangar:owner"]
+    assert out["results"] == ["ViaVersion by ViaVersion"] and out["link"] == ["Open on Hangar ↗", "hangar.papermc.io"]
 
 
 @pytest.mark.parametrize("key", [""], indirect=True)

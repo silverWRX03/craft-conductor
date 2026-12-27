@@ -11978,5 +11978,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1425,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Paper server, open Mods, Download plugins, pick Hangar (PaperMC) as the source and open a plugin: the button beside its name says Open on Hangar, and opens its page there. With Modrinth as the source it says Open on Modrinth. (#779)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
