@@ -232,7 +232,7 @@ def note_first(state_dir: Path, chosen: dict[str, str]) -> None:
 
 def note_update(state_dir: Path, server_dir: Path, before: str | None, after: str) -> None:
     """An update is about to start this server on a Minecraft that has these settings as game rules, coming from one that
-    read them in server.properties, which it takes them out of now: note what was off, for first_rules(), as every rule is
+    read them in server.properties: note what was off, for first_rules(), as every rule is
     on in the world until it's set (#759). (Command blocks are off when the file doesn't say.)"""
     if not before or setting_rules(before) or not setting_rules(after):
         return
