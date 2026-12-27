@@ -172,7 +172,10 @@ def _undo(m, later: bool = False) -> list[str] | None:
     if not ours and (aside.exists() or any((folder / PurePosixPath(rel).name).is_file() for rel in _files())):
         rmtree(folder, ignore_errors=True)
         return None
-    _papers_back(m, note)
+    try:
+        _papers_back(m, note)
+    finally:  # (also when the rest fails: what's saved until the next try is saved from what's in memory)
+        _read_again(m)
     swapped = here.exists() and not (staging / "server").exists()
     if ours and swapped:
         if later and "worlds" in note and "since" not in note:
@@ -187,6 +190,12 @@ def _undo(m, later: bool = False) -> list[str] | None:
         removal.rename(staging, changed, wait=10)
         said.append(f"the server's folder had changed since: as it was then, it's in {changed}")
     rmtree(staging, ignore_errors=True)
+    rmtree(folder, ignore_errors=True)
+    return said
+
+
+def _read_again(m) -> None:
+    """The settings and the list of what's installed, as they're on disk."""
     m.lock = lockmod.Lock()  # (empty while the settings are read: the backup may have been another loader's)
     try:
         if m.config.path.exists():
@@ -194,8 +203,6 @@ def _undo(m, later: bool = False) -> list[str] | None:
     except configmod.ConfigError as e:  # (as damaged as they were before the roll back)
         log.warning("the settings that were put back can't be read: %s", e)
     m.lock = lockmod.load(m.config.root)
-    rmtree(folder, ignore_errors=True)
-    return said
 
 
 def _papers_back(m, note: dict) -> None:
