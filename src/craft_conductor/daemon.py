@@ -217,6 +217,11 @@ class _EventHandler(logging.Handler):
             pass
 
 
+def _plain(error: Exception) -> str:
+    """What went wrong, for people: a site that failed by its name, not by its whole address."""
+    return error.friendly if isinstance(error, HttpError) else str(error)
+
+
 def decision_to_dict(m: Manager, decision, changes) -> dict:
     from . import reminders
     plan = decision.plan
@@ -418,7 +423,7 @@ class Daemon:
                 ok, message = False, str(e)
                 log.warning("%s: %s", name, message)
             except Exception as e:
-                ok, message = False, e.friendly if isinstance(e, HttpError) else str(e)
+                ok, message = False, _plain(e)
                 report = self.failure_report(name, e)
                 log.error("%s failed: %s", name, message)
                 if report:
@@ -546,8 +551,7 @@ class Daemon:
             self.m.put_back(back)
         except Exception as e:
             log.warning("couldn't put a mod's file back: %s", e)
-            gone = e.friendly if isinstance(e, HttpError) else str(e)
-            gone = f"a mod's file couldn't be put back: {gone}"  # (starts with words: the page translates it as a second line)
+            gone = f"a mod's file couldn't be put back: {_plain(e)}"  # (starts with words: the page translates it as a second line)
 
         def look() -> str | None:
             if update:
@@ -568,8 +572,8 @@ class Daemon:
             try:
                 said = step()
             except Exception as e:
-                log.warning("update before starting failed (%s); starting the current version", e)
-                why = str(e)
+                why = _plain(e)
+                log.warning("update before starting failed (%s); starting the current version", why)
                 self.m.recover()  # (if its backup couldn't be put back, don't start half-updated files)
                 if step != look or self.m.met_something_else():  # (the port is still taken: it would only fail again)
                     break
@@ -589,7 +593,7 @@ class Daemon:
         if result.process:
             self.proc = result.process
         if not result.ok:
-            raise RuntimeError(result.text)
+            raise RuntimeError(result.text) from result.error
         self.kept_own = result.text.removeprefix(result.message).strip()
         return result
 
@@ -1274,8 +1278,10 @@ class Daemon:
         try:
             decision, changes = self.m.check(target, retry_failed=force)
         except Exception as e:
-            log.warning("update check failed: %s", e)
-            return f"update check failed: {e}"
+            if force:  # (somebody waits for it: a job that failed. By itself it's looked at again later, #790)
+                raise
+            log.warning("update check failed: %s", _plain(e))
+            return f"update check failed: {_plain(e)}"
         self.last_check = decision_to_dict(self.m, decision, changes)
         from . import reminders
         reminders.remind(self.m, self.last_check.get("lagging"))
@@ -1360,7 +1366,7 @@ class Daemon:
         if result.ok:
             self._forget_gone()
         else:
-            raise RuntimeError(result.text)
+            raise RuntimeError(result.text) from result.error
         if restart and result.process is None and not allow_stopped and (self.want_running or self.gave_up):
             self.start_server()  # (a mod went for good, which starts nothing: on the way up the start comes next, here it's this, #650)
         return result.text
@@ -1671,7 +1677,7 @@ class Daemon:
             release = selfupdate.check(self.m.http, channel=self.m.config.self_update_channel)
         except Exception as e:
             log.debug("craft-conductor update check failed: %s", e)
-            return f"couldn't check for Craft Conductor updates: {e}"
+            return f"couldn't check for Craft Conductor updates: {_plain(e)}"
         if release is None:
             self.updater.offer(None)
             return f"Craft Conductor {selfupdate.__version__} is the latest version"
@@ -1702,7 +1708,7 @@ class Daemon:
         try:
             message = u.run_install(self.m.http, self.m.config.state_dir)
         except Exception as e:
-            note = f"The update to Craft Conductor {new} didn't work: {e}"
+            note = f"The update to Craft Conductor {new} didn't work: {_plain(e)}"
             rollback.record_failure(self.m.config.state_dir, old, new, note, bool(u.failure and u.failure.get("reverted")))
             self.m.notifier.send(note[:1000])
             raise
