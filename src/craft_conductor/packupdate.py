@@ -652,7 +652,8 @@ class Change:
         worlds = {p.parent.name.lower() for p in server_dir.glob("*/level.dat*")  # (not one that only comes in now)
                   if p.relative_to(server_dir).as_posix() not in left}
         coming = {rel: sha1 for rel, sha1, *_ in _files(self.m, self.p.new, self.archive, self.p.gone)}
-        renamed = set(packfiles.other_names(server_dir, before, coming).values())  # (only its capitals changed: the same file, #776)
+        # Only its capitals changed: the same file (#776), also one a mod on the list had.
+        renamed = set(packfiles.other_names(server_dir, [*before, *(f"mods/{x.filename}" for x in self.m.lock.mods)], coming).values())
         old = packfiles.as_named(server_dir, before, coming)
         coming = {rel: sha1 for rel, sha1 in coming.items() if not _in_a_world(rel, worlds)
                   and not is_settings(server_dir, PurePosixPath(rel).parts)}
