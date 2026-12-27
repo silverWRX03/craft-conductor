@@ -797,6 +797,39 @@ def test_an_update_goes_in_beside_a_mod_that_stays(server, modrinth, how):
     assert now["last_job"]["ok"] and now["last_job"]["message"].split("\n")[1:] == [f"Bad Mod {NEEDED}"]
 
 
+@pytest.mark.parametrize("how", ["Start", "Update"])
+def test_a_mod_is_not_kept_for_an_update_that_failed(server, modrinth, how):
+    """Bad Mod is removed, and Good Mod's new build, which goes in with that, doesn't start: Bad Mod isn't what was missing (#750)."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    s.blame(f"good-1.1.jar|{BUG}")
+    remove(s, "badmod")
+    now = s.start() if how == "Start" else update(s)
+    assert "rolled back" in now["last_job"]["message"] and NEEDED not in now["last_job"]["message"]
+    assert now["state"] == ("running" if how == "Start" else "stopped") and s.jars() == REST and m.lock.needed == []
+    s.blame()  # (put right, with no newer build)
+    now = update(s)
+    assert now["last_job"]["ok"] and NEEDED not in now["last_job"]["message"]
+    assert s.jars() == {"good-1.1.jar", "extra-1.0.jar"}
+
+
+def test_a_mod_that_is_needed_stays_after_an_update_that_failed(server, modrinth):
+    """The same, and the server doesn't start without Bad Mod either: it was tried on its own, once (#750)."""
+    s, m = server, server.d.m
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": True})[0] == 200
+    before = s.jars()
+    s.blame("!badmod-1.0.jar|it is needed", f"good-1.1.jar|{BUG}")
+    remove(s, "badmod")
+    now = s.start()
+    assert now["state"] == "running" and s.jars() == before and m.lock.needed == ["modrinth:BADBADBA"]
+    assert now["last_job"]["message"].split("\n")[-1] == f"Bad Mod {NEEDED}"
+    tries, start = [], m.start_server
+    m.start_server = lambda lock=None: (tries.append(lock), start(lock))[1]
+    s.d.stop_server()
+    assert s.start()["state"] == "running" and s.jars() == before
+    assert tries and all("modrinth:BADBADBA" in {x.key for x in lock.mods} for lock in tries if lock)  # (not tried without it again)
+
+
 def test_the_same_mod_from_another_site_takes_its_place(server):
     """The one that was put back isn't kept beside it: two of one mod don't start."""
     s, m = server, server.d.m

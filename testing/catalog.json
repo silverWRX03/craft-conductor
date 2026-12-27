@@ -11850,5 +11850,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1398,
+    "section": "0.31.5 candidate fixes",
+    "step": "A server with automatic updates on and two mods, stopped. Remove one of them on the Mods page, at a time when the other has a newer build that doesn't start on this server (put a mod file of your own there that doesn't go with it). Press Start: the message says that the update was rolled back and which mod stopped the server, and nothing about the removed mod. The server runs, with the other mod at its old build and without the removed one. Switch your own file off and press Update: the newer build goes in. Then remove a mod that the world really needs, in the same way: it stays, the message says that the server didn't start without it, and the next starts don't try that again. (#750)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
