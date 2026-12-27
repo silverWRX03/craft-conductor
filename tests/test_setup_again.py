@@ -86,6 +86,14 @@ class Setup:
         self.is_down = False
         return self
 
+    def take_up(self, copy):
+        """A copy of a server's folder becomes a server (named ``sid``). Craft Conductor looks for new folders all the time:
+        under its lock, or it takes up one that's only half there."""
+        with self.hub._lock:
+            shutil.copytree(copy, root := self.hub.home / "servers" / self.sid)
+            self.hub._attach(self.sid, root)
+        return root
+
     def restart(self):
         """Craft Conductor closed and opened again."""
         old = self.hub
@@ -394,9 +402,7 @@ def test_the_page_and_the_server_have_the_same_world_over_three_tries(setup, htt
     wrong = []
     for copy in moments:
         setup.sid = f"copy{copy.name}".replace("_", "-")
-        root = setup.hub.home / "servers" / setup.sid
-        shutil.copytree(copy, root)
-        setup.hub._attach(setup.sid, root)
+        setup.take_up(copy)
         shown = setup.current()["world"]
         assert setup.again(**sent)[0] == 200
         setup.wait()
@@ -1180,8 +1186,7 @@ def test_the_persons_world_is_whole_wherever_two_tries_were_ended(setup, http, m
     wrong = []
     for copy in moments:
         setup.sid = f"copy{copy.name}".replace("_", "-")
-        shutil.copytree(copy, root := setup.hub.home / "servers" / setup.sid)
-        setup.hub._attach(setup.sid, root)
+        setup.take_up(copy)
         assert setup.again(**without(sent))[0] == 200
         setup.wait()
         if everything_in(setup.server / "world") != MY_WORLD or setup.worlds() != ["world"]:
@@ -1385,8 +1390,7 @@ def test_it_is_kept_when_a_try_was_cut_off_while_it_was_set_aside(setup, http, m
         assert setup.again(**pack(http, modrinth, **OWN_WORLD))[0] == 200 and not setup.wait()["ok"]
     setup.hub.delete(setup.sid, delete_files=True)
     setup.is_down, setup.sid = False, "copy"
-    shutil.copytree(copy, root := setup.hub.home / "servers" / "copy")
-    setup.hub._attach("copy", root)
+    root = setup.take_up(copy)
     assert setupmod.brought_in(root, setup.server) == setupmod._aside(root)
     assert setup.again(port=25599, world=setup.other(), replace_world=True)[0] == 200 and setup.wait()["ok"]
     assert is_by_hand(setup, "world-old") and setup.level() == OTHER and setup.worlds() == ["world", "world-old"]
@@ -1483,8 +1487,7 @@ def test_it_is_never_lost_wherever_a_try_is_ended(setup, http, modrinth, monkeyp
     wrong = []
     for copy in moments:
         setup.sid = f"copy{copy.name}".replace("_", "-")
-        shutil.copytree(copy, root := setup.hub.home / "servers" / setup.sid)
-        setup.hub._attach(setup.sid, root)
+        setup.take_up(copy)
         assert setup.again(port=25599)[0] == 200
         setup.wait()
         there = everything_in(setup.server / "world")
@@ -1605,8 +1608,7 @@ def test_ones_own_file_stays_where_craft_conductor_was_closed(setup, http, modri
     setup.hub.delete(setup.sid, delete_files=True)
     for when in moments:
         setup.sid = f"closed-{when}"
-        shutil.copytree(tmp_path / when, copy := setup.hub.home / "servers" / setup.sid)
-        setup.hub._attach(setup.sid, copy)
+        setup.take_up(tmp_path / when)
         assert ones_own_there(setup, name) == (when == "after")
         setup.hub.delete(setup.sid, delete_files=True)
     assert moments == ["half", "before", "after"]

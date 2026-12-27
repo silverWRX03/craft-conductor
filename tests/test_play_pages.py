@@ -84,7 +84,8 @@ def desk(hub_env, http, modrinth, tmp_path, monkeypatch):
     modrinth.version("SOD", "0.6", ["1.21.1"])
     http.json[f"{BOB.url}/pack.json"] = lambda *a, **kw: pack(name="Bob's", address="bob.example.com")
     beta = hub.home / "servers" / "beta"
-    shutil.copytree(hub.home / "servers" / "alpha", beta)
+    with hub._lock:   # (or it takes up a server that is only half there)
+        shutil.copytree(hub.home / "servers" / "alpha", beta)
     for name, server in (("Alpha", hub.home / "servers" / "alpha"), ("Beta", beta)):
         (server / "server" / "server.properties").write_text(f"motd={name}\nserver-port={25565 if name == 'Alpha' else 25570}\n")
     hub.scan()
