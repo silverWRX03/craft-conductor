@@ -425,6 +425,7 @@ async function showSecurity(firstTime = false) {
         await api("/api/auth/change", { method: "POST", body: { mode, secret: secret.value } });
         close();
         toast(t(pin ? "Your new PIN is saved" : "Your new password is saved"));
+        pushSync(true);  // (this device is still signed in: its notifications go on)
         refreshStatus();
       } catch (err) { if (!(err instanceof Unauthorized)) render(err.message); }
     };

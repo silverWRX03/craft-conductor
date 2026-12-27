@@ -396,7 +396,7 @@ function openRemoteAccess({ setup = currentName === "new" || currentName === "se
         if (!strongPassword(p1.value)) { toast(tf("The password needs {a}.", { a: r.rules }), true); return; }
         if (p1.value !== p2.value) { toast("The two passwords don't match", true); return; }
         const ok = await act(() => api("/api/auth/change", { method: "POST", body: { mode: "password", secret: p1.value } }), "Password changed");
-        if (ok) load();
+        if (ok) { load(); pushSync(true); }  // (this device is still signed in: its notifications go on)
       } }, "Set password");
       pw = [h("p", { class: "small" }, r.mode === "pin" ? "PINs can't be used for remote access: they're too easy to guess. Choose a password:"
           : "Choose a strong password (PINs aren't allowed for remote access):"),

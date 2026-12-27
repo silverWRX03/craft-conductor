@@ -119,6 +119,8 @@ class Push:
         self.audience: Callable[[str, str], bool] | None = None
         # What someone other than the owner reads of a server's message (None: it isn't sent to them).
         self.words: Callable[[str, str, str], str | None] | None = None
+        # Whether a paired phone (its id) is still signed in (set by the web UI).
+        self.paired: Callable[[str], bool] | None = None
 
     # --------------------------------------------------------------- the file
     def _load(self) -> dict:
@@ -179,6 +181,15 @@ class Push:
             sub = next((s for s in self._load().get("subscriptions", []) if s["endpoint"] == endpoint), None)
         return sub.get("who") if sub else None
 
+    def on_phone(self, endpoint: str, who: str, device: str) -> None:
+        """Remember which paired phone this person's device is now ("": none, they signed in with a password)."""
+        with self.lock:
+            data = self._load()
+            sub = next((s for s in data.get("subscriptions", []) if self._mine(s, endpoint, who)), None)
+            if sub is not None and (sub.get("device") or "") != device:
+                sub["device"] = device
+                self._save(data)
+
     def set_kinds(self, endpoint: str, kinds: list, who: str | None = None) -> list[str]:
         """What this device wants to hear about (its own push address names it)."""
         chosen = [k for k in KINDS if k in {str(x) for x in kinds or []}]
@@ -204,9 +215,10 @@ class Push:
         data["past"] = past
 
     def subscribe(self, endpoint: str, p256dh: str, auth: str, name: str, who: str = "owner", auto: bool = False,
-                  was: object = None) -> dict:
+                  was: object = None, device: str = "") -> dict:
         """Turn notifications on for a device, with what this person had chosen there before. ``auto``: the page
         does it by itself, nobody pressed the button. ``was``: the address this device had before this one.
+        ``device``: the paired phone it is (its id), so that signing that phone out ends its notifications too.
         ``{"gone": True}``: its push service said this address is gone for good, so the page makes a new one (#581).
         ``{"off": True}``: it was turned off or removed, and only comes back when someone asks for it (#605)."""
         if not isinstance(endpoint, str) or not allowed_endpoint(endpoint):
@@ -253,7 +265,7 @@ class Push:
                 raise PushError(f"up to {limit} devices can get notifications; turn one off first")
             sub = {"id": secrets.token_hex(6), "endpoint": endpoint, "p256dh": p256dh, "auth": auth, "name": name,
                    "created": time.time(), "service": urlparse(endpoint).hostname,
-                   "kinds": mine.get("kinds", DEFAULT_KINDS), "who": who}
+                   "kinds": mine.get("kinds", DEFAULT_KINDS), "who": who, "device": device}
             data["subscriptions"] = subs + [sub]
             data["past"] = [p for p in data["past"] if (p["hash"], p["who"]) != (digest, who)]
             self._save(data)
@@ -261,24 +273,37 @@ class Push:
         return {k: sub[k] for k in ("id", "name", "created", "service", "kinds")}
 
     def unsubscribe(self, endpoint: str | None = None, sub_id: str | None = None, who: str | None = None,
-                    off: bool = False) -> int:
-        """Stop notifications for a device (by its push address or id), or all of one person's
-        (only ``who``); with ``who`` and a device, only if it's theirs. ``off``: turned off or removed, so it
-        doesn't come back by itself (#605); not when someone signs out there."""
+                    off: bool = False, device: str = "") -> int:
+        """Stop notifications for a device (by its push address or id), all of one person's (only ``who``), or a
+        paired phone's (only ``device``, its id); with ``who`` and an address or id, only if it's theirs. ``off``:
+        turned off or removed, so it doesn't come back by itself (#605); not when someone signs out there."""
+        if device:
+            return self._end(lambda s: s.get("device") == device)
+        if endpoint is None and sub_id is None:
+            return self._end(lambda s: who is not None and s.get("who") == who, off)
+        return self._end(lambda s: (s["endpoint"] == endpoint or s["id"] == sub_id) and (who is None or s.get("who") == who), off)
+
+    def _end(self, which: Callable[[dict], bool], off: bool = False) -> int:
         with self.lock:
             data = self._load()
             subs = data.get("subscriptions", [])
-            if endpoint is None and sub_id is None:
-                keep = [s for s in subs if who is None or s.get("who") != who]
-            else:
-                keep = [s for s in subs if not ((s["endpoint"] == endpoint or s["id"] == sub_id)
-                                                and (who is None or s.get("who") == who))]
-            for s in subs:
-                if s not in keep:
+            ended = [s for s in subs if which(s)]
+            if ended:
+                for s in ended:
                     self._remember(data, _hash(s["endpoint"]), s.get("who"), s.get("kinds", DEFAULT_KINDS), off=off)
-            data["subscriptions"] = keep
-            self._save(data)
-            return len(subs) - len(keep)
+                data["subscriptions"] = [s for s in subs if s not in ended]
+                self._save(data)
+            return len(ended)
+
+    def phones_signed_out(self, phones: list[dict]) -> int:
+        """These paired phones were signed out: their notifications end. One of the same person that doesn't say which
+        phone it's on ends too; a device that's still signed in turns itself on again when it's opened."""
+        ids, people = [d["id"] for d in phones], [f"user:{d['user_id']}" for d in phones]
+        return self._end(lambda s: s["device"] in ids if s.get("device") else s.get("who") in people)
+
+    def everyone_signed_out(self) -> int:
+        """Everyone was signed out: no device is on until its person signs in there again."""
+        return self._end(lambda s: True)
 
     def forget_person(self, who: str) -> None:
         """Someone was removed from Craft Conductor: nothing about their devices is kept."""
@@ -337,6 +362,11 @@ class Push:
             data = self._load()
             key = self._key(data) if data.get("subscriptions") else None
             subs = [s for s in data.get("subscriptions", []) if only is None or s["id"] == only]
+        # (a paired phone's sign-in also ends by itself, after webauth.DEVICE_DAYS)
+        ended = [s for s in subs if s.get("device") and self.paired is not None and not self.paired(s["device"])]
+        if ended:
+            self._end(lambda s: s in ended)
+            subs = [s for s in subs if s not in ended]
         kind, sid = message.get("kind"), message.get("sid")
         if only is None and kind:  # (a test goes to its device whatever it chose)
             subs = [s for s in subs if kind in s.get("kinds", DEFAULT_KINDS)]

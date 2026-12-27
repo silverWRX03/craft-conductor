@@ -344,6 +344,11 @@ class Devices:
                     return d
         return None
 
+    def signed_in(self, device_id: str, now: float) -> bool:
+        """Whether this phone is still paired."""
+        with self._lock:
+            return any(d.get("id") == device_id and d.get("expires", 0) > now and d.get("user_id") for d in self._read())
+
     def seen(self, device_id: str, ip: str, now: float) -> None:
         with self._lock:
             devices = self._read()
