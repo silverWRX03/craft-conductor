@@ -1202,6 +1202,15 @@ class Hub:
     def staging_dir(self) -> Path:
         return self.state_dir / "staging"
 
+    def _resume_copies(self) -> None:
+        """The backups' copies to the cloud that waited when Craft Conductor closed go on, in the background (#754)."""
+        from .cloud import in_use
+        try:
+            if in_use(self.state_dir):
+                self.cloud.resume()
+        except Exception:  # (the copies never keep Craft Conductor from opening)
+            log.exception("couldn't go on with the copies to the cloud")
+
     @property
     def cloud(self):
         """The cloud backups are copied to, for every server here (cloud.py)."""
@@ -2488,6 +2497,7 @@ class Hub:
             self.recover_move()
             self.drop_unfinished()
             self.scan()
+            self._resume_copies()
             ui = WebUI(self)
             ui.start(fallback=not self.web_port_chosen)
             self.ui = ui
@@ -2547,6 +2557,8 @@ class Hub:
             self.closing = True
             for d in list(self.daemons.values()):
                 d.m.no_more_starts()
+            if self._cloud is not None:
+                self._cloud.close()
             if ui:
                 ui.stop()
             if self.share:

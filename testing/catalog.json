@@ -11890,5 +11890,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1402,
+    "section": "0.31.5 candidate fixes",
+    "step": "Connect a cloud (or a stand-in for rclone that takes 15 seconds a copy, in a throwaway copy) and turn on Also copy to. Make three backups one after another. While the first says Uploading and the others Waiting, press Quit: it closes as fast as ever, and no rclone is left running. Open Craft Conductor again: the Backups page shows them as Waiting, and within a minute the copies go on by themselves; all three get there, once each, with their .json. Do it again, ending Craft Conductor by force instead (Task Manager). Then switch the internet off, make a backup (Not copied), and close and open: it still says Not copied, with the reason, and Try again copies it. (#754)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

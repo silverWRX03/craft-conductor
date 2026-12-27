@@ -186,6 +186,7 @@ its fix will say which version it's in.
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
 - When the connection broke off while a server type (Fabric, Quilt, Forge or NeoForge) was being downloaded, the half file was used: the server didn't start, or the setup of a friend's game failed, with "Invalid or corrupt jarfile", and an update of Fabric that failed over it wasn't tried again by itself. Such a download is tried again now, up to three times; when it still doesn't work, the message says that it was cut off (#752).
 - When an antivirus kept rclone from starting (or a file of the backup couldn't be read), the backup's copy to the cloud said **Uploading 0%** or **Waiting** for good, without a reason or a button. It says **Not copied** now, with the reason and **Try again** (#758).
+- Copies of backups to the cloud that were still waiting when you quit Craft Conductor, or when the computer went off, were forgotten: those backups never got there, and nothing said so. They go on by themselves now after you open Craft Conductor again, and one that was under way is made again whole. **Not copied**, with its reason and **Try again**, is still there after opening again too (#754).
 
 ## 0.31.4 (2026-12-19)
 

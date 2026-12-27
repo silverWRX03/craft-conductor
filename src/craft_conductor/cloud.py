@@ -19,7 +19,8 @@ settings from the environment (RCLONE_...: they could point it somewhere else).
 
 Copies go one at a time, in the background, after the backup is made and checked: a backup is never
 held up by the cloud, and one that can't be copied is said on the page (and in the bell when the
-sign-in has expired), not an error of the backup's.
+sign-in has expired), not an error of the backup's. What waits and what failed is noted on disk (COPIES),
+so it's known, and goes on, after Craft Conductor was closed or the power went (#754).
 """
 
 from __future__ import annotations
@@ -30,12 +31,13 @@ import html
 import json
 import logging
 import os
-import queue
 import re
+import signal
 import subprocess
 import threading
 import time
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 
 from . import osinfo, private
@@ -69,6 +71,8 @@ FOLDER = "Craft Conductor backups"     # in the cloud: a folder per server in it
 OWNER = ".craft-conductor-server"      # in each server's folder there: whose it is (backup.copy_owner)
 CONF = "rclone.conf"
 CONNECTION = "cloud.json"              # which cloud, and what the page shows of it (no secrets)
+COPIES = "copies.json"                 # the copies that wait, and the ones that failed (no secrets)
+RCLONE_PID = "rclone.pid"              # the rclone that's copying a backup there, while it does
 END_PAGE = "sign-in-page.html"         # the page a sign-in ends on, for rclone (see end_page)
 SIGN_IN_MINUTES = 10
 # Your own Google client (a "Desktop app" OAuth client): Google signs in through it instead of rclone's shared
@@ -563,12 +567,36 @@ def onedrive_drive(http, token: str) -> tuple[str, str]:
 
 
 # ------------------------------------------------------------------ the cloud, for every server
+@dataclass(eq=False)
+class Copy:
+    """A backup to copy to the cloud: it waits (or is on its way), or it failed and waits for Try again."""
+    root: Path                 # the server's folder
+    archive: Path
+    keep: int
+    error: str | None = None   # (why it failed)
+    gone: float | None = None  # (when it was first seen that the backup isn't there)
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return str(self.root), self.archive.name
+
+
+def in_use(state_dir: Path) -> bool:
+    """Whether a cloud is connected, or copies wait for one (asked without making a Cloud)."""
+    return any((Path(state_dir) / "cloud" / name).is_file() for name in (CONNECTION, COPIES))
+
+
 class Cloud:
     """The connected cloud: connecting and disconnecting, and each backup copied there in the background.
 
     ``tools()`` is the folder rclone is downloaded to; ``notify(text)`` tells the owner (the bell)."""
 
     LIST_FRESH = 60  # seconds a server's list of cloud backups is reused for
+    RESUME_AFTER = 10       # seconds after opening until the copies from before go on (the servers start first)
+    LOOK_AGAIN = 30         # how often it's looked whether a server whose copies wait is there again
+    # How long a backup isn't there until its copy is forgotten: in a server that's there (it was deleted, or the
+    # server's folder is still being copied here), and with the server away too (its drive isn't plugged in).
+    DELETED_AFTER, AWAY_FOR = 86400, 90 * 86400
 
     def __init__(self, state_dir: Path, tools, http, notify=None, run=subprocess.run, popen=subprocess.Popen, get=None):
         self.dir = Path(state_dir) / "cloud"
@@ -582,8 +610,12 @@ class Cloud:
         self.status: dict[tuple[str, str], dict] = {}   # (server folder, backup name) -> how its copy is going
         self._folders: dict[str, str] = {}               # server folder -> its folder in the cloud
         self._lists: dict[str, tuple[float, list]] = {}  # server folder -> (when, its cloud backups)
-        self._queue: queue.Queue = queue.Queue()
+        self._copies: list[Copy] = []                    # the ones to make, in order, and the ones that failed
+        self._copying = threading.RLock()                # (for _copies, its file and _worker)
         self._worker: threading.Thread | None = None
+        self._wake, self._closing = threading.Event(), threading.Event()
+        self._running: dict = {}                         # each rclone that's copying -> whether it's to the cloud
+        self._load_copies()
 
     # ---------------------------------------------------------- state
     def connection(self) -> dict:
@@ -625,6 +657,14 @@ class Cloud:
 
     def _save(self, section: dict, connection: dict) -> None:
         """rclone.conf and cloud.json, in a folder of this account's only."""
+        def which(c: dict) -> tuple:
+            return tuple(c.get(k) for k in ("service", "provider", "bucket"))
+        before = self.connection()
+        if before and which(before) != which(connection):  # (what waits was for the other one)
+            self._forget_copies()
+        with self._copying:  # (it can be another account of the same service: only its list says what's there)
+            for key in [k for k, st in self.status.items() if st.get("state") in ("done", "pruned")]:
+                del self.status[key]
         self.dir.mkdir(parents=True, exist_ok=True)
         private.own_folder(self.dir)
         private.write_text(self.dir / CONF, conf_text(section))
@@ -633,6 +673,7 @@ class Cloud:
         self.space = {}
         self._folders.clear()
         self._lists.clear()
+        self._start()  # (signed in again: what waits goes on; what failed waits for Try again, #710)
 
     # ---------------------------------------------------------- rclone itself
     def download_tool(self) -> None:
@@ -765,8 +806,10 @@ class Cloud:
     def disconnect(self) -> None:
         """Forget the cloud here (the backups already there stay)."""
         self.cancel_signin()
+        self._forget_copies()
         for name in (CONF, CONNECTION):
             (self.dir / name).unlink(missing_ok=True)
+        self._forget_copies()  # (one queued in between)
         self.problem = ""
         self.space = {}
         self._folders.clear()
@@ -833,13 +876,13 @@ class Cloud:
         and which folder there is whose is looked up again."""
         def now(path: Path) -> Path:
             return next((new / path.relative_to(was) for was, new in moved if path.is_relative_to(was)), path)
-        with self._queue.mutex:
-            waiting = [(now(root), now(archive), keep) for root, archive, keep in self._queue.queue]
-            self._queue.queue.clear()
-            self._queue.queue.extend(waiting)
-        for root, name in list(self.status):
-            if (new := str(now(Path(root)))) != root:
-                self.status[(new, name)] = self.status.pop((root, name))
+        with self._copying:
+            for copy in self._copies:
+                copy.root, copy.archive = now(copy.root), now(copy.archive)
+            self._save_copies()
+            for root, name in list(self.status):
+                if (new := str(now(Path(root)))) != root:
+                    self.status[(new, name)] = self.status.pop((root, name))
         self._folders.clear()
         self._lists.clear()
 
@@ -848,61 +891,282 @@ class Cloud:
         """Copy a backup there, in the background (one at a time)."""
         if not self.connected():
             return
-        self.status[(str(root), archive.name)] = {"state": "waiting"}
-        self._queue.put((Path(root), Path(archive), max(1, int(keep))))
-        with self.lock:
-            if self._worker is None or not self._worker.is_alive():
-                self._worker = threading.Thread(target=self._work, daemon=True, name="cloud-backups")
-                self._worker.start()
+        root, archive, keep = Path(root), Path(archive), max(1, int(keep))
+        with self._copying:
+            copy = self._find(str(root), archive.name)
+            if copy is not None and copy.error is None:  # (it waits already, or is on its way: never twice)
+                copy.keep = keep
+            else:
+                if copy is not None:
+                    self._copies.remove(copy)
+                copy = Copy(root, archive, keep)
+                self._copies.append(copy)
+                self.status[copy.key] = {"state": "waiting"}
+                self._save_copies()
+            self._start()
 
-    def _work(self) -> None:
-        while True:
-            try:
-                root, archive, keep = self._queue.get(timeout=30)
-            except queue.Empty:
-                return
-            try:
-                self.upload(root, archive, keep)
-            except Exception:  # (one copy never stops the next)
-                log.exception("copying %s to the cloud failed", archive.name)
+    def resume(self) -> None:
+        """Craft Conductor was opened: the copies that waited when it closed go on, in the background."""
+        self._start(self.RESUME_AFTER)
 
-    def upload(self, root: Path, archive: Path, keep: int) -> None:
-        key = (str(root), archive.name)
-        st = self.status.setdefault(key, {"state": "waiting"})
+    def close(self) -> None:
+        """Craft Conductor closes: the rclones it started for copies are ended. What was on its way to the cloud is
+        noted as waiting (since it was queued): it's made again, whole."""
+        self._closing.set()
+        self._wake.set()
+        self._end_copying()
+
+    def _find(self, root: str, name: str) -> Copy | None:
+        return next((c for c in self._copies if c.key == (root, name)), None)
+
+    def _load_copies(self) -> None:
+        """What waited and what had failed when Craft Conductor closed (or the power went)."""
+        path = self.dir / COPIES
         try:
-            if not archive.is_file():
-                raise CloudError("the backup isn't there any more")
-            rc = self._rc()
-            folder = f"{self._root()}/{self._folder(rc, root)}"
-            st.update(state="uploading", pct=0)
-            proc = rc.popen("copyto", str(archive), f"{folder}/{archive.name}", "--use-json-log",
-                            "--stats", "2s", "--stats-log-level", "NOTICE", "-v")
+            data = private.read_json(path)
+        except FileNotFoundError:
+            return
+        except OSError as e:
+            log.warning("couldn't read which copies to the cloud wait: %s", e)
+            return
+        listed = data.get("copies") if isinstance(data, dict) else None
+        if not isinstance(listed, list):
+            log.warning("%s is damaged: the copies to the cloud that waited aren't known any more", path)
+            return
+        for x in listed:
+            try:
+                error = x["error"]
+                copy = Copy(Path(x["root"]), Path(x["archive"]), max(1, int(x["keep"])),
+                            None if error is None else str(error), None if x["gone"] is None else float(x["gone"]))
+                fits = copy.root.is_absolute() and copy.archive.is_absolute() and copy.archive.name.endswith(".tar.gz")
+            except (KeyError, TypeError, ValueError):
+                continue
+            if fits and self._find(*copy.key) is None:
+                self._copies.append(copy)
+                self.status[copy.key] = {"state": "waiting"} if copy.error is None else {"state": "failed", "error": copy.error}
+        for copy in [c for c in self._copies if c.error is not None]:  # (nobody presses Try again for a deleted backup)
+            self._is_there(copy)
+
+    def _save_copies(self) -> None:
+        """Note them (with ``_copying`` held), whole or not at all, also when the power goes. An error that names a web
+        address is noted without what follows its "?" (it can hold a key)."""
+        path = self.dir / COPIES
+        listed = [{"root": str(c.root), "archive": str(c.archive), "keep": c.keep, "gone": c.gone,
+                   "error": None if c.error is None else re.sub(r"(https?://[^\s\"'?]*)\?[^\s\"']*", r"\1", c.error)}
+                  for c in self._copies]
+        try:
+            if not listed:
+                private.unlink(path)
+            elif self.dir.is_dir():  # (it isn't while Craft Conductor is being uninstalled)
+                tmp = path.with_name(path.name + ".tmp")
+                with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+                    json.dump({"copies": listed}, f, indent=1)
+                    f.flush()
+                    os.fsync(f.fileno())  # (it's for when the power goes)
+                private.replace(tmp, path)
+        except OSError as e:  # (the copies go on: only after a restart they wouldn't)
+            log.warning("couldn't note which copies to the cloud wait: %s", e)
+
+    def _forget_copies(self) -> None:
+        """Another cloud, or none: what waited or failed was for this one, and what's on its way is ended."""
+        with self._copying:
+            self._copies.clear()
+            self.status.clear()
+            self._save_copies()
+        self._end_copying(only_there=True)
+
+    # (the rclones that copy)
+    def _end_copying(self, only_there: bool = False) -> None:
+        for proc, there in list(self._running.items()):
+            if there or not only_there:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass  # (it has ended)
+
+    def _end_leftover(self) -> None:
+        """An rclone that went on copying after Craft Conductor was ended by force: ended before its copy is made
+        again (both at once could leave the backup in Google Drive twice). Only the very process that was noted."""
+        from .daemon import drop_pid, noted_pid, pid_alive
+        path = self.dir / RCLONE_PID
+        try:
+            pid = noted_pid(path, unsure=False)
+            if pid:
+                log.info("ending the rclone that was still copying from before")
+                os.kill(pid, signal.SIGTERM)
+                for _ in range(50):
+                    if not pid_alive(pid):
+                        break
+                    time.sleep(0.1)
+            drop_pid(path)
+        except OSError as e:
+            log.warning("couldn't end the rclone from before: %s", e)
+
+    def _run_copy(self, rc: Rclone, src: str, dest: str, progress, there: bool) -> None:
+        """rclone copies one file, to the cloud (``there``) or from it. ``progress(percent)`` as it goes."""
+        from .daemon import drop_pid, note_pid
+        proc = rc.popen("copyto", src, dest, "--use-json-log", "--stats", "2s", "--stats-log-level", "NOTICE", "-v")
+        self._running[proc] = there
+        noted = there and isinstance(getattr(proc, "pid", None), int)
+        done = False
+        try:
+            if noted:
+                try:
+                    note_pid(self.dir / RCLONE_PID, proc.pid)
+                except OSError as e:
+                    log.warning("couldn't note which rclone is copying: %s", e)
+            if self._closing.is_set():  # (it closed just as this one started)
+                proc.kill()
             said = []
             for line in proc.stdout:
                 pct = _progress(line)
                 if pct is not None:
-                    st["pct"] = pct
+                    progress(pct)
                 elif line.strip():
                     said = (said + [line])[-20:]
-            if proc.wait():
+            failed = proc.wait()
+            done = True
+            if failed:
                 raise CloudError(why("".join(said)))
+        finally:
+            if not done:
+                proc.kill()
+            self._running.pop(proc, None)
+            if noted:
+                try:
+                    drop_pid(self.dir / RCLONE_PID)
+                except OSError:
+                    pass  # (it's told by its start too: another program is never taken for it)
+
+    # (the background)
+    def _start(self, after: float = 0) -> None:
+        """Have the copies that wait made (``after`` so many seconds)."""
+        with self._copying:
+            if self._closing.is_set() or not any(c.error is None for c in self._copies) or not self.connected():
+                return
+            self._wake.set()
+            if self._worker is None:
+                self._worker = threading.Thread(target=self._work, args=(after,), daemon=True, name="cloud-backups")
+                self._worker.start()
+
+    def _work(self, after: float) -> None:
+        try:
+            self._closing.wait(after)
+            self._end_leftover()
+        except Exception:  # (the copies are made all the same)
+            log.exception("something went wrong before the copies to the cloud")
+        while True:
+            self._wake.clear()
+            copy = None
+            try:
+                copy = self._next()
+                if copy is not None:
+                    self._copy(copy)
+                    continue
+            except Exception as e:  # (one copy never stops the next)
+                log.exception("copying to the cloud failed")
+                if copy is not None:
+                    self._failed_copy(copy, str(e) or type(e).__name__)
+            with self._copying:
+                if (self._closing.is_set() or not self.connected()
+                        or not any(c.error is None for c in self._copies)):
+                    self._worker = None
+                    return
+            self._wake.wait(self.LOOK_AGAIN)  # (a server isn't there: its drive is away, or it's still being copied here)
+
+    def _next(self) -> Copy | None:
+        """The next copy that can be made. Those of a server that isn't there now wait."""
+        if not self.connected():
+            return None
+        with self._copying:
+            waiting = [c for c in self._copies if c.error is None]
+        return next((c for c in waiting if not self._closing.is_set() and self._is_there(c)), None)
+
+    def _is_there(self, copy: Copy) -> bool:
+        archive, cfg = copy.archive, None
+        if not _is_file(archive) and (cfg := _config(copy.root)) is not None:
+            archive = cfg.backups.dir / archive.name  # (the server's backups can be in another folder now)
+        there = _is_file(archive)
+        with self._copying:
+            if there != (copy.gone is None) or there and archive != copy.archive:
+                copy.gone = None if there else time.time()
+                copy.archive = archive if there else copy.archive
+                self._save_copies()
+            until = self.DELETED_AFTER if cfg is not None and cfg.backups.dir.is_dir() else self.AWAY_FOR
+            if copy in self._copies and copy.gone is not None and time.time() - copy.gone > until:
+                log.info("the backup %s was deleted before it was copied to the cloud", copy.archive.name)
+                self._copies.remove(copy)
+                self.status.pop(copy.key, None)
+                self._save_copies()
+        return there
+
+    # (one copy)
+    def upload(self, root: Path, archive: Path, keep: int) -> None:
+        """Copy a backup there now."""
+        with self._copying:
+            copy = self._find(str(root), archive.name)
+            if copy is None:
+                copy = Copy(Path(root), Path(archive), keep)
+                self._copies.append(copy)
+            copy.keep, copy.error = keep, None
+            self._save_copies()
+        self._copy(copy)
+
+    def _copy(self, copy: Copy) -> None:
+        archive = copy.archive
+        try:
+            if not archive.is_file():
+                raise CloudError("the backup isn't there any more")
+            rc = self._rc()
+            folder = f"{self._root()}/{self._folder(rc, copy.root)}"
+            st = {"state": "uploading", "pct": 0}
+            with self._copying:
+                if copy not in self._copies:
+                    return
+                self.status[copy.key] = st
+            self._run_copy(rc, str(archive), f"{folder}/{archive.name}", lambda pct: st.update(pct=pct), there=True)
             self._send_note(rc, archive, folder)
-            self._prune(rc, folder, keep, root)
-            st.clear()
-            st.update(state="done", time=int(time.time()))
-            self._lists.pop(str(root), None)
+            cfg = _config(copy.root)  # (how many to keep can have been changed while it waited)
+            self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root)
+            with self._copying:
+                if copy not in self._copies:  # (the cloud was disconnected meanwhile)
+                    return
+                self._copies.remove(copy)
+                if self.status.get(copy.key, {}).get("state") != "pruned":
+                    self.status[copy.key] = {"state": "done", "time": int(time.time())}
+                self._save_copies()
+            self._lists.pop(str(copy.root), None)
             self.problem = ""
             log.info("copied the backup %s to %s", archive.name, self.label())
         except Exception as e:  # (whatever it was: it says so, with Try again, not Uploading or Waiting for good, #758)
             theirs = isinstance(e, CloudError)
             error = str(e) if theirs else f"a file couldn't be read: {e}" if isinstance(e, OSError) else str(e) or type(e).__name__
             signed_out = theirs and expired(error)  # (a file's "[Errno 403]" says nothing of the sign-in)
-            st.clear()
+            if copy.archive != archive or not _is_file(archive):  # (its server was moved to another folder meanwhile: it's
+                with self._copying:                               # made again from there; or it's gone: see _is_there)
+                    if copy in self._copies:
+                        self.status[copy.key] = {"state": "waiting"}
+                return
             # (a sign-in that stopped working, in words: rclone's own says "couldn't fetch token: invalid_grant", #513)
-            st.update(state="failed", error=SIGNED_OUT if signed_out else error)
+            if not self._failed_copy(copy, SIGNED_OUT if signed_out else error):
+                return
             log.warning("couldn't copy the backup %s to the cloud: %s", archive.name, e, exc_info=not theirs)
             if theirs:
                 self._failed(error)
+
+    def _failed_copy(self, copy: Copy, error: str) -> bool:
+        """Note why it failed. False when that's nothing to say: Craft Conductor closes (it waits: it's made again),
+        or the cloud was disconnected."""
+        with self._copying:
+            if copy not in self._copies:
+                return False
+            if self._closing.is_set():
+                self.status[copy.key] = {"state": "waiting"}
+                return False
+            copy.error = error
+            self.status[copy.key] = {"state": "failed", "error": error}
+            self._save_copies()
+            return True
 
     def _send_note(self, rc: Rclone, archive: Path, folder: str) -> None:
         """The backup's details (snapshots.note_path: its settings and mod list, its passwords locked to this
@@ -923,7 +1187,12 @@ class Cloud:
             if name + ".json" in notes:
                 rc.run("deletefile", f"{folder}/{name}.json", timeout=120)
             if root is not None:  # (#404: its copy there is gone, to keep the number of copies)
-                self.status[(str(root), name)] = {"state": "pruned"}
+                with self._copying:
+                    copy = self._find(str(root), name)
+                    if copy is not None and copy.error is not None:
+                        self._copies.remove(copy)
+                        self._save_copies()
+                    self.status[(str(root), name)] = {"state": "pruned"}
 
     def _ls(self, rc: Rclone, folder: str, notes: bool = False) -> list[dict]:
         try:
@@ -954,7 +1223,8 @@ class Cloud:
         return found
 
     def statuses(self, root: Path) -> dict[str, dict]:
-        """How each of the server's backups' copies is going, by backup name (this run of Craft Conductor)."""
+        """How each of the server's backups' copies is going, by backup name: the ones that wait or failed, and
+        the ones made since Craft Conductor was opened."""
         return {name: dict(st) for (r, name), st in list(self.status.items()) if r == str(root)}
 
     def fetch(self, root: Path, name: str, backups_dir: Path, progress=None) -> Path:
@@ -978,18 +1248,7 @@ class Cloud:
             raise CloudError("there isn't enough free disk space for it")
         part = backups_dir / (name + ".part")
         try:
-            proc = rc.popen("copyto", f"{folder}/{name}", str(part), "--use-json-log",
-                            "--stats", "2s", "--stats-log-level", "NOTICE", "-v")
-            said = []
-            for line in proc.stdout:
-                pct = _progress(line)
-                if pct is not None:
-                    if progress is not None:
-                        progress(pct)
-                elif line.strip():
-                    said = (said + [line])[-20:]
-            if proc.wait():
-                raise CloudError(why("".join(said)))
+            self._run_copy(rc, f"{folder}/{name}", str(part), progress or (lambda pct: None), there=False)
             if part.stat().st_size != listed[name]["size"]:
                 raise CloudError("the download was cut short")
             self._fetch_note(rc, folder, name, dest)
@@ -1022,6 +1281,22 @@ class Cloud:
             log.warning("the details of the backup %s didn't come back from the cloud: %s", name, e)
         finally:
             part.unlink(missing_ok=True)
+
+
+def _config(root: Path):
+    """The server's settings as they are now (None: it isn't there, or they can't be read)."""
+    from . import config
+    try:
+        return config.load(root)
+    except Exception:  # (a server that's away, half copied, or with a mistake in its file)
+        return None
+
+
+def _is_file(path: Path) -> bool:
+    try:
+        return path.is_file()
+    except OSError:  # (a drive that doesn't answer)
+        return False
 
 
 def _progress(line: str) -> int | None:
