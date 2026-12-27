@@ -19,8 +19,10 @@ import logging
 import os
 import re
 import shutil
+import tarfile
 import time
 import tomllib
+import zlib
 from pathlib import Path, PurePosixPath
 
 from . import backup, clientpack, config as configmod, lock as lockmod, lockbox, ownfiles, parts, private, safearchive, wholeback
@@ -445,6 +447,43 @@ def another_type(note: dict | None, m) -> str:
     return str(then) if then and then != m.config.server.loader else ""
 
 
+# What only a server of that type has in its folder, as Craft Conductor installs it. (A Quilt server has a server.jar too, so
+# that tells only what a backup may be of, never what it is.)
+MARKS = {"fabric": "fabric-server-launch.jar", "quilt": "quilt-server-launch.jar", "paper": "paper.jar", "purpur": "purpur.jar",
+         "neoforge": "libraries/net/neoforged/neoforge", "forge": "libraries/net/minecraftforge/forge", "vanilla": "server.jar"}
+
+
+def _by_its_names(archive: Path, m) -> str:
+    """The type of server that a backup without details is of, by the names of its files, when it's surely another one than
+    this server ("": it isn't, or it can't be told). Never for a backup of this server's own: that has what its type
+    installs, whatever else lies about in it, and also when the server's folder is damaged or gone now."""
+    mine = {m.config.server.loader, m.lock.loader} & MARKS.keys()
+    there: set[str] = set()
+    try:
+        with tarfile.open(archive, "r|gz") as tar:  # (the names only: nothing is unpacked)
+            for member in tar:
+                name = member.name
+                if name == backup.LEFT_OUT:  # (a file that couldn't be read: it may be this type's)
+                    return ""
+                there |= {kind for kind, mark in MARKS.items() if name == f"server/{mark}" or name.startswith(f"server/{mark}/")}
+    except (tarfile.TarError, OSError, EOFError, zlib.error, ValueError):  # (restoring it says what's wrong)
+        return ""
+    left_out = (backup.about(archive) or {}).get("excluded") or []
+    if there & mine or any(MARKS[kind].split("/")[0] in left_out for kind in mine):
+        return ""
+    others = there - {"vanilla"}
+    kind = others.pop() if len(others) == 1 else ""
+    return kind if kind and not (m.server_dir / MARKS[kind]).exists() else ""
+
+
+def _refuse_another_type(archive: Path, m) -> None:
+    """Without its details, the settings would stay this type's, and the next start put that on the backup's world (#782)."""
+    if kind := _by_its_names(archive, m):
+        then, now = _type_name(kind), _type_name(m.config.server.loader)
+        raise backup.RestoreError(f"This is a backup of a {then} server, and this server is {now}. It has no details file (or a damaged "
+                                  f"one), so it can't be restored here: make a new {then} server and restore it there. Nothing was changed.")
+
+
 def left_as_is(archive: Path, m) -> list[str]:
     """What's said of the server's type when it's another one in this backup (#766), and of a world and mods that it doesn't
     hold, before it's restored and after: they stay, and Minecraft's version doesn't (#704). A line each, which the page
@@ -627,7 +666,10 @@ def restore_files(archive: Path, m) -> tuple[dict, str]:
     roll_back, about mods that aren't in the settings any more, and about an update that was cut off
     (a line each; "": nothing)."""
     earlier = wholeback.recover(m)[1:]
-    note = load(archive) or {}
+    note = load(archive)
+    if note is None:
+        _refuse_another_type(archive, m)
+        note = {}
     then = _lock_then(note)
     before = _before(m) if then is None else {}
     told: list[str] = []
@@ -667,6 +709,8 @@ def roll_back(archive: Path, m) -> str:
     from . import packupdate
     earlier = wholeback.recover(m)[1:]  # (one that was cut off: first, as all of this goes by what's there)
     note = load(archive)
+    if note is None:
+        _refuse_another_type(archive, m)
     root = m.config.root
     toml_path = root / CONFIG_NAME
     current = configmod.read_text(toml_path) if toml_path.exists() else None

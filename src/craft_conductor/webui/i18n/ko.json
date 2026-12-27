@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "모드는 이 백업에 없습니다: 그대로 유지됩니다.",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "모드는 이 백업에 없습니다: {now}용 모드가 그대로 유지되므로, 서버가 시작되지 않을 수 있습니다.",
   "The server's type changes from {now} to {then}, as in this backup.": "서버 종류가 이 백업과 같이 {now}에서 {then}(으)로 바뀝니다.",
+  "This is a backup of a {then} server, and this server is {now}.": "이것은 {then} 서버의 백업이고, 이 서버는 {now} 서버입니다.",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "세부 정보 파일이 없거나 손상되어 여기에 복원할 수 없습니다: 새 {then} 서버를 만들어 그곳에 복원하세요.",
   "Server type {before} → {now}": "서버 종류 {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "월드는 이 백업에 없습니다: Minecraft {now}이(가) 저장한 그대로 유지되고, 서버는 Minecraft {then}(으)로 바뀝니다.",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "모드는 이 백업에 없습니다: Minecraft {now}용 모드가 그대로 유지되고 서버는 Minecraft {then}(으)로 바뀌므로, 서버가 시작되지 않을 수 있습니다.",

@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "मॉड इस बैकअप में नहीं हैं: वे जैसे हैं वैसे ही रहते हैं।",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "मॉड इस बैकअप में नहीं हैं: {now} वाले ही रहते हैं, इसलिए हो सकता है कि सर्वर शुरू न हो।",
   "The server's type changes from {now} to {then}, as in this backup.": "सर्वर प्रकार {now} से {then} में बदल जाता है, जैसा इस बैकअप में है।",
+  "This is a backup of a {then} server, and this server is {now}.": "यह {then} सर्वर का बैकअप है, और यह सर्वर {now} है।",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "इसकी विवरण फ़ाइल नहीं है (या ख़राब है), इसलिए इसे यहाँ वापस नहीं लाया जा सकता: एक नया {then} सर्वर बनाएँ और इसे वहाँ वापस लाएँ।",
   "Server type {before} → {now}": "सर्वर प्रकार {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "दुनिया इस बैकअप में नहीं है: वह वैसी ही रहती है जैसी Minecraft {now} ने सहेजी थी, और सर्वर Minecraft {then} पर चला जाता है।",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "मॉड इस बैकअप में नहीं हैं: Minecraft {now} वाले ही रहते हैं, और सर्वर Minecraft {then} पर चला जाता है, इसलिए हो सकता है कि वह शुरू न हो।",

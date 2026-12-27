@@ -5062,6 +5062,8 @@
   "The mods aren't in this backup: they stay as they are.": "模组不在此备份中：它们保持原样。",
   "The mods aren't in this backup: they stay the ones for {now}, so the server may not start.": "模组不在此备份中：仍是适用于 {now} 的模组，因此服务器可能无法启动。",
   "The server's type changes from {now} to {then}, as in this backup.": "服务器类型从 {now} 变为 {then}，与此备份一致。",
+  "This is a backup of a {then} server, and this server is {now}.": "这是 {then} 服务器的备份，而此服务器是 {now}。",
+  "It has no details file (or a damaged one), so it can't be restored here: make a new {then} server and restore it there.": "它没有详细信息文件（或文件已损坏），因此无法在此恢复：请新建一个 {then} 服务器并在那里恢复。",
   "Server type {before} → {now}": "服务器类型 {before} → {now}",
   "The world isn't in this backup: it stays as Minecraft {now} saved it, and the server gets Minecraft {then}.": "世界不在此备份中：它保持 Minecraft {now} 保存时的样子，而服务器会换成 Minecraft {then}。",
   "The mods aren't in this backup: they stay the ones for Minecraft {now}, and the server gets Minecraft {then}, so it may not start.": "模组不在此备份中：仍是适用于 Minecraft {now} 的模组，而服务器会换成 Minecraft {then}，因此可能无法启动。",

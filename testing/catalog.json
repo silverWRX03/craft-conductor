@@ -11930,5 +11930,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1411,
+    "section": "0.31.5 candidate fixes",
+    "step": "Take a backup of a Fabric server with mods (its .tar.gz only, without the .json beside it) and put it in the backups folder of a new Vanilla server, a Paper one and a NeoForge one. On each one's Backups page press Restore… → Roll back the whole server and say yes: it's refused, saying that it's a backup of a Fabric server, which type this server is, and to make a new Fabric server and restore it there; the server's world, mods and settings are as they were, and it starts. craft-conductor restore <name> with the control panel closed says the same. Then make a new Fabric server and restore that same backup there: it's restored, the world and the mod files are there, and it starts on Fabric. Also delete the .json of a Vanilla server's own backup, empty that server's server folder and restore the backup: it isn't refused.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
