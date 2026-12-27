@@ -4561,6 +4561,7 @@
   "the server's owner is fixing its mods so that Minecraft starts with them.": "서버 주인이 Minecraft가 모드와 함께 시작되도록 모드를 고치고 있습니다.",
   "Try again later (the same invite works)": "나중에 다시 시도하세요(같은 초대를 쓸 수 있습니다)",
   "{mod} didn't match its checksum, so it wasn't installed": "{mod}이(가) 체크섬과 맞지 않아 설치하지 않았습니다",
+  "its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again": "파일이 사용 중입니다. Minecraft를 닫고(그래도 안 되면 런처도 닫고) 다시 업데이트하세요",
   "couldn't read {file} ({error}); open and close the Minecraft Launcher, then try again": "{file}을(를) 읽지 못했습니다({error}). Minecraft 런처를 열었다 닫은 다음 다시 시도하세요",
   "Prism Launcher isn't installed (or hasn't been opened yet)": "Prism Launcher가 설치되어 있지 않습니다(또는 아직 연 적이 없습니다)",
   "there's no invite to ask with": "요청에 쓸 초대가 없습니다",

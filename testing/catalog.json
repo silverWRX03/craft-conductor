@@ -12066,5 +12066,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1413,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, set up a friend's game in Prism for a throwaway server with a few mods, and start it. Update the server so that one of those mods gets a newer version, and press Update at the friend's while the game is still open: it says failed, and that the files are in use, to close Minecraft (and your launcher, if that doesn't help) and update again. Nothing in the instance has changed: the same files in the mods folder and the same Minecraft version in Prism. Close Minecraft and update again: it says ready, the new mod is there and the old one is gone. Do the same with the Minecraft Launcher. (#770)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

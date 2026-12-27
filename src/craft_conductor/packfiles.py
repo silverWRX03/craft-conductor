@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 from urllib.parse import quote
 
-from . import private, safearchive
+from . import private, removal, safearchive
 from .http import HashMismatch, HttpError, sha1_file
 
 log = logging.getLogger(__name__)
@@ -97,6 +97,45 @@ def as_named(base: Path, files: dict[str, str], names: Iterable[str]) -> dict[st
         if name not in out or (path := base / name).is_file() and sha1_file(path) == sha1:
             out[name] = sha1  # (noted by both names, from before #776: the one that says what's there)
     return out
+
+
+def _nothing(*_a) -> None:
+    pass
+
+
+class Undo:
+    """What an update of a friend's game changes in ``game_dir``, to put back when it can't go on, say because the game is
+    open (#770). A cut-off one leaves its folder, which the next one deletes: that one gets everything again (#598)."""
+
+    def __init__(self, game_dir: Path):
+        self.game_dir, self.folder = game_dir, game_dir / ".craft-conductor-undo"
+        self.kept: list[tuple[Path, Path | None]] = []
+        self.done()
+
+    def keep(self, path: Path, move: bool = False) -> None:
+        """Before ``path`` is changed, or made. ``move``: the file goes from there."""
+        if any(safearchive.is_link(p) for p in (path, *path.parents) if p != self.game_dir and self.game_dir in p.parents):
+            return  # (what's behind a link isn't touched)
+        saved = None
+        if path.is_file():
+            self.folder.mkdir(exist_ok=True)
+            saved = self.folder / str(len(self.kept))
+            os.replace(path, saved) if move else shutil.copy2(path, saved)
+        elif os.path.lexists(path):
+            return
+        self.kept.append((path, saved))
+
+    def back(self) -> None:
+        for path, saved in reversed(self.kept):
+            with contextlib.suppress(OSError):  # (one that's in use wasn't changed)
+                if saved is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    os.replace(saved, path)
+
+    def done(self) -> None:
+        self.kept = []
+        removal.rmtree(self.folder, ignore_errors=True)
 
 
 def rename_to(base: Path, rel: str) -> None:
@@ -272,7 +311,7 @@ def _checked_file(f: object) -> dict | None:
 
 
 def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None], ours: set[str] = frozenset(),
-                theirs: set[str] = frozenset()) -> tuple[set[str], set[str], set[str]]:
+                theirs: set[str] = frozenset(), keep: Callable = _nothing) -> tuple[set[str], set[str], set[str]]:
     """Download the pack's ``listed`` files into ``folder``, where ``ours`` were put for the pack before. Any other file of
     that name is the friend's own and stays (``theirs``: said before). Returns the paths that are there for the pack, the
     friend's own, and the ones to ask for again next time: they're extras, so one that can't be had is only said."""
@@ -294,6 +333,7 @@ def _get_listed(http, info: dict, folder: Path, say: Callable[[str], None], ours
                 continue
             if not (target.is_file() and sha1_file(target) == f["sha1"]):
                 say(f"  downloading {name}")
+                keep(target)
                 http.download(f["url"], target, sha1=f["sha1"], max_bytes=MAX_PACK)
         except safearchive.UnsafeName as e:
             log.warning("left out the modpack's %s: %s", safearchive.printable(f["path"]), e)
@@ -349,13 +389,14 @@ def _members(path: Path, kind: str, base: Path) -> tuple[zipfile.ZipFile, list[t
 
 
 def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[str], None] = print,
-         others: Iterable[str] = ()) -> int | None:
+         others: Iterable[str] = (), keep: Callable = _nothing) -> int | None:
     """Put the pack's own files in ``game_dir`` (``info``: checked()). ``state`` is the game folder's
     record (join.MANIFEST): its ``pack_files`` says what was put there before, and is updated. Returns
     how many files were written (0: up to date), or None when they couldn't be had now. ``others``: paths of the server's
-    mods and the friend's extras, there by now; one that was a file of the pack's own before stays (#783)."""
+    mods and the friend's extras, there by now; one that was a file of the pack's own before stays (#783).
+    ``keep``: Undo.keep, called before each change."""
     def remove(rels: set[str]) -> None:
-        _remove(game_dir, rels - set(others) - other_names(game_dir, rels, others).keys())
+        _remove(game_dir, rels - set(others) - other_names(game_dir, rels, others).keys(), keep)
     before = state.get("pack_files") if isinstance(state.get("pack_files"), dict) else {}
     placed_before = {p for p in before.get("files") or [] if isinstance(p, str)}
     if info is None:  # (the server isn't on a pack any more)
@@ -373,7 +414,7 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
     if before.get("sha1") == info["sha1"] and all(_inside(game_dir, p) and _inside(game_dir, p).is_file() for p in placed_before):
         # (not looked up when the rest was put here, or by an older version; one couldn't be had; or their own is gone)
         if "listed" in info and (before.get("listed") != asked or not all((at := _inside(game_dir, p)) and at.exists() for p in theirs)):
-            got, own, again = _get_listed(http, info, game_dir, say, placed_before, theirs)
+            got, own, again = _get_listed(http, info, game_dir, say, placed_before, theirs, keep)
             note(placed_before | got, own, again)
             return len(got - placed_before)
         return 0
@@ -386,6 +427,7 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
         with z:
             from .packupdate import copy_member
             for old, new in other_names(game_dir, placed_before, [*("/".join(parts) for _, parts in members), *asked]).items():
+                keep(game_dir / old)
                 rename_to(game_dir, new)
                 placed_before = placed_before - {old} | {new}
             for member, parts in members:
@@ -394,10 +436,11 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
                     if not (game_dir / rel).exists():  # (their own: only when there's none yet, and not looked after)
                         _copy(z, member, game_dir, parts, copy_member)
                     continue
+                keep(game_dir / rel, True)
                 if _copy(z, member, game_dir, parts, copy_member):
                     placed.add(rel)
     if "listed" in info:
-        got, own, again = _get_listed(http, info, game_dir, say, placed_before | placed, theirs)
+        got, own, again = _get_listed(http, info, game_dir, say, placed_before | placed, theirs, keep)
     else:  # (the server can't look them up now: what's here stays till it can)
         listed = {p for p in before.get("listed") or [] if isinstance(p, str)}
         got, own, again = {p for p in placed_before & listed if (at := _inside(game_dir, p)) and at.is_file()}, theirs, set()
@@ -405,6 +448,15 @@ def sync(http, info: dict | None, game_dir: Path, state: dict, say: Callable[[st
     remove(placed_before - placed)
     note(placed, own, again)
     return len(placed)
+
+
+def changing(info: dict | None, state: dict) -> set[str]:
+    """The files sync() may replace or take away."""
+    before = state.get("pack_files") if isinstance(state.get("pack_files"), dict) else {}
+    if info == UNKNOWN or info and before.get("sha1") == info["sha1"] and (
+            "listed" not in info or before.get("listed") == [f["path"] for f in info["listed"]]):
+        return set()
+    return {p for p in before.get("files") or [] if isinstance(p, str)}
 
 
 def _copy(z, member, base: Path, parts: tuple[str, ...], copy_member) -> bool:
@@ -423,7 +475,7 @@ def _inside(base: Path, rel: str) -> Path | None:
         return None
 
 
-def _remove(game_dir: Path, rels: set[str]) -> None:
+def _remove(game_dir: Path, rels: set[str], keep: Callable = _nothing) -> None:
     """The pack's files put there before that it doesn't have any more (never through a link)."""
     for rel in rels:
         path = _inside(game_dir, rel)
@@ -433,7 +485,8 @@ def _remove(game_dir: Path, rels: set[str]) -> None:
             continue
         try:
             if path.is_file():
-                path.unlink()
+                keep(path, True)
+                path.unlink(missing_ok=True)
         except OSError as e:
             log.info("couldn't remove the modpack's old %s: %s", rel, e)
 

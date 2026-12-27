@@ -4561,6 +4561,7 @@
   "the server's owner is fixing its mods so that Minecraft starts with them.": "服务器主人正在修复模组，让 Minecraft 能带着它们启动。",
   "Try again later (the same invite works)": "请稍后再试（同一个邀请仍然有效）",
   "{mod} didn't match its checksum, so it wasn't installed": "{mod} 与其校验和不符，因此未安装",
+  "its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again": "它的文件正在使用中：请关闭 Minecraft（如果还不行，也关闭启动器），然后重新更新",
   "couldn't read {file} ({error}); open and close the Minecraft Launcher, then try again": "无法读取 {file}（{error}）；请打开再关闭 Minecraft 启动器，然后重试",
   "Prism Launcher isn't installed (or hasn't been opened yet)": "Prism Launcher 未安装（或尚未打开过）",
   "there's no invite to ask with": "没有可用来提出请求的邀请",

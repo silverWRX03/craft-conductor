@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import contextlib
 import json
 import os
 import re
@@ -39,7 +40,7 @@ from types import SimpleNamespace
 from typing import Callable
 from urllib.parse import quote, urlparse
 
-from . import nbt, private
+from . import nbt, private, removal
 from .desktop import child_env, outside_bundle
 from .clientpack import FORMAT, allowed_url, short_name
 from .config import LINK_DAYS
@@ -55,6 +56,22 @@ FOLDERS = ("mods", "resourcepacks", "shaderpacks")  # where a pack's files go in
 _JAR = re.compile(r"(?!\.)[^/\\:*?\"<>|]{1,200}\.jar")  # a mod's file name, from a server: never a path
 
 
+def _path(noted: str) -> str:
+    """Where a file named in the manifest's ``mods`` is, in the game folder."""
+    return noted if "/" in noted else f"mods/{noted}"
+
+
+def _manifest(game_dir: Path) -> tuple[dict, set[str], set[str]]:
+    """What was noted about a friend's game folder: all of it, the files put there, and the ones downloaded by hand."""
+    try:
+        state = json.loads((game_dir / MANIFEST).read_text())
+        state = state if isinstance(state, dict) else {}
+        return (state, {x for x in state.get("mods") or [] if isinstance(x, str)},
+                {x for x in state.get("by_hand") or [] if isinstance(x, str)})
+    except (OSError, ValueError):
+        return {}, set(), set()
+
+
 def folder_of(m: dict) -> str:
     return m.get("folder") if m.get("folder") in FOLDERS else "mods"
 
@@ -64,6 +81,18 @@ LINK_SECONDS = max(LINK_DAYS) * 86400  # the longest a link can work
 
 class JoinError(Exception):
     pass
+
+
+class InUse(JoinError):
+    """The game (or its launcher) has the files open that an update is about: nothing was changed (#770)."""
+
+    def __init__(self):
+        super().__init__("its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again")
+
+
+def _download_failed(e: BaseException) -> bool:
+    """What an update did stays then: the next try goes on from there. Anything else is put back (#770)."""
+    return isinstance(e.__cause__ if isinstance(e, JoinError) else e, (HttpError, HashMismatch))
 
 
 class Unreachable(JoinError):
@@ -334,6 +363,7 @@ class Joiner:
         self.run_cmd = run
         self.java_probe = java_probe
         self.old_files: list[str] = []  # (what sync_mods found the friend has to delete themselves)
+        self.settings: dict[Path, bytes | None] = {}
 
     # ------------------------------------------------------------ steps
     def fetch_pack(self) -> dict:
@@ -438,24 +468,51 @@ class Joiner:
         """Download what's missing or changed; remove files craft-conductor put here that are no longer wanted
         (the server dropped a mod, or the friend removed one of their extras). Each file is noted as soon as it's
         here, so an update cut off half-way leaves nothing the next one doesn't know about (#598). ``pack`` names no
-        modpack's file afterwards when it couldn't be had: what's noted about the update is what's there (#618)."""
-        mods_dir = game_dir / "mods"
-        mods_dir.mkdir(parents=True, exist_ok=True)
-        manifest_path = game_dir / MANIFEST
-        try:
-            state = json.loads(manifest_path.read_text())
-            state = state if isinstance(state, dict) else {}
-            placed = {x for x in state.get("mods") or [] if isinstance(x, str)}
-            by_hand = {x for x in state.get("by_hand") or [] if isinstance(x, str)}
-        except (OSError, ValueError):
-            state, placed, by_hand = {}, set(), set()
+        modpack's file afterwards when it couldn't be had: what's noted about the update is what's there (#618). When a
+        file can't be changed, everything is put back (#770)."""
         from . import packfiles
+        self.check_free(pack, game_dir)
+        game_dir.mkdir(parents=True, exist_ok=True)
+        undo = packfiles.Undo(game_dir)
+        try:
+            done = self._sync_mods(pack, game_dir, undo.keep)
+        except BaseException as e:
+            if not _download_failed(e):
+                undo.back()
+            raise
+        finally:
+            undo.done()
+        self.settings = {}
+        return done
+
+    def check_free(self, pack: dict, game_dir: Path) -> None:
+        """Raises InUse when a program has a file open that sync_mods would replace or take away."""
+        from . import packfiles
+        state, placed, _ = _manifest(game_dir)
+        wanted = {f"{folder_of(m)}/{m['filename']}": m.get("sha1") for m in pack.get("mods", [])}
+        for rel in {_path(x) for x in placed} | wanted.keys() | packfiles.changing(pack.get("pack_files"), state):
+            path = packfiles._inside(game_dir, rel)
+            if path is None or removal.held([path]) is None:
+                continue
+            try:
+                same = wanted.get(rel) and sha1_file(path) == wanted[rel]
+            except OSError:
+                same = False
+            if not same and removal.held([path], 2.0):  # (an antivirus looks at a file for a moment)
+                raise InUse()
+
+    def _sync_mods(self, pack: dict, game_dir: Path, keep: Callable) -> tuple[int, int]:
+        from . import packfiles
+        mods_dir = game_dir / "mods"
+        mods_dir.mkdir(exist_ok=True)
+        manifest_path = game_dir / MANIFEST
+        keep(manifest_path)
+        state, placed, by_hand = _manifest(game_dir)
         noted = [m["filename"] if folder_of(m) == "mods" else f"{folder_of(m)}/{m['filename']}" for m in pack.get("mods", [])]
         wanted, fetched, gone_packs = set(noted), 0, []
         # One that only got other capitals is the same file on most computers: it gets its new name, and stays (#776).
-        def path(here: str) -> str:
-            return here if "/" in here else f"mods/{here}"
-        for old, new in packfiles.other_names(game_dir, map(path, placed), map(path, wanted)).items():
+        for old, new in packfiles.other_names(game_dir, map(_path, placed), map(_path, wanted)).items():
+            keep(game_dir / old)
             packfiles.rename_to(game_dir, new)
             placed = placed - {old, old.removeprefix("mods/")} | {new.removeprefix("mods/")}
             if new.startswith("resourcepacks/"):
@@ -466,6 +523,7 @@ class Joiner:
             if dest.exists() and m.get("sha1") and sha1_file(dest) == m["sha1"]:
                 continue
             self.say(f"  downloading {m['name']}")
+            keep(dest)
             try:
                 self.http.download(m["url"], dest, sha1=m.get("sha1"), sha512=m.get("sha512"))
             except HashMismatch as e:
@@ -481,7 +539,8 @@ class Joiner:
             if folder == "resourcepacks":
                 gone_packs.append(name)
             if (folder or "mods") in FOLDERS and name and "\\" not in name and (game_dir / (folder or "mods") / name).is_file():
-                (game_dir / (folder or "mods") / name).unlink()
+                keep(game_dir / (folder or "mods") / name, True)
+                (game_dir / (folder or "mods") / name).unlink(missing_ok=True)
                 removed += 1
         # A mod to download by hand is the friend's own file: one the server doesn't use any more is named, not deleted.
         asked = {n for n in (str(m.get("filename") or "") for m in pack.get("manual", [])) if _JAR.fullmatch(n)}
@@ -493,7 +552,7 @@ class Joiner:
         # The modpack's own configs and scripts, from the pack's file on its site (#288)
         from .modpack import ModpackError
         try:
-            if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say, [path(x) for x in wanted]) is None:
+            if packfiles.sync(self.http, pack.get("pack_files"), game_dir, state, self.say, [_path(x) for x in wanted], keep) is None:
                 pack["pack_files"] = dict(packfiles.UNKNOWN)
         except HashMismatch as e:
             raise JoinError(f"{pack['pack_files']['name']} didn't match its checksum, so its files weren't installed") from e
@@ -573,6 +632,7 @@ class Joiner:
         files = self.profiles()
         slug = server_slug(self.mc, pack)
         game_dir = self.mc / "craft-conductor" / slug
+        self.check_free(pack, game_dir)
         game_dir.mkdir(parents=True, exist_ok=True)
         label = pack["loader"] if pack["loader"] == "vanilla" else f"{pack['loader']} {pack['loader_version']}"
         self.say(f"Setting up Minecraft {pack['minecraft']} ({label})")
@@ -588,6 +648,10 @@ class Joiner:
                 "quick_play": bool(pack["address"]) and _supports_quick_play(pack["minecraft"]), "address": pack["address"]}
 
 
+    def remember(self, *files: Path) -> None:
+        """A launcher's own files about the installation, written before the game's: put back when those can't be."""
+        self.settings = {f: f.read_bytes() if f.is_file() else None for f in files}
+
     def run_targets(self, pack: dict, targets: list[str], open_after: bool = True,
                     prism_dir: Path | None = None, out_dir: Path | None = None) -> list[dict]:
         """Add the server to each chosen launcher. One failing doesn't stop the others."""
@@ -599,8 +663,10 @@ class Joiner:
             label = launchers.LABELS[key]
             self.old_files = []
             self.say(f"{label}:")
+            self.settings = {}
             try:
                 if key == "minecraft":
+                    self.remember(self.mc / "versions" / f"craft-conductor-{slug}" / f"craft-conductor-{slug}.json")
                     r = self.run(pack, open_launcher=open_after and len(targets) == 1)
                     r = {**r, "launcher": key, "where": r["game_dir"],
                          "message": f"added the \"{pack['name']}\" installation to the Minecraft Launcher"}
@@ -608,6 +674,9 @@ class Joiner:
                     found = prism_dir or next((d for d in launchers.prism_dirs() if d.is_dir()), None)
                     if found is None:
                         raise JoinError("Prism Launcher isn't installed (or hasn't been opened yet)")
+                    inst = launchers.prism_instances(found) / f"craft-conductor-{slug}"
+                    self.check_free(pack, inst / ".minecraft")
+                    self.remember(inst / "mmc-pack.json", inst / "instance.cfg")
                     r = launchers.install_prism(self, pack, slug, found)
                     if open_after and len(targets) == 1:
                         r["opened"] = launchers.open_prism(slug, pack["address"])
@@ -617,6 +686,12 @@ class Joiner:
                     r = launchers.install_curseforge(self, pack, out_dir, open_it=open_after)
                 r["ok"] = True
             except (JoinError, HttpError, OSError) as e:
+                for f, data in () if _download_failed(e) else self.settings.items():
+                    with contextlib.suppress(OSError):
+                        f.unlink(missing_ok=True) if data is None else f.write_bytes(data)
+                why = e.__cause__ if isinstance(e, JoinError) else e
+                if os.name == "nt" and isinstance(why, PermissionError) and key in ("minecraft", "prism"):
+                    e = InUse()  # (Windows says no more than "Access is denied")
                 r = {"launcher": key, "ok": False, "message": str(e)}
             r["label"], r["old_files"] = label, self.old_files
             self.say(f"  {'done: ' if r['ok'] else 'failed: '}{r['message']}")

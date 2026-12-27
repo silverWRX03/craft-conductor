@@ -4561,6 +4561,7 @@
   "the server's owner is fixing its mods so that Minecraft starts with them.": "chủ máy chủ đang sửa các mod để Minecraft khởi động được với chúng.",
   "Try again later (the same invite works)": "Hãy thử lại sau (vẫn dùng được lời mời này)",
   "{mod} didn't match its checksum, so it wasn't installed": "{mod} không khớp mã kiểm tra nên không được cài",
+  "its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again": "các tệp của nó đang được dùng: hãy đóng Minecraft (và cả launcher, nếu vẫn chưa được), rồi cập nhật lại",
   "couldn't read {file} ({error}); open and close the Minecraft Launcher, then try again": "không đọc được {file} ({error}); hãy mở rồi đóng Minecraft Launcher, sau đó thử lại",
   "Prism Launcher isn't installed (or hasn't been opened yet)": "Prism Launcher chưa được cài (hoặc chưa mở lần nào)",
   "there's no invite to ask with": "không có lời mời nào để hỏi",

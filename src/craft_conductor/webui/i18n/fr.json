@@ -4561,6 +4561,7 @@
   "the server's owner is fixing its mods so that Minecraft starts with them.": "le propriétaire du serveur corrige ses mods pour que Minecraft démarre avec eux.",
   "Try again later (the same invite works)": "Réessayez plus tard (la même invitation fonctionne)",
   "{mod} didn't match its checksum, so it wasn't installed": "{mod} ne correspondait pas à sa somme de contrôle, il n'a donc pas été installé",
+  "its files are in use: close Minecraft (and your launcher, if that doesn't help), then update again": "ses fichiers sont en cours d'utilisation : fermez Minecraft (et votre lanceur, si cela ne suffit pas), puis refaites la mise à jour",
   "couldn't read {file} ({error}); open and close the Minecraft Launcher, then try again": "impossible de lire {file} ({error}) ; ouvrez puis fermez le Minecraft Launcher, puis réessayez",
   "Prism Launcher isn't installed (or hasn't been opened yet)": "Prism Launcher n'est pas installé (ou n'a pas encore été ouvert)",
   "there's no invite to ask with": "il n'y a pas d'invitation avec laquelle demander",
