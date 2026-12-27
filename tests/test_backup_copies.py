@@ -205,12 +205,19 @@ def test_a_copy_that_waits_while_the_server_is_moved_goes_to_its_own_folder(copy
     hub, c, fake, usb = copying
     old, new, kept = tmp_path / "old" / "alpha", tmp_path / "new" / "alpha", tmp_path / "kept" / "b.tar.gz"
     one = hub.cloud
-    one._queue.put((old, old / "backups" / "a.tar.gz", 5))
-    one._queue.put((old, kept, 5))
-    one.status[(str(old), "a.tar.gz")] = {"state": "waiting"}
+    for archive in (old / "backups" / "a.tar.gz", kept):  # (neither is there yet, so both wait)
+        one.queue(old, archive, 5)
     one.servers_moved([(old, new)])
-    assert [one._queue.get_nowait() for _ in range(2)] == [(new, new / "backups" / "a.tar.gz", 5), (new, kept, 5)]
-    assert one.statuses(new) == {"a.tar.gz": {"state": "waiting"}} and one.statuses(old) == {}
+    waiting = {"a.tar.gz": {"state": "waiting"}, "b.tar.gz": {"state": "waiting"}}
+    after = cloud.Cloud(hub.state_dir, one.tools, None)  # (Craft Conductor opened again: it's on disk too, #754)
+    for c in (one, after):
+        assert [(x.root, x.archive) for x in c._copies] == [(new, new / "backups" / "a.tar.gz"), (new, kept)]
+        assert c.statuses(new) == waiting and c.statuses(old) == {}
+    for archive in (new / "backups" / "a.tar.gz", kept):
+        a_backup(archive.parent, archive.name)
+    one._wake.set()  # (it looks again)
+    wait_for(lambda: all(st["state"] == "done" for st in one.statuses(new).values()))
+    assert in_the_cloud(fake) == ["alpha/a.tar.gz", "alpha/b.tar.gz"]
 
 
 def test_a_move_thats_undone_leaves_the_copies_their_owner(copying, tmp_path, monkeypatch):

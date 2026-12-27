@@ -493,6 +493,7 @@ With a cloud connected:
 
 - Each new backup is copied there in the background, one at a time, into a folder named after the server inside `Craft Conductor backups`, with its details (its settings and mod list), so one brought back restores the same way as the original.
 - The **Cloud** column shows each copy: **Uploading** (with how far it got), **Waiting**, **In Google Drive** (or your cloud), **Not kept there** (its copy there was deleted to keep **Copies to keep there**), or **Not copied** with the reason and **Try again**.
+- Copies that still wait when you quit Craft Conductor, or when the computer goes off, go on by themselves soon after you open it again; one that was under way is made again from the start. **Not copied** stays there too, until you press **Try again**.
 - **Copy now** copies an older backup.
 - The **In** your cloud card lists the server's backups there. **Cloud only** ones have **Download**: it puts the backup back in the list, so you can **Restore…** it. The next clean-up of old backups leaves it there; it goes once as many new ones as are kept have been made.
 - If the cloud sign-in stops working, backups are still made on this computer, and the bell tells you. After you sign in again, new backups are copied by themselves; for each one that says **Not copied**, press **Try again**.
