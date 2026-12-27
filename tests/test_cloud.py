@@ -639,7 +639,7 @@ def test_a_copy_that_cant_even_begin_says_so_and_can_be_tried_again(tmp_path, mo
     archive.with_name(name + ".json").write_text("{}")
 
     def no(*a, **k):
-        raise RuntimeError("a mistake of ours") if how == "a mistake" else PermissionError(13, "Access is denied")
+        raise RuntimeError("a mistake of ours") if how == "a mistake" else PermissionError(13, "Access is denied", str(tmp_path / "somebody" / "it.exe"))
     with monkeypatch.context() as broken:
         if how == "blocked":
             broken.setattr(c, "_popen", no)
@@ -654,6 +654,7 @@ def test_a_copy_that_cant_even_begin_says_so_and_can_be_tried_again(tmp_path, mo
         wait_for(lambda: c.statuses(root)[name]["state"] == "failed")
         error = c.statuses(root)[name]["error"]
         assert error.startswith({"the details": "a file couldn't be read: ", "a mistake": "a mistake of ours"}.get(how, "rclone couldn't run: "))
+        assert "somebody" not in error and tmp_path.name not in error   # (whoever sees the backups needn't know where it is)
         assert not c.problem and not notes   # (nothing is wrong with the sign-in)
     if how == "no note of it":
         (c.tools() / "away").rename(c.tools() / cloud.STATE)
