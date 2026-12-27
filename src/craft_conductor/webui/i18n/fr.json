@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "l'importation a échoué : un autre programme (un antivirus, par exemple) garde ouvert un de ses nouveaux fichiers ; réessaie dans quelques minutes",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "Le déplacement des fichiers s'est arrêté à mi-chemin et tous n'ont pas encore pu être remis en place : le disque est peut-être plein, ou un autre programme en a un d'ouvert. Craft Conductor réessaiera à sa prochaine ouverture.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Ses fichiers sont encore en cours de copie dans son dossier, ou un autre programme y écrit. Il sera utilisable ici dès que plus rien n'y aura changé pendant un moment.",
-  "Being copied in": "Copie en cours"
+  "Being copied in": "Copie en cours",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "rien n’a été supprimé : le dossier {folder} est ouvert dans un autre programme (une invite de commandes, par exemple). Fermez-le, puis réessayez.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "rien n’a été supprimé : {file} est ouvert dans un autre programme. Fermez-le là-bas, puis réessayez.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Seule une partie de ce serveur est supprimée : Craft Conductor a été fermé avant la fin. Appuyez de nouveau sur Supprimer.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Seule une partie de ce serveur est supprimée : {file} n’a pas pu l’être. S’il est ouvert dans un autre programme, fermez celui-ci. Appuyez ensuite de nouveau sur Supprimer."
 }

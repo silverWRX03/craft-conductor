@@ -569,7 +569,7 @@ def message_answer(subject: Subject, sid: str, message: str, roots=()) -> str | 
 
 HUB_KEEP = ("version", "single", "notice_accepted")
 SERVER_KEEP = ("id", "name", "state", "setup_pending", "job", "minecraft", "loader", "players", "max_players", "port",
-               "update", "problem", "last_job", "icon")
+               "update", "problem", "last_job", "icon", "partly_deleted")
 SERVER_SCRUBBED = ("job", "problem", "last_job")   # (as in a server's own status: STATUS_SCRUBBED)
 
 

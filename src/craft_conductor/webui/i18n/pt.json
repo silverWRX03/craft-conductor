@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "não foi possível importar: outro programa (um antivírus, por exemplo) mantém aberto um dos arquivos novos; tente de novo em alguns minutos",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "A mudança dos arquivos parou no meio e ainda não foi possível colocar todos de volta: o disco pode estar cheio ou outro programa pode estar com algum aberto. O Craft Conductor tenta de novo na próxima vez que for aberto.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Os arquivos dele ainda estão sendo copiados para a pasta, ou outro programa está gravando nela. Ele poderá ser usado aqui quando a pasta ficar um momento sem mudanças.",
-  "Being copied in": "Sendo copiado"
+  "Being copied in": "Sendo copiado",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "nada foi apagado: a pasta {folder} está aberta em outro programa (uma janela de comandos, por exemplo). Feche-o e tente de novo.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "nada foi apagado: {file} está aberto em outro programa. Feche-o lá e tente de novo.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Só uma parte deste servidor foi apagada: o Craft Conductor foi fechado antes de terminar. Clique em Excluir de novo.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Só uma parte deste servidor foi apagada: não foi possível apagar {file}. Se estiver aberto em outro programa, feche-o. Depois clique em Excluir de novo."
 }

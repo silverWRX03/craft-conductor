@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "تعذّر الاستيراد: برنامج آخر (مضاد فيروسات مثلًا) يُبقي أحد الملفات الجديدة مفتوحًا؛ حاول مرة أخرى بعد بضع دقائق",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "توقف نقل الملفات في منتصفه، ولم يمكن بعد إعادة جميعها إلى مكانها: قد يكون القرص ممتلئًا، أو أن برنامجًا آخر يفتح أحدها. سيحاول Craft Conductor مرة أخرى عند فتحه في المرة القادمة.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "ما زالت ملفاته تُنسخ إلى مجلده، أو أن برنامجًا آخر يكتب فيه. يمكن استخدامه هنا بعد أن يهدأ المجلد للحظات.",
-  "Being copied in": "يجري نسخه"
+  "Being copied in": "يجري نسخه",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "لم يُحذف أي شيء: المجلد {folder} مفتوح في برنامج آخر (نافذة أوامر مثلًا). أغلقه ثم حاول مرة أخرى.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "لم يُحذف أي شيء: {file} مفتوح في برنامج آخر. أغلقه هناك ثم حاول مرة أخرى.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "حُذف جزء من هذا الخادم فقط: أُغلق Craft Conductor قبل أن ينتهي. اضغط على حذف مرة أخرى.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "حُذف جزء من هذا الخادم فقط: تعذّر حذف {file}. إذا كان مفتوحًا في برنامج آخر، فأغلق ذلك البرنامج. ثم اضغط على حذف مرة أخرى."
 }

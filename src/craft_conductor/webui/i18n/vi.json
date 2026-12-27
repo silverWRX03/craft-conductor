@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "không thể nhập: một chương trình khác (chẳng hạn phần mềm diệt virus) đang mở một trong các tệp mới; hãy thử lại sau vài phút",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "Việc di chuyển tệp bị dừng giữa chừng và chưa thể đưa tất cả về chỗ cũ: có thể ổ đĩa đã đầy hoặc một chương trình khác đang mở một tệp trong đó. Craft Conductor sẽ thử lại vào lần mở tiếp theo.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Các tệp của nó vẫn đang được chép vào thư mục, hoặc một chương trình khác đang ghi vào đó. Có thể dùng nó ở đây khi thư mục không còn thay đổi trong giây lát.",
-  "Being copied in": "Đang được chép vào"
+  "Being copied in": "Đang được chép vào",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "chưa xóa gì cả: thư mục {folder} đang mở trong một chương trình khác (ví dụ cửa sổ lệnh). Hãy đóng nó rồi thử lại.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "chưa xóa gì cả: {file} đang mở trong một chương trình khác. Hãy đóng nó ở đó rồi thử lại.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Mới xóa được một phần của máy chủ này: Craft Conductor đã bị đóng trước khi xong. Hãy bấm Xóa lần nữa.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Mới xóa được một phần của máy chủ này: không xóa được {file}. Nếu nó đang mở trong một chương trình khác, hãy đóng chương trình đó. Sau đó bấm Xóa lần nữa."
 }
