@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import os
 import subprocess
+import tempfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -67,21 +68,65 @@ class Loader(ABC):
 
 
 # A loader's installer downloads Minecraft and its libraries; one stuck on a stalled download used to
-# keep the setup waiting forever (#383). Forge's can take several minutes on a slow connection.
-INSTALLER_SECONDS = 20 * 60
+# keep the setup waiting forever (#383). On a slow connection it can take hours, and may, while it gets on (#789).
+INSTALLER_SECONDS = 20 * 60    # this long it may take, whatever it does (some steps say and write nothing for minutes)
+INSTALLER_STILL = 10 * 60      # after that, it's stopped once nothing has moved for this long
+INSTALLER_MOST = 6 * 60 * 60   # and in the end anyway
+INSTALLER_LOOK = 10            # seconds between two looks at it
+
+
+def _sizes(folder: Path) -> dict[str, int]:
+    """The files in ``folder`` and how big each is now."""
+    found = {}
+    for where, _, names in os.walk(folder):
+        for name in names:
+            path = os.path.join(where, name)
+            try:
+                found[path] = os.stat(path).st_size  # (not from the folder's list: Windows brings that up to date late)
+            except OSError:  # (gone meanwhile)
+                pass
+    return found
+
+
+def _wait_installed(proc: subprocess.Popen, name: str, cwd: Path, output: list) -> None:
+    """Wait for an installer, as long as its files or what it says still grow. The time is counted in looks: a computer
+    that was asleep for hours meanwhile hasn't stood still."""
+    went = still = 0
+    before = None
+    while True:
+        try:
+            proc.wait(timeout=INSTALLER_LOOK)
+            return
+        except subprocess.TimeoutExpired:
+            pass
+        now = _sizes(cwd), [os.fstat(f.fileno()).st_size for f in output]
+        went, still, before = went + INSTALLER_LOOK, still + INSTALLER_LOOK if now == before else 0, now
+        if went >= INSTALLER_MOST:
+            raise LoaderError(f"the {name} installer was still going after {INSTALLER_MOST // 3600} hours, so it was "
+                              "stopped: try again with a faster internet connection")
+        if went >= INSTALLER_SECONDS and still >= INSTALLER_STILL:
+            raise LoaderError(f"the {name} installer got no further for {still // 60} minutes "
+                              "(probably a stalled download), so it was stopped: try again")
 
 
 def run_installer(java: str, installer: Path, args: list[str], cwd: Path) -> None:
     from ..desktop import NO_WINDOW, child_env
-    try:
-        proc = subprocess.run([java, "-jar", str(installer), *args], cwd=cwd, capture_output=True, text=True,
-                              errors="replace", env=child_env(), timeout=INSTALLER_SECONDS, **NO_WINDOW)
-    except subprocess.TimeoutExpired:
-        raise LoaderError(f"the {installer.name} installer was still going after {INSTALLER_SECONDS // 60} minutes "
-                          "(probably a stalled download), so it was stopped: try again") from None
-    if proc.returncode != 0:
-        tail = "\n".join((proc.stdout + proc.stderr).splitlines()[-20:])
-        raise LoaderError(f"installer {installer.name} failed (exit {proc.returncode}):\n{tail}")
+    with tempfile.TemporaryFile("w+", errors="replace") as out, tempfile.TemporaryFile("w+", errors="replace") as err:
+        proc = subprocess.Popen([java, "-jar", str(installer), *args], cwd=cwd, stdout=out, stderr=err,
+                                env=child_env(), **NO_WINDOW)
+        try:
+            _wait_installed(proc, installer.name, cwd, [out, err])
+        except BaseException:
+            proc.kill()
+            proc.wait()
+            raise
+        if proc.returncode != 0:
+            said = ""
+            for f in (out, err):
+                f.seek(0)
+                said += f.read()
+            tail = "\n".join(said.splitlines()[-20:])
+            raise LoaderError(f"installer {installer.name} failed (exit {proc.returncode}):\n{tail}")
     installer.unlink(missing_ok=True)
 
 

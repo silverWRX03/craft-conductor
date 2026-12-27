@@ -4313,7 +4313,6 @@
   "{mod} is held at a build Modrinth doesn't have any more: pick another version": "{mod} đang được giữ ở một bản mà Modrinth không còn nữa: hãy chọn phiên bản khác",
   "couldn't check a required dependency; try again before installing": "không kiểm tra được một phần phụ thuộc bắt buộc; hãy thử lại trước khi cài",
   "installer {file} failed (exit {code}):": "trình cài đặt {file} thất bại (mã thoát {code}):",
-  "the {file} installer was still going after {minutes} minutes (probably a stalled download), so it was stopped: try again": "trình cài đặt {file} vẫn chạy sau {minutes} phút (có lẽ bản tải về bị treo) nên đã bị dừng: hãy thử lại",
   "Forge installer did not produce {file} (only Minecraft 1.17+ is supported)": "trình cài đặt Forge không tạo ra {file} (chỉ hỗ trợ Minecraft 1.17 trở lên)",
   "NeoForge installer did not produce {file}": "trình cài đặt NeoForge không tạo ra {file}",
   "{version} isn't a Forge version (one looks like 49.0.2)": "{version} không phải là phiên bản Forge (có dạng như 49.0.2)",
@@ -5475,5 +5474,7 @@
   "Only the owner can do this while a server is set up": "Chỉ chủ sở hữu mới có thể làm việc này khi máy chủ đang được thiết lập",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Chỉ chủ sở hữu của Craft Conductor này mới thêm được: hãy nhờ họ thêm trong Cài đặt Craft Conductor, mục Kết nối.",
   "Hangar": "Hangar",
-  "it was up, then stop was used in its console or in the game, so it stays off": "máy chủ đã chạy, rồi stop được dùng trong bảng điều khiển của nó hoặc trong trò chơi, nên nó vẫn tắt"
+  "it was up, then stop was used in its console or in the game, so it stays off": "máy chủ đã chạy, rồi stop được dùng trong bảng điều khiển của nó hoặc trong trò chơi, nên nó vẫn tắt",
+  "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "trình cài đặt {file} không tiến triển trong {minutes} phút (có lẽ bản tải về bị treo) nên đã bị dừng: hãy thử lại",
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "trình cài đặt {file} vẫn chạy sau {hours} giờ nên đã bị dừng: hãy thử lại với kết nối internet nhanh hơn"
 }

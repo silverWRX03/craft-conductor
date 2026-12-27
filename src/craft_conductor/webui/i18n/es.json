@@ -4313,7 +4313,6 @@
   "{mod} is held at a build Modrinth doesn't have any more: pick another version": "{mod} está fijado en una versión que Modrinth ya no tiene: elige otra versión",
   "couldn't check a required dependency; try again before installing": "no se pudo comprobar una dependencia necesaria; inténtalo de nuevo antes de instalar",
   "installer {file} failed (exit {code}):": "el instalador {file} falló (código de salida {code}):",
-  "the {file} installer was still going after {minutes} minutes (probably a stalled download), so it was stopped: try again": "el instalador {file} seguía en marcha después de {minutes} minutos (probablemente una descarga atascada), así que se detuvo: inténtalo de nuevo",
   "Forge installer did not produce {file} (only Minecraft 1.17+ is supported)": "el instalador de Forge no creó {file} (solo se admite Minecraft 1.17 o posterior)",
   "NeoForge installer did not produce {file}": "el instalador de NeoForge no creó {file}",
   "{version} isn't a Forge version (one looks like 49.0.2)": "{version} no es una versión de Forge (tienen esta forma: 49.0.2)",
@@ -5475,5 +5474,7 @@
   "Only the owner can do this while a server is set up": "Solo el propietario puede hacer esto mientras se configura un servidor",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "Solo el propietario de este Craft Conductor puede añadir una: pídele que lo haga en Ajustes de Craft Conductor, en Conexiones.",
   "Hangar": "Hangar",
-  "it was up, then stop was used in its console or in the game, so it stays off": "estaba en marcha y luego se usó stop en su consola o en el juego, así que sigue apagado"
+  "it was up, then stop was used in its console or in the game, so it stays off": "estaba en marcha y luego se usó stop en su consola o en el juego, así que sigue apagado",
+  "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "el instalador {file} no avanzó durante {minutes} minutos (probablemente una descarga atascada), así que se detuvo: inténtalo de nuevo",
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "el instalador {file} seguía en marcha después de {hours} horas, así que se detuvo: inténtalo de nuevo con una conexión a internet más rápida"
 }

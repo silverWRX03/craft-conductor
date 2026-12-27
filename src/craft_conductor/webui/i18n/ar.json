@@ -4313,7 +4313,6 @@
   "{mod} is held at a build Modrinth doesn't have any more: pick another version": "{mod} مثبّت على إصدار لم يعد متوفرًا على Modrinth: اختر إصدارًا آخر",
   "couldn't check a required dependency; try again before installing": "تعذّر فحص إحدى الاعتماديات المطلوبة؛ حاول مجددًا قبل التثبيت",
   "installer {file} failed (exit {code}):": "فشل المثبّت {file} (رمز الخروج {code}):",
-  "the {file} installer was still going after {minutes} minutes (probably a stalled download), so it was stopped: try again": "ظل المثبّت {file} يعمل بعد {minutes} دقيقة (على الأرجح تنزيل عالق)، لذا أُوقف: حاول مجددًا",
   "Forge installer did not produce {file} (only Minecraft 1.17+ is supported)": "لم يُنشئ مثبّت Forge الملف {file} (يُدعم Minecraft 1.17 أو أحدث فقط)",
   "NeoForge installer did not produce {file}": "لم يُنشئ مثبّت NeoForge الملف {file}",
   "{version} isn't a Forge version (one looks like 49.0.2)": "{version} ليس إصدار Forge (يبدو الإصدار مثل 49.0.2)",
@@ -5475,5 +5474,7 @@
   "Only the owner can do this while a server is set up": "يمكن للمالك فقط فعل هذا أثناء إعداد الخادم",
   "Only the owner of this Craft Conductor can add one: ask them to do it in Craft Conductor settings, under Connections.": "لا يستطيع إضافته إلا مالك Craft Conductor هذا: اطلب منه القيام بذلك في إعدادات Craft Conductor، ضمن «الاتصالات».",
   "Hangar": "Hangar",
-  "it was up, then stop was used in its console or in the game, so it stays off": "كان يعمل، ثم استُخدم stop في وحدة التحكم الخاصة به أو في اللعبة، لذلك يبقى متوقفًا"
+  "it was up, then stop was used in its console or in the game, so it stays off": "كان يعمل، ثم استُخدم stop في وحدة التحكم الخاصة به أو في اللعبة، لذلك يبقى متوقفًا",
+  "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "لم يتقدم المثبّت {file} منذ {minutes} دقيقة (على الأرجح تنزيل عالق)، لذا أُوقف: حاول مجددًا",
+  "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "ظل المثبّت {file} يعمل بعد {hours} ساعات، لذا أُوقف: حاول مجددًا باتصال إنترنت أسرع"
 }
