@@ -153,3 +153,22 @@ def test_what_waits_for_the_next_start_is_still_said(pack):
     now = update(s)
     assert now["last_job"]["ok"] and now["state"] == "running" and (s.d.proc is first) == s.only_files, now["last_job"]
     assert (now["problem"] is not None) == s.only_files, now["problem"]
+
+
+def test_a_mods_file_that_cant_be_downloaded(pack, http, monkeypatch):
+    """The page has plain words, and the failure report the address and the cause (#790)."""
+    from craft_conductor.http import HttpError
+    if pack.only_files:
+        pytest.skip("no mod to download")
+    real, why = http.download, "request failed: <urlopen error [Errno 11001] getaddrinfo failed>"
+
+    def download(url, *a, **k):
+        if "PMODAAAA" in url:
+            raise HttpError(url, None, why)
+        return real(url, *a, **k)
+    monkeypatch.setattr(http, "download", download)
+    update(pack)
+    message, _, report = pack.d.last_job["message"].partition("\nThe details are in ")
+    assert not pack.d.last_job["ok"] and pack.before() and "couldn't reach " in message and "http" not in message, message
+    with open(report, encoding="utf-8") as f:
+        assert f"{why} (http" in f.read()

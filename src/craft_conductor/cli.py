@@ -468,6 +468,19 @@ def _auth_target(args):
     return Hub(home)
 
 
+class LogFormat(logging.Formatter):
+    """The log file's lines: an error over a site has the whole address and the cause (its notes) under it, which the
+    pages and Activity leave out (#790). The report for a bug report (doctor.report_zip) has the log file in it."""
+
+    def format(self, record: logging.LogRecord) -> str:
+        lines = [super().format(record)]
+        for error in record.args if isinstance(record.args, tuple) and not record.exc_info else ():
+            while isinstance(error, BaseException):
+                lines += getattr(error, "__notes__", [])
+                error = error.__cause__
+        return "\n    ".join(lines)
+
+
 def _tag_log_lines() -> None:
     """With several servers in one window, say which server each message is about."""
     from .daemon import current_server
@@ -479,7 +492,7 @@ def _tag_log_lines() -> None:
             return True
     for handler in logging.getLogger().handlers:
         handler.addFilter(Tag())
-        handler.setFormatter(logging.Formatter("[craft-conductor] %(server_tag)s%(message)s"))
+        handler.setFormatter(LogFormat("[craft-conductor] %(server_tag)s%(message)s"))
 
 
 def cmd_web_password(args) -> int:
@@ -1509,15 +1522,16 @@ def _first_run_joining() -> bool:
 
 
 def _main(args) -> int:
-    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
-                        format="[craft-conductor] %(message)s")
+    logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO)
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(LogFormat("[craft-conductor] %(message)s"))
     args.root = args.root.resolve()
     if not _notice_ok(args):
         return 2
     try:
         return args.fn(args)
     except (ConfigError, UpgradeError, ModError, HttpError, JavaError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        print(f"error: {e.full if isinstance(e, HttpError) else e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130

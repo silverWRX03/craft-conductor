@@ -1229,7 +1229,7 @@ def _update(d, change: Change) -> str:
             if was_running or told:
                 d.stays_off(before)
             if not result.ok:
-                raise ModpackError(result.text)
+                raise ModpackError(result.text) from result.error
             d._forget_gone()  # (as after any other update)
             message = f"Updated the pack to {p.new.name}"
             change.aside += result.aside

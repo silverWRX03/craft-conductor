@@ -12110,7 +12110,7 @@
   {
     "id": 1431,
     "section": "0.31.5 candidate fixes",
-    "step": "With an update waiting for a server that's off (add a small mod first), press Start, and type stop in the live console as soon as it says Done, while the job on the page still runs (a server with many mods or a big backup makes that easier to catch). The server stops and stays off; the note says that it was up, then stop was used, and Activity says that stop was typed in its console. The same with Restart on a running server, and once with /stop in the game. Press Start: it comes up. If the job is already over when stop is typed, the server stays off too. (#785)",
+    "step": "With an update waiting for a server that's off (add a small mod first), press Start, and type stop in the live console as soon as it says Done, while the job on the page still runs (a server with many mods or a big backup makes that easier to catch). The server stops and stays off; the note says that it was up, then stop was used, and Activity says that stop was typed in its console. That update is in now, so add another small mod before each of these two, or there's no update to wait for: the same with Restart on a running server, and once more with Start and /stop in the game. Press Start: it comes up. If the job is already over when stop is typed, the server stays off too. (#785)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12142,7 +12142,7 @@
   {
     "id": 1435,
     "section": "0.31.5 candidate fixes",
-    "step": "With a server that has mods, turn the internet off and open Updates and press Check now, then Apply update (when one is waiting): each ends as failed, in plain words that name the site (couldn't reach ..., check your internet connection), without a web address or an error in brackets. Start works, with the version that's there. The automatic check that comes meanwhile sends nothing to the phone or Discord. Create a new Fabric server with a mod while the internet is off: the reason is said in the same plain words. Turn the internet on: all of it works. (#790)",
+    "step": "With a server that has mods, turn the internet off and open Updates and press Check now, then Apply update (when one is waiting): each ends as failed, in plain words that name the site (couldn't reach ..., check your internet connection), without a web address or an error in brackets. Start works, with the version that's there. The automatic check that comes meanwhile sends nothing to the phone or Discord. Press Check for Craft Conductor updates in its settings: the same kind of words. Turn the internet on, open New server and fill in the form for a Fabric server with a mod (a mod can't be looked up offline), then turn the internet off and press Create: the reason is said in the same plain words. Reload New server while the internet is still off: the note about the list of Minecraft versions has no web address either. Press Check my setup, then Report for a bug report, and open craft-conductor.log in it: under the check that failed there is the whole address and the cause; Activity doesn't have them. Turn the internet on: all of it works. (#790)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

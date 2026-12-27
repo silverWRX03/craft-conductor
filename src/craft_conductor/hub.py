@@ -2328,7 +2328,7 @@ class Hub:
         try:
             release = selfupdate.check(self.http, channel=self.update_channel())
         except Exception as e:
-            log.debug("craft-conductor update check failed: %s", e)
+            log.info("craft-conductor update check failed: %s", e)
             return f"couldn't check for Craft Conductor updates: {e}"
         if release is None:
             self.updater.offer(None)

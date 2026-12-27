@@ -62,7 +62,7 @@ class Loader(ABC):
         except HttpError as e:
             if e.status is not None and 400 <= e.status < 500:
                 if e.status != 404:  # (404: no build for that version; anything else, say why)
-                    log.warning("%s's download site refused (%s): %s", self.name, e.url, e)
+                    log.warning("%s's download site refused: %s", self.name, e)
                 return None
             raise
 

@@ -764,7 +764,7 @@ def run_interactive(invite: Invite | None, confirm: bool = True, open_launcher: 
         print(f"\nCouldn't set things up: {e}")
         return 1
     except HttpError as e:
-        print(f"\nA download failed: {e}\nCheck your internet connection and try again.")
+        print(f"\nA download failed: {e}")
         return 1
     print(f"\nDone in {time.monotonic() - started:.0f}s. {result['downloaded']} mod(s) downloaded"
           + (f", {result['removed']} old one(s) removed" if result["removed"] else "") + ".")

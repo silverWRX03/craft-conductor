@@ -2,11 +2,16 @@
 failed job (#790)."""
 
 import http.server
+import io
+import logging
 import socketserver
 import threading
+import types
+import urllib.error
 
 import pytest
 
+from craft_conductor import cli
 from craft_conductor.http import HttpClient, HttpError
 
 from test_hub import login
@@ -96,7 +101,7 @@ def server(hub_env, http, client):
         def ask(u, *a, **k):
             if "modrinth" not in u:
                 return real(u, *a, **k)
-            return client.download(url, a[0]) if what == "download" else client.get_json(url)
+            return client.download(url, *a, **k) if what == "download" else client.get_json(url)
         setattr(http, what, ask)
     return hub, c, breaks
 
@@ -131,7 +136,7 @@ def test_a_check_that_failed_is_a_failed_job(server, site, kind):
     assert not any("http://" in e["message"] for e in c.get("/api/servers/alpha/events")[1]["events"])
 
 
-@pytest.mark.parametrize("kind", ["stands still", "cut off"])
+@pytest.mark.parametrize("kind", ["stands still", "cut off", "not an answer", "a page to sign in"])
 @pytest.mark.parametrize("what", ["get_json", "download"])
 @pytest.mark.parametrize("job", ["update", "setup"])
 def test_no_web_address_during_an_update_or_a_setup(server, site, job, what, kind):
@@ -145,7 +150,113 @@ def test_no_web_address_during_an_update_or_a_setup(server, site, job, what, kin
     assert not ok and "http://" not in message and "Read(" not in message, message
     words = "the download from 127.0.0.1 was cut off before it was complete, so it wasn't used; try again" \
         if (what, kind) == ("download", "cut off") else KINDS[kind]
+    if (what, kind) == ("download", "a page to sign in"):  # (a whole answer, only not the file)
+        words = message[message.index("sha1 mismatch for a page to sign in: expected "):]
     assert message.endswith(words) and (what == "get_json" or message.startswith("could not prepare update (")), message
-    if (what, kind) != ("download", "cut off"):  # (that one says no more than this itself, #752)
-        with open(report, encoding="utf-8") as f:
-            assert site(kind) in f.read()
+    with open(report, encoding="utf-8") as f:
+        assert site(kind) in f.read()
+
+
+CAUSE = "request failed: <urlopen error [Errno 11001] getaddrinfo failed>"
+
+
+@pytest.fixture
+def log_file(monkeypatch):
+    """What the app itself writes in its log file, as `craft-conductor` sets it up."""
+    out, root = io.StringIO(), logging.getLogger()
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(root, "level", root.level)
+    monkeypatch.setattr("sys.stderr", out)
+    monkeypatch.setattr(cli, "_notice_ok", lambda args: True)
+    assert cli._main(types.SimpleNamespace(verbose=False, root=cli.Path("."), fn=lambda args: 0)) == 0
+    return out
+
+
+@pytest.fixture
+def offline(hub_env, http, monkeypatch):
+    """A server with a mod that waits to go in. ``offline()``: from then on nothing on the internet answers."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    assert c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+
+    def gone(url, *a, **k):
+        raise HttpError(url, None, CAUSE) from urllib.error.URLError("getaddrinfo failed")
+
+    def off(*what):
+        for name in what or ("get_json", "get_text", "download", "post_json"):
+            monkeypatch.setattr(http, name, gone)
+    return hub, c, d, off
+
+
+def activity(c):
+    return [e["message"] for e in c.get("/api/servers/alpha/events")[1]["events"]]
+
+
+def test_no_page_shows_a_web_address_without_internet(offline, log_file):
+    hub, c, _, off = offline
+    off()
+    couldnt = "couldn't reach {}; check your internet connection and try again"
+    mojang, modrinth = couldnt.format("piston-meta.mojang.com"), couldnt.format("api.modrinth.com")
+    status, page = c.get("/api/hub/setup")[:2]
+    assert (status, page["versions_error"]) == (200, f"couldn't load the list of Minecraft versions: {mojang}")
+    for path, says in (("/api/hub/setup/newest?loader=fabric", f"couldn't load the list of Minecraft versions: {mojang}"),
+                       ("/api/servers/alpha/beta", f"couldn't load Minecraft's beta versions: {mojang}"),
+                       ("/api/hub/modpack/preview?version=ABCD1234", modrinth)):
+        log_file.truncate(0)
+        assert c.get(path)[:2] == (502, {"error": says}), path
+        assert CAUSE in log_file.getvalue(), path  # (nothing else says it)
+    log_file.truncate(0)
+    assert hub.check_self_update() == "couldn't check for Craft Conductor updates: " + couldnt.format("api.github.com")
+    assert CAUSE in log_file.getvalue()
+    assert not [x for x in activity(c) if "http" in x]
+
+
+def test_a_mod_that_cant_be_compared_with_the_other_site(http):
+    from craft_conductor.mods import ModError
+    from craft_conductor.mods.base import Project
+    from craft_conductor.mods.curseforge import CurseForgeProvider
+    from craft_conductor.mods.modrinth import ModrinthProvider
+
+    def gone(url, *a, **k):
+        raise HttpError(url, None, CAUSE)
+    http.get_json = gone
+    for provider in (ModrinthProvider(http), CurseForgeProvider(http, "key")):
+        with pytest.raises(ModError) as e:
+            provider.find_same(Project("other", "1", "a-mod", "A Mod"))
+        assert "couldn't reach api." in str(e.value) and "http" not in str(e.value), e.value
+
+
+@pytest.mark.parametrize("what", ["get_json", "download"])
+def test_the_log_file_has_the_cause_and_activity_doesnt(offline, log_file, what):
+    """The automatic check, and a start with an update waiting: neither writes a failure report."""
+    hub, c, d, off = offline
+    off(what)
+    if what == "get_json":
+        assert d.check_for_updates().startswith("update check failed: couldn't reach ")
+        assert CAUSE in log_file.getvalue() and "(https://" in log_file.getvalue()
+        log_file.truncate(0)
+    ok, message, _ = press(c, d, "/api/servers/alpha/server/start")
+    d.stop_server()
+    assert (ok, message) == (True, "started") if what == "get_json" else ok
+    assert CAUSE in log_file.getvalue() and "(https://" in log_file.getvalue(), log_file.getvalue()
+    said = activity(c)
+    assert [x for x in said if "couldn't reach " in x] and not [x for x in said if "http" in x or "urlopen" in x], said
+
+
+def test_an_update_undone_over_a_site_has_the_cause_in_its_report(offline, monkeypatch):
+    """Its Minecraft needs a Java that can't be downloaded, say."""
+    hub, c, d, off = offline
+    real, tried = d.m.start_server, []
+
+    def start(*a, **k):
+        tried.append(1)
+        if len(tried) == 1:
+            raise HttpError("https://api.adoptium.net/v3/assets", None, CAUSE)
+        return real(*a, **k)
+    monkeypatch.setattr(d.m, "start_server", start)
+    ok, message, report = press(c, d, "/api/servers/alpha/updates/apply")
+    assert not ok and "couldn't reach api.adoptium.net" in message and "http" not in message, message
+    with open(report, encoding="utf-8") as f:
+        assert f"{CAUSE} (https://api.adoptium.net/v3/assets)" in f.read()

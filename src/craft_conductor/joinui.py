@@ -550,7 +550,8 @@ class JoinUI:
                 elif self.note and self.invite is None:
                     self.note(self.results)
             except HttpError as e:
-                self._say(f"A download failed: {e}. Check your internet connection and try again.")
+                log.warning("setting up failed: %s", e)
+                self._say(f"A download failed: {e}.")
             except Exception as e:  # keep the page informed whatever happens
                 log.exception("setting up failed")
                 self._say(f"Something went wrong: {e}")
