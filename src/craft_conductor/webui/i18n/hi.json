@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "यह सेटिंग सहेजी नहीं जा सकती",
   "the cloud didn't answer in time": "क्लाउड ने समय पर जवाब नहीं दिया",
   "rclone couldn't run: {error}": "rclone नहीं चल सका: {error}",
+  "a file couldn't be read: {reason}": "एक फ़ाइल पढ़ी नहीं जा सकी: {reason}",
   "that service isn't signed in to in a browser": "इस सेवा में ब्राउज़र से साइन इन नहीं होता",
   "your own client ID is for Google Drive only": "आपकी अपनी क्लाइंट ID सिर्फ़ Google Drive के लिए है",
   "there's no sign-in waiting: start again": "कोई साइन-इन इंतज़ार में नहीं है: फिर से शुरू करें",

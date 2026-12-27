@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "该设置无法保存",
   "the cloud didn't answer in time": "云端未及时响应",
   "rclone couldn't run: {error}": "无法运行 rclone：{error}",
+  "a file couldn't be read: {reason}": "无法读取某个文件：{reason}",
   "that service isn't signed in to in a browser": "该服务不通过浏览器登录",
   "your own client ID is for Google Drive only": "你自己的客户端 ID 仅用于 Google Drive",
   "there's no sign-in waiting: start again": "没有等待中的登录：请重新开始",

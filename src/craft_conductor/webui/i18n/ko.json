@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "그 설정은 저장할 수 없습니다",
   "the cloud didn't answer in time": "클라우드가 제때 응답하지 않았습니다",
   "rclone couldn't run: {error}": "rclone을 실행하지 못했습니다: {error}",
+  "a file couldn't be read: {reason}": "파일을 읽을 수 없습니다: {reason}",
   "that service isn't signed in to in a browser": "그 서비스는 브라우저로 로그인하지 않습니다",
   "your own client ID is for Google Drive only": "내 클라이언트 ID는 Google Drive에만 쓸 수 있습니다",
   "there's no sign-in waiting: start again": "기다리는 로그인이 없습니다. 다시 시작하세요",

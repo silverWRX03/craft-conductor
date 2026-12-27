@@ -4150,6 +4150,7 @@
   "that setting can't be saved": "ese ajuste no se puede guardar",
   "the cloud didn't answer in time": "la nube no respondió a tiempo",
   "rclone couldn't run: {error}": "no se pudo ejecutar rclone: {error}",
+  "a file couldn't be read: {reason}": "no se pudo leer un archivo: {reason}",
   "that service isn't signed in to in a browser": "en ese servicio no se inicia sesión con un navegador",
   "your own client ID is for Google Drive only": "tu propio ID de cliente es solo para Google Drive",
   "there's no sign-in waiting: start again": "no hay ningún inicio de sesión en espera: empieza de nuevo",
