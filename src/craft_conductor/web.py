@@ -1404,6 +1404,8 @@ class RequestHandler(BaseHTTPRequestHandler):
 
     def _note_site(self, error: Exception) -> None:
         """An answer that's over a site that failed: what exactly it was goes in the log file (#790)."""
+        if self.path.partition("?")[0].endswith("/players/skin"):  # (a line for each player's face, also in Activity)
+            return
         site = site_error(error)
         if site is not None and site.status not in (400, 404):  # (those: there's no such mod, player...)
             log.warning("web request failed: %s", site)

@@ -25,6 +25,7 @@ import base64
 import binascii
 import contextlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -44,9 +45,11 @@ from . import nbt, private, removal
 from .desktop import child_env, outside_bundle
 from .clientpack import FORMAT, allowed_url, short_name
 from .config import LINK_DAYS
-from .http import HashMismatch, HttpClient, HttpError, sha1_file
+from .http import HashMismatch, HttpClient, HttpError, sha1_file, site_error
 from .loaders.fabric import FABRIC_META, QUILT_META
 from .loaders.forge import FORGE_MAVEN, NEOFORGE_MAVEN
+
+log = logging.getLogger(__name__)
 
 PROFILE_FILES = ("launcher_profiles.json", "launcher_profiles_microsoft_store.json")
 INVITE_IN_NAME = re.compile(r"\(craft-conductor-([A-Za-z0-9_-]{8,200})\)")
@@ -701,6 +704,8 @@ class Joiner:
                     r = launchers.install_curseforge(self, pack, out_dir, open_it=open_after)
                 r["ok"] = True
             except (JoinError, HttpError, OSError) as e:
+                if site := site_error(e):  # (the page says it in words; the invite's secret isn't for a log)
+                    log.warning("%s couldn't be set up: %s", label, re.sub(r"/join/[^/)\s]+", "/join/(invite)", site.full))
                 for f, data in () if _download_failed(e) else self.settings.items():
                     with contextlib.suppress(OSError):
                         f.unlink(missing_ok=True) if data is None else f.write_bytes(data)
