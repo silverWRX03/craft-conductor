@@ -3,6 +3,7 @@ multiplayer server list), which is uncompressed NBT."""
 
 from __future__ import annotations
 
+import re
 import struct
 from typing import Any
 
@@ -32,6 +33,47 @@ class ListTag(list):
         self.kind = kind
 
 
+class Unread(str):
+    """Text that isn't what Java writes (a damaged file's): shown with a sign for each part that can't be read, and
+    written back as it was, byte for byte. Two of them are the same only when their bytes are (names in a compound)."""
+
+    def __new__(cls, raw: bytes):
+        self = super().__new__(cls, raw.decode("utf-8", errors="replace"))
+        self.raw = raw
+        return self
+
+    def __eq__(self, other):
+        return isinstance(other, Unread) and self.raw == other.raw
+
+    def __ne__(self, other):
+        return not self == other
+
+    def __hash__(self):
+        return hash(self.raw)
+
+
+# Java's "modified UTF-8" (DataOutput.writeUTF): as UTF-8, but a sign past U+FFFF, such as an emoji, is written as its two
+# UTF-16 halves of three bytes each, and U+0000 as two bytes. Java can't read UTF-8's own form of either (#769).
+_PAST_FFFF = re.compile("[\U00010000-\U0010ffff]")
+
+
+def _read_text(raw: bytes) -> str:
+    if raw.isascii():
+        return raw.decode("ascii")
+    try:  # (an emoji in UTF-8's own form, as Craft Conductor wrote it before, is read too)
+        halves = raw.replace(b"\xc0\x80", b"\x00").decode("utf-8", "surrogatepass")
+        return halves.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
+    except UnicodeDecodeError:
+        return Unread(raw)
+
+
+def _write_text(text: str) -> bytes:
+    if isinstance(text, Unread):
+        return text.raw
+    halves = _PAST_FFFF.sub(lambda m: chr(0xD7C0 + (ord(m[0]) >> 10)) + chr(0xDC00 + (ord(m[0]) & 0x3FF)), text)
+    return halves.encode("utf-8", "surrogatepass").replace(b"\x00", b"\xc0\x80")
+
+
 _FMT = {BYTE: ">b", SHORT: ">h", INT: ">i", LONG: ">q", FLOAT: ">f", DOUBLE: ">d"}
 
 
@@ -50,7 +92,7 @@ class _Reader:
         return struct.unpack(fmt, self.take(struct.calcsize(fmt)))[0]
 
     def string(self) -> str:
-        return self.take(self.num(">H")).decode("utf-8", errors="replace")
+        return _read_text(self.take(self.num(">H")))
 
     def payload(self, kind: int, depth: int = 0):
         if depth > 64:
@@ -110,7 +152,7 @@ def _payload(kind: int, value) -> bytes:
     if kind == BYTE_ARRAY:
         return struct.pack(">i", len(value)) + bytes(value)
     if kind == STRING:
-        raw = value.encode("utf-8")
+        raw = _write_text(value)
         return struct.pack(">H", len(raw)) + raw
     if kind == LIST:
         item_kind = value.kind if isinstance(value, ListTag) else (_kind(value[0]) if value else END)

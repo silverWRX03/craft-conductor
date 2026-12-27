@@ -46,6 +46,36 @@ def test_servers_dat_round_trip():
         nbt.loads(b"\x0a\x00")
 
 
+JAVAS_CASTLE = b"Castle \xed\xa0\xbc\xed\xbf\xb0"  # ("Castle" and U+1F3F0, as Java's DataOutputStream.writeUTF has it)
+
+
+def test_a_servers_name_with_an_emoji_is_as_java_writes_it():
+    """The list couldn't be read by Minecraft, and an emoji in another server's name was lost (#769)."""
+    castle = "Castle \U0001F3F0"
+    data = nbt.add_server(None, castle, "mc.example.com")
+    assert b"\x00\x0d" + JAVAS_CASTLE in data and castle.encode() not in data
+    again = nbt.add_server(data, "Other", "10.0.0.2:25570")
+    assert b"\x00\x0d" + JAVAS_CASTLE in again and [s["name"] for s in nbt.loads(again)["servers"]] == ["Other", castle]
+    # What 0.31.4 wrote (the emoji in UTF-8's own form, which Java can't read) is put right when the list is written again.
+    before = data.replace(b"\x00\x0d" + JAVAS_CASTLE, b"\x00\x0b" + castle.encode())
+    assert nbt.loads(before)["servers"][0]["name"] == castle and nbt.dumps(nbt.loads(before)) == data
+    # Accents and the like are the same in both, and a zero has a form of its own.
+    assert nbt.dumps({"\u00e9\u57ce": "a\x00b"}) == b"\x0a\x00\x00\x08\x00\x05\xc3\xa9\xe5\x9f\x8e\x00\x04a\xc0\x80b\x00"
+    assert nbt.loads(nbt.dumps({"\u00e9\u57ce": "a\x00b"})) == {"\u00e9\u57ce": "a\x00b"}
+
+
+@pytest.mark.parametrize("name", [b"\xff\xfe broken", b"cut \xed\xa0\xbc", b"mixed \xc3 \xf0\x9f\x8f\xb0 \xc0\x80"],
+                         ids=["not text", "half an emoji", "partly text"])
+def test_a_name_that_cant_be_read_is_kept_as_it_was(name):
+    text = lambda raw: len(raw).to_bytes(2, "big") + raw  # noqa: E731
+    server = b"\x08" + text(b"name") + text(name) + b"\x08" + text(b"ip") + text(b"old:1") + b"\x01" + text(name) + b"\x01" + \
+             b"\x01" + text(name + b"\xff") + b"\x02" + b"\x00"
+    data = b"\x0a\x00\x00\x09" + text(b"servers") + b"\x0a\x00\x00\x00\x01" + server + b"\x00"
+    assert nbt.dumps(nbt.loads(data)) == data and server in nbt.add_server(data, "New", "new:2")
+    shown = nbt.loads(data)["servers"][0]["name"]
+    assert "\ufffd" in shown and json.loads(json.dumps(shown)) == str.__str__(shown)
+
+
 FP = "F" * 43  # a certificate fingerprint (43 URL-safe characters)
 
 
