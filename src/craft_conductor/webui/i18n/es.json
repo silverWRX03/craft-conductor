@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "no se pudo importar: otro programa (un antivirus, por ejemplo) mantiene abierto uno de sus archivos nuevos; inténtalo de nuevo en unos minutos",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "El traslado de archivos se detuvo a medias y todavía no se han podido devolver todos a su sitio: puede que el disco esté lleno o que otro programa tenga alguno abierto. Craft Conductor volverá a intentarlo la próxima vez que se abra.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "Sus archivos todavía se están copiando a su carpeta, o hay otro programa escribiendo en ella. Podrás usarlo aquí cuando lleve un momento sin cambios.",
-  "Being copied in": "Copiándose"
+  "Being copied in": "Copiándose",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "no se ha borrado nada: la carpeta {folder} está abierta en otro programa (una ventana de comandos, por ejemplo). Ciérralo e inténtalo de nuevo.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "no se ha borrado nada: {file} está abierto en otro programa. Ciérralo allí e inténtalo de nuevo.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "Solo se ha borrado una parte de este servidor: Craft Conductor se cerró antes de terminar. Pulsa Eliminar otra vez.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "Solo se ha borrado una parte de este servidor: no se pudo borrar {file}. Si está abierto en otro programa, ciérralo. Luego pulsa Eliminar otra vez."
 }

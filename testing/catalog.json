@@ -11858,5 +11858,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1399,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, with a stopped server that has a world and a backup: open a command window in its folder (or a big file of its world in a program that keeps it open) and press Delete, Delete everything. It says that nothing was deleted and names the folder or file; the server, its world and its backups are all still there. Close the command window and press Delete again: the server, its folder and its backups are gone, and it's off the list. The same with a server that was added from a folder elsewhere, where other files of yours stay. (#756)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

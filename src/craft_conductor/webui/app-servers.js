@@ -116,10 +116,11 @@ views.servers = () => {
       api("/api/hub/memory").then((m) => { memLine.textContent = m.total_gb ? t("RAM allocated: {used} / {total} GB")
         .replace("{used}", m.running_gb).replace("{total}", m.total_gb) : ""; }).catch(() => null);
     }
+    const deleteBtn = (s) => h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": tf("Delete {name}", { name: s.name }) }, "Delete");
     const label = (s) => s.state === "unavailable" ? "unavailable" : s.setup_pending ? "not set up" : s.state;
     // (rebuilt only when something shown here changed, or the language's words came late: see refill)
     refill(list, JSON.stringify([!!hb.single, !!hb.local, !!I18N.Open, [...busy], hb.servers.map((s) => [s.id, s.name, s.state, s.setup_pending, s.problem,
-      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0, s.icon || null])]),
+      s.minecraft, s.loader, s.players, s.max_players, s.port, !!s.update, s.job && s.job.name, s.folder, s.join_requests || 0, s.icon || null, !!s.partly_deleted])]),
       hb.servers.map((s) => h("div", { class: "card server-card" },
         h("div", { class: "row" },
           s.icon ? h("img", { class: "server-icon small", src: `/api/servers/${encodeURIComponent(s.id)}/server-icon?v=${s.icon}`, alt: "", width: 32, height: 32 }) : null,
@@ -133,7 +134,8 @@ views.servers = () => {
           : h("div", { class: "muted small" }, [s.players === null ? "" : tf("{players} / {max_players} players", { players: s.players, max_players: s.max_players }),  // (null: left running, not known, #609)
             s.port ? tf("port {port}", { port: s.port }) : ""].filter(Boolean).join(" · "), s.update ? " · update ready" : ""),
         s.job ? h("div", { class: "row small" }, h("span", { class: "spinner" }), jobName(s.job.name) + "…") : null,
-        s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
+        s.partly_deleted ? (can("server.delete", s.id) ? h("div", { class: "row mt-s" }, deleteBtn(s)) : null)  // (its deletion stopped halfway, #756)
+          : s.state === "unavailable" ? (isOwner() ? h("div", { class: "row mt-s" },
           ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id))) : null)
           : h("div", { class: "row mt-s wrap" },
           s.setup_pending ? (can("runtime.configure", s.id) ? h("a", { class: "btn primary", href: `#s/${s.id}/setup`, "data-fkey": `${s.id}:power` }, s.job ? "See progress" : "Finish setup")
@@ -145,7 +147,7 @@ views.servers = () => {
               : h("button", { class: "btn danger", disabled: busy.has(s.id), "data-act": "stop", "data-sid": s.id, "data-fkey": `${s.id}:power`, "aria-label": tf("Stop {name}", { name: s.name }) }, "Stop"),
           s.setup_pending ? null : h("a", { class: "btn", href: `#s/${s.id}/dashboard`, "data-fkey": `${s.id}:open`, "aria-label": tf("Open {name}", { name: s.name }) }, "Open"),
           isOwner() ? ((b) => { if (b) { b.setAttribute("data-fkey", `${s.id}:folder`); b.setAttribute("aria-label", tf("{name}'s folder", { name: s.name })); if (s.folder) b.title = s.folder; } return b; })(folderBtn("server", "Folder", s.id)) : null,
-          !hb.single && !s.job && can("server.delete", s.id) ? h("button", { class: "btn ghost", "data-act": "delete", "data-sid": s.id, "data-fkey": `${s.id}:delete`, "aria-label": tf("Delete {name}", { name: s.name }) }, "Delete") : null))),
+          !hb.single && !s.job && can("server.delete", s.id) ? deleteBtn(s) : null))),
       hb.single || !isOwner() ? null : h("a", { class: "card server-card new", href: "#new", "data-fkey": "new" },
         h("strong", {}, "+ New server"), h("span", { class: "muted small" }, "Quick start, custom, or SSH")));
   };

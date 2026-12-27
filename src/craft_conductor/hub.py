@@ -45,7 +45,7 @@ START_AFTER_UPDATE = "start_after_update"  # hub.json: the servers to start agai
 # What each part of hub.json is (Hub._hub_file).
 HUB_FILE_KINDS = {"extra": list, "hidden": list, "hand_folders": list, "share": dict, "upnp": dict, "discord": dict,
                   "web": dict, "self_update": dict, "locations": dict, "guide": dict, START_AFTER_UPDATE: dict, "copy_owners": dict,
-                  "taken_up": dict}
+                  "taken_up": dict, "deleting": dict}
 SCAN_EVERY = 5.0
 STILL_ARRIVING = ("Its files are still being copied into its folder, or another program is writing in it. "
                   "It can be used here once that has been quiet for a moment.")
@@ -198,6 +198,27 @@ def _stopped_on_purpose(d: Daemon | None) -> bool:
         return False
     crashed = d.crashed_at is not None and d.crashed_at > (d.started_at or 0)
     return d.proc.typed_stop.by is not None or not d.want_running and not crashed
+
+
+def _shown(path: str | Path, tops: list[Path]) -> str:
+    """A file that's about to be deleted, as it's said: by its place in the server's folder, not on this computer."""
+    path = Path(path)
+    return next((str(path.relative_to(top.parent)) for top in tops if path == top or top in path.parents), path.name)
+
+
+def _held_words(path: Path, tops: list[Path]) -> str:
+    if path.is_dir():
+        return (f"nothing was deleted: the folder {_shown(path, tops)} is open in another program (a command window, say). "
+                "Close it, then try again.")
+    return f"nothing was deleted: {_shown(path, tops)} is open in another program. Close it there, then try again."
+
+
+def _refuse_if_held(going: list[Path]) -> None:
+    """Nothing is deleted while Windows would stop halfway, at a file that another program has open (#756)."""
+    from . import removal
+    path = removal.held(going, wait=3)
+    if path is not None:
+        raise RuntimeError(_held_words(path, going))
 
 
 def rehearsing(d: Daemon) -> bool:
@@ -1889,13 +1910,15 @@ class Hub:
         with self._lock:
             d = self.daemons.get(sid)
             if d is None:
-                raise RuntimeError("there's no server with that id")
+                return self._delete_rest(sid, delete_files)
             if _runs(d) or d.job:
                 raise RuntimeError("stop the server (and wait for anything it's doing to finish) first")
             if rehearsing(d):  # (its copy runs from inside the server's folder, and would be left running)
                 raise RuntimeError("an update is being tried on a copy of this server: stop it on its Updates page first")
             cfg = d.m.config
             root = cfg.root
+            going = self._going(sid, d) if delete_files else []
+            _refuse_if_held([cfg.path, *going])  # (before anything is changed, #756)
             d.stop_requested.set()
             t = self._threads.pop(sid, None)
             if t:
@@ -1904,13 +1927,14 @@ class Hub:
                     self._threads[sid] = t
                     d.stop_requested.clear()  # (it carries on as before)
                     raise RuntimeError("it's still finishing something: try again in a minute")
+            if delete_files:
+                self._begin_deleting(sid, d, going)
             self.daemons.pop(sid, None)
             # It no longer counts as using its Java; deleted, a shared Java only it used goes too.
             others = {dd.m.lock.java_major for dd in self.daemons.values()}
             gone = d.m.java.forget(prune=delete_files, keep=others)
             if gone:
                 log.info("removed the shared Java %s: no other server uses it", ", ".join(map(str, gone)))
-            store = d.m.java.dir
 
             def forget(data: dict) -> None:
                 data["extra"] = [p for p in data.get("extra", []) if p != str(root)]
@@ -1929,34 +1953,102 @@ class Hub:
                     setupmod.let_go(root, cfg.server.dir)
                 log.info("removed server %s from the list; its files are still in %s", sid, root)
                 return f"removed from the list; its files are still in {root}"
-            from . import locations as locmod
-            loc = self.backups_location
-            if loc is not None and locmod.inside(cfg.backups.dir, loc / sid) and cfg.backups.dir.is_dir():
-                rmtree(cfg.backups.dir)  # (its backups, in the folder chosen for backups)
-            if root.parent == self.servers_dir:
-                rmtree(root)  # craft-conductor's own folder for this server
-            else:
-                # A folder craft-conductor doesn't own (the home folder, or one you pointed it at): delete
-                # only what belongs to the server, and leave anything else there alone.
-                inside = [cfg.server.dir, cfg.backups.dir, cfg.manual_dir, root / configmod.CONFIG_NAME,
-                          root / "craft-conductor.lock.json"]
-                if root != self.home:
-                    inside.append(cfg.state_dir)
-                for p in inside:
-                    if p is None or not p.exists() or root not in p.parents:
-                        continue  # never anything outside the server's folder
-                    if p == store or p in store.parents:
-                        continue  # nor the shared Java folder
-                    if p.is_dir():
-                        rmtree(p)
-                    else:
-                        p.unlink()
-                if root == self.home:
-                    setupmod.clear_pending(root)
-                elif root.exists() and not any(root.iterdir()):
-                    root.rmdir()
+            return self._erase(sid, root, going)
+
+    def _going(self, sid: str, d: Daemon) -> list[Path]:
+        """What goes when this server is deleted with its files, after its craft-conductor.toml: its backups last."""
+        from . import locations as locmod
+        cfg, root, loc, store = d.m.config, d.m.config.root, self.backups_location, d.m.java.dir
+        chosen = loc is not None and locmod.inside(cfg.backups.dir, loc / sid) and cfg.backups.dir.is_dir()
+        apart = [cfg.backups.dir] if chosen else []  # (its backups, in the folder chosen for backups)
+        if root.parent == self.servers_dir:
+            return [root, *apart]  # craft-conductor's own folder for this server
+        # A folder craft-conductor doesn't own (the home folder, or one you pointed it at): delete
+        # only what belongs to the server, and leave anything else there alone.
+        inside = [cfg.server.dir, cfg.manual_dir, root / "craft-conductor.lock.json",
+                  *([cfg.state_dir] if root != self.home else []), cfg.backups.dir]
+        # (never anything outside the server's folder, nor the shared Java folder)
+        return [p for p in inside if p is not None and p.exists() and root in p.parents
+                and p != store and p not in store.parents] + apart
+
+    def _begin_deleting(self, sid: str, d: Daemon, going: list[Path]) -> None:
+        """From here on it's no server any more, whatever happens to the rest: its craft-conductor.toml goes first. What's
+        left is noted in hub.json until it's gone, so that it's on the list and can be deleted there (#756)."""
+        from . import removal
+        from .properties import read_properties, server_name
+        cfg = d.m.config
+        note = {"name": server_name(read_properties(cfg.server.dir / "server.properties"), sid), "root": str(cfg.root),
+                "paths": [str(p) for p in going],
+                "problem": "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again."}
+        self._erasing = sid  # (until _erase is done, or this fails: not on the list as half deleted meanwhile)
+        try:
+            self._update_hub_file(lambda data: data.setdefault("deleting", {}).__setitem__(sid, note))
+            try:
+                removal.delete(cfg.path)
+            except OSError as e:
+                self._forget_deleting(sid)
+                raise RuntimeError(_held_words(cfg.path, [cfg.path])) from e
+        except BaseException:
+            self._erasing = None
+            raise
+
+    def _erase(self, sid: str, root: Path, going: list[Path]) -> str:
+        """Delete what's left of a server that is none any more."""
+        from . import removal
+        self._erasing, p = sid, root
+        try:
+            for p in going:
+                removal.delete(p)
+            if root == self.home:
+                setupmod.clear_pending(root)
+            elif root.parent != self.servers_dir and root.exists() and not any(root.iterdir()):
+                root.rmdir()
+        except OSError as e:
+            log.warning("deleting server %s stopped halfway: %s", sid, e)
+            file = _shown(e.filename or p, going)
+            said = (f"Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. "
+                    "Then press Delete again.")
+            self._update_hub_file(lambda data: data.get("deleting", {}).get(sid, {}).update(problem=said))
+            raise RuntimeError(said) from e
+        finally:
+            self._erasing = None
+        self._forget_deleting(sid)
         log.info("deleted server %s and all of its files (%s)", sid, root)
         return "deleted, with its world, mods and backups"
+
+    def _forget_deleting(self, sid: str) -> None:
+        def forget(data: dict) -> None:
+            data.get("deleting", {}).pop(sid, None)
+            if not data.get("deleting"):
+                data.pop("deleting", None)
+        self._update_hub_file(forget)
+
+    def _half_deleted(self) -> dict[str, dict]:
+        """The servers whose deletion stopped halfway, by id: ``name``, ``root``, ``paths`` and ``problem``. Not one where
+        there's a whole server again: that note goes."""
+        out = {}
+        for sid, note in self._hub_file().get("deleting", {}).items():
+            if sid == getattr(self, "_erasing", None) or not isinstance(note, dict) or not isinstance(note.get("root"), str) \
+                    or not isinstance(note.get("paths"), list) or not all(isinstance(p, str) for p in note["paths"]):
+                continue
+            if any((Path(p) / configmod.CONFIG_NAME).exists() for p in (note["root"], *note["paths"])):
+                self._forget_deleting(sid)
+            elif any(os.path.lexists(p) for p in note["paths"]):
+                out[sid] = {"name": str(note.get("name") or sid), "root": note["root"], "paths": note["paths"],
+                            "problem": str(note.get("problem") or "")}
+        return out
+
+    def _delete_rest(self, sid: str, delete_files: bool) -> str:
+        """Delete pressed for a server whose deletion stopped halfway."""
+        note = self._half_deleted().get(sid)
+        if note is None:
+            raise RuntimeError("there's no server with that id")
+        root, going = Path(note["root"]), [Path(p) for p in note["paths"]]
+        if not delete_files:
+            self._forget_deleting(sid)
+            return f"removed from the list; its files are still in {root}"
+        _refuse_if_held(going)
+        return self._erase(sid, root, going)
 
     # ----------------------------------------------- router port forwarding
     UPNP_EVERY = 30 * 60  # renew the forwards (they're asked for with a 2-hour limit)
@@ -2181,6 +2273,10 @@ class Hub:
         for sid, p in list(self.problems.items()):
             out.append({"id": sid, "name": p.get("name") or sid, "state": "unavailable", "problem": p["problem"],
                         "folder": p["root"]})
+        for sid, p in self._half_deleted().items():
+            if sid not in self.daemons and sid not in self.problems:
+                out.append({"id": sid, "name": p["name"], "state": "unavailable", "problem": p["problem"], "folder": p["root"],
+                            "partly_deleted": True})
         return out
 
     # ------------------------------------------------------ self-update

@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "无法导入：另一个程序（例如杀毒软件）正打开着它的一个新文件；请过几分钟再试",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "移动文件中途停止，还没能把所有文件放回原处：磁盘可能已满，或者另一个程序正打开着其中某个文件。Craft Conductor 下次打开时会再试一次。",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "它的文件仍在复制到它的文件夹中，或者另一个程序正在往里写入。等那里安静片刻后，就可以在这里使用它。",
-  "Being copied in": "正在复制进来"
+  "Being copied in": "正在复制进来",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "没有删除任何内容：文件夹 {folder} 正在另一个程序中打开（例如命令窗口）。请将其关闭，然后重试。",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "没有删除任何内容：{file} 正在另一个程序中打开。请在那里将其关闭，然后重试。",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "此服务器只删除了一部分：Craft Conductor 在完成之前被关闭了。请再次按“删除”。",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "此服务器只删除了一部分：无法删除 {file}。如果它正在另一个程序中打开，请关闭那个程序。然后再次按“删除”。"
 }

@@ -5450,5 +5450,9 @@
   "couldn't import it: another program (an antivirus, say) keeps one of its new files open; try again in a few minutes": "가져오지 못했습니다: 다른 프로그램(예: 백신)이 새 파일 하나를 열어 두고 있습니다. 몇 분 뒤에 다시 시도하세요",
   "Moving files was stopped halfway, and not all of them could be put back yet: the disk may be full, or another program may have one open. Craft Conductor tries again the next time it's opened.": "파일 옮기기가 도중에 멈췄고 아직 모두 제자리로 되돌리지 못했습니다. 디스크가 가득 찼거나 다른 프로그램이 파일을 열어 두었을 수 있습니다. Craft Conductor를 다음에 열 때 다시 시도합니다.",
   "Its files are still being copied into its folder, or another program is writing in it. It can be used here once that has been quiet for a moment.": "파일이 아직 폴더로 복사되는 중이거나 다른 프로그램이 폴더에 쓰고 있습니다. 잠시 변화가 없으면 여기서 사용할 수 있습니다.",
-  "Being copied in": "복사되는 중"
+  "Being copied in": "복사되는 중",
+  "nothing was deleted: the folder {folder} is open in another program (a command window, say). Close it, then try again.": "아무것도 삭제되지 않았습니다: {folder} 폴더가 다른 프로그램(예: 명령 창)에서 열려 있습니다. 닫은 다음 다시 시도하세요.",
+  "nothing was deleted: {file} is open in another program. Close it there, then try again.": "아무것도 삭제되지 않았습니다: {file} 파일이 다른 프로그램에서 열려 있습니다. 그 프로그램에서 닫은 다음 다시 시도하세요.",
+  "Only a part of this server is deleted: Craft Conductor was closed before it was done. Press Delete again.": "이 서버의 일부만 삭제되었습니다: 끝나기 전에 Craft Conductor가 닫혔습니다. 삭제를 다시 누르세요.",
+  "Only a part of this server is deleted: {file} couldn't be. If it's open in another program, close that. Then press Delete again.": "이 서버의 일부만 삭제되었습니다: {file} 항목을 삭제할 수 없었습니다. 다른 프로그램에서 열려 있으면 그 프로그램을 닫으세요. 그런 다음 삭제를 다시 누르세요."
 }
