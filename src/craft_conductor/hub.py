@@ -846,6 +846,12 @@ class Hub:
         self._end_long_link(sid, m)
         from . import backup
         backup.keep_owner(root)
+        try:  # (made with 0.31.4 or older: it only takes over the copies that are where it copies to now. It may have been
+              # made on a new computer, and be told only later of the drive with the old one's copies, #781)
+            copies = m.config.backups
+            backup.start_copies_made(root, [place for place, used in (("folder", copies.copy_to), ("cloud", copies.cloud)) if not used])
+        except OSError as e:
+            log.warning("couldn't write down that %s has made no copies of its backups yet: %s", sid, e)
         d = Daemon(m, tick=self.tick, autostart=False, server_id=sid, hub_managed=True)
         d.hub = self
         m.notifier.listeners.append(lambda message, sid=sid: self.notice(sid, message))
@@ -1355,7 +1361,7 @@ class Hub:
                     raise ConfigError(f"Craft Conductor itself uses port {spec.port} (the control panel or friends' "
                                       "downloads); pick another")
                 spec.port = self.free_port(spec.port)
-            from . import reach
+            from . import backup, reach
             if spec.reach == "forward" and not ((reach.in_open_range(spec.port) or spec.port_chosen and spec.port != reach.USUAL_PORT)
                                                 and spec.port not in self.taken_ports() and port_free(spec.port)):
                 spec.port = self.pick_open_port()  # (the router gets a port that isn't Minecraft's usual one; one typed in stays, #232)
@@ -1372,6 +1378,7 @@ class Hub:
                 rmtree(root, ignore_errors=True)  # (nothing but this folder was made)
                 raise
             setupmod.write_settings(root, spec)
+            backup.start_copies_made(root)
             if self.backups_location is not None:  # (its backups in the folder chosen for backups)
                 self.set_server_backups(configmod.load(root), sid, self.backups_location)
             cfg = configmod.load(root)
@@ -1837,7 +1844,7 @@ class Hub:
                        password: str | None = None, skip_locked: bool = False) -> tuple[str, dict]:
         """A new server from an export (``name`` renames it; ``prepare`` adjusts its folder
         before it's loaded): its id, and the export's details."""
-        from . import locations as locmod, transfer
+        from . import backup, locations as locmod, transfer
         self._not_while_moving()
         manifest = transfer.read_manifest(archive)
         with self._lock:
@@ -1847,6 +1854,7 @@ class Hub:
                 # (made whole where the list doesn't look: Craft Conductor closed meanwhile left half a server, #745)
                 root = locmod.start_unfinished(self.servers_dir, self.state_dir, self._new_id(base))
                 manifest = transfer.import_into(archive, root, password=password, skip_locked=skip_locked)
+                backup.start_copies_made(root)
                 sid = self._new_id(base)
                 shown_as = self._fit_import(root, sid, manifest, name, prepare)
                 self._starts_clean(sid)

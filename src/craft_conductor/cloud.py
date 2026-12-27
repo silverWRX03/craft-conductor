@@ -1113,6 +1113,7 @@ class Cloud:
         self._copy(copy)
 
     def _copy(self, copy: Copy) -> None:
+        from . import backup
         archive = copy.archive
         try:
             if not archive.is_file():
@@ -1124,10 +1125,14 @@ class Cloud:
                 if copy not in self._copies:
                     return
                 self.status[copy.key] = st
-            self._run_copy(rc, str(archive), f"{folder}/{archive.name}", lambda pct: st.update(pct=pct), there=True)
-            self._send_note(rc, archive, folder)
+            before, size = {b["name"]: b["size"] for b in self._ls(rc, folder)}, archive.stat().st_size
+            # (one of the same size: this very backup, whose copy was cut off before it was written down)
+            name = backup.copy_name(archive.name, [n for n in before if before[n] != size], backup.copies_made(copy.root, "cloud"))
+            self._run_copy(rc, str(archive), f"{folder}/{name}", lambda pct: st.update(pct=pct), there=True)
+            made = backup.note_copy(copy.root, "cloud", name, before)
+            self._send_note(rc, archive, folder, name)
             cfg = _config(copy.root)  # (how many to keep can have been changed while it waited)
-            self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root)
+            self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root, made)
             with self._copying:
                 if copy not in self._copies:  # (the cloud was disconnected meanwhile)
                     return
@@ -1168,7 +1173,7 @@ class Cloud:
             self._save_copies()
             return True
 
-    def _send_note(self, rc: Rclone, archive: Path, folder: str) -> None:
+    def _send_note(self, rc: Rclone, archive: Path, folder: str, name: str) -> None:
         """The backup's details (snapshots.note_path: its settings and mod list, its passwords locked to this
         computer) go with it, so a backup brought back from the cloud restores whole (#405)."""
         from . import snapshots
@@ -1176,23 +1181,23 @@ class Cloud:
         if not note.is_file():
             return  # (an older backup: none was made)
         snapshots.secure_notes_once(archive.parent)  # (an older note's passwords locked before it leaves)
-        rc.run("copyto", str(note), f"{folder}/{note.name}", timeout=300)
+        rc.run("copyto", str(note), f"{folder}/{name}.json", timeout=300)
 
-    def _prune(self, rc: Rclone, folder: str, keep: int, root: Path | None = None) -> None:
+    def _prune(self, rc: Rclone, folder: str, keep: int, root: Path, made: set[str]) -> None:
+        """Delete the oldest of the copies there that this server ``made`` (backup.note_copy), all but the newest ``keep``."""
         listed = self._ls(rc, folder, notes=True)
-        names = sorted(b["name"] for b in listed if BACKUP_NAME.fullmatch(b["name"]))
+        names = sorted(b["name"] for b in listed if BACKUP_NAME.fullmatch(b["name"]) and b["name"] in made)
         notes = {b["name"] for b in listed if NOTE_NAME.fullmatch(b["name"])}
         for name in names[:-keep] if keep > 0 else []:
             rc.run("deletefile", f"{folder}/{name}", timeout=120)
             if name + ".json" in notes:
                 rc.run("deletefile", f"{folder}/{name}.json", timeout=120)
-            if root is not None:  # (#404: its copy there is gone, to keep the number of copies)
-                with self._copying:
-                    copy = self._find(str(root), name)
-                    if copy is not None and copy.error is not None:
-                        self._copies.remove(copy)
-                        self._save_copies()
-                    self.status[(str(root), name)] = {"state": "pruned"}
+            with self._copying:  # (#404: its copy there is gone, to keep the number of copies)
+                copy = self._find(str(root), name)
+                if copy is not None and copy.error is not None:
+                    self._copies.remove(copy)
+                    self._save_copies()
+                self.status[(str(root), name)] = {"state": "pruned"}
 
     def _ls(self, rc: Rclone, folder: str, notes: bool = False) -> list[dict]:
         try:
@@ -1208,7 +1213,9 @@ class Cloud:
                                                            or notes and NOTE_NAME.fullmatch(str(i.get("Name") or "")))]
 
     def backups(self, root: Path, fresh: bool = False) -> list[dict]:
-        """This server's backups in the cloud, newest first (reused for LIST_FRESH seconds)."""
+        """This server's backups in the cloud, newest first (reused for LIST_FRESH seconds). ``own``: whether this server
+        made it, and not one in the same place on another computer (#781)."""
+        from .backup import copies_made
         key = str(root)
         hit = self._lists.get(key)
         if hit and not fresh and time.time() - hit[0] < self.LIST_FRESH:
@@ -1219,6 +1226,9 @@ class Cloud:
         except CloudError as e:
             self._failed(str(e))
             raise
+        made = copies_made(root, "cloud")
+        for b in found:
+            b["own"] = made is None or b["name"] in made
         self._lists[key] = (time.time(), found)
         return found
 

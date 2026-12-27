@@ -55,6 +55,7 @@ def test_backup_copies(tmp_path):
     archive = tmp_path / "20260928-040000-scheduled.tar.gz"
     archive.write_bytes(b"backup")
     survival = tmp_path / "Survival"
+    survival.mkdir()
     assert backup.copy_out(archive, tmp_path / "unplugged", survival) is None  # the drive isn't there: logged, no error
     usb = tmp_path / "usb"
     usb.mkdir()
@@ -69,7 +70,8 @@ def test_two_servers_of_the_same_name_keep_their_own_copies(tmp_path):
     """Two servers in folders of the same name (added from different places) copied their backups into
     one folder, so keeping the newest few of one removed the other's."""
     usb, home, other = tmp_path / "usb", tmp_path / "home" / "Survival", tmp_path / "games" / "Survival"
-    usb.mkdir()
+    for folder in (usb, home, other):
+        folder.mkdir(parents=True)
     for i, root in enumerate((home, other, home, other, home)):
         a = tmp_path / f"2026092{i}-040000-scheduled.tar.gz"
         a.write_bytes(b"x")

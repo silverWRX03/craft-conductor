@@ -44,6 +44,7 @@ views.backups = () => {
     const stopped = !!(status && status.state === "stopped");
     if (status) shownStopped = stopped;
     const inCloud = new Set(Array.isArray(cloudList) ? cloudList.map((x) => x.name) : []);
+    const own = Array.isArray(cloudList) ? cloudList.filter((x) => x.own !== false).map((x) => x.name).sort() : [];
     // (the Cloud column: for a server that copies there, or has copies there)
     const on = c && c.connected && (c.on || inCloud.size || Object.keys(c.copies).length) ? c : null;
     const copyNow = (b) => act(() => api("/api/backups/cloud/copy", { method: "POST", body: { name: b.name } }).then(load));
@@ -56,9 +57,9 @@ views.backups = () => {
         h("div", { class: "row" }, h("span", { class: "tag warn" }, ccSvg("warn", "cc-inline-icon"), "Not copied"),
           h("button", { type: "button", class: "link-btn small", "data-fkey": "copy:" + b.name, onclick: () => copyNow(b) }, "Try again")),
         h("div", { class: "small muted cloud-why" }, st.error));
-      // (#404: its copy there was deleted to keep the number of copies, now or before: older than every copy there)
-      const oldest = inCloud.size ? [...inCloud].sort()[0] : null;
-      if ((st && st.state === "pruned") || (!inCloud.has(b.name) && oldest && b.name < oldest && inCloud.size >= (on.keep || Infinity)))
+      // (#404: its copy there was deleted to keep the number of copies, now or before: older than every copy it has there itself,
+      // not another computer's: #781)
+      if ((st && st.state === "pruned") || (!inCloud.has(b.name) && own.length && b.name < own[0] && own.length >= (on.keep || Infinity)))
         return h("span", { class: "cloud-st muted", title: t("Only the newest {n} copies are kept in {cloud}").replace("{n}", on.keep).replace("{cloud}", on.label) }, "Not kept there");
       if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
       return h("button", { type: "button", class: "link-btn small", "data-fkey": "copy:" + b.name, title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
