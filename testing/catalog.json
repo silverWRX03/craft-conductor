@@ -12290,5 +12290,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1455,
+    "section": "0.31.5 candidate fixes",
+    "step": "Connect Google Drive for backups and switch on the copy to it for a new throwaway server. Keep its Backups page open and press Back up now three times, one after the other; then close Craft Conductor, open it again, and back up once more. All four backups say In Google Drive, and all four are under In Google Drive below. In the Drive, Craft Conductor backups has one folder for the server, with one .craft-conductor-server in it. If you have a server whose copies were split up by Craft Conductor 0.31.4 (a folder of its name and one ending in -2, both its own): the page lists the copies of both, and Download brings one of the older ones back. (#819)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
