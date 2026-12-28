@@ -271,6 +271,7 @@ class Daemon:
 
         self.want_running = autostart   # False after a deliberate stop (no crash restarts)
         self._stays = ""  # what the last update said of removed mods that are still there, as a line of its own
+        self._aside = ""  # and what's still to be said of your own files that were kept, switched off, as mods were taken off (#804)
         self.gave_up = False  # it's off because it wouldn't run, not because someone stopped it: an update may start it (#660)
         self.web_enabled = False
         self.ui = None
@@ -465,10 +466,11 @@ class Daemon:
             if self.proc and self.proc.running:
                 self._forget_failed_start()
                 if why:  # (it's the version from before that runs)
-                    return f"started\n{why + self._stays}"
-                return f"updated and started\n{self.kept_own}" if self.kept_own else "updated and started"
+                    return f"started\n{why + self._stays + self._say_aside()}"
+                kept = "\n".join(line for line in dict.fromkeys(f"{self.kept_own}{self._say_aside()}".split("\n")) if line)
+                return f"updated and started\n{kept}" if kept else "updated and started"
             if self._stopped_since(before):  # (what was asked for last counts, #785)
-                return self._stays_stopped(why + self._stays if why else self.kept_own)
+                return self._stays_stopped(why + self._stays + self._say_aside() if why else self.kept_own)
         try:
             self.m.start_server()
         except ClosingDown:
@@ -484,7 +486,12 @@ class Daemon:
             raise
         self._forget_failed_start()
         self.m.notifier.send(f"Server is up (Minecraft {self.m.lock.minecraft})")
-        return f"started\n{why + self._stays}" if why and self._stays else "started"
+        return "started" + (f"\n{why + self._stays}" if why and (self._stays or self._aside) else "") + self._say_aside()
+
+    def _say_aside(self) -> str:
+        """Lines on your own files that were kept, switched off, for the message of the first start that works after it."""
+        said, self._aside = self._aside.strip("\n"), ""
+        return f"\n{said}" if said else ""
 
     def _stopped_since(self, before) -> bool:
         """Whether the server that an update or an install has just started, in place of ``before``, was up and then ended
@@ -591,6 +598,7 @@ class Daemon:
         if not result.ok:
             raise RuntimeError(result.text) from result.error
         self.kept_own = result.text.removeprefix(result.message).strip()
+        self._aside += "".join(f"\n{line}" for line in result.own_files)
         return result
 
     def _forget_failed_start(self) -> None:

@@ -121,6 +121,11 @@ class Result:
             kept.append(ownfiles.added_since(self.added))
         return "\n".join([self.message, *kept])
 
+    @property
+    def own_files(self) -> list[str]:
+        """The lines of ``text`` on the owner's own files that were kept, switched off (tests/job_messages.py reads them there)."""
+        return ([ownfiles.same_name(self.aside)] if self.aside else []) + ([ownfiles.another_build(self.maybe)] if self.maybe else [])
+
 
 def still_there(names: list[str]) -> str:
     """What's said of the mods that are off the mod list and stay, as the server needs them."""

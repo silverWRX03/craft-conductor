@@ -754,6 +754,42 @@ def test_remove_again_is_for_that_mod_only(server):
     assert s.start()["state"] == "running" and "badmod-1.0.jar" in s.jars() and "extra-1.0.jar" not in s.jars()
 
 
+@AUTO
+def test_start_names_your_own_file_when_the_update_after_it_fails(server, monkeypatch, auto):
+    """Your own build, put over Extra's file, stops the server, and Extra is removed: the file is kept, switched off, and
+    Start says so, also when the update that comes next doesn't go in (#804)."""
+    s = server
+    assert s.c.post("/api/servers/alpha/settings", {"auto_upgrade": auto})[0] == 200
+    mine = _fabric("extra") + b"mine"
+    (s.d.m.mods_dir / "extra-1.0.jar").write_bytes(mine)
+    s.blame(f"extra-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Extra")
+    monkeypatch.setattr(s.d, "check_for_updates", offline)
+    now = s.start()
+    assert now["state"] == "running" and "extra-1.0.jar" not in s.jars()
+    kept = "Same file name as the update's, so kept but switched off: extra-1.0 (2).jar"
+    assert now["last_job"]["message"].split("\n") == ["started", *(["no internet"] if auto else []), kept]
+    assert (s.d.m.mods_dir / "extra-1.0 (2).jar.disabled").read_bytes() == mine
+    s.d.stop_server()
+    assert s.start()["last_job"]["message"].split("\n")[-1] != kept  # (said once)
+
+
+def test_a_start_that_works_names_what_a_failed_one_kept(server):
+    """Two mods stop the server, both with a file of your own: the start that works names both (#804)."""
+    s = server
+    for name in ("extra", "badmod"):
+        (s.d.m.mods_dir / f"{name}-1.0.jar").write_bytes(_fabric(name) + b"mine")
+    s.blame(f"extra-1.0.jar|{BUG}", f"badmod-1.0.jar|{BUG}")
+    s.press_remove(s.start()["problem"], "Extra")
+    now = s.start()
+    assert now["state"] != "running" and now["problem"]["title"].startswith("Bad Mod")
+    s.press_remove(now["problem"], "Bad Mod")
+    now = s.start()
+    assert now["state"] == "running"
+    kept = "Same file name as the update's, so kept but switched off: "
+    assert now["last_job"]["message"].split("\n") == ["started", kept + "extra-1.0 (2).jar", kept + "badmod-1.0 (2).jar"]
+
+
 @pytest.mark.parametrize("noted", [None, "broken", [1], {"a": 1}], ids=["by an earlier version", "a word", "numbers", "names"])
 def test_a_lock_file_that_does_not_say_which_mod_was_to_blame(server, noted):
     """Then nobody is: the removed mod is tried first, and Remove once more is for good."""
