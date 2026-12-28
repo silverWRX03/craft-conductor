@@ -40,9 +40,10 @@ def test_icon_is_served(hub_env):
 @pytest.mark.parametrize("typed, one, asks", [
     ([], False, False), (["start"], False, False), (["--web-port", "8765", "start"], False, False), (["join", "x"], False, False), (["run"], False, False),
     (["--version"], True, False), (["backup"], True, False), (["web-password", "--reset"], True, False),
+    (["firewall", "list"], True, False), (["firewall", "remove"], True, True), (["firewall", "remove", "-y"], True, False),
     (["web-password", "--set"], True, True), (["web-password", "--pin"], True, True), (["setup"], True, True)])
 def test_which_commands_belong_to_a_command_window(typed, one, asks):
-    assert (desktop._one_command(typed), desktop._asks(typed)) == (one, asks)
+    assert (desktop._one_command(typed), desktop._one_command(typed) and desktop._asks(typed)) == (one, asks)
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows' command windows")

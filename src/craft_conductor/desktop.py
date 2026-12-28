@@ -250,7 +250,8 @@ def _one_command(argv: list[str]) -> bool:
 
 def _asks(argv: list[str]) -> bool:
     """Whether the command is one that asks something and can't do without the answer."""
-    return "setup" in argv[:1] or ("web-password" in argv[:1] and any(x in ("--set", "--pin") for x in argv))
+    return argv[0] == "setup" or (argv[0] == "web-password" and any(x in ("--set", "--pin") for x in argv)) \
+        or (argv[:2] == ["firewall", "remove"] and not any(x in ("-y", "--yes") for x in argv))
 
 
 def _command_window() -> bool:
