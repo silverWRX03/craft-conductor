@@ -10974,7 +10974,7 @@
   {
     "id": 1268,
     "section": "0.31.5 candidate fixes",
-    "step": "Stop a server with two mods and quit Craft Conductor. In the server's craft-conductor.toml, write a comment behind the first mod's heading: [[mods]]  # for the farm. Start Craft Conductor, open the server's Mods page, save the mod list, press Remove on that mod: it's gone from the page. Put the saved list back: both mods are there, each once. Quit again, take both [[mods]] blocks out of the file and write near the top, above the first heading, on one line: mods = [{ id = \"sodium\" }, { id = \"lithium\", required = false }]  # mine. Start Craft Conductor and add a third mod on the Mods page: all three are listed, lithium still as optional, and the server's other settings are as they were. (#638)",
+    "step": "Stop a server with two mods and quit Craft Conductor. In the server's craft-conductor.toml, write a comment behind the first mod's heading: [[mods]]  # for the farm. Start Craft Conductor, open the server's Mods page, save the mod list, press Remove on that mod: the message says that it's uninstalled at the next update, its row has no Remove any more, and after that update it's gone from the page. Put the saved list back: both mods are there, each once. Quit again, take both [[mods]] blocks out of the file and write near the top, above the first heading, on one line: mods = [{ id = \"sodium\" }, { id = \"lithium\", required = false }]  # mine. Start Craft Conductor and add a third mod on the Mods page: all three are listed, lithium still as optional, and the server's other settings are as they were. (#638)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
