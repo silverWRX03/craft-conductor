@@ -150,6 +150,16 @@ def test_a_long_name_is_shortened(name, short):
     assert join.validate_pack(pack(name=name))["name"] == short  # (from a server on an older version)
 
 
+def test_a_new_name_is_on_the_invite_page_at_once(modded):
+    """It came up to five minutes later, and a friend who set up meanwhile kept the old one (#807)."""
+    builder, props = PackBuilder(modded), modded.server_dir / "server.properties"
+    props.write_text("motd=Castle\n")
+    first = builder.build("mc.example.com")
+    assert first["name"] == "Castle" and builder.build("mc.example.com") is first
+    props.write_text("motd=Dragon\n")
+    assert builder.build("mc.example.com")["name"] == "Dragon"
+
+
 def test_a_server_with_a_long_name_sends_a_short_one(modded):
     """A friend's Craft Conductor before 0.31.5 refuses more than 100 letters."""
     (modded.server_dir / "server.properties").write_text("motd=\\u00A7l" + "Long name " * 9 + "\\u00A7aand 1234567890\n")
