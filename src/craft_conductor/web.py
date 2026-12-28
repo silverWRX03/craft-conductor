@@ -131,6 +131,9 @@ SECURITY_HEADERS = {
 FIRST_SIGN_IN_OK = {"/api/auth/change", "/api/logout", "/api/hub", "/api/notice", "/api/notice/accept", "/api/licenses"}
 NOTICE_EXEMPT = {"/api/notice", "/api/notice/accept", "/api/status", "/api/licenses", "/api/auth/change", "/api/hub",
                  UNINSTALL_PROGRESS}  # (the uninstall's progress: its record of the notice may be gone by then)
+# What the setup page sends of a server's files, each only once; and for what's added, which one takes it off again.
+SENT_ONCE = {"local_mods": "remove_local", "client_local": "remove_client_local", "manual_files": "", "remove_local": "",
+             "remove_client_local": ""}
 # What the sign-in page asks for, before anyone is signed in.
 SIGNING_IN = ("/api/login", "/api/passkey/", "/api/pair", "/api/invite", "/api/auth/reset-")
 # Routes whose request body is a file, streamed to disk rather than parsed as JSON.
@@ -4243,6 +4246,7 @@ class Api:
     def setup_apply(self, q, b) -> dict:
         if not self.d.setup_pending:
             raise ApiError(409, "this server is already set up")
+        b = self._with_what_wasnt_taken(b)
         spec = setupmod.SetupSpec.from_dict(b)
         spec.port_used_by = functools.partial(port_used_by, self.web.hub, spec)
         self._setup_port(spec)
@@ -4278,6 +4282,7 @@ class Api:
             # In the job: a second click, or a second browser, while a setup runs is refused (busy) before
             # it removes or moves anything the running one uses.
             self.d.setup_without_world = b.get("replace_world") is True and not spec.world
+            self.d.setup_not_taken = {k: b[k] for k in (*SENT_ONCE, "replace_world") if b.get(k)}
             # A try before that couldn't be undone is undone first: later, that would go over this one's files (#667).
             self.m.recover()
             setupmod.packs_files_out(root, server_dir)  # (before your own files come: one may be the same as the modpack's)
@@ -4289,6 +4294,7 @@ class Api:
                 self.web.hub.take_staged(spec.client_local, client_dir(self.m.config))  # friends' own files
             if spec.manual_files and self.m.config.manual_dir:
                 self.web.hub.take_staged(spec.manual_files, self.m.config.manual_dir)  # mods downloaded by hand
+            self.d.setup_not_taken = {}
             try:
                 return "\n".join([self.d.run_setup(spec), *(f"There was a world in the server's folder already: it's kept as {name}."
                                                             for name in spec.kept_worlds),
@@ -4315,6 +4321,21 @@ class Api:
             raise ApiError(400, f"port {spec.port} is already used by another server here ({other}); pick another")
         else:
             raise ApiError(400, f"Craft Conductor itself uses port {spec.port} (the control panel or friends' downloads); pick another")
+
+    def _with_what_wasnt_taken(self, b: dict) -> dict:
+        """The page sends each change to the server's files once. A try that ended before they were touched (one before it
+        couldn't be undone) left its changes to the next: they go in with that one's own (#826)."""
+        left, b = getattr(self.d, "setup_not_taken", {}), dict(b)
+
+        def texts(of: dict, key: str) -> list[str]:
+            return [x for x in found if isinstance(x, str)] if isinstance(found := of.get(key), list) else []
+        for key, off in SENT_ONCE.items():
+            gone = set(texts(b, off))  # (added in that try, and taken off the form since)
+            if more := [x for x in texts(left, key) if not (gone and gone & set(self.web.hub.staged_names(x)))]:
+                b[key] = list(dict.fromkeys([*more, *texts(b, key)]))
+        if left.get("replace_world") is True:
+            b["replace_world"] = True
+        return b
 
     def _retry_matches_the_form(self, b: dict) -> None:
         """Trying a failed setup again (#235): the server folder already has what the first try put in it.

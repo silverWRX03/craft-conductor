@@ -1322,6 +1322,10 @@ class Hub:
             rmtree(folder, ignore_errors=True)
         return moved
 
+    def staged_names(self, stage_id: str) -> list[str]:
+        """The names of the mod files of one upload that still waits to be taken."""
+        return [f.name for f in (self.staging_dir / stage_id).glob("*.jar")] if re.fullmatch(r"[a-f0-9]{16}", stage_id) else []
+
     def _new_id(self, base: str) -> str:
         """An id (and folder name) for a new server: no other server's, and no folder that's in use, its
         own or the backups of one taken off the list but kept (``<backups folder>/<id>``): sharing that,
