@@ -246,14 +246,19 @@ def picked_channels(m, mods: list) -> dict[str, str]:
 SIDES = ("server", "both", "players")
 
 
-def _project(m, source: str, pid: str):
-    """A mod as its site has it, for its slug (craft-conductor.toml and friends' extras can name a mod by it) and its
-    name; None when the site can't be asked."""
+def _on_its_site(m, source: str, pid: str) -> Project | None:
+    """A mod as its site has it; None when the site can't be asked."""
     site = m.providers.get(source)
     try:
         return site.project(pid) if site is not None else None
     except Exception:
         return None
+
+
+def _slug(m, pid: str) -> set[str]:
+    """A Modrinth mod's slug (craft-conductor.toml and friends' extras can name a mod by it)."""
+    known = _on_its_site(m, "modrinth", pid)
+    return {known.slug} if known else set()
 
 
 def set_side(m, key: str, side: str, name: str = "") -> str:
@@ -270,10 +275,9 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
     cfg, lk = m.config, m.lock
     name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key)
     source, pid = key.split(":", 1)
-    known = _project(m, source, pid) if source == "modrinth" or not name else None
-    name = name or getattr(known, "name", "") or key  # (one that's not installed yet: only its site knows its name, #810)
+    name = name or getattr(_on_its_site(m, source, pid), "name", "") or key  # (one that's not installed yet: only its site knows, #810)
     entry = f"curseforge:{pid}" if source == "curseforge" else pid
-    names = {entry, *([known.slug] if source == "modrinth" and known else ())}  # (listed by its slug already?)
+    names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
     with configmod._edit_lock:  # (the lists read and written in one go, and Modrinth asked before: another mod's side set meanwhile stays, #746)
         client = configmod.load(cfg.root).client
         only = [k for k in client.only if k != key] + ([key] if side == "players" else [])
