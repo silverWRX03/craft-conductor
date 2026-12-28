@@ -12190,7 +12190,7 @@
   {
     "id": 1442,
     "section": "0.31.5 candidate fixes",
-    "step": "In a server's folder, with the control panel closed and the first-run notice accepted in the panel only (not on the command line): run craft-conductor check, and craft-conductor backup, in a command window. Neither asks for the notice. (#803)",
+    "step": "In a server's folder, with the control panel closed and the first-run notice accepted in the panel only (not on the command line): run craft-conductor check, and craft-conductor backup, in a command window. Neither asks for the notice. Nor do craft-conductor firewall list (Windows) and craft-conductor service uninstall (Linux) in any other folder. (#803)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

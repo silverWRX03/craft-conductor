@@ -171,6 +171,13 @@ def test_accepted_in_the_control_panel_counts_for_commands_on_its_servers(tmp_pa
     assert cli.main(["-C", str(mine), "java", "list"]) == 0
     assert "does not collect usage data" not in capsys.readouterr().err
     assert cli.main(["-C", str(elsewhere), "java", "list"]) == 2  # (not in the control panel's list)
+    # Commands about Craft Conductor itself, in any folder: "craft-conductor service uninstall" refused too.
+    asked = lambda *words: cli._notice_ok(cli.build_parser().parse_args(["-C", str(tmp_path), *words]))  # noqa: E731
+    capsys.readouterr()
+    assert asked("service", "uninstall") and asked("firewall", "list") and asked("self-update", "--check") and not capsys.readouterr().err
+    assert not asked("init") and not asked("java", "list")  # (a server that isn't the control panel's)
+    notice.root_file(home).unlink()
+    assert not asked("service", "uninstall") and not asked("firewall", "list")
     assert not notice.accepted(None) and not notice.root_file(mine).exists()  # (asking notes nothing)
 
 
