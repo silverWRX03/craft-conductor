@@ -1059,6 +1059,7 @@ def recover(server_dir: Path) -> str | None:
         rmtree(staging, ignore_errors=True)  # (the folders were swapped: it was only being tidied up)
     elif (staging / KEPT).is_file():
         said = _put_back_kept(staging, server_dir)
+        rmtree(staging, ignore_errors=True)  # (only the backup's files are left in it: the next start took it for another one, #806)
         done = "\n".join(x for x in (PUT_BACK if server_dir.is_dir() else "", said) if x) or None
     elif staging.is_dir() and server_dir.is_dir():  # (only the backup's files: nothing of the server's to lose)
         rmtree(staging, ignore_errors=True)

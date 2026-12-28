@@ -123,9 +123,10 @@ def test_an_interrupted_restore_puts_the_servers_own_files_back(tmp_path):
     (staging / "craft-conductor").mkdir()
     (staging / backup.KEPT).write_text(json.dumps(["world"]))
     os.replace(sd / "world", staging / "server" / "world")
-    assert backup.recover(sd)
+    (staging / "server" / "server.properties").write_text("motd=from the backup\n")
+    assert backup.recover(sd) == backup.PUT_BACK
     assert (sd / "world" / "level.dat").read_bytes() == b"level v1"
-    assert not (staging / backup.KEPT).exists()
+    assert not staging.exists() and backup.recover(sd) is None  # (the next start has nothing more to say, #806)
 
 
 def test_a_restore_that_cant_put_the_world_back_keeps_it_for_the_next_start(tmp_path, monkeypatch):
