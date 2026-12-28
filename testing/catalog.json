@@ -11550,7 +11550,7 @@
   {
     "id": 1345,
     "section": "0.31.5 candidate fixes",
-    "step": "Invite someone as a Viewer of a throwaway server and turn on phone notifications on their device and on yours. Have a friend ask to join with the invite, and then end the server's Java in the Task Manager. You get both messages, whole. The Viewer gets only that the server crashed, without lines of the console, an address or a folder. Make them a Moderator and have another friend ask: now they get the request too. Then start the server while another one of yours, that they weren't given, runs on the same port: your page names that server, theirs says \"another server here\".",
+    "step": "Invite someone as a Viewer of a throwaway server and turn on phone notifications on their device and on yours. Have a friend ask to join with the invite, and then end the server's Java in the Task Manager. You get both messages with everything in them (a long one is cut after 300 characters). The Viewer gets only that the server crashed, without lines of the console, an address or a folder. Make them a Moderator and have another friend ask: now they get the request too. Then start the server while another one of yours, that they weren't given, runs on the same port: your page names that server, theirs says \"another server here\".",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12271,6 +12271,22 @@
     "id": 1452,
     "section": "0.31.5 candidate fixes",
     "step": "Invite someone to one server only, with Change Java, memory and launch settings, while other servers on this computer use the same shared Java. On that server's Java page they see its name, and another server or a number of other servers for the rest, and no Remove button. You see all the names.",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1453,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server that's off, add a mod that runs on both sides on Manage Mods, for example AppleSkin (Mods, Add mod), and don't update yet: its row says Added; installed with the next update., and Both. Set it to Server, then to Both: the row says Server, and then Both again at once, also after loading the page again. Open the server's invite on a friend's computer: AppleSkin is in the friend's download. Press Update now: AppleSkin is installed, and still says Both. (#817)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1454,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a friend's computer, open Craft Conductor from an invite, and let one file of its page get lost while it opens (in the browser's developer tools, block join.js for the first load only, or run tests/test_ui_join_lost.py): the page opens itself again within a few seconds and shows the server, and doesn't stay at Loading the server's details… (#818)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

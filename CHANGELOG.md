@@ -235,6 +235,8 @@ its fix will say which version it's in.
 - When a server had two files with the same mod in them (a modpack's, and one you added from another project) and it stopped the server, the Dashboard and the setup page could name the one that wasn't used, without the buttons that help. They name the one that was loaded now (#814).
 - A mod you had set to **Players** and then back to **Both** or **Server** still said **Players** on the Mods page until the next update, and its side couldn't be changed there meanwhile (#815).
 - Uninstalling with **Delete my servers and worlds** left the folder of a server that never had a backup, with only an empty backups folder in it, and said that backups were kept there (#816).
+- A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
+- **Set up Minecraft**, the page on a friend's computer, stayed at "Loading the server's details…" for good when one of its files got lost while it opened, on a very busy computer. It opens by itself again now (#818).
 - On a server's Java page, people you've invited see only the names of the servers you've invited them to.
 
 ## 0.31.4 (2026-12-19)
