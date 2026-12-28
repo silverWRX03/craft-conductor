@@ -166,8 +166,57 @@ const assert = require('node:assert/strict');
       assert.ok(v.asked === 2 || v.asked === 3, v.asked);  // (the page looks at the version there too, every 15 seconds)
     },
   };
+  // The page's own files get lost while it loads (#811): `lost(url, opened, how)` says which; `how`: "script", "stylesheet" or "fetch".
+  const opening = async (lost, wait = 2000) => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage();
+    const v = { page, opened: 0, asked: 0, whole: () => page.getByText(friend).waitFor({ timeout: 20000 }) };
+    await context.addInitScript(() => localStorage.setItem('craft-conductor-lang', 'es'));
+    let since = 0;
+    await page.route((url) => !url.pathname.startsWith('/api/'), (route) => {
+      const url = new URL(route.request().url()).pathname, how = route.request().resourceType();
+      if (how === 'document') { v.opened++; since = since || Date.now(); return route.continue(); }
+      if (how === 'fetch') v.asked++;
+      return lost(url, Date.now() - since < wait, how) ? route.abort('internetdisconnected') : route.continue();
+    });
+    await page.goto(base + '/', { waitUntil: 'commit' });
+    return v;
+  };
+  Object.assign(parts, {
+    async everyFileLost() {
+      const v = await opening((url, gap) => gap);
+      await v.whole();
+      assert.equal(v.opened, 2);
+    },
+    async firstScriptLost() {
+      const v = await opening((url, gap) => gap && url === '/i18n.js');
+      await v.whole();
+      assert.equal(v.opened, 2);
+    },
+    async styleLost() {
+      const v = await opening((url, gap) => gap && url === '/style.css');
+      await v.page.waitForTimeout(3000);
+      await v.whole();
+      assert.equal(v.opened, 2);
+      assert.equal(await v.page.evaluate(() => document.styleSheets.length), 3);
+    },
+    async onlyWordsLost() {  // (for longer than one more try: the page doesn't open again for them)
+      const v = await opening((url, gap) => gap && url === '/i18n/es.json', 3500);
+      await v.whole();
+      assert.equal(v.opened, 1);
+    },
+    async neverGetsAScript() {  // (something in the browser keeps it away: three more tries, not for ever)
+      const v = await opening((url, gap, how) => url === '/pager.js' && how === 'script');
+      await v.page.waitForTimeout(9000);
+      assert.equal(v.opened, 4);
+    },
+    async nothingLost() {
+      const v = await opening(() => false);
+      await v.whole();
+      assert.equal(v.opened, 1);
+    },
+  });
   const only = process.env.CRAFT_UI_PART, failed = [];
-  await Promise.all(Object.entries(parts).filter(([name]) => !only || name === only)
+  await Promise.all(Object.entries(parts).filter(([name]) => !only || only.split(',').includes(name))
     .map(([name, part]) => part().catch((e) => failed.push(`${name}: ${e.message}`))));
   await browser.close();
   assert.deepEqual(failed, []);

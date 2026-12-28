@@ -125,7 +125,7 @@ def test_static_page_and_headers(running):
     _, c, _ = running
     status, body, headers = c.get("/")
     assert status == 200 and "Craft Conductor" in body
-    assert "default-src 'self'" in headers["Content-Security-Policy"]
+    assert "default-src 'self'" in headers["Content-Security-Policy"] and "unsafe" not in headers["Content-Security-Policy"]
     assert headers["X-Frame-Options"] == "DENY"
     assert c.get("/app.js")[0] == 200
     status, png, headers = c.get("/screenshots/dashboard.png")  # (Help's and the manual's pictures)

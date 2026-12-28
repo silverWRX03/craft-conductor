@@ -341,7 +341,7 @@ async function getAgain(url) {
       const r = await fetch(url, { credentials: "same-origin", cache, signal: stop.signal });
       answered();
       return { ok: r.ok, data: await r.json() };
-    });
+    }, { tries: 5 });  // (a gap of a few seconds: #811)
   } finally { stop.abort(); }  // (the other one, still under way)
 }
 
