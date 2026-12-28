@@ -12178,5 +12178,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1441,
+    "section": "0.31.5 candidate fixes",
+    "step": "With the standalone Craft Conductor of this version (the Windows .exe, and the Linux file) and a throwaway server running, let it update itself from its own page to a newer build: a test build that calls itself the next version and works, offered by a stand-in for GitHub. It says that it's updating, and the new version's page is there within a minute; the server is started again. The page doesn't say that the update didn't work, and after closing and opening Craft Conductor it's still the new version. (#801)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
