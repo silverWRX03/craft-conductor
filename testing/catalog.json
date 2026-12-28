@@ -10838,7 +10838,7 @@
   {
     "id": 1251,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Fabric or NeoForge server, open Make a modpack… and look at the list, then go back without making the pack. On the Mods page set one mod from Server to Both, and another from Both to Server. Open Make a modpack… again right away (within five minutes): both mods have their new side in the list. Make the pack and import it in a launcher: the first mod is in it, the second isn't. (#617)",
+    "step": "On a Fabric or NeoForge server, open Make a modpack… and look at the list, then go back without making the pack. On the Mods page set one mod from Server to Both, and another from Both to Server. Open Make a modpack… again right away (within five minutes): the number of mods that go in is right. Make the pack and import it in a launcher: the first mod is in it, the second isn't. (#617)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -12247,6 +12247,30 @@
     "id": 1449,
     "section": "0.31.5 candidate fixes",
     "step": "New server, A modpack, Modrinth: Actium for NeoForge on Minecraft 26.2 (26Q2.1-neoforge). If the first start fails over Controlify, the page says so and has the buttons Move to players' mods and Leave it out; press the first one: the server is set up and runs, and Controlify is in the friends' download. (#812)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1450,
+    "section": "0.31.5 candidate fixes",
+    "step": "New server, NeoForge on Minecraft 26.2, with a modpack that has Controlify (Controller support), and in Manage Mods also Controlify (Controller profiles) from Modrinth, whose file has the same mod in it. When Controlify stops the first start, the page names Controlify (Controller support), the file that NeoForge says it selected, with the buttons Move to players' mods and Leave it out. (#814)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1451,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server with friends' downloads on, set a mod to Players and look for updates: it's off the server. Set it to Both: its row says Both at once, and that it's installed with the next update, also after loading the page again, and its side can be changed again. The same with Server. (#815)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1452,
+    "section": "0.31.5 candidate fixes",
+    "step": "Invite someone to one server only, with Change Java, memory and launch settings, while other servers on this computer use the same shared Java. On that server's Java page they see its name, and another server or a number of other servers for the rest, and no Remove button. You see all the names.",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

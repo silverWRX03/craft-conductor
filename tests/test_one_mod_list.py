@@ -37,6 +37,23 @@ def test_a_mod_set_to_server_stays_out_of_friends_download(hub_env):
     assert c.post("/api/servers/alpha/mods/side", {"key": "../x", "side": "both"})[0] == 400
 
 
+def test_a_mod_set_back_from_players_shows_its_side_at_once(hub_env):
+    """#815: moved to Players and off the server, then set to Both: its row went on saying that it's in players' mods only."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    good = _good(d)
+    page = lambda: next((x["reason"] for x in c.get("/api/servers/alpha/mods")[1]["skipped"] if x["key"] == good.key), None)  # noqa: E731
+    for side in ("both", "server"):
+        assert c.post("/api/servers/alpha/mods/side", {"key": good.key, "side": "players"})[0] == 200
+        d.m.reload_config()
+        assert update(d.m).ok and good.key not in {x.key for x in d.m.lock.mods}
+        assert page() == "Good Mod is in players' mods only (moved off the server)"
+        assert c.post("/api/servers/alpha/mods/side", {"key": good.key, "side": side})[0] == 200
+        assert page() is None
+        assert update(d.m).ok and good.key in {x.key for x in d.m.lock.mods}
+
+
 def test_skip_in_the_config_is_checked():
     import pytest
     with pytest.raises(configmod.ConfigError):

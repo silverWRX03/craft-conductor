@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "thủ công",
   "no server": "không có máy chủ",
+  "another server": "một máy chủ khác",
+  "{n} other servers": "{n} máy chủ khác",
   "not found": "không tìm thấy",
   "off": "tắt",
   "online": "trực tuyến",

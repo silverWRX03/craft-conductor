@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import time
+from types import SimpleNamespace
 
 import pytest
 
@@ -323,6 +324,29 @@ def test_a_servers_activity_hides_folders_on_another_drive(hub_env):
     # (its path is what choosing it sends back)
     java = {"found": [{"path": r"D:\java\21\bin\java.exe"}]}
     assert access.server_answer(someone, "alpha", "/api/java", java) == java
+
+
+def test_the_java_page_names_only_the_servers_a_person_was_invited_to(hub_env, tmp_path, monkeypatch):
+    hub, c = hub_env
+    owner_ready(hub, c)
+    alpha, beta = hub.get("alpha"), hub.get("main")
+    users = [{"root": str(d.m.config.root), "name": n, "major": 17, "shared": True} for d, n in ((alpha, "Alpha"), (beta, "Beta's secret"))]
+    store = alpha.m.java.store
+    monkeypatch.setattr(type(store), "users", lambda self: [*users, {"root": "/elsewhere", "name": "Gone", "major": 17, "shared": True}])
+    java = SimpleNamespace(release="17.0.1+1", binary=tmp_path / "java", size=1)
+    monkeypatch.setattr(type(store), "releases", lambda self: {17: [java]})
+    monkeypatch.setattr(type(store), "running", lambda self, release: [])
+    page = lambda who: who.get("/api/servers/alpha/java")[1]  # noqa: E731
+    assert page(c)["shared"][0]["used_by"] == ["Alpha", "Beta's secret", "Gone"]
+    sam, _ = invite(hub, c, "Sam", {"alpha": ["status.view", "runtime.configure"]})
+    mine = page(sam)
+    assert (mine["shared"][0]["used_by"], mine["shared"][0]["others"]) == (["Alpha"], 2)
+    assert "secret" not in json.dumps(mine) and "Gone" not in json.dumps(mine)
+    both, _ = invite(hub, c, "Kim", {"alpha": ["status.view", "runtime.configure"], "main": ["status.view"]})
+    assert (page(both)["shared"][0]["used_by"], page(both)["shared"][0]["others"]) == (["Alpha", "Beta's secret"], 1)
+    choice = {"choice": {"source": "shared", "also": ["Beta's secret", "Gone"], "also_ids": ["main", ""]}}
+    someone = access.Subject("user", user_id="1", grants={"alpha": frozenset({"runtime.configure"})})
+    assert access.server_answer(someone, "alpha", "/api/java", choice) == {"choice": {"source": "shared", "also": [], "others": 2}}
 
 
 def test_version_numbers_in_paths_arent_taken_for_addresses():

@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "직접",
   "no server": "서버 없음",
+  "another server": "다른 서버",
+  "{n} other servers": "다른 서버 {n}개",
   "not found": "찾을 수 없음",
   "off": "꺼짐",
   "online": "온라인",

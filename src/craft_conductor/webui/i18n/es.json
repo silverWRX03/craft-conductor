@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "a mano",
   "no server": "sin servidor",
+  "another server": "otro servidor",
+  "{n} other servers": "otros {n} servidores",
   "not found": "no encontrado",
   "off": "desactivado",
   "online": "en línea",
