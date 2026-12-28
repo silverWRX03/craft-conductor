@@ -605,6 +605,61 @@ def test_another_server_of_the_same_name_gets_its_own_folder(tmp_path):
     assert "my-bucket/Craft Conductor backups/Survival-2/20261130-100000-test.tar.gz" in fake.files
 
 
+def test_the_servers_folder_is_made_once_when_its_asked_for_twice_at_once(tmp_path):
+    """#819: the Backups page asks for its list while the first copy is on its way. Both found no folder and both made it, and
+    Google Drive keeps two files of one name: the folder had two marks, which read as another server's from then on."""
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "servers" / "Survival"
+    root.mkdir(parents=True)
+    archive, plain, asked = a_backup(root / "backups"), fake.run, threading.Event()
+    page = threading.Thread(target=c.backups, args=(root, True))
+
+    def slow(argv, **kw):
+        if "cat" in argv and not page.ident:  # (the copy looks for the folder: the page asks now, before there's an answer)
+            answer = plain(argv, **kw)
+            page.start()
+            asked.wait(2)
+            return answer
+        out = plain(argv, **kw)
+        if "cat" in argv:
+            asked.set()
+        return out
+    c._run = slow
+    c.upload(root, archive, 5)
+    page.join(30)
+    assert len([call for call in fake.calls if call[0] == "rcat"]) == 1
+    assert [b["name"] for b in c.backups(root, fresh=True)] == [archive.name]
+
+
+def test_copies_in_a_folder_with_two_marks_are_found_again(tmp_path):
+    """#819: the ones 0.31.4 left behind that way, in a folder it no longer took for the server's own: they're on the list, can be
+    downloaded, and count in how many to keep. New ones go where the last ones went."""
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "servers" / "Survival"
+    root.mkdir(parents=True)
+    base, me = "my-bucket/Craft Conductor backups/Survival", backup.copy_owner(root).encode()
+    old, new = [f"20261129-10000{i}-old.tar.gz" for i in range(2)], [f"20261130-10000{i}-new.tar.gz" for i in range(3)]
+    fake.files.update({f"{base}/{cloud.OWNER}": me + me, f"{base}-2/{cloud.OWNER}": b"another server's" * 2, f"{base}-3/{cloud.OWNER}": me,
+                       f"{base}/{old[0]}": b"the oldest", f"{base}/{old[0]}.json": b"{}", f"{base}/{old[1]}": b"the older one",
+                       f"{base}-2/20261130-090000-theirs.tar.gz": b"not ours", f"{base}-3/{new[0]}": b"the last one"})
+    names = lambda: [b["name"] for b in c.backups(root, fresh=True)]  # noqa: E731
+    assert names() == [new[0], old[1], old[0]]
+    assert c.fetch(root, old[1], tmp_path / "back").read_bytes() == b"the older one"
+    c.upload(root, a_backup(root / "backups", new[1]), keep=3)
+    assert f"{base}-3/{new[1]}" in fake.files and names() == [new[1], new[0], old[1]]
+    assert f"{base}/{old[0]}.json" not in fake.files  # (its details went with it)
+    c.upload(root, a_backup(root / "backups", new[2]), keep=3)
+    assert names() == [new[2], new[1], new[0]] and f"{base}-2/20261130-090000-theirs.tar.gz" in fake.files
+    # Only one folder, with two marks: it's the server's, and no other is made.
+    for path in [x for x in fake.files if x.startswith((base + "-2/", base + "-3/"))]:
+        del fake.files[path]
+    c.servers_moved([])
+    c.upload(root, a_backup(root / "backups", "20261201-100000-next.tar.gz"), keep=3)
+    assert f"{base}/20261201-100000-next.tar.gz" in fake.files and not any(x.startswith(base + "-") for x in fake.files)
+
+
 def test_a_copy_that_fails_says_why_and_an_expired_sign_in_tells_the_owner(tmp_path):
     notes = []
     c, fake = make_cloud(tmp_path, notes=notes)

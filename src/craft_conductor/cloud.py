@@ -608,7 +608,8 @@ class Cloud:
         self.problem = ""            # the sign-in expired, or the keys stopped working
         self.space: dict = {}        # what the last Test said: total, used, free (bytes)
         self.status: dict[tuple[str, str], dict] = {}   # (server folder, backup name) -> how its copy is going
-        self._folders: dict[str, str] = {}               # server folder -> its folder in the cloud
+        self._folders: dict[str, list[str]] = {}         # server folder -> its folders in the cloud (_folders_there)
+        self._finding = threading.Lock()                 # (while they're looked for, or made)
         self._lists: dict[str, tuple[float, list]] = {}  # server folder -> (when, its cloud backups)
         self._copies: list[Copy] = []                    # the ones to make, in order, and the ones that failed
         self._copying = threading.RLock()                # (for _copies, its file and _worker)
@@ -842,34 +843,44 @@ class Cloud:
             self.notify(self.problem)
 
     # ---------------------------------------------------------- each server's folder there
-    def _folder(self, rc: Rclone, root: Path) -> str:
-        """The server's folder in the cloud: named after its folder, or "<name>-2" and so on when another
-        server's (another computer's, or one somewhere else here) has it, as backup._copy_dir."""
+    def _folders_there(self, rc: Rclone, root: Path) -> list[str]:
+        """The server's folders in the cloud, the one its backups are copied to last: named after its folder, or
+        "<name>-2" and so on when another server's (another computer's, or one somewhere else here) has it, as
+        backup._copy_dir. There's one of them, but two or more when Craft Conductor 0.31.4 or older looked for it twice
+        at once (for a copy, and for the page's list): Google Drive keeps two files of one name, so the folder has two marks,
+        which read as another server's, and the next copies went in a new folder (#819)."""
         from .backup import copy_owner
         key = str(root)
-        if key in self._folders:
-            return self._folders[key]
-        try:
-            me, base = copy_owner(root), self._root()
-        except OSError as e:  # (hub.json: without it, whose folder is whose can't be told)
-            log.warning("couldn't read which servers were moved: %s", e)
-            raise CloudError("Craft Conductor couldn't read its own settings just now") from None
-        safe = safe_name(root.name)
-        for n in range(1, 100):
-            name = safe if n == 1 else f"{safe}-{n}"
+        with self._finding:  # (one at a time: it's made once)
+            if key in self._folders:
+                return self._folders[key]
             try:
-                owner = rc.run("cat", f"{base}/{name}/{OWNER}", timeout=60).strip()
-            except CloudError as e:
-                if not re.search(r"not found|doesn't exist|does not exist|NoSuchKey|directory not found|object not found",
-                                 str(e), re.I):
-                    raise
-                owner = ""
-            if not owner:
-                rc.run("rcat", f"{base}/{name}/{OWNER}", timeout=60, input=me.encode())
-            if not owner or owner == me:
-                self._folders[key] = name
-                return name
-        raise CloudError(f"too many servers named {safe} copy their backups to the cloud")
+                me, base = copy_owner(root), self._root()
+            except OSError as e:  # (hub.json: without it, whose folder is whose can't be told)
+                log.warning("couldn't read which servers were moved: %s", e)
+                raise CloudError("Craft Conductor couldn't read its own settings just now") from None
+            safe, mine, free = safe_name(root.name), [], ""
+            for n in range(1, 100):
+                name = safe if n == 1 else f"{safe}-{n}"
+                try:
+                    owner = rc.run("cat", f"{base}/{name}/{OWNER}", timeout=60).strip()
+                except CloudError as e:
+                    if not re.search(r"not found|doesn't exist|does not exist|NoSuchKey|directory not found|object not found",
+                                     str(e), re.I):
+                        raise
+                    owner = ""
+                if not owner:
+                    free = name
+                    break
+                if not owner.replace(me, "").strip():  # (its mark, once or more)
+                    mine.append(name)
+            if not mine:
+                if not free:
+                    raise CloudError(f"too many servers named {safe} copy their backups to the cloud")
+                rc.run("rcat", f"{base}/{free}/{OWNER}", timeout=60, input=me.encode())
+                mine.append(free)
+            self._folders[key] = mine
+            return mine
 
     def servers_moved(self, moved: list[tuple[Path, Path]]) -> None:
         """The servers' folders are in another place now (was, is): the copies still waiting are of the same servers,
@@ -1119,13 +1130,14 @@ class Cloud:
             if not archive.is_file():
                 raise CloudError("the backup isn't there any more")
             rc = self._rc()
-            folder = f"{self._root()}/{self._folder(rc, copy.root)}"
+            folders = [f"{self._root()}/{name}" for name in self._folders_there(rc, copy.root)]
+            folder = folders[-1]
             st = {"state": "uploading", "pct": 0}
             with self._copying:
                 if copy not in self._copies:
                     return
                 self.status[copy.key] = st
-            listed, size = self._ls(rc, folder, notes=True), archive.stat().st_size
+            listed, size = [b for f in folders for b in self._ls(rc, f, notes=True)], archive.stat().st_size
             before = {b["name"]: b["size"] for b in listed if BACKUP_NAME.fullmatch(b["name"])}
             own = backup.copies_made(copy.root, "cloud")
             name = backup.copy_name(archive.name, [n for n in before if before[n] != size], own)
@@ -1140,7 +1152,7 @@ class Cloud:
                 made = backup.note_copy(copy.root, "cloud", name, before)
                 self._send_note(rc, archive, folder, name)
                 cfg = _config(copy.root)  # (how many to keep can have been changed while it waited)
-                self._prune(rc, folder, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root, made)
+                self._prune(rc, folders, cfg.backups.cloud_keep if cfg is not None else copy.keep, copy.root, made)
             with self._copying:
                 if copy not in self._copies:  # (the cloud was disconnected meanwhile)
                     return
@@ -1191,15 +1203,15 @@ class Cloud:
         snapshots.secure_notes_once(archive.parent)  # (an older note's passwords locked before it leaves)
         rc.run("copyto", str(note), f"{folder}/{name}.json", timeout=300)
 
-    def _prune(self, rc: Rclone, folder: str, keep: int, root: Path, made: set[str]) -> None:
+    def _prune(self, rc: Rclone, folders: list[str], keep: int, root: Path, made: set[str]) -> None:
         """Delete the oldest of the copies there that this server ``made`` (backup.note_copy), all but the newest ``keep``."""
-        listed = self._ls(rc, folder, notes=True)
-        names = sorted(b["name"] for b in listed if BACKUP_NAME.fullmatch(b["name"]) and b["name"] in made)
-        notes = {b["name"] for b in listed if NOTE_NAME.fullmatch(b["name"])}
+        there = {folder: {b["name"] for b in self._ls(rc, folder, notes=True)} for folder in folders}
+        names = sorted({name for listed in there.values() for name in listed if BACKUP_NAME.fullmatch(name) and name in made})
         for name in names[:-keep] if keep > 0 else []:
-            rc.run("deletefile", f"{folder}/{name}", timeout=120)
-            if name + ".json" in notes:
-                rc.run("deletefile", f"{folder}/{name}.json", timeout=120)
+            for folder, listed in there.items():
+                for file in (name, name + ".json"):
+                    if file in listed:
+                        rc.run("deletefile", f"{folder}/{file}", timeout=120)
             with self._copying:  # (#404: its copy there is gone, to keep the number of copies)
                 copy = self._find(str(root), name)
                 if copy is not None and copy.error is not None:
@@ -1230,7 +1242,8 @@ class Cloud:
             return hit[1]
         rc = self._rc()
         try:
-            found = sorted(self._ls(rc, f"{self._root()}/{self._folder(rc, root)}"), key=lambda b: b["name"], reverse=True)
+            listed = {b["name"]: b for name in self._folders_there(rc, root) for b in self._ls(rc, f"{self._root()}/{name}")}
+            found = sorted(listed.values(), key=lambda b: b["name"], reverse=True)
         except CloudError as e:
             self._failed(str(e))
             raise
@@ -1255,8 +1268,12 @@ class Cloud:
         if dest.exists():
             return dest
         rc = self._rc()
-        folder = f"{self._root()}/{self._folder(rc, root)}"
-        listed = {b["name"]: b for b in self._ls(rc, folder)}
+        folder, listed = "", {}
+        for its in reversed(self._folders_there(rc, root)):
+            folder = f"{self._root()}/{its}"
+            listed = {b["name"]: b for b in self._ls(rc, folder)}
+            if name in listed:
+                break
         if name not in listed:
             raise CloudError("that backup isn't in the cloud any more")
         import shutil
