@@ -119,7 +119,7 @@ STATIC["/fonts/OFL.txt"] = ("fonts/OFL.txt", "text/plain; charset=utf-8")
 
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; "
-                               f"script-src 'self' {own_script("index.html")}; connect-src 'self'; frame-ancestors 'none'",
+                               f"script-src 'self' {own_script('index.html')}; connect-src 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
