@@ -9,12 +9,14 @@ UI stays responsive while it happens.
 
 from __future__ import annotations
 
+import contextlib
 import faulthandler
 import json
 import logging
 import os
 import re
 import signal
+import subprocess
 import sys
 import threading
 import time
@@ -455,7 +457,7 @@ class Daemon:
             self.check_for_updates(force=True)
             if not self.m.lock.installed:
                 raise RuntimeError("no server could be installed yet; see the Updates page")
-            if self.proc and self.proc.running:  # the install left it running
+            if self._is_up(before):  # the install left it running
                 self._forget_failed_start()
                 return "installed and started"
             if self._stopped_since(before):
@@ -463,7 +465,7 @@ class Daemon:
             why = ""
         else:
             why = self._before_start()
-            if self.proc and self.proc.running:
+            if self._is_up(before):
                 self._forget_failed_start()
                 if why:  # (it's the version from before that runs)
                     return f"started\n{why + self._stays + self._say_aside()}"
@@ -492,6 +494,17 @@ class Daemon:
         """Lines on your own files that were kept, switched off, for the message of the first start that works after it."""
         said, self._aside = self._aside.strip("\n"), ""
         return f"\n{said}" if said else ""
+
+    def _is_up(self, before) -> bool:
+        """Whether the server runs that an update or an install may have started, in place of ``before``. One that "stop"
+        was used on is still saving its world: how that ends is waited for (#828)."""
+        proc = self.proc
+        if proc is None or not proc.running:
+            return False
+        if proc is not before and proc.told_to_stop:
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                proc.proc.wait(self.m.config.server.stop_timeout)
+        return proc.running
 
     def _stopped_since(self, before) -> bool:
         """Whether the server that an update or an install has just started, in place of ``before``, was up and then ended

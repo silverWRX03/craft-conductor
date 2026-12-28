@@ -2,6 +2,7 @@
 
 import datetime
 import textwrap
+import threading
 import time
 
 import pytest
@@ -373,8 +374,13 @@ def held(server, monkeypatch):
         def f(*a, **k):
             if ends and d.job and d.proc.running and d.proc.ready.is_set():
                 how, p = ends.pop(), d.proc
-                p.send("stop") if how == "stop" else server.prints(how)
-                wait_for(lambda: not p.running, 30)
+                if how == "saves its world":
+                    (server.dir / "saving").write_text("")
+                p.send("stop") if how in ("stop", "saves its world") else server.prints(how)
+                if how == "saves its world":
+                    threading.Timer(3, server.prints, [ENDS]).start()
+                else:
+                    wait_for(lambda: not p.running, 30)
             return real(*a, **k)
         return f
     monkeypatch.setattr(d.m, "check", first(d.m.check))
@@ -435,6 +441,21 @@ def test_typed_while_the_start_still_finishes_an_update(server, modrinth, held, 
     assert d.m.lock.minecraft == ("1.21.2" if what == "new Minecraft" else "1.21.1") and not d.m.lock.needed
     assert [m.key for m in d.m.lock.mods] == (["modrinth:AAA"] if what in ("start", "restart", "update") else [])
     s.start()  # (Start brings it back)
+
+
+@pytest.mark.parametrize("what", ["start", "restart"])
+def test_the_world_is_still_being_saved_when_the_start_is_over(server, modrinth, held, what):
+    """The note said "updated and started" (#828)."""
+    d = server.d
+    if what == "start":
+        d.stop_server()
+    assert server.c.post("/api/servers/alpha/mods/add", {"source": "modrinth", "id": "goodmod"})[0] == 200
+    wait_for(lambda: not d.job, 30)
+    held.append("saves its world")
+    d.last_job = None
+    assert server.c.post(f"/api/servers/alpha/server/{what}", {})[0] == 200
+    wait_for(lambda: d.last_job and not d.job, 90)
+    assert not held and d.last_job["message"] == OFF and d.state == "stopped" and not d.want_running, d.last_job
 
 
 def test_a_crash_while_the_start_still_finishes_an_update(server, modrinth, held):
