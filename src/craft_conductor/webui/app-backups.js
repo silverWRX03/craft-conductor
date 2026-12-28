@@ -269,7 +269,8 @@ views.backups = () => {
 
 views.java = () => {
   const body = h("div");
-  const names = (list) => listNames(list);
+  // (`others`: servers this person wasn't invited to, which have no name here)
+  const names = (list, others) => listNames([...list, ...(others ? [others === 1 ? t("another server") : tf("{n} other servers", { n: others })] : [])]);
   const use = (b, okMessage = "Saved. Applies at the next start.") => act(() => api("/api/java/use", { method: "POST", body: b }), okMessage).then(load);
   // A newer Java than Minecraft asks for: used only when you say so (some loaders and older mods break on one).
   const useNewer = async (major, path) => {
@@ -284,7 +285,7 @@ views.java = () => {
       [8, 11, 16, 17, 21, 25].map((v) => h("option", { value: String(v) }, `Java ${v}`)));
     pick.value = r.forced ? String(r.forced) : "auto";
     const major = h("input", { type: "number", min: 8, max: 99, value: r.required || 21, class: "narrow", "aria-label": "Java version to install" });
-    const others = c && c.also && c.also.length ? h("span", { class: "muted" }, " · also used by ", h("span", { translate: "no" }, names(c.also))) : null;
+    const others = c && c.also && c.also.length + (c.others || 0) ? h("span", { class: "muted" }, " · also used by ", h("span", { translate: "no" }, names(c.also, c.others))) : null;
     // (a folder in a sentence: the whole sentence is translated; the word before the folder alone read as a time, "a las": #535)
     const ownJava = (path) => tfNodes("{java} at {path}", { java: h("strong", {}, "Your own Java"), path: h("code", {}, path) });
     const using = !c ? "—"
@@ -314,11 +315,11 @@ views.java = () => {
       h("td", {}, String(s.major)),
       h("td", {}, h("span", { class: "tag" }, j.release), j.newest ? null : h("span", { class: "small muted" }, j.running ? " older: a running server still uses it (removed after it restarts)" : " older: removed soon")),
       h("td", {}, j.bytes ? fmtBytes(j.bytes) : "—"),
-      h("td", {}, j.newest ? (s.used_by.length ? names(s.used_by) : h("span", { class: "muted" }, "no server")) : ""),
-      h("td", {}, j.newest && !s.used_by.length ? h("button", { class: "btn small ghost", onclick: async () => {
+      h("td", {}, j.newest ? (s.used_by.length + (s.others || 0) ? names(s.used_by, s.others) : h("span", { class: "muted" }, "no server")) : ""),
+      h("td", {}, j.newest && !s.used_by.length && !s.others ? h("button", { class: "btn small ghost", onclick: async () => {
         if (await ask(tf("Remove the shared Java {major}?", { major: s.major }), { ok: "Remove", danger: true })) act(() => api("/api/java/remove", { method: "POST", body: { major: s.major } }), "Removed").then(load);
       } }, "Remove") : null))));
-    const savedBytes = r.shared.reduce((sum, s) => sum + (s.releases[0].bytes || 0) * Math.max(0, s.used_by.length - 1), 0);
+    const savedBytes = r.shared.reduce((sum, s) => sum + (s.releases[0].bytes || 0) * Math.max(0, s.used_by.length + (s.others || 0) - 1), 0);
     const shared = card(["Shared Java", infoTip("One copy of each Java version for every server on this computer. A running server keeps its Java until it restarts; an older release is removed once no server runs on it.")],
       h("p", { class: "muted small" }, h("code", {}, r.store), " ", folderBtn("java", "Open it")),
       r.shared.length ? h("table", {},

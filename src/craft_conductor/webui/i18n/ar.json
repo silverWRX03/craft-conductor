@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "يدوي",
   "no server": "لا يوجد خادم",
+  "another server": "خادم آخر",
+  "{n} other servers": "{n} من الخوادم الأخرى",
   "not found": "غير موجود",
   "off": "متوقف",
   "online": "متصل",

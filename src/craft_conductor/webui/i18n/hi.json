@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "हाथ से",
   "no server": "कोई सर्वर नहीं",
+  "another server": "कोई दूसरा सर्वर",
+  "{n} other servers": "{n} दूसरे सर्वर",
   "not found": "नहीं मिला",
   "off": "बंद",
   "online": "ऑनलाइन",

@@ -196,6 +196,9 @@ class Plan:
         return c
 
 
+MOVED = "(moved off the server)"  # (how that reason ends)
+
+
 def now_players(key: str, name: str, config: str | None, dependency_of: str | None = None) -> Blocker:
     return Blocker(key, name, f"{name} is in players' mods only (moved off the server)", False, dependency_of,
                    client_only=True, config=config)

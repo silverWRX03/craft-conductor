@@ -55,7 +55,7 @@ from .mods import ModError, ModFile, Unavailable
 from .mods.base import safe_file_name
 from .mods.curseforge import CurseForgeProvider
 from .mods.modrinth import ModrinthProvider, keep_buildable
-from .planner import DATAPACK_LOADERS, lowest
+from .planner import DATAPACK_LOADERS, MOVED, lowest
 from .players import PlayerError, Players, broadcast_text
 from .properties import number, read_properties, server_name, write_properties
 from .removal import rmtree
@@ -4361,9 +4361,10 @@ class Api:
             "held": {k: {"version": pin.version, "number": next((x.version_number for x in lk.mods
                                                                    if x.key == k and x.version_id == pin.version), "")}
                      for k, pin in self.m.config.pins.items()},
-            # not installed, and why; the ones only players run can go in players' mods (or are there: "players")
+            # not installed, and why; the ones only players run can go in players' mods (or are there: "players"). One that was
+            # moved there, and has been set to Both or Server since, goes in at the next update (#815)
             "skipped": [{"key": k, "reason": v, "name": lk.client_only.get(k, ""), "client_only": k in lk.client_only}
-                        for k, v in lk.skipped.items()],
+                        for k, v in lk.skipped.items() if k in self.m.config.client.only or not v.endswith(MOVED)],
             "players_only": self.m.config.client.only,  # moved to players' mods: never on the server
             "players_skip": self.m.config.client.skip,  # set to Server: not in friends' download
             "unmanaged": self.m.unmanaged_jars(),
@@ -6566,6 +6567,11 @@ class Api:
             self._old_java_size = cached = (key, size)
         return old, cached[1]
 
+    def _java_users(self, key: str, users: list[dict]) -> dict:
+        """The servers' names, and their ids: an invited person sees only their own servers' names (access.server_answer)."""
+        ids = {str(d.m.config.root): sid for sid, d in list(self.web.hub.daemons.items())}
+        return {key: [u.get("name") or Path(u["root"]).name for u in users], f"{key}_ids": [ids.get(str(u["root"]), "") for u in users]}
+
     def java(self, q, b) -> dict:
         jm, lk = self.m.java, self.m.lock
         choice = None
@@ -6574,15 +6580,15 @@ class Api:
                 c = jm.choose(lk.java_major, offers=True)
                 choice = {"source": c.source, "binary": c.binary, "major": c.major, "wanted": c.wanted,
                           "release": c.release, "note": c.note,
-                          "also": [u.get("name") or Path(u["root"]).name for u in jm.users_of(c)] if c.binary else [],
+                          **self._java_users("also", jm.users_of(c) if c.binary else []),
                           "newer": [{"major": f.info.major, "path": f.path, "source": f.source} for f in c.newer]}
             except JavaError as e:
                 choice = {"source": "missing", "note": str(e), "also": [], "newer": []}
         users = jm.store.users()
         shared = []
         for major, rels in jm.store.releases().items():
-            used = [u.get("name") or Path(u["root"]).name for u in users if u.get("shared") and u.get("major") == major]
-            shared.append({"major": major, "used_by": used, "releases": [
+            used = [u for u in users if u.get("shared") and u.get("major") == major]
+            shared.append({"major": major, **self._java_users("used_by", used), "releases": [
                 {"release": j.release, "path": str(j.binary), "bytes": j.size, "running": bool(jm.store.running(j)),
                  "newest": i == 0} for i, j in enumerate(rels)]})
         old, old_bytes = self._old_java()

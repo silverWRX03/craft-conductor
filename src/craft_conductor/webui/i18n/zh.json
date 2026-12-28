@@ -2920,6 +2920,8 @@
   "logs/latest.log": "logs/latest.log",
   "manual": "手动",
   "no server": "没有服务器",
+  "another server": "另一个服务器",
+  "{n} other servers": "另外 {n} 个服务器",
   "not found": "未找到",
   "off": "关",
   "online": "在线",

@@ -555,6 +555,13 @@ STATUS_SCRUBBED = ("job", "last_job", "problem")
 SETTINGS_OWNER_ONLY = tuple(k for k, need in SETTING_NEEDS.items() if OWNER in need)
 
 
+def _own_servers(subject: Subject, entry: dict, key: str) -> dict:
+    """``entry`` with only the names of servers this person was invited to under ``key``; "others": how many more there are."""
+    names, ids = entry.get(key) or [], entry.get(f"{key}_ids") or []
+    seen = [n for n, sid in zip(names, ids) if sid and subject.sees(sid)]
+    return {**{k: v for k, v in entry.items() if k != f"{key}_ids"}, key: seen, "others": len(names) - len(seen)}
+
+
 def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     """Cut a server route's answer down for an invited person (``roots``: the server's folders)."""
     if subject.is_owner or not isinstance(result, dict):
@@ -570,7 +577,9 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
     if path == "/api/java":  # (its path is what choosing it sends back: java_use)
-        return _scrub(result, hide=_hide_known)
+        shared, choice = result.get("shared"), result.get("choice")
+        return _scrub({**result, **({"shared": [_own_servers(subject, x, "used_by") for x in shared]} if shared else {}),
+                       **({"choice": _own_servers(subject, choice, "also")} if choice else {})}, hide=_hide_known)
     if path == "/api/setup" and "server_dir" in result:
         # (whose port a modpack wanted: that may be a server this person wasn't invited to)
         return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots),
