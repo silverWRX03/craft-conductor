@@ -48,6 +48,56 @@ def test_the_mod_to_blame_gets_a_button():
     assert e["cause"] == "mod" and e["actions"] == [{"kind": "remove-mod", "filename": "lithium.jar", "name": "Lithium", "label": "Remove Lithium"}]
 
 
+def crash(*frames, error="java.lang.IllegalStateException: boom"):
+    """How Minecraft 26.1 and later (Log4j 2.25) says it: without the files' names."""
+    return ["[14:03:11] [Server thread/INFO]: alice joined the game",
+            "[14:03:12] [Server thread/ERROR]: Encountered an unexpected exception", error, *(f"\tat {x}" for x in frames),
+            "\tat knot//net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1002)",
+            "\tat net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:796)",
+            "\tat java.base/java.lang.Thread.run(Unknown Source)",
+            "[14:03:12] [Server thread/ERROR]: This crash report has been saved to: /srv/crash-reports/crash-1-server.txt",
+            "[14:03:12] [Server thread/INFO]: Stopping server"]
+
+
+@pytest.fixture
+def three_mods(tmp_path):
+    for name, classes in {"boom": ["com/example/Boom", "shaded/Lib"], "other": ["org/other/Bus", "shaded/Lib", "net/minecraft/server/MinecraftServer"],
+                          "calm": ["com/calm/Calm"]}.items():
+        (tmp_path / "mods").mkdir(exist_ok=True)
+        with zipfile.ZipFile(tmp_path / "mods" / f"{name}-1.0.jar", "w") as z:
+            z.writestr("fabric.mod.json", f'{{"id": "{name}", "name": "{name.capitalize()} Mod"}}')
+            for x in classes:
+                z.writestr(f"{x}.class", b"")
+    return tmp_path
+
+
+@pytest.mark.parametrize("frames, blamed", [
+    (["com.example.Boom.lambda$onInitialize$0(Boom.java:14)"], ["Boom Mod"]),
+    (["knot//com.example.Boom.tick(Boom.java:14)", "knot//shaded.Lib.run(Lib.java:3)"], ["Boom Mod"]),
+    (["com.example.Boom$$Lambda/0x000000000eefaf48.run(Unknown Source)", "org.other.Bus.post(Bus.java:3)", "com.example.Boom.tick(Boom.java:1)"],
+     ["Other Mod", "Boom Mod"]),
+    (["shaded.Lib.run(Lib.java:3)"], []),  # (in two of them: which one's it is, nobody knows)
+    ([], []),
+])
+def test_newer_minecraft_doesnt_name_the_file_beside_an_errors_lines(three_mods, frames, blamed):
+    got = explain.explain(crash(*frames), three_mods)
+    assert [a["name"] for a in (got or {}).get("actions", [])] == blamed, got
+    if len(blamed) == 1:
+        assert got["title"] == f"{blamed[0]} stopped the server" and got["actions"][0]["kind"] == "disable-jar" and "com.example.Boom" in got["evidence"]
+
+
+def test_an_error_that_a_mod_got_over_blames_nobody_there_either(three_mods):
+    calm = ["[14:00:00] [Server thread/ERROR]: Calm couldn't read its settings", "java.io.IOException: x", "\tat com.calm.Calm.read(Calm.java:3)"]
+    assert [a["name"] for a in explain.explain(calm + crash("com.example.Boom.tick(Boom.java:14)"), three_mods)["actions"]] == ["Boom Mod"]
+    assert explain.explain([*calm, "[14:00:05] [Server thread/INFO]: alice joined the game"], three_mods) is None
+
+
+def test_players_parts_are_known_there_too(three_mods):
+    error = "java.lang.NoClassDefFoundError: net/minecraft/client/Minecraft"
+    got = explain.explain(crash("com.example.Boom.tick(Boom.java:14)", error=error), three_mods)
+    assert (got["cause"], [a["kind"] for a in got["actions"]]) == ("players-only", ["jar-to-players", "disable-jar"]), got
+
+
 def test_a_start_with_damaged_mod_files_says_what_minecraft_said(hub_env):
     """It said "Error -3 while decompressing data", and What went wrong stayed empty."""
     hub, c = hub_env

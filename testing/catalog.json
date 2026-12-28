@@ -10612,7 +10612,7 @@
   {
     "id": 1223,
     "section": "0.31.5 candidate fixes",
-    "step": "On a stopped Fabric server (Minecraft 26.3) without Balm and Shogi, put Waystones' jar in its mods folder by hand and press Start. The Dashboard names both balm and shogi; press the Add button, then Start: both are in the mods folder and the server runs. Stop it, delete Balm's jar from the mods folder, Start, press Add balm, Start: the jar is back and the server runs. Turn Auto-update off (Settings), take Shogi off on the Mods page and update, then Start, Add shogi, Start: it runs. (#582)",
+    "step": "On a stopped Fabric server (Minecraft 26.3) without Balm and Shogi, put Waystones' jar in its mods folder by hand and press Start. The Dashboard names both balm and shogi; press the Add button, then Start: both are in the mods folder and the server runs. Stop it, delete Balm's jar from the mods folder, Start, press Add balm, Start: the jar is back and the server runs. Turn Auto-update off (Settings), take Shogi off on the Mods page and update: it stays installed, and the message says that Waystones needs it. Stop the server, delete Shogi's jar from the mods folder, Start, press Add shogi, Start: the jar is back and the server runs. (#582)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
@@ -11806,7 +11806,7 @@
   {
     "id": 1387,
     "section": "0.31.5 candidate fixes",
-    "step": "Make a throwaway server with a world of a few thousand files (or a few GB) and a backups folder that you set for it in its craft-conductor.toml ([backups] dir, a full path), make two backups and export it. Press Import a server… on the server list and pick that export; while it says Unpacking…, quit Craft Conductor. Open it again: only the first server is on the list, its two backups are still there, and the servers folder has no folder of the import (nor one named .new) after a minute. Import it again and let it finish: it's on the list once, starts with the whole world, and its Backups page doesn't list the first server's backups. Do the same once more, but end Craft Conductor in Task Manager instead of quitting. (#745)",
+    "step": "Make a throwaway server with a world of a few thousand files (or a few GB) and a backups folder that you set for it in its craft-conductor.toml ([backups] dir, a full path), make two backups and export it. Press Import a server… on the server list and pick that export; while it says Unpacking…, quit Craft Conductor. Open it again: its two backups are still there, and either nothing of the import is (no folder of it in the servers folder, nor one named .new, after a minute) or, if Craft Conductor finished it before it closed, the whole server is on the list once and starts with its world. Never a part of it. (Delete that one before you go on.) Import it again and let it finish: it's on the list once, starts with the whole world, and its Backups page doesn't list the first server's backups. Do the same once more, but end Craft Conductor in Task Manager instead of quitting. (#745)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

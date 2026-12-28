@@ -13,17 +13,21 @@ patterns and maps what it finds (mod ids, jar names) to the installed mods:
 * Mixins: "Mixin [x.mixins.json:... from mod x]" (or "...] from mod x") / "Mixin apply for mod x failed"
 * Paper plugins: "Could not load 'plugins/x.jar'", "Error occurred while enabling X"
 * crash reports: "Suspected Mod(s):", "Mod File: .../x.jar"
-* stack traces naming a jar: "[x.jar:?]" or "(x.jar)", or a mod (NeoForge and Forge: "TRANSFORMER/x@1.0/")
+* stack traces naming a jar: "[x.jar:?]" or "(x.jar)", or a mod (NeoForge and Forge: "TRANSFORMER/x@1.0/"); Minecraft 26.1
+  and later don't name the jar: the one that has the class, then (traced)
 """
 
 from __future__ import annotations
 
+import functools
 import re
+import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import pinghelper
 
+IN_TRACE = "it appears in the error's stack trace"
 # Each rule: a pattern and which group holds a mod id or name ("id") or a jar file ("jar").
 RULES: list[tuple[re.Pattern, str, str]] = [
     # (#672: "damaged" when Java's error about a zip is in the same message, right there or further down. The path goes by
@@ -51,10 +55,14 @@ RULES: list[tuple[re.Pattern, str, str]] = [
     (re.compile(r"Error occurred while enabling ([\w.-]+)"), "id", "the plugin failed to start"),
     (re.compile(r"Suspected Mods?: ([^\n]+)"), "list", "the crash report suspects it"),
     (re.compile(r"Mod File: [^\n]*?([^/\\\n]+\.jar)"), "jar", "the crash report points at its file"),
-    (re.compile(r"[\[(]([\w.+-]+\.jar)[:\])]"), "jar", "it appears in the error's stack trace"),
-    (re.compile(r"\b(?:TRANSFORMER|MC-BOOTSTRAP|SECURE-BOOTSTRAP|GAME)/([a-z][a-z0-9_.-]*)@"), "id",
-     "it appears in the error's stack trace"),
+    (re.compile(r"[\[(]([\w.+-]+\.jar)[:\])]"), "jar", IN_TRACE),
+    (re.compile(r"\b(?:TRANSFORMER|MC-BOOTSTRAP|SECURE-BOOTSTRAP|GAME)/([a-z][a-z0-9_.-]*)@"), "id", IN_TRACE),
 ]
+# A line of a stack trace, and its class: "at knot//com.example.Mod.tick(Mod.java:10)". Not Java's, Minecraft's, the loaders'
+# or a common library's: those are in the mods' files at most as copies.
+FRAME = re.compile(r"^[ \t]+at (?:\S*/)?(?!(?:javax?|jdk|sun|com\.sun|net\.minecraft|com\.mojang|net\.fabricmc|net\.minecraftforge|net\.neoforged|"
+                   r"org\.quiltmc|org\.spongepowered|cpw\.mods|io\.netty|it\.unimi|org\.apache|org\.slf4j|com\.google|kotlinx?|scala)\.)"
+                   r"([^\s(/]+)\.[^\s(./]+\(", re.M)
 SKIP_IDS = {"minecraft", "java", "fabricloader", "fabric", "forge", "neoforge", "quilt_loader", "mixinextras", "unknown"}
 
 
@@ -217,3 +225,38 @@ def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: f
                     if token:
                         add(token.group(2) or token.group(1), reason, evidence)
     return Diagnosis(list(found.values()))
+
+
+@functools.lru_cache(maxsize=2048)
+def _classes_in(jar: str, changed: float, classes: tuple[str, ...]) -> frozenset[str]:
+    """Which of these classes a mod's file has (not the ones in a library inside it)."""
+    try:
+        with zipfile.ZipFile(jar) as z:
+            return frozenset(x for x in classes if x.replace(".", "/") + ".class" in z.NameToInfo)
+    except (OSError, ValueError, zipfile.BadZipFile):
+        return frozenset()
+
+
+def traced(message: str, server_dir: Path | None, mods=()) -> list[Suspect]:
+    """The mods whose code is in an error's stack trace, by its classes: Minecraft 26.1 and later don't say which file
+    each line is from (#827). A class that's in more than one mod's file says nothing about any of them."""
+    from .configs import jar_mods, jars
+    lines = {}  # class -> its first line
+    for m in FRAME.finditer(message):
+        lines.setdefault(m.group(1), message[m.start():].lstrip().split("\n", 1)[0].rstrip())
+    if not lines or server_dir is None:
+        return []
+    has: dict[str, list[Path]] = {}
+    for jar in jars(server_dir) + _helper_jars(server_dir):
+        try:
+            for x in _classes_in(str(jar), jar.stat().st_mtime, tuple(lines)):
+                has.setdefault(x, []).append(jar)
+        except OSError:  # (gone meanwhile)
+            continue
+    out: dict[str, Suspect] = {}
+    for x, evidence in lines.items():
+        if len(has.get(x, ())) == 1 and (jar := has[x][0]).name not in out:
+            mod_id, name = next(iter(jar_mods(jar)), (jar.stem, jar.stem))
+            name = next((m.name for m in mods if m.filename == jar.name), name)
+            out[jar.name] = Suspect(name, IN_TRACE, evidence, mod_id=mod_id, filename=jar.name)
+    return list(out.values())

@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 from . import pinghelper
-from .diagnose import Suspect, diagnose
+from .diagnose import Suspect, diagnose, traced
 from .doctor import foreign_address
 from .properties import read_properties
 
@@ -132,7 +132,7 @@ def _ended_by(text: str) -> list[str]:
 
 def _named(message: str, server_dir, mods) -> list[Suspect]:
     """The mods that this message alone is about (no crash report)."""
-    return diagnose(message.split("\n"), server_dir, mods).suspects
+    return diagnose(message.split("\n"), server_dir, mods).suspects or traced(message, server_dir, mods)
 
 
 def _players_only(text: str, suspect: Suspect, ended: list[str], server_dir, mods) -> tuple[str, bool]:
@@ -330,6 +330,8 @@ def explain(lines: list[str], server_dir=None, mods=(), since: float = float("in
     ended = _ended_by(text)
     # (a mod got over the newer Java's error, so others may have got over theirs: only what ended it counts, and its crash report)
     d = diagnose("\n".join(ended).split("\n") if java else lines, server_dir, mods, since=since)
+    d.suspects += [s for x in ended for s in _named(x, server_dir, mods) if (s.filename or s.mod_id) not in
+                   [y.filename or y.mod_id for y in d.suspects]]
     if d.suspects:
         # (one that's only in an error printed earlier comes after the ones that what ended it is about: it may have
         # stopped nothing, #620)

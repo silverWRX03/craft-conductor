@@ -242,6 +242,7 @@ its fix will say which version it's in.
 - A mod file that's damaged is named under **What went wrong**, with the button that removes it, on NeoForge for newer Minecraft versions too (#824).
 - A stopped server shows nobody online, also after Minecraft crashed or was ended with players on (#825).
 - A new server's setup that was refused once, because an earlier try couldn't be undone: what was taken off the form, added or changed before that counts at the next try (#826).
+- A mod that stops a running Fabric server is named under **What went wrong** on Minecraft 26.1 and later too (#827).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
