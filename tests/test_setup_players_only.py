@@ -131,6 +131,12 @@ def cases():
         out[f"{a} and {b} over players' parts"] = each_failed((a, REFUSES), (b, REFUSES))
         along = f"\tSuppressed: {SCREEN}\n\t\tat knot//com.x.Main.onInitialize(Main.java:4)\n\tCaused by: {SCREEN}\n\t\t... 7 more\n"
         out[f"{a}, and another's error along with it"] = fabric(a, OTHER, more=along)
+    for loader in ("neoforge", "forge"):  # (a class on the way that another mod changed: #812, Controlify and Not Enough Crashes in the Actium modpack)
+        for mod, other in (("create", "createdeco"), ("createdeco", "create")):
+            changed = f"\tat TRANSFORMER/minecraft@26.2/net.minecraft.server.Main.main(Main.java:117) [minecraft-server-patched.jar:?] {{neoforge:mixin[APP:{other}.mixins.json:MixinMain from mod {other}]}}"
+            for what, error in (("players' parts", REFUSES), ("something else", OTHER)):
+                out[f"{loader}, {mod} over {what}, {other} changed Minecraft"] = LOADERS[loader][0](mod, error).rstrip("\n") + "\n" + changed
+                out[f"{loader}, {mod} over {what} in the list, {other} changed Minecraft"] = each_failed((mod, error)).replace("\tat net.neoforged.fml.ModLoader.waitForFuture", f"{changed}\n\tat net.neoforged.fml.ModLoader.waitForFuture")
     for name, mod_id, _ in MODS:
         for said in ("{} is a client-side only mod, it does nothing here", "({}) {} only works on the client", "{} Extra is a client-side only mod", "More {} is a client only mod"):
             out[f"{name}: {said}"] = f"[12:00:00] [main/WARN]: {said.format(*[mod_id, name] if said.startswith('(') else [name])}\n" + fabric(mod_id, OTHER)

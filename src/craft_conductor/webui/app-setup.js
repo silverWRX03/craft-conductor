@@ -452,6 +452,7 @@ const THE_START_FAILED = /(?:^|\]: )(?:Failed to start the minecraft server|Enco
 const ON_THE_WAY_OUT = /^[^\n]*(?:crash report|Stopping (?:the )?server|Saving (?:players|worlds|chunks)|(?:chunks|dimensions) are saved|Closing FML Loader|Clearing ModLoader)/i;
 const ALONG_WITH_IT = /\n[ \t]+Suppressed: [^\n]*(?:\n[ \t]+[^\n]*)*/g;  // (Fabric: another mod's error, without its name)
 const WHOSE_MESSAGE = /ModID: ([\w.-]+)|provided by '([\w.-]+)'|\(([\w.-]+)\) has failed to load|from mod ([\w.-]+)|apply for mod ([\w.-]+) failed/gi;
+const OF_THE_TRACE = /^\s+at .*$/gm;  // (NeoForge writes behind these whose changes are in that class: "{neoforge:mixin[... from mod x]}", #812)
 const TOLD_LINES = 20;  // (Minecraft's last ones, in start_server's message; the line it's about comes before them when it's older)
 function setupStartFailedOver(lines) {
   const said = [];
@@ -487,7 +488,7 @@ function setupPlayersOnlyMod(message) {
   if (!mod || mine.some((m) => m.key !== mod.key)) return null;  // (two of that name: it could be either)
   const is = (id, m) => id === m.slug.toLowerCase() || (!!norm(id) && norm(id) === norm(m.name));
   const anothers = (id) => !is(id, mod) && all.some((m) => is(id, m));
-  const ids = (x) => [...x.matchAll(WHOSE_MESSAGE)].map((m) => m.slice(1).find(Boolean).toLowerCase());
+  const ids = (x) => [...x.replace(OF_THE_TRACE, "").matchAll(WHOSE_MESSAGE)].map((m) => m.slice(1).find(Boolean).toLowerCase());
   const lines = text.split("\n"), { said, over } = setupStartFailedOver(lines);
   // (whose error it was, as far as that's said: no name's in it when its first words are too old, or when this mod is blamed for another message)
   const reached = (lines.length > TOLD_LINES && CLIENT_ONLY_CRASH.test(lines[0])) || over.some((x) => CLIENT_ONLY_CRASH.test(x.replace(ALONG_WITH_IT, ""))
