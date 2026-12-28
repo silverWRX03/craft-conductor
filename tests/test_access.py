@@ -337,7 +337,7 @@ def test_the_java_page_names_only_the_servers_a_person_was_invited_to(hub_env, t
     monkeypatch.setattr(type(store), "releases", lambda self: {17: [java]})
     monkeypatch.setattr(type(store), "running", lambda self, release: [])
     page = lambda who: who.get("/api/servers/alpha/java")[1]  # noqa: E731
-    assert page(c)["shared"][0]["used_by"] == ["Alpha", "Beta's secret", "Gone"]
+    assert page(c)["shared"][0]["used_by"] == ["Alpha", "Beta's secret", "Gone"] and "_ids" not in json.dumps(page(c))
     sam, _ = invite(hub, c, "Sam", {"alpha": ["status.view", "runtime.configure"]})
     mine = page(sam)
     assert (mine["shared"][0]["used_by"], mine["shared"][0]["others"]) == (["Alpha"], 2)

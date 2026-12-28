@@ -561,14 +561,22 @@ SETTINGS_OWNER_ONLY = tuple(k for k, need in SETTING_NEEDS.items() if OWNER in n
 
 
 def _own_servers(subject: Subject, entry: dict, key: str) -> dict:
-    """``entry`` with only the names of servers this person was invited to under ``key``; "others": how many more there are."""
+    """``entry`` with only the names of servers this person was invited to under ``key``; "others": how many more there are.
+    (The owner sees them all.)"""
     names, ids = entry.get(key) or [], entry.get(f"{key}_ids") or []
+    entry = {k: v for k, v in entry.items() if k != f"{key}_ids"}
+    if subject.is_owner:
+        return entry
     seen = [n for n, sid in zip(names, ids) if sid and subject.sees(sid)]
-    return {**{k: v for k, v in entry.items() if k != f"{key}_ids"}, key: seen, "others": len(names) - len(seen)}
+    return {**entry, key: seen, "others": len(names) - len(seen)}
 
 
 def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     """Cut a server route's answer down for an invited person (``roots``: the server's folders)."""
+    if path == "/api/java" and isinstance(result, dict):
+        shared, choice = result.get("shared"), result.get("choice")
+        result = {**result, **({"shared": [_own_servers(subject, x, "used_by") for x in shared]} if shared else {}),
+                  **({"choice": _own_servers(subject, choice, "also")} if choice else {})}
     if subject.is_owner or not isinstance(result, dict):
         return result
     if path == "/api/status":
@@ -582,9 +590,7 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     if path == "/api/settings":
         return {k: v for k, v in result.items() if k not in SETTINGS_OWNER_ONLY}
     if path == "/api/java":  # (its path is what choosing it sends back: java_use)
-        shared, choice = result.get("shared"), result.get("choice")
-        return _scrub({**result, **({"shared": [_own_servers(subject, x, "used_by") for x in shared]} if shared else {}),
-                       **({"choice": _own_servers(subject, choice, "also")} if choice else {})}, roots, _hide_known)
+        return _scrub(result, roots, _hide_known)
     if path == "/api/setup" and "server_dir" in result:
         # (whose port a modpack wanted: that may be a server this person wasn't invited to)
         return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots),
