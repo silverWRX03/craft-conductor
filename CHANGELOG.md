@@ -4,7 +4,7 @@ What changed in each version of craft-conductor, newest first. Bugs are listed t
 them. Found a new one? [Report it](https://github.com/silverWRX03/craft-conductor/issues/new/choose);
 its fix will say which version it's in.
 
-## 0.31.5 (not released yet)
+## 0.31.5 (2026-12-28)
 
 **Changed**
 - The page your friends see when they open your invite link has the same Modern look as the app now, dark or light like their computer. It's on the website, so it works for links you've already sent.
