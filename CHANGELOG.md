@@ -245,6 +245,8 @@ its fix will say which version it's in.
 - A mod that stops a running Fabric server is named under **What went wrong** on Minecraft 26.1 and later too (#827).
 - **stop** typed while a start still finishes an update: the note says that the server stays off, also while its world is being saved (#828).
 - **Refresh public IP** pressed again within five minutes gave the address from before, though it had changed (#829).
+- When a mod file of your own crashed the running server, the Dashboard's **Move … to players' mods** and **Switch … off** say that the server has to be stopped first (#830).
+- The password's rules on the invite page, and where you set the password for other devices, are in the page's language (#831).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
