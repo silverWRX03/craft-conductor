@@ -351,6 +351,8 @@ class JoinUI:
         from .join import parse_invite
         invite = parse_invite(text)
         with self._lock:
+            if self.running:  # (picked in another tab: what's being set up stays the page's server, #795)
+                raise RuntimeError("already setting things up")
             self.invite, self.pack, self.pack_error, self.memory = invite, None, "", None
             self.joiner = self._joiner_for(invite)
         self.load_pack()
@@ -537,20 +539,21 @@ class JoinUI:
             self.results = []
             self.lines = []     # (only this setup's lines: not the last server's, #475)
             self.run_id += 1
+            invite, joiner = self.invite, self.joiner  # (this server's, to the end)
 
         def work():
             try:
-                self._say(f"Setting up Minecraft {self.pack['minecraft']} for {label}")
+                self._say(f"Setting up Minecraft {pack['minecraft']} for {label}")
                 for note in notes:
                     self._say(note)
-                self.results = self.joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
-                if self.invite and self.invite.fp and any(r.get("ok") for r in self.results):
+                self.results = joiner.run_targets(install_pack, targets, prism_dir=self.prism_dir, out_dir=self.out_dir)
+                if invite and invite.fp and any(r.get("ok") for r in self.results):
                     # (install_pack: without the modpack's file when it couldn't be had, so it's something new later, #618)
-                    done = {**self.pack, "pack_files": install_pack.get("pack_files")}
-                    remember(self.joiner.mc, label, self.invite.code, pack_digest(done),
-                             self.pack.get("server_id"), targets, self.pack.get("link_until"),  # to update it next time
+                    done = {**pack, "pack_files": install_pack.get("pack_files")}
+                    remember(joiner.mc, label, invite.code, pack_digest(done),
+                             pack.get("server_id"), targets, pack.get("link_until"),  # to update it next time
                              [r["launcher"] for r in self.results if not r.get("ok")], own)
-                elif self.note and self.invite is None:
+                elif self.note and invite is None:
                     self.note(self.results)
             except HttpError as e:
                 log.warning("setting up failed: %s", e)
@@ -803,9 +806,10 @@ class JoinUI:
             try:
                 new = parse_invite(invite_text)
                 with self._lock:
-                    self.invite, self.pack, self.pack_error, self.memory, self.results = new, None, "", None, []
-                    self.lines = []
-                    self.joiner = self._joiner_for(new)
+                    if not self.running:  # (nor when it began just now)
+                        self.invite, self.pack, self.pack_error, self.memory, self.results = new, None, "", None, []
+                        self.lines = []
+                        self.joiner = self._joiner_for(new)
             except JoinError as e:
                 log.debug("ignored an invite handed over: %s", e)
         self.open_page()

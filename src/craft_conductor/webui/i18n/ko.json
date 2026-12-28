@@ -3421,6 +3421,7 @@
   "no installable combination found": "설치할 수 있는 조합을 찾지 못함",
   "update available (applies the next time the server starts)": "업데이트 있음(다음에 서버가 시작될 때 적용)",
   "update available (automatic upgrades are off)": "업데이트 있음(자동 업그레이드 꺼짐)",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "아직 아무것도 제거되지 않았습니다. 파일이 준비되면 제거하고 업데이트하기를 다시 선택하세요.",
   "waiting for {n} manual download(s)": "수동 다운로드 {n}개를 기다리는 중",
   "waiting for {n} player(s) to leave": "플레이어 {n}명이 나가기를 기다리는 중",
   "waiting for the update test to finish": "업데이트 테스트가 끝나기를 기다리는 중",

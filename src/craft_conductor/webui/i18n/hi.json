@@ -3421,6 +3421,7 @@
   "no installable combination found": "इंस्टॉल हो सकने वाला कोई मेल नहीं मिला",
   "update available (applies the next time the server starts)": "अपडेट उपलब्ध (सर्वर के अगली बार शुरू होने पर लागू होगा)",
   "update available (automatic upgrades are off)": "अपडेट उपलब्ध (स्वचालित अपग्रेड बंद हैं)",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "अभी कुछ नहीं हटाया गया: फ़ाइलें आ जाने पर, हटाकर अपडेट करना फिर से चुनें।",
   "waiting for {n} manual download(s)": "{n} मैन्युअल डाउनलोड का इंतज़ार",
   "waiting for {n} player(s) to leave": "{n} खिलाड़ियों के जाने का इंतज़ार",
   "waiting for the update test to finish": "अपडेट परीक्षण पूरा होने का इंतज़ार",

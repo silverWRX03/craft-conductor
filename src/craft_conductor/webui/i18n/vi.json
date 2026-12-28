@@ -3421,6 +3421,7 @@
   "no installable combination found": "không tìm thấy tổ hợp nào cài được",
   "update available (applies the next time the server starts)": "có bản cập nhật (áp dụng vào lần khởi động máy chủ tới)",
   "update available (automatic upgrades are off)": "có bản cập nhật (tự động nâng cấp đang tắt)",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "Chưa có gì bị gỡ: khi các tệp đã có, hãy chọn gỡ và cập nhật lại lần nữa.",
   "waiting for {n} manual download(s)": "đang chờ {n} lượt tải thủ công",
   "waiting for {n} player(s) to leave": "đang chờ {n} người chơi rời đi",
   "waiting for the update test to finish": "đang chờ bài thử cập nhật xong",

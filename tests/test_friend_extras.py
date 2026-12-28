@@ -1,6 +1,7 @@
 """A friend's own shaders, resource packs and mods, and what happens when the server updates."""
 
 import json
+import threading
 import zipfile
 
 import pytest
@@ -419,3 +420,32 @@ def test_another_page_while_the_extras_are_looked_up_ends_that_setup(tmp_path, h
     with pytest.raises(ValueError, match="Nothing was changed"):
         ui.setup(["prism"])
     assert not ui.running and ui.lines == []
+
+
+def test_another_server_cant_be_opened_while_one_is_set_up(tmp_path, http, monkeypatch):
+    """Picked in a second tab, it was remembered with the first one's name (#795)."""
+    mc, began, go_on = tmp_path / ".minecraft", threading.Event(), threading.Event()
+    one, two = (join.Invite(f"{x}.example.com", 8766, x[0].upper() * 24, "F" * 43) for x in ("alpha", "beta"))
+    for x, name in ((one, "Alpha"), (two, "Beta")):
+        http.json[f"{x.url}/pack.json"] = pack(name=name, server_id={"Alpha": "a", "Beta": "b"}[name] * 16)
+
+    def targets(self, p, picked, **kw):
+        began.set()
+        assert go_on.wait(20)
+        return [{"launcher": t, "label": t, "ok": True, "message": "ok"} for t in picked]
+    monkeypatch.setattr(join.Joiner, "run_targets", targets)
+    ui = joinui.JoinUI(one, mc_dir=mc, http=http)
+    ui.load_pack()
+    ui.setup(["prism"])
+    assert began.wait(20)
+    try:
+        with pytest.raises(RuntimeError, match="already setting things up"):
+            ui.use_invite(two.code)
+        assert ui.invite is one and ui.pack["name"] == "Alpha"
+        ui.invite, ui.pack = two, pack(name="Beta", server_id="b" * 16)  # (however the page got there, it's Alpha that's set up)
+    finally:
+        go_on.set()
+    wait_for(lambda: not ui.running)
+    assert [(x["name"], x["code"], x["server_id"]) for x in joinui.remembered(mc)] == [("Alpha", one.code, "a" * 16)]
+    ui.use_invite(two.code)  # (once it's done, it opens)
+    assert ui.pack["name"] == "Beta"

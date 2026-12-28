@@ -3421,6 +3421,7 @@
   "no installable combination found": "لم يُعثر على تركيبة قابلة للتثبيت",
   "update available (applies the next time the server starts)": "يتوفر تحديث (يُطبَّق في المرة القادمة التي يبدأ فيها الخادم)",
   "update available (automatic upgrades are off)": "يتوفر تحديث (الترقيات التلقائية متوقفة)",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "لم يُزَل أي شيء بعد: عندما تصبح الملفات جاهزة، اختر الإزالة والتحديث مرة أخرى.",
   "waiting for {n} manual download(s)": "بانتظار {n} من التنزيلات اليدوية",
   "waiting for {n} player(s) to leave": "بانتظار مغادرة {n} من اللاعبين",
   "waiting for the update test to finish": "بانتظار انتهاء اختبار التحديث",

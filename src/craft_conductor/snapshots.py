@@ -86,6 +86,8 @@ def describe(m) -> dict:
     # was, so its note holds the settings and the pack's record from before them (#358).
     before = getattr(m, "settings_before", None)
     toml = before["toml"] if before else text(CONFIG_NAME)
+    if toml and getattr(m, "leaving", None):  # (the mods that go with this update are still in: rolling back to it keeps them)
+        toml = configmod.with_mods(toml, m.leaving["mods"], m.leaving["before"], m.leaving["after"])
     toml, props = _without(toml, props, _secrets(toml, props))  # (never a password or key in a note)
     return {
         "pack": before["pack"] if before else text(PACK_STATE),

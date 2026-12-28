@@ -12036,6 +12036,22 @@
     "source": "added-in-git"
   },
   {
+    "id": 1439,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway Fabric server on an older Minecraft with two mods, one that has a build for the newest Minecraft and one that hasn't: place a block of the second mod in the world. Make the update fail (use the server's port with another program, say). On the Dashboard or the Updates page, press Remove it and update, and confirm. It says that the update failed and was rolled back; the mod is still in Manage Mods, and the page offers the button again. Free the port, stop and start the server: it's on the old Minecraft with both mods, and the block is still there. Press the button again: the update goes in, and the mod is gone from Manage Mods. (#703)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1440,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a friend's page (Craft Conductor opened without an invite) with two servers under Servers you've joined, open the same address in a second tab. In the first tab pick one server and press Add to my launchers; while it's being set up, pick the other server in the second tab: it says already setting things up. When the first is done, the list still has both servers with their own names, and the other one opens. (#795)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
     "id": 1426,
     "section": "0.31.5 candidate fixes",
     "step": "As the owner, choose a folder on another drive for exports and for the second copies of backups. Make an export and a backup of a server, then open its Dashboard, Activity: the lines about them say the full folder. Open the same server as someone you've invited who has the right to export it: the same lines are there, with the name of the file, and [folder hidden] in the place of the folder. The export still downloads for them (that needs the right to export).",

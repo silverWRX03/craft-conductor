@@ -3421,6 +3421,7 @@
   "no installable combination found": "nenhuma combinação instalável encontrada",
   "update available (applies the next time the server starts)": "atualização disponível (aplicada na próxima vez que o servidor iniciar)",
   "update available (automatic upgrades are off)": "atualização disponível (as atualizações automáticas estão desativadas)",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "Nada foi removido ainda: quando os arquivos estiverem lá, escolha de novo remover e atualizar.",
   "waiting for {n} manual download(s)": "aguardando {n} download(s) manual(is)",
   "waiting for {n} player(s) to leave": "aguardando {n} jogador(es) saírem",
   "waiting for the update test to finish": "aguardando o teste da atualização terminar",

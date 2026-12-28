@@ -47,6 +47,7 @@ from .removal import rmtree
 log = logging.getLogger(__name__)
 
 JOURNAL = "update-in-progress.json"
+LEAVING = "leaving-for-update.json"  # the mods that were taken off the list for an update (go_without)
 INTERRUPTED = "Craft Conductor stopped in the middle of this update"
 # What an update or a start writes in the server's folder itself, besides the parts that have a name (parts.py).
 ITS_OWN = frozenset({"libraries", "versions", ".fabric", ".quilt", ".cache", ".mixin.out", "plugins", "dynmap", "run.bat", "run.sh",
@@ -192,6 +193,7 @@ class Manager:
         self.notifier = notifier or Notifier(self.http, config.discord_webhook)
         #: what recover() last put right ({"time", "message"}): the page shows it once, so it's in the bell too (#200)
         self.recovered: dict | None = None
+        self.leaving: dict | None = None  # (the mods that go with the update that's being done: go_without)
         self.echo = echo
         self.sleep = sleep
         self.lock = lockmod.load(config.root)
@@ -242,14 +244,71 @@ class Manager:
         except OSError:
             return ""
 
-    def _journal_write(self, data: dict) -> None:
+    def _journal_write(self, data: dict, path: Path | None = None) -> None:
+        path = path or self.journal_path
         self.config.state_dir.mkdir(parents=True, exist_ok=True)
-        tmp = self.journal_path.with_name(JOURNAL + ".tmp")
+        tmp = path.with_name(path.name + ".tmp")
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f)
             f.flush()
             os.fsync(f.fileno())
-        private.replace(tmp, self.journal_path)
+        private.replace(tmp, path)
+
+    def go_without(self, version: str, mods: list[str]) -> None:
+        """The owner chose to update to this Minecraft without these mods (source:id): they go from the list, until it's in
+        (mods_back)."""
+        from . import config as configmod
+        self.mods_back(cut_off=True)
+        path = self.config.path
+        before = after = configmod.read_text(path)
+        blocks = {x: configmod.mod_as_written(before, *x.split(":", 1)) for x in mods}
+        blocks = {x: block for x, block in blocks.items() if block}
+        self._journal_write({"minecraft": version, "mods": blocks}, self.config.state_dir / LEAVING)  # (first: it may be cut off)
+        self.leaving = {"minecraft": version, "mods": blocks, "before": before}
+        for x in blocks:
+            if configmod.remove_mod(path, *x.split(":", 1)):
+                log.info("removed %s from craft-conductor.toml so the server can move to Minecraft %s", x, version)
+            after = configmod.without_mod(after, *x.split(":", 1))
+        self.leaving["after"] = after
+        self.reload_config()
+
+    def mods_back(self, cut_off: bool = False) -> bool:
+        """The update that go_without was for is over: unless it's in, its mods are on the list again, or the next start would
+        take them off the old version, and their blocks from the world (#703). ``cut_off``: only one that Craft Conductor was
+        stopped in the middle of. Whether they were put back now."""
+        from . import config as configmod
+        path, going = self.config.state_dir / LEAVING, self.leaving
+        if cut_off and going or not (going or path.exists()):
+            return False
+        try:
+            going = going or json.loads(private.read_text(path))
+            version, mods = str(going["minecraft"]), {str(k): str(v) for k, v in going["mods"].items()}
+        except OSError as e:  # (the note stays: the next start tries it again)
+            log.warning("couldn't read %s: %s", path.name, e)
+            return False
+        except (ValueError, TypeError, KeyError, AttributeError):
+            log.warning("the note about the mods that were taken off for an update is damaged; removing it")
+            version, mods = "", {}
+        back = bool(mods) and self.lock.minecraft != version
+        if back:
+            try:
+                configmod.put_mods_back(self.config.path, mods, going.get("before", ""), going.get("after", ""))
+                log.info("the update to Minecraft %s isn't in: back on the list: %s", version, ", ".join(mods))
+            except Exception as e:  # (the same)
+                log.warning("couldn't put the mods back on the list: %s", e)
+                self.leaving = None
+                return False
+        self.leaving = None
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as e:
+            log.warning("couldn't remove %s: %s", path.name, e)
+        if back:
+            try:
+                self.reload_config()
+            except Exception as e:  # (a mistake in the file by now: said where it's read next)
+                log.warning("couldn't read craft-conductor.toml again: %s", e)
+        return back
 
     def left_running(self) -> leftover.Leftover | None:
         """The server's Minecraft, left running by a Craft Conductor that was ended by force."""
@@ -355,6 +414,7 @@ class Manager:
         update (its backup is put back), a restore or a world swap (the old folder is put back).
         Run before starting the server or updating it. Returns what was done, if anything."""
         from . import areas, packupdate, wholeback, world
+        self.mods_back(cut_off=True)
         self.check_left_running()  # (its files are in use: and what's put back would be written over)
         try:  # (first: it also puts the notes back that the rest goes by)
             done, own = wholeback.recover(self), []
@@ -1160,6 +1220,7 @@ class Manager:
         problems = [] if for_good else self.mod_problems(staged, plan)
         if problems:  # (the loader would refuse to start: nothing is changed, the server keeps running)
             rmtree(self.staging_dir, ignore_errors=True)
+            self.mods_back()
             off = [k for k in self._asked_for(plan, problems) if k not in self.lock.needed]
             self._note(needed=list(dict.fromkeys([*self.lock.needed, *off])))  # (as when it's tried and undone, #610)
             reason = "\nalso: ".join(p.text for p in problems[:3])  # (a line each, which the page translates)
@@ -1289,6 +1350,7 @@ class Manager:
 
     def _rollback(self, plan: Plan, title: str, error: Exception, archive: Path | None,
                   restart: bool, mods_only: bool = True) -> Result:
+        self.mods_back()  # (first: the ones that were to go with it stay, and the old version isn't tried without them)
         reason, own, kept = failure_reason(error), [], []
         changes, tried = plan.changes(self.lock), not isinstance(error, OSError)
         # (a taken port, no memory or a full disk says nothing about the mods that were taken off: they aren't kept for it)

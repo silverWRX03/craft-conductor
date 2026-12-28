@@ -3421,6 +3421,7 @@
   "no installable combination found": "未找到可安装的组合",
   "update available (applies the next time the server starts)": "有可用更新（服务器下次启动时应用）",
   "update available (automatic upgrades are off)": "有可用更新（自动升级已关闭）",
+  "Nothing was removed yet: once the files are in, choose to remove and update again.": "尚未移除任何内容：文件就位后，请再次选择移除并更新。",
   "waiting for {n} manual download(s)": "正在等待 {n} 个手动下载",
   "waiting for {n} player(s) to leave": "正在等待 {n} 名玩家离开",
   "waiting for the update test to finish": "正在等待更新测试完成",
