@@ -222,6 +222,16 @@ its fix will say which version it's in.
 - **See what changes** for a new version of a modpack named some of your friends' mods by a number or a code instead of their name. And a mod of the pack that you had moved to **Players** stayed in your friends' download when the pack's new version no longer had it. Now it goes from there too, and the question names it (#737).
 - Some of the settings that a modpack brings weren't named, as no page has them: `server-ip`, for one, which can keep the server from starting, or `enable-query`. The message and **Activity** now name each one (#731).
 - A modpack that asks for a version of Fabric, Quilt, NeoForge or Forge that has been taken down failed with only a web address as the reason. It now says that this version isn't available any more, and what you can do (#734).
+- The command line asked for the first-run notice again, though you had accepted it in the control panel, and a scheduled task or a script did nothing for that reason. What you accept in the panel counts for its servers now (#803).
+- When an update or a start takes a mod off and one of your own mod files goes with it, switched off, the message names that file now, also after **Start** (#804).
+- The question before **Roll back the whole server** said that nothing but the world had changed, though the roll back moves or switches off mod files of your own, or puts the whitelist, operators or banned players back. It names them now (for backups made from this version on) (#805).
+- After a restore that was cut off had been put right, Craft Conductor told you a second time, the next time you opened it, that something was interrupted (#806).
+- A server's new name showed up to five minutes late on its invite page, and a friend who set up in that time kept the old one (#807).
+- A mod you removed from the server and from your friends' mods stayed in the **Manage Mods** list until you loaded the page again (#808).
+- On Windows, a command typed in a Command Prompt or PowerShell window showed nothing, and `web-password --set` ended in an error box. The text comes in that window now; a command that asks something (`web-password --set` and `--pin`, `setup`, `firewall remove`) opens a window of its own for it (#809).
+- Changing the side of a mod that isn't installed yet showed its code ("modrinth:EsAfCjCV is for players now") instead of its name (#810).
+- When the connection dropped for a moment while the control panel was loading, say on a phone with weak Wi-Fi, the page stayed blank or in English until you loaded it again. It opens by itself now, in its language (#811).
+- **New server** with a modpack: when a mod that only runs on players' computers stopped the first start, the buttons **Move to players' mods** and **Leave it out** could be missing, when another mod of the pack was named in the details of the error (#812).
 
 ## 0.31.4 (2026-12-19)
 
