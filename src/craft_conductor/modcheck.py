@@ -540,9 +540,42 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
     ``gone``, known to be missing: they were in a modpack's mod that was taken out (#493)."""
     if loader not in LOADERS:
         return []
+
+    def problems(loaded: list[ModInfo], out: set[str]) -> list[tuple[ModInfo, Problem]]:
+        return _problems(loaded, loader=loader, minecraft=minecraft, loader_version=loader_version, java_major=java_major,
+                         side=side, complete=complete, gone=out | gone)
+    loaded = [m for m in mods if m.side in ("both", side)]
+    # Fabric leaves out a mod that's inside another one's file when it doesn't fit (one for each version of Minecraft or
+    # Java, say), unless a mod it loads needs it (#822).
+    left: dict[str, list[Problem]] = {}  # what's left out (its ids) -> why
+    while True:
+        found = problems(loaded, set(left))
+        inside = {id(m) for m, _ in found if loader == "fabric" and "/" in m.file}
+        if not inside:
+            break
+        for m, p in found:
+            if id(m) in inside:
+                for mid in (m.id, *m.provides):
+                    left.setdefault(mid, []).append(p)
+        loaded = [m for m in loaded if id(m) not in inside]
+    out: list[Problem] = []
+
+    def say(p: Problem, above: tuple[str, ...] = ()) -> None:
+        if p.kind in ("missing", "version") and p.needs in left and p.needs not in above:
+            for why in left[p.needs]:  # (that one's own reason tells more than that it's missing)
+                say(why, (*above, p.needs))
+        elif p.text not in {x.text for x in out}:  # (two files may have the same one inside)
+            out.append(p)
+    for _, p in found:
+        say(p)
+    return out
+
+
+def _problems(loaded: list[ModInfo], *, loader: str, minecraft: str | None, loader_version: str | None, java_major: int | None,
+              side: str, complete: bool, gone: set[str]) -> list[tuple[ModInfo, Problem]]:
+    """What doesn't fit, each with the mod that says so (``check``)."""
     matches = fabric_matches if loader == "fabric" else maven_matches
     also = ALSO.get((loader, minecraft), {})
-    loaded = [m for m in mods if m.side in ("both", side)]
     have: dict[str, list[tuple[str | None, str]]] = {}   # mod id -> [(version, name)]
     for m in loaded:
         for mid in (m.id, *m.provides):
@@ -554,7 +587,7 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
                 known = loader_version
             have[mid] = [(known, {"minecraft": "Minecraft", "java": "Java"}.get(mid, mid))]
 
-    problems: list[Problem] = []
+    problems: list[tuple[ModInfo, Problem]] = []
     seen = set()
     for m in loaded:
         who = f"{m.name} {m.version}" if m.version else m.name
@@ -568,7 +601,7 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
                     p = Problem("breaks", m.name, m.id, dep.id, f"{who} doesn't work with {name} {v}.", m.file)
                     if (p.kind, p.mod_id, p.needs) not in seen:
                         seen.add((p.kind, p.mod_id, p.needs))
-                        problems.append(p)
+                        problems.append((m, p))
                 continue
             want = wanted(loader, dep.ranges)
             if not present:
@@ -592,7 +625,7 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
                     p = Problem("version", m.name, m.id, dep.id, f"{who} needs {name} {want}, but {name} {v} is the one there.", m.file)
             if (p.kind, p.mod_id, p.needs) not in seen:
                 seen.add((p.kind, p.mod_id, p.needs))
-                problems.append(p)
+                problems.append((m, p))
     return problems
 
 

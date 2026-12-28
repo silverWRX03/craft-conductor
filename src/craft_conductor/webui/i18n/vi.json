@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "máy chủ đã chạy, rồi stop được dùng trong bảng điều khiển của nó hoặc trong trò chơi, nên nó vẫn tắt",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "trình cài đặt {file} không tiến triển trong {minutes} phút (có lẽ bản tải về bị treo) nên đã bị dừng: hãy thử lại",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "trình cài đặt {file} vẫn chạy sau {hours} giờ nên đã bị dừng: hãy thử lại với kết nối internet nhanh hơn",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "đã bỏ qua sao lưu theo lịch: máy chủ đang tắt và không có gì thay đổi kể từ {file}"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "đã bỏ qua sao lưu theo lịch: máy chủ đang tắt và không có gì thay đổi kể từ {file}",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip: modpack có {now}, một địa chỉ mà máy tính này không có, nên địa chỉ đó được bỏ qua."
 }

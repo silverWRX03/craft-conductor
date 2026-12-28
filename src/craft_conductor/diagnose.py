@@ -9,7 +9,7 @@ patterns and maps what it finds (mod ids, jar names) to the installed mods:
 * NeoForge/Forge: "Missing or unsupported mandatory dependencies", "Mod ID: 'x'",
   "Failed to create mod instance. ModID: x", "... has failed to load correctly"
 * a file that can't be read: "Error reading fabric.mod.json file for mod at .../x.jar", "Error analyzing [.../x.jar]" (Fabric),
-  "File .../x.jar is not a valid mod file", "Failed to open file system from path .../x.jar" (NeoForge)
+  "File .../x.jar is not a valid mod file", "File .../x.jar is not a jar file", "Failed to open file system from path .../x.jar" (NeoForge)
 * Mixins: "Mixin [x.mixins.json:... from mod x]" (or "...] from mod x") / "Mixin apply for mod x failed"
 * Paper plugins: "Could not load 'plugins/x.jar'", "Error occurred while enabling X"
 * crash reports: "Suspected Mod(s):", "Mod File: .../x.jar"
@@ -34,6 +34,8 @@ RULES: list[tuple[re.Pattern, str, str]] = [
      "jar", "its file is damaged"),
     (re.compile(r"\bFile (?=[^\n]*\.jar is not a valid mod file)(?:[^/\\\n]*[/\\])*?([^/\\\n]+?\.jar) is not a valid mod file"),
      "jar", "it failed to load"),
+    # (NeoForge for newer Minecraft versions, of a file that isn't whole, #824)
+    (re.compile(r"\bFile (?=[^\n]*\.jar is not a jar file)(?:[^/\\\n]*[/\\])*?([^/\\\n]+?\.jar) is not a jar file"), "jar", "its file is damaged"),
     (re.compile(r"Mod '([^']+)' \(([\w.-]+)\)[^\n]*?(requires|is incompatible|breaks|conflicts)", re.I), "id2",
      "its requirements aren't met or it conflicts with another mod"),
     (re.compile(r"[Rr]eplace mod '([^']+)' \(([\w.-]+)\)"), "id2", "the loader says to replace it"),

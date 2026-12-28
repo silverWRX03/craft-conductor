@@ -41,6 +41,7 @@ from pathlib import Path, PurePosixPath
 from . import config as configmod, lock as lockmod, ownfiles, packfiles, private, safearchive
 from .backup import OFF, list_backups
 from .config import ModSpec, Pin
+from .doctor import foreign_address
 from .http import HashMismatch, HttpClient, HttpError, sha1_file
 from .modpack import MODRINTH_FILE, ModpackError
 from .mods.base import ModError
@@ -729,6 +730,9 @@ class Change:
             if not there and is_settings(server_dir, parts):
                 self.port = _keep_port(self.d, self.m)
                 self.brought = _brought(server_dir, self.port)
+                if foreign_address(read_properties(target).get("server-ip", "")):  # (it couldn't start on it, #820)
+                    self.brought["server-ip"] = "left out"
+                    write_properties(target, {"server-ip": None})
                 self._note()  # (it's said also when the power goes)
             if moved is not None:
                 self.aside.append(moved.name)
@@ -816,7 +820,7 @@ def _brought(server_dir: Path, port: dict[str, object]) -> dict[str, str]:
 def _settings_said(brought: dict[str, str], port: dict[str, object]) -> list[str]:
     """What to say of them (``_brought``, ``_keep_port``), as setup does of a new server's (#658)."""
     from .serverprops import BY_KEY
-    from .setup import BASICS
+    from .setup import BASICS, NOT_OUR_ADDRESS
     details = []
     if brought:
         details.append("the modpack has its own server settings; you can change them on the server's Settings page")
@@ -825,6 +829,9 @@ def _settings_said(brought: dict[str, str], port: dict[str, object]) -> list[str
             wants = port["wants"]
             details.append(f"Port: the modpack wants {wants}, which is already used here, so yours stays: {value}." if port["kept"]
                            else f"Port: the modpack wants {wants}, which is already used here, so the server gets a free one: {value}.")
+            continue
+        if key == "server-ip" and value:
+            details.append(NOT_OUR_ADDRESS)
             continue
         label = BY_KEY[key].label if key in BY_KEY else BASICS.get(key, key)
         details.append(f"{label}: the modpack sets {value}." if value else f"{label}: the modpack has its own.")

@@ -11190,7 +11190,7 @@
   {
     "id": 1295,
     "section": "0.31.5 candidate fixes",
-    "step": "Make a new server from a modpack that brings a world of its own (as in test 1293), with a mod that stops Minecraft. While its first start runs, move the newest backup (…-before-install-….tar.gz) out of the server's backups folder: setup fails, and says that putting the backup back failed too. Leave Craft Conductor open. On the setup page, take the modpack and that mod off, pick a world of your own and press Create my server: setup says that the backup can't be put back, and nothing in the server's folder has changed. Move the backup file back and press Create my server again: the server is ready, and it has your world, not the modpack's. (#667)",
+    "step": "Make a new server from a modpack that brings a world of its own (as in test 1293), with a mod that stops Minecraft. While its first start runs, move the newest backup (…-before-install-….tar.gz) out of the server's backups folder: setup fails, and says that putting the backup back failed too. Leave Craft Conductor open. On the setup page, take the modpack and that mod off, pick a world of your own and press Create my server: the server is ready, it has your world, not the modpack's, and nothing of the modpack's is left in its folder (Activity says that the backup is gone). Do it all again with another new server, and this time damage the backup instead of moving it: copy it somewhere, then cut the one in the backups folder in half. Create my server says that the backup can't be put back, and nothing in the server's folder has changed. Put the whole file back and press Create my server again: the server is ready with your world. (#667)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11302,7 +11302,7 @@
   {
     "id": 1309,
     "section": "0.31.5 candidate fixes",
-    "step": "On Windows, with test servers only, Auto-update off: take a Fabric server with two mods from Modrinth that has run once, and stop it. Cut one mod's file in its mods folder in half: in PowerShell, $f=\"<the file>\"; $b=[IO.File]::ReadAllBytes($f); [IO.File]::WriteAllBytes($f,$b[0..[int]($b.Length/2)]). Press Start. The Dashboard says, under What went wrong, \"<the mod> stopped the server\" and that its file is damaged, with the button Remove <the mod>. The file is still in the mods folder, also after pressing Start once more. Press Remove <the mod>, then Start: the server runs, and the mod is gone from the mods folder and from the Mods page. Stop the server, put a mod file of your own in the mods folder, cut it in half the same way, and press Start: the button says Switch … off this time, and after pressing it the server starts. Do the first half again with a NeoForge server (#672).",
+    "step": "On Windows, with test servers only, Auto-update off: take a Fabric server with two mods from Modrinth that has run once, and stop it. Cut one mod's file in its mods folder in half: in PowerShell, $f=\"<the file>\"; $b=[IO.File]::ReadAllBytes($f); [IO.File]::WriteAllBytes($f,$b[0..[int]($b.Length/2)]). Press Start. The Dashboard says, under What went wrong, \"<the mod> stopped the server\" and that its file is damaged, with the button Remove <the mod>. The file is still in the mods folder, also after pressing Start once more. Press Remove <the mod>, then Start: the server runs, and the mod is gone from the mods folder and from the Mods page. Stop the server, put a mod file of your own in the mods folder, cut it in half the same way, and press Start: the button says Switch … off this time, and after pressing it the server starts. Do the first half again with a NeoForge server for Minecraft 1.21.1, and with one for the newest version NeoForge has (#672, #824).",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11534,7 +11534,7 @@
   {
     "id": 1341,
     "section": "0.31.5 candidate fixes",
-    "step": "Make a server from a modpack (or an .mrpack of your own) whose server.properties has server-ip=10.9.8.7, enable-query=true, query.port=25590 and a line of a mod's own (a-mods.token=abc). When the setup is done, or its first start has failed over the address, the message about the modpack's server settings names server-ip, enable-query and query.port with their values, and a-mods.token without its value. Activity names all four without values. When the start failed: Clear the address on the Dashboard puts it right. (#731)",
+    "step": "Make a server from a modpack (or an .mrpack of your own) whose server.properties has server-ip=10.9.8.7, enable-query=true, query.port=25590 and a line of a mod's own (a-mods.token=abc). The setup ends well. The message about the modpack's server settings says that the modpack has the address 10.9.8.7, which this computer doesn't have, so it's left out; it names enable-query and query.port with their values, and a-mods.token without its value. Activity says the same without values, and without the address. Then stop the server, write server-ip=10.9.8.7 in its server.properties yourself, and press Start: What went wrong says that the server is set to an address this computer doesn't have, and Clear the address puts it right. (#731, #820)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11702,7 +11702,7 @@
   {
     "id": 1372,
     "section": "0.31.5 candidate fixes",
-    "step": "Open the control panel to the internet with the Cloudflare quick tunnel (Remote access & phones), and wait until the page shows its address. In the Task Manager, end the program cloudflared. The page, the bell and the phone's notification say The Cloudflare tunnel stopped, with nothing after it. Open the tunnel again: it works, and the message is gone from the page. Stop it with its button at the end: no message comes. (#733)",
+    "step": "Open the control panel to the internet with the Cloudflare quick tunnel (Remote access & phones), and wait until the page shows its address. In the Task Manager, end the program cloudflared. Within half a minute the open page says The Cloudflare tunnel stopped, with nothing after it, in the place of the address, and so do the bell and the phone's notification. Open the tunnel again: it works, and the message is gone from the page. Stop it with its button at the end: no message comes. (#733, #823)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12295,6 +12295,22 @@
     "id": 1455,
     "section": "0.31.5 candidate fixes",
     "step": "Connect Google Drive for backups and switch on the copy to it for a new throwaway server. Keep its Backups page open and press Back up now three times, one after the other; then close Craft Conductor, open it again, and back up once more. All four backups say In Google Drive, and all four are under In Google Drive below. In the Drive, Craft Conductor backups has one folder for the server, with one .craft-conductor-server in it. If you have a server whose copies were split up by Craft Conductor 0.31.4 (a folder of its name and one ending in -2, both its own): the page lists the copies of both, and Download brings one of the older ones back. (#819)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1456,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new Fabric server for Minecraft 1.21.5 and add ViaFabric and Concurrent Chunk Management Engine (C2ME; show beta and alpha builds) from Modrinth to it. Setup isn't refused over a mod made for another version of Minecraft, or for Java 22: the server is ready and runs. On its Dashboard, Check my setup has nothing to say about these mods either. Then put a mod file made for another version of Minecraft in the mods folder yourself: Check my setup names that one. (#822)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1457,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a Fabric server whose friends' download is on, add a mod that runs on both sides with Download mods (Simple Voice Chat, say) and update. The Friends page counts it under Both. In Manage Mods, set it to Players: the Friends page counts it under Players at once, and still does after the next update and after a restart of Craft Conductor; friends get it. Set it back to Both: it's counted under Both again. (#821)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

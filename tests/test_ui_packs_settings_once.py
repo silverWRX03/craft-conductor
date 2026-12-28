@@ -39,4 +39,6 @@ def test_what_a_modpack_set_is_said_once(setup, http, modrinth, monkeypatch, tmp
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     assert result.returncode == 0, result.stdout + result.stderr
-    assert json.loads(result.stdout.strip().splitlines()[-1]) == [*SAID, "server-ip: the modpack sets 10.9.8.7.", "a-mods.token: the modpack has its own."]  # (no page has these, #731)
+    assert json.loads(result.stdout.strip().splitlines()[-1]) == [
+        *SAID, "server-ip: the modpack has 10.9.8.7, an address that this computer doesn't have, so it's left out.",
+        "a-mods.token: the modpack has its own."]  # (no page has these, #731, #820)

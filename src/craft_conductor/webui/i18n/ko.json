@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "켜진 뒤 콘솔이나 게임에서 stop이 사용되어 꺼진 상태로 둡니다",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "설치 프로그램 {file}이(가) {minutes}분 동안 진행되지 않아(다운로드가 멈춘 것 같습니다) 중지했습니다. 다시 시도하세요",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "설치 프로그램 {file}이(가) {hours}시간이 지나도 끝나지 않아 중지했습니다. 더 빠른 인터넷 연결로 다시 시도하세요",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "예약 백업을 건너뜀: 서버가 꺼져 있고 {file} 이후 바뀐 것이 없습니다"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "예약 백업을 건너뜀: 서버가 꺼져 있고 {file} 이후 바뀐 것이 없습니다",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip: 모드팩에 이 컴퓨터에 없는 주소 {now}이(가) 있어 사용하지 않습니다."
 }

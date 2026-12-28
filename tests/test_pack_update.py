@@ -13,6 +13,7 @@ from craft_conductor import config as configmod, modpack, packfiles, packupdate
 from craft_conductor.config import ModSpec, Pin
 from craft_conductor.mods.modrinth import API as MODRINTH
 from craft_conductor.properties import read_properties, write_properties
+from craft_conductor.setup import NOT_OUR_ADDRESS
 
 from test_manager import manager, update
 
@@ -605,12 +606,13 @@ def test_the_settings_a_pack_brings_are_said(make_config, http, modrinth, caplog
                 "Hardcore (one life; the world is locked to hard): the modpack sets On.", "Spawn protection radius (blocks): the modpack sets 0.",
                 "Whitelist: only listed players can join: the modpack has its own.", "Check accounts with Mojang (online mode): the modpack has its own.",
                 "Resource pack download URL: the modpack has its own.",  # (and the ones that no page has, #731)
-                *(f"{x}: the modpack has its own." for x in ("server-ip", "enable-query", "query.port", "a-mods.token"))]
+                NOT_OUR_ADDRESS, *(f"{x}: the modpack has its own." for x in ("enable-query", "query.port", "a-mods.token"))]
     assert said[0].startswith("Updated the pack to Test Pack 1.0.1") and said[1:len(settings) + 1] == settings, said
     activity = [r.getMessage() for r in caplog.records if r.levelname == "INFO"]
     assert [x for x in activity if x in settings] == settings
     assert not [x for x in [*said, *activity] if any(y in x for y in ("424242", "example.com", "10.9.8.7", "rcon", "not-a-real-one"))]
-    assert read_properties(m.server_dir / "server.properties")["online-mode"] == "false"
+    now = read_properties(m.server_dir / "server.properties")
+    assert now["online-mode"] == "false" and "server-ip" not in now  # (the server couldn't start on it, #820)
 
 
 @pytest.mark.parametrize("settings, there", [

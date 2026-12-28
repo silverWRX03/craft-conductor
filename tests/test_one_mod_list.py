@@ -156,6 +156,26 @@ def test_a_mod_added_for_both_sides_is_on_both_before_the_update_too(hub_env, mo
     assert sides() == {"X Map": "both"}
 
 
+def test_a_mod_set_to_players_is_theirs_on_the_friends_page_too(hub_env, modrinth):
+    """The page counted it on Both, for good: it stays on the server's list, and isn't installed there (#821)."""
+    hub, c = hub_env
+    login(c)
+    modrinth.project("XMAP", "xmap", "X Map", server_side="optional")
+    modrinth.version("XMAP", "1.0", ["1.21.1"])
+    d = hub.get("alpha")
+    configmod.set_value(d.m.config.path, "client", "enabled", "true")
+    d.m.reload_config()
+    assert c.post("/api/servers/alpha/mods/add-many", {"mods": [{"source": "modrinth", "id": "xmap", "name": "X Map"}]})[0] == 200
+    assert update(d.m).ok
+    sides = lambda: {x["name"]: x["side"] for x in c.get("/api/servers/alpha/client")[1]["pack"]["mods"]}  # noqa: E731
+    assert sides() == {"X Map": "both"}
+    key = next(x.key for x in d.m.lock.mods if x.name == "X Map")
+    status, r, _ = c.post("/api/servers/alpha/mods/side", {"key": key, "name": "X Map", "side": "players"})
+    assert status == 200, r
+    assert sides() == {"X Map": "client"}
+    assert update(d.m).ok and sides() == {"X Map": "client"}
+
+
 def test_a_players_mod_set_to_both_in_a_real_browser(hub_env, modrinth):
     """#627: friends lost a Players mod when it was set to Both, until the server had installed it
     (optional, like test_ui_browser.py)."""

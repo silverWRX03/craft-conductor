@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "यह चल रहा था, फिर उसके कंसोल में या गेम में stop इस्तेमाल हुआ, इसलिए यह बंद रहेगा",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "इंस्टॉलर {file} {minutes} मिनट तक आगे नहीं बढ़ा (शायद डाउनलोड अटक गया), इसलिए इसे रोक दिया गया: फिर कोशिश करें",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "इंस्टॉलर {file} {hours} घंटे बाद भी चल रहा था, इसलिए इसे रोक दिया गया: तेज़ इंटरनेट कनेक्शन के साथ फिर कोशिश करें",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "तय बैकअप छोड़ा गया: सर्वर बंद है, और {file} के बाद कुछ नहीं बदला"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "तय बैकअप छोड़ा गया: सर्वर बंद है, और {file} के बाद कुछ नहीं बदला",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip: मॉडपैक में {now} है, जो इस कंप्यूटर का पता नहीं है, इसलिए उसे छोड़ दिया गया है।"
 }
