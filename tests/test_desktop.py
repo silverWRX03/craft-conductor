@@ -36,6 +36,35 @@ def test_icon_is_served(hub_env):
     assert status == 200 and headers["Content-Type"] == "image/png" and body[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+# ------------------------------------------------------------------ typed in a command window (#809)
+@pytest.mark.parametrize("typed, one, asks", [
+    ([], False, False), (["start"], False, False), (["--web-port", "8765", "start"], False, False), (["join", "x"], False, False), (["run"], False, False),
+    (["--version"], True, False), (["backup"], True, False), (["web-password", "--reset"], True, False),
+    (["web-password", "--set"], True, True), (["web-password", "--pin"], True, True), (["setup"], True, True)])
+def test_which_commands_belong_to_a_command_window(typed, one, asks):
+    assert (desktop._one_command(typed), desktop._asks(typed)) == (one, asks)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows' command windows")
+def test_the_standalone_download_finds_the_window_it_was_typed_in(monkeypatch):
+    """Its starter has no window: the one of the program that started the starter is meant."""
+    import ctypes
+    from unittest.mock import MagicMock
+    windll = MagicMock()
+    windll.kernel32.AttachConsole.side_effect = lambda pid: pid == 100  # (cmd.exe)
+    monkeypatch.setattr(ctypes, "windll", windll)
+    monkeypatch.setattr(desktop, "bundled", lambda: True)
+    monkeypatch.setattr(desktop, "_programs", lambda: [("cmd.exe", 100, 1), ("craft-conductor.exe", os.getppid(), 100)])
+    monkeypatch.setattr(sys, "argv", ["craft-conductor.exe", "--version"])
+    assert desktop._command_window()
+    monkeypatch.setattr(sys, "argv", ["craft-conductor.exe", "start"])
+    assert not desktop._command_window()  # (closing the window would close Craft Conductor)
+    monkeypatch.setattr(desktop, "_programs", lambda: [("explorer.exe", 7, 1), ("craft-conductor.exe", os.getppid(), 7)])
+    monkeypatch.setattr(sys, "argv", ["craft-conductor.exe", "--version"])
+    assert not desktop._command_window()
+    assert not windll.kernel32.AllocConsole.called
+
+
 # ------------------------------------------------------------------ which programs run (#629)
 @pytest.mark.skipif(os.name != "nt", reason="Windows' list of programs")
 def test_the_running_programs_come_from_windows_itself(monkeypatch):

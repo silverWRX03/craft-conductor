@@ -42,8 +42,14 @@ def windows_powershell() -> str:
 
 def running_programs() -> list[str] | None:
     """The names of all programs running on this Windows computer, in lower case ("java.exe"); None when that
-    can't be told. Windows is asked directly: its ``tasklist`` says the same, but it takes seconds on a busy
-    computer, up to a minute (#629)."""
+    can't be told."""
+    programs = _programs()
+    return None if programs is None else [name for name, _, _ in programs]
+
+
+def _programs() -> list[tuple[str, int, int]] | None:
+    """The programs running on this Windows computer: (name, its number, the number of the one that started it). Windows is
+    asked directly: its ``tasklist`` says the same, but it takes seconds on a busy computer, up to a minute (#629)."""
     if os.name != "nt":
         return None
     import ctypes
@@ -64,12 +70,12 @@ def running_programs() -> list[str] | None:
     if snapshot in (None, ctypes.c_void_p(-1).value):  # INVALID_HANDLE_VALUE
         return None
     try:
-        names, entry = [], Entry(dwSize=ctypes.sizeof(Entry))
+        found, entry = [], Entry(dwSize=ctypes.sizeof(Entry))
         more = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
         while more:
-            names.append(entry.szExeFile.lower())
+            found.append((entry.szExeFile.lower(), entry.th32ProcessID, entry.th32ParentProcessID))
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
-        return names if ctypes.get_last_error() == 18 else None  # ERROR_NO_MORE_FILES: that was all of them
+        return found if ctypes.get_last_error() == 18 else None  # ERROR_NO_MORE_FILES: that was all of them
     finally:
         kernel32.CloseHandle(snapshot)
 
@@ -236,6 +242,48 @@ def let_go_of_logs(folder: Path) -> int:
     return len(held)
 
 
+def _one_command(argv: list[str]) -> bool:
+    """Whether this was started for one answer (``--version``, ``backup``), and not to stay open: the control panel, a
+    friend's setup and ``run`` never belong to a command window, as closing it would end them."""
+    return bool(argv) and argv[0] not in ("start", "join", "run") and (argv[0] in ("--version", "--help", "-h") or not argv[0].startswith("-"))
+
+
+def _asks(argv: list[str]) -> bool:
+    """Whether the command is one that asks something and can't do without the answer."""
+    return "setup" in argv[:1] or ("web-password" in argv[:1] and any(x in ("--set", "--pin") for x in argv))
+
+
+def _command_window() -> bool:
+    """Write to the command window this was typed in, if there is one. The standalone download runs as two programs, a
+    starter without a window and this one: the window belongs to what started the starter (#809). A command that asks
+    something gets a window of its own: the other one goes on reading the keys for its own next command."""
+    global _own_window
+    import ctypes
+    kernel32, argv = ctypes.windll.kernel32, sys.argv[1:]
+    if not bundled():
+        return bool(kernel32.AttachConsole(-1))
+    if not _one_command(argv):
+        return False
+    if _asks(argv):
+        _own_window = bool(kernel32.AllocConsole())
+        return _own_window
+    started_by = {pid: parent for _, pid, parent in _programs() or []}
+    window = started_by.get(os.getppid())
+    return bool(window and kernel32.AttachConsole(window))
+
+
+_own_window = False
+
+
+def before_closing() -> None:
+    """A window of its own closes with the program: what it says can be read first."""
+    if _own_window:
+        try:
+            input("\nPress Enter to close this window...")
+        except EOFError:
+            pass
+
+
 def setup() -> None:
     """Give a console-less process somewhere to write. Call before anything prints."""
     global _windowless
@@ -244,13 +292,16 @@ def setup() -> None:
     out = _std_handle_stream(-11, "w")   # STD_OUTPUT_HANDLE
     err = _std_handle_stream(-12, "w") or out
     if out is None:
-        import ctypes
-        if ctypes.windll.kernel32.AttachConsole(-1):  # started from a command prompt
+        if _command_window():  # started from a command prompt
             try:
                 out = open("CONOUT$", "w", encoding="utf-8", errors="replace", buffering=1)
                 err = out
                 sys.stdout, sys.stderr = out, err
-                print(flush=True)  # start on a line of its own after the prompt
+                if _own_window:
+                    sys.stdin = sys.__stdin__ = open("CONIN$", encoding="utf-8")  # (__stdin__: getpass hides what's typed then)
+                else:
+                    sys.stdin = sys.stdin or io.StringIO()  # (nobody can answer here: the window's own program reads the keys)
+                    print(flush=True)  # start on a line of its own after the prompt
                 return
             except OSError:
                 out = None
