@@ -11006,7 +11006,7 @@
   {
     "id": 1272,
     "section": "0.31.5 candidate fixes",
-    "step": "Stop two servers, write the same server-port in both their server.properties files and start one of them. On the Home page press Start on the other one's card: a red message says its name and that the port is already used by the one that runs. Open that server: the message doesn't come a second time. Go back to Home and reload the page: nothing is said about it any more. Do it once more on a phone, signed in as someone invited for the second server only, who may start and stop it: the message is the same there. Now put a mod file in a server's mods folder that needs another mod the server doesn't have, so that its start fails after a while, press Start on its card and open Help while it starts: the message with the server's name comes when it fails (#642).",
+    "step": "Stop two servers, write the same server-port in both their server.properties files and start one of them. On the Home page press Start on the other one's card: a red message says its name and that the port is already used by the one that runs. Open that server: the message doesn't come a second time. Go back to Home and reload the page: nothing is said about it any more. Do it once more on a phone, signed in as someone invited for the second server only, who may start and stop it: the message is there too, with another server here in place of the one that runs. Now put a mod file in a server's mods folder that needs another mod the server doesn't have, so that its start fails after a while, press Start on its card and open Help while it starts: the message with the server's name comes when it fails (#642).",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

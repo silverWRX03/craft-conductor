@@ -54,14 +54,16 @@ def test_a_java_is_chosen_by_the_name_an_invited_person_sees(hub_env, monkeypatc
     owner_ready(hub, c)
     d = hub.get("alpha")
     major = d.m.lock.java_major
-    java = str(tmp_path / "Java" / "bin" / "java.exe")
+    javas = [str(folder / "Java" / "bin" / "java.exe") for folder in (tmp_path, d.m.config.root)]
     monkeypatch.setattr(d.m.java, "found", lambda *a, **k: [N(path=java, source="folder", problem=None, info=N(
-        major=major, arch="x64", vendor="", version=str(major)))])
+        major=major, arch="x64", vendor="", version=str(major))) for java in javas])
     away = someone(hub, c)
-    shown = away.get("/api/servers/alpha/java")[1]["found"][0]["path"]
-    status, answer, _ = away.post("/api/servers/alpha/java/use", {"version": "auto", "path": shown})
-    assert status == 200, answer
-    assert d.m.config.java_versions[major] == java  # (the real path is what's kept)
+    shown = [x["path"] for x in away.get("/api/servers/alpha/java")[1]["found"]]
+    assert [x.replace("/", "\\") for x in shown] == ["~\\Java\\bin\\java.exe", "[server folder]\\Java\\bin\\java.exe"]
+    for name, java in zip(shown, javas):
+        status, answer, _ = away.post("/api/servers/alpha/java/use", {"version": "auto", "path": name})
+        assert status == 200, answer
+        assert d.m.config.java_versions[major] == java  # (the real path is what's kept)
     assert away.post("/api/servers/alpha/java/use", {"version": "auto", "path": "~/elsewhere/java"})[0] == 400
 
 
