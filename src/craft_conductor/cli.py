@@ -1211,11 +1211,14 @@ def interactive() -> bool:
         return False
 
 
-def _accepted_in_panel(root: Path | None) -> bool:
-    """Accepted in the control panel, which keeps it in its own folder, for a server in its list (#803)."""
+def _accepted_in_panel(root: Path | None, command: str = "") -> bool:
+    """Accepted in the control panel, which keeps it in its own folder: for a server in its list, and for the commands
+    that are about Craft Conductor on this computer, not about a server (#803)."""
     home = default_home()
-    if root is None or not notice.accepted(home):
+    if not notice.accepted(home):
         return False
+    if root is None:
+        return command in ("service", "firewall", "self-update")
     from . import uninstall
     try:
         return any(root == folder.resolve() for folder in uninstall.servers_of(home).values())
@@ -1227,7 +1230,7 @@ def _notice_ok(args) -> bool:
     """Show the first-run notice and require acceptance before anything else runs."""
     root = getattr(args, "dir", None) or args.root
     root = root.resolve() if (root / configmod.CONFIG_NAME).exists() else None
-    if args.command in NOTICE_EXEMPT or notice.accepted(root) or _accepted_in_panel(root):
+    if args.command in NOTICE_EXEMPT or notice.accepted(root) or _accepted_in_panel(root, args.command):
         return True
     if args.command == "start" or (args.command == "service" and getattr(args, "panel", False)):
         return True  # the web UI shows the notice before anything is set up or downloaded
