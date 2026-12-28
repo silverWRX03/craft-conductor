@@ -210,6 +210,12 @@ def players_key(m) -> tuple:
             _changed(packupdate.state_path(cfg.root)), _jars(m.mods_dir))  # (a pack's own files: _packs_files)
 
 
+def _name(m) -> str:
+    """The server's name, as friends get it."""
+    from .properties import read_properties, server_name
+    return short_name(server_name(read_properties(m.server_dir / "server.properties"), m.config.root.name))
+
+
 class PackBuilder:
     def __init__(self, manager):
         self.m = manager
@@ -220,7 +226,8 @@ class PackBuilder:
         lk, cfg = m.lock, m.config
         if not lk.installed:
             raise ModError("the server isn't installed yet")
-        key = (address, cfg.client.memory_gb, *players_key(m))
+        # (the name and the icon too: a new one was on the invite page up to five minutes later, #807)
+        key = (address, cfg.client.memory_gb, _name(m), _changed(m.server_dir / "server-icon.png"), *players_key(m))
         cached = self._cache.get(address)
         if cached and cached[0] == key and time.monotonic() - cached[1] < CACHE_SECONDS:
             return cached[2]
@@ -239,9 +246,7 @@ class PackBuilder:
         for entry in mods:  # (where a file is on this computer isn't for players)
             entry.pop("path", None)
 
-        from .properties import read_properties, server_name
         from . import packfiles
-        props = read_properties(m.server_dir / "server.properties")
         icon = m.server_dir / "server-icon.png"
         return {
             # The modpack's own files (configs, scripts): friends download the pack from its site and
@@ -250,7 +255,7 @@ class PackBuilder:
             # (its own id: a friend's computer keeps two servers of the same name apart, #254)
             "server_id": friends_id(cfg),
             "format": FORMAT,
-            "name": short_name(server_name(props, cfg.root.name)),
+            "name": _name(m),
             "minecraft": lk.minecraft,
             "loader": "vanilla" if plugins else lk.loader,
             "loader_version": None if plugins else lk.loader_version,
