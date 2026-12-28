@@ -10846,7 +10846,7 @@
   {
     "id": 1252,
     "section": "0.31.5 candidate fixes",
-    "step": "Two servers, with Minecraft's process visible in Task Manager (Details, java.exe). Start server B and wait until it's up. Press Start on server A and, within a second or two, Quit Craft Conductor. Craft Conductor closes once both have stopped: no java.exe of either is left. Do the same with Restart on A while it runs. Then again with an update of A that's being installed (Updates, Update now), quitting while its console shows Minecraft starting: no java.exe is left. At the next opening A starts, and has either the version it had, and still offers the update, or, when Minecraft had come up before it stopped, the new one, and Activity says Updated. (#619)",
+    "step": "Two servers, with Minecraft's process visible in Task Manager (Details, java.exe). Start server B and wait until it's up. Press Start on server A and, within a second or two, Quit Craft Conductor. Craft Conductor closes once both have stopped: no java.exe of either is left. Do the same with Restart on A while it runs. Then again with an update of A that's being installed (Updates, Update now), quitting while its console shows Minecraft starting: no java.exe is left. At the next opening A starts, and has either the version it had, and still offers the update, or, when Minecraft had come up before it stopped, the new one: the Mods page shows it, and Updates offers nothing more after Check now. (#619)",
     "type": "Extra",
     "tags": [],
     "source": "added-in-git"
