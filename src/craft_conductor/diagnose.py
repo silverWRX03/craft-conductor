@@ -137,17 +137,30 @@ def _helper_jars(server_dir: Path) -> list[Path]:
     return out
 
 
+def _loaded(jars: list[str], by_file: dict, text: str) -> str:
+    """Which of several files with the same mod in them was loaded (#814): the one that the loader or the crash report
+    names, or else the newest, which is what the loaders take."""
+    for jar in jars:
+        if re.search(r"(?:selecting |mod file: )[^\n]*" + re.escape(jar), text, re.I):
+            return jar
+    if all(jar in by_file for jar in jars):
+        return max(jars, key=lambda jar: [int(n) for n in re.findall(r"\d+", by_file[jar].version_number)[:3]])
+    return jars[0]
+
+
 def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: float = float("inf")) -> Diagnosis:
     """Find the mods to blame. ``mods`` are the installed ModFiles (for names and file names). ``since``: only a crash
     report written after this counts (last_report, from before the start); none unless it's given."""
     from .configs import jar_mods, jars
     by_file = {m.filename: m for m in mods}
     ids: dict[str, str] = {}   # mod id -> jar file name
+    same: dict[str, list[str]] = {}  # mod id -> every jar file that has it
     names: dict[str, str] = {}  # lower-case name -> jar file name
     shown: dict[str, str] = {}  # mod id -> the name its jar gives it
     for jar in jars(server_dir) + _helper_jars(server_dir) if server_dir is not None else []:
         for mod_id, display in jar_mods(jar):
             ids.setdefault(mod_id.lower(), jar.name)
+            same.setdefault(mod_id.lower(), []).append(jar.name)
             names.setdefault(display.lower(), jar.name)
             shown.setdefault(mod_id.lower(), display)
         if pinghelper.is_helper(jar.name):   # (and as people may write it: "Craft Conductor Ping", "CraftConductorPing")
@@ -159,6 +172,9 @@ def diagnose(lines: list[str], server_dir: Path | None = None, mods=(), since: f
     text = "\n".join(lines)
     if server_dir is not None:
         text += "\n" + _crash_report(server_dir, since)
+    for mod_id, files in same.items():
+        if len(files) > 1:
+            ids[mod_id] = _loaded(files, by_file, text)
 
     found: dict[str, Suspect] = {}
 

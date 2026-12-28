@@ -36,6 +36,28 @@ def test_diagnosis_names_the_mod(tmp_path):
     assert diagnose(["Done (1.2s)! For help"], None, mods).suspects == []
 
 
+def test_two_files_with_the_same_mod_the_one_that_was_loaded_is_named(tmp_path):
+    """#814: a modpack's Controlify 4.1.0 and another project's 2.5.2 have the same mod id. NeoForge loads the newest, and
+    the one named was the first by its file name."""
+    import json
+    import zipfile
+    sd = tmp_path / "server"
+    (sd / "mods").mkdir(parents=True)
+    files = {"Controlify-2.5.2.jar": ("Controller profiles", "2.5.2"), "controlify-4.1.0+mc26.2-universal.jar": ("Controller support", "4.1.0+26.2")}
+    for name, (_, version) in files.items():
+        with zipfile.ZipFile(sd / "mods" / name, "w") as z:
+            z.writestr("fabric.mod.json", json.dumps({"id": "controlify", "name": "Controlify", "version": version}))
+    mods = [SimpleNamespace(name=n, filename=f, version_number=v) for f, (n, v) in files.items()]
+    failed = "Suspected Mods: Controlify (controlify)"
+    chose = "[12:00:00] [main/INFO]: Found 2 mod files for modid controlify, selecting {} as it is the most recent based on version data:"
+    named = lambda *lines, mods=mods: [(s.name, s.filename) for s in diagnose([*lines, failed], sd, mods).suspects]  # noqa: E731
+    old, new = files
+    assert named(chose.format(new)) == named(f"\tMod file: E:/s/server/mods/{new}") == [("Controller support", new)]
+    assert named(chose.format(old)) == [("Controller profiles", old)]  # (what the loader says counts)
+    assert named() == [("Controller support", new)]  # (it doesn't say: the newest one)
+    assert named(chose.format(new), mods=()) == [("Controlify", new)]  # (your own files)
+
+
 def test_quitting_stops_a_mod_test_s_server(hub_env, monkeypatch):
     """Quitting Craft Conductor while a mod test is booting its throwaway server stops that server too:
     it's a process of its own, which used to keep running afterwards (its port, its memory)."""
