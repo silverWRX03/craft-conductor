@@ -34,3 +34,27 @@ def test_the_card_says_the_tunnel_closed_after_its_hours(hub_env, monkeypatch):
     text = result.stdout.strip().splitlines()[-1]
     assert f"after {cloudflare.HOURS} hours: the control panel is off the internet again." in text, text
     assert text.startswith("Closed at ") and shown in text, (shown, text)
+
+
+def test_the_card_says_that_the_tunnel_stopped_while_its_open(hub_env, monkeypatch, tmp_path):
+    """The page went on showing the address of a tunnel that was gone (#823)."""
+    from test_web import wait_for
+    hub, client = hub_env
+    state, asked = {"running": True, "address": "https://not-a-real-one.trycloudflare.com", "error": ""}, []
+    was = hub.ui.doors.quick_info
+
+    def info():
+        asked.append(1)
+        return {**was(), "installed": True, "starting": False, "ends": time.time() + 3600, "closed": 0, **state}
+    monkeypatch.setattr(hub.ui.doors, "quick_info", info)
+    go = tmp_path / "go"
+    p = subprocess.Popen([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_tunnel_closed.cjs")), client.base, STRONG, "stops", str(go)],
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    try:
+        wait_for(lambda: go.exists() or p.poll() is not None, 90)  # (its address is on the page)
+        state.update(running=False, address="", error="The Cloudflare tunnel stopped.")
+        said = p.communicate(timeout=120)[0]
+    finally:
+        p.kill()
+    assert p.returncode == 0 and asked, said

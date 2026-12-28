@@ -328,7 +328,7 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
         if x.manual or not allowed_url(x.url):
             manual.append({"name": x.name, "filename": x.filename, "url": x.manual_url or x.url, "sha1": x.sha1})
         else:
-            entry = _entry(x, "both", _here(m, x))
+            entry = _entry(x, "client" if x.key in cfg.client.only else "both", _here(m, x))  # (set to Players, #821)
             if x.source == "curseforge" and x.key not in matched:
                 entry["guessed"] = True  # (no one says whether players need it: included to be safe)
             mods.append(entry)
@@ -381,8 +381,9 @@ def players_mods(m, server_mods: list, minecraft: str, loader_version: str | Non
             continue
         included.add(f.key)
         # A players' mod that's also one of the server's mods, not installed there yet (added since the
-        # last update): it's on Both, as the Mods page says, not for players only (#380).
-        entry = _entry(f, "both" if spec.dependency_of is None and ({spec.id, f.project_id} & pending) else "client")
+        # last update): it's on Both, as the Mods page says, not for players only (#380). One set to Players since is theirs (#821).
+        waits = spec.dependency_of is None and f.key not in cfg.client.only and {spec.id, f.project_id} & pending
+        entry = _entry(f, "both" if waits else "client")
         if spec.dependency_of:
             entry["needed_by"] = spec.dependency_of  # a companion another mod needs
         (mods if allowed_url(f.url) else manual).append(entry)

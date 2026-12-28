@@ -74,6 +74,27 @@ def test_provided_and_bundled_mods_count():
     assert [p.needs for p in fabric_check(user)] == ["fabric", "fabric-api-base"]
 
 
+def bundle(mod_id, inner: dict[str, bytes], depends=None) -> bytes:
+    return jar({"fabric.mod.json": {"id": mod_id, "version": "1", "name": mod_id, "depends": depends or {},
+                                    "jars": [{"file": f"META-INF/jars/{n}"} for n in inner]}, **{f"META-INF/jars/{n}": b for n, b in inner.items()}})
+
+
+def test_fabric_leaves_out_what_doesnt_fit_inside_a_mods_file():
+    """ViaFabric has a mod for each version of Minecraft in its file, and C2ME one for a newer Java: Fabric starts with the
+    ones that fit, but the whole update was refused (#822)."""
+    old, now = fabric("via-1144", "1", {"minecraft": "1.14.4"}, "Via for 1.14"), fabric("via-261", "1", {"minecraft": "26.1.x"})
+    fast = fabric("fast-math", "1", {"java": ">=26"}, "Fast Math")
+    inner = {"old.jar": old, "now.jar": now, "fast.jar": fast, "faster.jar": fabric("faster", "1", {"fast-math": "*"}, "Faster")}
+    via = bundle("via", inner, {"via-261": "*"})
+    for complete in (True, False):
+        assert fabric_check(via, complete=complete) == []
+        # Unless a mod that loads needs one of them: said is what's wrong with that one.
+        for needs in (fabric("mine", "1", {"faster": "*"}), fabric("mine", "1", {"fast-math": ">=1"}), bundle("mine", {"fast.jar": fast}, {"fast-math": "*"})):
+            assert [p.text for p in fabric_check(via, needs, complete=complete)] == ["Fast Math 1 needs Java 26 or later; this Minecraft uses Java 25."]
+    assert [p.kind for p in fabric_check(bundle("both", {"a.jar": fabric("a", "1", {"b": "*", "java": ">=26"}), "b.jar": fabric("b", "1", {"a": "*"})}, {"b": "*"}))] == ["java"]
+    assert [p.mod for p in fabric_check(via, old)] == ["Via for 1.14"]  # (a mod of its own has to fit)
+
+
 def test_a_mod_only_for_one_side_is_ignored_on_the_other():
     """Sodium (client only) on a server: Fabric doesn't load it there, so what it needs doesn't matter."""
     client_only = fabric("hud", "1", {"missing-lib": "*"}, environment="client")

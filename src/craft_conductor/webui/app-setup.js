@@ -984,6 +984,7 @@ async function tellPacksSettings(opened = false) {
   packsSettingsNote(sid, any ? "said" : null);
   if (!any) return;
   const line = ({ key, chosen, now, used_by: server }) => {
+    if (key === "server-ip" && server) return tf("server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.", { now });
     if (server === true) return tf("Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}.", { now, chosen });  // (not said to them whose)
     if (server) return tf("Port: the modpack wants {now}, which {server} uses, so yours stays: {chosen}.", { now, server, chosen });
     if (key === "online-mode" && now === "false") return t("online-mode is off: anyone can join with any name.");  // (as Check my setup says it)

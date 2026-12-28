@@ -57,6 +57,23 @@ Caused by: java.util.zip.ZipException: zip END header not found
 \tat jdk.zipfs/jdk.nio.zipfs.ZipFileSystem.findEND(ZipFileSystem.java:1)
 \t... 9 more""", 1),
 }
+SAID["NeoForge 26.1.2.130, cut short"] = ("""\
+[21:25:43] [main/INFO] [ne.ne.fm.ModLoader/]: Clearing ModLoader
+[21:25:43] [main/ERROR] [ne.ne.fm.st.Entrypoint/]: Failed to start FML: net.neoforged.fml.ModLoadingException: Loading errors encountered:
+\t- File {path} is not a jar file
+
+\tat net.neoforged.fml.loading.FMLLoader.create(FMLLoader.java:356)
+\tat net.neoforged.fml.startup.Server.main(Server.java:17)
+
+net.neoforged.fml.startup.FatalStartupException: Failed to start FML: net.neoforged.fml.ModLoadingException: Loading errors encountered:
+\t- File {path} is not a jar file
+
+\tat net.neoforged.fml.startup.Entrypoint.startup(Entrypoint.java:71)
+Caused by: net.neoforged.fml.ModLoadingException: Loading errors encountered:
+\t- File {path} is not a jar file
+
+\tat net.neoforged.fml.loading.FMLLoader.create(FMLLoader.java:356)
+\t... 1 more""", 1)  # (#824; it names the file by "mods/x.jar", or by its whole path)
 each_said = pytest.mark.parametrize("said", SAID)
 
 
@@ -90,6 +107,11 @@ def test_the_mod_whose_file_is_damaged_is_named(tmp_path, said, own):
 def test_whatever_the_file_and_its_folder_are_called(tmp_path, said, folder, name):
     problem, _, over = _asked(tmp_path, SAID[said][0], managed=(), names=(name,), path=folder + name)
     assert "its file is damaged" in problem["words"] and [a["filename"] for a in problem["actions"]] == [name] and over == {name}
+
+
+def test_newer_neoforge_names_it_by_mods_and_its_name(tmp_path):
+    problem, surely, over = _asked(tmp_path, SAID["NeoForge 26.1.2.130, cut short"][0], path="mods/bad-1.0.jar")
+    assert problem["title"] == "Bad Mod stopped the server" and "its file is damaged" in problem["words"] and surely and over == {"bad-1.0.jar"}
 
 
 def test_two_damaged_files_are_both_named(tmp_path):

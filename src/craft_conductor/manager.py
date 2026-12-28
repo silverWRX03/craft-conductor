@@ -1094,13 +1094,15 @@ class Manager:
             from .packupdate import pack_files
             own, left_out = pack_files(self.config.root, plan.mods, self.mods_dir)
             if own:
+                def file_of(name: str) -> str:  # (what's inside a mod's file is part of it, #822)
+                    return name.split("/", 1)[0]
                 givers: dict[str, set[str]] = {}
                 for info in mods:
                     for mod_id in (info.id, *info.provides):
-                        givers.setdefault(mod_id, set()).add(info.file)
+                        givers.setdefault(mod_id, set()).add(file_of(info.file))
                 # A modpack's own mods are its maker's to check (as on the setup page: filecheck.pack_own).
                 problems = [p for p in problems
-                            if not (p.file in own and givers.get(p.needs, set()) <= own
+                            if not (file_of(p.file) in own and givers.get(p.needs, set()) <= own
                                     and not (left_out and p.kind == "missing"))]
         return problems
 

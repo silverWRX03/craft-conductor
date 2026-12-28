@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "它已经启动，随后有人在它的控制台或游戏里使用了 stop，所以保持关闭",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "安装程序 {file} 已有 {minutes} 分钟没有进展（可能是下载卡住了），因此已停止：请重试",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "安装程序 {file} 运行 {hours} 小时后仍未结束，因此已停止：请用更快的网络连接重试",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "已跳过计划备份：服务器已关闭，自 {file} 以来没有任何变化"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "已跳过计划备份：服务器已关闭，自 {file} 以来没有任何变化",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip：整合包设置了 {now}，但这台电脑没有这个地址，所以不使用它。"
 }

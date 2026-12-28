@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "er lief, dann wurde in seiner Konsole oder im Spiel stop benutzt, darum bleibt er aus",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "das Installationsprogramm {file} kam {minutes} Minuten lang nicht weiter (vermutlich ein hängender Download) und wurde deshalb gestoppt: Versuche es noch einmal",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "das Installationsprogramm {file} lief nach {hours} Stunden immer noch und wurde deshalb gestoppt: Versuche es noch einmal mit einer schnelleren Internetverbindung",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "geplante Sicherung übersprungen: Der Server ist aus, und seit {file} hat sich nichts geändert"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "geplante Sicherung übersprungen: Der Server ist aus, und seit {file} hat sich nichts geändert",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip: Das Modpack hat {now}, eine Adresse, die dieser Computer nicht hat, deshalb wird sie weggelassen."
 }

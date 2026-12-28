@@ -166,7 +166,7 @@ const OUTSIDE_TEXT = {
 // `kept` belongs to that dialog: the option picked stays picked when it reloads.
 function outsideChooser(strong, changed = null, kept = {}) {
   const box = h("div", { class: "outside" });
-  let ts = null, cf = null, funnelAllowed = false, polls = 0, pollTimer = null, endTimer = null;
+  let ts = null, cf = null, funnelAllowed = false, polls = 0, pollTimer = null, watchTimer = null;
   const out = h("div", { class: "mt-s" });
   const load = async () => {
     const [p, c] = await Promise.all([api("/api/hub/phone?tailscale=1").catch(() => null), api("/api/hub/cloudflare").catch(() => null)]);
@@ -178,9 +178,15 @@ function outsideChooser(strong, changed = null, kept = {}) {
     clearTimeout(pollTimer);
     // (while cloudflared downloads, or the tunnel opens: a few times, then it stops asking)
     if (cf && (cf.download.state === "downloading" || cf.starting) && polls++ < 150 && box.isConnected) pollTimer = setTimeout(load, 2000);
-    // (and once more just after the tunnel's end: it closes by itself then, and this says so, #323)
-    clearTimeout(endTimer);
-    if (cf && cf.running && cf.ends && box.isConnected) endTimer = setTimeout(() => { if (box.isConnected) load(); }, Math.max(0, cf.ends * 1000 - Date.now()) + 5000);
+    clearTimeout(watchTimer);
+    if (cf && cf.running && !cf.starting && box.isConnected) watchTimer = setTimeout(watch, 8000);
+  };
+  // (while it's open: it closes by itself at its end, #323, or before, and its address doesn't work any more then, #823)
+  const watch = async () => {
+    const now = await api("/api/hub/cloudflare").catch(() => null);
+    if (!box.isConnected) return;
+    if (now && !(now.running && cf && now.address === cf.address)) load();
+    else watchTimer = setTimeout(watch, 8000);
   };
   const tailscaleUse = async (funnel) => {
     if (funnel && !(await ask("Put the control panel on the internet with Tailscale Funnel?\n\nAnyone who finds the address can reach the sign-in page, and Tailscale can't tell your own devices from strangers there.", { ok: "Put it on the internet", danger: true, safe: true }))) return;

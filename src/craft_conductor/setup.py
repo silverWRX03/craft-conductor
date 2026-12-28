@@ -26,6 +26,7 @@ from pathlib import Path
 
 from . import config as configmod
 from .config import ConfigError, ModSpec
+from .doctor import foreign_address
 from . import private, safearchive, serverprops
 from .properties import number as prop_number, read_properties, server_name, servers_own, write_properties
 from .removal import rename, rmtree
@@ -835,6 +836,10 @@ def _shown(key: str, value: str) -> str:
     return server_name({"motd": _NOT_TEXT.sub("", _plain(key, value))})[:100]
 
 
+# A modpack's server-ip that this computer doesn't have: its maker's own, say (#820).
+NOT_OUR_ADDRESS = "server-ip: the modpack has an address that this computer doesn't have, so it's left out."
+
+
 def other_settings(now: dict[str, str], before: dict[str, str]) -> list[str]:
     """The settings from a modpack (``now``) that no page has and that aren't as usual, nor as they were: Minecraft's own, and
     any a mod reads there (#731). Not what a server keeps as its own: that never comes from a modpack. Nor the data packs of
@@ -851,7 +856,7 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
     from . import packupdate
     path, chosen = server_dir / "server.properties", spec.settings_before
     now, replaced = read_properties(path), []
-    back = {k: v for k, v in chosen.items() if k not in now}
+    back: dict[str, str | None] = {k: v for k, v in chosen.items() if k not in now}
     for key, usual in SETTINGS.items():
         mine = chosen.get(key, usual)
         if key in OPEN_BY_DEFAULT or key not in now or _same(key, mine, now[key]):
@@ -867,9 +872,12 @@ def _packs_settings(server_dir: Path, spec: SetupSpec) -> None:
             if not 0 < port < 65536:
                 continue
         replaced.append({"key": key, "used_by": used_by, "chosen": _shown(key, mine), "now": _shown(key, now[key])})
+    away = foreign_address(now.get("server-ip", ""))
+    if away:  # (the server couldn't start on it, and the Setup page has no field for it, #820)
+        back["server-ip"] = chosen.get("server-ip")
     for key in other_settings(now, chosen):  # (named; with its value when that's a number, a switch or an address: a mod's may be secret)
         plain = key == "server-ip" or OTHERS.get(key, "") not in ("", "{}")
-        replaced.append({"key": key, "used_by": "", "chosen": "", "now": _shown(key, now[key]) if plain else ""})
+        replaced.append({"key": key, "used_by": "another computer" if away and key == "server-ip" else "", "chosen": "", "now": _shown(key, now[key]) if plain else ""})
     if back:
         write_properties(path, back)
     packupdate.note_settings(spec.unfinished, replaced)
@@ -888,6 +896,8 @@ def _said(key: str, chosen: str, now: str, used_by: str) -> str:
         if p and p.kind == "bool":
             return "On" if value == "true" else "Off"
         return value.replace("_", " ").capitalize() if key in ("difficulty", "gamemode", "level-type") else value
+    if used_by and key == "server-ip":
+        return NOT_OUR_ADDRESS
     if used_by:  # (not by whom: that may be a server the reader wasn't invited to)
         return f"Port: the modpack wants {now}, which is already used here, so yours stays: {chosen}."
     if key in NOT_IN_ACTIVITY or key not in SETTINGS:

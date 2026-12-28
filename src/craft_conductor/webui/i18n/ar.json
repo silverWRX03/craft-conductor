@@ -5482,5 +5482,6 @@
   "it was up, then stop was used in its console or in the game, so it stays off": "كان يعمل، ثم استُخدم stop في وحدة التحكم الخاصة به أو في اللعبة، لذلك يبقى متوقفًا",
   "the {file} installer got no further for {minutes} minutes (probably a stalled download), so it was stopped: try again": "لم يتقدم المثبّت {file} منذ {minutes} دقيقة (على الأرجح تنزيل عالق)، لذا أُوقف: حاول مجددًا",
   "the {file} installer was still going after {hours} hours, so it was stopped: try again with a faster internet connection": "ظل المثبّت {file} يعمل بعد {hours} ساعات، لذا أُوقف: حاول مجددًا باتصال إنترنت أسرع",
-  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "تم تخطي النسخ الاحتياطي المجدول: الخادم متوقف، ولم يتغيّر شيء منذ {file}"
+  "scheduled backup skipped: the server is off, and nothing has changed since {file}": "تم تخطي النسخ الاحتياطي المجدول: الخادم متوقف، ولم يتغيّر شيء منذ {file}",
+  "server-ip: the modpack has {now}, an address that this computer doesn't have, so it's left out.": "server-ip: تحتوي حزمة الإضافات على {now}، وهو عنوان لا يملكه هذا الكمبيوتر، لذلك تم تجاهله."
 }

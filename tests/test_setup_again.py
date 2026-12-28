@@ -534,7 +534,7 @@ def said(setup):
     """What Activity says the modpack replaced, and what the page gets to say it with."""
     events = [e["message"] for e in setup.c.get(f"/api/servers/{setup.sid}/events?since=0")[1]["events"]]
     replaced = setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"]
-    return [e for e in events if any(x in e for x in (": the setup page had ", "the modpack wants", "has its own."))], [(x["key"], x["chosen"], x["now"], *([x["used_by"]] if x["used_by"] else [])) for x in replaced]
+    return [e for e in events if any(x in e for x in (": the setup page had ", "the modpack wants", "has its own.", "doesn't have, so it's left out"))], [(x["key"], x["chosen"], x["now"], *([x["used_by"]] if x["used_by"] else [])) for x in replaced]
 
 
 def props_of(setup):
@@ -697,18 +697,20 @@ def curseforge_try(tmp_path, http, theirs, **more):
 
 
 def test_a_modpacks_settings_that_no_page_has_are_said_too(setup, http, modrinth):
-    """One of them can keep the server from starting: an address this computer doesn't have (#731). A mod's own may be secret."""
+    """A mod's own may be secret (#731). An address this computer doesn't have is left out: the server couldn't start on it, and
+    the Setup page, where it stayed after that, has no field for it (#820)."""
     theirs = ("difficulty=hard\nserver-ip=10.9.8.7\nenable-query=true\nquery.port=25590\nrate-limit=0\ngenerator-settings=\n"
               "text-filtering-config=not-a-real-one\na-mods.token=not-a-real-one\nrcon.password=not-a-real-one\n")
     status, r, _ = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True, "port": 25599,
                                                     **pack(http, modrinth, **{"server.properties": theirs})})
     assert status == 200, r
     setup.sid = r["id"]
-    assert setup.wait()["ok"] and props_of(setup)["server-ip"] == "10.9.8.7"
+    assert setup.wait()["ok"] and "server-ip" not in props_of(setup)
     names = ["server-ip", "enable-query", "query.port", "text-filtering-config", "a-mods.token"]
     activity, page = said(setup)
-    assert activity == ["Difficulty: the setup page had Normal, the modpack sets Hard.", *(f"{x}: the modpack has its own." for x in names)]
-    assert page == [("difficulty", "normal", "hard"), *zip(names, [""] * 5, ["10.9.8.7", "true", "25590", "", ""])]
+    assert activity == ["Difficulty: the setup page had Normal, the modpack sets Hard.", setupmod.NOT_OUR_ADDRESS,
+                        *(f"{x}: the modpack has its own." for x in names[1:])]
+    assert page == [("difficulty", "normal", "hard"), ("server-ip", "", "10.9.8.7", "another computer"), *zip(names[1:], [""] * 4, ["true", "25590", "", ""])]
 
 
 @pytest.mark.parametrize("file", sorted(Path(__file__).with_name("server_properties").glob("*.properties")), ids=lambda f: f.stem)
