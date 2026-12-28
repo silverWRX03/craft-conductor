@@ -1478,6 +1478,8 @@ def main(argv: list[str] | None = None) -> int:
         logging.getLogger(__name__).exception("Craft Conductor stopped unexpectedly")
         desktop.show_error(f"Craft Conductor stopped unexpectedly: {e}\n\nDetails are in {desktop.log_path()}")
         return 1
+    finally:
+        desktop.before_closing()
 
 
 def _entry(argv: list[str] | None) -> int:
