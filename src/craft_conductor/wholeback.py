@@ -184,7 +184,7 @@ def _undo(m, later: bool = False) -> list[str] | None:
         removal.rename(here, staging / "server", wait=10)
     if ours and aside.is_dir() and not here.exists():
         removal.rename(aside, here, wait=10)
-    said = [x for x in (ours and backup.recover(here) or "").splitlines() if x not in (backup.PUT_BACK, backup.CUT_OFF)]
+    said = [x for x in (ours and backup.recover(here, tidy=False) or "").splitlines() if x not in (backup.PUT_BACK, backup.CUT_OFF)]
     if note.get("since") and (staging / "server").exists():
         changed = staging.with_name(f"{staging.name}-{time.strftime('%Y%m%d-%H%M%S')}")
         removal.rename(staging, changed, wait=10)
