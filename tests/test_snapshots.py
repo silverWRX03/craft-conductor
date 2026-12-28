@@ -313,6 +313,35 @@ def test_your_own_mod_file_the_backup_hasnt_got_is_kept_switched_off(own_files):
     assert own_files.files() == {"players": {}, "server": {"Mine.jar": "one", "Mine (2).jar.disabled": "two"}}
 
 
+def test_the_question_names_your_own_files_and_player_lists_that_go_back(own_files):
+    """With only a mod file of your own moved, added or removed since, or a player let in, it said that nothing but the world
+    had changed (#805)."""
+    m, mine, more = own_files.manager, {"Mine.jar": "one"}, {"Mine.jar": "one", "Late.jar": "late"}
+    said = lambda *names: [f"Your own mod files changed: {', '.join(names)}"] if names else []
+    for then, now, names in (({"players": mine}, {"server": mine}, ["Mine.jar"]), ({"server": mine}, {"players": mine}, ["Mine.jar"]),
+                             ({"server": mine}, {"server": more}, ["Late.jar"]), ({"server": mine}, {}, ["Mine.jar"]), ({"players": mine}, {}, ["Mine.jar"]),
+                             ({"server": mine}, {"server": {"Mine.jar.disabled": "one"}}, ["Mine.jar"]), ({"server": mine}, {"server": {"Mine.jar": "two"}}, ["Mine.jar"]),
+                             ({"players": mine}, {"players": more}, []), ({"server": mine}, {"server": mine}, [])):  # (players' newer files stay)
+        own_files.put(**then)
+        archive = own_files.back_up()
+        own_files.put(**now)
+        assert snapshots.undone_by(archive, m) == said(*names), (then, now)
+    own_files.put()
+    who = m.server_dir / "whitelist.json"
+    who.write_text('[{"uuid": "1", "name": "Ann"}, {"uuid": "2", "name": "Bob"}]')
+    archive = own_files.back_up()
+    who.write_text('[\n  {"name": "Bob", "uuid": "2"},\n  {"name": "Ann", "uuid": "1"}\n]')  # (Minecraft wrote it again)
+    assert snapshots.undone_by(archive, m) == []
+    who.write_text('[{"uuid": "2", "name": "Bob"}]')
+    assert snapshots.undone_by(archive, m) == ["Player lists changed: whitelist.json"]
+    old = own_files.back_up(old=True)  # (made before 0.31.5: it can't say)
+    note = json.loads(snapshots.note_path(old).read_text(encoding="utf-8"))
+    snapshots.note_path(old).write_text(json.dumps({k: v for k, v in note.items() if k not in ("own_mods", "players")}), encoding="utf-8")
+    own_files.put(server=mine)
+    who.unlink()
+    assert snapshots.undone_by(old, m) == []
+
+
 def test_to_an_older_backup_and_back_to_the_newer_one(own_files):
     """A file the backup has under any name isn't kept once more, and a second one kept gets no longer name."""
     m = own_files.manager

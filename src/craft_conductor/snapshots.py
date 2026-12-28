@@ -76,6 +76,13 @@ def describe(m) -> dict:
             for_players[path.name] = ""
     lk = m.lock
     level = props.get("level-name") or "world"
+    # (your own files among the server's mods, and the player lists: a roll back puts them back too, #805)
+    own = {}
+    for rel in ownfiles.own_files(m):
+        try:
+            own[rel] = sha1_file(sd / rel)
+        except OSError:
+            own[rel] = ""
 
     def text(name: str) -> str | None:
         try:
@@ -95,8 +102,23 @@ def describe(m) -> dict:
         "mods": {x.key: {"name": x.name, "version": x.version_number} for x in lk.mods},
         "properties": props, "configs": configs, "world_bytes": _folder_size(sd / level) if (sd / level).is_dir() else 0,
         "toml": toml, "lock": text(lockmod.LOCK_NAME),
-        "client_mods": for_players,
+        "client_mods": for_players, "own_mods": own, "players": {name: _entries(sd / name) for name in PLAYER_LISTS},
     }
+
+
+PLAYER_LISTS = ("whitelist.json", "ops.json", "banned-players.json")
+
+
+def _entries(path: Path) -> str:
+    """What's in one of Minecraft's player lists, as a checksum: the same players in another order or spelling are the same."""
+    try:
+        entries = json.loads(path.read_text(encoding="utf-8-sig"))
+        entries = sorted(json.dumps(x, sort_keys=True) for x in entries) if isinstance(entries, list) else [json.dumps(entries)]
+    except FileNotFoundError:
+        entries = []
+    except (OSError, ValueError):
+        return ""
+    return hashlib.sha1("\n".join(entries).encode()).hexdigest()
 
 
 def _secrets(toml: str | None, props: dict) -> dict:
@@ -232,6 +254,16 @@ def changes(before: dict, after: dict) -> list[str]:
     if changed:
         shown = ", ".join(changed[:3])
         out.append(f"Mod config files changed: {shown}" + (f" and {len(changed) - 3} more" if len(changed) > 3 else ""))
+    # (a note from before 0.31.5 doesn't have these: nothing is said of them then)
+    was, now = ({(key, name): sha1 for key in ("own_mods", "client_mods") if key in before and key in after
+                 for name, sha1 in note[key].items()} for note in (before, after))
+    yours = sorted({PurePosixPath(k[1]).name.removesuffix(backup.OFF) for k in set(was) | set(now) if was.get(k) != now.get(k)}, key=str.lower)
+    if yours:
+        shown = ", ".join(yours[:3])
+        out.append(f"Your own mod files changed: {shown}" + (f" and {len(yours) - 3} more" if len(yours) > 3 else ""))
+    lists = [x for x in PLAYER_LISTS if "players" in before and "players" in after and before["players"].get(x) != after["players"].get(x)]
+    if lists:
+        out.append(f"Player lists changed: {', '.join(lists)}")
     if (before.get("toml") or "") != (after.get("toml") or "") and before.get("toml") is not None:
         out.append("craft-conductor's settings for the server changed")
     grew = (after.get("world_bytes") or 0) - (before.get("world_bytes") or 0)
@@ -515,9 +547,12 @@ def left_as_is(archive: Path, m) -> list[str]:
 
 def undone_by(archive: Path, m) -> list[str]:
     """What rolling back to this backup undoes (one with a note): not in what it doesn't hold."""
-    now = describe(m)
-    kept = {key: now[key] for part, key in (("world", "world_bytes"), ("mods", "mods"), ("configs", "configs")) if _stays(archive, part)}
-    return changes({**(load(archive) or {}), **kept}, now)
+    now, note = describe(m), load(archive) or {}
+    if "client_mods" in note:  # (players' files: only one that's gone comes back, what they have now stays, _own_files_as_then)
+        now["client_mods"] = {name: sha1 for name, sha1 in note["client_mods"].items() if name in now["client_mods"]}
+    kept = {key: now[key] for part, key in (("world", "world_bytes"), ("mods", "mods"), ("configs", "configs"), ("mods", "own_mods"),
+                                             ("mods", "client_mods"), ("players", "players")) if _stays(archive, part)}
+    return changes({**note, **kept}, now)
 
 
 def _ids(m, jar: Path) -> set[str]:
