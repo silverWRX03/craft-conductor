@@ -248,6 +248,7 @@ its fix will say which version it's in.
 - When a mod file of your own crashed the running server, the Dashboard's **Move … to players' mods** and **Switch … off** say that the server has to be stopped first (#830).
 - The password's rules on the invite page, and where you set the password for other devices, are in the page's language (#831).
 - The lines about a modpack's own server settings are whole in every language, their values too (#832).
+- The Friends page says that the invite links are being made: after a big modpack's setup that takes half a minute (#833).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
