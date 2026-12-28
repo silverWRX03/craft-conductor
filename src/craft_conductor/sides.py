@@ -246,13 +246,14 @@ def picked_channels(m, mods: list) -> dict[str, str]:
 SIDES = ("server", "both", "players")
 
 
-def _slug(m, pid: str) -> set[str]:
-    """A Modrinth mod's slug (craft-conductor.toml and friends' extras can name a mod by it)."""
-    modrinth = m.providers.get("modrinth")
+def _project(m, source: str, pid: str):
+    """A mod as its site has it, for its slug (craft-conductor.toml and friends' extras can name a mod by it) and its
+    name; None when the site can't be asked."""
+    site = m.providers.get(source)
     try:
-        return {modrinth.project(pid).slug} if modrinth is not None else set()
+        return site.project(pid) if site is not None else None
     except Exception:
-        return set()
+        return None
 
 
 def set_side(m, key: str, side: str, name: str = "") -> str:
@@ -267,10 +268,12 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
     if side not in SIDES:
         raise ValueError(f"unknown side: {side}")
     cfg, lk = m.config, m.lock
-    name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key) or key
+    name = name or next((x.name for x in lk.mods + lk.players if x.key == key), "") or lk.client_only.get(key)
     source, pid = key.split(":", 1)
+    known = _project(m, source, pid) if source == "modrinth" or not name else None
+    name = name or getattr(known, "name", "") or key  # (one that's not installed yet: only its site knows its name, #810)
     entry = f"curseforge:{pid}" if source == "curseforge" else pid
-    names = {entry, *(_slug(m, pid) if source == "modrinth" else ())}  # (listed by its slug already?)
+    names = {entry, *([known.slug] if source == "modrinth" and known else ())}  # (listed by its slug already?)
     with configmod._edit_lock:  # (the lists read and written in one go, and Modrinth asked before: another mod's side set meanwhile stays, #746)
         client = configmod.load(cfg.root).client
         only = [k for k in client.only if k != key] + ([key] if side == "players" else [])
