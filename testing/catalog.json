@@ -12238,7 +12238,7 @@
   {
     "id": 1448,
     "section": "0.31.5 candidate fixes",
-    "step": "On a phone (or in a browser with the network switched off by its developer tools) with the control panel in another language than English, load the page and let the connection drop while it's loading, for one to two seconds. Do it ten times, dropping it earlier and later. Each time the page opens by itself, in its language and with its style, at the latest about 15 seconds after the connection is back. (#811)",
+    "step": "On a phone (or in a browser with the network switched off by its developer tools) with the control panel in another language than English, load the page and let the connection drop while it's loading, for one to two seconds. Do it ten times, dropping it earlier and later. Each time the page opens by itself, in its language and with its style, at the latest about 15 seconds after the connection is back; when it happened three times within a minute already, once that minute is over. (#811)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
