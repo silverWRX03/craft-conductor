@@ -142,6 +142,17 @@ def test_a_mod_that_reaches_for_players_parts_of_minecraft_can_go_to_players_mod
     assert explain.explain(["java.lang.NullPointerException", "\tat x.Y(Y.java:1) [iris-1.8.jar:?]"], None, mods)["cause"] == "mod"
 
 
+def test_a_mod_that_isnt_installed_yet_is_called_by_its_name(hub_env):
+    """Its side changed before the first update: "modrinth:AAA is for players now" (#810)."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    configmod.append_mod(d.m.config.path, ModSpec("modrinth", "goodmod"))
+    d.m.reload_config()
+    status, r, _ = c.post("/api/servers/alpha/mods/side", {"key": "modrinth:AAA", "side": "players"})
+    assert status == 200 and r["message"].startswith("Good Mod is for players now"), r
+
+
 def test_moving_a_mod_to_players_mods_takes_it_off_the_server(hub_env):
     hub, c = hub_env
     login(c)
