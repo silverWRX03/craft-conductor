@@ -286,7 +286,7 @@ button.prow-open[aria-expanded="true"] { background: var(--selected-bg); }
 .mod .desc { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* notices */
-.notice { border: 1px solid var(--border); border-inline-start: 3px solid var(--info); background: var(--panel-2);
+.notice { overflow-wrap: break-word; border: 1px solid var(--border); border-inline-start: 3px solid var(--info); background: var(--panel-2);
   padding: 12px 14px; border-radius: 6px; margin-bottom: 14px; }
 .notice.warn { border-inline-start-color: var(--warn); }
 .notice.ok { border-inline-start-color: var(--accent); }
