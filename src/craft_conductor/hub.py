@@ -696,12 +696,12 @@ class Hub:
 
     def public_ip(self) -> str:
         """This network's IPv4 address on the internet, as other sites see it. Never an IPv6 one: the friends' download
-        only listens on IPv4 (#720)."""
+        only listens on IPv4 (#720). Asked anew each time: it may have changed a moment ago (#829)."""
         import ipaddress
         errors, ipv6 = [], False
         for url in self.PUBLIC_IP_SERVICES:
             try:
-                ip = str(self.http.get_json(url, headers={"Accept": "application/json"}).get("ip", "")).strip()
+                ip = str(self.http.get_json(url, headers={"Accept": "application/json"}, cache=False).get("ip", "")).strip()
                 addr = ipaddress.ip_address(ip)
             except Exception as e:
                 errors.append(str(e))

@@ -1,11 +1,12 @@
 """Friends at home and friends elsewhere: a local link and an internet link."""
 
+import io
 from types import SimpleNamespace
 
 import pytest
 
 from craft_conductor import share
-from craft_conductor.http import HttpError
+from craft_conductor.http import HttpClient, HttpError
 
 from test_hub import login
 
@@ -31,6 +32,18 @@ def test_public_ip_lookup(hub_env):
     internet = join.parse_invite(links["internet"])  # an invite code, pinned to this computer's certificate
     assert internet.host == "93.184.216.34" and internet.fp == hub.share_fingerprint()
     assert links["local"] is None or join.parse_invite(links["local"]).fp == internet.fp
+
+
+def test_each_press_asks_again(hub_env, monkeypatch):
+    """The answers of the last few minutes are kept, and this one was too: the router's new address wasn't seen (#829)."""
+    hub, c = hub_env
+    login(c)
+    http = HttpClient()
+    answers = [b'{"ip": "93.184.216.34"}', b'{"ip": "93.184.216.35"}']
+    monkeypatch.setattr(http, "_open", lambda req: io.BytesIO(answers.pop(0)))
+    monkeypatch.setattr(hub, "http", http)
+    assert [c.post("/api/hub/share/public-ip")[1]["ip"] for _ in range(2)] == ["93.184.216.34", "93.184.216.35"]
+    assert hub.share_settings()["address"] == "93.184.216.35"
 
 
 def test_only_an_ipv4_address_is_used(hub_env):

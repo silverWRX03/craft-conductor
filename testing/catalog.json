@@ -11654,7 +11654,7 @@
   {
     "id": 1358,
     "section": "0.31.5 candidate fixes",
-    "step": "On a connection that has IPv6 as well as IPv4 (test-ipv6.com says which), press Use my public IP: the address it saves is the IPv4 one, four numbers with dots. On a connection without IPv4, it says that it found only an IPv6 address, and the saved address stays as it was. (#720)",
+    "step": "On a connection that has IPv6 as well as IPv4 (test-ipv6.com says which), press Use my public IP: the address it saves is the IPv4 one, four numbers with dots. On a connection without IPv4, it says that it found only an IPv6 address, and the saved address stays as it was. Press it again within five minutes, with another public address (switch a VPN on or off in between): the new address is saved. (#720, #829)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
