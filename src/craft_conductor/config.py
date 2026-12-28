@@ -947,6 +947,26 @@ def mod_as_written(text: str, source: str, mod_id: str) -> str:
     return "".join("\n" + "".join(lines[i:j]) for i, j in _mod_at(lines, source, mod_id)[:1])
 
 
+def with_mods(text: str, blocks: dict[str, str], before: str = "", after: str = "") -> str:
+    """``text`` with these mods (source:id -> its block, as mod_as_written gives it) on the list again, where they aren't.
+    Taking them off made ``after`` of ``before``: if nothing else has changed since, they're back in their old places."""
+    if before and text == after:
+        return before
+    for key, block in blocks.items():
+        if not mod_as_written(text, *key.split(":", 1)):
+            text = with_mod(text, block)
+    return text
+
+
+@_one_edit_at_a_time
+def put_mods_back(path: Path, blocks: dict[str, str], before: str = "", after: str = "") -> None:
+    """with_mods, in the file."""
+    text = read_text(path)
+    now = with_mods(text, blocks, before, after)
+    if now != text:
+        write_text(path, now)
+
+
 @_one_edit_at_a_time
 def set_mod_required(path: Path, source: str, mod_id: str, required: bool) -> bool:
     """Set ``required`` in a ``[[mods]]`` block in place: the rest of the block (its channel, its

@@ -1485,14 +1485,30 @@ class Daemon:
         return f"trying the update to Minecraft {plan.minecraft} on a copy of the server first"
 
     def remove_and_upgrade(self, version: str, mods: list[str]) -> str:
-        """The admin's answer to a reminder: drop the mods that haven't caught up, then update."""
-        from . import config as configmod
-        for item in mods:
-            source, _, mod_id = item.partition(":")
-            if configmod.remove_mod(self.m.config.path, source, mod_id):
-                log.info("removed %s from craft-conductor.toml so the server can move to Minecraft %s", mod_id, version)
-        self.m.reload_config()
-        return self.check_for_updates(force=True, target=version)
+        """The admin's answer to a reminder: drop the mods that haven't caught up, then update. If the update isn't done
+        (it failed, or waits for a download by hand), they stay (#703)."""
+        lag = (self.last_check or {}).get("lagging")
+
+        def over() -> bool:
+            if not self.m.mods_back():
+                return False
+            c = self.last_check = {**(self.last_check or {}), "lagging": lag}  # (the page offers it again)
+            if not c.get("manual"):  # (or else it shows what to download)
+                try:
+                    self.last_check = decision_to_dict(self.m, *self.m.check())
+                except Exception:
+                    pass
+            return True
+        try:
+            self.m.go_without(version, mods)
+            said = self.check_for_updates(force=True, target=version)
+        except Exception:
+            over()
+            raise
+        if over() and (missing := self.last_check.get("manual")):
+            return (f"waiting for {len(missing)} manual download(s)\n"
+                    "Nothing was removed yet: once the files are in, choose to remove and update again.")
+        return said
 
     # ------------------------------------------------------------ setup
     def wait_for_manual_downloads(self, limit: float = MANUAL_WAIT) -> None:
