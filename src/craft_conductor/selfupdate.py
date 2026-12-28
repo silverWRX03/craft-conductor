@@ -19,9 +19,11 @@ its published checksum. Anything that can't be verified is refused, never instal
 from __future__ import annotations
 
 import errno
+import importlib
 import json
 import logging
 import os
+import pkgutil
 import re
 import subprocess
 import sys
@@ -227,6 +229,24 @@ def _report(progress: Progress | None, stage: str, done: int | None = None, tota
         progress(stage, done, total)
 
 
+# Python's own modules that Craft Conductor loads inside functions only (tests/test_update_loads_parts.py keeps this list whole).
+LOADED_LATE = ("ctypes", "ctypes.wintypes", "xml.sax.saxutils")
+
+
+def load_every_part() -> None:
+    """Load every module of Craft Conductor now, before an update replaces it. The standalone program reads
+    each module from its own file when it's first needed: one that isn't loaded yet when that file is another
+    version's can't be read any more ("Error -3 while decompressing data", #801), and with pip it would be the
+    other version's. This copy still has the new version to check, a guard to start and the servers to stop."""
+    package = sys.modules[__package__]
+    own = [f"{__package__}.{m.name}" for m in pkgutil.iter_modules(package.__path__) if m.name != "__main__"]
+    for name in (*own, *LOADED_LATE):
+        try:
+            importlib.import_module(name)
+        except Exception as e:  # (not on this system, say: what it's for doesn't work here before an update either)
+            log.info("update: %s couldn't be loaded ahead: %s", name, e)
+
+
 def install(release: Release, runner=subprocess.run, http: HttpClient | None = None,
             current: str = __version__, progress: Progress | None = None, backup: Path | None = None) -> str:
     """Install ``release``. With ``backup``, the running version is kept there first (once the download
@@ -236,6 +256,7 @@ def install(release: Release, runner=subprocess.run, http: HttpClient | None = N
     if not ok:
         raise SelfUpdateError(why)
     http = http or HttpClient()
+    load_every_part()
     if frozen():
         return install_binary(release, Path(sys.executable), http, current, progress, backup)
     return install_wheel(release, runner, http, current, progress, backup)
