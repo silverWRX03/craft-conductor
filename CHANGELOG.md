@@ -234,6 +234,7 @@ its fix will say which version it's in.
 - **New server** with a modpack: when a mod that only runs on players' computers stopped the first start, the buttons **Move to players' mods** and **Leave it out** could be missing, when another mod of the pack was named in the details of the error (#812).
 - When a server had two files with the same mod in them (a modpack's, and one you added from another project) and it stopped the server, the Dashboard and the setup page could name the one that wasn't used, without the buttons that help. They name the one that was loaded now (#814).
 - A mod you had set to **Players** and then back to **Both** or **Server** still said **Players** on the Mods page until the next update, and its side couldn't be changed there meanwhile (#815).
+- Uninstalling with **Delete my servers and worlds** left the folder of a server that never had a backup, with only an empty backups folder in it, and said that backups were kept there (#816).
 - On a server's Java page, people you've invited see only the names of the servers you've invited them to.
 
 ## 0.31.4 (2026-12-19)

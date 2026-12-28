@@ -697,6 +697,13 @@ def _plain_dir(path: Path) -> bool:
     return stat.S_ISDIR(st.st_mode) and not folders.link_stat(st)
 
 
+def _empty(folder: Path) -> bool:
+    try:
+        return _plain_dir(folder) and not any(folder.iterdir())
+    except OSError:
+        return False
+
+
 @dataclass
 class Inventory:
     """Everything read about a Craft Conductor home, for the part builders."""
@@ -1180,7 +1187,7 @@ def _backups_part(inv: Inventory) -> Part:
     paths = _existing(_whole_or_each(folder, dirs) + copies)
     older = {p: root for sid, root in inv.servers.items() for p in inv.copies_of(sid, before=True)}
     if not inv.choices.backups:
-        paths = _existing([*paths, *inv.older])
+        paths = [p for p in _existing([*paths, *inv.older]) if not _empty(p)]  # (no backup in it: nothing is kept there, #816)
     where = ", ".join(str(p) for p in _existing([*paths, *older])) or "-"
     copy_folders = [f for sid in inv.servers if (f := inv.copy_folder_of(sid)) is not None]
     dead = inv.nowhere(copy_folders, *([folder] if folder else []), *(d for sid in inv.servers if not _is_link(d := inv.raw_backup_dir(sid))))
@@ -1200,12 +1207,18 @@ def _backups_part(inv: Inventory) -> Part:
 
 def _servers_part(inv: Inventory) -> Part:
     folder, going = inv.places["servers"], inv.going()
+    ours = _lex(folder) == _lex(locations.defaults(inv.home)["servers"])
     # (a server that's a link stays, and the servers folder with it: it's listed for the person)
     stay = _existing(p for sid in inv.servers if sid not in going for p in inv.pieces_of(sid)) if inv.choices.servers else []
     dead = inv.nowhere([folder], *inv.missing()) if inv.choices.servers else []
     pieces = [p for p in inv.server_pieces() if p not in stay]
-    paths = [*_whole_or_each(folder, pieces, empty_too=_lex(folder) == _lex(locations.defaults(inv.home)["servers"])), *stay]
-    added = inv.added_roots()
+    paths = [*_whole_or_each(folder, pieces, empty_too=ours), *stay]
+    added, hollow = inv.added_roots(), []
+    if not inv.choices.backups:   # (a backups folder that's kept with none in it: it goes afterwards, and what it's in, if they're empty then)
+        for sid, root in going.items():
+            if _strictly_inside(b := inv.raw_backup_dir(sid), root) and _empty(b):
+                hollow += [p for p in (b, *b.parents) if _lex_inside(p, root) and not _same(p, inv.home)]
+        hollow += [folder] if hollow and ours else []
     notes = [phrase("{folder} is the server folder of the server in {root} but isn't inside that server's own folder, so it "
                     "wasn't deleted (it may hold your own files); delete it yourself if you don't want it", folder=game, root=root)
              for sid, root in inv.servers.items() for game in inv.outside_of(sid)]
@@ -1220,7 +1233,8 @@ def _servers_part(inv: Inventory) -> Part:
     return _place_part(inv, "servers", phrase("Servers and worlds"), inv.choices.servers, paths,
                        [folder, *inv.servers.values(), *pieces], deleted,
                        phrase("kept in {folder}", folder=", ".join(str(p) for p in paths) or "-"),
-                       {root: inv.pieces_of(sid) for sid, root in inv.servers.items()}, notes=notes + dead, emptied=added)
+                       {root: inv.pieces_of(sid) for sid, root in inv.servers.items()}, notes=notes + dead,
+                       emptied=[*hollow, *(r for r in added if r not in hollow)])
 
 
 def _lockbox_part(inv: Inventory) -> Part:
@@ -2496,7 +2510,7 @@ def _hold_running(parts: list[Part], running: list[Path], everyone: bool) -> lis
     for part, h in zip(todo, held):   # (the part itself is changed: one with work of its own, ``remove``, goes by it)
         part.keep = [*part.keep, *kept]
         part.whole = [*part.whole, *led, *(p for own, _ in h.values() for p in own)]
-        part.emptied = [e for e in part.emptied if not any(real.same(e, r) for r in h)]
+        part.emptied = [e for e in part.emptied if not any(real.same(e, r) or real.inside(e, r) for r in h)]
         said[id(part)] = [about(part.label, phrase("{paths} kept, because the server in {root} may still be running",
                                                    paths=", ".join(str(p) for p in (*own, *there)), root=root)) for root, (own, there) in h.items()]
     return [(part, said.get(id(part), [])) for part in parts]
