@@ -512,7 +512,9 @@ class Daemon:
             raise LeftRunning()
 
     def _ended(self) -> None:
-        """The server this one started has stopped: the note about its process goes (leftover.py)."""
+        """The server this one started has stopped, by itself too: nobody is on any more (#825), and the note about its
+        process goes (leftover.py)."""
+        self.players.clear()
         ended = getattr(self.m, "ended", None)
         if ended:
             ended(self.proc)

@@ -119,6 +119,28 @@ def test_anything_else_is_a_crash(server, text):
     assert len(server.d.crashes) == 1 and any("restarting" in x for x in server.sent), server.sent
 
 
+@pytest.mark.parametrize("how", ["exit 1", ENDS, "Stop"], ids=["ended by itself", "stop typed", "the Stop button"])
+def test_nobody_is_online_on_a_stopped_server(server, how):
+    """Its players stayed on the Dashboard, the Players page and the server's card until its next start (#825)."""
+    server.d.m.config.restart_on_crash = False
+
+    def online():
+        return (len(server.d.players), next(x for x in server.c.get("/api/hub")[1]["servers"] if x["id"] == "alpha")["players"])
+    server.prints("alice joined the game")
+    wait_for(lambda: server.d.players, 30)
+    assert online() == (1, 1)
+    if how == "Stop":
+        assert server.c.post("/api/servers/alpha/server/stop", {})[0] == 200
+    else:
+        if how == ENDS:
+            assert server.c.post("/api/servers/alpha/command", {"command": "stop"})[0] == 200
+        else:
+            server.prints(how)
+    server.ended()
+    wait_for(lambda: server.d.state == "stopped", 30)
+    assert online() == (0, 0)
+
+
 def test_what_it_knows_goes_with_time(monkeypatch):
     now = [0.0]
     monkeypatch.setattr("craft_conductor.process.time", type("T", (), {"monotonic": staticmethod(lambda: now[0])}))

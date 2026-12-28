@@ -581,8 +581,8 @@ def test_without_the_modpack_its_settings_go_too(setup, http, modrinth):
     assert setup.c.get(f"/api/servers/{setup.sid}/setup")[1]["replaced"] == []
 
 
-# Settings the setup page doesn't have, and one it has.
-MORE = {"server-ip": "192.0.2.77", "enable-query": "TRUE", "query.port": "25001", "function-permission-level": "4", "accepts-transfers": "true", "difficulty": "hard"}
+# Settings the setup page doesn't have, and one it has. (An address this computer doesn't have is left out, #820.)
+MORE = {"server-ip": "127.0.0.1", "enable-query": "TRUE", "query.port": "25001", "function-permission-level": "4", "accepts-transfers": "true", "difficulty": "hard"}
 
 
 @pytest.mark.parametrize("fails", ["early", "late", "while its settings go in"])
