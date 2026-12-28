@@ -28,11 +28,13 @@ from .mods.base import ModError
 from .friendextras import ExtrasError
 from .join import Invite, Joiner, JoinError, Unreachable, _supports_quick_play, validate_pack
 from .opener import open_url
+from .pagescript import own_script
 
 log = logging.getLogger(__name__)
 
 HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; "
+                               f"script-src 'self' {own_script('join.html')}; "
                                "frame-ancestors 'none'; form-action 'none'; base-uri 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",

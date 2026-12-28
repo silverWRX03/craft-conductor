@@ -43,6 +43,7 @@ from typing import Any, Callable
 from . import __version__, access, backup, config as configmod, configs, licenses, limits, lock as lockmod, notice, passkeys, pinghelper, safearchive, selfupdate, serverprops, setup as setupmod, stats, webauth
 from . import opener, peer, private, servericon, tunnels, uninstall
 from . import users as usersmod
+from .pagescript import own_script
 from .config import ConfigError, ModSpec
 from .daemon import STILL_RUNNING, Daemon, set_current_server
 from .process import ConsoleStuck, check_command
@@ -116,16 +117,9 @@ STATIC.update({f"/fonts/{name}": (f"fonts/{name}", "font/woff2") for name in FON
 STATIC["/fonts/OFL.txt"] = ("fonts/OFL.txt", "text/plain; charset=utf-8")
 
 
-def _own_script() -> str:
-    """The one script that's in index.html itself, as the page's rules name it: by what's in it, so no other one runs."""
-    page = resources.files("craft_conductor").joinpath("webui", "index.html").read_text(encoding="utf-8").replace("\r\n", "\n")
-    text = page.split("<script>", 1)[1].split("</script>", 1)[0]
-    return f"'sha256-{base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()}'"
-
-
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' https: data:; style-src 'self'; "
-                               f"script-src 'self' {_own_script()}; connect-src 'self'; frame-ancestors 'none'",
+                               f"script-src 'self' {own_script("index.html")}; connect-src 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",

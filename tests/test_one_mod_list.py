@@ -54,6 +54,25 @@ def test_a_mod_set_back_from_players_shows_its_side_at_once(hub_env):
         assert update(d.m).ok and good.key in {x.key for x in d.m.lock.mods}
 
 
+def test_a_mod_that_isnt_installed_yet_goes_back_to_both(hub_env):
+    """#817: added (friends get it), set to Server, then to Both, all before the next update: friends had lost it, and its row
+    went on saying Server."""
+    hub, c = hub_env
+    login(c)
+    d = hub.get("alpha")
+    configmod.append_mod(d.m.config.path, ModSpec("modrinth", "goodmod", channel="beta"))
+    configmod.set_client_mods(d.m.config.path, ["other", "goodmod"], {"goodmod": "beta"})
+    d.m.reload_config()
+    key = next(x["key"] for x in c.get("/api/servers/alpha/mods")[1]["configured"] if x["name"] == "Good Mod")
+    side = lambda x: c.post("/api/servers/alpha/mods/side", {"key": key, "side": x})[0]  # noqa: E731
+    assert side("server") == 200 and d.m.config.client.mods == ["other"] and d.m.config.client.channels == {}
+    for _ in range(2):
+        assert side("both") == 200 and d.m.config.client.mods == ["other", "goodmod"] and d.m.config.client.channels == {"goodmod": "beta"}
+    assert d.m.config.client.skip == [] and "Good Mod" in {x["name"] for x in PackBuilder(d.m).build("mc.example.com")["mods"]}
+    # (one that's installed is in their download by what the site says of it: it isn't listed for them)
+    assert update(d.m).ok and side("server") == 200 and side("both") == 200 and d.m.config.client.mods == ["other"]
+
+
 def test_skip_in_the_config_is_checked():
     import pytest
     with pytest.raises(configmod.ConfigError):

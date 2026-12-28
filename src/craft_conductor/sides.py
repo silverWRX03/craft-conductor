@@ -288,6 +288,11 @@ def set_side(m, key: str, side: str, name: str = "") -> str:
             configmod.set_value(cfg.path, "client", "skip", json.dumps(skip))
         if side == "server" and names & set(client.mods):  # (not in friends' download as one of their extras either)
             configmod.set_client_mods(cfg.path, [x for x in client.mods if x not in names], client.channels)
+        if side == "both" and key in client.skip and key not in {x.key for x in lk.mods} and not names & set(client.mods):
+            # (not installed yet: friends had it from when it was added, and Server took it out, #817)
+            listed = next((s.id for s in cfg.mods if source == "modrinth" == s.source and s.id in names), entry)
+            early = picked_channels(m, lk.mods).get(f"{source}:{listed}")
+            configmod.set_client_mods(cfg.path, [*client.mods, listed], {**client.channels, **({listed: early} if early else {})})
         if side == "both" and key in client.only:
             configmod.set_client_mods(cfg.path, client.mods, client.channels, kept=[x for x in client.mods if x in names])
         if side == "players":
