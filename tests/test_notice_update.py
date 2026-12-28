@@ -156,6 +156,24 @@ def test_accepting_in_the_control_panel_lets_its_servers_run(fresh_user, hub_env
     wait_for(lambda: all(d._sched_last is not None for d in hub.daemons.values()), timeout=20)  # (the loop got going)
 
 
+def test_accepted_in_the_control_panel_counts_for_commands_on_its_servers(tmp_path, fresh_user, capsys, monkeypatch):
+    """#803: accepted in the control panel, a command on one of its servers asked again, and refused in a script."""
+    monkeypatch.setattr(cli, "interactive", lambda: False)
+    home = cli.default_home()
+    mine, elsewhere = home / "servers" / "mine", tmp_path / "elsewhere"
+    for root in (mine, elsewhere):
+        assert cli.main(["-C", str(root), "--accept-notice", "init"]) == 0
+        notice.root_file(root).unlink(missing_ok=True)
+    notice.user_file().unlink()  # (--accept-notice is the account's: as if nobody had)
+    assert cli.main(["-C", str(mine), "java", "list"]) == 2  # nobody accepted anything
+    notice.accept(home, by="web")
+    capsys.readouterr()
+    assert cli.main(["-C", str(mine), "java", "list"]) == 0
+    assert "does not collect usage data" not in capsys.readouterr().err
+    assert cli.main(["-C", str(elsewhere), "java", "list"]) == 2  # (not in the control panel's list)
+    assert not notice.accepted(None) and not notice.root_file(mine).exists()  # (asking notes nothing)
+
+
 # --------------------------------------------------------------------- web
 @pytest.fixture
 def web_daemon(make_config, http, modrinth, fresh_user):
