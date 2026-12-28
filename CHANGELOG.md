@@ -241,6 +241,7 @@ its fix will say which version it's in.
 - A new server made from a modpack that brings its maker's own server address (server-ip) couldn't start, and the setup page had no way to change it. An address this computer doesn't have is left out now, and you're told (#820).
 - A mod file that's damaged is named under **What went wrong**, with the button that removes it, on NeoForge for newer Minecraft versions too (#824).
 - A stopped server shows nobody online, also after Minecraft crashed or was ended with players on (#825).
+- A new server's setup that was refused once, because an earlier try couldn't be undone: what was taken off the form, added or changed before that counts at the next try (#826).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from craft_conductor import access, backup, config as configmod, curseforgepack, packupdate, private, reach, setup as setupmod, transfer, world
+from craft_conductor import access, backup, clientpack, config as configmod, curseforgepack, packupdate, private, reach, setup as setupmod, transfer, world
 
 from craft_conductor.daemon import Daemon
 from craft_conductor.hub import Hub
@@ -623,6 +623,27 @@ def test_the_next_try_starts_from_the_settings_before_the_modpack(setup, http, m
         assert not {"server-ip", "enable-query", "function-permission-level", "accepts-transfers"} & set(now)
         assert (now["difficulty"], now["query.port"], said(setup)) == ("easy", "25002", ([], []))
     assert (now["log-ips"], now["view-distance"], now["server-port"]) == ("false", "8", "25599")
+
+
+def test_what_a_refused_try_hadnt_taken_goes_in_with_the_next(setup, monkeypatch):
+    """The page sends each change to the files once. A try refused before they were touched (the backup before it couldn't
+    be put back) lost them: a mod taken off the form stopped the server again (#826)."""
+    setup.first_try("late", port=25599, local_mods=[setup.upload("stops-it.jar", b"PK stops")], world=setup.upload(),
+                    client_local=[setup.upload("theirs.jar", b"PK theirs")])
+    m, other = setup.hub.get(setup.sid).m, setup.other()
+    theirs = clientpack.client_dir(m.config)
+
+    def files():
+        return {p.name for d in (m.mods_dir, theirs) for p in d.glob("*.jar")} & {"stops-it.jar", "theirs.jar", "new.jar", "unwanted.jar"}
+    recover = m.recover
+    monkeypatch.setattr(m, "recover", lambda *a, **k: (_ for _ in ()).throw(backup.RestoreError("it's damaged or cut short")))
+    new, unwanted = (setup.upload(f"{x}.jar", f"PK {x}".encode()) for x in ("new", "unwanted"))
+    assert setup.again(port=25599, remove_local=["stops-it.jar"], remove_client_local=["theirs.jar"], local_mods=[new, unwanted],
+                       world=other, replace_world=True)[0] == 200
+    assert "damaged" in setup.wait()["message"] and files() == {"stops-it.jar", "theirs.jar"} and setup.level() == WORLD
+    monkeypatch.setattr(m, "recover", recover)
+    assert setup.again(port=25599, remove_local=["unwanted.jar"], world=other)[0] == 200 and setup.wait()["ok"], setup.wait()
+    assert files() == {"new.jar"} and setup.level() == OTHER
 
 
 def test_a_try_cut_off_while_the_modpacks_settings_are_taken_out(setup, http, modrinth, monkeypatch):

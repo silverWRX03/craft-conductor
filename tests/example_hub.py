@@ -86,6 +86,7 @@ DOCS_SERVER = textwrap.dedent('''\
     online = []
     players = here / "players.txt"
     if players.exists():
+        time.sleep(1)  # (nobody joins a real one in the moment that it's up: whoever does isn't counted)
         chat = {"Alex": "anyone up for the nether fortress?", "Mia": "omw, bringing fire res",
                 "KaiCrafts": "the new bridge is done :)"}
         for name in players.read_text().split():
