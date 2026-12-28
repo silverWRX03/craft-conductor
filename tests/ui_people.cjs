@@ -50,6 +50,14 @@ const assert = require('node:assert/strict');
   await linkBox.getByRole('button', { name: 'Close' }).click();
   await owner.locator('#people li', { hasText: 'Riley' }).getByText('invite not used yet').waitFor();
 
+  // In a browser set to Spanish: the password's rules too (they stayed in English, #831).
+  const spanish = await open();
+  await spanish.addInitScript(() => { localStorage.setItem('craft-conductor-lang', 'es'); });
+  await spanish.goto(base + '/#invite=' + link.split('#invite=')[1]);
+  await spanish.locator('#pairing .checklist').getByText('12 caracteres o más').waitFor();
+  assert.doesNotMatch(await spanish.locator('#pairing .checklist').innerText(), /characters|letter/);
+  await spanish.context().close();
+
   // Riley opens the link in their own browser, and chooses a username and password.
   const riley = await open();
   await riley.goto(base + '/#invite=' + link.split('#invite=')[1]);

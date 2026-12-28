@@ -8,6 +8,7 @@ With CRAFT_UI_SHOTS=<folder> it saves pictures.
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -43,5 +44,28 @@ def test_the_person_is_told_why_and_decides(server, kind, lang):  # noqa: F811
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         assert result.returncode == 0, result.stdout + result.stderr
         assert server.d.m.config.client.only and (server.dir / "mods" / GOOD).exists()  # (off from the next start)
+    finally:
+        server.d.stop_server()
+
+
+@pytest.mark.parametrize("lang", ["en", "de"])
+def test_a_file_of_your_own_needs_the_server_stopped_first(server, lang):  # noqa: F811
+    """Windows doesn't let go of it while Minecraft runs: "from the next start" was all it said (#830)."""
+    first = "Stop the server first."
+    if lang != "en":
+        first = json.loads((Path(craft_conductor.__file__).parent / "webui" / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))[first]
+    assert server.start()["state"] == "running"
+    (server.dir / "mods" / "Mine.jar").write_bytes(b"mine")
+    of = {"filename": "Mine.jar", "name": "Mine"}
+    server.d.problem = {"kind": "crash", "time": time.time(), "cause": "players-only", "title": "Mine stopped the server", "words": "Why.", "note": "Both.",
+                        "actions": [{"kind": "jar-to-players", **of, "label": "Move Mine to players' mods", "note": "It goes."},
+                                    {"kind": "disable-jar", **of, "label": "Switch Mine off", "note": "It stays."}]}
+    try:
+        result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_own_file_in_use.cjs")), server.c.base, lang, first,
+                                 os.environ.get("CRAFT_UI_SHOTS", "")],
+                                capture_output=True, text=True, encoding="utf-8", timeout=120,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert not (server.dir / "mods" / "Mine.jar").exists()
     finally:
         server.d.stop_server()

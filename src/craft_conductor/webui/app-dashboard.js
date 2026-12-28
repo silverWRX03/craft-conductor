@@ -57,7 +57,9 @@ views.dashboard = () => {
     // How the server is meanwhile, for a mod whose fate the person decides (#620).
     const meanwhile = !p || !p.note || p.fixed ? null : s.state === "running" && p.kind === "crash" ? "The server is running again, with all of its mods."
       : s.state === "stopped" && !s.job && actions.length ? "The server stays off until you choose." : null;
-    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile, actions.map((a) => a.kind)]) : "";
+    // (Windows doesn't let go of a mod file of your own while Minecraft runs: said before it's pressed, #830)
+    const inUse = (a) => s.state !== "stopped" && (a.kind === "jar-to-players" || a.kind === "disable-jar");
+    const key = p ? JSON.stringify([p.time, p.title, p.fixed, meanwhile, actions.map((a) => [a.kind, inUse(a)])]) : "";
     if (key === problemShown) return;
     problemShown = key;
     if (!p) { fill(problemBox); return; }
@@ -82,7 +84,7 @@ views.dashboard = () => {
     const fixButton = (a) => h("button", { class: "btn small primary", onclick: () => press(a) }, a.label);
     const whatToDo = () => [  // (what each button does, before it's pressed)
       meanwhile ? h("p", { class: "small" }, meanwhile) : null,
-      actions.map((a) => h("div", { class: "row mt-s" }, fixButton(a), h("span", { class: "small grow" }, a.note))),
+      actions.map((a) => h("div", { class: "row mt-s" }, fixButton(a), h("span", { class: "small grow" }, inUse(a) ? ["Stop the server first.", " "] : null, a.note))),
       actions.length ? h("p", { class: "small" }, p.note) : null];
     fill(problemBox, h("div", { class: "notice bad mt problem" },
       h("div", { class: "row" }, h("strong", { class: "grow" }, p.kind === "left" ? null : p.kind === "start" ? "The server didn't start: " : "The server crashed: ", p.title),
