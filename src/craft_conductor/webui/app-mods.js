@@ -80,8 +80,8 @@ views.mods = () => {
     if (!(await ask(tf(one ? "{names} is also in your friends' mods. Remove it from their download too?" : "{names} are also in your friends' mods. Remove them from their download too?", { names })
       + "\n\n" + t(one ? "Cancel keeps it for friends." : "Cancel keeps them for friends."),
       { ok: "Remove from friends' mods" }))) return;
-    await act(() => api("/api/client", { method: "POST", body: { mods: (info.players_mods || []).filter((x) => !entries.has(x)), was: info.players_mods || [] } }),
-      tf("{names} removed from your friends' mods", { names }));
+    if (await act(() => api("/api/client", { method: "POST", body: { mods: (info.players_mods || []).filter((x) => !entries.has(x)), was: info.players_mods || [] } }),
+      tf("{names} removed from your friends' mods", { names }))) await load();  // (its row stayed, as a mod for players, #808)
   };
   const serverModItems = () => {
     const r = info || {};
