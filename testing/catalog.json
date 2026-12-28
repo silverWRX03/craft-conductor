@@ -11078,7 +11078,7 @@
   {
     "id": 1281,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Fabric server with at least four small mods from Modrinth, start it once, stop it and switch Auto-update off. In its mods folder, replace the files of two of the mods with builds of the same mods for a much older Minecraft, keeping the file names. Press Start: the Dashboard names a mod that stopped the server. Press Remove on it and Start again: the server still doesn't start, but the Dashboard names the other one now, and the first one's file is gone from the mods folder. Close Craft Conductor and open it again, press Start, then Remove on the second one and Start: the server runs, with only the mods that are left. Under Backups there's a backup from before each removal. Now stop the server, take the computer off the internet, remove one more mod on the Mods page and press Start: the server runs without it, and the other mods' files are the same as before. The same with Auto-update on. (#650)",
+    "step": "On a Fabric server with at least four small mods from Modrinth, start it once, stop it and switch Auto-update off. In its mods folder, replace the files of two of the mods with builds of the same mods for a much older Minecraft, keeping the file names. Press Start: the Dashboard names a mod that stopped the server. Press Remove on it and Start again: the server still doesn't start, but the Dashboard names the other one now, and the first one no longer runs: there's no .jar of it in the mods folder that's switched on (the file you put in is kept, switched off, as .jar.disabled). Close Craft Conductor and open it again, press Start, then Remove on the second one and Start: the server runs, with only the mods that are left. Under Backups there's a backup from before each removal. Now stop the server, take the computer off the internet, remove one more mod on the Mods page and press Start: the server runs without it, and the other mods' files are the same as before. The same with Auto-update on. (#650)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11126,7 +11126,7 @@
   {
     "id": 1287,
     "section": "0.31.5 candidate fixes",
-    "step": "On a Fabric server, add Fabric API and two small mods that don't need it under Download mods, and use Local files to put in the file of another mod that does need Fabric API. Start it once and stop it. Replace the file of one of the two small mods with a build of it for a much older Minecraft, keeping the file name. Press Start: the Dashboard names that mod. Press Remove on it, take Fabric API off with Remove on the Mods page too, and press Start: the server runs, the broken mod's file is gone from the mods folder, Fabric API's is still there, and the message says so. Under Backups there's a backup from before the broken mod went. (#659)",
+    "step": "On a Fabric server, add Fabric API and two small mods that don't need it under Download mods, and use Local files to put in the file of another mod that does need Fabric API. Start it once and stop it. Replace the file of one of the two small mods with a build of it for a much older Minecraft, keeping the file name. Press Start: the Dashboard names that mod. Press Remove on it, take Fabric API off with Remove on the Mods page too, and press Start: the server runs, the broken mod no longer runs (a file you put in yourself is kept, switched off: it ends in .jar.disabled, and Start's message names it), Fabric API's file is still there, and the message says so. Under Backups there's a backup from before the broken mod went. (#659, #804)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11358,7 +11358,7 @@
   {
     "id": 1316,
     "section": "0.31.5 candidate fixes",
-    "step": "With a throwaway server that's off and has a world, make what a restore that was cut off leaves. Close Craft Conductor. Beside the server's folder (server), make the folder server.restoring with two folders in it, server and craft-conductor. Move the world folder from server into server.restoring\\server, and write the file server.restoring\\craft-conductor\\kept.json with just [\"world\"] in it. Hold the world's level.dat open: in PowerShell, $f = [IO.File]::Open('<its full path>', 'Open', 'Read', 'None'). Open Craft Conductor and press Start: the server doesn't start, and the message names the folder the world is in and says to close the program that has a file open. In PowerShell, $f.Close(), then press Start again: the server starts with its own world, and the message says that the server folder was put back. (#691)",
+    "step": "With a throwaway server that's off and has a world, make what a restore that was cut off leaves. Close Craft Conductor. Beside the server's folder (server), make the folder server.restoring with two folders in it, server and craft-conductor. Move the world folder from server into server.restoring\\server, and write the file server.restoring\\craft-conductor\\kept.json with just [\"world\"] in it. Hold the world's level.dat open: in PowerShell, $f = [IO.File]::Open('<its full path>', 'Open', 'Read', 'None'). Open Craft Conductor and press Start: the server doesn't start, and the message names the folder the world is in and says to close the program that has a file open. In PowerShell, $f.Close(), then press Start again: the server starts with its own world, and the message says that the server folder was put back. The folder server.restoring is gone, and after closing and opening Craft Conductor once more nothing is said about an interruption. (#691, #806)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12183,6 +12183,70 @@
     "id": 1441,
     "section": "0.31.5 candidate fixes",
     "step": "With the standalone Craft Conductor of this version (the Windows .exe, and the Linux file) and a throwaway server running, let it update itself from its own page to a newer build: a test build that calls itself the next version and works, offered by a stand-in for GitHub. It says that it's updating, and the new version's page is there within a minute; the server is started again. The page doesn't say that the update didn't work, and after closing and opening Craft Conductor it's still the new version. (#801)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1442,
+    "section": "0.31.5 candidate fixes",
+    "step": "In a server's folder, with the control panel closed and the first-run notice accepted in the panel only (not on the command line): run craft-conductor check, and craft-conductor backup, in a command window. Neither asks for the notice. (#803)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1443,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a stopped Fabric server, put a .jar of your own in under Local files, set it to Players, and press Back up now. Set it to Server, put another .jar of your own in the mods folder, and add a player to the whitelist. Press Restore... on that backup, Roll back the whole server: the question names both files and whitelist.json. After the roll back they are as the question said, and the message names the file that was switched off. With a backup from 0.31.4 the question doesn't name them. (#805)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1444,
+    "section": "0.31.5 candidate fixes",
+    "step": "With a server that has an invite link, open the link, change the server's name (motd in Settings) and load the invite page again: the new name is there at once. Set up a friend's game from it: the launcher and the server list have the new name. (#807)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1445,
+    "section": "0.31.5 candidate fixes",
+    "step": "Add a mod under Download mods that also goes to your friends' mods (AppleSkin). In Manage Mods press Remove, then Remove from friends' mods: the row is gone at once, without loading the page again. (#808)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1446,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, with the standalone .exe, in a Command Prompt and in PowerShell: --version, web-password, web-password --reset, uninstall (without --yes) and firewall list each show their text in that window. web-password --set opens a window of its own, asks twice, says that the password was changed, and closes when you press Enter; the new password works on the sign-in page. Closing the Command Prompt doesn't end a control panel that runs. (#809)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1447,
+    "section": "0.31.5 candidate fixes",
+    "step": "With Auto-update off, add AppleSkin under Download mods and, before the server is started or updated, change its side to Players in Manage Mods: the message says AppleSkin, not a code. (#810)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1448,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a phone (or in a browser with the network switched off by its developer tools) with the control panel in another language than English, load the page and let the connection drop while it's loading, for one to two seconds. Do it ten times, dropping it earlier and later. Each time the page opens by itself, in its language and with its style, at the latest about 15 seconds after the connection is back. (#811)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1449,
+    "section": "0.31.5 candidate fixes",
+    "step": "New server, A modpack, Modrinth: Actium for NeoForge on Minecraft 26.2 (26Q2.1-neoforge). If the first start fails over Controlify, the page says so and has the buttons Move to players' mods and Leave it out; press the first one: the server is set up and runs, and Controlify is in the friends' download. (#812)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
