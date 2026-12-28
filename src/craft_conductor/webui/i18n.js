@@ -213,6 +213,9 @@ const I18N_RANGE = String.raw`(?:any version|any \S+ version|exactly \S+|(?:olde
   String.raw`\S+ or later(?:, older than \S+)?|\S+ or a later \S+ version|[<>=~^[(]\S*(?: [<>=~^]\S*)*)`;
 const I18N_RANGES = { range: `(${I18N_RANGE})`, ranges: "(R(?: or R)*)".replace(/R/g, () => I18N_RANGE) };
 const I18N_ONE_RANGE = new RegExp(`^${I18N_RANGE}$`);
+// The settings of a server whose values are the app's own words ("Difficulty: the modpack sets Hard."). Any other's is as it
+// is, but for On and Off: a server called "Hard" keeps its name (#832).
+const I18N_WORD_SETTINGS = new Set(["Difficulty", "Game mode", "World type"]);
 let I18N_PATTERNS = null;  // (first letters of the words before the first blank -> [regex, names, translation])
 const I18N_FILLED = new Map();
 const I18N_HEAD = 4;
@@ -276,8 +279,12 @@ function tFilled(text, later = false) {
   // entry says enough to be sure, "{mod} is still installed, though…", not "{who} joined.", #760)
   if (later) heads.delete("");
   if (later && !I18N_LOG_LINE.test(text)) heads.add("");
-  for (const head of out === null ? heads : []) {
-    for (const [re, names, tr, loose, says] of I18N_PATTERNS.get(head) || []) {
+  // (a line about a setting is that, whatever the setting's name begins with: "Kick {name}" took in "Kick idle players
+  // after (minutes): the modpack has its own.", #832)
+  const label = (/^(\p{Lu}[^:\n]*): /u.exec(text) || [])[1], setting = label && Object.hasOwn(I18N, label)
+    && (I18N_PATTERNS.get("") || []).find(([re, names]) => names[0] === "setting" && (re.exec(text) || [])[1] === label);
+  for (const head of out !== null ? [] : setting ? [null] : heads) {
+    for (const [re, names, tr, loose, says] of setting ? [setting] : I18N_PATTERNS.get(head) || []) {
       if (later && head === "" && says < I18N_SURE) break;  // (the entries that say the most come first)
       const m = re.exec(text);
       if (!m || (loose && !m.slice(1).every(isValue))) continue;
@@ -285,8 +292,9 @@ function tFilled(text, later = false) {
       // one word alone isn't: it's more likely a name (a mod called Create). Nor is a blank for a name: a server
       // called "A Minecraft server" keeps its name in a message (#551). A setting's name is the app's own word, one
       // word too ("Difficulty: the modpack sets hard.", #760); as it's written in a file ("port") it stays.
-      const values = Object.fromEntries(names.map((n, i) => [n,
-        !I18N_NAME_BLANKS.has(n) && (n === "setting" ? /^\p{Lu}/u : /\s|^\(.+\)$/).test(m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
+      const ours = (n, v) => (I18N_NAME_BLANKS.has(n) ? false : n === "setting" ? /^\p{Lu}/u.test(v)
+        : setting && (n === "now" || n === "chosen") ? I18N_WORD_SETTINGS.has(label) || /^(?:On|Off)$/.test(v) : /\s|^\(.+\)$/.test(v));
+      const values = Object.fromEntries(names.map((n, i) => [n, ours(n, m[i + 1].trim()) ? t(m[i + 1]) : m[i + 1]]));
       out = tr.replace(/\{(\w+)\}/g, (all, n) => (n in values ? values[n] : all));
       break;
     }

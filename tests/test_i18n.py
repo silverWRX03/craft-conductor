@@ -1229,6 +1229,29 @@ def test_every_line_of_a_message_is_translated():
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_the_lines_about_a_modpacks_own_settings():
+    """"Kick {name}" took in the whole line of a setting whose name begins with Kick, and a value ("Hard", "On") stayed in
+    English; the server's own name isn't one of the app's words, whatever it is (#832)."""
+    from craft_conductor import serverprops, setup
+    labels = [*(p.label for p in serverprops.BY_KEY.values()), *setup.BASICS.values()]
+    assert sum(x.startswith("Kick ") for x in labels) == 2
+    own, sets, both = ("{setting}: the modpack has its own.", "{setting}: the modpack sets {now}.",
+                       "{setting}: the setup page had {chosen}, the modpack sets {now}.")
+    cases = [(own, {"setting": x}) for x in labels] + [(sets, {"setting": x, "now": "12"}) for x in labels] + [
+        (sets, {"setting": "Difficulty", "now": "Hard"}), (sets, {"setting": "Enable command blocks", "now": "On"}),
+        (sets, {"setting": "World type", "now": "Large biomes"}), (both, {"setting": "Game mode", "chosen": "Survival", "now": "Creative"}),
+        (both, {"setting": "Enable command blocks", "chosen": "On", "now": "Off"}), (sets, {"setting": "Server name", "now": "Hard"}),
+        (both, {"setting": "Server name", "chosen": "Survival", "now": "Large biomes"})]
+    lines = [re.sub(r"\{(\w+)\}", lambda m: v[m[1]], x) for x, v in cases]
+    for code, got in _in_each_language([*lines, *("started\n" + x for x in lines)]).items():
+        words = catalog(code)
+        for (entry, v), line in zip(cases, lines):
+            app = {k: words.get(x, x) if k == "setting" or v["setting"] != "Server name" else x for k, x in v.items()}
+            want = re.sub(r"\{(\w+)\}", lambda m: app[m[1]], words[entry])
+            assert got[line] == want and got["started\n" + line].split("\n")[1] == want, (code, line)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
 def test_a_games_own_log_lines_stay_as_they_are():
     """Below a crash's message come the last lines of the game's log: an entry that starts with a name could take in
     any of them, so only one that says enough does, and none on a line that's plainly a log's (#760)."""
