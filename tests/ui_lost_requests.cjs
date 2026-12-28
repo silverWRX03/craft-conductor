@@ -209,7 +209,8 @@ const assert = require('node:assert/strict');
     },
     async neverGetsAScript() {  // (something in the browser keeps it away: three more tries, not for ever)
       const v = await opening((url, gap, how) => url === '/pager.js' && how === 'script');
-      await v.page.waitForTimeout(9000);
+      for (const from = Date.now(); v.opened < 4 && Date.now() - from < 40000;) await v.page.waitForTimeout(250);  // (a slow computer needs its time for each)
+      await v.page.waitForTimeout(4000);
       assert.equal(v.opened, 4);
     },
     async lostAgainAndAgain() {  // (three times within the minute: again once the minute is over, not never)
