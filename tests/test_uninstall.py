@@ -918,6 +918,31 @@ def _as_planned(world, stop=None, **choices) -> tuple[dict, uninstall.Report]:
     return parts, report
 
 
+def test_an_empty_backups_folder_doesnt_keep_the_server(world):
+    """An install leaves one behind; it was "kept", and the server's folder with it (#816)."""
+    alpha, beta = world["alpha"], world["beta"]
+    (alpha / "backups" / "alpha-1.tar.gz").unlink()
+    (beta / "backups").mkdir()
+    parts, report = _as_planned(world, servers=True)
+    assert not (world["home"] / "servers").exists() and not parts["backups"].present and [x.split(":")[0] for x in report.kept] == ["Exports"]
+
+
+def test_a_backup_made_while_the_servers_stop_stays(world):
+    """Its folder was empty when the list was made (#816)."""
+    beta = world["beta"]
+    (beta / "backups").mkdir()
+    _as_planned(world, stop=lambda: (beta / "backups" / "beta-1.tar.gz").write_bytes(b"made just now") and [], servers=True)
+    assert [x.name for x in (beta / "backups").iterdir()] == ["beta-1.tar.gz"] and [x.name for x in beta.iterdir()] == ["backups"]
+
+
+def test_a_running_servers_empty_backups_folder_stays(world):
+    beta = world["beta"]
+    (beta / "backups").mkdir()
+    parts = _parts(world, servers=True)
+    uninstall.run([parts["backups"], parts["servers"]], runner=uninstall.SystemRunner(), stop_servers=lambda: [beta])
+    assert (beta / "backups").is_dir() and (beta / "server" / "world" / "level.dat").exists() and not (world["alpha"] / "server").exists()
+
+
 @pytest.mark.parametrize("settings", ["name another folder", "name one that isn't there", "can't be read"])
 @pytest.mark.parametrize("where", ["saves", "server/world/old/saves", "../beta/alpha's", "../../.craft-conductor/alpha's"])
 def test_older_backups_under_another_name_stay_when_backups_do(world, tmp_path, settings, where):
