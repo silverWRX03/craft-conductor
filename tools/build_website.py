@@ -172,7 +172,10 @@ def build_demo(dest: Path, frontend: Path, catalog: dict, release: dict) -> None
         (files / "i18n" / f"{lang.name}.js").write_text(_script_file(f"/i18n/{lang.name}", lang.read_text(encoding="utf-8")), encoding="utf-8")
 
     # The page: the same markup, its own files next to it, no manifest, and the simulation first.
-    page = index
+    # (the page's own script loads it again when a file got lost: there's nothing to load again from here, and its rules allow none)
+    page = re.sub(r"\n  <script>.*?</script>", "", index, count=1, flags=re.S)  # (0.31.4 has none)
+    if "<script>" in page:
+        raise BuildError("index.html has a script of its own that the demo's rules would block")
     page = re.sub(r'\s*<link rel="manifest"[^>]*>', "", page)
     page = re.sub(r'(href|src)="/([\w./-]+\.(?:png|css|svg))"', r'\1="assets/\2"', page)
     page = page.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="'

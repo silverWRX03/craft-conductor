@@ -233,6 +233,7 @@ def test_the_demo_page_is_the_real_one_with_no_network(built):
     page = (out / "demo" / "app" / "index.html").read_text(encoding="utf-8")
     real = (ROOT / "src" / "craft_conductor" / "webui" / "index.html").read_text(encoding="utf-8")
     assert build_website.APP_CSP in page and "connect-src 'none'" in build_website.APP_CSP
+    assert "<script>" not in page  # (its rules allow none, #811)
     assert '<link rel="manifest"' not in page, "the panel's page doesn't install itself (the phone demo does)"
     assert not re.search(r'(?:src|href)="/', page), "nothing at the site's root"
     for marker in ('id="app"', 'id="nav"', 'id="btn-start"', 'id="login-form"'):
