@@ -773,6 +773,9 @@ def roll_back(archive: Path, m) -> str:
             also.append(_kept(own))
         return "\n".join([f"restored {archive.name} (an older backup: only the files; run an update check to "
                           "re-sync the mods)", *also])
+    if note.get("toml") is not None:  # (its mod list was chosen: an update that was cut off puts none of its mods back on it)
+        from .manager import LEAVING
+        (m.config.state_dir / LEAVING).unlink(missing_ok=True)
     locked = set(result.get("locked") or []) - set(result.get("opened") or []) or (note.get("secrets") and theirs is None)
     # (the note about passwords a sentence of its own: the page translates a message sentence by sentence, #542)
     message = f"rolled back to {archive.name}: Minecraft {note.get('minecraft')}, {len(note.get('mods', {}))} mod(s)." + (

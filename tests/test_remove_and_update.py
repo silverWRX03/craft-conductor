@@ -231,3 +231,26 @@ def test_a_damaged_note_is_removed(server):
     before = m.config.path.read_text()
     m.recover()
     assert m.config.path.read_text() == before and not (m.config.state_dir / LEAVING).exists()
+
+
+def test_rolling_back_to_an_older_backup_brings_its_own_mod_list(server, http, modrinth, monkeypatch):
+    """The update was cut off, and the next thing isn't a start but a roll back to before the mod was ever added."""
+    m = server.m
+    text = m.config.path.read_text()
+    m.config.path.write_text(configmod.without_mod(text, "modrinth", "slowmod"))
+    m.reload_config()
+    older = backup.create(m.server_dir, m.config.backups.dir, "older", m.config.backups.exclude)
+    snapshots.record(older, m)
+    m.config.path.write_text(text)
+    m.reload_config()
+    new_version(modrinth)
+
+    def off(*a):
+        raise PowerCut
+    monkeypatch.setattr(m, "_swap", off)
+    with pytest.raises(PowerCut):
+        remove_and_update(server)
+    now = manager(configmod.load(m.config.root), http, ["1.21.1", "1.21.4"])
+    snapshots.roll_back(older, now)
+    now.recover()  # (as the next start does)
+    assert listed(now) == ["goodmod"]
