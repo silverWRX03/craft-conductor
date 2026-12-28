@@ -167,10 +167,13 @@ const assert = require('node:assert/strict');
     },
   };
   // The page's own files get lost while it loads (#811): `lost(url, opened, how)` says which; `how`: "script", "stylesheet" or "fetch".
-  const opening = async (lost, wait = 2000) => {
+  const opening = async (lost, wait = 2000, before = null) => {  // (`before`: how many seconds ago it was opened again already)
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage();
     const v = { page, opened: 0, asked: 0, whole: () => page.getByText(friend).waitFor({ timeout: 20000 }) };
     await context.addInitScript(() => localStorage.setItem('craft-conductor-lang', 'es'));
+    if (before) await context.addInitScript((ago) => {
+      sessionStorage.getItem('craft-conductor-page-lost') || sessionStorage.setItem('craft-conductor-page-lost', JSON.stringify(ago.map((x) => Date.now() - x * 1000)));
+    }, before);
     let since = 0;
     await page.route((url) => !url.pathname.startsWith('/api/'), (route) => {
       const url = new URL(route.request().url()).pathname, how = route.request().resourceType();
@@ -208,6 +211,18 @@ const assert = require('node:assert/strict');
       const v = await opening((url, gap, how) => url === '/pager.js' && how === 'script');
       await v.page.waitForTimeout(9000);
       assert.equal(v.opened, 4);
+    },
+    async lostAgainAndAgain() {  // (three times within the minute: again once the minute is over, not never)
+      const v = await opening((url, gap) => gap && url === '/app.js', 2000, [300, 55, 40, 20]);
+      await v.page.waitForTimeout(3500);
+      assert.equal(v.opened, 1);
+      await v.whole();
+      assert.equal(v.opened, 2);
+    },
+    async tenTimesInAnHour() {
+      const v = await opening((url) => url === '/app.js', 2000, [3000, 2800, 2600, 2400, 2200, 2000, 1800, 1600, 1400, 1200]);
+      await v.page.waitForTimeout(6000);
+      assert.deepEqual([v.opened, v.asked], [1, 0]);
     },
     async nothingLost() {
       const v = await opening(() => false);
