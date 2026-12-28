@@ -236,6 +236,7 @@ its fix will say which version it's in.
 - A mod you had set to **Players** and then back to **Both** or **Server** still said **Players** on the Mods page until the next update, and its side couldn't be changed there meanwhile (#815).
 - Uninstalling with **Delete my servers and worlds** left the folder of a server that never had a backup, with only an empty backups folder in it, and said that backups were kept there (#816).
 - Backups copied to Google Drive could disappear from the Backups page's list, although they were still there: when the page was open during a server's first copy, its folder in the cloud was made twice, and later copies went in a new one. It's made once now, and copies left behind that way are on the list again: they can be downloaded, and count in how many copies to keep (#819).
+- A long line from Minecraft's log no longer sticks out of the box **Setup didn't finish**.
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
 - **Set up Minecraft**, the page on a friend's computer, stayed at "Loading the server's details…" for good when one of its files got lost while it opened, on a very busy computer. It opens by itself again now (#818).
 - On a server's Java page, people you've invited see only the names of the servers you've invited them to.
