@@ -198,7 +198,7 @@ def test_a_damaged_note_with_nothing_left(server, http, monkeypatch):
     m, without = server
     put(m.server_dir.with_name("server.restoring"), {backup.KEPT: b""})
     assert fresh(m, http).recover() == backup.PUT_BACK
-    assert fresh(m, http).recover() == backup.CUT_OFF and not beside(m)
+    assert not beside(m) and fresh(m, http).recover() is None  # (the next start said that a roll back was stopped, #806)
 
 
 def test_a_note_that_cant_be_read_now(server, http, monkeypatch):

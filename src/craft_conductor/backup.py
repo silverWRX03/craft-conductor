@@ -1041,13 +1041,15 @@ PUT_BACK = "the server folder was put back (a restore had been interrupted)"
 CUT_OFF = "a roll back was stopped before it changed anything (the server is as it was)"
 
 
-def recover(server_dir: Path) -> str | None:
+def recover(server_dir: Path, tidy: bool = True) -> str | None:
     """Put the server folder back if Craft Conductor stopped in the middle of swapping a restored
     backup in (the computer turned off between the two renames): the old folder is still there,
     complete, as ``<dir>.replaced``. A restore stopped while unpacking (``<dir>.restoring`` with
     nothing of the server's in it) changed nothing: its half-unpacked copy is removed, and said.
     Returns what was done (PUT_BACK, also with a line on what couldn't go back to its place, or CUT_OFF), or None. Raises a
-    RestoreError while something of the server's is in there and can't be put back: the server mustn't start without it."""
+    RestoreError while something of the server's is in there and can't be put back: the server mustn't start without it.
+    ``tidy``: False when the server's folder itself was moved into ``<dir>.restoring`` (wholeback._undo): it's not only the
+    backup's files then, and who moved it says what becomes of it."""
     aside = server_dir.with_name(server_dir.name + ".replaced")
     done = None
     if aside.is_dir() and not server_dir.exists():
@@ -1059,7 +1061,8 @@ def recover(server_dir: Path) -> str | None:
         rmtree(staging, ignore_errors=True)  # (the folders were swapped: it was only being tidied up)
     elif (staging / KEPT).is_file():
         said = _put_back_kept(staging, server_dir)
-        rmtree(staging, ignore_errors=True)  # (only the backup's files are left in it: the next start took it for another one, #806)
+        if tidy and server_dir.is_dir():  # (only the backup's files are left in it: the next start took it for another one, #806)
+            rmtree(staging, ignore_errors=True)
         done = "\n".join(x for x in (PUT_BACK if server_dir.is_dir() else "", said) if x) or None
     elif staging.is_dir() and server_dir.is_dir():  # (only the backup's files: nothing of the server's to lose)
         rmtree(staging, ignore_errors=True)
