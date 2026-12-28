@@ -31,6 +31,7 @@ const assert = require('node:assert/strict');
   assert.match(await question.innerText(), /Recipe Viewer and Recipe Library are also in your friends' mods/);
   await question.getByRole('button', { name: "Remove from friends' mods" }).click();
   await page.waitForFunction(async () => (await (await fetch('/api/servers/alpha/client', { headers: { 'X-CRAFT-CONDUCTOR': '1' } })).json()).mods.length === 0);
+  await row.waitFor({ state: 'detached', timeout: 10000 });  // (it stayed, as a mod for players, until the page was loaded again: #808)
   assert.deepEqual(errors, []);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
