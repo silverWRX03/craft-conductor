@@ -539,6 +539,11 @@ def _hide_known(text: str, home: str | None = None, roots=()) -> str:
     return text
 
 
+def java_path(path: str, roots=()) -> str:
+    """A Java's path as an invited person sees it on the Java page, and sends it back to choose it (java_use)."""
+    return _hide_known(path, roots=roots)
+
+
 def _scrub(value, roots=(), hide=redact):
     """``redact`` every piece of text in an answer (a problem, a job's message: they quote the console)."""
     if isinstance(value, str):
@@ -579,7 +584,7 @@ def server_answer(subject: Subject, sid: str, path: str, result, roots=()):
     if path == "/api/java":  # (its path is what choosing it sends back: java_use)
         shared, choice = result.get("shared"), result.get("choice")
         return _scrub({**result, **({"shared": [_own_servers(subject, x, "used_by") for x in shared]} if shared else {}),
-                       **({"choice": _own_servers(subject, choice, "also")} if choice else {})}, hide=_hide_known)
+                       **({"choice": _own_servers(subject, choice, "also")} if choice else {})}, roots, _hide_known)
     if path == "/api/setup" and "server_dir" in result:
         # (whose port a modpack wanted: that may be a server this person wasn't invited to)
         return {**result, "server_dir": redact(str(result["server_dir"]), roots=roots),

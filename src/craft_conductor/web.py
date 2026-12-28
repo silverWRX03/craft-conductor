@@ -6665,8 +6665,9 @@ class Api:
             if required and int(value) < required:
                 raise ApiError(400, f"Minecraft {self.m.lock.minecraft} needs Java {required}+")
         if path is not None:
-            # (an invited person sees the home folder as "~": access.server_answer)
-            match = next((f for f in self.m.java.found() if path in (f.path, access.hide_folders(f.path))), None)
+            # (an invited person sees the home folder as "~" and the server's as "[server folder]": access.server_answer)
+            roots = (cfg.root, self.m.server_dir)
+            match = next((f for f in self.m.java.found() if path in (f.path, access.java_path(f.path, roots))), None)
             if match is None or match.info is None or match.problem:
                 raise ApiError(400, "that Java isn't one Craft Conductor found on this computer: press Look again")
             major = match.info.major
