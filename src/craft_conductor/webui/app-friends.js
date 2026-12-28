@@ -239,7 +239,12 @@ views.friends = () => {
   };
   fill($("#main"), h("h1", { class: "view-title" }, "Friends"), isOwner() ? reachCard(server) : null, h("div", { class: "mt" }, body),
     h("div", { class: "mt" }, bedrockCard()));
-  api("/api/client").then((r) => { data = r; render(); }).catch((e) => { if (!(e instanceof Unauthorized)) toast(e.message, true); });
+  // (the first time after a big modpack's setup, looking up all of the players' mods takes half a minute: #833)
+  const waiting = setTimeout(() => { if (!data) fill(body, h("p", { class: "muted", role: "status" }, "Making friends' invite links…")); }, 700);
+  api("/api/client").then((r) => { data = r; render(); }).catch((e) => {
+    if (!data) fill(body);
+    if (!(e instanceof Unauthorized)) toast(e.message, true);
+  }).finally(() => clearTimeout(waiting));
   return { refresh: reload };
 };
 
