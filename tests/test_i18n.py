@@ -79,6 +79,11 @@ def test_the_text_translated_is_on_the_pages():
     jobs = {blanked(piece) for x in [*job_messages().texts, *said.notices, *said.replies, *said.errors, *said.shown, *said.phrases]
             for line in x.split("\n") for piece in [line, *SENTENCE.split(line)]}
     jobs.add(blanked("{range} or {ranges}"))  # (modcheck.py's wanted(), a need with choices: put together by " or ".join)
+    daemon = (WEBUI.parent / "daemon.py").read_text(encoding="utf-8")  # (where a crash's report is, said below its message and in Activity: #836)
+    for k, written_as in {"The details are in {path} (and Minecraft's own log, {log})": "The details are in {report} (and Minecraft's own log, {",
+                          "the details are in {path}": '"the details are in %s"'}.items():
+        assert written_as in daemon
+        jobs.add(blanked(k))
     jobs.add("server did not finish starting.")  # (manager.py's: with the reason behind it, the page takes it as a sentence: #626)
     missing = [k for k in catalog("es") if not any(w in sources for w in written(k))
                and not any(blanked(w) in blank for w in written(k)) and blanked(k) not in jobs]
@@ -1249,6 +1254,23 @@ def test_the_lines_about_a_modpacks_own_settings():
             app = {k: words.get(x, x) if k == "setting" or v["setting"] != "Server name" else x for k, x in v.items()}
             want = re.sub(r"\{(\w+)\}", lambda m: app[m[1]], words[entry])
             assert got[line] == want and got["started\n" + line].split("\n")[1] == want, (code, line)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
+def test_a_short_entry_doesnt_take_in_a_sentence():
+    """"added {x}", "removed {name} ({why})" or "{x} folder" took in any line of Activity that begins or ends with their words, and
+    left the rest of it in English; and where a crash's details are was English in every language (#836)."""
+    whole = ["added Balm to the players' mods too (they run on both sides)", "added My Mod.jar as a local mod (Craft Conductor won't update it)",
+             "Updated the pack to A Pack 4.4.5 (0 mod(s) added, 0 removed, 5 moved to the pack's new file)", "moved backups to each server folder",
+             "removed Riley from the control panel (signed out everywhere)", "nobody has a grant for the earlier old-club any more",
+             "moved x.jar from the server's mods to players' mods",
+             "the install worked, so the copy made before it (1.tar.gz) was removed: it was only there to put them back if the install failed"]
+    done = ["Updated the pack to A Pack 4.4.5 (v4.4.5)", "Updated the pack to The Best Of The Rest", "added sodium", "added a-mod-of-mine.jar",
+            "0 mod(s) added, 0 removed, 5 moved to the pack's new file", "the details are in C:\\logs\\1.txt",
+            "The details are in C:\\logs\\1.txt (and Minecraft's own log, C:\\my server\\logs\\latest.log)"]
+    for code, got in _in_each_language([*whole, *done, "started\n" + done[-1]]).items():
+        assert [x for x in whole if got[x] != x] == [] and [x for x in done if got[x] == x] == [], code
+        assert "C:\\my server\\logs\\latest.log" in got[done[-1]] and got["started\n" + done[-1]].split("\n")[1] == got[done[-1]], code
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs Node.js")
