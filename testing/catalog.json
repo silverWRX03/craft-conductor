@@ -12386,5 +12386,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1467,
+    "section": "0.31.5 candidate fixes",
+    "step": "A friend opens an invite in Craft Conductor and leaves the page open. On the server, update a mod and change the server's name. The friend loads the page again (F5): the new name is there. Add to my launchers: the friend has the mod's version that the server has. Once more without loading the page again: change the mod's version, and press Add to my launchers on the open page: the friend has the server's version. (#855)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

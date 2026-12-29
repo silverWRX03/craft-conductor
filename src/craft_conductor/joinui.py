@@ -336,17 +336,29 @@ class JoinUI:
             self.lines.append(line)
         print(line, flush=True)
 
-    def load_pack(self) -> None:
-        if self.pack is not None or self.invite is None:
-            return
-        code = self.invite.code
+    def load_pack(self, again: bool = False) -> None:
+        """The server's details. ``again``: also when they're here already: its mods or its name may have changed since
+        the page was opened, and a setup from the old ones said that it's ready (#855). A server that doesn't answer just
+        then changes nothing; one that says no to the invite does."""
+        with self._lock:
+            invite, joiner, before = self.invite, self.joiner, self.pack
+            if invite is None or before is not None and (self.running or not again):
+                return
         try:
-            self.pack = self.joiner.fetch_pack()
-            self.pack_error = ""
+            pack = joiner.fetch_pack()
         except JoinError as e:
-            self.pack_error = _why_not(e, next((x for x in remembered(self.joiner.mc) if x["code"] == code), {}))
-        else:
-            _note_heard(self.joiner.mc, {code: {"link_until": self.pack["link_until"]}})
+            why = _why_not(e, next((x for x in remembered(joiner.mc) if x["code"] == invite.code), {}))
+            with self._lock:
+                if self.invite is invite and self.pack is before and not self.running and (before is None or not isinstance(e, Unreachable)):
+                    self.pack, self.pack_error = None, why
+            return
+        with self._lock:
+            if self.invite is not invite or self.pack is not before or self.running:  # (another server's page by now)
+                return
+            self.pack_error = ""
+            if pack != before:
+                self.pack = pack
+        _note_heard(joiner.mc, {invite.code: {"link_until": pack["link_until"]}})
 
     def use_invite(self, text: str) -> None:
         """An invite pasted on the page (craft-conductor was opened without one)."""
@@ -399,8 +411,8 @@ class JoinUI:
             raise ValueError("there's no invite to ask with")
         return self.joiner.ask_to_join(name)
 
-    def info(self) -> dict:
-        self.load_pack()
+    def info(self, again: bool = False) -> dict:
+        self.load_pack(again)
         p = self.pack
         need = self.invite is None and p is None
         copied = None
@@ -503,6 +515,7 @@ class JoinUI:
         targets = [t for t in targets if t in launchers.KEYS]
         if not targets:
             raise ValueError("pick at least one launcher")
+        self.load_pack(again=True)
         pack = self.pack  # (this server, whatever page is opened while the extras are looked up)
         if pack is None:
             raise ValueError(self.pack_error or "the server's details haven't loaded")
@@ -623,7 +636,7 @@ class JoinUI:
                     name, ctype = STATIC[rest]
                     self._send(200, resources.files("craft_conductor").joinpath("webui", name).read_bytes(), ctype)
                 elif rest == "api/info":
-                    self._json(200, ui.info())
+                    self._json(200, ui.info(again=True))
                 elif rest.startswith("api/extras"):
                     try:
                         if rest == "api/extras":

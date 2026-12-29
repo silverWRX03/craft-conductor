@@ -8,6 +8,7 @@ import json
 import os
 import threading
 import time
+import urllib.request
 from types import SimpleNamespace
 
 import pytest
@@ -195,7 +196,7 @@ def test_the_new_versions_file_cant_be_had_yet(m, http, modrinth, tmp_path, stat
 
 def test_the_page_notes_what_is_there_and_can_try_again(m, http, tmp_path, monkeypatch):
     """The same on the friends' page: Update pressed again in the same window gets them."""
-    pack = Friend(m, http, tmp_path).pack()
+    pack = http.json[f"{INVITE.url}/pack.json"] = Friend(m, http, tmp_path).pack()
     ui = joinui.JoinUI(INVITE, pack=pack, mc_dir=tmp_path / ".minecraft", http=http)
     game = tmp_path / "game"
     monkeypatch.setattr(ui.joiner, "run_targets", lambda pack, *a, **k: [ui.joiner.sync_mods(pack, game) and {"ok": True}])
@@ -213,6 +214,43 @@ def test_the_page_notes_what_is_there_and_can_try_again(m, http, tmp_path, monke
     assert joinui.changed_since(press(), pack) and not (game / SETTINGS).exists()
     http.files[pack["pack_files"]["url"]] = data
     assert not joinui.changed_since(press(), pack) and (game / SETTINGS).read_text() == "one"
+
+
+@pytest.mark.parametrize("how", ["the page loaded again", "the page left open"])
+def test_a_page_that_was_open_sets_up_what_the_server_has_now(m, http, modrinth, tmp_path, monkeypatch, how):
+    """The server had updated a mod since the friend opened the page: they got the old one, and it said ready (#855)."""
+    from craft_conductor.join import JoinError, Unreachable
+    friend, page = Friend(m, http, tmp_path), f"{INVITE.url}/pack.json"
+    http.json[page] = friend.pack()
+    ui = joinui.JoinUI(INVITE, mc_dir=tmp_path / ".minecraft", http=http)
+    got = []
+    monkeypatch.setattr(joinui.Joiner, "run_targets", lambda self, pack, *a, **k: got.append(pack) or [{"ok": True}])
+    monkeypatch.setattr(ui, "open_browser", lambda url: None)
+    url = ui.start()
+
+    def load() -> dict:
+        with urllib.request.urlopen(url + "api/info") as r:
+            return json.load(r)
+
+    def files(pack: dict) -> list[str]:
+        return [x["filename"] for x in pack["mods"]]
+    try:
+        assert load()["pack"]["name"] == http.json[page]["name"] and files(ui.pack) == ["GoodMod-GOODV001.jar"]
+        move_to(m, http, "PACKV002", [build(http, modrinth, "GOODMODA", "GOODV002", "Good Mod")])
+        http.json[page] = {**friend.pack(), "name": "Otter Bay"}
+        if how == "the page loaded again":
+            assert load()["pack"]["name"] == "Otter Bay"
+        ui.setup(["prism"])
+        wait_for(lambda: not ui.running)
+        assert files(got[0]) == ["GoodMod-GOODV002.jar"] and got[0]["name"] == "Otter Bay"
+        # A server that doesn't answer just then changes nothing on the page; one that says no to the link does
+        answers, was = [Unreachable("couldn't reach the server"), JoinError("this invite has expired")], ui.pack
+        monkeypatch.setattr(ui.joiner, "fetch_pack", lambda: (_ for _ in ()).throw(answers.pop(0)))
+        assert load()["pack"]["name"] == "Otter Bay" and ui.pack is was
+        again = load()
+        assert again["pack"] is None and again["error"]
+    finally:
+        ui.stop()
 
 
 def test_the_packs_file_is_looked_up_before_a_friend_asks(m, http, modrinth, looked_up):
