@@ -12206,7 +12206,7 @@
   {
     "id": 1444,
     "section": "0.31.5 candidate fixes",
-    "step": "With a server that has an invite link, open the link, change the server's name (motd in Settings) and load the invite page again: the new name is there at once. Set up a friend's game from it: the launcher and the server list have the new name. (#807)",
+    "step": "With a server that has an invite link, open the link, change the server's name (stop it, and change motd in the server.properties file in its server folder) and open the same link again: the new name is there at once. Set up a friend's game from it: the launcher and the server list have the new name. (#807)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
