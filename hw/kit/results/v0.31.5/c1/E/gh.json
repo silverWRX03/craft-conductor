@@ -6,7 +6,8 @@
   "ghprep.py ghserv.py 1413 1414 1415",
   "ghprep.py ghserv.py 1350 1418 1422 1438",
   "ghprep.py visible.py ghvisible.py",
-  "ghprep.py 1444"
+  "ghprep.py 1444",
+  "ghprep.py 1467"
  ],
  "here": {
   "1285": "no script of its own needed: 1412 writes its line too",

@@ -604,5 +604,35 @@
     "loader": "fabric"
    }
   ]
+ },
+ {
+  "id": "TstPkOlF",
+  "slug": "cc-test-oldfabric",
+  "title": "CC-Test Old Fabric Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstOlF10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-oldfabric-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "ff4cda8f8d58e2dbcb246992962eeb06bbdced34",
+    "sha512": "b455564b0ceee1300abd66f1534232cc8dff0f030974297f640c0d4e5c5fc26a7f30f8c6a73b4106c8ca9114de4edc5a151c4b84be2efc5bb8ad3f0505276baa",
+    "size": 297,
+    "minecraft": "1.17",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstOlF11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-oldfabric-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "9f4d10de78ffdd9018f52d786b294c186a8c0998",
+    "sha512": "bd78a9484b29415c1e3eff9eb79507438e0422c72aeaca55c4702dba9f805f06d474be0e868e27075fb2f060403e0fa30903d388845797c2fa1a62a88fcb793f",
+    "size": 296,
+    "minecraft": "1.17",
+    "loader": "fabric"
+   }
+  ]
  }
 ]
