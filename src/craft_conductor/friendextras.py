@@ -351,15 +351,16 @@ def enable_packs(game_dir: Path, entries: list[dict], gone: tuple[str, ...] = ()
                         current = None
             return [str(x) for x in current] if isinstance(current, list) else []
         current = listed("resourcePacks:")
-        mine = {f"file/{e['filename']}" for e in packs} | {f"file/{g}" for g in gone}
+        mine = {before + name for name in (*(e["filename"] for e in packs), *gone) for before in ("file/", "")}
         on = [f"file/{e['filename']}" for e in packs if e.get("enabled", True)]
         wanted = [x for x in current if x not in mine] or ["vanilla"]
         wanted += [x for x in on if x not in wanted]
         # (the game takes one made for another Minecraft off its list, unless it's named as an incompatible one too, #767.
-        # When it finds that such a one does fit, it only takes it off the incompatible ones, and doesn't switch it on: the
-        # second time it's named does that, #834)
+        # When it finds that such a one does fit, it only takes it off the incompatible ones, and doesn't switch it on: its
+        # name without "file/", which the game knows too, does that; Fabric takes out the same name named twice, #834)
         doubtful = [f"file/{e['filename']}" for e in packs if e.get("unfit") and e.get("enabled", True)]
-        new_line = "resourcePacks:" + json.dumps([x for y in wanted for x in ([y, y] if y in doubtful else [y])], separators=(",", ":"))
+        new_line = "resourcePacks:" + json.dumps([x for y in wanted for x in ([y.removeprefix("file/"), y] if y in doubtful else [y])],
+                                                 separators=(",", ":"))
         old = listed("incompatibleResourcePacks:")
         unfit = [x for x in old if x not in mine] + doubtful
         lines = [ln for ln in lines if not ln.startswith("resourcePacks:")] + [new_line]
