@@ -383,9 +383,9 @@ class Test {
     throw new Error('no mod found whose library has no file for this Minecraft');
   }
   // A name that two different mods have, one on each site: other address, other author.
-  async twins(names, tries = 500) {
-    const same = async (n) => { const pick = (r) => r.results.find((x) => x.name === n), c = pick(await this.find('curseforge', n)), m = c && pick(await this.find('modrinth', n)); const by = (x) => String((x || {}).author || '').toLowerCase().split(', ').map((y) => y.replace(/[^a-z0-9]/g, '')).filter(Boolean), one = (x, y) => by(x).some((p) => by(y).some((q) => p.includes(q) || q.includes(p)));  // ("DarkhaxDev" there is "Darkhax" here)
-    if (c && m && c.slug !== m.slug && by(c).length && by(m).length && !one(c, m)) {
+  async twins(names, tries = 500, skip = []) {
+    const same = async (n) => { if (skip.includes(n)) return false; const pick = (r) => r.results.find((x) => x.name === n), c = pick(await this.find('curseforge', n)), m = c && pick(await this.find('modrinth', n)); const by = (x) => String((x || {}).author || '').toLowerCase().split(', ').map((y) => y.replace(/[^a-z0-9]/g, '')).filter(Boolean), one = (x, y) => by(x).some((p) => by(y).some((q) => p.includes(q) || q.includes(p)));  // ("DarkhaxDev" there is "Darkhax" here)
+    if (c && m && c.slug !== m.slug && by(c).length && by(m).length && !one(c, m) && String(c.summary).trim() !== String(m.summary).trim()) {
       // (a third mod there whose address is this one's is the one the program would find: #717's check misses the pair then, tested on its own)
       const third = await fetch('https://api.modrinth.com/v2/project/' + encodeURIComponent(c.slug), { headers: { 'User-Agent': 'release-testing' } }); if (third.ok) { const x = (y) => String(y).toLowerCase().replace(/[^a-z0-9]/g, ''), a = x((await third.json()).title), b = x(n); if (a && (a === b || a.includes(b) || b.includes(a))) return false; }  // (one with another name is passed over by the program too)
       // (more than one there with this name: the program compares with the first one its search finds, which has to be this one)
