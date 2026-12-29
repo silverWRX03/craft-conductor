@@ -1,5 +1,5 @@
 """1444 (#807): the server gets a new name while a friend has its invite open. The page has it at once, and so has a game set up from it.
-Two sentences follow the test's own words in catalog.json: "in Settings" (that page has no field for the name, so motd is changed in
+Two sentences follow the test's own words: "in Settings" (that page has no field for the name, so motd is changed in
 server.properties) and "load the invite page again" (the page only loaded again, F5, has to have the new name too)."""
 from urllib.parse import unquote
 from elib import *
@@ -8,9 +8,8 @@ OLD, NEW = "Test 1444", "Otter Bay 1444"
 
 
 def words():
-    """The test's text, of the version under test (GitHub's computers have it there)."""
-    d = json.loads((kit.ROOT / "wt-rel0315" / "testing" / "catalog.json").read_text(encoding="utf-8"))
-    return next((x["step"] for x in (d if isinstance(d, list) else d["tests"]) if x["id"] == 1444), "motd in Settings, load the invite page again")
+    """The test's text as corrected in dfe0ad59 (12-28), after 0.31.5's own catalog.json, which still says "motd in Settings" and "load the invite page again"."""
+    return "change the server's name (stop it, and change motd in the server.properties file in its server folder) and open the same link again: the new name is there at once"
 
 
 if __name__ == "__main__":
@@ -27,6 +26,7 @@ if __name__ == "__main__":
         if OLD in there: t.unseen("the name changed on the Settings page: it has a field for it now, and this script doesn't use it yet")
         elif "in Settings" in said: t.unseen("the name changed on the Settings page: it has no field for it, so motd was changed in server.properties")
         # a friend has the invite open, the name changes, and the invite is loaded again: the page (F5), the link with their program open, and with it closed
+        t.eq("the server is", w.get("/api/status", sid=sid)["state"], "stopped")
         link = invite(w, sid); fr.join(link); fr.open(b); t.eq("the invite opened: its page shows", b.text(".join-head h1"), OLD)
         rename(w, sid, NEW, renew=False); t0 = time.time(); what = "the name there, and seconds after the panel had the new one"
         if "load the invite page again" in said: t.ok(f"the page loaded again (F5): {what}", new, seen())
