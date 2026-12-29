@@ -1,0 +1,2 @@
+# ends a cut-off t1260.js: its node, the program run from its own venv, its watcher and its slot request
+Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'node.exe' -and $_.CommandLine -match ' t1260\.js') -or $_.CommandLine -match 'D[\\/]venv1260[\\/]' -or ($_.Name -eq 'python.exe' -and $_.CommandLine -match 'windows-1260|take D-1260') } | ForEach-Object { "$($_.ProcessId) $($_.Name)"; Stop-Process -Id $_.ProcessId -Force -Confirm:$false -ErrorAction SilentlyContinue }

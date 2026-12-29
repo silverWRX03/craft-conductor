@@ -1,0 +1,15 @@
+{
+ "jobs": [
+  "ghprep.py 1261 1284 1361",
+  "ghprep.py 1412 1416",
+  "ghprep.py ghserv.py 1263 1269 1275 1440",
+  "ghprep.py ghserv.py 1413 1414 1415",
+  "ghprep.py ghserv.py 1350 1418 1422 1438",
+  "ghprep.py visible.py ghvisible.py",
+  "ghprep.py 1444"
+ ],
+ "here": {
+  "1285": "no script of its own needed: 1412 writes its line too",
+  "1351": "1261 writes its line too; a real playit.gg tunnel needs an account"
+ }
+}

@@ -1,0 +1,9 @@
+// For the test build (it has CurseForge's key): small CurseForge packs that list a mod CurseForge doesn't have any more, for 1354 and 1420; and ones with resource packs, for 1355. Looks only.
+//   node findcf.js [how many packs to look into]
+const { open, log, sleep, fs, OUT } = require('./lib.js'); const MAX = +(process.argv[2] || 40);
+(async () => { const u = await open(), out = []; let n = 0;
+  try { for (const [q, v, l] of [['', '1.21.1', 'fabric'], ['', '1.20.1', 'fabric'], ['', '1.21.1', 'neoforge'], ['', '1.20.1', 'forge'], ['lite', '1.20.1', 'fabric'], ['optimized', '1.20.1', 'fabric']]) for (const offset of [0, 20, 40]) { if (n >= MAX) break;
+    const r = await u.api(`/api/hub/browse/search?${new URLSearchParams({ q, source: 'curseforge', type: 'modpack', loader: l, version: v, offset, sort: 'downloads' })}`).catch((e) => { log(e.message.slice(0, 200)); return { results: [] }; });
+    for (const p of r.results || []) { if (n >= MAX) break; n++; const pr = await u.api(`/api/hub/browse/project?source=curseforge&id=${p.id}`).catch(() => ({})), vs = pr.versions || []; const ver = vs[0] && (vs[0].id || vs[0].version_id); const d = ver ? await u.api(`/api/hub/modpack/preview?version=${encodeURIComponent(ver)}`).catch((e) => ({ error: e.message.slice(0, 160) })) : { error: 'no versions ' + Object.keys(pr) }; if (!d.mods) { if (n < 4) log(p.name, d.error || Object.keys(d)); continue; }
+      const gone = d.mods.filter((m) => m.gone).map((m) => m.name), manual = d.mods.filter((m) => m.manual).length, looks = (d.listed || []).map((x) => x.path); const x = { pack: p.name, id: p.id, minecraft: d.minecraft, loader: d.loader, mods: d.mods.length, gone, manual, looks: looks.length }; out.push(x); if (gone.length || looks.length) log(JSON.stringify(x)); await sleep(300); } }
+  } finally { fs.writeFileSync(OUT + '/findcf.json', JSON.stringify(out, null, 1)); log('looked into', out.length); await u.close(); } })();

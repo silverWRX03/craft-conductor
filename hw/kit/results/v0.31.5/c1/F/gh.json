@@ -1,0 +1,19 @@
+{
+ "jobs": [
+  "prep.py 1454",
+  "prep.py 1448 1310 1428",
+  "prep.py 1410 1345",
+  "prep.py 1243 1242",
+  "1234",
+  "1250",
+  "prep.py 1232",
+  "prep.py 1233 1419",
+  "1430",
+  "1423",
+  "prep.py 1228"
+ ],
+ "here": {
+  "1235": "its link has to run out after a whole day: python t1235.py make, and python t1235.py check a day later (a job there ends after 90 minutes)",
+  "1225": "Chrome's push service refused a fresh address on GitHub's computer (run 52394787997); the script has a control now, so one run there can show whether it works at all: prep.py 1225"
+ }
+}

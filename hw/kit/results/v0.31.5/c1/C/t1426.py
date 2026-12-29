@@ -1,0 +1,24 @@
+"""1426: Activity's lines about an export and a backup: the full folder for the owner, [folder hidden] for someone invited who may export."""
+from c import *
+import secrets
+c = Check(1426); sid = "test-1426"; ex, copies = D / "exports-1426", D / "copies-1426"; [x.mkdir(parents=True, exist_ok=True) for x in (D, copies)]
+if sid not in ids():
+    with slot("1426-make"): new("Test 1426", "vanilla", "latest", 31)
+say(ui("return await u.place('Exports', a.to)", to=str(ex), timeout=600)); say(bset(sid, copy_to=copies)); b = backup_now(sid, "mine")
+e = ui("await u.go(a.sid,'settings'); return await u.exportServer()", sid=sid); say(b["message"], "|", e["message"]); z = next(ex.rglob("*.craft-conductor.zip"))
+ACT = "await page.goto(u.base + '/#s/' + a.sid + '/dashboard'); await page.reload(); await page.waitForTimeout(3000); await page.locator('#main label', { hasText: /^\\s*Activity\\s*$/ }).first().click(); await page.locator('.activity-log').first().waitFor(); await page.waitForTimeout(1500); await u.shot(a.shot, true); return await page.locator('body').innerText()"
+own = ui(ACT, sid=sid, shot="1426-owner"); c.ok("the owner's Activity says the full folders", str(ex) in own and str(copies) in own, [l for l in own.split("\n") if "xport" in l or "opied" in l][:8])
+pw = "Aa1!" + secrets.token_urlsafe(18); (HOME / "helper-1426.txt").write_text(pw)  # (a test person of my own panel, this file only)
+# (the invite made by the program's own code in this home: the page wants the panel opened to the whole network first, which this PC doesn't need for this)
+token = subprocess.run([PY, "-c", "import sys, time; from pathlib import Path; from craft_conductor import users; print(users.Users(Path(sys.argv[1])).invite('Helper 1426', {sys.argv[2]: frozenset(['status.view', 'server.export'])}, time.time())[0])", str(HOME / ".craft-conductor"), sid],
+    env={**os.environ, "PYTHONPATH": r"E:\craft-conductor\wt-rel0315\src"}, capture_output=True, text=True, creationflags=NW).stdout.strip(); say("invited:", bool(token))
+say(ui("const r = await u.browser.newContext(); const q = await r.request.post(u.base + '/api/invite/accept', { headers: { 'X-CRAFT-CONDUCTOR': '1' }, data: { token: a.token, username: 'helper1426', password: require('fs').readFileSync(a.pw, 'utf8') } }); return q.status()", token=token, pw=str(HOME / "helper-1426.txt")))
+r = ui("""const x = await u.browser.newContext({ viewport: { width: 1440, height: 950 }, acceptDownloads: true }); const q = await x.request.post(u.base + '/api/login', { headers: { 'X-CRAFT-CONDUCTOR': '1' }, data: { username: 'helper1426', password: require('fs').readFileSync(a.pw, 'utf8') } }); const p = await x.newPage();
+  await p.goto(u.base + '/#s/' + a.sid + '/dashboard'); await p.waitForTimeout(4000); const t = p.locator('#main label', { hasText: /^\\s*Activity\\s*$/ }).first(); if (await t.count()) await t.click(); await p.waitForTimeout(1500); await p.screenshot({ path: a.shot, fullPage: true }); const text = await p.locator('body').innerText();
+  const ev = await p.evaluate(() => api('/api/events?since=0').catch((e) => String(e.message))); const ex = await p.evaluate(() => api('/api/export').catch((e) => String(e.message))); await p.goto(u.base + '/#s/' + a.sid + '/settings'); await p.waitForTimeout(3000); const dl = p.locator('a[href*="export/download"]').first(); let got = null; if (await dl.count()) { const w = p.waitForEvent('download', { timeout: 60000 }); await dl.click(); const d = await w; got = [d.suggestedFilename(), require('fs').statSync(await d.path()).size]; }
+  return { login: q.status(), text, ev: JSON.stringify(ev), ex: JSON.stringify(ex), got }""", sid=sid, pw=str(HOME / "helper-1426.txt"), shot=str(OUT / "shots" / "1426-helper.png"))
+lines = [l for l in r["text"].split("\n") if "xport" in l or "opied" in l or "hidden" in l]; say(r["login"], lines[:10]); everything = r["text"] + r["ev"].replace("\\\\", "\\") + r["ex"].replace("\\\\", "\\")
+c.ok("for the person invited the same lines have the file's name and [folder hidden] in the place of the folder", f"[folder hidden]" in r["text"] and z.name in r["text"] and str(D) not in r["text"], lines); c.ok("the folder isn't in what the page is sent either", str(D) not in everything and "cc-test-0315" not in everything, re.findall(r".{60}cc-test-0315.{60}", everything)[:3])
+c.ok("the export still downloads for them, whole", r["got"] and r["got"][0] == z.name and r["got"][1] == z.stat().st_size, r["got"])
+person = next(p["id"] for p in w().get("/api/hub/users").get("people", []) if p["name"] == "Helper 1426"); w().post("/api/hub/users/remove", {"id": person}); (HOME / "helper-1426.txt").unlink()
+say(ui("return await u.place('Exports', a.to)", to=str(HOME / "exports"), timeout=600)); c.done("(Signed in as the person by the panel's own addresses; the pages are the real ones.)")

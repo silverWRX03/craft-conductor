@@ -1,0 +1,7 @@
+// 1356 (#717): Just Enough Items from Modrinth, then from CurseForge. Needs the published build (its CurseForge key).
+const { test, mods } = require('./lib.js');
+test(1356, async (t) => {
+  await t.needsCurseForge(); await t.slot(); const sid = await t.make('Test 1356', 'fabric', '26.1.2', { mods: [] }); const a = await t.download(['Just Enough Items']), n = async () => (await t.get('/api/mods')).configured.map((x) => x.key), k = await n(); // (a rehearsal has Modrinth on both sides, and there a mod that's added already is hidden: the second Add can't be rehearsed)
+  const DRY = !!process.env.DRY, b = DRY ? { said: '(rehearsal)' } : await t.download([process.env.CF_JEI || 'Just Enough Items'], { source: 'curseforge' }); await t.shot('1'); const k2 = await n(); t.check('the first time it is added, from Modrinth', /Added 1/.test(a.said) && k.some((x) => /^modrinth:/.test(x)), [a.said, k]);
+  t.check('the second time nothing is added', JSON.stringify(k) === JSON.stringify(k2), [k, k2]); t.check("the message says that it's already listed, from Modrinth", (DRY || /already listed, from Modrinth/i.test(b.said)), [a.said, b.said]); const u = await t.update(); if ((await t.status()).state === 'running') await t.stop(); const f = Object.keys(mods(sid)).filter((x) => /^jei/i.test(x)); t.check("after the update there's one JEI file in the mods folder", f.length === 1, [u.message, Object.keys(mods(sid))]);
+});

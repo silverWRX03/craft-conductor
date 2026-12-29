@@ -1,0 +1,29 @@
+{
+ "jobs": [
+  "start.js 1450 1291 1456",
+  "start.js 1295 1296",
+  "start.js 1339 1340 1341",
+  "start.js 1255",
+  "start.js 1264",
+  "start.js 1293 1433 1436",
+  "start.js 1297 1313",
+  "start.js 1265 1280",
+  "start.js 1282 1249",
+  "start.js 1237",
+  "start.js 1244 1276",
+  "start.js 1315 1335 1336",
+  "start.js 1342 1307 1308",
+  "start.js 1429 1355",
+  "start.js 1434",
+  "start.js 1443",
+  "start.js 1445 1447"
+ ],
+ "here": {
+  "1354": "needs the build with the CurseForge key, and the pack to use, which findcf.js looks for with that build first (t1354.js does 1354 and 1420)",
+  "1420": "in t1354.js, see 1354",
+  "1355": "only its CurseForge half: needs the build with the key; the Modrinth half is in the jobs",
+  "1292": "no script of its own: t1264.js writes its line too",
+  "1449": "no script of its own: t1291.js writes its line too",
+  "1434": "only its first half (node t1434.js, about 35 minutes; it does both halves here): Mojang's own server closes so slow a download from GitHub's computers. The job there does the second half and comes back as blocked"
+ }
+}

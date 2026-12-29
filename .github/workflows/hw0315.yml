@@ -1,0 +1,179 @@
+# Real computers for two hand tests of 0.31.5 (this branch only, never merged): 1267 Windows on ARM, 1279 a Mac with Apple silicon.
+name: hw-0315
+on:
+  push:
+    branches: [testing/hw-0315]
+permissions:
+  contents: read
+jobs:
+  lost:
+    if: contains(github.event.head_commit.message, '[lost]')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: {n: [1, 2]}
+    env:
+      CRAFT_UI_NODE: node
+      CRAFT_UI_PLAYWRIGHT: ${{ github.workspace }}/../playwright/node_modules/playwright
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - shell: bash
+        run: |
+          pip install -q -e ".[dev]"; mkdir -p ../playwright; npm install --prefix ../playwright --no-save --no-audit --no-fund --silent playwright@1.63.0
+          bad=0; for i in $(seq 1 10); do pytest -q tests/test_ui_lost_requests.py tests/test_ui_setup_cursor.py tests/test_guide.py > r.txt || { bad=$((bad+1)); grep -a '^E ' r.txt | head -20; }; tail -1 r.txt; done; echo "bad rounds $bad"; [ $bad = 0 ]
+  arm:
+    if: contains(github.event.head_commit.message, '[arm]')
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14", architecture: x64}
+      - name: An earlier version (this code, calling itself 0.31.4)
+        shell: bash
+        run: |
+          sed -i 's/__version__ = "0.31.5"/__version__ = "0.31.4"/' src/craft_conductor/__init__.py
+          pip install -q "pyinstaller>=6.9,<7"
+          pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec
+      - name: Test 1267
+        shell: bash
+        run: python hw/arm1267.py dist/craft-conductor.exe "$(cat hw/new.txt)"
+  mac:
+    if: contains(github.event.head_commit.message, '[mac]')
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: The released program
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-macos-arm64 -p SHA256SUMS.txt
+          grep ' craft-conductor-macos-arm64$' SHA256SUMS.txt | shasum -a 256 -c && chmod +x craft-conductor-macos-arm64
+      - name: Test 1279
+        run: python3 hw/mac1279.py craft-conductor-macos-arm64
+  uninst:
+    if: contains(github.event.head_commit.message, '[uninst')
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix: {case: ["1273", "1283", "1290", "1300", "1329", "1241", "1299", "1305", "1311", "1312", "1432"]}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - name: The program (built from this code until the release's file is there)
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
+          sha256sum dist/*.exe
+      - name: Uninstall tests
+        shell: bash
+        if: contains(github.event.head_commit.message, '[uninst]') || contains(github.event.head_commit.message, format('uninst {0}', matrix.case)) || contains(github.event.head_commit.message, format('and {0}', matrix.case))
+        run: |
+          if [ ${{ matrix.case }} = 1241 ] || [ ${{ matrix.case }} = 1432 ]; then npm install --no-save --silent playwright@1; export NODE_PATH="$PWD/node_modules"; fi
+          if [ ${{ matrix.case }} = 1329 ]; then python hw/small1329.py dist/craft-conductor-windows-x64.exe
+          else python hw/uninst.py dist/craft-conductor-windows-x64.exe ${{ matrix.case }}; fi
+  con:
+    if: contains(github.event.head_commit.message, '[con]')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - name: The program
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
+      - name: Commands typed in a command window (issue 809)
+        shell: bash
+        run: |
+          python hw/con0809.py dist/craft-conductor-windows-x64.exe; cat dist/con0809.txt; grep -q "^RESULT pass" dist/con0809.txt
+      - name: A new password with everybody signed in (test 1428)
+        if: always()
+        shell: bash
+        run: |
+          python hw/set1428.py dist/craft-conductor-windows-x64.exe; cat dist/set1428.txt; grep -q "^RESULT pass" dist/set1428.txt
+  friend:
+    if: contains(github.event.head_commit.message, '[friend]')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - name: The program
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
+      - name: Test 1226
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: python hw/friend1226.py dist/craft-conductor-windows-x64.exe
+  kitprog:
+    if: contains(github.event.head_commit.message, '[kit]')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    outputs: {jobs: "${{ steps.jobs.outputs.jobs }}"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.14"}
+      - name: The program
+        shell: bash
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D prog
+          else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mkdir prog; mv dist/craft-conductor.exe prog/craft-conductor-windows-x64.exe; fi
+          sha256sum prog/*.exe; prog/craft-conductor-windows-x64.exe --version
+      - name: The same program calling itself 0.31.6 (for the test that updates to it)
+        shell: bash
+        run: |
+          grep -q "tupd.js" hw/kitjobs.json || exit 0
+          sed -i 's/^__version__ = .*/__version__ = "0.31.6"/' src/craft_conductor/__init__.py; rm -rf build dist
+          pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe prog/next.exe; prog/next.exe --version
+      - uses: actions/upload-artifact@v7
+        with: {name: kitprog, path: prog, retention-days: 3}
+      - id: jobs
+        shell: bash
+        run: echo "jobs=$(python -c "import json; print(json.dumps(json.load(open('hw/kitjobs.json'))))")" >> "$GITHUB_OUTPUT"
+  kit:
+    needs: kitprog
+    runs-on: windows-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix: {job: "${{ fromJSON(needs.kitprog.outputs.jobs) }}"}
+    name: kit ${{ matrix.job.t }} ${{ matrix.job.ids }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v7
+        with: {node-version: "24"}
+      - uses: actions/download-artifact@v8
+        with: {name: kitprog, path: prog}
+      - name: A drive E, as on the computer the scripts were written on
+        shell: pwsh
+        run: |
+          Get-Volume | Format-Table DriveLetter, FileSystemLabel, Size; if (Test-Path E:\) { "there is an E: already"; exit 0 }
+          Set-Content e.txt "create vdisk file=$env:RUNNER_TEMP\e.vhdx maximum=60000 type=expandable`nselect vdisk file=$env:RUNNER_TEMP\e.vhdx`nattach vdisk`ncreate partition primary`nformat fs=ntfs label=kit quick`nassign letter=E"
+          diskpart /s e.txt; Get-ChildItem E:\
+      - name: The tests
+        shell: bash
+        run: bash hw/kit.sh "${{ matrix.job.t }}" "${{ matrix.job.ids }}"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: "kit-${{ matrix.job.t }}-${{ strategy.job-index }}", path: "E:/craft-conductor/results/v0.31.5/c1/${{ matrix.job.t }}", retention-days: 5}

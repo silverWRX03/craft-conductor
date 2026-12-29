@@ -1,0 +1,2 @@
+// a new helper program under the window watcher before its first real use: node trywin.js <exe> <args...> (run ten times, the way Craft Conductor runs programs)
+const d = require('./d.js'); (async () => { const w = d.winWatch('try', 60); await w.ready(); for (let i = 0; i < 10; i++) { const r = d.cp.spawnSync(process.argv[2], process.argv.slice(3), { windowsHide: true, encoding: 'utf8' }); if (!i) d.log(r.status, r.stdout.slice(0, 120)); } await d.sleep(1500); d.log(await w.stop()); })();

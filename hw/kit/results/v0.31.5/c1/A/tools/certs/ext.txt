@@ -1,0 +1,5 @@
+subjectAltName=DNS:api.modrinth.com,DNS:cdn.modrinth.com
+basicConstraints=CA:FALSE
+extendedKeyUsage=serverAuth
+authorityKeyIdentifier=keyid
+subjectKeyIdentifier=hash

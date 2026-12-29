@@ -1,0 +1,18 @@
+// 1248: Check my setup while a server that takes long is starting: the port's line says it's starting, no Use a free port.
+const d = require('./d.js'); const NAME = 'Test 1248';
+d.main(async () => {
+  // Cobblemon's own modpack for Fabric (Modrinth, 77 mods), Minecraft 1.21.1
+  const sid = await d.make(NAME, 5, { loader: 'fabric', minecraft: '1.21.1', modpack: 'YQpPe5Iu', modpack_name: 'Cobblemon', memory_gb: 4 }); await d.stop(sid); d.forBots(sid); const port = d.props(sid)['server-port'];
+  const page = await d.open(); await d.go(page, `#s/${sid}/dashboard`); await page.waitForTimeout(2500); d.take('D-1248');
+  const line = async () => { const x = page.locator('#doctor .doctor-item', { hasText: `Port ${port}` }).first(); await x.waitFor({ timeout: 40000 }); return { t: (await x.innerText()).replace(/\s*\n\s*/g, ' / '), buttons: await x.getByRole('button').allInnerTexts(), free: await page.locator('#doctor').getByRole('button', { name: /free port/ }).count() }; };
+  const t = Date.now(); await page.click('#btn-start'); const from = new Date(t - 1000).toTimeString().slice(0, 8);  // (the console still shows the start before this one: only a line from now counts)
+  await page.waitForFunction((h) => [...document.querySelector('#main').innerText.matchAll(/\[(\d\d:\d\d:\d\d)\][^\n]*Starting Minecraft server on/g)].some((m) => m[1] >= h), from, { timeout: 240000, polling: 100 }); const at = ((Date.now() - t) / 1000).toFixed(1); const before = (await d.status(sid)).state; await d.press(page, /Check my setup/);
+  const looks = []; let l = await line(); looks.push({ s: ((Date.now() - t) / 1000).toFixed(1), state: (await d.status(sid)).state, ...l }); await d.shot(page, '1248-starting'); d.log(looks[0]);
+  while ((await d.status(sid)).state === 'starting') { await page.locator('#doctor').getByRole('button', { name: 'Check again' }).click(); await page.waitForTimeout(1500); const st0 = (await d.status(sid)).state; l = await line().catch(() => null); if (l && st0 === 'starting') looks.push({ s: ((Date.now() - t) / 1000).toFixed(1), state: st0, ...l }); }
+  await d.stateIs(sid, 'running', 400); const up = ((Date.now() - t) / 1000).toFixed(1); d.log('up after', up, 's; looks:', looks.map((x) => [x.s, x.t.slice(0, 110), x.free]));
+  d.ok('the first look was before the server was up', before === 'starting', `${before} when the button was pressed`); d.ok("the port's line says the server is starting", looks.every((x) => /The server is starting: it takes connections on port \d+ once it's up/.test(x.t)), looks[0].t); d.ok('no Use a free port button', looks.every((x) => !x.free && !x.buttons.length));
+  await page.locator('#doctor').getByRole('button', { name: 'Check again' }).click(); await page.waitForTimeout(3000); l = await line(); await d.shot(page, '1248-up'); d.ok('once it is up, the line says it takes connections', /taking connections on this computer/.test(l.t) && !l.free, l.t);
+  await page.locator('#doctor').getByRole('button', { name: 'Close' }).click(); await d.go(page, `#s/${sid}/settings`); await page.waitForTimeout(2500); const shown = await page.getByLabel('Port players connect to', { exact: false }).first().inputValue(); d.ok('the port in Settings is the one it had', shown === port && d.props(sid)['server-port'] === port, shown);
+  await d.stop(sid); d.free('D-1248');
+  d.result(1248, `Cobblemon's modpack for Fabric 1.21.1 (77 mods). "Starting Minecraft server" in the console after ${at} s, Check my setup pressed then, looked at ${looks.length} times until it was up (${up} s): "${looks[0].t}", no button there. Up: "${l.t}". Port in Settings ${shown}, as before.`, { files: 't1248.js, shots/1248-*.png' });
+});

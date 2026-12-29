@@ -1,0 +1,608 @@
+[
+ {
+  "id": "TstPkWld",
+  "slug": "cc-test-world",
+  "title": "CC-Test World Pack",
+  "about": "Brings a world of its own.",
+  "versions": [
+   {
+    "id": "TstWld10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-world-1.0.0.mrpack",
+    "number": "1.0.0",
+    "sha1": "1b3b47b67fc094c24736f03fc36218396cc6fedb",
+    "sha512": "5baf43885fc87dd40ef3743a23ada71802f9fef0c619bf9c88effa69967b5f3d0953d47a04ab8a3da55c9b14356844ae2aa9aac0213dc643efb79ec8a1f8aa46",
+    "size": 780614,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstWld11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-world-1.1.0.mrpack",
+    "number": "1.1.0",
+    "sha1": "d9fa5d4ac22c59ee65a987bc44020aa4db88edad",
+    "sha512": "149ee8c5a09b9384959c462275cca298e52599967e16ff943450c2eb75000d3ab20380bc0dd385e6b6474bd2c817cc1d703c3f7ad9e488af8caa3167bf0b854d",
+    "size": 1159775,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkFil",
+  "slug": "cc-test-files",
+  "title": "CC-Test Files Pack",
+  "about": "Two settings files, and a packed mod that stops Minecraft.",
+  "versions": [
+   {
+    "id": "TstFil10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-files-1.0.0.mrpack",
+    "number": "1.0.0",
+    "sha1": "e4a3a911891c7e428ed35f75fe0d829b89563a70",
+    "sha512": "9075e4edc96564c45a06edbbc44741a66b08992c926b47376f516275de565556672a10ed5bd51e22c10974694be6598b3d26afa8552c13ce2fdd5ce16a090d43",
+    "size": 1655,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkDat",
+  "slug": "cc-test-data",
+  "title": "CC-Test Data Pack",
+  "about": "Only brings data packs for the world.",
+  "versions": [
+   {
+    "id": "TstDat10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-data-1.0.0.mrpack",
+    "number": "1.0.0",
+    "sha1": "544735f15e8523b1d9dcaf4f580b1e4c3a59bef7",
+    "sha512": "ad3256f9b42f33dc4d9f3e9cdf6d33bac8c8e3d7f74c4c72acda63957a7ac1c675dd7dd74f130c266eb6c75463377692a6f01ee3673f14981484c8ecdeea34ef",
+    "size": 1671,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkSet",
+  "slug": "cc-test-settings",
+  "title": "CC-Test Settings Pack",
+  "about": "Brings its own server.properties.",
+  "versions": [
+   {
+    "id": "TstSet10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-settings-1.0.0.mrpack",
+    "number": "1.0.0",
+    "sha1": "674dd601532f783dfeb5d96c0c8c423eab7dc3ad",
+    "sha512": "bd795156b717c41aa586d161ff35567409e130af5a3c0ca79b2af6b104ce2db970673d117f706a5eee3080a79ea86f51fe0972608fded548f414c69323ff0fa6",
+    "size": 1356,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstSet11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-settings-1.1.0.mrpack",
+    "number": "1.1.0",
+    "sha1": "2314046e09c4dfb9a4cef3c08a4977a5983da213",
+    "sha512": "06bfc352ae57355290ad299a8b6b076c1b829710991a357408647aef7ddfae6df34abdbe04118706384903ee144e573266cea7a0116037cc2c1bd1f7e4bc8a49",
+    "size": 1358,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkPla",
+  "slug": "cc-test-players",
+  "title": "CC-Test Players Pack",
+  "about": "Brings lists of players.",
+  "versions": [
+   {
+    "id": "TstPla10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-players-1.0.0.mrpack",
+    "number": "1.0.0",
+    "sha1": "db0e2db8d81af8a0bbecde29348c9ac54c6a4df7",
+    "sha512": "34b76be65c06bc91dd01c8bc5fae3d9c2d74902eaff7a43b5d7855aa8931aff8fb915b55f3c8956cd8b384c0e521cbc5836c396b9bc7149c68c6e241f561cc82",
+    "size": 1784,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstPla11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-players-1.1.0.mrpack",
+    "number": "1.1.0",
+    "sha1": "0d90ddb1d25a8f06b892830420472b1255cefd6e",
+    "sha512": "9915423c21cc88c43e686a308bc4cde668638d44f182af08d1d522fe98b76b51f01e464dcc58dc48d4281565930a49c694565557c3534e27b8d1d54adfd03e41",
+    "size": 1932,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkCor",
+  "slug": "cc-test-core",
+  "title": "CC-Test Core Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstCor10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-core-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "f16e69b30e39569c96f1a94e22031d413d813605",
+    "sha512": "4a5af5f558fab8f257581458b62baa160c76ab5da8e98a31b94c8fc8a0957cad6da97fd1d8b7b6b80c82e74938064a49cbac985fe91a98bbeb2b997e7f648873",
+    "size": 1068,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstCor11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-core-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "6e1afea9974fad8d06af5f0b25a9a09e91975229",
+    "sha512": "28c78f30c30218bd4f682100966b6fe4444754970ac7b788a9c2f337ebae816930d4e4a6d54aa440655e252f7b67f5a060d41bf562930424f7569bfedde05ac2",
+    "size": 1064,
+    "minecraft": "26.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkTwo",
+  "slug": "cc-test-two",
+  "title": "CC-Test Two Jars Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstTwo10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-two-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "d695b01ead8f28d1d6e1ffda201d946c4e8b1080",
+    "sha512": "e4d8f2eb61f26327343ebbfb18fddb73ff2205c7997e82eb7a0de6778da53a0425b85757cba1b58497377657b54ea2cb1adfc9e65da831ae8c73c0bd4a739ff7",
+    "size": 1404,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstTwo11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-two-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "5193ad83ceee995b591eb3cd342b18cbc978911a",
+    "sha512": "f5bc3ff7ab85302f6b5f440595c86c25709f1ccb3785752a9ac856158cf1bcb955f8018d4228296b637bfcfbcdeb444b89990f878ead314615d6386e64c2b518",
+    "size": 1404,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkSam",
+  "slug": "cc-test-same",
+  "title": "CC-Test Same File Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstSam10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-same-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "eae911a867325078952c917b56fa74ff1fc05699",
+    "sha512": "e5d4e4f0d9065ae5dedd18db75bbe46faa85d114a7d450ee9b4678cf4c14a3b013dacf37e15ebe4699127a75c16d4774fbe1f0f7a9f167c85889a584c200865c",
+    "size": 1063,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstSam11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-same-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "27161d609bebce4e283edd6a2f33ac1278ea1efa",
+    "sha512": "468cdf9c3b4e8173015ecc3a6704afba8add2bf7f124f967ee19c355b79f83836241cc67b9f41c3b213dce1d636957b4b80d4753b7965da3cb85bf05b51b9a77",
+    "size": 1064,
+    "minecraft": "26.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkDrp",
+  "slug": "cc-test-drops",
+  "title": "CC-Test Drops Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstDrp10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-drops-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "a0a75d26148e95d781620f140d72d5e02781d41e",
+    "sha512": "64b4c19199b7926db54685a9c4f5a657c485281728ff4f5f8ffc663678e758efd062cbba0e83c08412f749d2494e184d10b6730da88d841dff78abb1a7677d2a",
+    "size": 1219,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstDrp11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-drops-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "d45e7f4b015a66f10dfdaee6501dca7a9c95ae43",
+    "sha512": "3ef61a9005e6a1c47345c46784c8a4663a0045f01fcfa739720dd9007b9b41a569bdeeda8a2bad350e48089ee2511d2e3cd887c5e8d008d1674541a3bff53399",
+    "size": 904,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkAdr",
+  "slug": "cc-test-address",
+  "title": "CC-Test Address Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstAdr10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-address-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "f3b744570ed2530dab37c641e26233a19155803d",
+    "sha512": "91772abb9631f75dcbec2b39b663d1f9c4941c785fcacd5163829ea8703ff8b4b888dec9b731b10e67e3ecdc4e6f7a277c4407c52a2fca28318788abe144ecec",
+    "size": 972,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkNoF",
+  "slug": "cc-test-nofabric",
+  "title": "CC-Test No Fabric Build Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstNoF10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-nofabric-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "24a894a7f6db4fe24b03345804731888c789c62f",
+    "sha512": "b65ed19e615f16368130674aaf611c8d75ce3307348bc8788a371dd3da5b1c696f9b1595c68c611e715b94305d7b190311469f32f9406c6e22c621f9fd1ffeec",
+    "size": 303,
+    "minecraft": "1.21.1",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkNoN",
+  "slug": "cc-test-noneoforge",
+  "title": "CC-Test No NeoForge Build Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstNoN10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-noneoforge-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "be227b3123ab1f75a52cc49dcc7a0a603accf0b1",
+    "sha512": "9b8452bc4e8cfe1532e037f167dc3945636cfa6200fd6058eb195c3bcbeac101dc89684cd61a059d9e8c1ea993908cadbdba6fe9eac2d0f3181577a81278dd67",
+    "size": 299,
+    "minecraft": "1.21.1",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstPkNoQ",
+  "slug": "cc-test-noquilt",
+  "title": "CC-Test No Quilt Build Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstNoQ10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-noquilt-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "104d9e89e57700d0b69439eb119339c84a3b9347",
+    "sha512": "a787aa8e74bda27596a1d8872d133615d6639e980193238ae57114304fc608838df509df1fd05a8ca2cf6b6cc2d76e3a0c9ed60b4635e6423757204f697f5be7",
+    "size": 302,
+    "minecraft": "1.21.1",
+    "loader": "quilt"
+   }
+  ]
+ },
+ {
+  "id": "TstPkOwn",
+  "slug": "cc-test-own",
+  "title": "CC-Test Own Jar Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstOwn10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-own-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "ce24a7c174b05f4ece53fd446b2dee1b949399c0",
+    "sha512": "73b5518de25d0b740baf6996cfe75abff3253d743a0b6340e7375dee85ae212439b225cc57a2b92cbbe46716b4e247b64dbff5c3e89ff57c3c6497d057c2970f",
+    "size": 16959,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstOwn11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-own-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "1f952635a8f0e3adeb2a9c2741ae100649e3dd85",
+    "sha512": "c5363636be36f683a65e39bb316f26a26e67e1e58b9b304fa5ba4847f173b1d91f9793d6253ce01728b03dc4230568f59a17eca55421c38bb7062c05cdf900c1",
+    "size": 896,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstOwn12",
+    "date": "2026-12-12T12:00:00Z",
+    "file": "cc-test-own-1.2.mrpack",
+    "number": "1.2",
+    "sha1": "0d00430e477686d9d7857d5723401a25c29577dd",
+    "sha512": "ee672439f96cc8225f032f8ec5bd277eea3e0bc18db0ab8c12362975f08d9c70e3ec3cbfc55efbcdd8f8c9ee29f7296aa2b207464cb7ce8fa76571862e92c83f",
+    "size": 16961,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkLks",
+  "slug": "cc-test-looks",
+  "title": "CC-Test Looks Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstLks10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-looks-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "9415fe7e1255c52eab8c98d9249972f8fe194150",
+    "sha512": "2de29c71977e39f6480f3836e8fa38da55edc37c94b1d2ff9007ea2a3042c9a714e2e2bc469070832cd325337f0c5b4fc450239ff68fa38e1e8466a12af9167b",
+    "size": 1100,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkCli",
+  "slug": "cc-test-client",
+  "title": "CC-Test Client Mod Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstCli10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-client-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "212393104f82ca548cda38c25f06749530332799",
+    "sha512": "0e92585cf51b3347ffc1d81c3819f884465dd322afaa05a10015ee73d925c6dfe3bbd21778d186d0e67c7772295a2563e80ec3282cd38306c2224462f5cc28f8",
+    "size": 930,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstMdAdd",
+  "slug": "cc-test-addon",
+  "type": "mod",
+  "title": "CC-Test Addon",
+  "about": "Needs Controlify.",
+  "versions": [
+   {
+    "id": "TstAdd10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-addon-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "7d83d9875f347271bac2e7270a048bb2f7784c6a",
+    "sha512": "b49f5b28d5f2c397859d07434228f0a121a6e5096e10d5fe14b8c5f13e6aa4f86b654cfc30b199350dbe159412f4029305b1d194894e7f3ffe01207611780ed4",
+    "size": 492,
+    "minecraft": "26.2",
+    "loader": "neoforge",
+    "needs": [
+     "DOUdJVEm"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "TstMdExt",
+  "slug": "cc-test-extras",
+  "type": "mod",
+  "title": "Controlify Extras",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstExt10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "controlify-extras-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "bd56d2574139dd69d3abc5f87bdee15799cde4c9",
+    "sha512": "2d3db0014cf558f2aa14c9a42851ab5805686653783a6256764bf863d16ff1ed3e74209cf31c2dd216c442809fb728d7302f91478bb61379e4036747e93dd752",
+    "size": 431,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstMdOne",
+  "slug": "cc-test-window",
+  "type": "mod",
+  "title": "CC Window",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstOne10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "ccwindow-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "f12ee4ba03c35c3c32326b1a3d4544d6e46179de",
+    "sha512": "25b72eed576db021174aea0d67033c9603d4632ad3a8f5392e8abf93b23dc3af9219bcfcf3fb55dce24e490d38ca87b05dd48c777bcaf89f22520ad2cb971caa",
+    "size": 920,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstMdTwo",
+  "slug": "cc-test-lamp",
+  "type": "mod",
+  "title": "CC Lamp",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstTwo99",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cclamp-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "df7b436fd5f5fb6a565ba93c855bfea0a4810cff",
+    "sha512": "b630c921856122804f6a7aa632fdf3746c1cdbc2a9ee19e12b59fcdd79f6948c543d85b690f74eccf753d3257faa03121d21ad9572430751d448b2742c924dd4",
+    "size": 904,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstMdBrk",
+  "slug": "cc-test-broken",
+  "type": "mod",
+  "title": "CC Broken",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstBrk10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "ccbroken-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "baea6146800f39bc6160613342c21ba90d59fbbe",
+    "sha512": "8b5f8f104b58e1e52808df941485989c693538878ba9b335d5c11675cf19f6ad7b1e530266e63b082bef20b6c3a9cba2fe69dc9419e57edf85ebbeba24925c88",
+    "size": 871,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstMdCrk",
+  "slug": "cc-test-cracked",
+  "type": "mod",
+  "title": "CC Cracked",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstCrk10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cccracked-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "d8f5951ae2a4feb169f14f39afede56ba0e2345c",
+    "sha512": "54c3635e712dc175b3324018c7a761b95b1b5a594b1cb4b2fe7f37f5d28136ec7ea63668bcd4df4a5f4dc56396ae1702d0a16dfe3106acae9a176341abfea285",
+    "size": 878,
+    "minecraft": "26.2",
+    "loader": "neoforge"
+   }
+  ]
+ },
+ {
+  "id": "TstPkLef",
+  "slug": "cc-test-left",
+  "title": "CC-Test Left Out Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstLef10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-left-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "5c1514c6f5bd76b54a187719f671f71c6f76eaf0",
+    "sha512": "25713338e0889adb7a1d99994465102b037eab478746838d071c259623bbcb8827c0fb25d0fdfd2b38baf98e7106ad5e6293b9f446d3145a18b19d6ff66e8bfe",
+    "size": 1386,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstLef11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-left-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "cf245fa6ac4d3069dd14e299cea4c9a2f7e726c0",
+    "sha512": "5cdf6b6d47cd421ae1728a914570ef68b1830eca5efc47829e6cd01efe496facc28b7fdba072c98dfcdaa0a9de7dd715339a398f54e9e5b3b816dd3f387b6059",
+    "size": 1083,
+    "minecraft": "26.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstMdOld",
+  "slug": "cc-test-older",
+  "type": "mod",
+  "title": "CC-Test Older",
+  "about": "Listed for one Minecraft version only.",
+  "versions": [
+   {
+    "id": "TstOld10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-older-1.0.0.jar",
+    "number": "1.0.0",
+    "sha1": "513d2cc42bc436275e883dd56b76fbd2b79cb3db",
+    "sha512": "8f6a6f84014b470b56e209054fc664a2e461bdd92573bbe1fc2a66d1978fdfb00248e202c9495ce399423779c8e28f8dffa18e6a2b1510916bd0f1b3da432af0",
+    "size": 255,
+    "minecraft": "26.1.2",
+    "loader": "fabric"
+   }
+  ]
+ },
+ {
+  "id": "TstPkSit",
+  "slug": "cc-test-sites",
+  "title": "CC-Test Other Sites Pack",
+  "about": "Made by tester A.",
+  "versions": [
+   {
+    "id": "TstSit10",
+    "date": "2026-12-10T12:00:00Z",
+    "file": "cc-test-sites-1.0.mrpack",
+    "number": "1.0",
+    "sha1": "f92a6e0fc0221f8407c950e40ff9a832f4033f12",
+    "sha512": "0460ea2486d4b11f4cf29629f5e17b861e7516941fb340a5dc021f0a3f05739e0845c060c63a96c4bdcafc06e7c23ce9a3341dfe911fc992c7a10622945a31cb",
+    "size": 2215,
+    "minecraft": "1.21.1",
+    "loader": "fabric"
+   },
+   {
+    "id": "TstSit11",
+    "date": "2026-12-11T12:00:00Z",
+    "file": "cc-test-sites-1.1.mrpack",
+    "number": "1.1",
+    "sha1": "2107186af1b76f5012435086a659a27ca052fd6a",
+    "sha512": "8681c74196d9d0a42a75944c0bfe2b3cd8b9237be23636a8b8a06a4bf624b7452b9fff7dc163e20ec94cd4d0bf135010f3bdb32b28e99d4b91ecf5453da935be",
+    "size": 2215,
+    "minecraft": "1.21.1",
+    "loader": "fabric"
+   }
+  ]
+ }
+]

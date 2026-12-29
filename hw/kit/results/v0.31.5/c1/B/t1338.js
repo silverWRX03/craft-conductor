@@ -1,0 +1,14 @@
+// 1338 (#735): an update refused over a mod that misses something doesn't blame a removed mod; and Start once without the mod that stopped the server.
+const { test, ownMod, madeMod, mods } = require('./lib.js');
+test(1338, async (t) => {
+  await t.slot(); let sid = await t.make('Test 1338', 'fabric', '26.1.2', { mods: ['fabric-api', 'lithium', 'ferrite-core'] }); await t.autoUpdate(false); const has = (re) => Object.keys(mods(sid)).some((x) => re.test(x) && /\.jar$/.test(x)); t.check('FerriteCore is installed', has(/^ferrite/i), Object.keys(mods(sid)));
+  await t.remove('FerriteCore'); const f = 'needs-something.jar'; await t.local([await ownMod(f, 'needssomething', '1.0.0', { somethingthatdoesnotexist: '*' }, '1338')]); let u = await t.update(); await t.shot('1-refused'); const w = u.message + '\n' + u.said;
+  t.check('Update now is refused', u.applied && !u.ok && /start together/i.test(w), w); t.check("the message names the mod that's missing something", /needssomething|needs-something/i.test(w) && /somethingthatdoesnotexist/i.test(w), w); t.check('and says nothing of the removed one', !/ferrite/i.test(w), w);
+  await t.press(/^needs-something\.jar$/, 'Remove').catch(() => null); await t.maybe('Remove', 4); await t.manage(); if ((await t.rows()).some((x) => /needs-something/.test(x.name))) throw new Error('my mod is still listed'); u = await t.update(); t.check('the refused mod removed, Update now again: the removed one is gone from the mods folder', !has(/^ferrite/i), [u.applied, u.message, Object.keys(mods(sid))]); if ((await t.status()).state === 'running') await t.stop();
+  // ---- the other way round
+  sid = await t.make('Test 1338 start', 'fabric', '26.1.2', { mods: ['fabric-api', 'lithium', 'ferrite-core'] }); await t.autoUpdate(true); const { fs, path, modsDir } = require('./lib.js'), jar = Object.keys(mods(sid)).find((x) => /^ferrite/i.test(x)), file = path.join(modsDir(sid), jar); fs.copyFileSync(await madeMod(jar, { id: 'ferritecore', do: 'throw', say: 'broken on purpose', base: file }, 'broken'), file);
+  let r = await t.start(); const b = await t.problemButtons(); t.check('a mod stops the server, with a Remove button', r.state === 'stopped' && b.includes('Remove FerriteCore'), [r.problem, b]); const q = await t.ask(/^Remove FerriteCore/, 'Remove'), N = 'Better Nether Map';
+  // (one from Modrinth this time: a file of my own would be in the mods folder at once. Its own file asks for Cloth Config, its page on Modrinth doesn't say so)
+  const added = await t.download([N]); t.fact('added', added.said);
+  r = await t.start(); await t.shot('2-once'); t.check('Start once: the server starts without the mod that stopped it', r.state === 'running' && !has(/^ferrite/i), [q.said, r.state, r.message, Object.keys(mods(sid))]); t.check('the added mod was really the refused one', /better.?nether.?map/i.test(r.message) && /cloth/i.test(r.message), r.message); if (r.state === 'running') await t.stop();
+});

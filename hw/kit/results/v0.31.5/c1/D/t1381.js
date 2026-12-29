@@ -1,0 +1,33 @@
+// 1381: PvP, monsters, the Nether and command blocks are game rules since 1.21.9: Settings shows and changes what the game uses.
+const d = require('./d.js'), crypto = require('node:crypto');
+const L = { pvp: 'Players can hurt each other (PvP)', mon: 'Spawn monsters', net: 'Allow the Nether', cmd: 'Enable command blocks' }, NEED = /Start the server to see and change this/;
+const settings = async (page, sid) => { await d.go(page, `#s/${sid}/servers`); await d.go(page, `#s/${sid}/settings`, true); await page.waitForTimeout(2500); await page.locator('#main details.advanced > summary').click(); await page.waitForTimeout(300); };
+const box = (page, label) => page.locator('#main label.prop-bool').filter({ hasText: label }).locator('input');
+const look = async (page) => { const o = {}; for (const [k, l] of Object.entries(L)) { const b = box(page, l); o[k] = { on: await b.isChecked(), off: await b.isDisabled(), words: (await page.locator('#main label.prop-bool').filter({ hasText: l }).innerText()).replace(/\s*\n\s*/g, ' / ') }; } return o; };
+const save = async (page) => { await d.seen(page); await page.getByRole('button', { name: 'Save settings' }).click(); await page.waitForTimeout(3500); return d.seen(page); };
+const rule = (sid, r = 'pvp') => d.cmd(sid, `gamerule ${r}`, new RegExp(`${r}\\b.*(true|false)`, 'i'));
+const hash = (sid) => crypto.createHash('sha1').update(d.fs.readFileSync(d.propsFile(sid))).digest('hex');
+d.main(async () => {
+  const sid = await d.make('Test 1220', 0); d.take('D-1381'); await d.start(sid); await d.cmd(sid, 'gamerule pvp true'); d.setProps(sid, { pvp: 'false' });
+  const page = await d.open(); await settings(page, sid); let s = await look(page); await d.shot(page, '1381-on', true);
+  d.ok('pvp=false in the file by hand: Settings shows PvP on', s.pvp.on && !s.pvp.off, s.pvp);
+  const v = page.getByLabel('View distance (chunks)'); await v.fill(String(+(await v.inputValue()) === 9 ? 8 : 9)); const s1 = await save(page), r1 = await rule(sid);
+  d.ok('only the view distance saved: gamerule pvp says true', /true/.test(r1) && s1.some((x) => /Settings saved/.test(x)), `${s1} | ${r1}`);
+  await settings(page, sid); await box(page, L.pvp).uncheck(); const h = hash(sid), f = d.props(sid).pvp, s2 = await save(page), r2 = await rule(sid);
+  d.ok('PvP off and saved: the console says false at once', /false/.test(r2), `${s2} | ${r2}`);
+  d.ok("server.properties isn't changed for it", hash(sid) === h, `pvp=${f} -> ${d.props(sid).pvp}`);
+  await d.api.post('/api/server/restart', {}, sid); await d.sleep(3000); await d.stateIs(sid, 'running', 300); const r3 = await rule(sid);
+  await settings(page, sid); s = await look(page); d.ok('after a restart still off (console and page)', /false/.test(r3) && !s.pvp.on, r3);
+  await d.stop(sid); await settings(page, sid); s = await look(page); await page.locator('#main label.prop-bool').filter({ hasText: L.pvp }).scrollIntoViewIfNeeded(); await d.shot(page, '1381-stopped', true);
+  d.ok('stopped: all four greyed out, saying to start the server', Object.values(s).every((x) => x.off && NEED.test(x.words)), Object.values(s).map((x) => x.words));
+  await d.start(sid); await d.cmd(sid, 'gamerule pvp true', /true/); await d.stop(sid); d.free('D-1381');
+  const old = await d.make('Test 1381 old', 2, { minecraft: '1.21.8' }); await settings(page, old); s = await look(page);
+  d.ok('1.21.8, stopped: all four can be used', Object.values(s).every((x) => !x.off && !NEED.test(x.words)), Object.values(s).map((x) => x.words));
+  for (const k of ['pvp', 'mon', 'net']) await box(page, L[k]).uncheck(); await box(page, L.cmd).check(); const s4 = await save(page), p = d.props(old); await d.shot(page, '1381-old', true);
+  const four = (q) => [q.pvp, q['spawn-monsters'], q['allow-nether'], q['enable-command-block']].join();
+  d.ok('1.21.8: they are written in server.properties', four(p) === 'false,false,false,true', `${s4} | ${four(p)}`);
+  d.take('D-1381'); await d.start(old); d.ok('1.21.8: the game keeps them', four(d.props(old)) === 'false,false,false,true'); await settings(page, old); s = await look(page);
+  d.ok('1.21.8, running: Settings shows them as saved', !s.pvp.on && !s.mon.on && !s.net.on && s.cmd.on);
+  await d.stop(old); d.setProps(old, { pvp: 'true', 'spawn-monsters': 'true', 'allow-nether': 'true', 'enable-command-block': 'false' }); d.free('D-1381');
+  d.result(1381, `Vanilla 26.1.2 running, pvp=false written by hand: Settings showed PvP on. View distance saved alone: "${r1}". PvP off saved: "${r2}" at once, server.properties byte for byte the same; after a restart "${r3}". Stopped: all four greyed out ("${L.pvp} … Start the server to see and change this"). Vanilla 1.21.8: all four usable while stopped, written in server.properties and kept by the game.`, { files: 't1381.js, shots/1381-*.png' });
+});
