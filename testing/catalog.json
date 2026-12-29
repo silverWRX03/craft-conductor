@@ -12322,5 +12322,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1459,
+    "section": "0.31.5 candidate fixes",
+    "step": "Start Craft Conductor with a new, empty home folder and make a small server, but don't open its Friends page yet (or, in a home where no invite link was made before, open the page of another server first). Then open its Friends page in two browser tabs within a second of each other. Both show the same invite links, and after a few seconds the line under them says which port is shared, without a reload. Open the local link with a friend's Craft Conductor: it reaches the server and offers to set up the game. Close Craft Conductor and open it again: the same link still works. (#841)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
