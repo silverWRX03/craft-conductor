@@ -95,6 +95,20 @@ def test_the_server_moves_to_a_new_minecraft(tmp_path, http, modrinth):
     assert kept["enabled"] is False and kept["filename"] == "Faithful.zip"  # the old file, switched off
 
 
+def the_game_has_on(options, fits):
+    """The packs that are on once Minecraft has started, by its own rules (Options.loadSelectedResourcePacks): ``fits`` says
+    whether it finds that Faithful.zip fits it."""
+    lists = {k: json.loads(v) for k, _, v in (line.partition(":") for line in options.read_text().splitlines()) if k.endswith("esourcePacks")}
+    marked, on = lists.get("incompatibleResourcePacks", []), []
+    for name in lists["resourcePacks"]:
+        ok = fits or name != "file/Faithful.zip"
+        if ok and name in marked:
+            marked.remove(name)  # ("Removed resource pack ... from incompatibility list because it's now compatible")
+        elif (ok or name in marked) and name not in on:
+            on.append(name)
+    return on
+
+
 @pytest.mark.parametrize("noted", [True, False], ids=["", "a list of an older version"])
 @pytest.mark.parametrize("kind, pid, file", [("resourcepack", "FAN", "resourcepacks/Faithful.zip"), ("shader", "BSL", "shaderpacks/BSL.zip")])
 def test_a_pack_without_a_build_stays_and_is_asked_about_once(tmp_path, http, modrinth, kind, pid, file, noted):
@@ -138,6 +152,8 @@ def test_a_pack_without_a_build_stays_and_is_asked_about_once(tmp_path, http, mo
     store.set_enabled(pid, True, "1.21.3")
     for _ in range(2):
         assert update("1.21.3") == [] and (game / file).is_file() and is_on()
+        if kind == "resourcepack":  # (whether it fits or not: the game knows, #834)
+            assert [the_game_has_on(game / "options.txt", fits) for fits in (False, True)] == [["vanilla", "file/Faithful.zip"]] * 2
     if kind == "resourcepack":  # (the game drops one made for another Minecraft from its list otherwise)
         assert 'incompatibleResourcePacks:["file/Faithful.zip"]' in (game / "options.txt").read_text()
     # Another new Minecraft is another question; and a build for it later comes as usual.
@@ -268,7 +284,7 @@ def test_an_odd_list_in_the_games_settings_counts_as_none(tmp_path, key, odd):
     (tmp_path / "options.txt").write_text(f"a:1\n{key}:{odd}\nb:2\n")
     friendextras.enable_packs(tmp_path, [{"folder": "resourcepacks", "filename": "F.zip", "enabled": True, "unfit": True}])
     lines = (tmp_path / "options.txt").read_text().splitlines()
-    assert sorted(lines) == ["a:1", "b:2", 'incompatibleResourcePacks:["file/F.zip"]', 'resourcePacks:["vanilla","file/F.zip"]']
+    assert sorted(lines) == ["a:1", "b:2", 'incompatibleResourcePacks:["file/F.zip"]', 'resourcePacks:["vanilla","file/F.zip","file/F.zip"]']
 
 
 def test_friend_page_extras(tmp_path, http, modrinth):
