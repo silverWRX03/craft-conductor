@@ -20,7 +20,8 @@
   "updfail.js",
   "get314.js 1417 1417old",
   "1459",
-  "stop-tupd.js"
+  "stop-tupd.js",
+  "get314.js 1462"
  ],
  "here": {
   "1221": "needs a Java 21 or newer that is installed on the computer, in the list of found ones",
