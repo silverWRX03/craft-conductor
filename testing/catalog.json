@@ -12338,5 +12338,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1461,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with Also copy to Google Drive (or another cloud) on and a few backups, some of them copied, close Craft Conductor and turn the internet off (or pull the network cable). Open Craft Conductor again and go to Backups: the backups on this computer show at once, with Restore…, and the Cloud column and the cloud's box say Looking… for the ones it doesn't know about. After a while (two minutes at most) the box says that the cloud didn't answer, with Try again. Turn the internet on again and press Try again: the copies are listed. (#843)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

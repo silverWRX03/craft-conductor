@@ -7,16 +7,27 @@ views.backups = () => {
   const cloudBox = h("div");
   // Cloud backups (cloud.py): how each backup's copy is going (asked with the page's status), and what's
   // in the cloud (asked of the cloud only at first, after a copy finished, and on Try again).
-  let cloud = null, cloudList = null, wantList = true, doneKey = null;
+  // (cloudList: null until it's known; `again`: Try again was pressed)
+  let cloud = null, cloudList = null, wantList = true, doneKey = null, looking = false, again = false;
   const loadCloud = async () => {
-    const r = await api("/api/backups/cloud" + (wantList ? "?list=1" : "")).catch(() => null);
+    const r = await api("/api/backups/cloud").catch(() => null);
     if (!r) return null;
-    if (wantList && r.connected) { cloudList = r.error ? { error: r.error } : r.backups || []; wantList = false; }
     const done = Object.entries(r.copies).filter(([, c]) => c.state === "done").map(([n]) => n).sort().join("|");
     if (doneKey !== null && done !== doneKey) wantList = true;
     doneKey = done;
     cloud = r;
+    if (wantList && r.connected) lookInCloud();
     return r;
+  };
+  // The cloud's own answer can take minutes, without the internet say: nothing else on the page waits for it (#843).
+  const lookInCloud = async () => {
+    if (looking) return;  // (wantList stays: asked once more after this one)
+    looking = true; wantList = false;
+    const r = await api("/api/backups/cloud?list=1").catch(() => null);
+    looking = false;
+    if (!r) wantList = true;
+    else if (r.connected) { cloudList = r.error ? { error: r.error } : r.backups || []; again = false; }
+    if (r && list.isConnected) load();
   };
   const label = h("input", { placeholder: "label (optional)", "aria-label": t("Backup label (optional)") });
   const settingsBody = h("div");
@@ -62,6 +73,7 @@ views.backups = () => {
       if ((st && st.state === "pruned") || (!inCloud.has(b.name) && own.length && b.name < own[0] && own.length >= (on.keep || Infinity)))
         return h("span", { class: "cloud-st muted", title: t("Only the newest {n} copies are kept in {cloud}").replace("{n}", on.keep).replace("{cloud}", on.label) }, "Not kept there");
       if ((st && st.state === "done") || inCloud.has(b.name)) return h("span", { class: "cloud-st ok-text" }, ccSvg("cloudCheck", "cc-inline-icon"), t("In {cloud}").replace("{cloud}", on.label));
+      if (cloudList === null) return h("span", { class: "cloud-st muted" }, "Looking…");
       return h("button", { type: "button", class: "link-btn small", "data-fkey": "copy:" + b.name, title: t("Copy this backup to {cloud} now").replace("{cloud}", on.label), onclick: () => copyNow(b) }, "Copy now");
     };
     renderCloud(r.backups);
@@ -154,7 +166,7 @@ views.backups = () => {
         parts.length ? parts.join(" · ") + " · " : "",
         h("button", { type: "button", class: "link-btn small", "data-fkey": "details:" + b.name, onclick: () => openBackupDetails(b) }, "What was backed up?"));
     };
-    const key = JSON.stringify([r.backups, on && [on.label, on.keep, on.copies], [...inCloud], LANG]);
+    const key = JSON.stringify([r.backups, on && [on.label, on.keep, on.copies, cloudList === null], [...inCloud], LANG]);
     refill(list, key, r.backups.length ? h("table", { class: "backup-table" },
       h("thead", {}, h("tr", {}, h("th", {}, "Backup"), h("th", {}, "Created"), h("th", {}, "Size"), h("th", {}, "Can be restored"),
         on ? h("th", {}, "Cloud") : null, h("th", {}))),
@@ -173,7 +185,8 @@ views.backups = () => {
   // In <cloud>: this server's backups there, older ones too; Download puts one back here (then Restore…).
   const renderCloud = (here) => {
     const c = cloud && cloud.connected ? cloud : null;
-    if (!c || (!c.on && Array.isArray(cloudList) && !cloudList.length)) { refill(cloudBox, ""); return; }
+    // (a server that doesn't copy there: shown once something of it is found there)
+    if (!c || (!c.on && (cloudList === null ? !again : Array.isArray(cloudList) && !cloudList.length))) { refill(cloudBox, ""); return; }
     const local = new Set(here.map((b) => b.name));
     // (rebuilt only when it changed: the page's status comes every few seconds)
     const key = JSON.stringify([c.label, c.problem, cloudList, [...local], can("backups.restore")]);
@@ -182,7 +195,7 @@ views.backups = () => {
     const when = (x) => { const d = new Date(x.time); return isNaN(d) ? "" : d.toLocaleString(); };
     const body = cloudList === null ? h("p", { class: "muted small" }, "Looking…")
       : cloudList.error ? [h("p", { class: "small bad-text" }, cloudList.error),
-        h("button", { type: "button", class: "btn small", onclick: () => { wantList = true; cloudList = null; load(); } }, "Try again")]
+        h("button", { type: "button", class: "btn small", onclick: () => { wantList = again = true; cloudList = null; load(); } }, "Try again")]
       : !items.length ? h("p", { class: "empty" }, "No copies there yet.")
       : [h("p", { class: "muted small" }, t("Stored in {cloud}, including older copies no longer on this computer. Download puts a copy back in Backups above so you can restore it.").replace("{cloud}", c.label)),
         h("table", { class: "backup-table" },

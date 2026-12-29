@@ -17,6 +17,39 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
                                 reason="optional browser verification")
 
 
+def test_the_backups_here_dont_wait_for_the_cloud(hub_env, tmp_path, monkeypatch):
+    """#843: without the internet, the page showed no backup at all until the cloud's list was given up, minutes later."""
+    import threading
+    hub, client = hub_env
+    fake, answers = FakeRclone(), threading.Event()
+    tools = tools_with_rclone(tmp_path / "tools")
+    c = hub._cloud = cloud.Cloud(hub.state_dir, lambda: tools, hub.http, run=fake.run, popen=fake.popen, get=fake.get)
+    connect_s3(c)
+    d = hub.get("alpha")
+    d.m.config.backups.cloud = True
+    backup.create(d.m.config.root, d.m.config.backups.dir, "nightly", [])
+    name = next(p.name for p in d.m.config.backups.dir.glob("*.tar.gz"))
+
+    def slow(root, fresh=False):
+        assert answers.wait(100)
+        raise cloud.CloudError("the cloud didn't answer in time")
+    monkeypatch.setattr(c, "backups", slow)
+    page = subprocess.Popen([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_cloud_is_slow.cjs")), client.base, name],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+    try:
+        said = page.stdout.readline()
+        assert said.strip() == "looking", said + page.stdout.read()
+        answers.set()
+        page.stdin.write("answered\n")
+        page.stdin.close()
+        out = page.stdout.read()
+        assert page.wait(timeout=120) == 0, out
+    finally:
+        answers.set()
+        if page.poll() is None:
+            page.kill()
+
+
 def test_a_finished_copy_shows_in_the_cloud_list(hub_env, tmp_path):
     hub, client = hub_env
     fake = FakeRclone()

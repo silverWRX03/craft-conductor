@@ -258,6 +258,7 @@ its fix will say which version it's in.
 - When Craft Conductor has given up on a server that wouldn't run, **Stop** can be pressed: the server stays off then, also after an update (#840).
 - The very first invite link could stop working after Craft Conductor was closed and opened again, or not work at all, when the Friends page was first opened twice at once (#841).
 - On Windows, accepting the EULA under *What went wrong* took several seconds, and a Start pressed meanwhile failed (#842).
+- Without the internet, the Backups page of a server that copies its backups to the cloud showed no backups at all for up to three minutes (#843).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
