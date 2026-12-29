@@ -72,7 +72,7 @@ function linkLifetime(d, done) {
 
 views.friends = () => {
   const body = h("div");
-  let data = null;
+  let data = null, asked = 0, asking = 0;  // (asked again by itself, while "Sharing starts in a few seconds")
   const save = async (changes, message) => {
     const r = await act(() => api("/api/client", { method: "POST", body: changes }), message);
     if (r) { data = r; render(); announceAlsoOnServer(r); }
@@ -138,6 +138,9 @@ views.friends = () => {
     }
     if (!d.enabled) { fill(body, h("p", { class: "muted" }, "Making friends' invite links…")); save({ enabled: true }, null); return; }
     const s = d.share || {};
+    if (d.share && !s.running && !s.error && !d.expired && !asking && asked++ < 5) {
+      asking = setTimeout(() => { asking = 0; if (body.isConnected) reload(); }, 3000);
+    }
     const links = d.links || {};
     const linkRow = (label, hint, url) => {
       const input = h("input", { readonly: true, value: url, class: "grow mono", "aria-label": label });
