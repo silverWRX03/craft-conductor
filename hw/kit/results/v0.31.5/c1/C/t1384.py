@@ -38,32 +38,36 @@ def seen():
 s0 = seen(); say("after the update:", s0)
 c.ok("the mod and the setting (view distance) went in", s0["page_mod"] and s0["file"] and s0["view_page"] == new_["view"] != then["view"], (s0, then))
 k32 = ctypes.windll.kernel32
-def cut(delay):
+NOTED = root(sid) / ".craft-conductor" / "roll-back"
+def cut(done):
+    """The program ended by force in a roll back: as soon as server.replaced is there, or (done) as soon as the program has written down that it's done, while it's still tidying up.
+    None: it was over before that was seen, or before the end came (nothing of it is left, so there's nothing to say at the next opening)."""
     pids = kit.procs("C"); hs = [k32.OpenProcess(1, False, p) for p in pids]; got = {}
     def press():
         try: got["r"] = rollback(sid, name)
         except Exception as e: got["e"] = str(e)[:200]
-    th = threading.Thread(target=press); th.start(); aside = root(sid) / "server.replaced"; end = time.time() + 900
+    th = threading.Thread(target=press); th.start(); aside = NOTED / "done.json" if done else root(sid) / "server.replaced"; end = time.time() + 900
     while not aside.exists():
         if not th.is_alive() and (got.get("r") or {}).get("ok"): [k32.CloseHandle(h) for h in hs]; return None  # (it's there for a moment only: the roll back was over before it was seen)
-        if time.time() > end or not th.is_alive(): raise RuntimeError(f"server.replaced never came: {got}")
+        if time.time() > end or not th.is_alive(): raise RuntimeError(f"{aside.name} never came: {got}")
         time.sleep(.001)
-    time.sleep(delay)
     for h in hs: k32.TerminateProcess(h, 1); k32.CloseHandle(h)
-    left = sorted(p.name for p in root(sid).iterdir()); say(f"ended {delay} s after server.replaced; beside the server:", left); th.join(15); end_page(); th.join()  # (its page waits for a program that is gone)
-    return left
-NOTES = []
-for n, delay in enumerate((0, float(os.environ.get("CUT", "1.2"))), 1):
-    left = cut(delay)
-    if left is None:  # (not cut off at all: that can't be asked again, the server is as in the backup now)
-        note = f"Try {n} wasn't cut off: the roll back was over before server.replaced was seen."; say(note)
-        if n == 1: raise RuntimeError(note)
-        NOTES.append(note); break
+    left = sorted(p.name for p in root(sid).iterdir()); th.join(15); end_page(); th.join()  # (its page waits for a program that is gone)
+    notes = sorted(p.name for p in NOTED.iterdir()) if NOTED.exists() else []; say(f"ended when {aside.name} was there; beside the server:", left, "| in the note's folder:", notes)
+    return left if notes else None
+for n, late in enumerate((False, True), 1):
+    when = "when the roll back was written down as done" if late else "as soon as server.replaced was there"
+    for again in range(6 if late else 1):
+        left = cut(late)
+        if left is not None: break
+        say(f"try {n}: the roll back was over before it could be cut off"); up()
+    if left is None:  # (never a pass without having seen it)
+        c.ok(f"try {n}: the program was ended {when}", left is not None, "the roll back was over each time"); break
     up()
     bell = ui("await u.go(a.sid,'dashboard'); await page.waitForTimeout(3000); return [await u.toasts(), await u.bell(6), await u.text()]", sid=sid)
     text = " ".join(bell[0] + bell[1]).replace("\n", " "); say("said:", text[:700])
     undone, done = "interrupted" in text and "put back as it was before it" in text, "had finished" in text
-    c.ok(f"try {n} (ended {delay} s after server.replaced was there): a message says which: " + ("interrupted, all put back" if undone else "it had finished" if done else "NOTHING"), undone != done, bell)
+    c.ok(f"try {n} (ended {when}): a message says which: " + ("interrupted, all put back" if undone else "it had finished" if done else "NOTHING"), done and not undone if late else undone != done, bell)
     s = seen(); say(s); want = new_ if undone else then
     c.ok(f"try {n}: true of the Mods page, the setting (view distance, page and file) and the mods folder", s["page_mod"] == s["file"] == want["apple"] and s["view_page"] == s["view_file"] == want["view"], (want, s))
     c.ok(f"try {n}: server.replaced and server.restoring are gone", replaced(sid) == [], replaced(sid))
@@ -73,4 +77,4 @@ for n, delay in enumerate((0, float(os.environ.get("CUT", "1.2"))), 1):
 # what's put into the server's folder after the cut stays (round 11 deleted it)
 from since import since
 since(c, sid, name, "put in since: ")
-c.done("(Settings has no difficulty to change, only the setup page has: the view distance was changed there in its place.)" + "".join(" " + x for x in NOTES))
+c.done("(Settings has no difficulty to change, only the setup page has: the view distance was changed there in its place.)")
