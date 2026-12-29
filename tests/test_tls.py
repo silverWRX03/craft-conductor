@@ -36,6 +36,25 @@ def test_certificate_is_valid_tls_and_kept(tmp_path):
     srv.close()
 
 
+def test_the_certificate_is_made_once_when_its_asked_for_twice_at_once(tmp_path, monkeypatch):
+    """#841: the Friends page opened twice, before there was any invite link. The share server's start and the page each made
+    one, and the link had the other one's fingerprint: friends couldn't connect."""
+    make, got = tlscert.generate_key, []
+    keys, second = iter([make(), make()]), threading.Thread(target=lambda: got.append(tlscert.ensure(tmp_path)))
+
+    def slow():
+        key = next(keys)
+        if second.ident is None:
+            second.start()
+            second.join(1)  # (it asks while the first one is being made)
+        return key
+    monkeypatch.setattr(tlscert, "generate_key", slow)
+    first = tlscert.ensure(tmp_path)
+    second.join(30)
+    assert got == [first] == [tlscert.ensure(tmp_path)]
+    tlscert.server_context(*first[:2])  # (the key is the certificate's)
+
+
 def test_certificate_is_renewed_near_its_end(tmp_path):
     import datetime
     key = tlscert.generate_key()

@@ -18,6 +18,7 @@ import hashlib
 import json
 import secrets
 import ssl
+import threading
 from pathlib import Path
 
 from . import private
@@ -27,6 +28,7 @@ KEY_BITS = 2048
 VALID_DAYS = 3650          # pinned by fingerprint, so a long life is fine
 RENEW_DAYS = 30            # make a new one this close to the end (invites then change)
 CERT_FILE, KEY_FILE = "share-cert.pem", "share-key.pem"
+_making = threading.Lock()  # (one at a time: the share server and the Friends page can both ask before there is one, #841)
 
 
 # ------------------------------------------------------------------ DER
@@ -178,15 +180,16 @@ def ensure(folder: Path) -> tuple[Path, Path, str]:
     """This computer's share certificate (made once, renewed near the end of its life):
     (certificate file, key file, fingerprint)."""
     cert_path, key_path = folder / CERT_FILE, folder / KEY_FILE
-    expires = _expires(cert_path) if cert_path.exists() and key_path.exists() else None
-    now = datetime.datetime.now(datetime.timezone.utc)
-    if expires is None or expires - now < datetime.timedelta(days=RENEW_DAYS):
-        folder.mkdir(parents=True, exist_ok=True)
-        key = generate_key()
-        private.write_text(key_path, key_pem(key))  # (the private key: this account's only)
-        cert_path.write_text(_pem("CERTIFICATE", make_certificate(key, now=now)))
-        cert_path.with_suffix(".json").write_text(json.dumps({"expires": (now + datetime.timedelta(days=VALID_DAYS)).timestamp()}))
-    der = ssl.PEM_cert_to_DER_cert(cert_path.read_text())
+    with _making:
+        expires = _expires(cert_path) if cert_path.exists() and key_path.exists() else None
+        now = datetime.datetime.now(datetime.timezone.utc)
+        if expires is None or expires - now < datetime.timedelta(days=RENEW_DAYS):
+            folder.mkdir(parents=True, exist_ok=True)
+            key = generate_key()
+            private.write_text(key_path, key_pem(key))  # (the private key: this account's only)
+            cert_path.write_text(_pem("CERTIFICATE", make_certificate(key, now=now)))
+            cert_path.with_suffix(".json").write_text(json.dumps({"expires": (now + datetime.timedelta(days=VALID_DAYS)).timestamp()}))
+        der = ssl.PEM_cert_to_DER_cert(cert_path.read_text())
     return cert_path, key_path, fingerprint(der)
 
 

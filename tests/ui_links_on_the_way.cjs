@@ -37,6 +37,19 @@ const assert = require('node:assert/strict');
   await links.waitFor();
   assert.equal(await waits.count(), 0);
 
+  // Sharing hasn't started yet at the first look: the page looks again by itself (#841).
+  await page.unroute('**/api/servers/alpha/client');
+  let looks = 0;
+  await page.route('**/api/servers/alpha/client', async (route) => {
+    const r = await route.fetch(), body = await r.json();
+    if (looks++ === 0) body.share.running = false;
+    return route.fulfill({ response: r, json: body });
+  });
+  await page.reload();
+  await page.getByText('Das Teilen beginnt in ein paar Sekunden.').waitFor();
+  await page.getByText('Geteilt auf Port').waitFor();
+  assert.equal(looks, 2);
+
   // It can't be had: why, and nothing that says it's still on its way.
   await page.unroute('**/api/servers/alpha/client');
   await page.route('**/api/servers/alpha/client', async (route) => {
