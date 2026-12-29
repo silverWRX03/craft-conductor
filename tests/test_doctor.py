@@ -81,7 +81,7 @@ def test_a_starting_servers_port_is_its_own(hub_env, monkeypatch):
         now[0] = "running"
         assert port_line()["status"] == "ok"
         # offered while it was stopped, pressed as somebody else starts it
-        monkeypatch.setattr(type(hub.ui.api_for("alpha")), "_doctor_checks", lambda self: [doctor.Check("port", "", "bad", "", "", "port")])
+        monkeypatch.setattr(type(hub.ui.api_for("alpha")), "_doctor_checks", lambda self, **kw: [doctor.Check("port", "", "bad", "", "", "port")])
         now[0] = "starting"
         assert c.post("/api/servers/alpha/doctor/fix", {"action": "port"})[0] == 409
         assert read_properties(props)["server-port"] == str(port)
@@ -130,6 +130,41 @@ def test_secrets_are_taken_out():
     assert 'motd = "My server"' in out and "enabled = true" in out and "127.0.0.1:8765" in out
     assert r"jdk-25.0.4.1+1\jdk-25.0.4.1+1-jre" in out and "some-mod-1.2.3.4.jar" in out  # (version numbers, not addresses)
     assert doctor.redact("[11:13:43] [Server thread/INFO]: hi") == "[11:13:43] [Server thread/INFO]: hi"  # (a time)
+
+
+def test_a_fix_button_doesnt_wait_for_the_firewall(hub_env, monkeypatch):
+    """#842: accepting the EULA read all of Windows Firewall's rules first, for seconds. A Start pressed meanwhile was refused,
+    and what that start said was gone from the Dashboard once the button was done."""
+    from craft_conductor import doctor, firewall
+    hub, c = hub_env
+    login(c)
+    d, read = hub.get("alpha"), []
+    monkeypatch.setattr(firewall, "available", lambda: True)
+    monkeypatch.setattr(firewall, "read", lambda **kw: read.append(kw))
+    eula = d.m.server_dir / "eula.txt"
+
+    def fix(button, **kw):
+        return c.post(f"/api/servers/alpha/{button}/fix", {"action": "eula", "kind": "eula", "accept": True, **kw})[0]
+    eula.write_text("eula=false\n")
+    assert fix("doctor") == 200 and "eula=true" in eula.read_text() and read == []
+    eula.write_text("eula=false\n")
+    old = {"cause": "eula", "title": "old", "time": 1, "actions": [{"kind": "eula", "label": "x"}]}
+    d.problem = dict(old)
+    assert fix("problem") == 200 and "eula=true" in eula.read_text() and read == []
+    assert d.problem == {**old, "fixed": "EULA accepted"}
+    # Another one comes up while the button works: it stays.
+    eula.write_text("eula=false\n")
+    d.problem, newer, run = dict(old), {**old, "title": "newer", "time": 2}, doctor.run
+
+    def slow(*a, **kw):
+        d.problem = dict(newer)
+        return run(*a, **kw)
+    with monkeypatch.context() as mp:
+        mp.setattr(doctor, "run", slow)
+        assert fix("problem") == 200 and d.problem == newer
+    # The page itself and the firewall's own buttons do read them.
+    assert c.get("/api/servers/alpha/doctor")[0] == 200 and len(read) == 1
+    assert fix("doctor", action="firewall") == 409 and len(read) == 2
 
 
 def test_fix_buttons(hub_env, monkeypatch):
