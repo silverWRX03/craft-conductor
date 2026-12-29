@@ -632,6 +632,34 @@ def test_the_servers_folder_is_made_once_when_its_asked_for_twice_at_once(tmp_pa
     assert [b["name"] for b in c.backups(root, fresh=True)] == [archive.name]
 
 
+def test_a_new_server_doesnt_get_the_folder_of_the_one_deleted_before_it(tmp_path, monkeypatch):
+    """#839: a server is deleted while its page still asks for its copies in the cloud. The answer came afterwards and was kept
+    for the place it was in: the next server there copied its backups to a folder with the deleted one's mark, and they were
+    gone from its list as soon as whose folder is whose was looked up again."""
+    owners: dict = {}
+    monkeypatch.setattr(backup, "moved_owners", lambda: owners)
+    c, fake = make_cloud(tmp_path)
+    connect_s3(c)
+    root = tmp_path / "servers" / "Survival"
+    root.mkdir(parents=True)
+    plain = fake.run
+
+    def deleted_meanwhile(argv, **kw):  # (Hub.remove, after its page's list was asked for)
+        if "rcat" in argv and not owners:
+            was = backup.copy_owner(root)
+            owners.update({f"deleted {was}": was, backup.path_mark(root): "the new one's mark"})
+            c.servers_moved([])
+        return plain(argv, **kw)
+    c._run = deleted_meanwhile
+    assert c.backups(root, fresh=True) == [] and owners
+    archive = a_backup(root / "backups")
+    c.upload(root, archive, 5)
+    folder = next(x for x in fake.files if x.endswith("/" + archive.name)).rsplit("/", 1)[0]
+    assert fake.files[f"{folder}/{cloud.OWNER}"] == b"the new one's mark"
+    c.servers_moved([])  # (or Craft Conductor is opened again)
+    assert [b["name"] for b in c.backups(root, fresh=True)] == [archive.name]
+
+
 def test_copies_in_a_folder_with_two_marks_are_found_again(tmp_path):
     """#819: the ones 0.31.4 left behind that way, in a folder it no longer took for the server's own: they're on the list, can be
     downloaded, and count in how many to keep. New ones go where the last ones went."""

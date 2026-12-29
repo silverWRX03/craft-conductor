@@ -611,6 +611,7 @@ class Cloud:
         self._folders: dict[str, list[str]] = {}         # server folder -> its folders in the cloud (_folders_there)
         self._finding = threading.Lock()                 # (while they're looked for, or made)
         self._lists: dict[str, tuple[float, list]] = {}  # server folder -> (when, its cloud backups)
+        # (_forget_places puts new ones there instead of emptying them: who still looks writes in the old ones)
         self._copies: list[Copy] = []                    # the ones to make, in order, and the ones that failed
         self._copying = threading.RLock()                # (for _copies, its file and _worker)
         self._worker: threading.Thread | None = None
@@ -672,8 +673,7 @@ class Cloud:
         private.write_text(self.dir / CONNECTION, json.dumps({**connection, "since": int(time.time())}) + "\n")
         self.problem = ""
         self.space = {}
-        self._folders.clear()
-        self._lists.clear()
+        self._forget_places()
         self._start()  # (signed in again: what waits goes on; what failed waits for Try again, #710)
 
     # ---------------------------------------------------------- rclone itself
@@ -813,8 +813,7 @@ class Cloud:
         self._forget_copies()  # (one queued in between)
         self.problem = ""
         self.space = {}
-        self._folders.clear()
-        self._lists.clear()
+        self._forget_places()
         log.info("the cloud for backups was disconnected")
 
     def test(self) -> dict:
@@ -852,8 +851,9 @@ class Cloud:
         from .backup import copy_owner
         key = str(root)
         with self._finding:  # (one at a time: it's made once)
-            if key in self._folders:
-                return self._folders[key]
+            folders = self._folders  # (what's found now is of no use once they're forgotten: _forget_places)
+            if key in folders:
+                return folders[key]
             try:
                 me, base = copy_owner(root), self._root()
             except OSError as e:  # (hub.json: without it, whose folder is whose can't be told)
@@ -879,8 +879,13 @@ class Cloud:
                     raise CloudError(f"too many servers named {safe} copy their backups to the cloud")
                 rc.run("rcat", f"{base}/{free}/{OWNER}", timeout=60, input=me.encode())
                 mine.append(free)
-            self._folders[key] = mine
+            folders[key] = mine
             return mine
+
+    def _forget_places(self) -> None:
+        """Which folder in the cloud is whose is looked up again, and what's in it. What's still being looked up doesn't count
+        any more: a new server in the place of one that was just deleted would copy to that one's folder (#839)."""
+        self._folders, self._lists = {}, {}
 
     def servers_moved(self, moved: list[tuple[Path, Path]]) -> None:
         """The servers' folders are in another place now (was, is): the copies still waiting are of the same servers,
@@ -894,8 +899,7 @@ class Cloud:
             for root, name in list(self.status):
                 if (new := str(now(Path(root)))) != root:
                     self.status[(new, name)] = self.status.pop((root, name))
-        self._folders.clear()
-        self._lists.clear()
+        self._forget_places()
 
     # ---------------------------------------------------------- copies
     def queue(self, root: Path, archive: Path, keep: int) -> None:
@@ -1236,8 +1240,8 @@ class Cloud:
         """This server's backups in the cloud, newest first (reused for LIST_FRESH seconds). ``own``: whether this server
         made it, and not one in the same place on another computer (#781)."""
         from .backup import copies_made
-        key = str(root)
-        hit = self._lists.get(key)
+        key, lists = str(root), self._lists  # (these ones: _forget_places)
+        hit = lists.get(key)
         if hit and not fresh and time.time() - hit[0] < self.LIST_FRESH:
             return hit[1]
         rc = self._rc()
@@ -1250,7 +1254,7 @@ class Cloud:
         made = copies_made(root, "cloud")
         for b in found:
             b["own"] = made is None or b["name"] in made
-        self._lists[key] = (time.time(), found)
+        lists[key] = (time.time(), found)
         return found
 
     def statuses(self, root: Path) -> dict[str, dict]:
