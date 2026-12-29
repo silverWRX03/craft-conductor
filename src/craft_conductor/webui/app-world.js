@@ -823,10 +823,14 @@ function browserPanel(params, host) {
     const key = `${p.source}:${p.id}`;
     const pick = kind === "mod" ? h("button", { class: "btn" + (st.selected.has(key) ? "" : " primary"), onclick: () => {
       if (st.selected.has(key)) st.selected.delete(key); else { st.selected.set(key, m); needs(m); }
-      pick.classList.toggle("primary", !st.selected.has(key));
-      pick.textContent = t(st.selected.has(key) ? "✓ Selected" : "Select");
+      st.picked();
       tick(key); updateFooter();
     } }, st.selected.has(key) ? "✓ Selected" : "Select") : null;
+    st.picked = () => {
+      if (!pick) return;
+      pick.classList.toggle("primary", !st.selected.has(key));
+      pick.textContent = t(st.selected.has(key) ? "✓ Selected" : "Select");
+    };
     const versionSel = kind === "modpack" && p.versions.length ? h("select", { "aria-label": "Modpack version" },
       p.versions.map((v) => h("option", { value: v.id, translate: "no" }, `${v.name} · Minecraft ${v.minecraft.join(", ")} · ${v.loaders.join(", ")}`))) : null;
     // The pack is read (downloaded, its mods looked up) while the browser stays open, which takes
@@ -918,18 +922,25 @@ function browserPanel(params, host) {
     let r = await act(() => api(`/api/servers/${encodeURIComponent(target)}/mods/add-many`, { method: "POST", body: { mods } }));
     if (!r) return;
     r = await addManyEarly(target, mods, r);
-    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", { mods: r.skipped.map((x) => `${x.name} (${t(x.reason)})`).join(", ") }) : ""), r.skipped.length > 0);
+    // (each reason once, after all of its mods: a pop-up is short, and has to name each of them, #835)
+    const reasons = new Map();
+    for (const x of r.skipped) reasons.set(x.reason, [...(reasons.get(x.reason) || []), x.name]);
+    toast(tf("Added {n} mod(s)", { n: r.added.length }) + (r.skipped.length ? "; " + tf("skipped {mods}", {
+      mods: [...reasons].map(([reason, names]) => `${names.join(", ")} (${t(reason)})`).join(", ") }) : ""), r.skipped.length > 0);
     if ((r.players || []).length) toast(`${listNames(r.players)}: ${t("Players")}. ${t("Only players' computers run it: it's in friends' download.")}`);
     announceForPlayers(r);
-    const ticked = [...st.selected.entries()];
-    st.selected.clear(); updateFooter();
-    for (const [key, m] of ticked) {  // the ones added leave the list (still open on its own page)
+    const later = new Set(r.skipped.filter((x) => x.later).map((x) => x.name));  // (its site gave no answer)
+    for (const [key, m] of [...st.selected.entries()]) {  // the ones added leave the list (still open on its own page)
+      if (!r.added.includes(m.name) && later.has(m.name)) continue;
+      st.selected.delete(key);
       if (!r.added.includes(m.name)) { tick(key); continue; }
       added.add(key);
       if (pager.el(key)) { pager.el(key).remove(); st.addedHidden++; }
     }
+    updateFooter();
+    if (st.picked) st.picked();
     hiddenNote();
-    if (host) host.changed();
+    if (host) host.changed(st.selected.size > 0);  // (still ticked: Add takes them once the site answers)
   });
   q.addEventListener("input", () => { st.q = q.value.trim(); clearTimeout(timer); timer = setTimeout(() => search(), 350); });
   sort.addEventListener("change", () => { st.sort = sort.value; search(); });

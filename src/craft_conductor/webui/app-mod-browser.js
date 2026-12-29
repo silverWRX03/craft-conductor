@@ -26,7 +26,7 @@ function openBrowser(params) {
       closeBrowser();
       if (currentName === "new" || currentName === "setup") refresh(); else location.hash = "#new";
     },
-    changed: () => { closeBrowser(); refresh(); },
+    changed: (stay = false) => { if (!stay) closeBrowser(); refresh(); },
   });
   openSidePane(b.el, "Mod browser", b.stop);
   b.start();

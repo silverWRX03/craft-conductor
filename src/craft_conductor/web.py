@@ -4692,7 +4692,7 @@ class Api:
                 continue
             site = str(item.get("source", "modrinth"))
             if site in down:
-                skipped.append({"name": item.get("name") or item.get("id"), "reason": down[site]})
+                skipped.append({"name": item.get("name") or item.get("id"), "reason": down[site], "later": True})
                 continue
             try:
                 r = self.add_mod(q, {"source": item.get("source", "modrinth"), "id": item.get("id"),
@@ -4701,11 +4701,12 @@ class Api:
             except (ApiError, ModError, ConfigError) as e:
                 skipped.append({"name": item.get("name") or item.get("id"), "reason": str(e),
                                 **({"early": e.confirm[6:]} if getattr(e, "confirm", "").startswith("early:") else {}),
-                                **({"same_name": True} if getattr(e, "confirm", "") == "same-name" else {})})
+                                **({"same_name": True} if getattr(e, "confirm", "") == "same-name" else {}),
+                                **({"later": True} if isinstance(e.__cause__, HttpError) else {})})  # (worth trying again: #835)
                 continue
             except HttpError as e:  # (the ones before it are added, and go in friends' mods below as any others)
                 down[site] = e.friendly
-                skipped.append({"name": item.get("name") or item.get("id"), "reason": e.friendly})
+                skipped.append({"name": item.get("name") or item.get("id"), "reason": e.friendly, "later": True})
                 continue
             added.append(r["name"])
             if r.get("side") == "players":

@@ -250,6 +250,7 @@ its fix will say which version it's in.
 - The lines about a modpack's own server settings are whole in every language, their values too (#832).
 - The Friends page says that the invite links are being made: after a big modpack's setup that takes half a minute (#833).
 - A friend's resource pack that's switched on again after an update is on in the game too when it does fit the new Minecraft (#834).
+- When Modrinth or CurseForge stops answering while several mods are being added, the message names every mod that was skipped, and these stay ticked in the open mod browser, so that Add takes them later (#835).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).

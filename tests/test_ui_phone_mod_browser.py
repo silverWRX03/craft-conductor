@@ -14,7 +14,9 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
                                 reason="optional browser verification")
 
 
-def test_the_mod_browser_on_a_phone(hub_env, monkeypatch):
+@pytest.mark.parametrize("script", ["ui_phone_mod_browser.cjs", "ui_skipped_stay_ticked.cjs"])
+def test_the_mod_browser(hub_env, monkeypatch, script):
+    """On a phone; and Add selected mods when the site stops answering: the skipped ones are all named and stay ticked (#835)."""
     from craft_conductor.mods.modrinth import API, ModrinthProvider
     hub, client = hub_env
 
@@ -30,6 +32,6 @@ def test_the_mod_browser_on_a_phone(hub_env, monkeypatch):
                                               "body": "The first one.", "project_type": "mod"}
     hub.http.json[f"{API}/project/P00001/version"] = []
     monkeypatch.setattr(ModrinthProvider, "best_channels", lambda self, ids, loaders, mc, workers=6: {i: "release" for i in ids})
-    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_phone_mod_browser.cjs")), client.base],
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name(script)), client.base],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr
