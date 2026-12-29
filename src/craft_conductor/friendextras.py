@@ -355,10 +355,13 @@ def enable_packs(game_dir: Path, entries: list[dict], gone: tuple[str, ...] = ()
         on = [f"file/{e['filename']}" for e in packs if e.get("enabled", True)]
         wanted = [x for x in current if x not in mine] or ["vanilla"]
         wanted += [x for x in on if x not in wanted]
-        new_line = "resourcePacks:" + json.dumps(wanted, separators=(",", ":"))
-        # (the game takes one made for another Minecraft off its list, unless it's named here too, #767)
+        # (the game takes one made for another Minecraft off its list, unless it's named as an incompatible one too, #767.
+        # When it finds that such a one does fit, it only takes it off the incompatible ones, and doesn't switch it on: the
+        # second time it's named does that, #834)
+        doubtful = [f"file/{e['filename']}" for e in packs if e.get("unfit") and e.get("enabled", True)]
+        new_line = "resourcePacks:" + json.dumps([x for y in wanted for x in ([y, y] if y in doubtful else [y])], separators=(",", ":"))
         old = listed("incompatibleResourcePacks:")
-        unfit = [x for x in old if x not in mine] + [f"file/{e['filename']}" for e in packs if e.get("unfit") and e.get("enabled", True)]
+        unfit = [x for x in old if x not in mine] + doubtful
         lines = [ln for ln in lines if not ln.startswith("resourcePacks:")] + [new_line]
         if unfit != old:
             lines = [ln for ln in lines if not ln.startswith("incompatibleResourcePacks:")]
