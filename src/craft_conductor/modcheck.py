@@ -543,8 +543,17 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
 
     def problems(loaded: list[ModInfo], out: set[str]) -> list[tuple[ModInfo, Problem]]:
         return _problems(loaded, loader=loader, minecraft=minecraft, loader_version=loader_version, java_major=java_major,
-                         side=side, complete=complete, gone=out | gone)
+                         side=side, complete=complete, gone=out | gone, off=off)
     loaded = [m for m in mods if m.side in ("both", side)]
+    # A mod that's there but switched off on this side is enough for Fabric, in a version that fits and with no other of
+    # its id (ModResolver, "soften positive deps", #853). It doesn't look inside the file of one that's switched off.
+    off: dict[str, list[str | None]] = {}
+    if loader == "fabric":
+        shut = tuple(f"{m.file}/" for m in mods if m.side not in ("both", side))
+        on = {mid for m in loaded for mid in (m.id, *m.provides)}
+        for m in mods:
+            if m.side not in ("both", side) and m.id not in on and not m.file.startswith(shut):
+                off.setdefault(m.id, []).append(m.version)
     # Fabric leaves out a mod that's inside another one's file when it doesn't fit (one for each version of Minecraft or
     # Java, say), unless a mod it loads needs it (#822).
     left: dict[str, list[Problem]] = {}  # what's left out (its ids) -> why
@@ -572,7 +581,7 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
 
 
 def _problems(loaded: list[ModInfo], *, loader: str, minecraft: str | None, loader_version: str | None, java_major: int | None,
-              side: str, complete: bool, gone: set[str]) -> list[tuple[ModInfo, Problem]]:
+              side: str, complete: bool, gone: set[str], off: dict[str, list[str | None]]) -> list[tuple[ModInfo, Problem]]:
     """What doesn't fit, each with the mod that says so (``check``)."""
     matches = fabric_matches if loader == "fabric" else maven_matches
     also = ALSO.get((loader, minecraft), {})
@@ -605,6 +614,8 @@ def _problems(loaded: list[ModInfo], *, loader: str, minecraft: str | None, load
                 continue
             want = wanted(loader, dep.ranges)
             if not present:
+                if any(v is None or matches(v, dep.ranges) is not False for v in off.get(dep.id, ())):
+                    continue
                 if not complete and dep.id not in gone:
                     continue
                 p = Problem("missing", m.name, m.id, dep.id, f"{who} needs {dep.id} ({want}), which is missing.", m.file)

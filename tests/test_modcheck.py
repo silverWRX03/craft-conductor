@@ -5,6 +5,8 @@ import io
 import json
 import zipfile
 
+import pytest
+
 from craft_conductor import config as configmod, doctor, modcheck
 from craft_conductor.clientpack import PackBuilder
 from craft_conductor.config import ModSpec
@@ -100,6 +102,23 @@ def test_a_mod_only_for_one_side_is_ignored_on_the_other():
     client_only = fabric("hud", "1", {"missing-lib": "*"}, environment="client")
     assert fabric_check(client_only, side="server") == []
     assert [p.needs for p in fabric_check(client_only, side="client")] == ["missing-lib"]
+
+
+@pytest.mark.parametrize("side, other", [("server", "client"), ("client", "server")])
+def test_fabric_takes_a_needed_mod_thats_there_but_switched_off_on_this_side(side, other):
+    """Charm needs Fabric API's keys, which only load on players' computers: a modpack's server couldn't be made (#853)."""
+    keys = fabric("keys-api", "1.2.0", environment=other)
+    needs = fabric("charm", "4.1.0", {"keys-api": ">=1.0"}, "Charm")
+    for there in ([keys], [bundle("fabric-api", {"keys.jar": keys})]):  # (a file of its own, or in another mod's)
+        assert fabric_check(needs, *there, side=side) == []
+    says = "Charm 4.1.0 needs keys-api (1.0 or later), which is missing."
+    assert [p.text for p in fabric_check(needs, side=side)] == [says]
+    # Fabric wants one that fits, doesn't look into the file of a mod that's switched off, and takes the one that loads
+    assert [p.text for p in fabric_check(needs, fabric("keys-api", "0.9", environment=other), side=side)] == [says]
+    shut = jar({"fabric.mod.json": {"schemaVersion": 1, "id": "hud", "version": "1", "environment": other, "jars": [{"file": "META-INF/jars/keys.jar"}]},
+                "META-INF/jars/keys.jar": keys})
+    assert [p.text for p in fabric_check(needs, shut, side=side)] == [says]
+    assert [p.kind for p in fabric_check(needs, keys, fabric("keys-api", "0.9"), side=side)] == ["version"]
 
 
 def test_breaks():
