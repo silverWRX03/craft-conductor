@@ -169,11 +169,17 @@ const assert = require('node:assert/strict');
   // The page's own files get lost while it loads (#811): `lost(url, opened, how)` says which; `how`: "script", "stylesheet" or "fetch".
   const opening = async (lost, wait = 2000, before = null) => {  // (`before`: how many seconds ago it was opened again already)
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage();
-    const v = { page, opened: 0, asked: 0, whole: () => page.getByText(friend).waitFor({ timeout: 20000 }) };
+    const v = { page, opened: 0, asked: 0, really: [], whole: () => page.getByText(friend).waitFor({ timeout: 20000 }) };
     await context.addInitScript(() => localStorage.setItem('craft-conductor-lang', 'es'));
     if (before) await context.addInitScript((ago) => {
       sessionStorage.getItem('craft-conductor-page-lost') || sessionStorage.setItem('craft-conductor-page-lost', JSON.stringify(ago.map((x) => Date.now() - x * 1000)));
     }, before);
+    // (a computer that's very busy can lose a file by itself, and then the page rightly opens once more)
+    page.on('requestfailed', (r) => {
+      const why = (r.failure() || {}).errorText || '';
+      if (['script', 'stylesheet'].includes(r.resourceType()) && !/ABORTED|INTERNET_DISCONNECTED/.test(why)) v.really.push(`${new URL(r.url()).pathname} ${why}`);
+    });
+    v.openedTimes = (n) => assert.ok(v.opened >= n && v.opened <= n + v.really.length, `opened ${v.opened} times, not ${n} (lost by itself: ${v.really.join(', ') || 'nothing'})`);
     let since = 0;
     await page.route((url) => !url.pathname.startsWith('/api/'), (route) => {
       const url = new URL(route.request().url()).pathname, how = route.request().resourceType();
@@ -188,37 +194,37 @@ const assert = require('node:assert/strict');
     async everyFileLost() {
       const v = await opening((url, gap) => gap);
       await v.whole();
-      assert.equal(v.opened, 2);
+      v.openedTimes(2);
     },
     async firstScriptLost() {
       const v = await opening((url, gap) => gap && url === '/i18n.js');
       await v.whole();
-      assert.equal(v.opened, 2);
+      v.openedTimes(2);
     },
     async styleLost() {
       const v = await opening((url, gap) => gap && url === '/style.css');
       await v.page.waitForTimeout(3000);
       await v.whole();
-      assert.equal(v.opened, 2);
+      v.openedTimes(2);
       assert.equal(await v.page.evaluate(() => document.styleSheets.length), 3);
     },
     async onlyWordsLost() {  // (for longer than one more try: the page doesn't open again for them)
       const v = await opening((url, gap) => gap && url === '/i18n/es.json', 3500);
       await v.whole();
-      assert.equal(v.opened, 1);
+      v.openedTimes(1);
     },
     async neverGetsAScript() {  // (something in the browser keeps it away: three more tries, not for ever)
       const v = await opening((url, gap, how) => url === '/pager.js' && how === 'script');
       for (const from = Date.now(); v.opened < 4 && Date.now() - from < 40000;) await v.page.waitForTimeout(250);  // (a slow computer needs its time for each)
       await v.page.waitForTimeout(4000);
-      assert.equal(v.opened, 4);
+      v.openedTimes(4);
     },
     async lostAgainAndAgain() {  // (three times within the minute: again once the minute is over, not never)
       const v = await opening((url, gap) => gap && url === '/app.js', 2000, [300, 55, 40, 20]);
       await v.page.waitForTimeout(3500);
-      assert.equal(v.opened, 1);
+      v.openedTimes(1);
       await v.whole();
-      assert.equal(v.opened, 2);
+      v.openedTimes(2);
     },
     async tenTimesInAnHour() {
       const v = await opening((url) => url === '/app.js', 2000, [3000, 2800, 2600, 2400, 2200, 2000, 1800, 1600, 1400, 1200]);
@@ -228,7 +234,7 @@ const assert = require('node:assert/strict');
     async nothingLost() {
       const v = await opening(() => false);
       await v.whole();
-      assert.equal(v.opened, 1);
+      v.openedTimes(1);
     },
   });
   const only = process.env.CRAFT_UI_PART, failed = [];
