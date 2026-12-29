@@ -34,10 +34,9 @@ try:
             subprocess.run([sys.executable, "-c", "import os, sys; os.startfile(sys.argv[1])", f"craft-conductor://join/{code}"], env=fr.env, cwd=fr.dir / "cwd", creationflags=NW, timeout=60, check=True); end = time.time() + 60
             while time.time() < end and not (fr.url() and len(fr.opened("browser.exe")) > n): time.sleep(0.3)
             t.eq("Windows given the link of 'Open in Craft Conductor': the program opened its page in the browser (times)", len(fr.opened("browser.exe")) - n, 1)
-            b = Browser()
-            try: fr.open(b); t.ok("and that page is for the server of this invite", lambda v: "Test 1410" in v, b.js("return page.locator('.join-head h1').first().innerText()", None, "main"))
-            finally: b.close()
-        finally: fr.quit()
+            d.plain("main"); fr.open(d); t.ok("and that page is for the server of this invite", lambda v: "Test 1410" in v, d.js("return page.locator('.join-head h1').first().innerText()", None, "main")); d.shut("main")
+        finally:
+            fr.quit(); subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(fr.user)], creationflags=NW, capture_output=True); t.note("the friend's user folder, with the cache Windows made in it, is cleared (the upload can't read it)", not fr.user.exists())
     else: t.unseen("that 'Open in Craft Conductor' opens the program (not tried on the owner's PC; seen on GitHub's computers)")
     for dev, o in {"a computer": {}, "a phone": {"phone": True}, "a small phone (320 wide)": {"phone": True, "viewport": {"width": 320, "height": 640}}}.items():
         n = "t1228-" + re.sub(r"\W+", "-", dev); d.plain(n, colorScheme="dark", permissions=["clipboard-read", "clipboard-write"], **o)
