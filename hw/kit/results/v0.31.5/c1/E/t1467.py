@@ -22,9 +22,10 @@ def both_ways(w, b, sid, exe, tag):
         fr.join(invite(w, sid)); fr.open(b); v["opened"] = b.text(".join-head h1")
         v["second"] = hold(w, sid, "balm", 0); rename(w, sid, NEW, renew=False); v["server"] = [m.installed(w, sid)]
         fr.open(b); v["page"] = b.text(".join-head h1"); b.shot(f"1467-{tag}-f5"); v["f5"] = [fr.add(b)["ends"], folder()]
-        # the page stays as it is now: nothing on it is loaded again, only its button is pressed
+        # once more: the page is open before the change (loaded once then, as its button stays grey after a setup that went well); after the change only its button is pressed
+        fr.open(b); b.js("await page.evaluate(() => { window.leftOpen = 1; })"); v["before"] = b.text(".join-head h1")
         v["third"] = hold(w, sid, "balm", 2); rename(w, sid, LATER, renew=False); v["server"].append(m.installed(w, sid))
-        b.js("await page.evaluate(() => { window.leftOpen = 1; })"); v["open"] = [fr.add(b)["ends"], folder()]
+        v["open"] = [fr.add(b)["ends"], folder()]
         v["same page"] = b.js("return page.evaluate(() => window.leftOpen === 1)"); b.shot(f"1467-{tag}-open"); return v
     finally: fr.quit(); elib.EXE = NOW
 
@@ -39,7 +40,7 @@ if __name__ == "__main__":
         t.eq("the server changed, the page loaded again (F5): it shows", v["page"], NEW)
         t.eq("Add to my launchers", v["f5"][0], READY); t.eq("in the friend's folder: the version the server has", v["f5"][1]["balm"], [v["second"]])
         t.eq("in the friend's folder: the game's name, read as Prism does, and the names in its server list", [v["f5"][1]["name"], v["f5"][1]["list"]], [NEW, [NEW]])
-        t.eq("the server changed once more, Add to my launchers on the open page", v["open"][0], READY); t.eq("it was the same page, not loaded again", v["same page"], True)
+        t.eq("once more: the page open before the change shows", v["before"], NEW); t.eq("the server changed, Add to my launchers on the open page", v["open"][0], READY); t.eq("it was the same page, not loaded again", v["same page"], True)
         t.eq("in the friend's folder: the version the server has now", v["open"][1]["balm"], [v["third"]])
         t.note(f"the name there then (the server is {LATER} by now; the test asks only for the version here)", [v["open"][1]["name"], v["open"][1]["list"]])
         o = both_ways(w, b, sid, OLD, "t1467old")
