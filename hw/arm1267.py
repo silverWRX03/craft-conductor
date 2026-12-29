@@ -21,7 +21,7 @@ if new:
     say("runs now:", v["version"], json.dumps(v.get("update_result"))); check(ver(exe).split()[-1] == new, f"the file says {ver(exe)}")
     time.sleep(20); check(Web(8793, pw).get("/api/self-update")["version"] == new, "it stays on the new version")
     e = {**os.environ, "CRAFT_CONDUCTOR_HOME": base + "/friendhome"}
-    c = subprocess.run([fr, "self-update", "--channel", "beta", "--yes"], env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=400, encoding="utf-8", errors="replace")
+    c = subprocess.run([fr, "--accept-notice", "self-update", "--channel", "beta", "--yes"], env=e, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=400, encoding="utf-8", errors="replace")
     say("friend's:", c.returncode, (c.stdout + c.stderr).strip()[-500:]); check(ver(fr).split()[-1] == new, f"the friend's file says {ver(fr)}")
 sid = create(w, name="Test 1267", loader="vanilla", minecraft="latest", port=25590)
 x = start(w, sid); say("start:", x["state"], x.get("minecraft"), x.get("said")); check(x["state"] == "running", "the server with the newest Minecraft runs")
