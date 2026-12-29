@@ -239,6 +239,24 @@ def test_a_config_file_edited_by_hand_is_read_again(make_config, http, caplog):
     assert d.config_problem is None
 
 
+def test_what_craft_conductor_writes_itself_isnt_called_a_change_by_hand(make_config, http, caplog):
+    """After a pack's setup or update, Activity said that craft-conductor.toml was changed by hand (#837)."""
+    import logging
+    from craft_conductor import config as configmod, packupdate
+    cfg = make_config([])
+    m = manager(cfg, http, ["1.21.1"])
+    d = Daemon(m, autostart=False)
+    with caplog.at_level(logging.INFO):
+        packupdate.record(cfg.root, "modrinth", "PACKPACK", "VERSION2", "A Pack", {}, [], {}, {})
+        d._watch_config()
+        assert m.config.modpack.version == "VERSION2" and "by hand" not in caplog.text  # (read again all the same)
+        cfg.path.write_text(cfg.path.read_text().replace("A Pack", "My Pack"))
+        d._watch_config()
+        assert m.config.modpack.name == "My Pack" and caplog.text.count("by hand") == 1
+        d._watch_config()
+        assert caplog.text.count("by hand") == 1
+
+
 def test_a_bad_hand_edit_is_on_the_servers_page_at_once(hub_env):
     """`warn_minutes = 5` typed into a running Craft Conductor's server: only the console said so; the
     Servers page named it only after a restart (#283). The server keeps its earlier settings meanwhile."""

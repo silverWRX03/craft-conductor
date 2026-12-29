@@ -1175,6 +1175,7 @@ class Daemon:
         """craft-conductor.toml edited by hand while this runs: read it again, so a schedule turned off in
         the file really stops (it used to keep making backups from the settings in memory). A file that can't be
         used yet (half-typed, a mistake) is left alone, and said so once; the settings in memory stay."""
+        from . import config as configmod
         from .manager import config_stamp
         stamp = config_stamp(self.m.config)
         if stamp is None or stamp == self.m.config_stamp:
@@ -1189,6 +1190,8 @@ class Daemon:
                                    "until the file is put right")
             return
         self.config_problem = None
+        if configmod.written_here(stamp):
+            return
         log.info("craft-conductor.toml was changed by hand: its settings are in use now (memory, port and other "
                  "launch settings apply from the server's next start)")
 

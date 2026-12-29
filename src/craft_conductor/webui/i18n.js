@@ -230,11 +230,14 @@ function tPatterns() {
     const regex = (blank) => new RegExp("^" + parts.map((x, i) => i % 2 ? blank(x) : x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("") + "$", "s");
     // A blank at each end with a word or two between ("{protocols} port {port}") would take in any sentence with
     // " port " in it, and leave the sentence's English around the word it translated (#534): its blanks hold values.
-    const loose = parts[0] === "" && parts[parts.length - 1] === "" &&
-      parts.filter((_, i) => !(i % 2)).join(" ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length <= 2;
+    const words = parts.filter((_, i) => !(i % 2)).join(" ").split(/\s+/).filter((w) => /\p{L}/u.test(w)).length;
+    const loose = parts[0] === "" && parts[parts.length - 1] === "" && words <= 2;
+    // Likewise a few words with a blank anywhere: "added {x}" isn't "added Balm to the players' mods too (they run on both
+    // sides)", nor "{x} folder" "moved backups to each server folder" (#836). What comes after a colon can be any sentence.
+    const open = words > 4 ? [] : names.map((_, i) => i).filter((i) => !/: $/.test(parts[2 * i]));
     const head = parts[0].slice(0, I18N_HEAD);
     if (!I18N_PATTERNS.has(head)) I18N_PATTERNS.set(head, []);
-    const add = (re) => I18N_PATTERNS.get(head).push([re, names, tr, loose, en.replace(/\{\w+\}/g, "").length]);
+    const add = (re) => I18N_PATTERNS.get(head).push([re, names, tr, loose, en.replace(/\{\w+\}/g, "").length, open]);
     if (ranges) add(regex((n) => I18N_RANGES[n] || "(.+?)"));
     // ("older than {version}" says a range: only a version in it, not "1.0 or 2.0 or later", nor a sentence around it)
     if (I18N_ONE_RANGE.test(en.replace(/\{\w+\}/g, "1"))) add(regex(() => "(\\S+)"));
@@ -250,6 +253,10 @@ function tPatterns() {
 function isValue(v) {
   const s = v.trim();
   return s.split(/\s+/).every((w) => /^(?:and|or|&|[^\p{Ll}]\S*|\S*[-_.:/\\\d]\S*)$/u.test(w)) || t(s) !== s;
+}
+// Whether a blank of a short entry holds a piece of a sentence ("Balm to the players' mods too"), not a name.
+function isSentence(v) {
+  return (v.match(/(?<![^\s("'])\p{Ll}[\p{Ll}'’]*(?=[,.;:!?)"']*(?:\s|$))/gu) || []).length >= 4 && t(v.trim()) === v.trim();
 }
 function tFilled(text, later = false) {
   if (LANG === "en" || !text || !/[A-Za-z]/.test(text)) return null;
@@ -284,10 +291,10 @@ function tFilled(text, later = false) {
   const label = (/^(\p{Lu}[^:\n]*): /u.exec(text) || [])[1], setting = label && Object.hasOwn(I18N, label)
     && (I18N_PATTERNS.get("") || []).find(([re, names]) => names[0] === "setting" && (re.exec(text) || [])[1] === label);
   for (const head of out !== null ? [] : setting ? [null] : heads) {
-    for (const [re, names, tr, loose, says] of setting ? [setting] : I18N_PATTERNS.get(head) || []) {
+    for (const [re, names, tr, loose, says, open] of setting ? [setting] : I18N_PATTERNS.get(head) || []) {
       if (later && head === "" && says < I18N_SURE) break;  // (the entries that say the most come first)
       const m = re.exec(text);
-      if (!m || (loose && !m.slice(1).every(isValue))) continue;
+      if (!m || (loose ? !m.slice(1).every(isValue) : !setting && open.some((i) => isSentence(m[i + 1])))) continue;
       // A blank holding the app's own words ("exit code 1", "your Downloads folder", "(none)") is translated too;
       // one word alone isn't: it's more likely a name (a mod called Create). Nor is a blank for a name: a server
       // called "A Minecraft server" keeps its name in a message (#551). A setting's name is the app's own word, one

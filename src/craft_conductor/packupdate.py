@@ -1167,10 +1167,9 @@ def run(d, version: str) -> str:
         details.append(ownfiles.another_build(change.maybe))
     if change.lost:
         details.append(f"left out, gone from Modrinth: {', '.join(change.lost[:5])}")
-    log.info("%s%s", message, f" ({'; '.join(details)})" if details else "")
-    for line in settings:
+    # (each detail on a line of its own, in Activity too: the page translates a message line by line, #542, #836)
+    for line in (message, *settings, *details):
         log.info("%s", line)
-    # (each detail on a line of its own: the page translates a message line by line, #542)
     return "\n".join([message, *settings, *details])
 
 

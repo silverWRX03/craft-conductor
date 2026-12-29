@@ -90,8 +90,19 @@ def _write_beside(path: Path, text: str) -> tuple[Path, Path]:
     return tmp, target
 
 
+_written: list[tuple[int, int]] = []  # the last files put in place here: their time and size (manager.config_stamp)
+
+
+def written_here(stamp: tuple[int, int]) -> bool:
+    """Whether Craft Conductor wrote the craft-conductor.toml with this time and size itself: nobody changed it by hand (#837)."""
+    return stamp in _written
+
+
 def _put_in_place(tmp: Path, target: Path) -> None:
     try:
+        st = tmp.stat()
+        _written.append((st.st_mtime_ns, st.st_size))  # (noted first: the file is looked at from other threads)
+        del _written[:-100]
         for attempt in range(8):  # (put in place whole; on Windows antivirus may hold it a moment)
             try:
                 os.replace(tmp, target)
