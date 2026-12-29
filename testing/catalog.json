@@ -12350,7 +12350,7 @@
   {
     "id": 1462,
     "section": "0.31.5 candidate fixes",
-    "step": "Make a new server and pick a big modpack. While its list is still loading, type in Server name (or in Max players) and keep typing until the list is there: the cursor stays in the field, and every letter is in the name. Press the left arrow a few times and type in the middle of the name while the list loads: the letters go where the cursor was. (#845)",
+    "step": "On New server, press the Quick start card Vanilla, then one with mods (Smooth survival), and start typing in Server name right away, until the message with its name (Starting point: …) is there: the cursor stays in the field, and every letter is in the name. The same with the cursor moved into the middle of the name with the left arrow, and in Max players under Custom setup after picking a NeoForge modpack. Open the setup page of a server with a modpack whose setup failed, and type in Server name while the pack's list loads: the cursor stays there too. (#845)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
