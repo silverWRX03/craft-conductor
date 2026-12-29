@@ -51,7 +51,8 @@ jobs:
   test:
     if: inputs.stage == 'candidate'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # (as in test.yml: the tests take about 55 minutes on Linux; with 20 no candidate could be built)
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
