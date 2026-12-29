@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "{file} 만듦(하지만 정상으로 보이지 않음: {detail})",
   "not restarted: Craft Conductor is closing": "다시 시작하지 않음: Craft Conductor가 닫히는 중",
   "already stopped": "이미 중지됨",
+  "the server stays off, also after an update": "업데이트 후에도 서버는 꺼진 상태로 유지됩니다",
   "cancelled": "취소됨",
   "started": "시작됨",
   "updated and started": "업데이트 후 시작됨",

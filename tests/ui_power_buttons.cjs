@@ -23,6 +23,16 @@ const assert = require('node:assert/strict');
   await page.goto(base + '/#s/alpha/dashboard');
   await page.locator('#app').waitFor({ state: 'visible' });
   await enabled('#btn-start');
+  if (process.argv[3]) {  // (Craft Conductor gave up on it)
+    await enabled('#btn-stop');
+    await page.locator('#btn-stop').click();
+    await page.locator('.toast', { hasText: 'the server stays off, also after an update' }).waitFor({ timeout: 30000 });
+    await page.waitForFunction(() => document.querySelector('#btn-stop').disabled, null, { timeout: 30000 });
+    assert.ok(await page.locator('#btn-start').isEnabled());
+    assert.deepEqual([presses, errors], [['stop'], []]);
+    return browser.close();
+  }
+  assert.ok(await page.locator('#btn-stop').isDisabled());
   await page.locator('#btn-start').dblclick();
   await until('running');
   await enabled('#btn-restart');

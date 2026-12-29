@@ -4042,6 +4042,7 @@ class Api:
             "hours": d.hours_info(),  # (the Schedule's hours: whether Start asks how long to keep it on)
             "last_job": d.last_job,
             "want_running": d.want_running,
+            "gave_up": d.gave_up,  # (it's off because it wouldn't run: Stop keeps it off)
             "uptime": time.time() - d.started_at if d.started_at and d.state == "running" else None,
             "minecraft": lk.minecraft,
             "loader": lk.loader or m.config.server.loader,
@@ -4333,7 +4334,8 @@ class Api:
             gone = set(texts(b, off))  # (added in that try, and taken off the form since)
             if more := [x for x in texts(left, key) if not (gone and gone & set(self.web.hub.staged_names(x)))]:
                 b[key] = list(dict.fromkeys([*more, *texts(b, key)]))
-        if left.get("replace_world") is True:
+        noted = (setupmod.noted(self.m.config.root).get("world") or {}).get("world", "")
+        if left.get("replace_world") is True and b.get("world") not in (None, "", noted):  # (the first one after all: it stays)
             b["replace_world"] = True
         return b
 

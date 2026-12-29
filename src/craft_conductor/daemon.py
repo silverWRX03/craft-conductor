@@ -700,12 +700,13 @@ class Daemon:
         return "stopped" if self.stays_off(proc) else self.start_server()
 
     def stop_server(self) -> str:
+        gave_up = self.gave_up
         self._stay_off()
         if not self.proc or not self.proc.running:
             if self.left_running():
                 self._hours_was_on = True  # (stopped by hand: its hours don't start it again, as after any Stop)
                 return self.end_left_running()
-            return "already stopped"
+            return "the server stays off, also after an update" if gave_up else "already stopped"
         self.proc.stop(self.m.config.server.stop_timeout)
         self._ended()
         self.activity.all_left()

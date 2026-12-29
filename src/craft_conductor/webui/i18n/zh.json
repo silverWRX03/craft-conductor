@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "已创建 {file}（但看起来不对：{detail}）",
   "not restarted: Craft Conductor is closing": "未重启：Craft Conductor 正在关闭",
   "already stopped": "已经停止",
+  "the server stays off, also after an update": "服务器保持关闭，更新后也是如此",
   "cancelled": "已取消",
   "started": "已启动",
   "updated and started": "已更新并启动",
