@@ -12378,5 +12378,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1466,
+    "section": "0.31.5 candidate fixes",
+    "step": "New server, Fabric, Minecraft 1.18.2, with these files of your own: Fabric API 0.51.1, Architectury 4.4.58, AppleSkin 2.4.0, Cloth Config 6.2.62 and Roughly Enough Items 8.1.457. Create my server works, and the server starts. With Cloth Config 6.0.42 as the file instead of 6.2.62, the setup stops and says that Roughly Enough Items doesn't work with it. (#854)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
