@@ -11,7 +11,7 @@ for id in $IDS; do echo "::group::$T $id"; date +%T
   if [ -f "$id" ]; then case $id in *.py) timeout 2400 python $id;; *.js) timeout 2400 node $id;; *) timeout 2400 bash $id;; esac 2>&1 | tail -n 40 | cut -c1-500; echo "::endgroup::"; continue; fi
   case $T in
     A) timeout 2400 node t$id.js > practice/t$id.log 2>&1;;
-    B) timeout 2400 node run.js $id > practice/t$id.log 2>&1;;
+    B) timeout 5000 node run.js $id > practice/t$id.log 2>&1;;
     C) FRESH=0 timeout 2400 python run.py $id;;
     D) s=${id%%:*}; a=""; [[ $id == *:* ]] && a=$(echo "${id#*:}" | tr _ ' '); timeout 2400 node t$s.js $a > practice/t$s.log 2>&1;;
     E|F) timeout 2400 python t$id.py > practice/t$id.log 2>&1;;
