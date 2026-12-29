@@ -1,6 +1,8 @@
 """World tools: game rules (either spelling), the world border and Chunky, through the server's
 own commands."""
 
+import threading
+
 import pytest
 
 from craft_conductor import worldtools
@@ -127,3 +129,37 @@ def test_a_rule_that_26_no_longer_has_is_not_asked_about():
     old = FakeServer()
     worldtools.read_rules(old, "1.21.1")
     assert "gamerule doFireTick" in old.sent
+
+
+class OneConsole:
+    """A 26.x server as people's pages share it: everybody who waits for an answer reads the same console."""
+    running = True
+    KNOWN = {"keep_inventory", "advance_time", "advance_weather", "spawn_mobs", "mob_griefing", "spawn_phantoms", "natural_health_regeneration",
+             "players_sleeping_percentage", "show_advancement_messages", "show_death_messages", "respawn_radius"}
+
+    def __init__(self):
+        self.lines, self.said = [], threading.Condition()
+
+    def ask(self, command, parse, timeout=5):
+        name, start = command.split()[-1], len(self.lines)
+
+        def answer():
+            with self.said:
+                self.lines.append(f"Game rule {name} is currently set to: true" if name in self.KNOWN else
+                                  "Incorrect argument for command at position 9: gamerule <--[HERE]")
+                self.said.notify_all()
+        threading.Timer(0.01, answer).start()
+        with self.said:
+            self.said.wait_for(lambda: parse(self.lines[start:]) is not None, timeout)
+            return parse(self.lines[start:])
+
+
+def test_two_pages_that_ask_at_the_same_moment_both_get_every_rule():
+    """One took the other's refusal for its own, and that rule was gone until the server's next start (#850)."""
+    server, got = OneConsole(), []
+    pages = [threading.Thread(target=lambda: got.append(worldtools.read_rules(server, "26.1.2"))) for _ in range(3)]
+    for p in pages:
+        p.start()
+    for p in pages:
+        p.join(30)
+    assert [{r["id"] for r in x} for x in [*got, worldtools.read_rules(server, "26.1.2")]] == [server.KNOWN] * 4

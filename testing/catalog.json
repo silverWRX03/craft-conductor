@@ -12354,5 +12354,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1463,
+    "section": "0.31.5 candidate fixes",
+    "step": "Start a throwaway server with Minecraft 26.1.2. As soon as it's up, open its Settings page in two browser windows at the same moment, and reload one of them while World tools is still loading. Both show 11 game rules, Keep your items too. Open Settings again a minute later: still 11. (#850)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
