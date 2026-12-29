@@ -273,14 +273,17 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
         on_server = _server_jars(api, mod, f, Path(tmp))
     mods, gone, listed, other = [], [], [], 0
     for x in entries:
-        if projects and x["projectID"] not in projects:  # (its maker took it off CurseForge: the pack goes on without it, #727)
-            pid, its = str(x["projectID"]), files.get(x["fileID"]) or {}
+        p, mf = projects.get(x["projectID"]) or {}, files.get(x["fileID"]) or {}
+        manual = not mf.get("downloadUrl") or p.get("allowModDistribution") is False
+        nameless = p.get("slug") == f"project-{x['projectID']}"  # (all CurseForge still says about one that was taken off, #849)
+        if projects and (x["projectID"] not in projects or nameless and manual and p.get("classId") in (None, cf.MODS_CLASS_ID)):
+            # (its maker took it off CurseForge, and nobody can get its file: the pack goes on without it, #727)
+            pid, its = str(x["projectID"]), mf
             gone.append({"path": f"mods/{pid}-{x['fileID']}.jar", "name": its.get("displayName") or f"CurseForge {pid}", "slug": "",
                          "source": "curseforge", "project_id": pid, "version_id": str(x["fileID"]), "version": "", "channel": None,
                          "minecraft": [minecraft], "loaders": [loader], "required": False, "manual": False, "url": "",
                          "included_on_server": False, "for_friends": False, "gone": True})
             continue
-        p, mf = projects.get(x["projectID"]) or {}, files.get(x["fileID"]) or {}
         if p.get("classId", cf.MODS_CLASS_ID) != cf.MODS_CLASS_ID:
             other += 1  # (resource packs and shaders: players' things)
             if (folder := PLAYERS_FOLDERS.get(p["classId"])) and mf.get("fileName"):
@@ -290,11 +293,11 @@ def preview(http: HttpClient, key: str, version: str) -> dict:
         name = str(mf.get("fileName") or f"{x['projectID']}-{x['fileID']}.jar")
         if not safe_file_name(name):
             continue
-        mods.append({"path": f"mods/{name}", "name": p.get("name") or name, "slug": p.get("slug") or "",
+        mods.append({"path": f"mods/{name}", "name": (mf.get("displayName") if nameless else p.get("name")) or name, "slug": p.get("slug") or "",
                      "source": "curseforge", "project_id": str(x["projectID"]), "version_id": str(x["fileID"]),
                      "version": mf.get("displayName") or "", "channel": cf.RELEASE_TYPES.get(mf.get("releaseType")),
                      "minecraft": [minecraft], "loaders": [loader], "required": x.get("required", True) is not False,
-                     "manual": not mf.get("downloadUrl") or p.get("allowModDistribution") is False, "url": _page(p)})
+                     "manual": manual, "url": _page(p)})
     if on_server is not None:
         found = sum(1 for m in mods if PurePosixPath(m["path"]).name in on_server)
         if found < max(1, len(mods) // 2):  # (a server pack of other versions says nothing about these)
