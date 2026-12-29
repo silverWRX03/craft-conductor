@@ -40,7 +40,7 @@
   };
   sim.status = (s) => ({
     version: rel().version || "demo", state: s.state, hours: sim.hoursNow ? sim.hoursNow(s) : { active: false, on: false, hours: [], next: null, next_starts: null, kept: null }, job: s.job ? { name: s.job.name, started: s.job.started } : null, last_job: s.last_job,
-    want_running: s.want_running, uptime: running(s) && s.started_at ? now() - s.started_at : null, minecraft: s.setup_pending ? null : s.minecraft,
+    want_running: s.want_running, gave_up: false, uptime: running(s) && s.started_at ? now() - s.started_at : null, minecraft: s.setup_pending ? null : s.minecraft,
     loader: s.loader, loader_version: s.loader_version, java_major: s.setup_pending ? null : s.java_major, java_forced: s.java.forced,
     mods: s.mods.filter((m) => m.installed !== false).length, players: running(s) ? s.players.online.slice() : [], max_players: s.max_players,
     motd: s.name, port: String(s.port), server_dir: dir(s), strategy: s.settings.strategy, auto_upgrade: s.settings.auto_upgrade,
