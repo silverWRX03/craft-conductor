@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "đã tạo {file} (nhưng có vẻ không ổn: {detail})",
   "not restarted: Craft Conductor is closing": "không khởi động lại: Craft Conductor đang đóng",
   "already stopped": "đã dừng sẵn",
+  "the server stays off, also after an update": "máy chủ vẫn tắt, kể cả sau khi cập nhật",
   "cancelled": "đã hủy",
   "started": "đã khởi động",
   "updated and started": "đã cập nhật và khởi động",

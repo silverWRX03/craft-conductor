@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "{file} बनाया (पर यह ठीक नहीं लगता: {detail})",
   "not restarted: Craft Conductor is closing": "दोबारा शुरू नहीं हुआ: Craft Conductor बंद हो रहा है",
   "already stopped": "पहले से रुका हुआ",
+  "the server stays off, also after an update": "सर्वर बंद रहेगा, अपडेट के बाद भी",
   "cancelled": "रद्द किया गया",
   "started": "शुरू हुआ",
   "updated and started": "अपडेट हुआ और शुरू हुआ",

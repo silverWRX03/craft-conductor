@@ -15,8 +15,11 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
                                 reason="optional browser verification")
 
 
-def test_power_buttons_count_once(hub_env):
+@pytest.mark.parametrize("gave_up", [False, True])
+def test_power_buttons_count_once(hub_env, gave_up):
+    """One that Craft Conductor gave up on is off too, and an update starts it: Stop, which keeps it off, was greyed out (#840)."""
     hub, client = hub_env
-    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_power_buttons.cjs")), client.base],
+    hub.get("alpha").gave_up = gave_up
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_power_buttons.cjs")), client.base, *["gave up"] * gave_up],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300)
     assert result.returncode == 0, result.stdout + result.stderr

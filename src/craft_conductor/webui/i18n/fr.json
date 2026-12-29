@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "{file} créé (mais il ne semble pas correct : {detail})",
   "not restarted: Craft Conductor is closing": "non redémarré : Craft Conductor se ferme",
   "already stopped": "déjà arrêté",
+  "the server stays off, also after an update": "le serveur reste éteint, même après une mise à jour",
   "cancelled": "annulé",
   "started": "démarré",
   "updated and started": "mis à jour et démarré",

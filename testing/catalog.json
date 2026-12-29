@@ -11134,7 +11134,7 @@
   {
     "id": 1288,
     "section": "0.31.5 candidate fixes",
-    "step": "Have a running Fabric server with a mod from Modrinth, and in another folder a build of that mod for a much older Minecraft, with the same file name. End the server's Minecraft in Task Manager and copy the old build over the mod's file at once, before the server is back (you have about five seconds). Wait until Craft Conductor says that it's not restarting it any more: the Dashboard names the mod. Press Remove on it, then Update instead of Start: the mod's file is gone, the server starts, and the message on the Dashboard is gone. Do it again, but press Stop before Update: the update goes in and the server stays off. (#660)",
+    "step": "Have a running Fabric server with a mod from Modrinth, and in another folder a build of that mod for a much older Minecraft, with the same file name. End the server's Minecraft in Task Manager and copy the old build over the mod's file at once, before the server is back (you have about five seconds). Wait until Craft Conductor says that it's not restarting it any more: the Dashboard names the mod. Press Remove on it, then Update instead of Start: the mod's file is gone, the server starts, and the message on the Dashboard is gone. Do it again with another server (crashes count for ten minutes), but press Stop before Update: it can be pressed, although the server is off already. The update goes in and the server stays off. (#660, #840)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -11374,7 +11374,7 @@
   {
     "id": 1318,
     "section": "0.31.5 candidate fixes",
-    "step": "A server with an older build of a mod, that's off. On its Schedule page, switch its hours on, with hours that begin at the next half hour. About a minute before they begin, press Update on the Updates page, so that the hours begin while Craft Conductor starts the server to try the update (the console shows Minecraft starting). When the update is done, the server is stopped and then started by itself, and it stays on. Once more, but press Stop on a running server a few seconds before the hours begin: it stays off. (#697)",
+    "step": "A server with an older build of a mod, that's off. On its Schedule page, switch its hours on, with hours that begin at the next half hour. About a minute before they begin, press Update on the Updates page, so that the hours begin while Craft Conductor starts the server to try the update (the console shows Minecraft starting). When the update is done, the server is stopped and then started by itself, and it stays on. Once more, but press Stop on a running server just before the hours begin, so that it's still saving its world when they do: it stays off. (#697)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12311,6 +12311,14 @@
     "id": 1457,
     "section": "0.31.5 candidate fixes",
     "step": "On a Fabric server whose friends' download is on, add a mod that runs on both sides with Download mods (Simple Voice Chat, say) and update. The Friends page counts it under Both. In Manage Mods, set it to Players: the Friends page counts it under Players at once, and still does after the next update and after a restart of Craft Conductor; friends get it. Set it back to Both: it's counted under Both again. (#821)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1458,
+    "section": "0.31.5 candidate fixes",
+    "step": "With cloud backups signed in (a test cloud), open the Backups page of a throwaway server that has copies there, and delete the server at once, with its files, while the page still looks for the copies. Make a new server with the same name, switch on Also copy to for that cloud, and press Back up now twice. When both are copied, move the servers: Craft Conductor settings → Folders → Servers → Change…, to a new folder. The new server's Backups page still lists both copies in the cloud, and not the deleted server's. Close Craft Conductor and open it again: they're still listed. (#839)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"

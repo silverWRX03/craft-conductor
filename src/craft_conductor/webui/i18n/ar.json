@@ -3414,6 +3414,7 @@
   "created {file} (but it doesn't look right: {detail})": "تم إنشاء {file} (لكنه لا يبدو سليمًا: {detail})",
   "not restarted: Craft Conductor is closing": "لم تتم إعادة التشغيل: Craft Conductor يُغلَق",
   "already stopped": "متوقف بالفعل",
+  "the server stays off, also after an update": "يبقى الخادم متوقفًا، حتى بعد التحديث",
   "cancelled": "تم الإلغاء",
   "started": "بدأ التشغيل",
   "updated and started": "تم التحديث وبدأ التشغيل",
