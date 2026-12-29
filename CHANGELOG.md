@@ -256,7 +256,7 @@ its fix will say which version it's in.
 - In other languages, the question before a roll back says every change in the language (#838).
 - A server that was made soon after another one with the same name was deleted could copy its backups to the deleted one's folder in Google Drive (or another cloud). They were gone from its list later, although they were still there (#839).
 - When Craft Conductor has given up on a server that wouldn't run, **Stop** can be pressed: the server stays off then, also after an update (#840).
-- The very first invite link could be one that friends couldn't use, when the Friends page was opened twice at once (#841).
+- The very first invite link could stop working after Craft Conductor was closed and opened again, or not work at all, when the Friends page was first opened twice at once (#841).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).
