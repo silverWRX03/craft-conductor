@@ -253,6 +253,7 @@ its fix will say which version it's in.
 - When Modrinth or CurseForge stops answering while several mods are being added, the message names every mod that was skipped, and these stay ticked in the open mod browser, so that Add takes them later (#835).
 - In other languages, lines of Activity aren't half in English any more, and where a crash's details are is said in the language too (#836).
 - Activity no longer says that craft-conductor.toml was changed by hand after a modpack's setup or update (#837).
+- In other languages, the question before a roll back says every change in the language (#838).
 - A mod you had set to **Players** was still counted under Both on the Friends page (#821).
 - When a Cloudflare tunnel stopped before its time, the open page went on showing its address (#823).
 - A mod you had just added, set to **Server** and back to **Both** before the next update, went on saying **Server**, and friends didn't get it until it was installed (#817).

@@ -40,6 +40,9 @@ const assert = require('node:assert/strict');
   assert.match(es.offered, /Restaura lo que contiene esta copia de seguridad/);
   assert.match(es.text, /se queda como lo guardó Minecraft 1\.21\.1, y el servidor pasa a Minecraft 1\.20\.1/);
   assert.doesNotMatch(es.text, /Opening it|in this backup/);
+  assert.match(whole.text, /Mod config files changed: config\/lithium\.properties/);  // (each change is said in the language, #838)
+  assert.match(es.text, /• Archivos de configuración de mods cambiados: config\/lithium\.properties/);
+  assert.match(es.text, /• cambiaron los ajustes de Craft Conductor para el servidor/);
   assert.deepEqual(errors, []);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
