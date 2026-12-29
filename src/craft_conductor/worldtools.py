@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -79,7 +80,23 @@ def _answer(name: str, refusals: bool = True):
     return parse
 
 
+_looks = threading.Lock()
+
+
 def read_rules(proc, minecraft: str | None = None) -> list[dict]:
+    """_read_rules, one look at a time for each server: a refusal on the console doesn't say which question it's about,
+    and two pages at the same moment took each other's for their own (#850)."""
+    with _looks:
+        look = getattr(proc, "rule_look", None) or threading.Lock()
+        try:
+            proc.rule_look = look
+        except AttributeError:
+            pass
+    with look:
+        return _read_rules(proc, minecraft)
+
+
+def _read_rules(proc, minecraft: str | None) -> list[dict]:
     """The rules this server knows, with their values. Each command a server refuses is logged by the
     server as an error, so as few as possible are sent: the version says which names it uses; without
     it the first answer tells which spelling it uses; and what a server answered is remembered (on
