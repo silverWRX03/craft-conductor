@@ -58,7 +58,14 @@ views.setup = () => {
       h("p", { class: "small" }, "Then press Create my server to try again."));
   };
 
-  // A choice redraws the form: keyboard focus stays where it was (the same field, or the server type that was
+  // What a field with a label around it is called: the first words in there (a hint after them can change).
+  const fieldName = (el) => {
+    const label = el.closest("label"), words = label && document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+    while (words && words.nextNode()) if (words.currentNode.data.trim()) return words.currentNode.data.trim();
+    return "";
+  };
+  // A choice redraws the form, and so does an answer that comes late (a modpack's list), maybe while someone is typing:
+  // keyboard focus stays where it was (the same field, at the same place in its text, #845; or the server type that was
   // picked, as after a Quick start card), not back at the top of the page.
   let failed;  // (why the last try didn't finish: said until the next one, whatever redraws the form, #683)
   const renderForm = (error = failed) => {
@@ -66,6 +73,9 @@ views.setup = () => {
     if (!opts || st.submitted) return;  // (drawn once the page's choices are loaded, #396; never over the progress, e.g. by a list that comes in late, #690)
     const was = document.activeElement;
     const inside = !!was && was !== main && main.contains(was);
+    const name = inside ? fieldName(was) : "";
+    const called = () => [...main.querySelectorAll(was.tagName)].filter((e) => e.type === was.type && fieldName(e) === name);
+    const which = name ? called().indexOf(was) : -1, at = inside ? [was.selectionStart, was.selectionEnd] : [];
     drawForm(error);
     // The setup tabs' panel: everything after the tab list, named by the tab that's on (#397).
     const list = main.querySelector(":scope > .setup-tabs");
@@ -79,8 +89,11 @@ views.setup = () => {
     const label = was.getAttribute("aria-label");
     const again = (was.id && document.getElementById(was.id))
       || (label && [...main.querySelectorAll("[aria-label]")].find((e) => e.getAttribute("aria-label") === label))
+      || (which >= 0 && called()[which])
       || main.querySelector(".choice.selected");
-    if (again) again.focus();
+    if (!again) return;
+    again.focus();
+    if (typeof at[0] === "number" && typeof again.selectionStart === "number") again.setSelectionRange(...at);  // (a number field has none)
   };
   const drawForm = (error) => {
     // The first-time guide (roadmap 43), on a new server until it's made: Show all options turns it off.

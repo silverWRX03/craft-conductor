@@ -2,6 +2,8 @@
 // (#686, see test_ui_lost_requests.py): one more try, beside a slow one, and the page never waits for them for long.
 const { chromium } = require(process.env.CRAFT_UI_PLAYWRIGHT);
 const assert = require('node:assert/strict');
+const { AsyncLocalStorage } = require('node:async_hooks');
+const opened = new AsyncLocalStorage();  // (the browsers of the part that's running: closed when it's over)
 (async () => {
   const channel = process.env.CRAFT_UI_CHANNEL || (process.platform === 'win32' ? 'msedge' : undefined);
   const browser = await chromium.launch({ headless: true, ...(channel ? { channel } : {}) });
@@ -13,20 +15,23 @@ const assert = require('node:assert/strict');
   // A page in Spanish whose request for `what` goes as `how(n)` says: 'lost', 'never' (answered), else it's answered.
   const visit = async (what, how, { signedIn = false, at = '/', invited = false, server = '' } = {}) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    opened.getStore().push(context);
     if (signedIn) {
       const r = await context.request.post(base + '/api/login', { data: { password: 'PASSWORD' }, headers: { 'X-CRAFT-CONDUCTOR': '1' } });
       assert.equal(r.status(), 200);
     }
-    await context.addInitScript((name) => {
+    await context.addInitScript(([name, noPrompt]) => {
       localStorage.setItem('craft-conductor-sounds', 'off');
       localStorage.setItem('craft-conductor-lang', 'es');
+      if (noPrompt) sessionStorage.setItem('craft-conductor-password-prompt-dismissed', '1');  // (it takes the cursor when it opens)
       if (name) localStorage.setItem('craft-conductor-sign-in-with-username', '1');
-    }, invited);
+    }, [invited, at !== '/']);
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(e.message));
     const v = { page, asked: 0, app: page.locator('#app'), password: page.locator('#login-password'), said: () => page.locator('body').innerText() };
     for (const url of [words, auth]) {
       await page.route(url, async (route) => {
+        if (url === what) v.since = v.since || Date.now();
         const now = url === what ? await how(++v.asked) : '';
         if (now === 'lost') return route.abort('connectionreset');
         if (now === 'never') return undefined;
@@ -43,6 +48,7 @@ const assert = require('node:assert/strict');
     v.waysIn = async () => ({ label: await page.locator('#login-label').innerText(), under: await page.locator('#login-passkey button').allInnerTexts() });
     return v;
   };
+  // (Each wait here is a long one: on a busy computer a page can need ten seconds only to load.)
   const first = (how) => (n) => (n === 1 ? how : '');
   const after = (seconds) => () => new Promise((ok) => setTimeout(() => ok(''), seconds * 1000));
   // The first request is never answered, the next one once `let_go` is called.
@@ -54,15 +60,15 @@ const assert = require('node:assert/strict');
   const parts = {
     async wordsLost() {  // (they're there before anything is drawn)
       const v = await visit(words, first('lost'), { signedIn: true });
-      await v.app.waitFor({ timeout: 20000 });
+      await v.app.waitFor({ timeout: 60000 });
       assert.doesNotMatch(await v.said(), /Your servers/);
-      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 20000 });
+      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 60000 });
       assert.equal(v.asked, 2);
     },
     async wordsLate() {  // (what was typed and picked meanwhile stays)
       const [how, let_go] = held();
       const v = await visit(words, how, { signedIn: true, at: '/#s/main/setup' });
-      await v.page.getByRole('button', { name: 'Create my server', exact: true }).waitFor({ timeout: 25000 });
+      await v.page.getByRole('button', { name: 'Create my server', exact: true }).waitFor({ timeout: 60000 });
       const typed = v.page.locator('#main input[type=text], #main input:not([type])').first();
       await typed.fill('A Minecraft server');
       const fields = () => v.page.evaluate(() => [...document.querySelectorAll('#main input, #main select, #main textarea')].map((x) => [x.type, x.value, !!x.checked]));
@@ -76,7 +82,7 @@ const assert = require('node:assert/strict');
       assert.ok(picked && before.some((x) => x[1] === picked) && before.some((x) => x[1] === 'A Minecraft server'));
       await asked(v, 2);
       let_go();
-      await v.page.getByRole('button', { name: 'Crear mi servidor', exact: true }).waitFor({ timeout: 20000 });
+      await v.page.getByRole('button', { name: 'Crear mi servidor', exact: true }).waitFor({ timeout: 60000 });
       assert.deepEqual(await fields(), before);
       assert.equal(await typed.evaluate((x) => x === document.activeElement), true);
       assert.doesNotMatch(await v.said(), /Skip to main content/);
@@ -84,32 +90,32 @@ const assert = require('node:assert/strict');
     async wordsLateOnTheSignInPage() {
       const [how, let_go] = held();
       const v = await visit(words, how);
-      await v.page.getByText('Pair with a code').waitFor({ timeout: 20000 });
+      await v.page.getByText('Pair with a code').waitFor({ timeout: 60000 });
       await v.password.pressSequentially('12');
       await asked(v, 2);
       let_go();
-      await v.page.getByText(friend).waitFor({ timeout: 20000 });
+      await v.page.getByText(friend).waitFor({ timeout: 60000 });
       await v.page.keyboard.type('34');
       assert.deepEqual(await v.waysIn(), all);
       assert.equal(await v.password.inputValue(), '1234');
     },
     async wordsSlow() {  // (each answer takes 9 seconds; a server keeps its name, also when that's one of the app's words)
       const v = await visit(words, after(9), { signedIn: true, server: 'Backups' });
-      await v.page.locator('[aria-label="Open Backups"]').waitFor({ timeout: 20000 });
-      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 20000 });
-      await v.page.locator('[aria-label="Abrir Backups"]').waitFor({ timeout: 20000 });
+      await v.page.locator('[aria-label="Open Backups"]').waitFor({ timeout: 60000 });
+      await v.page.getByText('Tus servidores').first().waitFor({ timeout: 60000 });
+      await v.page.locator('[aria-label="Abrir Backups"]').waitFor({ timeout: 60000 });
       assert.equal(v.asked, 2);
     },
     async noWordsAtAll() {
       const v = await visit(words, () => 'never', { signedIn: true });
-      await v.app.waitFor({ timeout: 20000 });
+      await v.app.waitFor({ timeout: 60000 });
       await v.page.waitForTimeout(18000);
       assert.match(await v.said(), /Your servers/);
       assert.equal(v.asked, 2);
     },
     async signInLost() {
       const v = await visit(auth, first('lost'));
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 20000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       assert.deepEqual(await v.waysIn(), all);
       assert.notEqual(await v.page.locator('#login-hint').innerText(), '');
       assert.equal(v.asked, 2);
@@ -117,11 +123,11 @@ const assert = require('node:assert/strict');
     async signInLate() {  // (someone with a username: the cursor doesn't go there from the password they're typing)
       const [how, let_go] = held();
       const v = await visit(auth, how, { invited: true });
-      await v.password.waitFor({ timeout: 20000 });
+      await v.password.waitFor({ timeout: 60000 });
       await v.password.pressSequentially('12');
       await asked(v, 2);
       let_go();
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 20000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       await v.page.keyboard.type('34');
       assert.equal(await v.password.inputValue(), '1234');
       assert.equal(await v.page.locator('#login-username').isVisible(), true);
@@ -129,47 +135,51 @@ const assert = require('node:assert/strict');
     },
     async signInSlow() {  // (each answer takes 9 seconds)
       const v = await visit(auth, after(9));
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       assert.deepEqual(await v.waysIn(), all);
     },
     async signInSlower() {  // (it's there without the answer first)
       const v = await visit(auth, after(22));
-      await v.page.getByText(friend).waitFor({ timeout: 20000 });
+      await v.page.getByText(friend).waitFor({ timeout: 60000 });
       assert.deepEqual(await v.waysIn(), { label: 'Contraseña', under: [friend] });
       await v.password.pressSequentially('12');
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       assert.deepEqual(await v.waysIn(), all);
       await v.page.keyboard.type('34');
       assert.equal(await v.password.inputValue(), '1234');
     },
     async signInSlowerInvited() {  // (the username typed, the cursor in the still empty password)
       const v = await visit(auth, after(22)), name = v.page.locator('#login-username');
-      await v.page.getByText(friend).click({ timeout: 20000 });
+      await v.page.getByText(friend).click({ timeout: 60000 });
       await v.page.keyboard.type('riley');
       await v.password.click();
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       await v.page.keyboard.type('12');
       assert.deepEqual([await name.inputValue(), await v.password.inputValue()], ['riley', '12']);
     },
     async signInSlowerByKeyboard() {  // (on the button that's drawn again: it's still the one that Enter presses)
       const v = await visit(auth, after(22));
-      await v.page.getByText(friend).focus({ timeout: 20000 });
-      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 25000 });
+      await v.page.getByText(friend).focus({ timeout: 60000 });
+      await v.page.getByText('Emparejar con un código').waitFor({ timeout: 60000 });
       await v.page.keyboard.press('Enter');
       await v.page.keyboard.type('riley');
       assert.equal(await v.page.locator('#login-username').inputValue(), 'riley');
     },
     async signInNever() {
       const v = await visit(auth, () => 'never');
-      await v.page.getByText(friend).waitFor({ timeout: 30000 });
+      await v.page.getByText(friend).waitFor({ timeout: 60000 });
+      const waited = (Date.now() - v.since) / 1000;
+      assert.ok(waited > 14 && waited < 22, `the page came ${waited} s after it had asked, not 15`);
       assert.deepEqual(await v.waysIn(), { label: 'Contraseña', under: [friend] });
       assert.ok(v.asked === 2 || v.asked === 3, v.asked);  // (the page looks at the version there too, every 15 seconds)
     },
   };
-  // The page's own files get lost while it loads (#811): `lost(url, opened, how)` says which; `how`: "script", "stylesheet" or "fetch".
+  // The page's own files get lost while it loads (#811): `lost(url, gap, how)` says which; `how`: "script", "stylesheet" or "fetch";
+  // `gap`: the first one was taken away less than `wait` ms ago, or none yet.
   const opening = async (lost, wait = 2000, before = null) => {  // (`before`: how many seconds ago it was opened again already)
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } }), page = await context.newPage();
-    const v = { page, opened: 0, asked: 0, really: [], whole: () => page.getByText(friend).waitFor({ timeout: 20000 }) };
+    opened.getStore().push(context);
+    const v = { page, opened: 0, asked: 0, really: [], whole: () => page.getByText(friend).waitFor({ timeout: 60000 }) };
     await context.addInitScript(() => localStorage.setItem('craft-conductor-lang', 'es'));
     if (before) await context.addInitScript((ago) => {
       sessionStorage.getItem('craft-conductor-page-lost') || sessionStorage.setItem('craft-conductor-page-lost', JSON.stringify(ago.map((x) => Date.now() - x * 1000)));
@@ -183,9 +193,11 @@ const assert = require('node:assert/strict');
     let since = 0;
     await page.route((url) => !url.pathname.startsWith('/api/'), (route) => {
       const url = new URL(route.request().url()).pathname, how = route.request().resourceType();
-      if (how === 'document') { v.opened++; since = since || Date.now(); return route.continue(); }
+      if (how === 'document') { v.opened++; return route.continue(); }
       if (how === 'fetch') v.asked++;
-      return lost(url, Date.now() - since < wait, how) ? route.abort('internetdisconnected') : route.continue();
+      if (!lost(url, !since || Date.now() - since < wait, how)) return route.continue();
+      since = since || Date.now();
+      return route.abort('internetdisconnected');
     });
     await page.goto(base + '/', { waitUntil: 'commit' });
     return v;
@@ -203,10 +215,13 @@ const assert = require('node:assert/strict');
     },
     async styleLost() {
       const v = await opening((url, gap) => gap && url === '/style.css');
-      await v.page.waitForTimeout(3000);
+      // (a lost one is in the list too, but its rules can't be read)
+      await v.page.waitForFunction(() => {
+        const there = (s) => { try { return s.cssRules.length > 0; } catch (_) { return false; } };
+        return [...document.styleSheets].filter(there).length === 3;
+      }, null, { timeout: 60000 });
       await v.whole();
       v.openedTimes(2);
-      assert.equal(await v.page.evaluate(() => document.styleSheets.length), 3);
     },
     async onlyWordsLost() {  // (for longer than one more try: the page doesn't open again for them)
       const v = await opening((url, gap) => gap && url === '/i18n/es.json', 3500);
@@ -215,7 +230,7 @@ const assert = require('node:assert/strict');
     },
     async neverGetsAScript() {  // (something in the browser keeps it away: three more tries, not for ever)
       const v = await opening((url, gap, how) => url === '/pager.js' && how === 'script');
-      for (const from = Date.now(); v.opened < 4 && Date.now() - from < 40000;) await v.page.waitForTimeout(250);  // (a slow computer needs its time for each)
+      for (const from = Date.now(); v.opened < 4 && Date.now() - from < 90000;) await v.page.waitForTimeout(250);  // (a slow computer needs its time for each)
       await v.page.waitForTimeout(4000);
       v.openedTimes(4);
     },
@@ -237,9 +252,17 @@ const assert = require('node:assert/strict');
       v.openedTimes(1);
     },
   });
+  // Six at a time: every page opens six connections, and Craft Conductor takes 64 (web.py): with all two dozen at once it
+  // turned some away, and after three such openings in a minute a page rightly waits for the minute to be over.
   const only = process.env.CRAFT_UI_PART, failed = [];
-  await Promise.all(Object.entries(parts).filter(([name]) => !only || only.split(',').includes(name))
-    .map(([name, part]) => part().catch((e) => failed.push(`${name}: ${e.message}`))));
+  const waiting = Object.entries(parts).filter(([name]) => !only || only.split(',').includes(name));
+  await Promise.all(Array.from({ length: Number(process.env.CRAFT_UI_AT_ONCE) || 6 }, async () => {
+    for (let next; (next = waiting.shift());) {
+      const mine = [];
+      await opened.run(mine, next[1]).catch((e) => failed.push(`${next[0]}: ${e.message}`));
+      await Promise.all(mine.map((context) => context.close()));
+    }
+  }));
   await browser.close();
   assert.deepEqual(failed, []);
   assert.deepEqual(errors, []);

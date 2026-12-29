@@ -12346,5 +12346,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1462,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make a new server and pick a big modpack. While its list is still loading, type in Server name (or in Max players) and keep typing until the list is there: the cursor stays in the field, and every letter is in the name. Press the left arrow a few times and type in the middle of the name while the list loads: the letters go where the cursor was. (#845)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
