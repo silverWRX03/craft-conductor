@@ -25,6 +25,20 @@ try:
     for f in ("index.html", "join.js", "join.css", "i18n.js", "i18n-reviewed.js"):
         live = urllib.request.urlopen(PAGE + f, timeout=30).read(); same[f] = hashlib.sha256(live).hexdigest() == hashlib.sha256(source(src, f)).hexdigest()
     t.eq("the published page's files are the ones of this version's source", same, dict.fromkeys(same, True))
+    # What 'Open in Craft Conductor' does: Windows gets the very link the button leads to (checked below), and the program has to open for this invite. Only on GitHub's throwaway computers:
+    # it goes through the link handler in the registry. (Left out: the browser's own question whether to open it.)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        fr = Friend("t1228")
+        try:
+            fr.join(); fr.quit(); n = len(fr.opened("browser.exe")); time.sleep(2); t.eq("the friend's program was opened once by itself and closed again; still running", bool(fr.url()), False)
+            subprocess.run([sys.executable, "-c", "import os, sys; os.startfile(sys.argv[1])", f"craft-conductor://join/{code}"], env=fr.env, cwd=fr.dir / "cwd", creationflags=NW, timeout=60, check=True); end = time.time() + 60
+            while time.time() < end and not (fr.url() and len(fr.opened("browser.exe")) > n): time.sleep(0.3)
+            t.eq("Windows given the link of 'Open in Craft Conductor': the program opened its page in the browser (times)", len(fr.opened("browser.exe")) - n, 1)
+            b = Browser()
+            try: fr.open(b); t.ok("and that page is for the server of this invite", lambda v: "Test 1410" in v, b.js("return page.locator('.join-head h1').first().innerText()", None, "main"))
+            finally: b.close()
+        finally: fr.quit()
+    else: t.unseen("that 'Open in Craft Conductor' opens the program (not tried on the owner's PC; seen on GitHub's computers)")
     for dev, o in {"a computer": {}, "a phone": {"phone": True}, "a small phone (320 wide)": {"phone": True, "viewport": {"width": 320, "height": 640}}}.items():
         n = "t1228-" + re.sub(r"\W+", "-", dev); d.plain(n, colorScheme="dark", permissions=["clipboard-read", "clipboard-write"], **o)
         d.js("page.on('request', (r) => (S.asked ||= []).push(r.url())); await page.goto(arg); await page.locator('h1').waitFor()", link, n)

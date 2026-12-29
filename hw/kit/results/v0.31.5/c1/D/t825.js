@@ -17,5 +17,5 @@ d.main(async () => {
   while (Date.now() - t0 < 180000) { const s = await d.status(sid); if (!gone && !d.alive(pid)) gone = Date.now(); if (gone && s.state === 'running' && d.javaPid(sid) !== pid) break; if (gone && Date.now() - gone > 1500) seen.push([((Date.now() - gone) / 1000).toFixed(1), s.state, s.players.length]); await d.sleep(400); }
   const wrong = seen.filter((x) => x[2]); d.ok('before the automatic restart: nobody is online until it runs again', seen.length > 3 && !wrong.length, { looked: seen.length, wrong: wrong.slice(0, 4), first: seen[0], last: seen[seen.length - 1] }); ev.push(`before the automatic restart: looked ${seen.length} times from 1.5 s after java ended until it ran again, with a player shown ${wrong.length} times`); b.end && b.end();
   await d.idle(sid, 200); await d.stop(sid); d.free('D-players'); await d.api.post('/api/settings', { restart_on_crash: t.restart_on_crash !== false }, sid);
-  d.result(825, ev.join('; ') + '.', { files: 't825.js, shots/players-list.png' });
+  d.result(1220, 'Its last sentence (#825; t1220.js has the others): ' + ev.join('; ') + '.', { files: 't825.js, shots/players-list.png', not_seen: 'the other sentences: the line of t1220.js', ...(d.checks.some((c) => !c.good) ? {} : { status: 'blocked' }) });  // (825 is an issue here; the catalog's 825 is another test: a name in another language)
 });

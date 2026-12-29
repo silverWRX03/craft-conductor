@@ -30,7 +30,7 @@ with slot("1411"): start(sid); c.ok("and it starts on Fabric with the mod's bloc
 delete(sid)
 sid = "test-1411-vanilla"; b = backup_now(sid, "own"); own = b["backup"]["name"]; (bdir(sid) / (own + ".json")).unlink()
 for p in sdir(sid).iterdir(): shutil.rmtree(p) if p.is_dir() else p.unlink()
-c.ok("a Vanilla server's own backup without its .json, and its server folder empty", not list(sdir(sid).iterdir()))
+left_in = sorted(x.name for x in sdir(sid).iterdir()); infos = sorted(x.name for x in bdir(sid).glob("*.tar.gz.json")); c.ok("a Vanilla server's own backup without its .json, and its server folder empty", left_in == [] and own + ".json" not in infos, f"in the server folder: {left_in}; details files in the backups folder: {infos}")
 r = rollback(sid, own); say(r); c.ok("it isn't refused: " + r["message"], r["ok"] and block(sdir(sid) / "world", 9, 160, 9) == "minecraft:emerald_block", r)
 with slot("1411"): start(sid); c.ok("and it starts with its world", block_is(sid, 9, 160, 9, "minecraft:emerald_block")); stop(sid)
 delete(sid); c.done()

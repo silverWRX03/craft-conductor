@@ -259,6 +259,15 @@ def extras():
     for n, (x, y) in {"list": (.5, .619), "title": (None, None), "options": (.38, .792), "packs": (.315, .704)}.items():  # (Back to Server List, Esc, Options, Resource Packs)
         go_key("{ESC}") if x is None else game_click(x, y); time.sleep(4); shot(f"gh-1412-{n}")
     for n, y in enumerate((.3, .42, .54)): game_click(.75, y, press=False); time.sleep(2); shot(f"gh-1412-packs-{n}")  # (the mouse on the list to the right: on the red one it says "Made for an older version of Minecraft" then)
+    # switched off on the friend's page: off in the real game too (as after Continue, which leaves the same options.txt)
+    from visible import invite as here
+    go.close_all(); w = kit.session(T); fr = Friend("visible", official=True, fresh=False); b = Browser()
+    try:
+        fr.join(here(w, "test-1412")); fr.open(b); [b.js("await page.locator('#extras-list li', {has: page.locator('strong', {hasText: arg})}).first().locator('input[type=checkbox]').uncheck(); await page.waitForTimeout(1500)", x) for x in ("Detailed Animations", "Enchant Icons")]
+        t.eq("both switched off on the friend's page, and set up", fr.add(b)["ends"], [["Minecraft Launcher", "ready"], ["Prism Launcher", "ready"]])
+    finally: b.close(); fr.quit()
+    t.note("options.txt then", packs()); g = go.Real("test-1412"); time.sleep(20); shot("gh-1412-off")
+    t.ok("the real game started with neither of them", lambda v: "vanilla" in v and not any("DetailedAnimations" in y or "nchant" in y for y in v), loaded(g)); t.ok("and with the shader off: its log", lambda v: "Shaders are disabled" in v[0], g.lines("Shaders are"))
     t.unseen("Enchant Icons marked red under Selected: to be read from gh-1412-packs*.png; the test's other sentences: in t1412.py's line"); t.done("ghvisible.py, gh-1412-*.png, game-1412-first-start.txt")
 
 
