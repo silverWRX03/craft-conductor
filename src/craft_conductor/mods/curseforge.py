@@ -67,15 +67,15 @@ class CurseForgeProvider(ModProvider):
     def handles(self, loaders: tuple[str, ...]) -> bool:
         return any(l in LOADER_TYPES for l in loaders)
 
-    def find_same(self, project: Project) -> Project | None:
+    def find_same(self, project: Project, among: frozenset[str] = frozenset()) -> Project | None:
         try:
-            for params in ({"slug": project.slug} if project.slug else None, {"searchFilter": project.name, "pageSize": 5}):
+            for params in ({"slug": project.slug} if project.slug else None, {"searchFilter": project.name, "pageSize": 20 if among else 5}):
                 if not params:
                     continue
                 for m in self._get("/mods/search", {"gameId": MINECRAFT_GAME_ID, "classId": MODS_CLASS_ID, **params}):
                     found = Project(source=self.source, id=str(m["id"]), slug=m.get("slug", ""), name=m.get("name", ""),
                                     server_side="unknown")
-                    if same_project(project, found):
+                    if same_project(project, found) and (not among or among & {found.id, found.slug}):
                         return found
         except HttpError as e:
             raise ModError(f"couldn't search CurseForge: {e}") from e

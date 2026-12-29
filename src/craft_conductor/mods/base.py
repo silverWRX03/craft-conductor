@@ -150,7 +150,8 @@ class ModProvider(ABC):
         """Whether this site has files for any of these loaders at all."""
         return True
 
-    def find_same(self, project: Project) -> Project | None:
+    def find_same(self, project: Project, among: frozenset[str] = frozenset()) -> Project | None:
         """The same mod as ``project`` (from another site) here, if this site has it: looked
-        up by its slug, then by its name. Raises :class:`ModError` when the site can't be asked."""
+        up by its slug, then by its name. With ``among`` (ids and slugs) only one of those is it: several
+        mods can have that name (#848). Raises :class:`ModError` when the site can't be asked."""
         return None

@@ -4569,17 +4569,24 @@ class Api:
         """The other site's name, when the server has this mod from there (two copies would both go in the mods folder,
         #717), and whether that's sure: their slugs are the same, or Modrinth knows CurseForge's file as that mod's. Two
         mods can have the same name."""
-        from .mods.base import SOURCE_NAMES
+        from .mods.base import SOURCE_NAMES, Project, same_project
         other = {"modrinth": "curseforge", "curseforge": "modrinth"}.get(source)
-        theirs = {s.id for s in self.m.config.mods if s.source == other}
+        theirs = frozenset(s.id for s in self.m.config.mods if s.source == other)
         if not theirs:
             return None
         try:
-            same = self.m.providers[other].find_same(project)
+            # (among this server's own: the first one of that name there can be a third mod, #848)
+            for x in self.m.lock.mods:
+                if x.source == other and same_project(project, Project(other, x.project_id, "", x.name)):
+                    same = self.m.providers[other].project(x.project_id)
+                    if theirs & {same.id, same.slug}:
+                        break
+            else:
+                same = self.m.providers[other].find_same(project, theirs)
         except (ModError, HttpError) as e:  # (it can't be asked now: no reason to refuse the mod)
             log.info("couldn't check whether %s is here from %s already: %s", project.name, SOURCE_NAMES[other], e)
             return None
-        if same is None or not theirs & {same.id, same.slug}:
+        if same is None:
             return None
         sure = bool(project.slug) and project.slug.lower() == same.slug.lower()
         if not sure:

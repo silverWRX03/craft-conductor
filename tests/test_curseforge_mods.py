@@ -9,6 +9,7 @@ import pytest
 from craft_conductor import config as configmod
 from craft_conductor.config import ModSpec
 from craft_conductor.http import HttpError
+from craft_conductor.mods.base import ModFile
 from craft_conductor.mods.curseforge import API, CurseForgeProvider
 from craft_conductor.mods.modrinth import API as MODRINTH, ModrinthProvider
 from craft_conductor.web import mod_requirements
@@ -216,6 +217,35 @@ def test_another_mod_with_the_same_name_is_asked_about(shop, modrinth, first):
     assert r["added"] == ["Backpacks"] and {"modrinth:backpacks-by-anna", "curseforge:backpacks-by-ben"} <= set(listed(shop))
     plan = m.planner().plan_for("1.21.1")
     assert plan.blockers == [] and len([x for x in plan.mods if x.name == "Backpacks"]) == 2
+
+
+@pytest.mark.parametrize("installed", [False, True], ids=["only listed", "installed"])
+@pytest.mark.parametrize("first", ["modrinth", "curseforge"])
+def test_a_third_mod_with_that_name_doesnt_hide_the_one_thats_here(shop, modrinth, first, installed):
+    """Bookshelf: on Modrinth, the one that CurseForge's address leads to is somebody else's, and the check stopped at it (#848)."""
+    hub, c, site, m = shop
+    modrinth.project("DARK", "bookshelf-lib", "Bookshelf")
+    modrinth.version("DARK", "21.0", ["1.21.1"])
+    modrinth.project("LOOHP", "bookshelf", "Bookshelf")
+    hits = [{"project_id": "LOOHP", "slug": "bookshelf", "title": "Bookshelf"}, {"project_id": "DARK", "slug": "bookshelf-lib", "title": "Bookshelf"}]
+    hub.http.json[f"{MODRINTH}/search"] = {"hits": hits}
+    site.add(900, "bookshelf-lib-by-another", "Bookshelf", ["1.21.1"], ["Fabric"])
+    site.add(228525, "bookshelf", "Bookshelf", ["1.21.1"], ["Fabric"])
+    hub.http.posts[f"{MODRINTH}/version_files"] = {}
+    both = [{"source": "modrinth", "id": "bookshelf-lib", "name": "Bookshelf"}, {"source": "curseforge", "id": "228525", "name": "Bookshelf"}]
+    one, two = both if first == "modrinth" else both[::-1]
+    _, r, _ = c.post("/api/servers/alpha/mods/add", one)
+    assert r["name"] == "Bookshelf"
+    if installed:  # (its name is known here then: a search that doesn't find it changes nothing)
+        source, pid = ("modrinth", "DARK") if first == "modrinth" else ("curseforge", "228525")
+        m.lock.mods.append(ModFile(key=f"{source}:{pid}", source=source, project_id=pid, name="Bookshelf", version_id="1",
+                                   version_number="21.0", filename="bookshelf.jar", url=""))
+        hub.http.json[f"{MODRINTH}/search"] = {"hits": hits[:1]}
+        hub.http.json[f"{API}/mods/search"] = {"data": [site.mods[900]]}
+    before = listed(shop)
+    status, r, _ = c.post("/api/servers/alpha/mods/add", two)
+    assert status == 409 and r["confirm"] == "same-name", r
+    assert r["error"] == ASKED.format("Modrinth" if first == "modrinth" else "CurseForge").replace("Backpacks", "Bookshelf") and listed(shop) == before
 
 
 def test_the_same_file_on_both_sites_is_the_same_mod(shop, modrinth):
