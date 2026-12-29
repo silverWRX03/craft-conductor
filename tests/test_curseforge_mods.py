@@ -260,6 +260,6 @@ def test_a_site_that_stops_answering_half_way(shop, modrinth):
     status, r, _ = c.post("/api/servers/alpha/mods/add-many", {"mods": picks})
     assert status == 200 and r["added"] == ["One", "Two", "Tweaks"]
     why = "api.modrinth.com is having trouble (HTTP 503); try again in a few minutes"
-    assert r["skipped"] == [{"name": "Three", "reason": why}, {"name": "Four", "reason": why}] and len(asked) == 1
+    assert r["skipped"] == [{"name": n, "reason": why, "later": True} for n in ("Three", "Four")] and len(asked) == 1
     m.reload_config()
     assert m.config.client.mods == ["one", "two"] and [x["name"] for x in r["for_players"]] == ["One", "Two"]
