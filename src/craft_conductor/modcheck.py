@@ -580,6 +580,20 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
     return out
 
 
+def _can_go(breaks: Dep, loaded: list[ModInfo], side: str) -> bool:
+    """Whether what a mod doesn't work with is there only as copies bundled inside other mods' files, and none of the mods
+    in files of their own needs one of those: Fabric loads one copy of each mod, and leaves out a bundled one that
+    doesn't fit (#854)."""
+    copies = [m for m in loaded if breaks.id in (m.id, *m.provides)]
+    bad = [m for m in copies if m.version is not None and fabric_matches(m.version, breaks.ranges) is True]
+    if not bad or any("/" not in m.file for m in bad):
+        return False
+    fine = [m for m in copies if m not in bad]
+    needs = [d for m in loaded if "/" not in m.file for d in m.depends
+             if d.kind != "breaks" and d.id == breaks.id and d.side in ("both", side)]
+    return all(any(m.version is None or fabric_matches(m.version, d.ranges) is not False for m in fine) for d in needs)
+
+
 def _problems(loaded: list[ModInfo], *, loader: str, minecraft: str | None, loader_version: str | None, java_major: int | None,
               side: str, complete: bool, gone: set[str], off: dict[str, list[str | None]]) -> list[tuple[ModInfo, Problem]]:
     """What doesn't fit, each with the mod that says so (``check``)."""
@@ -605,6 +619,8 @@ def _problems(loaded: list[ModInfo], *, loader: str, minecraft: str | None, load
                 continue
             present = have.get(dep.id)
             if dep.kind == "breaks":
+                if loader == "fabric" and _can_go(dep, loaded, side):
+                    continue
                 if present and any(v is not None and matches(v, dep.ranges) is True for v, _ in present):
                     v, name = next((v, n) for v, n in present if v is not None and matches(v, dep.ranges) is True)
                     p = Problem("breaks", m.name, m.id, dep.id, f"{who} doesn't work with {name} {v}.", m.file)

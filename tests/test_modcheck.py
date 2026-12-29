@@ -127,6 +127,20 @@ def test_breaks():
     assert fabric_check(a) == []
 
 
+def test_fabric_leaves_out_a_bundled_copy_that_another_mod_doesnt_work_with():
+    """Roughly Enough Items doesn't work with Cloth Config before 6.2. It's there in 6.2.62, and in 6.0.42 inside another mod (#854)."""
+    rei = fabric("rei", "8.1.457", {"cloth": ">=6.2-"}, "REI", breaks={"cloth": "<6.2-"})
+    alone = fabric("rei", "8.1.457", name="REI", breaks={"cloth": "<6.2-"})
+    old, new = fabric("cloth", "6.0.42", name="Cloth"), fabric("cloth", "6.2.62", name="Cloth")
+    apple = bundle("appleskin", {"cloth.jar": old})
+    assert fabric_check(rei, apple, new) == [] and fabric_check(alone, apple) == []
+    says = ["REI 8.1.457 doesn't work with Cloth 6.0.42."]
+    assert [p.text for p in fabric_check(alone, old)] == says == [p.text for p in fabric_check(alone, old, apple)]
+    # A mod that needs the bundled copy can't do without it
+    assert [p.text for p in fabric_check(alone, bundle("appleskin", {"cloth.jar": old}, {"cloth": "*"}))] == says
+    assert fabric_check(alone, bundle("appleskin", {"cloth.jar": old}, {"cloth": "*"}), new) == []
+
+
 def test_what_cant_be_told_is_taken_as_fine():
     weird = fabric("w", "1", {"lib": ">=1.0"})
     assert fabric_check(weird, fabric("lib", "build-2024")) == []   # a version that isn't one
