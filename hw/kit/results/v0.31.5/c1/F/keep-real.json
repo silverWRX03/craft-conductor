@@ -1,0 +1,16 @@
+{
+ "t1235second": {
+  "until": 1798637147,
+  "good": [
+   "joined from a link made for 1 day: [[\"Prism Launcher\", \"ready\"]]",
+   "opened once more: the list says: up to date",
+   "the link ends in (hours): 24.0",
+   "the other server: the list says: up to date",
+   "New links pressed meanwhile: the old one says: the server doesn't recognise this invite any more; ask for a new one",
+   "the owner's Craft Conductor off and a link that works: it says: can't reach it right now",
+   "on again:: up to date"
+  ],
+  "bad": [],
+  "exe": "63c31bc3"
+ }
+}

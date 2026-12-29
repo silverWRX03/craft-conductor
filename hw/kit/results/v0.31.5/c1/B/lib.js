@@ -384,10 +384,13 @@ class Test {
   }
   // A name that two different mods have, one on each site: other address, other author.
   async twins(names, tries = 200) {
-    const same = async (n) => { const pick = (r) => r.results.find((x) => x.name === n), c = pick(await this.find('curseforge', n)), m = c && pick(await this.find('modrinth', n)); if (c && m && c.slug !== m.slug && !String(c.author).toLowerCase().split(', ').includes(String(m.author).toLowerCase())) {
+    const same = async (n) => { const pick = (r) => r.results.find((x) => x.name === n), c = pick(await this.find('curseforge', n)), m = c && pick(await this.find('modrinth', n)); const by = (x) => String((x || {}).author || '').toLowerCase().split(', ').map((y) => y.replace(/[^a-z0-9]/g, '')).filter(Boolean), one = (x, y) => by(x).some((p) => by(y).some((q) => p.includes(q) || q.includes(p)));  // ("DarkhaxDev" there is "Darkhax" here)
+    if (c && m && c.slug !== m.slug && by(c).length && by(m).length && !one(c, m)) {
+      // (a third mod there whose address is this one's is the one the program would find: #717's check misses the pair then, tested on its own)
+      const third = await fetch('https://api.modrinth.com/v2/project/' + encodeURIComponent(c.slug), { headers: { 'User-Agent': 'release-testing' } }); if (third.ok) return false;
       // (more than one there with this name: the program compares with the first one its search finds, which has to be this one)
       const r = await fetch('https://api.modrinth.com/v2/search?' + new URLSearchParams({ query: n, limit: '5', facets: '[["project_type:mod"]]' }), { headers: { 'User-Agent': 'release-testing' } }), plain = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''), first = ((await r.json()).hits || []).find((x) => plain(x.title) === plain(n));
-      if (!first || first.slug !== m.slug) return false; log('found:', n, '| CurseForge', c.slug, 'by', c.author, '| Modrinth', m.slug, 'by', m.author); return true; } return false; };
+      if (!first || first.slug !== m.slug) return false; log('found:', n, '| CurseForge', c.slug, 'by', c.author, '| Modrinth', m.slug, 'by', m.author, '|', String(c.summary || '').slice(0, 120), '|', String(m.summary || '').slice(0, 120)); return true; } return false; };
     for (const n of names) if (await same(n)) return n;
     for (let offset = 0, i = 0; offset !== null && offset !== undefined && i < tries;) { const r = await this.find('curseforge', '', { sort: 'downloads', offset }); offset = r.next; for (const x of r.results) if (/^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(x.name) && i++ < tries && await same(x.name)) return x.name; }
     throw new Error('no name found that two different mods have');

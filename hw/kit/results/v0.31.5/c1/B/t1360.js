@@ -1,5 +1,5 @@
 // 1360 (#717): another mod with the same name, from CurseForge. Needs the published build (its CurseForge key). SAME: a name that two different mods have.
-const { test, flat } = require('./lib.js');
+const { test, flat, sleep } = require('./lib.js');
 test(1360, async (t) => {
   // (a rehearsal has Modrinth on both sides, where the same mod is never asked about: all but the question is rehearsed then)
   const DRY = !!process.env.DRY, src = DRY ? 'modrinth' : 'curseforge'; await t.needsCurseForge(); await t.slot(); await t.make('Test 1360', 'fabric', process.env.MC1360 || '1.21.1', { mods: [] }); await t.unslot();
@@ -7,4 +7,10 @@ test(1360, async (t) => {
   const one = async (answer) => { const b = await t.modBrowser('curseforge'); await t.tick(b, N); await b.getByRole('button', { name: /^Add selected/ }).click(); const q = await t.answer(answer, 30); await new Promise((r) => setTimeout(r, 3000)); return q; };
   if (!DRY) { let q = await one('Cancel'); t.check('it asks, saying that a mod with that name is on the server already, from Modrinth', /with that name|same name/i.test(q) && /already/i.test(q) && /Modrinth/.test(q), q); t.check("Cancel: it isn't added", (await cf()) === 0, await l()); q = await one('Add anyway'); t.check("Add anyway: it's on the mod list", (await cf()) === 1, [q, await l()]); }
   await t.slot(); await t.make('Test 1360 two', 'fabric', process.env.MC1360 || '1.21.1', { mods: [] }); await t.unslot(); await t.download([N]); const b = await t.modBrowser('curseforge'), from = t.since(); if (!DRY) await t.tick(b, N); await t.tick(b, process.env.CF_OTHER || 'Lithium'); await b.getByRole('button', { name: /^Add selected/ }).click(); await t.toast(/Added|skipped/, from, 90); await new Promise((r) => setTimeout(r, 2500)); t.check("ticked together with another one: it's left out, the other one is added", (await cf()) === 0 && (await l()).some((x) => x.startsWith(`${src}: Lithium`)), await l()); t.check('and the message says why', DRY || (t.said(from).includes(N) && /already|name/i.test(t.said(from))), t.said(from));
+  // The same mod on both sites, while a third one on Modrinth has CurseForge's address of it (bookshelf there, bookshelf-lib and another bookshelf here).
+  if (!DRY) {
+    await t.slot(); await t.make('Test 1360 three', 'fabric', process.env.MC1360 || '1.21.1', { mods: [] }); await t.unslot(); await t.download(['Bookshelf']); const had = (await t.get('/api/mods')).configured.map((x) => x.key); t.check("Bookshelf from Modrinth is Darkhax's", had.includes('modrinth:uy4Cnpcm') || had.includes('modrinth:bookshelf-lib'), had);
+    const b3 = await t.modBrowser('curseforge'), f3 = t.since(); await t.tick(b3, 'Bookshelf'); await b3.getByRole('button', { name: /^Add selected/ }).click(); const q3 = await t.maybe('Cancel', 20); await sleep(3000); const now = (await t.get('/api/mods')).configured.map((x) => x.key);
+    t.check("the same mod from CurseForge isn't added without a word: it's asked about, or already listed", now.length === had.length && (/already/i.test(q3) || /already/i.test(t.said(f3))), [q3, t.said(f3), now]);
+  }
 });

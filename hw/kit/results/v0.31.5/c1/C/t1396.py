@@ -12,18 +12,20 @@ if src not in ids():
 say(api_set(src, hours_on=True, hours=[f"{d} 00:00-24:00" for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")])); say(status(src).get("hours"))
 down()
 if there.exists(): shutil.rmtree(there)
-shutil.move(str(root(src)), str(there)); up(); c.ok("the folder is away, the server isn't on the list", src not in ids())
+shutil.move(str(root(src)), str(there)); up(); listed_ = sorted(ids()).count(src); c.ok("the folder is away, the server isn't on the list", listed_ == 0, f"{src} is on the list {listed_} times")
 was = fingerprint(there); dst = root(src)
 # Explorer's way: every file made with its whole size first, then written, one after another (robocopy does the same, without a window)
 with slot("1396"):
-    p = subprocess.Popen(["robocopy", str(there), str(dst), "/E", "/NFL", "/NDL", "/NJH", "/NP", "/J"], stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=NW); t0 = time.time(); seen = []
+    p = subprocess.Popen(["robocopy", str(there), str(dst), "/E", "/NFL", "/NDL", "/NJH", "/NP", "/J"], stdout=subprocess.DEVNULL, stdin=subprocess.DEVNULL, creationflags=NW); t0 = time.time(); seen = []; known = {q.relative_to(there).as_posix() for q in there.rglob("*")}; made = set()
     while p.poll() is None:
         x = ids().get(src)
         if x: seen.append((round(time.time() - t0), x.get("state"), str(x.get("problem") or x.get("error") or x.get("message") or x)[:300]))
+        made |= {q.relative_to(dst).as_posix() for q in dst.rglob("*")} - known if dst.exists() else set()
         time.sleep(1)
     done = time.time(); say(f"copied in {done - t0:.0f} s; seen meanwhile: {len(seen)}", seen[:2], seen[-1:]); c.ok("the copy takes long enough to see it", len(seen) > 5, seen)
     c.ok("while it copies, the list shows it as unavailable: its files are still being copied into its folder", seen and all(s[1] not in ("running", "starting", "stopped") or "still being copied" in s[2] for s in seen) and any("still being copied" in s[2] for s in seen), seen[:3])
-    c.ok("and it isn't started", not any(s[1] in ("running", "starting") for s in seen))
+    states = sorted({s[1] for s in seen}); c.ok("and it isn't started", states == ["unavailable"], f"{len(seen)} looks while it was copied, always: {states}")
+    new_files = len(made); c.ok("and nothing new is made in it", new_files == 0, f"files and folders in it that the copied folder doesn't have, at {len(seen)} looks: {sorted(made)}")
     while time.time() < done + 120:
         x = ids().get(src) or {}
         if x.get("state") in ("starting", "running"): break

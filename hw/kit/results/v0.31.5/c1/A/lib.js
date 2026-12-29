@@ -181,7 +181,7 @@ async function open({ phone = false, storage } = {}) {
     },
     make: async (o = {}) => { const c = await u.create(o); if (!c.id) throw new Error('not made: ' + JSON.stringify(c)); return { id: c.id, ...(await u.setupEnd(c.id)) }; },
     // on the setup page: take a mod off by its row's Remove in Manage Mods
-    unmod: async (name) => { const m = await u.manage(); await m.locator('.mod-manager-row', { hasText: name }).first().getByRole('button', { name: /Remove/ }).first().click(); await page.waitForTimeout(500);
+    unmod: async (name) => { const m = await u.manage(); await m.locator('.mod-manager-row', { hasText: name }).getByRole('button', { name: /Remove/ }).first().click(); await page.waitForTimeout(500);
       const q = page.getByRole('alertdialog'); if (await q.count()) await q.getByRole('button').first().click(); await page.keyboard.press('Escape'); await m.waitFor({ state: 'detached' }); await page.waitForTimeout(400); },
     managed: async () => { if (!(await page.locator('#setup-manage-mods').count())) return []; const m = await u.manage(); const r = await m.locator('.mod-manager-row .mod-manager-name strong').allInnerTexts(); await page.keyboard.press('Escape'); await m.waitFor({ state: 'detached' }); return r; },
     running: async (sid) => { const s = await u.status(sid); return s.state === 'running' ? s : u.start(sid); },

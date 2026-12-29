@@ -5,14 +5,16 @@ python visible_go.py 2       1422: the game's Multiplayer screen
 python visible_go.py 3       1413, 1414, 1438: the server's update while the game is open, then with the game closed
 python visible_go.py 4       1284: Zoomify on Minecraft 26.3, joins the server
 python visible_go.py 5       1412, 1285: starts after Continue, the shader off, the resource pack on
+python visible_go.py all     0 to 5 one after the other, then clean, and the test panel closed: what the owner's block needs
+python visible_go.py check   opens nothing: is everything there for it?
 python visible_go.py clean   deletes the sign-in (accounts.json) of this test folder, and nothing else
-One at a time and in this order; visible.py made the folder. A step ends when the owner closes the game, or after LOOK seconds (180), and
+visible_make.py made the folder. A step ends when the owner closes the game, or after LOOK seconds (600), and
 closes its game and Prism. The owner's own Prism and its folder are never used: every window here has --dir with the test folder."""
 from elib import *
 from prep import FUN
 PRISM = json.loads(os.environ.get("VISIBLE_PRISM", "null")) or [str(Path(os.environ["LOCALAPPDATA"]) / "Programs" / "PrismLauncher" / "prismlauncher.exe")]
 DIR = BASE / "friends" / "visible" / "_appdata" / "PrismLauncher"
-LOOK, JOIN = int(os.environ.get("LOOK", "180")), int(os.environ.get("JOIN", "240"))
+LOOK, JOIN = int(os.environ.get("LOOK", "600")), int(os.environ.get("JOIN", "240"))
 # (the Java of my test home: Windows Firewall knows it already, so the Multiplayer screen brings up no question of Windows')
 JAVA = next((HOME / ".craft-conductor" / "java" / "25").rglob("java.exe"))
 
@@ -115,7 +117,7 @@ def step4(w): join_it(w, "test-1284", "test-1284", "the game has joined the serv
 def step5(w):
     try:
         g = Real("test-1412"); say("the game's log:", g.lines("Reloading ResourceManager|shader")); say("options.txt:", [x for x in (g.game / "options.txt").read_text(encoding="utf-8").splitlines() if x.startswith(("resourcePacks:", "incompatibleResourcePacks:"))])
-        look("the game runs (it can't connect, that server is off). Go back to the title, Options, Resource Packs: is Detailed Animations on the right side (on)? It should be. Options, Video Settings, Shader Packs: shaders are off. Close the game when you've seen it."); g.wait_closed()
+        look("the game can't connect (right, that server is off). Press Back to Server List, then Esc, Options, Resource Packs. On the right, under Selected: DetailedAnimations, and enchant-icons on red. Then Done, Video Settings, Shader Packs: shaders are off. Close the game when you've seen it."); g.wait_closed()
     finally: close_all()
 
 
@@ -123,8 +125,27 @@ def clean(w):
     f = DIR / "accounts.json"; had = f.exists(); f.unlink(missing_ok=True); say("accounts.json was there:", had, "| it's there now:", f.exists())
 
 
+def check(w):
+    """What the block needs, without opening anything."""
+    names = {x["name"]: x["id"] for x in w.get("/api/hub")["servers"]}; inst = sorted(p.name.removeprefix("craft-conductor-") for p in (DIR / "instances").iterdir() if (p / "instance.cfg").exists())
+    say("the program:", SHA); say("Prism:", Path(PRISM[0]).exists(), "| Java:", JAVA.exists()); say("instances:", inst)
+    say("servers, all on this PC only and stopped:", {n: [re.search(r"(?m)^server-ip=(.*)$", (HOME / "servers" / i / "server" / "server.properties").read_text(encoding="utf-8"))[1], w.get("/api/status", sid=i)["state"]] for n, i in names.items()})
+    rp = next(p for p in (DIR / "instances").iterdir() if "test-1412" in p.name) / ".minecraft"; say("Test 1412's packs:", [x for x in (rp / "options.txt").read_text(encoding="utf-8").splitlines() if "ourcePacks:" in x], (rp / "config" / "iris.properties").read_text(encoding="utf-8").count("enableShaders=false"))
+    say("the list of the game for step 2:", [x[0] for x in servers_dat(next(p for p in (DIR / "instances").iterdir() if "castle" in p.name) / ".minecraft" / "servers.dat")]); say("signed in there already:", (DIR / "accounts.json").exists())
+
+
+def everything(w):
+    for n, f in enumerate((step0, step1, step2, step3, step4, step5)):
+        say(f"--- step {n} of 5")
+        try: f(w)
+        except Exception as e: say(f"STEP {n} didn't end:", repr(e)[:400])
+        f = DIR / "accounts.json"
+        if n == 0 and not (f.exists() and json.loads(f.read_text(encoding="utf-8")).get("accounts")): say("nobody is signed in: the other steps need that"); break
+    clean(w); kit.down(T)
+
+
 if __name__ == "__main__":
-    what = (sys.argv + [""])[1]; todo = {"0": step0, "1": step1, "2": step2, "3": step3, "4": step4, "5": step5, "clean": clean}.get(what)
+    what = (sys.argv + [""])[1]; todo = {"0": step0, "1": step1, "2": step2, "3": step3, "4": step4, "5": step5, "clean": clean, "all": everything, "check": check}.get(what)
     if not todo: print(__doc__); sys.exit(2)
     if ours() != ([], []): raise SystemExit("a Prism or a game of the test folder is still open: close it first")
     todo(kit.up(T) if what != "clean" else None); say(f"step {what} is done")

@@ -206,6 +206,31 @@ def open_game():
     finally: b.close(); fr.quit()
 
 
+def same_page():
+    """1438, and 1413's Prism half: the update fails while the real game is open; the game closed, the same page's button brings it to ready."""
+    from visible import invite as here
+    from t1438 import mod, button
+    w = kit.session(T); fr = Friend("visible", official=True, fresh=False); b = Browser(); t, u = Test(1438), Test(1413); N, S, READY = "Test 1413", "test-1413", [["Prism Launcher", "ready"]]; added = False
+    try:
+        old = hold(w, S, "balm", 1); fr.join(here(w, S)); fr.open(b); fr.tick(b, "prism"); r = fr.add(b); [x.eq("set up in Prism", r["ends"], READY) for x in (t, u)]
+        g = go.Real(S); shot("gh-1438-open"); [x.ok("the real game, started by the real Prism 12's Launch: its log", lambda v: len(v) > 0 and "Loading Minecraft" in v[0], g.lines("Loading Minecraft")) for x in (t, u)]
+        before, pack = files(g.game / "mods"), files(g.dir)["mmc-pack.json"]; u.ok(f"the older build ({old}) is among its mods", lambda v: old in v, list(before))
+        added = True; mod(w, True, "architectury-api", False); new = hold(w, S, "balm", 0)
+        fr.back(b); fr.joined(b); fr.update(b, N); fr.tick(b, "prism"); r = fr.add(b); b.shot("gh-1438-page")
+        t.ok("a mod added, the server updated, the game open: failed, and to close Minecraft", lambda v: len(v) == 1 and v[0][1] == "failed" and "close Minecraft" in v[0][2], r["results"])
+        u.ok("the server updated, the game open: failed, in use, close Minecraft (and your launcher), update again", lambda v: len(v) == 1 and v[0][1] == "failed" and re.search(r"in use.*close Minecraft \(and your launcher, if that doesn't help\).*update again", v[0][2]), r["results"])
+        u.eq("the files in its mods folder are the same", files(g.game / "mods"), before); u.eq("mmc-pack.json (its Minecraft and loader) too", files(g.dir)["mmc-pack.json"], pack); [x.eq("games still open", len(go.ours()[1]), 1) for x in (t, u)]
+        t.eq("the button isn't grey", button(b), True); go.close_all(); [x.eq("games open now", len(go.ours()[1]), 0) for x in (t, u)]
+        b.js("await page.getByRole('button', {name: 'Add to my launchers'}).click()"); end = time.time() + 20; gone = False
+        while time.time() < end and not gone: gone = "failed" not in b.js("return page.$eval('#results', (e) => e.innerText)"); time.sleep(0.05)
+        t.eq("the game closed, pressed again on the same page: the old result went away", gone, True); r = fr.add(b, press=False); b.shot("gh-1438-closed"); [x.eq("it ends with", r["ends"], READY) for x in (t, u)]
+        [x.ok(f"its mods: {new}, not {old}, and the added one", lambda v: new in v and old not in v and any("architectury" in y for y in v) and len(v) == len(before) + 1, jars(g.game)) for x in (t, u)]
+        t.done("ghvisible.py, gh-1438-*.png"); u.unseen("the same with the real Minecraft Launcher (needs an account; its half with a stand-in for the open game is in t1413.py's line)"); u.done("ghvisible.py, gh-1438-*.png")
+    finally:
+        b.close(); fr.quit()
+        if added: mod(w, False, "architectury-api", False)
+
+
 def multiplayer():
     """1422: that server is off, so the game says so and offers its server list."""
     g = go.Real("castle"); say("  it goes to the server by itself, after Continue:", go_on(g)); time.sleep(8); shot("gh-1422-refused"); game_click(.5, .619); time.sleep(8); shot("gh-1422-list"); t = Test(1422)
@@ -243,6 +268,6 @@ def go_key(k): game_window().set_focus(); pywinauto.keyboard.send_keys(k)
 if __name__ == "__main__" and DEMO: demo()
 elif __name__ == "__main__":
     j = java(); c = DIR / "prismlauncher.cfg"; c.write_text(c.read_text(encoding="utf-8") + f"Language=en_US\nApplicationTheme=system\nIconTheme=pe_colored\nIgnoreJavaWizard=true\nJavaPath={j.as_posix()}\nAutomaticJavaDownload=false\nAutomaticJavaSwitch=false\nUserAskedAboutAutomaticJavaDownload=true\n", encoding="utf-8")
-    for n, f in (("names", names), ("1350", joins(1350, FUN, "creative")), ("1284", joins(1284, "Test 1284", "test-1284", "zoomify")), ("1414", open_game), ("memory", memory), ("1422", multiplayer), ("1412", extras)): part(n, f)
+    for n, f in (("names", names), ("1350", joins(1350, FUN, "creative")), ("1284", joins(1284, "Test 1284", "test-1284", "zoomify")), ("1414", open_game), ("1438", same_page), ("memory", memory), ("1422", multiplayer), ("1412", extras)): part(n, f)
     for x in ("java25", "mesa", "mesa.7z", "prism12"): shutil.rmtree(F / x, ignore_errors=True) if (F / x).is_dir() else (F / x).unlink(missing_ok=True)
     for x in ("assets", "libraries", "meta", "cache"): shutil.rmtree(DIR / x, ignore_errors=True)
