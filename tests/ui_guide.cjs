@@ -105,6 +105,8 @@ const path = require('node:path');
   await post('/api/hub/guide', { action: 'made' });
   await post('/api/servers/alpha/reach', { way: 'playit' });
   await post('/api/servers/alpha/client', { enabled: true });
+  // (the page itself didn't press anything here: it hears of the guide when it asks next, every 2 seconds)
+  await page.waitForFunction(() => hubInfo && hubInfo.guide && hubInfo.guide.made, null, { timeout: 20000 });
   await page.goto(base + '/#s/alpha/friends');
   const network = page.locator('.guide-hint', { hasText: 'Works on any network' });
   const invite = page.locator('.guide-hint', { hasText: 'Send to friends' });
