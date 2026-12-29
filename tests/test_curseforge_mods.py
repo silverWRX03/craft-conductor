@@ -54,6 +54,24 @@ def test_a_library_that_cant_be_told_apart_stays_needed(http):
 
 
 @pytest.mark.parametrize("index", [True, False], ids=["its newest files listed", "its files looked through"])
+def test_a_librarys_old_files_without_a_loader_dont_keep_it_needed(http, index):
+    """Fabric Language Kotlin: its two oldest files, for a 1.14 snapshot, name no loader, all others say Fabric; Zoomify
+    couldn't be added on NeoForge because of them (#847). One for this very Minecraft could be for any loader."""
+    site, provider = CurseForge(http), CurseForgeProvider(http, "key")
+    site.add(700, "zoomify", "Zoomify", ["26.1.2"], ["Fabric", "NeoForge"], deps=[701])
+    site.add(701, "fabric-language-kotlin", "Fabric Language Kotlin", ["26.1.2"], ["Fabric"], index=index)
+    older = {"id": 9, "modId": 701, "displayName": "1.3.10", "fileName": "old.jar", "releaseType": 1, "fileDate": "2018-12-20T00:00:00Z",
+             "downloadUrl": "https://edge.forgecdn.net/files/701/9/old.jar", "hashes": [], "dependencies": []}
+    needs = lambda: provider.resolve(ModSpec("curseforge", "700"), "26.1.2", ("neoforge",), "release").dependencies  # noqa: E731
+    for version, still in (("1.14-Snapshot", []), ("26.1.2", ["701"])):
+        if index:
+            site.mods[701]["latestFilesIndexes"].append({"gameVersion": version, "fileId": 9, "filename": "old.jar", "releaseType": 1})
+        else:
+            http.json[f"{API}/mods/701/files"] = {"data": [site.files[701], {**older, "gameVersions": [version]}]}
+        assert needs() == still, version
+
+
+@pytest.mark.parametrize("index", [True, False], ids=["its newest files listed", "its files looked through"])
 def test_a_library_with_many_files_for_other_loaders_is_found(http, index):
     """CurseForge gives 50 files at a time: this loader's one is after 60 for another."""
     site, provider = CurseForge(http), CurseForgeProvider(http, "key")
