@@ -371,30 +371,7 @@ class Test {
   }
   // The mod browser's own search, asked directly (for looking up which mods suit a test): a page of results for this server.
   async find(source, q = '', { sort = 'relevance', offset = 0 } = {}) { return this.get('/api/browse/search?' + new URLSearchParams({ source, type: 'mod', q, sort, offset: String(offset) })); }
-  // A mod with a file for this server's Minecraft that needs one without any (also no early build): {name, lib}.
-  async lacking(source, pages = 25) {
-    for (const sort of ['updated', 'newest', 'downloads']) for (let i = 0, offset = 0; i < pages; i++) {
-      const r = await this.find(source, '', { sort, offset }); for (const m of r.results) {
-        const q = await this.get('/api/mods/requires?' + new URLSearchParams({ id: source === 'curseforge' ? 'curseforge:' + m.id : m.id, channel: 'alpha' })).catch(() => null);
-        if (q && !q.compatible && (q.chain || []).length > 1 && q.chain[0] === m.name && !/couldn't check/i.test(q.reason || '')) { const same = (await this.find(source, m.name)).results.map((x) => x.name); if (same.includes(m.name)) { log('found:', q.chain.join(' -> '), '|', q.reason); return { name: m.name, lib: q.chain[q.chain.length - 1] }; } }
-      }
-      if (r.next === null || r.next === undefined) break; offset = r.next;
-    }
-    throw new Error('no mod found whose library has no file for this Minecraft');
-  }
-  // A name that two different mods have, one on each site: other address, other author.
-  async twins(names, tries = 500, skip = []) {
-    const same = async (n) => { if (skip.includes(n)) return false; const pick = (r) => r.results.find((x) => x.name === n), c = pick(await this.find('curseforge', n)), m = c && pick(await this.find('modrinth', n)); const by = (x) => String((x || {}).author || '').toLowerCase().split(', ').map((y) => y.replace(/[^a-z0-9]/g, '')).filter(Boolean), one = (x, y) => by(x).some((p) => by(y).some((q) => p.includes(q) || q.includes(p)));  // ("DarkhaxDev" there is "Darkhax" here)
-    if (c && m && c.slug !== m.slug && by(c).length && by(m).length && !one(c, m) && String(c.summary).trim() !== String(m.summary).trim()) {
-      // (a third mod there whose address is this one's is the one the program would find: #717's check misses the pair then, tested on its own)
-      const third = await fetch('https://api.modrinth.com/v2/project/' + encodeURIComponent(c.slug), { headers: { 'User-Agent': 'release-testing' } }); if (third.ok) { const x = (y) => String(y).toLowerCase().replace(/[^a-z0-9]/g, ''), a = x((await third.json()).title), b = x(n); if (a && (a === b || a.includes(b) || b.includes(a))) return false; }  // (one with another name is passed over by the program too)
-      // (more than one there with this name: the program compares with the first one its search finds, which has to be this one)
-      const r = await fetch('https://api.modrinth.com/v2/search?' + new URLSearchParams({ query: n, limit: '5', facets: '[["project_type:mod"]]' }), { headers: { 'User-Agent': 'release-testing' } }), plain = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''), first = ((await r.json()).hits || []).find((x) => plain(x.title) === plain(n));
-      if (!first || first.slug !== m.slug) return false; log('found:', n, '| CurseForge', c.slug, 'by', c.author, '| Modrinth', m.slug, 'by', m.author, '|', String(c.summary || '').slice(0, 120), '|', String(m.summary || '').slice(0, 120)); return true; } return false; };
-    for (const n of names) if (await same(n)) return n;
-    for (let offset = 0, i = 0; offset !== null && offset !== undefined && i < tries;) { const r = await this.find('curseforge', '', { sort: 'downloads', offset }); offset = r.next; for (const x of r.results) if (/^[A-Z][a-z]+( [A-Z][a-z]+)?$/.test(x.name) && i++ < tries && await same(x.name)) return x.name; }
-    throw new Error('no name found that two different mods have');
-  }
+  // (looking through CurseForge for a mod that fits a test is not done any more: it's every user's key. Name the mods in the test.)
   // Mods → Download mods: search each, tick it, Add selected mods.
   async download(names, { early = false, source = null } = {}) {
     await this.go('mods'); await this.page.locator('#main .source-buttons button', { hasText: /Download (mods|plugins)/ }).click();

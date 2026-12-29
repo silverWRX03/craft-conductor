@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 CC = Path(r"E:\craft-conductor\servers\v0.31.3-win11\h811\.craft-conductor"); exe = next((CC / "tools").rglob("rclone.exe")); conf = CC / "cloud" / "rclone.conf"
 def ls(path, *more):
-    r = subprocess.run([str(exe), "--config", str(conf), "lsjson", "cc:" + path, *more], capture_output=True, text=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW, timeout=600)
+    r = subprocess.run([str(exe), "--config", str(conf), "--ask-password=false", "lsjson", "cc:" + path, *more], capture_output=True, text=True, encoding="utf-8", creationflags=subprocess.CREATE_NO_WINDOW, timeout=600)
     if r.returncode: sys.exit("rclone: " + str(r.returncode))  # (its own words may hold an address)
     return json.loads(r.stdout)
 dirs = [x for x in ls("Craft Conductor backups", "--dirs-only", "--no-modtime") if x["IsDir"]]; mine = [x["Name"] for x in dirs if re.fullmatch(r"test-1(328|331|402|403|404|427|455|461)[\w-]*", x["Name"])]
