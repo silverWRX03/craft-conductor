@@ -132,6 +132,7 @@ def check(w):
     say("servers, all on this PC only and stopped:", {n: [re.search(r"(?m)^server-ip=(.*)$", (HOME / "servers" / i / "server" / "server.properties").read_text(encoding="utf-8"))[1], w.get("/api/status", sid=i)["state"]] for n, i in names.items()})
     rp = next(p for p in (DIR / "instances").iterdir() if "test-1412" in p.name) / ".minecraft"; say("Test 1412's packs:", [x for x in (rp / "options.txt").read_text(encoding="utf-8").splitlines() if "ourcePacks:" in x], (rp / "config" / "iris.properties").read_text(encoding="utf-8").count("enableShaders=false"))
     say("the list of the game for step 2:", [x[0] for x in servers_dat(next(p for p in (DIR / "instances").iterdir() if "castle" in p.name) / ".minecraft" / "servers.dat")]); say("signed in there already:", (DIR / "accounts.json").exists())
+    kit.down(T)
 
 
 def everything(w):

@@ -5,8 +5,8 @@ const d = require('./d.js'), crypto = require('node:crypto'), fs = d.fs;
 const OLD = `${d.ROOT}/release-0.31.4/craft-conductor-windows-x64.exe`, OLDSHA = 'fa7e7a7b2c3f110e82d0da858df707e3dd1dd3f9bd8876cc482eb0040fff3d72', R = `${d.D}/upd/run-1463`, home = `${R}/home`, PORT = 30142, w = (p) => d.path.win32.normalize(p);
 const RULES = ['keep_inventory', 'advance_time', 'advance_weather', 'spawn_mobs', 'mob_griefing', 'spawn_phantoms', 'natural_health_regeneration', 'players_sleeping_percentage', 'show_advancement_messages', 'show_death_messages', 'respawn_radius'];
 const modals = async (tab) => { for (let i = 0; i < 4; i++) { for (const n of ['Later', 'Use these folders', 'Got it', 'Not now']) { const b = tab.locator('.modal-backdrop').getByRole('button', { name: n, exact: true }); if (await b.count()) { d.log('a window was in the way:', n); await b.last().click().catch(() => null); } } await tab.waitForTimeout(250); } };
-// in the page, before its own scripts: when World tools was asked for and when the answer came
-const inPage = () => { const L = window.T1463 = [], f = window.fetch; window.fetch = async (u, o) => { if (!/\/world\/tools/.test(String(u && u.url || u))) return f(u, o); const x = { asked: Date.now(), came: 0 }; L.push(x); try { return await f(u, o); } finally { x.came = Date.now(); } }; };
+// in the page, before its own scripts: when World tools was asked for and when the answer came; the window that is to be reloaded does it itself, 150 ms after it asked, and notes whether the answer was still out
+const inPage = () => { const L = window.T1463 = [], f = window.fetch; window.fetch = async (u, o) => { if (!/\/world\/tools/.test(String(u && u.url || u))) return f(u, o); const x = { asked: Date.now(), came: 0 }; L.push(x); if (sessionStorage.T1463 === 'reload') { sessionStorage.T1463 = ''; setTimeout(() => { sessionStorage.T1463 = JSON.stringify({ asked: x.asked, loading: !x.came }); location.reload(); }, 150); } try { return await f(u, o); } finally { x.came = Date.now(); } }; };
 
 d.main(async () => {
   // one round on a panel: act = { start, stop } of the server there, a and b two signed-in windows
@@ -14,12 +14,11 @@ d.main(async () => {
     const base = a.base || d.BASE, set = `#s/${sid}/settings`, looks = (p) => p.evaluate(() => window.T1463.map((x) => ({ ...x })));
     for (const p of [a, b]) { await p.goto(base + '/#servers'); await p.reload(); await p.waitForSelector('#app:not(.hidden)'); await p.waitForTimeout(1500); }
     await act.start(sid);
-    await Promise.all([a, b].map((p) => p.evaluate((h) => { location.hash = h; }, set)));
-    await d.wait('both ask for World tools', async () => (await looks(a)).length && (await looks(b)).length, 30, 20);
-    const l1 = await looks(a), loading = l1.length > 0 && !l1.at(-1).came, asked = [l1[0].asked, (await looks(b))[0].asked]; await a.reload();
+    await a.evaluate(() => { sessionStorage.T1463 = 'reload'; }); await Promise.all([a, b].map((p) => p.evaluate((h) => { location.hash = h; }, set)));
+    const at = await d.wait('the first window to reload', async () => { const x = await a.evaluate(() => sessionStorage.T1463 || '').catch(() => ''); return /asked/.test(x) && JSON.parse(x); }, 60, 100); await a.waitForLoadState('load'); await a.waitForSelector('#app:not(.hidden)', { timeout: 60000 }); const loading = at.loading, asked = [at.asked, (await looks(b))[0].asked];
     const read = async (p) => { await p.locator('#main label.rule code').first().waitFor({ timeout: 60000 }).catch(() => null); await p.waitForTimeout(1500); return { ids: (await p.locator('#main label.rule code').allInnerTexts()).map((x) => x.trim()), keep: await p.locator('#main label.rule', { hasText: 'Keep your items' }).count() }; };
-    const A = await read(a), B = await read(b), la = (await looks(a))[0], lb = (await looks(b))[0]; for (const [k, p] of [['reloaded', a], ['other', b]]) await d.shot(p, `1463-${v}-${n}-${k}`, true);
-    const o = { apart: Math.abs(asked[0] - asked[1]), loading, overlap: !!lb && !!la && la.asked < lb.came, other: B, reloaded: A }; if (minute) { await d.sleep(60000); await b.goto(base + '/#servers'); await b.waitForTimeout(800); await b.goto(base + '/' + set); await b.reload(); o.later = await read(b); await d.shot(b, `1463-${v}-${n}-later`, true); }
+    const A = await read(a), B = await read(b); for (const [k, p] of [['reloaded', a], ['other', b]]) await d.shot(p, `1463-${v}-${n}-${k}`, true);
+    const o = { apart: Math.abs(asked[0] - asked[1]), loading, other: B, reloaded: A }; if (minute) { await d.sleep(60000); await b.goto(base + '/#servers'); await b.waitForTimeout(800); await b.goto(base + '/' + set); await b.reload(); o.later = await read(b); await d.shot(b, `1463-${v}-${n}-later`, true); }
     o.missing = Object.fromEntries(['other', 'reloaded', ...(minute ? ['later'] : [])].map((k) => [k, RULES.filter((r) => !o[k].ids.includes(r))])); await act.stop(sid); d.log(v, 'round', n, { ...o, other: B.ids.length, reloaded: A.ids.length, later: o.later && o.later.ids.length }); return o;
   };
   const whole = (x) => x.ids.length === 11 && RULES.every((r) => x.ids.includes(r)) && x.keep === 1;
