@@ -4012,6 +4012,7 @@
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "Craft Conductor wurde mitten in einem Update beendet ({title}), und das Backup {backup} konnte nicht zurückgespielt werden: {error}",
   "changing the loader of an installed server isn't supported": "der Loader eines installierten Servers lässt sich nicht ändern",
   "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "{loader} {version} ist nicht mehr verfügbar: Wähle eine andere Version des Modpacks oder ändere loader_version in craft-conductor.toml",
+  "Fabric {version} is too old to be set up here (the oldest that works is 0.12): choose another version of the modpack, or change loader_version in craft-conductor.toml": "Fabric {version} ist zu alt, um hier eingerichtet zu werden (die älteste Version, die geht, ist 0.12): Wähle eine andere Version des Modpacks oder ändere loader_version in craft-conductor.toml",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} wird von Craft Conductor verwaltet: Entferne die Mod stattdessen aus der Liste",
   "there's no {file} in the {folder} folder": "im Ordner {folder} gibt es kein {file}",
   "a mod's file couldn't be put back: {why}": "die Datei eines Mods konnte nicht zurückgelegt werden: {why}",

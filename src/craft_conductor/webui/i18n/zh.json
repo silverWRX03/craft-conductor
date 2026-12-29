@@ -4012,6 +4012,7 @@
   "Craft Conductor was stopped in the middle of an update ({title}), and putting the backup {backup} back failed: {error}": "Craft Conductor 在更新（{title}）的中途被停止，且恢复备份 {backup} 失败：{error}",
   "changing the loader of an installed server isn't supported": "不支持更改已安装服务器的加载器",
   "{loader} {version} isn't available any more: choose another version of the modpack, or change loader_version in craft-conductor.toml": "{loader} {version} 已不再提供：请选择该整合包的其他版本，或修改 craft-conductor.toml 中的 loader_version",
+  "Fabric {version} is too old to be set up here (the oldest that works is 0.12): choose another version of the modpack, or change loader_version in craft-conductor.toml": "Fabric {version} 太旧，无法在这里安装（可用的最旧版本是 0.12）：请选择该整合包的其他版本，或修改 craft-conductor.toml 中的 loader_version",
   "{mod} is managed by Craft Conductor: remove it from the list instead": "{mod} 由 Craft Conductor 管理：请改为从列表中移除",
   "there's no {file} in the {folder} folder": "{folder} 文件夹中没有 {file}",
   "a mod's file couldn't be put back: {why}": "无法放回某个模组的文件：{why}",

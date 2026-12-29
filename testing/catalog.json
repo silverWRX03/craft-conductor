@@ -12362,5 +12362,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1464,
+    "section": "0.31.5 candidate fixes",
+    "step": "Make an .mrpack whose modrinth.index.json asks for fabric-loader 0.11.3 and Minecraft 1.17, and make a server from it. The setup stops with \"Fabric 0.11.3 is too old to be set up here (the oldest that works is 0.12): choose another version of the modpack, or change loader_version in craft-conductor.toml\". With fabric-loader 0.12.0 in it, the server is made. (#851)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

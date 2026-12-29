@@ -765,6 +765,23 @@ def test_a_modpack_whose_loader_was_taken_down(setup, http, modrinth, monkeypatc
     assert (words in done["message"]) != (says in done["message"]) and "https://" not in done["message"], done
 
 
+@pytest.mark.parametrize("version, too_old", [("0.11.3", True), ("0.9.1", True), ("0.12.0", False), ("0.16.0", False)])
+def test_a_modpack_with_a_fabric_from_before_its_server_file(setup, http, modrinth, monkeypatch, version, too_old):
+    """Fabric still has those, only not as a file for servers: "isn't available any more" wasn't true (#851)."""
+    from conftest import FakeLoader
+    from craft_conductor.http import HttpError
+
+    def refused(self, minecraft, version, dest, java):
+        raise HttpError(f"https://example.com/{minecraft}/{version}/1.0.1/server/jar", 400, "HTTP 400")
+    monkeypatch.setattr(FakeLoader, "install", refused)
+    publish(http, "PACKV001", "Test Pack 1.0", "2026-01-01T00:00:00Z", [build(http, modrinth, "GOODMODA", "GOODV001", "Good Mod")], {}, loader=version)
+    setup.sid = setup.c.post("/api/hub/create", {"loader": "fabric", "minecraft": "1.21.1", "motd": "Second", "accept_eula": True,
+                                                 "modpack_version": "PACKV001", "port": 25599})[1]["id"]
+    done = setup.wait()
+    assert not done["ok"] and (f"Fabric {version} is too old to be set up here (the oldest that works is 0.12)" in done["message"]) == too_old, done
+    assert (f"Fabric {version} isn't available any more" in done["message"]) != too_old, done
+
+
 def test_a_curseforge_modpacks_settings_are_said_too(tmp_path, http, caplog):
     root, spec, cfg = curseforge_try(tmp_path, http, THEIRS)
     curseforgepack.apply(root, spec.modpack_version, http, "key")

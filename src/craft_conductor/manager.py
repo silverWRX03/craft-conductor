@@ -36,6 +36,7 @@ from .config import Config
 from .http import HttpClient, HttpError, sha1_file
 from .java import JavaManager
 from .loaders import Loader, Runtime, get_loader
+from .loaders.base import version_key
 from .lock import Lock
 from .minecraft import Mojang
 from .mods import ModFile, ModProvider, hold, providers_for
@@ -1066,6 +1067,9 @@ class Manager:
                 held = self.config.server.loader_version
                 if e.status not in (400, 404) or not held or held != plan.loader_version or held not in e.url:
                     raise
+                if self.loader.name == "fabric" and version_key(held) < version_key("0.12"):  # (its site has the file for servers since then, #851)
+                    raise UpgradeError(f"Fabric {held} is too old to be set up here (the oldest that works is 0.12): choose another version of "
+                                       "the modpack, or change loader_version in craft-conductor.toml") from e
                 name = LOADER_NAMES.get(self.loader.name, self.loader.name)  # (a modpack's build that was taken down, #734; Fabric's site says 400)
                 raise UpgradeError(f"{name} {held} isn't available any more: choose another version of the modpack, or change "
                                    "loader_version in craft-conductor.toml") from e
