@@ -12330,5 +12330,15 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1460,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, stop a test server, set eula=false in its eula.txt (in the server folder) and press Start: under What went wrong the Dashboard says that Minecraft's EULA hasn't been accepted. Press Read and accept the EULA, then I accept the EULA: \"EULA accepted\" shows within about a second. Press Start right away: the server starts. Do the same with server-ip set to an address this computer doesn't have (in server.properties) and the button offered for it. Then press Check my setup: Windows Firewall's line is still there. (#842)",
+    "type": "Core",
+    "tags": [
+      "windows"
+    ],
+    "source": "added-in-git"
   }
 ]

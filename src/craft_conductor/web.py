@@ -5653,7 +5653,8 @@ class Api:
         return {"ok": True, "message": "profiling for 30 seconds; the report's link appears here and in the console"}
 
     # ------------------------------------------------------ Check my setup
-    def _doctor_checks(self):
+    def _doctor_checks(self, firewall: bool = True):
+        """Check my setup's lines. ``firewall``: Windows Firewall's too (reading its rules takes seconds)."""
         from . import doctor
         hub = self.web.hub
         info = hub.self_update_info()
@@ -5662,7 +5663,7 @@ class Api:
                           self_update={"available": True, **info} if info else None,
                           # (the router check is for a server set to Open a port on my router: UPnP forwards only those)
                           upnp=hub.upnp_status() if not hub.is_single and self.m.config.reach_way == "forward" else None,
-                          firewall=self._firewall(share))
+                          firewall=self._firewall(share) if firewall else None)
 
     def _firewall_ports(self, share: dict | None) -> list[dict]:
         """What should get through Windows Firewall: the Minecraft port (Java listens on it) and
@@ -5735,7 +5736,8 @@ class Api:
         action = str(b.get("action", ""))
         if action not in doctor.FIXES:
             raise ApiError(400, "unknown fix")
-        offered = {c.action for c in self._doctor_checks()}
+        # (the firewall's rules are read for its own buttons only: a Start pressed meanwhile was refused for the EULA, #842)
+        offered = {c.action for c in self._doctor_checks(firewall=action.startswith("firewall"))}
         if action not in offered:
             raise ApiError(409, "that's already fine: press Check again")
         if action in ("eula", "port", "server-ip", "online-mode"):  # (they write the server's files)
@@ -5918,7 +5920,9 @@ class Api:
             message = "Ping is off: Craft Conductor takes its helper off the server at the next start"
         else:  # backups: the page opens them
             return {"ok": True, "message": ""}
-        self.d.problem = {**problem, "fixed": message}
+        now = self.d.problem
+        if now is None or now.get("time") == problem.get("time"):  # (another one that came up meanwhile stays)
+            self.d.problem = {**problem, "fixed": message}
         log.info("what went wrong: %s", message)
         return {"ok": True, "message": message}
 
