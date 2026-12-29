@@ -78,7 +78,7 @@ views.backups = () => {
         .filter(Boolean).map((x) => "\n\n" + x).join("");
       const msg = !c || !c.snapshot
         ? tf("Replace the server's files with {name}? Anything since then is lost. (An older backup: afterwards, run an update check to put the mod list right.)", { name: b.name })
-        : undo.length ? tf("Roll the whole server back to {time}? This undoes:", { time: fmtTime(b.time) }) + "\n\n" + undo.slice(0, 12).map((x) => "• " + x).join("\n")
+        : undo.length ? tf("Roll the whole server back to {time}? This undoes:", { time: fmtTime(b.time) }) + "\n\n" + undo.slice(0, 12).map((x) => "• " + t(x)).join("\n")
           + (undo.length > 12 ? "\n• " + tf("…and {n} more", { n: undo.length - 12 }) : "") + (noWorld ? "" : "\n\n" + t("World changes since then are lost too."))
           : noWorld ? tf("Roll the whole server back to {time}? Nothing that this backup holds has changed since then.", { time: fmtTime(b.time) })
           : tf("Roll the whole server back to {time}? Nothing but the world has changed since then; world changes since then are lost.", { time: fmtTime(b.time) });

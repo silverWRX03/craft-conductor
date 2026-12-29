@@ -26,6 +26,7 @@ def test_the_question_says_what_isnt_in_the_backup(hub_env):
         snapshots.record(path, m)
         note = json.loads(snapshots.note_path(path).read_text(encoding="utf-8"))
         note["minecraft"] = "1.20.1"  # (as if made before an update)
+        note["configs"], note["toml"] = {"config/lithium.properties": "0" * 40}, "# other settings\n"
         snapshots.note_path(path).write_text(json.dumps(note), encoding="utf-8")
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_roll_back_question.cjs")), client.base],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=110,
