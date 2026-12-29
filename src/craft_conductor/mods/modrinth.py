@@ -32,24 +32,25 @@ class ModrinthProvider(ModProvider):
         return Project(source=self.source, id=p["id"], slug=p["slug"], name=p["title"],
                        server_side=p.get("server_side", "unknown"), client_side=p.get("client_side", "unknown"))
 
-    def find_same(self, project: Project) -> Project | None:
+    def find_same(self, project: Project, among: frozenset[str] = frozenset()) -> Project | None:
+        right = lambda p: same_project(project, p) and (not among or bool(among & {p.id, p.slug}))  # noqa: E731
         try:
             # (the other site's slug goes in the address: a plain name only, never "." or "..")
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}", project.slug or ""):
                 try:
                     found = self.project(project.slug)
-                    if same_project(project, found):
+                    if right(found):
                         return found
                 except ModError:
                     pass  # no project with that slug here
             data = self.http.get_json(f"{API}/search", params={
-                "query": project.name, "limit": 5, "facets": json.dumps([["project_type:mod"]])})
+                "query": project.name, "limit": 20 if among else 5, "facets": json.dumps([["project_type:mod"]])})
         except HttpError as e:
             raise ModError(f"couldn't search Modrinth: {e}") from e
         for hit in data.get("hits", []):
             found = Project(source=self.source, id=hit["project_id"], slug=hit.get("slug", ""), name=hit.get("title", ""),
                             server_side=hit.get("server_side", "unknown"), client_side=hit.get("client_side", "unknown"))
-            if same_project(project, found):
+            if right(found):
                 return found
         return None
 
