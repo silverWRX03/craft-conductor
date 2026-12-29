@@ -47,6 +47,14 @@ def leaves(site: CurseForge, pid: int) -> None:
         del site.http.json[f"{cf.API}/mods/{path}"]
 
 
+def loses_its_name(site: CurseForge, pid: int, file: bool = False) -> None:
+    """What the real CurseForge does with a mod that's taken off: it still answers, without a name, and its file has no
+    address (with ``file``: it still has one)."""
+    site.mods[pid].update(name=f"project-{pid}", slug=f"project-{pid}")
+    if not file:
+        site.files[pid]["downloadUrl"] = None
+
+
 @pytest.fixture
 def site(http, modrinth):
     http.json["https://api.modrinth.com/v2/search"] = {"hits": [], "total_hits": 0}
@@ -93,6 +101,36 @@ def test_the_pack_goes_on_without_it(make_config, http, site, caplog, server_pac
     assert update(m).ok and jars(m) == {"core-1.0.jar"}
 
 
+@pytest.mark.parametrize("server_pack", [None, ["core-1.0.jar"]], ids=["no server pack", "a server pack"])
+def test_the_real_curseforge_still_answers_for_a_gone_mod(make_config, http, site, caplog, server_pack):
+    """It was asked for by hand as "project-99", with a link that leads nowhere, and the server couldn't be made (#849)."""
+    loses_its_name(site, 99)
+    version = publish(site, 9001, [(11, 110), (99, 990)], server_pack)
+    info = curseforgepack.preview(http, "key", version)
+    assert [(x["name"], bool(x.get("gone"))) for x in info["mods"]] == [("Core Mod", False), ("Short Lived 1.0", True)]
+    assert handdownload.needed(http, "key", "fabric", "1.21.1", [], version) == []
+    m, out = made(make_config, http, version)
+    assert out["unavailable"] == ["Short Lived 1.0"] and out["friends"] == [] and m.config.client.mods == []
+    assert "Short Lived 1.0 isn't on CurseForge any more: the server is set up without it" in caplog.text
+    assert m.config.modpack.name == "Big Pack 9001"
+    assert update(m).ok and jars(m) == {"core-1.0.jar"}
+
+
+def test_a_mod_without_a_name_whose_file_is_still_there_is_installed(make_config, http, site):
+    loses_its_name(site, 99, file=True)
+    version = publish(site, 9001, [(11, 110), (99, 990)])
+    assert [(x["name"], bool(x.get("gone"))) for x in curseforgepack.preview(http, "key", version)["mods"]] == [("Core Mod", False), ("Short Lived 1.0", False)]
+    m, out = made(make_config, http, version)
+    assert not out["unavailable"] and update(m).ok and jars(m) == {"core-1.0.jar", "short-1.0.jar"}
+
+
+def test_one_that_must_be_fetched_by_hand_isnt_gone(http, site):
+    """It has its name and page: only its maker doesn't let programs download it."""
+    site.files[99]["downloadUrl"] = None
+    version = publish(site, 9001, [(11, 110), (99, 990)])
+    assert [(x["name"], x["manual"], bool(x.get("gone"))) for x in curseforgepack.preview(http, "key", version)["mods"]][1] == ("Short Lived", True, False)
+
+
 @pytest.mark.parametrize("told", [False, True], ids=["its file gone too", "its file still told"])
 def test_the_pack_keeps_its_own_name(make_config, http, site, told):
     """It was called after the mod that's gone (#774)."""
@@ -126,6 +164,21 @@ def test_a_pack_update_never_takes_it_off_the_server(make_config, http, site):
     assert jars(m) == {"core-1.0.jar", "short-1.0.jar"}
     cfg = configmod.load(m.config.root)
     assert [x.id for x in cfg.mods] == ["11", "99"] and cfg.modpack.version == "9001" and cfg.client.mods == []
+
+
+@pytest.mark.parametrize("fid", [990, 999], ids=["the same file", "another file"])
+def test_a_pack_update_keeps_one_that_lost_its_name(make_config, http, site, fid):
+    """As the real CurseForge tells it (#849): the file that's here stays, and the rest of the update goes in."""
+    m, _ = made(make_config, http, publish(site, 9001, [(11, 110), (99, 990)]))
+    assert update(m).ok and jars(m) == {"core-1.0.jar", "short-1.0.jar"}
+    loses_its_name(site, 99)
+    publish(site, 9003, [(11, 110), (22, 220), (99, fid)])
+    p = packupdate.plan(m, packupdate.open_version(m, "9003"))
+    assert p.remove == [] and p.move == [] and p.friends_add == [] and [x.key for x in p.add] == ["curseforge:22"]
+    packupdate.run(daemon_of(m), "9003")
+    cfg = configmod.load(m.config.root)
+    assert jars(m) == {"core-1.0.jar", "extra-1.0.jar", "short-1.0.jar"}
+    assert cfg.modpack.version == "9003" and "99" in [x.id for x in cfg.mods]
 
 
 def test_one_you_removed_stays_removed(make_config, http, site):
