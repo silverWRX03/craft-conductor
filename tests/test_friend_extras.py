@@ -95,17 +95,22 @@ def test_the_server_moves_to_a_new_minecraft(tmp_path, http, modrinth):
     assert kept["enabled"] is False and kept["filename"] == "Faithful.zip"  # the old file, switched off
 
 
-def the_game_has_on(options, fits):
-    """The packs that are on once Minecraft has started, by its own rules (Options.loadSelectedResourcePacks): ``fits`` says
-    whether it finds that Faithful.zip fits it."""
+def the_game_has_on(options, fits, fabric, starts=1):
+    """The packs that are on once Minecraft has started (``starts`` times), by its own rules (Options.loadSelectedResourcePacks,
+    and with Fabric API DefaultResourcePackStorage.process): ``fits`` says whether it finds that Faithful.zip fits it."""
     lists = {k: json.loads(v) for k, _, v in (line.partition(":") for line in options.read_text().splitlines()) if k.endswith("esourcePacks")}
-    marked, on = lists.get("incompatibleResourcePacks", []), []
-    for name in lists["resourcePacks"]:
-        ok = fits or name != "file/Faithful.zip"
-        if ok and name in marked:
-            marked.remove(name)  # ("Removed resource pack ... from incompatibility list because it's now compatible")
-        elif (ok or name in marked) and name not in on:
-            on.append(name)
+    marked, named = lists.get("incompatibleResourcePacks", []), lists["resourcePacks"]
+    for _ in range(starts):
+        on = []
+        for name in (named := list(dict.fromkeys(named)) if fabric else named)[:]:
+            pack = name if name == "vanilla" or name.startswith("file/") else f"file/{name}"
+            ok = fits or pack != "file/Faithful.zip"
+            if not ok and name not in marked:
+                named.remove(name)  # ("Removed resource pack ... from options because it is no longer compatible")
+            elif ok and name in marked:
+                marked.remove(name)  # ("... from incompatibility list because it's now compatible")
+            elif pack not in on:
+                on.append(pack)
     return on
 
 
@@ -153,7 +158,8 @@ def test_a_pack_without_a_build_stays_and_is_asked_about_once(tmp_path, http, mo
     for _ in range(2):
         assert update("1.21.3") == [] and (game / file).is_file() and is_on()
         if kind == "resourcepack":  # (whether it fits or not: the game knows, #834)
-            assert [the_game_has_on(game / "options.txt", fits) for fits in (False, True)] == [["vanilla", "file/Faithful.zip"]] * 2
+            assert [the_game_has_on(game / "options.txt", fits, fabric, starts) for fits in (False, True) for fabric in (False, True)
+                    for starts in (1, 2)] == [["vanilla", "file/Faithful.zip"]] * 8
     if kind == "resourcepack":  # (the game drops one made for another Minecraft from its list otherwise)
         assert 'incompatibleResourcePacks:["file/Faithful.zip"]' in (game / "options.txt").read_text()
     # Another new Minecraft is another question; and a build for it later comes as usual.
@@ -284,7 +290,7 @@ def test_an_odd_list_in_the_games_settings_counts_as_none(tmp_path, key, odd):
     (tmp_path / "options.txt").write_text(f"a:1\n{key}:{odd}\nb:2\n")
     friendextras.enable_packs(tmp_path, [{"folder": "resourcepacks", "filename": "F.zip", "enabled": True, "unfit": True}])
     lines = (tmp_path / "options.txt").read_text().splitlines()
-    assert sorted(lines) == ["a:1", "b:2", 'incompatibleResourcePacks:["file/F.zip"]', 'resourcePacks:["vanilla","file/F.zip","file/F.zip"]']
+    assert sorted(lines) == ["a:1", "b:2", 'incompatibleResourcePacks:["file/F.zip"]', 'resourcePacks:["vanilla","F.zip","file/F.zip"]']
 
 
 def test_friend_page_extras(tmp_path, http, modrinth):
