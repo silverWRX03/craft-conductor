@@ -2771,6 +2771,7 @@
   "Open your router's page in a browser. It's usually ": "Ouvrez la page de votre box dans un navigateur. C'est généralement ",
   "Opening…": "Ouverture…",
   "Opening… (Cloudflare can take half a minute)": "Ouverture… (Cloudflare peut prendre une demi-minute)",
+  "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times.": "Cette adresse peut mettre quelques minutes à fonctionner : Cloudflare est lent avec les nouvelles aux heures de pointe.",
   "Or click to choose them. Each file is checked against CurseForge's checksum, so it doesn't matter what it's called.": "Ou cliquez pour les choisir. Chaque fichier est vérifié avec la somme de contrôle de CurseForge, son nom n'a donc pas d'importance.",
   "Or just download them: while it waits, Craft Conductor finds them in this computer's Downloads folder by itself. Saved somewhere else? ": "Ou téléchargez-les simplement : pendant qu'il attend, Craft Conductor les trouve tout seul dans le dossier Téléchargements de cet ordinateur. Enregistrés ailleurs ? ",
   "PASSWORD": "PASSWORD",

@@ -370,7 +370,9 @@ function closeModManager(instant = false) {
   setTimeout(() => backdrop.remove(), 220);
 }
 function refreshModManager(owner) {
-  if (modManagerOpen && (!owner || modManagerOpen.owner === owner)) modManagerOpen.render();
+  if (!modManagerOpen || owner && modManagerOpen.owner !== owner) return;
+  // (not under an open version list, or it would forget the version just picked: it's drawn again when the list closes, #863)
+  if (!modManagerOpen.backdrop.querySelector(".version-picker")) modManagerOpen.render();
 }
 function openModManager({ title, description = "", owner = "", getItems, getHeader = null, onChange = null, onClose = null, footer = null, empty = "No mods selected.", showCounts = true, focusProblem = true }) {
   closeModManager(true);

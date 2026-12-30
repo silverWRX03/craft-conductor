@@ -2771,6 +2771,7 @@
   "Open your router's page in a browser. It's usually ": "ब्राउज़र में अपने राउटर का पेज खोलें। आमतौर पर यह है ",
   "Opening…": "खुल रहा है…",
   "Opening… (Cloudflare can take half a minute)": "खुल रहा है… (Cloudflare को आधा मिनट लग सकता है)",
+  "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times.": "इस पते को काम करने में कुछ मिनट लग सकते हैं: व्यस्त समय में नए पतों के साथ Cloudflare धीमा होता है।",
   "Or click to choose them. Each file is checked against CurseForge's checksum, so it doesn't matter what it's called.": "या उन्हें चुनने के लिए क्लिक करें। हर फ़ाइल CurseForge के चेकसम से जाँची जाती है, इसलिए उसका नाम कुछ भी हो, फ़र्क नहीं पड़ता।",
   "Or just download them: while it waits, Craft Conductor finds them in this computer's Downloads folder by itself. Saved somewhere else? ": "या बस उन्हें डाउनलोड करें: इंतज़ार के दौरान Craft Conductor उन्हें इस कंप्यूटर के Downloads फ़ोल्डर में खुद ढूँढ लेता है। कहीं और सहेजा? ",
   "PASSWORD": "PASSWORD",

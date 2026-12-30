@@ -259,6 +259,7 @@ function outsideChooser(strong, changed = null, kept = {}) {
       action = cf.address ? h("div", {},
         h("div", { class: "notice warn small" }, "On the internet until ", ends, ": ",
           h("a", { href: cf.address, target: "_blank", rel: "noopener noreferrer" }, h("strong", {}, cf.address))),
+        h("p", { class: "small muted" }, "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times."),
         h("div", { class: "row mt-s" }, h("button", { class: "btn small ghost", onclick: () => navigator.clipboard.writeText(cf.address).then(() => toast("Copied")) }, "Copy"),
           h("button", { class: "btn small danger", onclick: cfStop }, "Stop now")))
         : h("p", { class: "small muted" }, "Opening…");

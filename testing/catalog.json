@@ -12410,5 +12410,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1470,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a server with a few mods, open the Mods page, and while it says that it's checking the mods (a big modpack takes longest) press Manage Mods, then Change version at a mod, and pick an older version. Wait until the check is through. The older version is still picked. Press Use this version: the mod says held at that version. Pick Newest again in the same way: the tag is gone. (#863)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]

@@ -55,6 +55,12 @@ const assert = require('node:assert/strict');
   assert.ok(withBeta.some((o) => o.startsWith('0.9.0-beta · Beta') && o.includes('made for Minecraft 1.21.2')), withBeta.join('\n'));
   await picker.locator('select').selectOption({label: withBeta.find((o) => o.startsWith('0.9.0-beta'))});
   assert.match(await picker.innerText(), /not 1\.21\.1: it may not start/);
+  // The check gets on and draws the list of mods again: the version picked stays picked (#863).
+  const picked = await picker.locator('select').inputValue();
+  assert.ok(picked);
+  await page.evaluate(() => { refreshModManager('server-mods'); refreshModManager(); });
+  assert.equal(await picker.locator('select').inputValue(), picked);
+  assert.match(await picker.innerText(), /not 1\.21\.1: it may not start/);
   await picker.getByRole('button', {name: 'Cancel', exact: true}).click();
   await picker.waitFor({state: 'detached'});
 
