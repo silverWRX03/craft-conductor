@@ -428,6 +428,23 @@ class Test {
     const got = game ? folder(path.join(game, 'mods')) : {}; log(`friend ${who}: exit ${r.code},`, Object.keys(got).join(', ') || 'no mods'); if (r.code) log(flat(out).slice(-600));
     return { code: r.code, out, mods: got, game };
   }
+  // The same friend with Prism instead (its folder, a stub in the place of its program), on the friend's page, as a person: only Prism ticked, a shader picked when asked for.
+  async prismFriend(who, { shader = '', here = (x) => x, sid = this.sid } = {}) {
+    const c = await this.get('/api/client', sid), link = here((c.links || {}).local || ''), home = path.join(DIR, 'friends', `${this.id}-${who}`), w = (...p) => path.join(home, ...p), prism = w('_appdata', 'PrismLauncher');
+    for (const d of ['home', '_appdata/.minecraft', '_appdata/PrismLauncher/instances', '_local/Programs/PrismLauncher', '_user', 'pf', 'pf86']) fs.mkdirSync(w(d), { recursive: true });
+    fs.copyFileSync(path.join(HELP, 'stub', 'stub.exe'), w('_local', 'Programs', 'PrismLauncher', 'prismlauncher.exe')); fs.writeFileSync(path.join(prism, 'prismlauncher.cfg'), '[General]\nConfigVersion=1.2\nInstanceDir=instances\n');
+    const env = { ...process.env, CRAFT_CONDUCTOR_HOME: w('home'), APPDATA: w('_appdata'), LOCALAPPDATA: w('_local'), USERPROFILE: w('_user'), ProgramFiles: w('pf'), 'ProgramFiles(x86)': w('pf86'), BROWSER: path.join(HELP, 'stub', 'stub.exe'), STUB_LOG: w('opened.log') };
+    const p = require('node:child_process').spawn(EXE, ['join', link], { env, cwd: home, windowsHide: true, stdio: 'ignore' }), url = () => { try { const d = JSON.parse(fs.readFileSync(w('_appdata', '.minecraft', 'craft-conductor', 'join-running.json'), 'utf8')); return `http://127.0.0.1:${d.port}/${d.token}/`; } catch { return ''; } };
+    const page = await this.page.context().browser().newPage({ locale: 'en-US', viewport: { width: 1280, height: 950 } });
+    try {
+      await this.until("the friend's page", url, 90, 400); await page.goto(url()); await page.waitForSelector('input[name=launcher]', { timeout: 60000 }); for (const x of await page.locator('input[name=launcher]').all()) await x.setChecked((await x.getAttribute('value')) === 'prism');
+      if (shader) { await page.getByRole('button', { name: 'Shaders' }).click(); const j = page.locator('.jpanel'); await j.waitFor(); await j.locator('input[type=search]').fill(shader); const row = j.locator('.result', { has: page.locator('.name', { hasText: shader }) }).first(); await row.waitFor({ timeout: 150000 }); await sleep(1500); await row.locator('input[type=checkbox]').check(); await sleep(2500); await j.getByRole('button', { name: /^Add selected/ }).click(); await sleep(6000); await j.getByRole('button', { name: 'Done' }).click(); }
+      await page.getByRole('button', { name: 'Add to my launchers' }).click(); await sleep(1500);
+      for (let i = 0; i < 600; i++) { if (await page.locator('.modal-backdrop').count()) { log('  asked:', flat(await page.locator('.modal-backdrop').innerText()).slice(0, 300)); await page.locator('.modal-backdrop button').first().click(); } if (!(await page.evaluate(() => setupRunning)) && (await page.locator('#results > ul > li').count())) break; await sleep(1000); }
+      const said = flat(await page.locator('#results').innerText()); await page.screenshot({ path: path.join(OUT, 'shots', `${this.id}-prism-friend.png`), fullPage: true }); const i = fs.readdirSync(path.join(prism, 'instances')).find((x) => /^craft-conductor-/.test(x)), g = path.join(prism, 'instances', i || '?', '.minecraft'), list = (x) => (fs.existsSync(path.join(g, x)) ? fs.readdirSync(path.join(g, x)) : []);
+      log('friend in Prism:', said.slice(0, 200)); return { said, prism, mods: i ? folder(path.join(g, 'mods')) : {}, shaders: list('shaderpacks').filter((x) => x.endsWith('.zip')) };
+    } finally { const u = url(); if (u) await fetch(u + 'api/quit', { method: 'POST', body: '{}', headers: { 'X-CRAFT-CONDUCTOR': '1', 'Content-Type': 'application/json' } }).catch(() => {}); await page.close(); for (let i = 0; i < 40 && p.exitCode === null; i++) await sleep(500); if (p.exitCode === null) p.kill(); }
+  }
   // ---- this server's Java, and the panel itself
   // The server's own Java, by the note the program keeps of each start (server-process.json; its command line names no folder of the server). One seen before is looked for
   // too, by its number and the moment it began, as the note goes when the program thinks it has ended.

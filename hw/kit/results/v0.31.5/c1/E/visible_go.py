@@ -13,10 +13,10 @@ closes its game and Prism. The owner's own Prism and its folder are never used: 
 from elib import *
 from prep import FUN
 PRISM = json.loads(os.environ.get("VISIBLE_PRISM", "null")) or [str(Path(os.environ["LOCALAPPDATA"]) / "Programs" / "PrismLauncher" / "prismlauncher.exe")]
-DIR = BASE / "friends" / "visible" / "_appdata" / "PrismLauncher"
+DIR = Path(os.environ.get("VISIBLE_DIR") or BASE / "friends" / "visible" / "_appdata" / "PrismLauncher")
 LOOK, JOIN = int(os.environ.get("LOOK", "600")), int(os.environ.get("JOIN", "240"))
 # (the Java of my test home: Windows Firewall knows it already, so the Multiplayer screen brings up no question of Windows')
-JAVA = next((HOME / ".craft-conductor" / "java" / "25").rglob("java.exe"))
+JAVA = Path(os.environ["VISIBLE_JAVA"]) if "VISIBLE_JAVA" in os.environ else next((HOME / ".craft-conductor" / "java" / "25").rglob("java.exe"))
 
 
 def look(line): print("\nLOOK: " + line + "\n", flush=True)

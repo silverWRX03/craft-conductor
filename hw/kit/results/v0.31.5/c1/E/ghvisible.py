@@ -8,14 +8,14 @@ from pathlib import Path
 B = Path(__file__).parent; F = B / "friends"; F.mkdir(exist_ok=True); PR = F / "prism12"
 DEMO = sys.argv[1:] == ["demo"]  # (this script again as a process of its own: it answers Prism's questions while the first one waits)
 get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "mod-test-script/1.0"}), timeout=300).read()
-if not DEMO: zipfile.ZipFile(io.BytesIO(get("https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Windows-MSVC-12.0.0.zip"))).extractall(PR)
+if not DEMO and not (PR / "prismlauncher.exe").exists(): zipfile.ZipFile(io.BytesIO(get("https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Windows-MSVC-12.0.0.zip"))).extractall(PR)
 os.environ["VISIBLE_PRISM"] = json.dumps([str(PR / "prismlauncher.exe")]); os.environ.setdefault("LOOK", "20"); os.environ["GALLIUM_DRIVER"] = "llvmpipe"
 import pywinauto  # noqa: E402
 from pywinauto import Desktop  # noqa: E402
 from PIL import ImageGrab  # noqa: E402
 from elib import *  # noqa: E402
 from prep import FUN  # noqa: E402
-if not (B / "friends" / "visible").exists(): raise SystemExit("visible.py must have run first: it makes the friend's folder and the servers")
+if "VISIBLE_DIR" not in os.environ and not (B / "friends" / "visible").exists(): raise SystemExit("visible.py must have run first: it makes the friend's folder and the servers")
 import visible_go as go  # noqa: E402
 
 
@@ -32,7 +32,7 @@ DIR = go.DIR
 
 def java():
     """The Java of the home with Mesa's OpenGL beside it: these computers have no graphics card."""
-    j = F / "java25"; shutil.copytree(go.JAVA.parents[1], j); z = F / "mesa.7z"; z.write_bytes(get("https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z"))
+    j = F / "java25"; shutil.rmtree(j, ignore_errors=True); shutil.copytree(go.JAVA.parents[1], j); z = F / "mesa.7z"; z.write_bytes(get("https://github.com/pal1000/mesa-dist-win/releases/download/26.3.3/mesa3d-26.3.3-release-msvc.7z"))
     subprocess.run(["7z", "x", "-y", f"-o{F / 'mesa'}", str(z)], check=True, capture_output=True)
     for x in (F / "mesa" / "x64").glob("*.dll"): shutil.copy2(x, j / "bin")
     return j / "bin" / "java.exe"
@@ -135,7 +135,7 @@ def demo():
 
 
 def part(name, f):
-    d = subprocess.Popen([sys.executable, __file__, "demo"], cwd=B, creationflags=NW) if name not in ("names", "memory") else None; say("--- part", name)
+    d = subprocess.Popen([sys.executable, str(B / "ghvisible.py"), "demo"], cwd=B, creationflags=NW) if name not in ("names", "memory") else None; say("--- part", name)
     try: f()
     except BaseException as e: say("  PART", name, "didn't end:", repr(e)[:500]); traceback.print_exc(file=sys.stdout); shot(f"gh-{name}-stuck"); dump(f"{name}-stuck")
     finally:

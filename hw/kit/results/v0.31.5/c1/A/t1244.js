@@ -1,7 +1,7 @@
 // 1244: two packs with mods only players run, some of them from GitHub. The real EnhancedMC Vanilla 2.3.0 up to the friend's last page (its newer versions can't be downloaded: Modrinth sends another file for RailOptimization-1.2.jar than it lists), then my own CC-Test Other Sites Pack 1.0 -> 1.1 (real mods) for all of it. A friend's setup with a stub for Prism (it opens nothing); the game itself isn't started here.
 const { run, slot, quiet, log, fs, check, verdict, OUT, A, has, short } = require('./lib.js'); const { Friend } = require('./friend.js');
 const site = (l) => /github|gitlab/i.test(l), base = (x) => decodeURIComponent(x.split('/').pop());
-const P = require('./lib.js').ports(2), only1 = process.argv[2] || '';
+const G = require('E:/craft-conductor/results/v0.31.5/c1/E/ghgame.js'); const { HOME, py } = require('./lib.js'); const P = require('./lib.js').ports(2), only1 = process.argv[2] || '';
 run('1244', async (u) => {
   const { page } = u, used = [], unseen = ['Put those files in the instance\'s mods folder: Minecraft joins (needs the real game with an account)'];
   for (const [L, search, title, FROM, TO, port] of [['real', 'enmcv', /enhancedmc vanilla|enmcv/i, 'v2.3.0', '', P[0]], ['own', 'cc-test other sites', 'CC-Test Other Sites Pack', '1.0', '1.1', P[1]]].filter((x) => !only1 || x[0] === only1)) {
@@ -18,7 +18,7 @@ run('1244', async (u) => {
   const c = f1.c.enabled && (f1.c.links || {}).local ? f1.c : await u.api('/api/client', { enabled: true }, id); const F = new Friend('t1244-' + L);
   const over = async () => { let a = await F.add(); if (a.asked) { log('asked', a.asked); await F.page.locator('.modal-backdrop button').first().click(); a = await F.add(); } return a; }, result = (a) => { const w = Friend.words(a); return { result: w.setup, says: w.says, warned: w.warned }; }, READY = [(x) => /: ready$/i.test(x.result), { result: 'Prism Launcher: failed', says: '' }];
   try {
-    await F.join(c.links.local); await F.shot(`t1244-${L}-friend-page`); const a = await over(); await F.shot(`t1244-${L}-friend-done`); fs.writeFileSync(`${OUT}/t1244-${L}-friend.txt`, a.text || ''); check(`${L}: the friend's setup`, result(a), ...READY);
+    await F.join(G.GH ? G.here(c.links.local) : c.links.local); await F.shot(`t1244-${L}-friend-page`); const a = await over(); await F.shot(`t1244-${L}-friend-done`); fs.writeFileSync(`${OUT}/t1244-${L}-friend.txt`, a.text || ''); check(`${L}: the friend's setup`, result(a), ...READY);
     const have = F.mods(), missing = (l) => only.filter((x) => !gh.includes(x) && !l.includes(x)); check(`${L}: the friend's mods folder: the pack's own files for players that aren't there`, { files: have.length, missing: missing(have) }, (x) => x.files > 5 && !x.missing.length, { files: 80, missing: [only[0]] });
     const theirs = a.links.filter((l) => site(l[1])), page2 = (/download these yourself/i.exec(a.text || '') || [''])[0]; check(`${L}: the last page`, { heading: page2, links: theirs.map((l) => base(l[1])).sort() }, (x) => has(x.heading, 'download these yourself') && x.links.length === gh.length && x.links.every((l) => gh.includes(l)), { heading: '', links: gh });
     if (!TO) { await F.quit(); await u.remove(id); continue; }
@@ -36,6 +36,10 @@ run('1244', async (u) => {
     const f3 = await friends('friends-updated'), old = F.mods(), want = f3.c.pack.mods.map((m) => m.filename).filter(Boolean); await F.join(); await F.shot(`t1244-${L}-friend-again`); await F.page.locator('ul.list li').first().getByRole('button', { name: 'Update' }).click(); await F.page.locator('.join-head h1').waitFor(); const b = await over(); await F.shot(`t1244-${L}-friend-updated`); check('the friend\'s update', result(b), ...READY);
     const now = F.mods(), gone = old.filter((x) => !now.includes(x)); check('the friend\'s mods folder after it', { before: old.length, now: now.length, 'new ones': now.filter((x) => !old.includes(x)).length, 'old ones gone': gone.length, 'files friends should get': want.length, missing: want.filter((x) => !now.includes(x)), 'neither in the pack nor mine': now.filter((x) => !want.includes(x) && x !== name) }, (x) => x['files friends should get'] > 5 && !x.missing.length && !x['neither in the pack nor mine'].length && x['new ones'] > 0 && x['old ones gone'] > 0, { 'files friends should get': 80, missing: [], 'neither in the pack nor mine': [old[0]], 'new ones': 1, 'old ones gone': 0 });
     check('the file I added, at the friend\'s', now.filter((x) => x === name), (x) => x.length === 1, []); await F.quit();
+    if (G.GH) {  // the files from other sites put in the mods folder, and the real game joins
+      const put = []; for (const l of b.links.filter((l) => site(l[1]))) { const n = base(l[1]); if (F.mods().includes(n)) continue; fs.writeFileSync(`${F.game()}/mods/${n}`, Buffer.from(await (await fetch(l[1])).arrayBuffer())); put.push(n); }
+      py(['-c', `import sys;sys.path.insert(0,'E:/craft-conductor/helpers');import kit0315 as k;k.for_bots('A','${id}')`]); slot.take('1244'); await u.start(id); const major = [21, 25].find((x) => fs.existsSync(`${HOME}/.craft-conductor/java/${x}`)); const g = await G.game({ prism: F.dir + '/_appdata/PrismLauncher', part: 'test-1244', java: G.java(HOME, major), name: 't1244', more: [`server=${u.server(id)}/logs/latest.log`], shots: OUT + '/shots', log }); await u.stop(id); slot.free('1244');
+      check('the last page\'s files put in the instance\'s mods folder: the real game (its demo) from the real Prism joins', { put, loading: g.loading, joined: g.joined, said: g.said }, (x) => x.put.length > 0 && (x.joined || []).length > 0, { put: [], joined: [] }); if ((g.joined || []).length) unseen.shift(); }
     await u.remove(id);
   } finally { await F.quit().catch(() => {}); }
   }
