@@ -164,7 +164,9 @@ def settings(part_name, what):
 
 def names():
     """1350: Prism's window, the instance's name and settings."""
-    start(); shot("gh-prism"); seen = {str(x[1]) for x in dump("main")}; go.close_all(); general, java_tab, address = settings("creative", "1350"); t = Test(1350)
+    start(); until = time.time() + 90  # (its main window can take a while: on 12-30 the picture was taken before it was there)
+    while time.time() < until and not any(FUN in str(x[1]) for x in dump("main")): time.sleep(5)
+    shot("gh-prism"); seen = {str(x[1]) for x in dump("main")}; go.close_all(); general, java_tab, address = settings("creative", "1350"); t = Test(1350)
     t.ok("the real Prism 12 shows the instance's whole name", lambda v: any(FUN in x for x in v), sorted(x for x in seen if "creative" in x.lower()))
     t.ok(f"Edit, Settings: the server's address ({address})", lambda v: any(x.endswith(": " + address) for x in v), general); t.ok("Edit, Settings, Java: the memory (4096)", lambda v: any("maxMem" in x and "4096" in x for x in v), java_tab)
     t.unseen("Launch joining the server: in the next line"); t.done("ghvisible.py, gh-prism.png, gh-1350-general.png, gh-1350-java.png")
