@@ -36,7 +36,8 @@ def out(t):
 
 def env(t):
     h = home(t)
-    return {**os.environ, "CRAFT_CONDUCTOR_HOME": str(h), "APPDATA": str(h / "_appdata"), "BROWSER": str(STUB), "STUB_LOG": str(out(t) / "opened.log")}
+    # (without CI, which GitHub sets: Fabric opens no error window when it finds it, so 1471 saw nothing, #865)
+    return {**{k: v for k, v in os.environ.items() if k != "CI"}, "CRAFT_CONDUCTOR_HOME": str(h), "APPDATA": str(h / "_appdata"), "BROWSER": str(STUB), "STUB_LOG": str(out(t) / "opened.log")}
 
 
 def cc(t):
