@@ -94,6 +94,7 @@ its fix will say which version it's in.
 - NeoForge: a mod whose one file is for Forge and NeoForge, with a part for each inside (Mod Sets), was refused as made for Minecraft 1.20.1. NeoForge only loads its own part, and so does the check now (#856).
 - After the setup of a big modpack, the activity had only a line for each mod left: what the setup said about the pack was gone, such as a mod that isn't on CurseForge any more. It's still there now (#857).
 - Windows: an update was undone when another program (an antivirus, say) had one of the old mods' files open for a moment. It waits a few seconds for it now (#858).
+- Mods page: a mod that only a players' mod from CurseForge needs was there twice (#859).
 - A friend's page that was left open (or loaded again) set up the mods and the name the server had when the page was opened, and said that it's ready. It asks the server again now (#855).
 - Resource packs and shaders that a modpack lists as downloads didn't reach your friends, and nothing said so. Friends get them now, on a server you have already too: with their next **Update**. One that can't be downloaded for them is named, with its link. A file of their own with the same name stays as it is, and one that can't be had just now doesn't stop the rest (#715).
 - The same mod could be added from Modrinth and from CurseForge, and then both files were installed. The second one isn't added now, and the message says from which site it's there already. When only the names are the same, it can be another mod: Craft Conductor asks (#717, #848).

@@ -231,11 +231,14 @@ views.mods = () => {
         },
       });
     }
+    // (a mod that only a players' mod needs is among what they get: one row, not another one for "left out" (#859))
+    const theirs = playerItems(seen);
+    for (const x of theirs) if (x.dependency && skipped.has(x.key)) Object.assign(x, { warning: skipped.get(x.key) || "", side: sideFor(x.key) });
     for (const x of r.skipped || []) if (!seen.has(x.key)) items.push({
       key: x.key, name: x.name || x.key, source: x.key.split(":")[0] || "unknown", warning: x.reason, origin: "not installed",
       side: sideFor(x.key),
     });
-    return items.concat(playerItems(seen));
+    return items.concat(theirs);
   };
   // The mods only players get that aren't the server's (a minimap, shaders, your own files for them):
   // friends' download (the Friends page used to list them on their own).
