@@ -5,6 +5,7 @@ on:
     branches: [testing/hw-0315]
 permissions:
   contents: read
+  actions: read
 jobs:
   lost:
     if: contains(github.event.head_commit.message, '[lost]')
@@ -70,7 +71,8 @@ jobs:
         shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          if [ -s hw/run.txt ]; then read -r RUN SHA < hw/run.txt; gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n craft-conductor-windows-x64.exe -D dist; echo "$SHA  dist/craft-conductor-windows-x64.exe" | sha256sum -c -
+          elif [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
           else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
           sha256sum dist/*.exe
       - name: Uninstall tests
@@ -92,7 +94,8 @@ jobs:
         shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          if [ -s hw/run.txt ]; then read -r RUN SHA < hw/run.txt; gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n craft-conductor-windows-x64.exe -D dist; echo "$SHA  dist/craft-conductor-windows-x64.exe" | sha256sum -c -
+          elif [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
           else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
       - name: Commands typed in a command window (issue 809)
         shell: bash
@@ -115,7 +118,8 @@ jobs:
         shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
+          if [ -s hw/run.txt ]; then read -r RUN SHA < hw/run.txt; gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n craft-conductor-windows-x64.exe -D dist; echo "$SHA  dist/craft-conductor-windows-x64.exe" | sha256sum -c -
+          elif [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D dist
           else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mv dist/craft-conductor.exe dist/craft-conductor-windows-x64.exe; fi
       - name: Test 1226
         shell: bash
@@ -134,7 +138,8 @@ jobs:
         shell: bash
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
-          if [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D prog
+          if [ -s hw/run.txt ]; then read -r RUN SHA < hw/run.txt; gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n craft-conductor-windows-x64.exe -D prog; echo "$SHA  prog/craft-conductor-windows-x64.exe" | sha256sum -c -
+          elif [ -s hw/new.txt ]; then gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-windows-x64.exe -D prog
           else pip install -q "pyinstaller>=6.9,<7"; pyinstaller --noconfirm --log-level ERROR packaging/craft-conductor.spec; mkdir prog; mv dist/craft-conductor.exe prog/craft-conductor-windows-x64.exe; fi
           sha256sum prog/*.exe; prog/craft-conductor-windows-x64.exe --version
       - name: The same program calling itself 0.31.6 (for the test that updates to it)
