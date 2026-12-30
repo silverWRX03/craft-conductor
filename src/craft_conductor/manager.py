@@ -42,7 +42,7 @@ from .minecraft import Mojang
 from .mods import ModFile, ModProvider, hold, providers_for
 from .notify import Notifier
 from .planner import LOADER_NAMES, Blocker, Changes, Decision, Plan, Planner, installed, now_players
-from .process import CONSOLE_UTF8, ServerProcess
+from .process import CONSOLE_UTF8, NO_SCREEN, ServerProcess
 from .removal import rmtree
 
 log = logging.getLogger(__name__)
@@ -912,7 +912,7 @@ class Manager:
             from .jvmflags import aikar
             from .stats import heap_bytes
             gc = aikar(heap_bytes(mem, 4))
-        return [java, f"-Xms{mem}", f"-Xmx{mem}", *gc, *CONSOLE_UTF8, *self.config.server.jvm_args, *lock.launch]
+        return [java, f"-Xms{mem}", f"-Xmx{mem}", *gc, *CONSOLE_UTF8, NO_SCREEN, *self.config.server.jvm_args, *lock.launch]
 
     def new_process(self, lock: Lock | None = None) -> ServerProcess:
         s = self.config.server

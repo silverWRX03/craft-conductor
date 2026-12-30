@@ -610,6 +610,9 @@ def test_java_is_told_to_use_utf8_unless_the_server_says_otherwise(tmp_path):
     assert all(flag in argv for flag in CONSOLE_UTF8)
     # A -D in the server's own JVM arguments comes later, so Java uses it.
     assert argv.index("-Dfile.encoding=COMPAT") > argv.index("-Dfile.encoding=UTF-8")
+    # Java is told that there's no screen (Fabric's own error window kept a failed start hanging, #865), before the
+    # server's own arguments too.
+    assert argv.index("-Djava.awt.headless=true") < argv.index("-Dfile.encoding=COMPAT")
 
 
 def test_a_server_that_never_says_its_saved_is_still_copied(tmp_path, monkeypatch, caplog):

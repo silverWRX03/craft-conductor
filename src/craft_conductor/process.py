@@ -50,6 +50,10 @@ _ESCAPES = re.compile(r"\x1b\[[0-9;:?]*[ -/]*[@-~]")
 # A -D in the server's own JVM arguments comes after these, so it still wins.
 CONSOLE_UTF8 = ["-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8",
                 "-Dstdin.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8"]
+# Java is told that there's no screen, as on a Linux server. "nogui" isn't enough: when Fabric fails
+# before it has read its arguments (a damaged server file, say), it opened a window with the error,
+# and the server hung behind it until somebody closed it (#865).
+NO_SCREEN = "-Djava.awt.headless=true"
 
 
 def check_command(command: str) -> None:
