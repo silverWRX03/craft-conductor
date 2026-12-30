@@ -258,10 +258,20 @@ const forget = async (name) => { for (const p of (await api.get('/api/hub/users'
 const linkToken = async (sid) => { const read = () => (/\[client\][\s\S]*?^token\s*=\s*"([^"]+)"/m.exec(fs.readFileSync(toml(sid), 'utf8')) || [])[1]; if (!read()) { await api.post('/api/client', { enabled: true }, sid); await sleep(1500); } if (!read()) await api.post('/api/client/new-link', { days: 7 }, sid); return wait('an invite link', () => read(), 20, 500); };
 const winWatch = (name, sec = 900) => {
   const out = `${OUT}/windows-${name}.txt`; for (const f of [out, out + '.stop']) fs.rmSync(f, { force: true });
-  const p = cp.spawn('python', [`${D}/winwatch.py`, String(sec), out], { windowsHide: true, stdio: 'ignore' });
+  const p = cp.spawn('python', [`${D}/winwatch.py`, String(sec), out, ROOT], { windowsHide: true, stdio: 'ignore' });
   return { p, ready: () => wait('window watcher', () => fs.existsSync(out) && fs.readFileSync(out, 'utf8').includes('watching'), 20, 100),
-    stop: async () => { fs.writeFileSync(out + '.stop', ''); await wait('watcher ends', () => /^done/m.test(fs.readFileSync(out, 'utf8')), 20, 200); const l = fs.readFileSync(out, 'utf8').split('\n'); return { fresh: l.filter((x) => x.startsWith('NEW')), looked: l.find((x) => x.startsWith('done')) }; } };
+    stop: async () => { fs.writeFileSync(out + '.stop', ''); await wait('watcher ends', () => /^done/m.test(fs.readFileSync(out, 'utf8')), 20, 200); const l = fs.readFileSync(out, 'utf8').split(/\r?\n/), all = l.filter((x) => x.startsWith('NEW')); return { all, fresh: all.map((x) => x.split(' | from ')[0]), looked: l.find((x) => x.startsWith('done')) }; } };
 };
+// Whose each new window is (the lines of winWatch().stop().all). ours: a program of the test folder (*), one that such a program started, or one below a pid of
+// `roots`. unclear: nobody can say (it ended before it could be asked; a black window shown by Windows Terminal, which Windows starts itself; a console
+// program whose starter has ended). others: everything else, the programs of the person at this PC.
+const whose = (all, roots = []) => { const r = { ours: [], unclear: [], others: [] }; for (const x of all) {
+  const [line, up = 'gone'] = x.split(' | from '), c = up.trim().split('<').map((y) => { const m = /^(.*?):(\d+)(\*?)$/.exec(y); return m ? { name: m[1].toLowerCase(), pid: +m[2], own: !!m[3] } : null; });
+  const tool = (y) => /^(cmd|powershell|pwsh|conhost|python|pythonw|py|java|javaw|tasklist|taskkill|netsh|reg|wmic|where|sc|schtasks|icacls)\.exe$/.test(y.name), first = c[0];
+  if (c.some((y) => y && (y.own || roots.includes(y.pid)))) r.ours.push(x);
+  else if (!first || (/^(windowsterminal|openconsole|wt)\.exe$/.test(first.name) && !(c[1] && c[1].name === 'explorer.exe')) || (tool(first) && c.every((y) => !y || tool(y)))) r.unclear.push(line);
+  else r.others.push(line);
+} return r; };
 // The program in a terminal, for this home (hidden)
 const cli = (args, cwd) => { const e = { ...process.env, CRAFT_CONDUCTOR_HOME: HOME, APPDATA: `${HOME}/_appdata`, BROWSER: `${ROOT}/helpers/stub/stub.exe`, STUB_LOG: `${D}/opened.log` };
   const r = cp.spawnSync(EXE, args, { windowsHide: true, encoding: 'utf8', env: e, cwd: cwd || HOME, timeout: 120000, input: '' }); return { code: r.status, out: ((r.stdout || '') + (r.stderr || '')).trim() }; };
@@ -314,4 +324,4 @@ const main = async (f) => { try { await f(); } catch (e) { log('FAILED:', e.stac
   } finally { const o = openStarts(Date.now() - process.uptime() * 1000); if (o.length) log('A MINECRAFT LISTENED ON MORE THAN 127.0.0.1:', o);
     if (lanOn) await lan(false).catch((e) => { log('THE PANEL MAY STILL LISTEN ON THE NETWORK:', e.message); process.exitCode = 3; }); await close(); setTimeout(() => process.exit(), 500); } };
 module.exports = { openStarts, guardIp, ROOT, PORT, SHARE, MC, HOME, D, OUT, REAL, EXE, BASE, log, sleep, run, kit, ps, sha, wait, quiet, take, take2, tryTake, holds, free, Api, api, ownerPw, status, idle, stateIs, start, stop, con, events, cmd, servers, find, dir, toml, propsFile, props, setProps,
-  forBots, make, linkToken, winWatch, drums, setHours, cli, older, lithium, lan, listens, invite, regrant, accept, forget, people, note, javaPid, alive, kill, panelPid, panelProcs, killPanel, up, quit, homeJavas, bot, open, signIn, watch, seen, go, text, press, answer, portField, shot, close, ok, checks, result, judged, pill, main, fs, path, cp };
+  forBots, make, linkToken, winWatch, whose, drums, setHours, cli, older, lithium, lan, listens, invite, regrant, accept, forget, people, note, javaPid, alive, kill, panelPid, panelProcs, killPanel, up, quit, homeJavas, bot, open, signIn, watch, seen, go, text, press, answer, portField, shot, close, ok, checks, result, judged, pill, main, fs, path, cp };

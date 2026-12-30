@@ -1,0 +1,28 @@
+// 1260: installed with pip on Python 3.12.6, the computer busy: Check my setup ten times, start and stop three times; the panel stays, no window. Then system.json of the download's report.
+const d = require('./d.js'); const V = `${d.D}/venv1260`, SRC = `${d.D}/src1260`, PY = `${V}/Scripts/python.exe`;
+d.main(async () => {
+  if (!d.fs.existsSync(`${V}/Scripts/craft-conductor.exe`)) { // (from a copy: pip writes in the folder it builds from)
+    d.fs.rmSync(SRC, { recursive: true, force: true }); d.fs.cpSync(process.env.SRC1260 || `${d.ROOT}/build-practice/r7/src`, SRC, { recursive: true, filter: (p) => !/[\\/](\.git|build|videos|node_modules)$/.test(p) });
+    d.log(d.run('python', ['-m', 'venv', V]).slice(-300), d.run(PY, ['-m', 'pip', 'install', '--disable-pip-version-check', d.path.win32.normalize(SRC)]).split('\n').pop());
+  }
+  const ver = d.run(PY, ['--version']), sid = await d.make('Test 1220', 0); d.ok('Python 3.12.0 to 3.12.7', /3\.12\.[0-7]\b/.test(ver), ver); await d.stop(sid);
+  d.log(d.kit('down', 'D')); const env = { ...process.env, CRAFT_CONDUCTOR_HOME: d.path.win32.normalize(d.HOME), APPDATA: d.path.win32.normalize(`${d.HOME}/_appdata`), BROWSER: d.path.win32.normalize(`${d.ROOT}/helpers/stub/stub.exe`), STUB_LOG: d.path.win32.normalize(`${d.D}/opened.log`) };
+  const w = d.winWatch('1260', 1500); await w.ready(); const out = d.fs.openSync(`${d.OUT}/panel1260.out`, 'w'); const hogs = []; let p, ended = null; const ev = [];
+  // (pythonw: no console of its own, so a program it starts without "no window" would show one. Nothing listens beyond 127.0.0.1.)
+  const start = async () => { p = d.cp.spawn(`${V}/Scripts/pythonw.exe`, [`${d.ROOT}/helpers/panel_local.py`, 'start', '--no-browser', '--web-port', String(d.PORT)], { cwd: d.HOME, env, windowsHide: true, stdio: ['ignore', out, out] }); p.on('exit', (c) => { ended = c; }); await d.wait('the pip panel', () => d.api.get('/api/hub'), 90, 700); };
+  try {
+    await start(); const me = await d.api.get('/api/hub'); d.log('panel from pip:', me.version, 'pid', p.pid);
+    d.take('D-1260'); const page = await d.open(); await d.go(page, `#s/${sid}/dashboard`); await page.waitForTimeout(2500);
+    for (let i = 0; i < require('node:os').cpus().length; i++) hogs.push(d.cp.spawn(process.execPath, ['-e', 'const e = Date.now() + 900000; while (Date.now() < e);'], { windowsHide: true, stdio: 'ignore' }));
+    await d.sleep(2000); const cpu = d.ps("(Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average"); d.log('CPU', cpu); let good = 0; const t0 = Date.now();
+    for (let i = 0; i < 10; i++) { await d.press(page, /Check my setup/); await page.locator('#doctor .doctor-item').nth(3).waitFor({ timeout: 120000 }); await page.waitForTimeout(400); if (i === 0) await d.shot(page, '1260-check'); await page.locator('#doctor').getByRole('button', { name: 'Close' }).click(); if (ended === null && (await d.api.get('/api/hub')).version) good++; }
+    d.ok('Check my setup ten times: the panel is there each time', good === 10, `${good} of 10, ${Math.round((Date.now() - t0) / 1000)} s`); let runs = 0;
+    for (let i = 0; i < 3; i++) { await page.click('#btn-start'); await d.stateIs(sid, 'running', 600); await page.waitForTimeout(2500); await page.click('#btn-stop'); await d.answer(page, 'Stop', 1500); await d.stateIs(sid, 'stopped', 300); await page.waitForTimeout(2500); if (ended === null) runs++; d.log('start and stop', i + 1); }
+    d.ok('a server started and stopped three times: the panel is still there', runs === 3 && ended === null, `${runs} of 3`); ev.push(`${ver}, installed with pip, every core busy (${cpu}% CPU): Check my setup ${good} times, start and stop ${runs} times, the panel stayed`);
+  } finally { for (const h of hogs) h.kill(); await d.api.post('/api/hub/quit', {}).catch(() => null); await d.wait('the pip panel closes', () => ended !== null, 200, 700).catch(() => p && d.kill(p.pid)); d.free('D-1260'); }
+  const win = await w.stop(), theirs = win.fresh.filter((x) => /python|craft-conductor|java|cmd|conhost|powershell|WindowsTerminal|OpenConsole|tasklist|wmic|reg\.exe|netsh|already gone/i.test(x)); d.log(win); d.ok('no black window flashed', !theirs.length, `${win.looked}; ${win.fresh.join(' ; ') || 'no new window at all'}`); d.log(d.fs.readFileSync(`${d.OUT}/panel1260.out`, 'utf8').split('\n').filter((l) => /REFUSED|Traceback|Error/.test(l)).slice(0, 5));
+  d.up(); const page = await d.open(); await d.go(page, `#s/${sid}/dashboard`); await page.waitForTimeout(2500); await d.press(page, /Check my setup/); await page.locator('#doctor .doctor-item').nth(3).waitFor({ timeout: 60000 }); const [dl] = await Promise.all([page.waitForEvent('download'), page.locator('#doctor').getByRole('link', { name: /Report for a bug report/ }).click()]); const zip = `${d.OUT}/report1260.zip`; await dl.saveAs(zip);
+  const sys = JSON.parse(d.run('python', ['-I', '-c', 'import sys,zipfile; print(zipfile.ZipFile(sys.argv[1]).read("system.json").decode())', zip])); const reg = d.ps("$k = Get-ItemProperty 'HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion'; \"$($k.CurrentBuildNumber).$($k.UBR) $($env:PROCESSOR_ARCHITECTURE)\"").split(' '); d.fs.rmSync(zip);
+  d.ok("system.json: os is this computer's Windows with its build number", /Windows/.test(sys.os) && sys.os.includes(reg[0].split('.')[0]), `${sys.os} | Windows itself: ${reg[0]}`); d.ok('and machine its processor', sys.machine === reg[1], sys.machine); ev.push(`no window opened (the watcher: ${String(win.looked).trim()}). The download's report: os "${sys.os}", machine "${sys.machine}"; Windows itself says build ${reg[0]}, ${reg[1]}`);
+  d.result(1260, ev.join('; ') + '.', { files: 't1260.js, windows-1260.txt, shots/1260-check.png' });
+});
