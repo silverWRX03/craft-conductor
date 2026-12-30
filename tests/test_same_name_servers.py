@@ -2,6 +2,7 @@
 launcher profile, Prism instance and extras; a setup made before keeps its folder."""
 
 import json
+import shutil
 
 from craft_conductor import clientpack, join
 
@@ -80,3 +81,11 @@ def test_the_friend_app_remembers_both_servers_of_the_same_name(tmp_path, monkey
     ui = joinui.JoinUI(None, mc_dir=mc)
     hosts = {x["code"]: x["host"] for x in ui.info()["remembered"]}
     assert hosts == {a2: "192.168.1.10", b1: "friend-b.example.net"}
+
+
+def test_a_deleted_servers_folder_isnt_made_again(make_config):
+    """Its mods were still being looked at when it was deleted with its files (#862)."""
+    cfg = make_config([])
+    shutil.rmtree(cfg.root)
+    assert clientpack.FRIENDS_ID_FORM.fullmatch(clientpack.friends_id(cfg))
+    assert not cfg.root.exists()

@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 
 TRIES = 8         # builds tried for each mod when looking for a fix
 FIXES = 2         # fixes offered for one problem at most
+SEARCHES = 20     # problems a fix is looked for: each can mean TRIES downloads, and the page waits for all of them (#861)
 
 
 def store_for(m):
@@ -114,12 +115,12 @@ def check(entries: list[dict], *, loader: str, minecraft: str, loader_version: s
     """Problems with ``entries`` on each side, each with the fixes found (when ``fixes`` and
     ``providers``): {"ok", "problems": [...], "unreadable": [names]}. A problem ``ignore`` says
     isn't ours to judge (a modpack's own: ``pack_own``) is left out. ``gone``: mod ids known
-    to be missing, even with files that couldn't be read."""
+    to be missing, even with files that couldn't be read; no fix is looked for them."""
     if loader not in modcheck.LOADERS:
         return {"ok": True, "problems": [], "unreadable": []}
     where = dict(minecraft=minecraft, loader_version=loader_version, java_major=java_major)
     files = Files(entries, loader, store, progress, gone)
-    out = []
+    out, searched = [], 0
     for side in sides:
         for p in files.problems(side, **where):
             item = _plain(p, side, files)
@@ -127,7 +128,10 @@ def check(entries: list[dict], *, loader: str, minecraft: str, loader_version: s
                 continue
             if not any(x["side"] != side and x["text"] == item["text"] for x in out):  # (once, for both sides)
                 out.append(item)
-                if fixes and providers:
+                # (what a mod taken out leaves missing, no other build of the mods that need it brings back: in a big pack
+                # without Fabric API that was over a thousand questions to the mod site, #861)
+                if fixes and providers and p.needs not in gone and searched < SEARCHES:
+                    searched += 1
                     item["fixes"] = _fixes(p, side, files, providers, mod_loaders or (loader,), minecraft, channel, where)
     unreadable = [e.get("name", "") for e in files.entries if files.infos.get(id(e)) is None]
     return {"ok": not out, "problems": out, "unreadable": unreadable}

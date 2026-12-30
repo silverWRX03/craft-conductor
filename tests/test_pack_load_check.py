@@ -177,6 +177,35 @@ def test_a_removed_pack_mod_is_flagged_when_another_pack_mod_has_an_old_copy(hub
     assert [(p["mod"], p["needs"], p["kind"]) for p in result["problems"] if p["needs"] == "library"] == [("Needer", "library", "version")]
 
 
+def test_no_fix_is_looked_for_what_a_removed_pack_mod_leaves_missing(hub_env, http, modrinth, monkeypatch):
+    """#861: All of Fabric 5 without Fabric API: other builds of each mod that needs it were downloaded, one after the
+    other, for over 15 minutes. They can't bring it back."""
+    hub, c = hub_env
+    login(c)
+    needers = [build(http, modrinth, f"NEEDER{i:02}", f"NEEDV0{i:02}", f"Needer {i}", fabric(f"needer{i}", "1.0", {"library": "*", "part": "*"}, f"Needer {i}"))
+               for i in range(5)]
+    cut = build(http, modrinth, "LIBRARYA", "LIBV0001", "Library", fabric("library", "1.0", {}, "Library", provides=["part"]))
+    a_pack(http, modrinth, *needers, cut)
+    looked = []
+    monkeypatch.setattr(filecheck, "_fixes", lambda problem, *a: looked.append(problem.needs) or [])
+    result = finished(c, c.post("/api/hub/mods/filecheck", {**BODY, "modpack_exclude": [cut["path"]]})[1])
+    assert sorted((p["mod"], p["needs"]) for p in result["problems"] if p["mod"] != "Pack Mod") == [
+        (f"Needer {i}", x) for i in range(5) for x in ("library", "part")]
+    assert "library" not in looked and "part" not in looked
+
+
+def test_fixes_are_looked_for_so_many_problems_at_most(tmp_path, monkeypatch):
+    entries = []
+    for i in range(30):
+        jar = tmp_path / f"m{i}.jar"
+        jar.write_bytes(fabric(f"m{i}", "1.0", {"nobody-has-it": "*"}, f"M {i}"))
+        entries.append({"name": f"M {i}", "project": f"modrinth:M{i}", "side": "both", "path": str(jar)})
+    looked = []
+    monkeypatch.setattr(filecheck, "_fixes", lambda problem, *a: looked.append(problem.mod_id) or [])
+    found = filecheck.check(entries, loader="fabric", minecraft="1.21.1", loader_version=None, java_major=21, store=None, providers={"modrinth": None})
+    assert len(found["problems"]) == 30 and len(looked) == filecheck.SEARCHES
+
+
 # ------------------------------------------------------------------ a pack mod gone from Modrinth (#411)
 def gone_line(http, pid: str, vid: str, name: str, content: bytes | None) -> dict:
     """A pack's line for a mod whose Modrinth project was deleted; its file is still there when content is given."""

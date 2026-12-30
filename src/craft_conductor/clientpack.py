@@ -96,6 +96,8 @@ def friends_id(config) -> str:
         value = read_friends_id(config)
         if value is None:
             value = secrets.token_hex(8)
+            if not config.root.is_dir():  # (deleted while its mods were being looked at: the folder isn't made again, #862)
+                return value
             config.state_dir.mkdir(parents=True, exist_ok=True)
             (config.state_dir / FRIENDS_ID).write_text(value + "\n", encoding="ascii")
         return value
