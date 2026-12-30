@@ -11606,7 +11606,7 @@
   {
     "id": 1352,
     "section": "0.31.5 candidate fixes",
-    "step": "On a throwaway NeoForge server, open the mod browser with CurseForge as the source and add Zoomify (its one file is for Fabric and NeoForge, and it lists a library that's for Fabric only). It's added, the update check finds no problem with it, and after the update the server starts with it. The Fabric library isn't on the Mods page. (#716)",
+    "step": "On a throwaway NeoForge server on Minecraft 26.1.2, open the mod browser with CurseForge as the source and add Zoomify and Camerapture (each is one file for Fabric and NeoForge, and lists a library that's for Fabric only). Both are added, the update check finds no problem with them, and after the update the server starts. Camerapture is in the server's mods folder. Zoomify is under Players and not in that folder: only players run it. A friend who sets up gets both. No Fabric library is on the Mods page, and each mod is there once. (#716, #847, #859)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
@@ -12390,7 +12390,23 @@
   {
     "id": 1467,
     "section": "0.31.5 candidate fixes",
-    "step": "A friend opens an invite in Craft Conductor and leaves the page open. On the server, update a mod and change the server's name. The friend loads the page again (F5): the new name is there. Add to my launchers: the friend has the mod's version that the server has. Once more without loading the page again: change the mod's version, and press Add to my launchers on the open page: the friend has the server's version. (#855)",
+    "step": "A friend opens an invite in Craft Conductor and leaves the page open. On the server, update a mod and change the server's name. The friend loads the page again (F5): the new name is there. Add to my launchers: the friend has the mod's version that the server has. Once more without loading the page again: the friend opens the invite anew, then the server changes the mod's version, and the friend presses Add to my launchers on the open page: the friend has the server's version. (#855)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1468,
+    "section": "0.31.5 candidate fixes",
+    "step": "On a throwaway NeoForge server on Minecraft 26.1.2, open the mod browser with Modrinth as the source and add Mod Sets (one file for Fabric, Forge and NeoForge, with a part for each inside) and Fzzy Config, which it needs. Nothing on the Mods page says that Mod Sets is made for another Minecraft version. Apply the update: the server starts, and its log lists mod_sets among the mods it loaded. (#856)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
+  },
+  {
+    "id": 1469,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, on a server with a mod update ready, let another program have one of the old mods' files open for about 3 seconds while the update replaces them (in a test: a script that opens it). The update goes through, and the server has the new version. Once more with the file open for a minute: the update is undone, the message names the file and says that another program has it open, and the server has the mods from before. (#858)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
