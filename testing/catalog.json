@@ -12418,5 +12418,13 @@
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
+  },
+  {
+    "id": 1471,
+    "section": "0.31.5 candidate fixes",
+    "step": "On Windows, on a throwaway Fabric server that's off, cut the Minecraft file in its server folder short (.fabric/server/<version>-server.jar, half of it), and press Start. No window opens on the computer (Fabric Loader's own error window doesn't either), and within half a minute the page says that the server didn't start, and why. Put the whole file back and press Start: the server runs. (#865)",
+    "type": "Core",
+    "tags": [],
+    "source": "added-in-git"
   }
 ]
