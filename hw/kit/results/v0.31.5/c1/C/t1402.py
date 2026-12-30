@@ -1,6 +1,6 @@
 """1402: copies to the cloud waiting or on their way when the program is quit, or ended: they go on by themselves once it's open again."""
 from c import *
-c = Check(1402); sid = cloud_on("Test 1402", 33); (sdir(sid) / "world" / "slow.bin").write_bytes(os.urandom(1 << 20) * 1 + os.urandom(7 << 20))  # (8 MB a copy at 200 KB a second: one takes about 40 seconds)
+c = Check(1402); sid = cloud_on("Test 1402-" + time.strftime("%H%M"), 33); (sdir(sid) / "world" / "slow.bin").write_bytes(os.urandom(700 << 10))  # (about 1 MB a copy at 25 KB a second: one takes about 40 seconds)
 NOTES = []
 def again(n): ui("await u.go(a.sid,'backups'); const r = page.locator('tr', { hasText: a.n }).first(); await r.getByRole('button', { name: /Try again/ }).click(); await page.waitForTimeout(2000)", sid=sid, n=n)
 def three(tag, end_it):
@@ -24,7 +24,7 @@ def three(tag, end_it):
         why = [x for x in r["here"] if any(k in x for k in late)]; say("not copied by themselves:", why); NOTES.append(f"{tag}: {len(late)} of the three didn't get there by itself, the page said Not copied, the reason and Try again, and Try again was pressed: {why}"); [again(k) for k in late]; r = cloud_settled(sid, n, 900)
     c.ok(f"{tag}: all three get there, once each" + (f" ({len(late)} of them after Try again)" if late else ""), all(sum(k in x for x in r["cloud"] or []) == 1 for k in n), r); return n
 with internet() as net:
-    net.slow(200000); a = three("quit", down) if os.environ.get("ONLY") != "ended" else []; b = three("ended", kill); net.on()
+    net.slow(25000); a = three("quit", down) if os.environ.get("ONLY") != "ended" else []; b = three("ended", kill); net.on()
     aside = HOME / "aside-1402"; aside.mkdir(exist_ok=True)
     for n in a + b:
         for e in ("", ".json"): shutil.move(str(bdir(sid) / (n + e)), str(aside / (n + e)))
