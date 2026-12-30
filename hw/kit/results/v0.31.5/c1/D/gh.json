@@ -22,7 +22,8 @@
   "1459",
   "stop-tupd.js",
   "get314.js 1462",
-  "get314.js 1463"
+  "get314.js 1463",
+  "trywatch.js"
  ],
  "here": {
   "1221": "needs a Java 21 or newer that is installed on the computer, in the list of found ones",

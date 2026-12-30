@@ -10,7 +10,7 @@ def walk(x):
 walk(cat); want = set(sys.argv[2:])
 for f in sorted(glob.glob(R + "results/v0.31.5/" + ("c1/C" if sys.argv[1] == "here" else f"gh/{sys.argv[1]}/kit-C-*") + "/practice/results.jsonl")):
     rows = [json.loads(l) for l in open(f, encoding="utf-8")]
-    if sys.argv[1] == "here": rows = [x for x in rows if x["exe"] == "63c31bc3"]
+    if sys.argv[1] == "here": rows = [x for x in rows if x["exe"] == "bac9edb3"]
     for x in rows:
         i = str(x["id"])
         if want and i not in want: continue
