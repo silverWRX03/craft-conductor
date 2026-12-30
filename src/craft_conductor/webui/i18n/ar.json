@@ -2771,6 +2771,7 @@
   "Open your router's page in a browser. It's usually ": "افتح صفحة الراوتر في متصفح. عادةً تكون ",
   "Opening…": "جارٍ الفتح…",
   "Opening… (Cloudflare can take half a minute)": "جارٍ الفتح… (قد يستغرق Cloudflare نصف دقيقة)",
+  "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times.": "قد يستغرق الأمر بضع دقائق حتى يعمل هذا العنوان: يكون Cloudflare بطيئًا مع العناوين الجديدة في أوقات الازدحام.",
   "Or click to choose them. Each file is checked against CurseForge's checksum, so it doesn't matter what it's called.": "أو انقر لاختيارها. يُفحص كل ملف مقابل المجموع الاختباري من CurseForge، لذا لا يهم اسمه.",
   "Or just download them: while it waits, Craft Conductor finds them in this computer's Downloads folder by itself. Saved somewhere else? ": "أو نزّلها فقط: أثناء الانتظار يعثر عليها Craft Conductor بنفسه في مجلد التنزيلات على هذا الكمبيوتر. حفظتها في مكان آخر؟ ",
   "PASSWORD": "PASSWORD",

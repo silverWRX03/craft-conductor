@@ -53,6 +53,7 @@ const fs = require('node:fs');
   await q.getByRole('button', { name: 'Open it' }).click();
   await dialog.getByText('https://' + cfName).waitFor({ timeout: 20000 });
   await dialog.getByText(/On the internet until/).waitFor();
+  await dialog.getByText(/It can take a few minutes until this address works/).waitFor();
   await dialog.getByRole('button', { name: 'Stop now' }).click();
   await page.locator('.toast', { hasText: 'The control panel is off the internet again' }).waitFor();
   await dialog.getByRole('button', { name: 'Close' }).first().click();

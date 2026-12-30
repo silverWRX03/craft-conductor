@@ -2771,6 +2771,7 @@
   "Open your router's page in a browser. It's usually ": "在浏览器中打开路由器的页面。通常是 ",
   "Opening…": "正在打开…",
   "Opening… (Cloudflare can take half a minute)": "正在打开…（Cloudflare 可能需要半分钟）",
+  "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times.": "这个地址可能需要几分钟才能使用：繁忙时段 Cloudflare 处理新地址较慢。",
   "Or click to choose them. Each file is checked against CurseForge's checksum, so it doesn't matter what it's called.": "或点击来选择它们。每个文件都会与 CurseForge 的校验和核对，所以文件名是什么都没关系。",
   "Or just download them: while it waits, Craft Conductor finds them in this computer's Downloads folder by itself. Saved somewhere else? ": "或者直接下载：等待期间，Craft Conductor 会自己在这台电脑的“下载”文件夹里找到它们。保存在别处了？ ",
   "PASSWORD": "PASSWORD",

@@ -2771,6 +2771,7 @@
   "Open your router's page in a browser. It's usually ": "Mở trang của bộ định tuyến trong trình duyệt. Thường là ",
   "Opening…": "Đang mở…",
   "Opening… (Cloudflare can take half a minute)": "Đang mở… (Cloudflare có thể mất nửa phút)",
+  "It can take a few minutes until this address works: Cloudflare is slow with new ones at busy times.": "Có thể mất vài phút để địa chỉ này hoạt động: Cloudflare xử lý chậm các địa chỉ mới vào giờ cao điểm.",
   "Or click to choose them. Each file is checked against CurseForge's checksum, so it doesn't matter what it's called.": "Hoặc nhấp để chọn chúng. Mỗi tệp được đối chiếu với tổng kiểm tra của CurseForge, nên tên tệp là gì cũng không sao.",
   "Or just download them: while it waits, Craft Conductor finds them in this computer's Downloads folder by itself. Saved somewhere else? ": "Hoặc cứ tải chúng về: trong lúc chờ, Craft Conductor tự tìm chúng trong thư mục Tải xuống của máy tính này. Lưu ở chỗ khác? ",
   "PASSWORD": "PASSWORD",
