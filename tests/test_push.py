@@ -35,6 +35,11 @@ def read(private, auth_b64, body):
     return json.loads(plain.rstrip(b"\x02"))
 
 
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    monkeypatch.setattr(push, "NEW_WAITS", (0, 0, 0))  # (a new address that's refused is tried again, #867)
+
+
 def test_only_push_services_are_accepted(tmp_path):
     p = push.Push(tmp_path)
     _, key, auth = phone()
@@ -217,6 +222,27 @@ def test_an_invited_person_cant_fill_the_owners_devices(tmp_path):
 def gone(monkeypatch, p, status=410):
     """The push service says every address with "gone" in it is closed for good."""
     monkeypatch.setattr(p, "_post", lambda k, sub, payload, tag: status if "gone" in sub["endpoint"] else 201)
+
+
+@pytest.mark.parametrize("no, tries, works", [(1, 2, True), (3, 4, True), (4, 4, False)])
+def test_a_new_address_that_isnt_known_yet(tmp_path, monkeypatch, no, tries, works):
+    """Google's push service answers 410 to some brand-new addresses for a few seconds. The device was forgotten then,
+    and "Send a test" said that it didn't go through (#867)."""
+    p, asked = push.Push(tmp_path), []
+    monkeypatch.setattr(p, "_post", lambda k, sub, payload, tag: asked.append(1) or (410 if len(asked) <= no else 201))
+    turn_on(p)
+    assert p.send_now({"title": "t", "body": "b"})[0]["ok"] is works
+    assert len(asked) == tries and len(p.subscriptions()) == works
+
+
+def test_an_address_thats_been_on_for_a_while_isnt_asked_again(tmp_path, monkeypatch):
+    p, asked = push.Push(tmp_path), []
+    monkeypatch.setattr(p, "_post", lambda k, sub, payload, tag: asked.append(1) or 410)
+    turn_on(p)
+    now = push.time.time()
+    monkeypatch.setattr(push.time, "time", lambda: now + push.NEW_ADDRESS + 1)
+    p.send_now({"title": "t", "body": "b"})
+    assert len(asked) == 1 and p.subscriptions() == []
 
 
 @pytest.mark.parametrize("status", [404, 410])

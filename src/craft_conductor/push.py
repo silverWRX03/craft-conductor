@@ -38,6 +38,8 @@ PERSON_SUBSCRIPTIONS = 5       # each invited person's (their own: they can't fi
 PAST_KEPT = 20                 # devices that aren't on any more, remembered for each person
 SUBJECT = "https://github.com/silverWRX03/craft-conductor"
 BODY_CHARS = 300         # of a message, on the phone
+NEW_ADDRESS = 30         # seconds in which an address is new, and its push service may not know it yet (#867)
+NEW_WAITS = (1, 2, 3)    # ... seconds until it's asked again (Google's knew each one after 4)
 TTL = 24 * 3600          # a phone that's off gets it when it's back on, within a day
 PUSH_HOSTS = re.compile(
     r"(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|"
@@ -400,6 +402,11 @@ class Push:
             payload = json.dumps({**message, "body": text[:BODY_CHARS], "who": s.get("who") or ""}, separators=(",", ":")).encode()
             try:
                 status = self._post(key, s, payload, message.get("tag") or "")
+                for wait in NEW_WAITS if time.time() - s["created"] < NEW_ADDRESS else ():
+                    if status not in (404, 410) or not self._still_on(s):
+                        break
+                    time.sleep(wait)
+                    status = self._post(key, s, payload, message.get("tag") or "")
             except (OSError, ValueError) as e:
                 status, err = None, str(e)
             else:
@@ -416,6 +423,10 @@ class Push:
         if gone:
             self._forget_gone(gone)
         return results
+
+    def _still_on(self, sub: dict) -> bool:
+        with self.lock:
+            return any(s["endpoint"] == sub["endpoint"] for s in self._load().get("subscriptions", []))
 
     def _post(self, key: int, sub: dict, payload: bytes, tag: str) -> int:
         if not allowed_endpoint(sub["endpoint"]):
