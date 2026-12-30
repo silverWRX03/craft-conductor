@@ -56,6 +56,22 @@ jobs:
           grep ' craft-conductor-macos-arm64$' SHA256SUMS.txt | shasum -a 256 -c && chmod +x craft-conductor-macos-arm64
       - name: Test 1279
         run: python3 hw/mac1279.py craft-conductor-macos-arm64
+  ipad:
+    if: contains(github.event.head_commit.message, '[ipad]')
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: The released program
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download "v$(cat hw/new.txt)" -R "$GITHUB_REPOSITORY" -p craft-conductor-macos-arm64 -p SHA256SUMS.txt
+          grep ' craft-conductor-macos-arm64$' SHA256SUMS.txt | shasum -a 256 -c && chmod +x craft-conductor-macos-arm64
+      - name: Test 1236
+        run: python3 hw/ipad1236.py craft-conductor-macos-arm64
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: {name: ipad1236, path: dist, retention-days: 3}
   uninst:
     if: contains(github.event.head_commit.message, '[uninst')
     runs-on: windows-latest
