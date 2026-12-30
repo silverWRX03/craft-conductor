@@ -4,10 +4,12 @@ server=: waits until that server says that a player joined. list: the server is 
 The last line it prints is a JSON object with what was seen."""
 import json, os, subprocess, sys
 if os.environ.get("GITHUB_ACTIONS") != "true": raise SystemExit("only for GitHub's computers: it opens windows")
+if "GAME_READY" not in os.environ:  # (pywin32 can only be loaded by a Python started after it was put there)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "PySide6-Essentials", "cryptography", "pywinauto", "pillow"], check=True)
+    raise SystemExit(subprocess.run([sys.executable, *sys.argv], env={**os.environ, "GAME_READY": "1"}).returncode)
 from pathlib import Path
 FOLDER, PART, JAVA, NAME = Path(sys.argv[1]).resolve(), *sys.argv[2:5]; more = dict((x.split("=", 1) + [""])[:2] for x in sys.argv[5:])
 os.environ["VISIBLE_DIR"], os.environ["VISIBLE_JAVA"] = str(FOLDER), JAVA; sys.argv = sys.argv[:1]; os.chdir(Path(__file__).parent)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--disable-pip-version-check", "PySide6-Essentials", "cryptography", "pywinauto", "pillow"], check=True)
 from ghvisible import *  # noqa: E402
 SEEN = {"name": NAME}
 
