@@ -1,7 +1,7 @@
 // 1244: two packs with mods only players run, some of them from GitHub. The real EnhancedMC Vanilla 2.3.0 up to the friend's last page (its newer versions can't be downloaded: Modrinth sends another file for RailOptimization-1.2.jar than it lists), then my own CC-Test Other Sites Pack 1.0 -> 1.1 (real mods) for all of it. A friend's setup with a stub for Prism (it opens nothing); the game itself isn't started here.
 const { run, slot, quiet, log, fs, check, verdict, OUT, A, has, short } = require('./lib.js'); const { Friend } = require('./friend.js');
 const site = (l) => /github|gitlab/i.test(l), base = (x) => decodeURIComponent(x.split('/').pop());
-const G = require('E:/craft-conductor/results/v0.31.5/c1/E/ghgame.js'); const { HOME, py } = require('./lib.js'); const P = require('./lib.js').ports(2), only1 = process.argv[2] || '';
+const G = require('E:/craft-conductor/results/v0.31.5/c1/E/ghgame.js'); const { HOME, py, sleep } = require('./lib.js'); const P = require('./lib.js').ports(2), only1 = process.argv[2] || '';
 run('1244', async (u) => {
   const { page } = u, used = [], unseen = ['Put those files in the instance\'s mods folder: Minecraft joins (needs the real game with an account)'];
   for (const [L, search, title, FROM, TO, port] of [['real', 'enmcv', /enhancedmc vanilla|enmcv/i, 'v2.3.0', '', P[0]], ['own', 'cc-test other sites', 'CC-Test Other Sites Pack', '1.0', '1.1', P[1]]].filter((x) => !only1 || x[0] === only1)) {
@@ -38,7 +38,7 @@ run('1244', async (u) => {
     check('the file I added, at the friend\'s', now.filter((x) => x === name), (x) => x.length === 1, []); await F.quit();
     if (G.GH) {  // the files from other sites put in the mods folder, and the real game joins
       const put = []; for (const l of b.links.filter((l) => site(l[1]))) { const n = base(l[1]); if (F.mods().includes(n)) continue; fs.writeFileSync(`${F.game()}/mods/${n}`, Buffer.from(await (await fetch(l[1])).arrayBuffer())); put.push(n); }
-      u.forBots(id); slot.take('1244'); await u.start(id); const major = [21, 25].find((x) => fs.existsSync(`${HOME}/.craft-conductor/java/${x}`)); const g = await G.game({ prism: F.dir + '/_appdata/PrismLauncher', part: 'test-1244', java: G.java(HOME, major), name: 't1244', more: [`server=${u.server(id)}/logs/latest.log`], shots: OUT + '/shots', log }); await u.stop(id); slot.free('1244');
+      u.forBots(id); slot.take('1244'); await u.start(id); log('on the whitelist:', await u.api('/api/command', { command: 'whitelist add Player' }, id)); await sleep(6000); const major = [21, 25].find((x) => fs.existsSync(`${HOME}/.craft-conductor/java/${x}`)); const g = await G.game({ prism: F.dir + '/_appdata/PrismLauncher', part: 'test-1244', java: G.java(HOME, major), name: 't1244', more: [`server=${u.server(id)}/logs/latest.log`], shots: OUT + '/shots', log }); await u.stop(id); slot.free('1244');
       check('the last page\'s files put in the instance\'s mods folder: the real game (its demo) from the real Prism joins', { put, loading: g.loading, joined: g.joined, said: g.said }, (x) => x.put.length > 0 && (x.joined || []).length > 0, { put: [], joined: [] }); if ((g.joined || []).length) unseen.shift(); }
     await u.remove(id);
   } finally { await F.quit().catch(() => {}); }
