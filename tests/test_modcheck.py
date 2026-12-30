@@ -216,6 +216,26 @@ def test_neoforge_required_incompatible_and_bundled_mods():
     assert forge_check(old_style, **args) == []
 
 
+def test_neoforge_leaves_the_part_for_forge_in_a_mods_file_out():
+    """One file for Forge and NeoForge, with a part for each inside (Mod Sets 2.2.11): NeoForge reads neoforge.mods.toml only
+    since Minecraft 1.20.5 and started, but the part for Forge's Minecraft 1.20.1 refused the mod (#856)."""
+    def both(neo_needs="[1.21,)"):
+        parts = {"forge.jar": forge_jar("sets", "2.2", dep("sets", "minecraft", "[1.20.1]", True) + dep("sets", "forge", "[47,)", True)),
+                 "neo.jar": forge_jar("sets", "2.2", dep("sets", "minecraft", neo_needs, kind="required"), path="META-INF/neoforge.mods.toml")}
+        return jar({"META-INF/jarjar/metadata.json": json.dumps({"jars": [{"path": f"META-INF/jars/{n}"} for n in parts]}),
+                    **{f"META-INF/jars/{n}": b for n, b in parts.items()}})
+    args = dict(loader="neoforge", minecraft="26.1.2", loader_version="26.1.2.130")
+    user = forge_jar("user", "1", dep("user", "sets", "[2,)", kind="required"), path="META-INF/neoforge.mods.toml")
+    assert forge_check(both(), user, **args) == []
+    # its own part still counts, and so does the one for Forge where it's what's read: on Forge, and on NeoForge before 1.20.5
+    assert [p.kind for p in forge_check(both("[1.21.1]"), **args)] == ["minecraft"]
+    assert [p.kind for p in forge_check(both(), loader="forge", minecraft="1.21.1", loader_version="52.0")] == ["minecraft"]
+    assert "minecraft" in [p.kind for p in forge_check(both(), loader="neoforge", minecraft="1.20.4", loader_version="20.4.1")]
+    # a mod that only has a part for Forge inside isn't there for the others
+    only = jar({"META-INF/jarjar/metadata.json": json.dumps({"jars": [{"path": "a.jar"}]}), "a.jar": forge_jar("sets", "2.2")})
+    assert [p.kind for p in forge_check(only, user, **args)] == ["missing"]
+
+
 def test_maven_versions():
     assert maven_matches("1.2.0", ["[1.0,2.0)"]) and not maven_matches("2.0", ["[1.0,2.0)"])
     assert maven_matches("2.0", ["[1.0,2.0]"]) and maven_matches("5", ["[1.0,)"]) and not maven_matches("0.9", ["[1.0,)"])

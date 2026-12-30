@@ -74,6 +74,7 @@ class ModInfo:
     depends: list[Dep] = field(default_factory=list)
     provides: list[str] = field(default_factory=list)
     file: str = ""
+    old: bool = False            # NeoForge: it only has Forge's description (mods.toml)
 
     @staticmethod
     def from_dict(d: dict) -> "ModInfo":
@@ -208,9 +209,10 @@ def _manifest_version(z: zipfile.ZipFile) -> str | None:
 
 
 def _forge(z: zipfile.ZipFile, name: str, loader: str, out: list[ModInfo]) -> list[str]:
-    raw = None
+    raw, old = None, False
     if loader == "neoforge":
         raw = _entry(z, "META-INF/neoforge.mods.toml")
+        old = raw is None
     if raw is None:
         raw = _entry(z, "META-INF/mods.toml")
     nested: list[str] = []
@@ -244,7 +246,7 @@ def _forge(z: zipfile.ZipFile, name: str, loader: str, out: list[ModInfo]) -> li
             side = str(x.get("side", "BOTH")).lower()
             depends.append(Dep(x["modId"], [str(x.get("versionRange") or "*")], kind,
                                side if side in ("client", "server") else "both"))
-        out.append(ModInfo(mod["modId"], version, str(mod.get("displayName") or mod["modId"]), "both", depends, [], name))
+        out.append(ModInfo(mod["modId"], version, str(mod.get("displayName") or mod["modId"]), "both", depends, [], name, old))
     return nested
 
 
@@ -545,6 +547,10 @@ def check(mods: list[ModInfo], *, loader: str, minecraft: str | None, loader_ver
         return _problems(loaded, loader=loader, minecraft=minecraft, loader_version=loader_version, java_major=java_major,
                          side=side, complete=complete, gone=out | gone, off=off)
     loaded = [m for m in mods if m.side in ("both", side)]
+    if loader == "neoforge" and minecraft and maven_matches(minecraft, ["[1.20.5,)"]):
+        # Since Minecraft 1.20.5 NeoForge reads neoforge.mods.toml only: a part for Forge inside a mod's file (Mod Sets has
+        # one for each loader) isn't loaded (#856).
+        loaded = [m for m in loaded if not (m.old and "/" in m.file)]
     # A mod that's there but switched off on this side is enough for Fabric, in a version that fits and with no other of
     # its id (ModResolver, "soften positive deps", #853). It doesn't look inside the file of one that's switched off.
     off: dict[str, list[str | None]] = {}
