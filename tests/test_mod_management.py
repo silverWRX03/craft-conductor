@@ -174,3 +174,12 @@ def test_a_mod_you_picked_that_another_needs_is_listed_once_in_a_real_browser(hu
     result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mods_picked_and_needed.cjs")), c.base],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.environ.get("CRAFT_UI_PLAYWRIGHT")),
+                    reason="optional browser verification")
+def test_a_mod_only_a_players_mod_needs_is_listed_once_in_a_real_browser(hub_env):
+    """Zoomify from CurseForge on a NeoForge server: the mods it needs were there twice, as left out and as players' (#859)."""
+    result = subprocess.run([os.environ["CRAFT_UI_NODE"], str(Path(__file__).with_name("ui_mods_needed_by_players_mod.cjs")), hub_env[1].base],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+    assert result.returncode == 0, result.stdout + result.stderr
