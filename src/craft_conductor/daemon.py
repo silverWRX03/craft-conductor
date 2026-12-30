@@ -188,15 +188,25 @@ def request_stop_in(state_dir: Path, warning: str = "") -> None:
 class LogBuffer:
     """A bounded, thread-safe list of entries with increasing sequence numbers."""
 
+    ROUTINE = 50   # of the entries that come once per mod, only the newest are kept: a big modpack's pushed all others out (#857)
+
     def __init__(self, maxlen: int):
         self._items: deque[dict] = deque(maxlen=maxlen)
+        self._routine: deque[dict] = deque()
         self._seq = 0
         self._lock = threading.Lock()
 
-    def append(self, **item: Any) -> None:
+    def append(self, routine: bool = False, **item: Any) -> None:
         with self._lock:
             self._seq += 1
-            self._items.append({"seq": self._seq, "time": time.time(), **item})
+            entry = {"seq": self._seq, "time": time.time(), **item}
+            self._items.append(entry)
+            if routine:
+                self._routine.append(entry)
+                if len(self._routine) > self.ROUTINE:
+                    old = self._routine.popleft()
+                    if old["seq"] >= self._items[0]["seq"]:  # (still there)
+                        self._items.remove(old)
 
     def since(self, seq: int, limit: int = 1000) -> tuple[list[dict], int]:
         with self._lock:
@@ -214,7 +224,7 @@ class _EventHandler(logging.Handler):
         if self.server_id is not None and current_server() != self.server_id:
             return  # another server's message
         try:
-            self.buffer.append(level=record.levelname.lower(), message=record.getMessage())
+            self.buffer.append(getattr(record, "routine", False), level=record.levelname.lower(), message=record.getMessage())
         except Exception:
             pass
 

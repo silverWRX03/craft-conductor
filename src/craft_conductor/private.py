@@ -28,6 +28,8 @@ _sid: str | None = None        # this account's Windows SID
 # say "Access is denied" for a moment (a page saving a setting while another thread reads hub.json).
 # These waits add up to under a second.
 _BUSY_WAITS = (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.4)
+# A mod's file can be big, and an antivirus reads all of it: in an update that's undone otherwise, up to 6 seconds (#858).
+_PATIENT_WAITS = (*_BUSY_WAITS, 0.7, 1.5, 3.0)
 
 
 def protect(path: Path) -> bool:
@@ -67,8 +69,8 @@ def write_bytes(path: Path, data: bytes) -> None:
     replace(tmp, path)
 
 
-def _once_free(act):
-    for wait in (*_BUSY_WAITS, None):
+def _once_free(act, waits=_BUSY_WAITS):
+    for wait in (*waits, None):
         try:
             return act()
         except PermissionError:
@@ -86,6 +88,11 @@ def replace(src: Path, dest: Path) -> None:
 def unlink(path: Path) -> None:
     """path.unlink() of a file that may be gone already, with the same wait."""
     _once_free(lambda: path.unlink(missing_ok=True))
+
+
+def unlink_patiently(path: Path) -> None:
+    """unlink() for a server's own files (_PATIENT_WAITS)."""
+    _once_free(lambda: path.unlink(missing_ok=True), _PATIENT_WAITS)
 
 
 def read_json(path: Path):

@@ -48,6 +48,7 @@ from .removal import rmtree
 log = logging.getLogger(__name__)
 
 JOURNAL = "update-in-progress.json"
+ONE_OF_MANY = {"routine": True}     # (a line for each mod: LogBuffer.ROUTINE)
 LEAVING = "leaving-for-update.json"  # the mods that were taken off the list for an update (go_without)
 INTERRUPTED = "Craft Conductor stopped in the middle of this update"
 # What an update or a start writes in the server's folder itself, besides the parts that have a name (parts.py).
@@ -1049,9 +1050,9 @@ class Manager:
             if local:
                 shutil.copy2(local, mods_out / mod.filename)
             elif self.mod_files is not None and self.mod_files.copy_to(mod.sha1, mods_out / mod.filename):
-                log.info("%s %s was already downloaded", mod.name, mod.version_number)
+                log.info("%s %s was already downloaded", mod.name, mod.version_number, extra=ONE_OF_MANY)
             else:
-                log.info("downloading %s %s", mod.name, mod.version_number)
+                log.info("downloading %s %s", mod.name, mod.version_number, extra=ONE_OF_MANY)
                 self.http.download(mod.url, mods_out / mod.filename, sha1=mod.sha1, sha512=mod.sha512, sha256=mod.sha256)
             self._report("mods", done, len(plan.mods))
 
@@ -1133,7 +1134,7 @@ class Manager:
         stay = {m.key for m in plan.mods} if staged.only_off else set()
         for old in self.lock.mods:
             if old.key not in stay:
-                self.mod_path(old).unlink(missing_ok=True)
+                private.unlink_patiently(self.mod_path(old))
         for mod in plan.mods if not staged.only_off else ():
             dest = self.mod_path(mod)
             dest.parent.mkdir(parents=True, exist_ok=True)  # (a datapack's: the world may not exist yet)
@@ -1477,4 +1478,4 @@ def _remove(path: Path) -> None:
     if path.is_dir() and not path.is_symlink():
         rmtree(path)
     elif path.exists() or path.is_symlink():
-        path.unlink()
+        private.unlink_patiently(path)
