@@ -12374,7 +12374,7 @@
   {
     "id": 1465,
     "section": "0.31.5 candidate fixes",
-    "step": "New server, Fabric, the CurseForge modpack All of Fabric 5 - AOF5, version 1.2.0 (Minecraft 1.18.2): under Manage Mods, its two mods that are gone from CurseForge are said to be gone, and the check doesn't call a mod missing that's in the pack (Charm needs fabric-key-binding-api-v1). Create my server works. Take Fabric API out of the pack: now the check names it. (#849, #853)",
+    "step": "New server, Fabric, the CurseForge modpack All of Fabric 5 - AOF5, version 1.2.0 (Minecraft 1.18.2): under Manage Mods, its two mods that are gone from CurseForge are said to be gone, and the check doesn't call a mod missing that's in the pack (Charm needs fabric-key-binding-api-v1). Create my server works. Take Fabric API out of the pack: the check is done within about two minutes and names it. (#849, #853, #861)",
     "type": "Core",
     "tags": [],
     "source": "added-in-git"
