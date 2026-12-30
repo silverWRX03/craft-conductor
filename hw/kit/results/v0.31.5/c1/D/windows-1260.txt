@@ -1,2 +1,2 @@
-watching from 18:32:14, 29 windows open
-done 18:35:43, looked 1825 times
+watching from 19:00:03, 29 windows open
+done 19:02:40, looked 1918 times, longest pause 1811 ms, 0 notices from Windows
