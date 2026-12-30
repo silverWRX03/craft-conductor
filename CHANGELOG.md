@@ -98,6 +98,7 @@ its fix will say which version it's in.
 - Setup page: with a mod that many others need (Fabric API) taken out of a big modpack, **Checking that the mods start together…** took over 15 minutes. It says soon now which mods need it (#861).
 - A server that was deleted with its files while its mods were being checked left a folder with one small file (#862).
 - **Change version** forgot the version you had picked when the check of the mods got on in the meantime, and **Use this version** then took the newest one (#863).
+- **Send a test** pressed right after turning on notifications now and then said "It didn't go through: the push service said no", and that device got nothing until Craft Conductor was opened there again. The push service (Google's, say) needs a few seconds to know a new device; it's asked again now (#867).
 - A new Cloudflare link can take some minutes until it works, as Cloudflare is slow with new addresses at busy times. The page says so now (#864).
 - When a Fabric server failed in its very first step (its Minecraft file was damaged, say), a **Fabric Loader** window with the error opened on the computer, and the start hung behind it for minutes. No window opens now, and the start fails at once (#865).
 - A friend's page that was left open (or loaded again) set up the mods and the name the server had when the page was opened, and said that it's ready. It asks the server again now (#855).

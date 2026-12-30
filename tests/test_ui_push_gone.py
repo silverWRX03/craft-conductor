@@ -20,12 +20,16 @@ pytestmark = pytest.mark.skipif(not (os.environ.get("CRAFT_UI_NODE") and os.envi
 DEAD = FCM + "-dead"
 
 
-def run(client, monkeypatch, hub, scenario):
-    """The page in a browser whose subscription is DEAD; what Craft Conductor sent, as (address, status)."""
+def run(client, monkeypatch, hub, scenario, unknown=0):
+    """The page in a browser whose subscription is DEAD; what Craft Conductor sent, as (address, status). ``unknown``: how
+    often a new address is refused before its push service knows it (#867)."""
     sent = []
+    monkeypatch.setattr(push, "NEW_WAITS", (0, 0, 0) if unknown else ())  # (DEAD has been on for long)
 
     def post(key, sub, payload, tag):
         status = 410 if sub["endpoint"] == DEAD and scenario != "removed" else 201
+        if status == 201 and sum(a != DEAD for a, _ in sent) < unknown:
+            status = 410
         sent.append((sub["endpoint"], status))
         return status
     monkeypatch.setattr(hub.push, "_post", post)
@@ -60,6 +64,15 @@ def test_one_press_on_send_a_test_replaces_a_dead_address(hub_env, monkeypatch):
     assert sent == [(DEAD, 410), (FCM + "-new1", 201)]   # (tried again once, at the new address)
     assert addresses(hub) == [FCM + "-new1"]
     assert hub.push.kinds_for(FCM + "-new1") == ["crash", "status"]   # (what it had chosen to hear about)
+
+
+def test_one_press_is_enough_when_the_new_address_isnt_known_yet(hub_env, monkeypatch):
+    """Google's push service refuses some brand-new addresses for a few seconds: "Send a test" said that it didn't go
+    through, and worked when it was pressed again (#867)."""
+    hub, client = hub_env
+    sent = [x for x in run(client, monkeypatch, hub, "press-test", unknown=2) if x[0] != DEAD]
+    assert sent == [(FCM + "-new1", 410), (FCM + "-new1", 410), (FCM + "-new1", 201)]
+    assert addresses(hub) == [FCM + "-new1"]
 
 
 def test_one_press_on_turn_on_and_a_test_ends_with_a_working_address(hub_env, monkeypatch):
