@@ -45,7 +45,7 @@ class Real:
     """One instance started in the real Prism, until close()."""
     def __init__(self, part, wait_s=900):
         self.dir = next(p for p in sorted((DIR / "instances").iterdir()) if part in p.name and (p / "instance.cfg").exists())
-        self.game = self.dir / ".minecraft"; self.log = self.game / "logs" / "latest.log"; self.log.unlink(missing_ok=True); t0 = time.time()
+        self.game = next((self.dir / x for x in ("minecraft", ".minecraft") if (self.dir / x).is_dir()), self.dir / ".minecraft"); self.log = self.game / "logs" / "latest.log"; self.log.unlink(missing_ok=True); t0 = time.time()
         subprocess.Popen([*PRISM, "--dir", str(DIR), "--launch", self.dir.name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         say(f"starting {self.dir.name}: Prism may load Minecraft first")
         look("if the game says  Welcome to Minecraft!  (its very first start), press Continue.")
